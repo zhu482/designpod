@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 
 import { i18n } from "@lingui/core";
-import type { AgentImportPlan, Bot } from "@opendesignbot/contracts";
-import type * as Core from "@opendesignbot/core";
-import type { Deferred } from "@opendesignbot/core/test-async";
-import { deferred } from "@opendesignbot/core/test-async";
+import type { AgentImportPlan, Bot } from "@designpod/contracts";
+import type * as Core from "@designpod/core";
+import type { Deferred } from "@designpod/core/test-async";
+import { deferred } from "@designpod/core/test-async";
 import { QueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { act } from "react";
@@ -37,7 +37,7 @@ vi.mock("../../../lib/query/rpc", () => {
   return { rpc, rpcForSpace: () => rpc, createSpaceRpc: () => rpc, selectedSpaceId: () => null };
 });
 
-vi.mock("@opendesignbot/core", async (importOriginal) => ({
+vi.mock("@designpod/core", async (importOriginal) => ({
   ...(await importOriginal<typeof Core>()),
   openAgentImportArchive: (bytes: Uint8Array) => {
     const content = bytes[0] === 1 ? "First" : "Second";

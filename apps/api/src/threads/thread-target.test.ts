@@ -1,9 +1,9 @@
-import type { SandboxProvider } from "@opendesignbot/adapter-kit";
-import type { Actor, MessageBlock } from "@opendesignbot/contracts";
-import { callClientNonce } from "@opendesignbot/core";
-import type * as MessageQuoteModule from "@opendesignbot/core/message-quote";
-import { flush } from "@opendesignbot/core/test-async";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { SandboxProvider } from "@designpod/adapter-kit";
+import type { Actor, MessageBlock } from "@designpod/contracts";
+import { callClientNonce } from "@designpod/core";
+import type * as MessageQuoteModule from "@designpod/core/message-quote";
+import { flush } from "@designpod/core/test-async";
+import type { PrismaClient } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import { reactToThreadMessage } from "./thread-reactions.js";
 import { threadSnapshot } from "./thread-snapshot.js";
@@ -20,7 +20,7 @@ import {
 
 // Passthrough mock: every hint derives for real except the sentinel that
 // exercises the "derivation must never cost the send" path.
-vi.mock("@opendesignbot/core/message-quote", async (importOriginal) => {
+vi.mock("@designpod/core/message-quote", async (importOriginal) => {
   const actual = await importOriginal<typeof MessageQuoteModule>();
   return {
     ...actual,

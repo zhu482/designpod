@@ -1,8 +1,8 @@
 import * as React from 'react';
 import { Cpu } from 'lucide-react';
-import { IMAGE_GENERATION_COUNTS } from '@loom/contracts';
+import { IMAGE_GENERATION_COUNTS } from '@designpod/canvas-contracts';
 import { Icon } from '../ui/Icon';
-import { Button, extractModelLabelChannel, formatCleanModelLabel } from '@loom/components';
+import { Button, extractModelLabelChannel, formatCleanModelLabel } from '@designpod/canvas-components';
 import { cr } from '../locales/canvas-remainder';
 
 import {

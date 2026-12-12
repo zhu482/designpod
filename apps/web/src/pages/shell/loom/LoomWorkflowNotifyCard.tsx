@@ -1,10 +1,10 @@
-import { Handle, Position } from "@loom/canvas-workbench";
+import { Handle, Position } from "@designpod/canvas-workbench";
 import type {
   LoomNotificationChannel,
   LoomWorkflowNode,
   LoomWorkflowStepRun,
-} from "@loom/contracts/workflow-graph";
-import { BotAvatar, toast } from "@opendesignbot/ui-web";
+} from "@designpod/canvas-contracts/workflow-graph";
+import { BotAvatar, toast } from "@designpod/ui-web";
 import {
   TriangleAlert as AlertTriangle,
   Bell,

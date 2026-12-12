@@ -1,4 +1,4 @@
-import { usableModelId } from "@opendesignbot/contracts";
+import { usableModelId } from "@designpod/contracts";
 import { vi } from "vitest";
 
 type RoleRow = {

@@ -11,7 +11,7 @@ import type {
   SandboxProvider,
   SemanticMemoryProvider,
   WebProvider,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import type {
   AttachmentImageMimeType,
   ComputerMode,
@@ -19,16 +19,16 @@ import type {
   ReplyMode,
   ToolStepCall,
   ToolStepCategory,
-} from "@opendesignbot/contracts";
-import type { ToolStepOutcome } from "@opendesignbot/core";
-import { createStreamingRedactor, toolResultTaintsRun } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import type { ToolStepOutcome } from "@designpod/core";
+import { createStreamingRedactor, toolResultTaintsRun } from "@designpod/core";
 import {
   isToolEffectIdempotencyKey,
   toolEffectIdempotencyKey,
-} from "@opendesignbot/core/node/approval-effect-key";
-import type { Bot, Computer, effectiveMemoryScope, Run, Task, Thread } from "@opendesignbot/db";
-import { dropRunTurnCheckpoint, saveRunTurnCheckpoint } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/core/node/approval-effect-key";
+import type { Bot, Computer, effectiveMemoryScope, Run, Task, Thread } from "@designpod/db";
+import { dropRunTurnCheckpoint, saveRunTurnCheckpoint } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import type {
   ApprovalPausedToolResult,
   ApprovedEffectReplayQueue,

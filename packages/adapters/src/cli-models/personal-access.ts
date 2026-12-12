@@ -1,6 +1,6 @@
-import { MESSAGING_EMAIL_SUFFIX } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { runAsSystem } from "@opendesignbot/db";
+import { MESSAGING_EMAIL_SUFFIX } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { runAsSystem } from "@designpod/db";
 import { modelCreditBillingEnabled } from "../runs/turn/run-model.js";
 
 export type PersonalCliAccessCheck = () => Promise<string | undefined>;

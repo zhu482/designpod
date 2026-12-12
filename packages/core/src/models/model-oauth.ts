@@ -1,4 +1,4 @@
-import { MODEL_SIGN_IN_EXPIRED_ERROR } from "@opendesignbot/contracts";
+import { MODEL_SIGN_IN_EXPIRED_ERROR } from "@designpod/contracts";
 import { pollUntil } from "../primitives/retry.js";
 import { isRetryableError } from "../primitives/retry-policy.js";
 

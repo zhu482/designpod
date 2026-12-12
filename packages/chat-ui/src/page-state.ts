@@ -1,5 +1,5 @@
-import type { PageState } from "@opendesignbot/contracts";
-import { errorCode } from "@opendesignbot/core";
+import type { PageState } from "@designpod/contracts";
+import { errorCode } from "@designpod/core";
 import { useCallback, useEffect, useRef } from "react";
 
 export type PageStateSave = { pageId: string; values: PageState };

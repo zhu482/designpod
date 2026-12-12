@@ -1,7 +1,7 @@
 import type {
   OdbDesktopHtmlThumbnailInput,
   OdbDesktopHtmlThumbnailResult,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import type { Session } from "electron";
 import { app, BrowserWindow } from "electron";
 

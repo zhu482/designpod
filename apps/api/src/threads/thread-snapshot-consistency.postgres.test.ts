@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import type { Actor, ThreadSnapshot } from "@opendesignbot/contracts";
-import { reduceThreadSnapshot } from "@opendesignbot/core";
-import { deferred } from "@opendesignbot/core/test-async";
-import type { Prisma, PrismaClient } from "@opendesignbot/db";
+import type { Actor, ThreadSnapshot } from "@designpod/contracts";
+import { reduceThreadSnapshot } from "@designpod/core";
+import { deferred } from "@designpod/core/test-async";
+import type { Prisma, PrismaClient } from "@designpod/db";
 import {
   appendEventInTransaction,
   asSystem,
@@ -12,7 +12,7 @@ import {
   provisionMessagingIdentity,
   runAsSystem,
   runAsTenant,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { threadSnapshot } from "./thread-snapshot.js";
 import type { ThreadTarget } from "./thread-target.js";

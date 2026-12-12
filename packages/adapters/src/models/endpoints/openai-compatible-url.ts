@@ -1,4 +1,4 @@
-import type { CompatibleEndpointPreset } from "@opendesignbot/contracts";
+import type { CompatibleEndpointPreset } from "@designpod/contracts";
 import {
   ConnectionSetupError,
   ipVersion,
@@ -10,8 +10,8 @@ import {
   normalizeHost,
   normalizeOpenAiCompatibleBaseUrl,
   OPENAI_COMPATIBLE_PROVIDER_ID,
-} from "@opendesignbot/contracts";
-import { parseEnvFlag } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import { parseEnvFlag } from "@designpod/core";
 import { modelProviderAllowlist } from "../model-provider-allowlist.js";
 
 export { normalizeOpenAiCompatibleBaseUrl, OPENAI_COMPATIBLE_PROVIDER_ID };

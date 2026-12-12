@@ -31,9 +31,9 @@ import {
 import type { HastNode } from "./table-utils";
 import "./markdown.web.css";
 import "./markdown-table.css";
-import { droppedTableHtmlText, linkLabel } from "@opendesignbot/contracts";
-import { cssVariableName, pageIconBars } from "@opendesignbot/ui-tokens";
-import { LayoutGrid, LOOM_ICON_STROKE_WIDTH } from "@opendesignbot/ui-web/icons";
+import { droppedTableHtmlText, linkLabel } from "@designpod/contracts";
+import { cssVariableName, pageIconBars } from "@designpod/ui-tokens";
+import { LayoutGrid, LOOM_ICON_STROKE_WIDTH } from "@designpod/ui-web/icons";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -49,7 +49,7 @@ import {
   DialogContent,
   DialogTitle,
   useCopyText,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { isDiagramFence, renderStructuredDiagram } from "./diagram";
 import { CheckIcon, CopyIcon, GlobeIcon, ImageIcon } from "./icons";
 import type { CanvasCardRef, ChatMarkdownProps, MarkdownCanvasPayload } from "./markdown";

@@ -1,5 +1,5 @@
-import type { WorkflowArtifactKind, ArtifactGenerationConfig, ArtifactImageOptions } from '@loom/contracts';
-import type { WorkflowResultSurface } from '@loom/contracts';
+import type { WorkflowArtifactKind, ArtifactGenerationConfig, ArtifactImageOptions } from '@designpod/canvas-contracts';
+import type { WorkflowResultSurface } from '@designpod/canvas-contracts';
 
 export type WorkflowAgentNodeConfig = {
   /** Empty means the workflow inherits the agent that launched the run. */

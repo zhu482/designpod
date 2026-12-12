@@ -1,13 +1,13 @@
-import { SecretNotFoundError, SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
-import type { BotSecretDestination, VaultPolicy } from "@opendesignbot/contracts";
+import { SecretNotFoundError, SecretStoreUnavailableError } from "@designpod/adapter-kit";
+import type { BotSecretDestination, VaultPolicy } from "@designpod/contracts";
 import {
   BLOCKED_ITEM_ANSWER,
   encodeCardSecret,
   encodeContactSecret,
   encodeLoginSecret,
   UNCHOSEN_ITEM_ANSWER,
-} from "@opendesignbot/contracts";
-import { runAsTenant } from "@opendesignbot/db";
+} from "@designpod/contracts";
+import { runAsTenant } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import { secretTools } from "../../runs/tools/run-tools-secrets.js";
 import type { BotSecretScope, VaultItemBots } from "../bot-secrets.js";
@@ -49,7 +49,7 @@ const TEST_KEY = ("GEZDGNBV" + "GY3TQOJQ").repeat(2);
 const OTHER_TEST_KEY = "MFRGGZDF" + "MZTWQ2LK" + "NNWG23TP" + "OBYXE43U";
 
 // A refused call is audited; there is no database to record it in.
-vi.mock("@opendesignbot/db", async (importOriginal) => ({
+vi.mock("@designpod/db", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   recordAuditEvent: vi.fn(async () => {}),
 }));

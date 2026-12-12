@@ -2,17 +2,17 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AdapterContext } from "@opendesignbot/adapter-kit";
+import type { AdapterContext } from "@designpod/adapter-kit";
 import {
   InMemoryRealtimeFanout,
   RUN_DRAIN_MS,
   ScriptedAgentRuntime,
   wakeRun,
-} from "@opendesignbot/adapters";
-import type { Deferred } from "@opendesignbot/core/test-async";
-import { deferred } from "@opendesignbot/core/test-async";
-import type { PrismaClient } from "@opendesignbot/db";
-import { asSystem, createDb, runAsSystem, runAsTenant } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import type { Deferred } from "@designpod/core/test-async";
+import { deferred } from "@designpod/core/test-async";
+import type { PrismaClient } from "@designpod/db";
+import { asSystem, createDb, runAsSystem, runAsTenant } from "@designpod/db";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AppHandles } from "../app.js";
 import { createApp } from "../app.js";

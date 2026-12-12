@@ -1,5 +1,5 @@
-import type { AgentRuntimeEvent } from "@opendesignbot/adapter-kit";
-import { buildBotMessageWakePrompt, STEERING_CONTINUATION_PROMPT } from "@opendesignbot/core";
+import type { AgentRuntimeEvent } from "@designpod/adapter-kit";
+import { buildBotMessageWakePrompt, STEERING_CONTINUATION_PROMPT } from "@designpod/core";
 import { describe, expect, it, vi } from "vitest";
 import { helperPrompt, resultPrompt } from "../tasks/background-helpers.prompt.js";
 import { inferScript, ScriptedAgentRuntime } from "./scripted-runtime.js";

@@ -1,4 +1,4 @@
-import { toolRequiresApproval } from "@opendesignbot/core";
+import { toolRequiresApproval } from "@designpod/core";
 import { describe, expect, it } from "vitest";
 import { builtinAgentTools } from "../tools/builtin.tool-definition.js";
 import { validCloudAgentArgs } from "./cloud-agent-tools.js";

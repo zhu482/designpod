@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { JobPublisher } from "@opendesignbot/adapter-kit";
-import { createDb, createThreadEvents, runAsSystem } from "@opendesignbot/db";
+import type { JobPublisher } from "@designpod/adapter-kit";
+import { createDb, createThreadEvents, runAsSystem } from "@designpod/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MeetingEmulator } from "../providers/meeting/emulator/meeting-emulator.js";
 import {

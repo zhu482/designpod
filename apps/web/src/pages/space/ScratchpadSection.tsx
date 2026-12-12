@@ -1,8 +1,8 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { ScratchpadItem } from "@opendesignbot/contracts";
-import { shownOpenWork } from "@opendesignbot/core";
-import { writeSaved } from "@opendesignbot/core/query";
-import { Button, Checkbox, Input, SectionHeading } from "@opendesignbot/ui-web";
+import type { ScratchpadItem } from "@designpod/contracts";
+import { shownOpenWork } from "@designpod/core";
+import { writeSaved } from "@designpod/core/query";
+import { Button, Checkbox, Input, SectionHeading } from "@designpod/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Undo2, X } from "lucide-react";
 import { useState } from "react";

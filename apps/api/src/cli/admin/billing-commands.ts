@@ -1,7 +1,7 @@
-import type { BillingProvider } from "@opendesignbot/adapter-kit";
-import { createDubPartnerProgram, PostgresRealtimeFanout } from "@opendesignbot/adapters";
-import { ownedBillingAccounts, recordAuditEvent, unexpiredCreditAccount } from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+import type { BillingProvider } from "@designpod/adapter-kit";
+import { createDubPartnerProgram, PostgresRealtimeFanout } from "@designpod/adapters";
+import { ownedBillingAccounts, recordAuditEvent, unexpiredCreditAccount } from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import { createBillingService } from "../../billing/billing.js";
 import { withCheckoutLease } from "../../billing/checkout-lease.js";
 import { adminEmail, findAdminAccount } from "./account-target.js";

@@ -1,6 +1,6 @@
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
-import type { OdbDesktopSpeechEvent } from "@opendesignbot/contracts";
-import { secureHttpOrigin } from "@opendesignbot/contracts/network-host";
+import type { OdbDesktopSpeechEvent } from "@designpod/contracts";
+import { secureHttpOrigin } from "@designpod/contracts/network-host";
 import type { WebContents } from "electron";
 import { isLanguageTag } from "../i18n.js";
 import type { IpcCaller } from "../ipc/ipc.js";

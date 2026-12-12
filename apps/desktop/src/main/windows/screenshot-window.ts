@@ -7,7 +7,7 @@ const DIST_DIR = path.dirname(fileURLToPath(import.meta.url));
 import type {
   OdbDesktopScreenshotAction,
   OdbDesktopScreenshotCaptureResult,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   BrowserWindow,
   clipboard,

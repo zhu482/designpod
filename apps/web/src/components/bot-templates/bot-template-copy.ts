@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import type { BotTemplate } from "@opendesignbot/contracts";
+import type { BotTemplate } from "@designpod/contracts";
 
 export type BotTemplateCopy = Pick<BotTemplate, "name" | "summary" | "sample">;
 

@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { buildLoomFileUrl, type LoomCanvasJsonValue } from "@loom/canvas-host/canvas";
+import { buildLoomFileUrl, type LoomCanvasJsonValue } from "@designpod/canvas-host/canvas";
 import { mutateCanvasStateWithRetry } from "./canvas-state-mutator";
 import {
   extractMarkdownFromBytes,
@@ -7,7 +7,7 @@ import {
   isWordDocumentFile,
   parseSpreadsheetBytes,
   type CanvasTableData,
-} from "@loom/contracts";
+} from "@designpod/canvas-contracts";
 import {
   computeCreationZonePosition,
   computeMoodboardPosition,

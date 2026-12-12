@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import type { ThinkingLevel } from "@opendesignbot/contracts";
+import type { ThinkingLevel } from "@designpod/contracts";
 
 export function thinkingLevelLabel(level: ThinkingLevel): string {
   if (level === "off") return t`Off`;

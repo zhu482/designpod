@@ -1,5 +1,5 @@
-import { AppLocaleSchema } from "@opendesignbot/contracts";
-import { matchUiLocale } from "@opendesignbot/core";
+import { AppLocaleSchema } from "@designpod/contracts";
+import { matchUiLocale } from "@designpod/core";
 import { readableLocalStorage } from "../preferences/stored-preference";
 
 export const UI_LOCALES = AppLocaleSchema.options;

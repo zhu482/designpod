@@ -1,7 +1,7 @@
-import type { BillingProvider } from "@opendesignbot/adapter-kit";
-import type { Actor } from "@opendesignbot/contracts";
-import { MOBILE_BILLING_CALLBACK_URL } from "@opendesignbot/contracts";
-import { getLogger } from "@opendesignbot/logging";
+import type { BillingProvider } from "@designpod/adapter-kit";
+import type { Actor } from "@designpod/contracts";
+import { MOBILE_BILLING_CALLBACK_URL } from "@designpod/contracts";
+import { getLogger } from "@designpod/logging";
 import type { Hono } from "hono";
 import { readBoundedBody } from "../http/http-body.js";
 import type { BillingService } from "./billing.js";

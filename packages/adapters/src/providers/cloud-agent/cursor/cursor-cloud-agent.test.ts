@@ -1,5 +1,5 @@
-import type { AdapterContext } from "@opendesignbot/adapter-kit";
-import { CloudAgentRequestRejected, CloudAgentRetryLater } from "@opendesignbot/adapter-kit";
+import type { AdapterContext } from "@designpod/adapter-kit";
+import { CloudAgentRequestRejected, CloudAgentRetryLater } from "@designpod/adapter-kit";
 import { describe, expect, it } from "vitest";
 import { CursorCloudAgentEmulator } from "../../../cloud-agents/cloud-agent-emulator.js";
 import { CursorCloudAgentProvider } from "./cursor-cloud-agent.js";

@@ -1,11 +1,11 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { MessageBlock, ThreadMessage } from "@opendesignbot/contracts";
+import type { MessageBlock, ThreadMessage } from "@designpod/contracts";
 import {
   OutgoingDraftValues,
   outgoingDraftAnswer,
   outgoingDraftPresentation,
-} from "@opendesignbot/contracts";
-import { Button, Input, Textarea } from "@opendesignbot/ui-web";
+} from "@designpod/contracts";
+import { Button, Input, Textarea } from "@designpod/ui-web";
 import { Mail, MessageSquare } from "lucide-react";
 import { useId, useState } from "react";
 import type { ArtifactTarget } from "../../lib/pages/artifact-open";

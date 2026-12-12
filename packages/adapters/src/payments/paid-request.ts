@@ -3,11 +3,11 @@ import type {
   AdapterContext,
   HttpPaymentAuthorization,
   PaymentWalletProvider,
-} from "@opendesignbot/adapter-kit";
-import { PaidRequestInput } from "@opendesignbot/contracts";
-import { stableJsonValue } from "@opendesignbot/core/node/approval-effect-key";
-import type { Purchase } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { PaidRequestInput } from "@designpod/contracts";
+import { stableJsonValue } from "@designpod/core/node/approval-effect-key";
+import type { Purchase } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { redactConnectorPayload } from "../integrations/connector-safety.js";
 import type { SecretCleanup } from "../secrets/secret-cleanup.js";
 import { cleanUpUnsavedSecret, purchaseRequestRecordId } from "../secrets/secret-cleanup.js";

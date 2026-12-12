@@ -1,12 +1,12 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { NavLink } from "@opendesignbot/contracts";
+import type { NavLink } from "@designpod/contracts";
 import {
   AppMarkStack,
   Button,
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import {
   BookOpen,
   Building2,

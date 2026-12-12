@@ -1,4 +1,4 @@
-import type { Bot, VoiceStatus } from "@opendesignbot/contracts";
+import type { Bot, VoiceStatus } from "@designpod/contracts";
 import { setCallMinimized, startCall, useCallSession } from "../../lib/calls/call-session";
 
 /** The call in progress, and calling a bot from the chat. */

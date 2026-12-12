@@ -1,5 +1,5 @@
-import type { ModelCatalogEntry, UsageBreakdown } from "@opendesignbot/contracts";
-import { canonicalPiProviderId } from "@opendesignbot/contracts";
+import type { ModelCatalogEntry, UsageBreakdown } from "@designpod/contracts";
+import { canonicalPiProviderId } from "@designpod/contracts";
 
 type ModelIdentity = UsageBreakdown["modelOptions"][number];
 type CatalogName = Pick<ModelCatalogEntry, "provider" | "id" | "label" | "providerName">;

@@ -1,4 +1,4 @@
-import type { AgentRuntimeEvent } from "@opendesignbot/adapter-kit";
+import type { AgentRuntimeEvent } from "@designpod/adapter-kit";
 
 /** Cancel executor tool work before closing an interrupted runtime's iterator. */
 export async function* withRuntimeCleanup(

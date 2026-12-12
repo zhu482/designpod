@@ -1,4 +1,4 @@
-import type { ProviderSettingsField } from "@opendesignbot/contracts";
+import type { ProviderSettingsField } from "@designpod/contracts";
 import type { MemoryProviderDefinition } from "../../../memory/memory-provider-descriptor.js";
 import {
   connectionModeFields,

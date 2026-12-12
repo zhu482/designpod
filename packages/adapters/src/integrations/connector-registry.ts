@@ -5,8 +5,8 @@ import type {
   ConnectorProvider,
   ConnectorTool,
   ManagedConnectorProvider,
-} from "@opendesignbot/adapter-kit";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { getLogger } from "@designpod/logging";
 import type { ComposioProvider } from "../providers/integration/composio/composio-connector.js";
 import { sanitizeIntegrationError } from "../providers/integration/composio/composio-connector.js";
 

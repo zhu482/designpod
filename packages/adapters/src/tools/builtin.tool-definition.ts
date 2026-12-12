@@ -1,5 +1,5 @@
-import type { ConnectorTool } from "@opendesignbot/adapter-kit";
-import { FLEET_TOOL_NAMES } from "@opendesignbot/contracts";
+import type { ConnectorTool } from "@designpod/adapter-kit";
+import { FLEET_TOOL_NAMES } from "@designpod/contracts";
 import { meetingTranscriptTool } from "../meetings/meeting-chat.tool-definition.js";
 import { personalCalendarTools } from "../personal-calendar/personal-calendar.tool-definition.js";
 import { computerTools } from "./builtin-computer.tool-definition.js";

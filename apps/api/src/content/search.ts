@@ -1,9 +1,9 @@
-import type { Actor, MessageBlock, SearchHit } from "@opendesignbot/contracts";
+import type { Actor, MessageBlock, SearchHit } from "@designpod/contracts";
 import {
   GROUP_MEMBER_MIN,
   isSystemHiddenBotSpawnKey,
   SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   displayName,
   escapeJsonSearchWildcards,
@@ -11,8 +11,8 @@ import {
   extractLinksFromText,
   matchesSearchQuery,
   snippetAroundMatch,
-} from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
 import {
   contentEncryptionOf,
   INDEXED_MESSAGE,
@@ -20,7 +20,7 @@ import {
   Prisma,
   storedMessageBlocks,
   UNINDEXED_MESSAGE,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 
 const SEARCH_LIMIT = 25;
 /** Cap name matches so content hits (messages/files/links/routines) keep most of the budget. */

@@ -1,9 +1,9 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { ConnectionCatalogItem, McpServer, PluginMarketplaceEntry } from "@opendesignbot/contracts";
-import { mcpServerConnection } from "@opendesignbot/contracts";
-import { catalogItemAccounts, catalogItemKey } from "@opendesignbot/core";
-import { mcpServerStatusLabel } from "@opendesignbot/i18n/plugin-catalog";
-import { Button, SectionHeading } from "@opendesignbot/ui-web";
+import type { ConnectionCatalogItem, McpServer, PluginMarketplaceEntry } from "@designpod/contracts";
+import { mcpServerConnection } from "@designpod/contracts";
+import { catalogItemAccounts, catalogItemKey } from "@designpod/core";
+import { mcpServerStatusLabel } from "@designpod/i18n/plugin-catalog";
+import { Button, SectionHeading } from "@designpod/ui-web";
 import { Check, ChevronLeft, CircleAlert, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { ROW_BUTTON, ROW_HOVER, ROW_SHELL } from "../../components/integrations/plugin-marketplace";

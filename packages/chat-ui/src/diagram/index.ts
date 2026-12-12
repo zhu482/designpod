@@ -1,1 +1,1 @@
-export * from "@opendesignbot/core/diagram";
+export * from "@designpod/core/diagram";

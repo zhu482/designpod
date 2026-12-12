@@ -1,18 +1,18 @@
-import type { BackgroundJobPayloads, JobPublisher, JobQueueOrder } from "@opendesignbot/adapter-kit";
-import { messagingInboundSettleJobKey, messagingInboundSettleQueue } from "@opendesignbot/adapter-kit";
+import type { BackgroundJobPayloads, JobPublisher, JobQueueOrder } from "@designpod/adapter-kit";
+import { messagingInboundSettleJobKey, messagingInboundSettleQueue } from "@designpod/adapter-kit";
 import {
   ARTIFACT_NAME_MAX_LENGTH,
   ATTACHMENT_MAX_BYTES,
   ATTACHMENT_MAX_COUNT,
   isAllowedAttachmentMimeType,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   inferAttachmentMimeType,
   messageBlockForArtifact,
   promptTextForAttachments,
   sanitizeMessagingLabel,
-} from "@opendesignbot/core";
-import type { ContentLocation, PrismaClient, ThreadEvents } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { ContentLocation, PrismaClient, ThreadEvents } from "@designpod/db";
 import {
   accountDeactivated,
   ContentDecryptionError,
@@ -22,8 +22,8 @@ import {
   encryptText,
   Prisma,
   SpaceDeletionInProgressError,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { wakeRun } from "../../runs/wakeups/wake-run.js";
 import {
   inboundDeliveryClientNonce,

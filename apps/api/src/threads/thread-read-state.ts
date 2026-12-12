@@ -1,12 +1,12 @@
 import { ORPCError } from "@orpc/server";
-import type { Actor } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { Actor } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
 import {
   markThreadReadFor,
   markThreadUnreadFromFor,
   setThreadSnoozeFor,
   setThreadUnreadFor,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import type { ThreadTarget } from "./thread-target.js";
 
 /** The actor's own read state for a chat. */

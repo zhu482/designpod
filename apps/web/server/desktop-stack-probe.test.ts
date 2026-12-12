@@ -8,7 +8,7 @@ import {
   DESKTOP_STACK_CHALLENGE_HEADER,
   DESKTOP_STACK_PROOF_HEADER,
   stackIdentityProof,
-} from "@opendesignbot/core/node/desktop-stack-identity";
+} from "@designpod/core/node/desktop-stack-identity";
 import { afterEach, describe, expect, it } from "vitest";
 import { createWebServer } from "./standalone-server.js";
 

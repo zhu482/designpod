@@ -1,7 +1,7 @@
-import type { AdapterContext, BackgroundJobPayloads, JobPublisher } from "@opendesignbot/adapter-kit";
-import { memoryPurgeHistoryJob } from "@opendesignbot/adapter-kit";
-import type { PrismaClient } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+import type { AdapterContext, BackgroundJobPayloads, JobPublisher } from "@designpod/adapter-kit";
+import { memoryPurgeHistoryJob } from "@designpod/adapter-kit";
+import type { PrismaClient } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import type { MemoryProviderResolver } from "./memory-provider-factory.js";
 
 /** Clear removes conversation-derived memory (summaries and learned turns) of the cleared chat's

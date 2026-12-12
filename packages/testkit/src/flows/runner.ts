@@ -10,10 +10,10 @@ import type {
   ComputerRef,
   JobPublisher,
   SandboxProvider,
-} from "@opendesignbot/adapter-kit";
-import type { MessageBlock } from "@opendesignbot/contracts";
-import { WORKING_RUN_STATUSES } from "@opendesignbot/core";
-import type { createDb } from "@opendesignbot/db";
+} from "@designpod/adapter-kit";
+import type { MessageBlock } from "@designpod/contracts";
+import { WORKING_RUN_STATUSES } from "@designpod/core";
+import type { createDb } from "@designpod/db";
 import type { EvalJudge, JudgeInput, Judgment } from "../evals/judge.js";
 import { createEvalJudge } from "../evals/judge.js";
 import { sessionCookieHeader } from "../index.js";

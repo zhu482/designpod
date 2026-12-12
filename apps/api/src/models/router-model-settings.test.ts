@@ -1,10 +1,10 @@
 import { RPCHandler } from "@orpc/server/fetch";
-import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
-import { listPiCatalog } from "@opendesignbot/adapters";
-import type { Actor, BillingStatus } from "@opendesignbot/contracts";
-import { MAX_MODEL_SETTINGS_PER_CONNECTION, REPLY_QUOTE_MAX_LENGTH } from "@opendesignbot/contracts";
-import { MODEL_REQUIRED_SEND_ERROR } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
+import { SecretStoreUnavailableError } from "@designpod/adapter-kit";
+import { listPiCatalog } from "@designpod/adapters";
+import type { Actor, BillingStatus } from "@designpod/contracts";
+import { MAX_MODEL_SETTINGS_PER_CONNECTION, REPLY_QUOTE_MAX_LENGTH } from "@designpod/contracts";
+import { MODEL_REQUIRED_SEND_ERROR } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import type { RouterHandler } from "../router-test-support.js";

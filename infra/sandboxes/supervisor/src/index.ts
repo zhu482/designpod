@@ -1,8 +1,8 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
-import { SERVICE_NAMES } from "@opendesignbot/logging";
-import { createRootLogger } from "@opendesignbot/logging/axiom";
+import { SERVICE_NAMES } from "@designpod/logging";
+import { createRootLogger } from "@designpod/logging/axiom";
 import { computerResourceLimits } from "./computer-spec.js";
 import { computerEgressSetting, screenNetworkMode } from "./context.js";
 import { ensureComputerEgress } from "./egress.js";

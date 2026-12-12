@@ -1,6 +1,6 @@
 "use client";
 
-import type { ExecutionSnapshot } from "@loom/contracts";
+import type { ExecutionSnapshot } from "@designpod/canvas-contracts";
 import React from "react";
 import type {
   ArtifactTemplatePickerProps,
@@ -139,7 +139,7 @@ export type CanvasModelIconRenderer = (props: CanvasModelIconProps) => React.Rea
 
 export interface CanvasUiHost {
   renderWorkflowQuestion?: (
-    snapshot: import("@loom/contracts").WorkflowCanvasRun,
+    snapshot: import("@designpod/canvas-contracts").WorkflowCanvasRun,
   ) => React.ReactNode;
   /** Read at submission only. Never store this result in canvas or workflow state. */
   getExecutionSnapshot?: () => ExecutionSnapshot;
@@ -237,14 +237,14 @@ export interface CanvasUiHost {
     clipboardMeta?: Record<string, unknown>;
     fallbackThumbnailBase64?: string;
     notes?: string;
-  }) => Promise<import("@loom/contracts").LoomFigmaImportResult | null>;
+  }) => Promise<import("@designpod/canvas-contracts").LoomFigmaImportResult | null>;
   /** Import a Figma share link through the official REST API (requires a Figma token). */
   importFigmaUrl?: (input: {
     url: string;
     notes?: string;
     bypassCache?: boolean;
   }) => Promise<
-    | import("@loom/contracts").LoomFigmaImportResult
+    | import("@designpod/canvas-contracts").LoomFigmaImportResult
     | { tokenRequired: true; reason: "missing" | "rejected" }
     | null
   >;

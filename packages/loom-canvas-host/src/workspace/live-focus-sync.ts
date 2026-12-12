@@ -1,4 +1,4 @@
-import type { LoomCanvasFileStatResult, LoomCanvasReadTextResult } from "@loom/contracts/ipc";
+import type { LoomCanvasFileStatResult, LoomCanvasReadTextResult } from "@designpod/canvas-contracts/ipc";
 
 export interface LiveFocusPatch {
   agentId: string;

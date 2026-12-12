@@ -6,7 +6,7 @@ import type {
   PageImages,
   PageSectionAnchor,
   PageState,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   ensureAiDataConsent,
   newClientId,
@@ -14,8 +14,8 @@ import {
   pageReply,
   pageReplyText,
   pageViewerDocument,
-} from "@opendesignbot/core";
-import { bestEffort } from "@opendesignbot/logging/best-effort";
+} from "@designpod/core";
+import { bestEffort } from "@designpod/logging/best-effort";
 import type { QueryKey } from "@tanstack/react-query";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {

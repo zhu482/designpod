@@ -1,15 +1,15 @@
-import type { ModelCallObserver } from "@opendesignbot/adapter-kit";
+import type { ModelCallObserver } from "@designpod/adapter-kit";
 import {
   creditAccount,
   organizationForMember,
   recordModelCreditReceipt,
   reserveModelCredits,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpDecisionProvider } from "../../approvals/http-decisions.js";
 import { hostedModelCreditObserver } from "./model-credit-observer.js";
 
-vi.mock("@opendesignbot/db", () => ({
+vi.mock("@designpod/db", () => ({
   organizationForMember: vi.fn(),
   creditAccount: vi.fn(),
   reserveModelCredits: vi.fn(),

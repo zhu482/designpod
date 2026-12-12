@@ -2,7 +2,7 @@ import {
   PAGE_ASK_MAX_LENGTH,
   PAGE_NOTIFY_BODY_MAX_LENGTH,
   PAGE_NOTIFY_TITLE_MAX_LENGTH,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 
 const ASK_MESSAGE = "odb-page:ask";
 const ANSWER_MESSAGE = "odb-page:answer";

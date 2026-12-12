@@ -6,15 +6,15 @@ import type {
   FlowNode,
   FlowNodeChange,
   LoomFlowCanvasApi,
-} from "@loom/canvas-workbench";
+} from "@designpod/canvas-workbench";
 import {
   BaseEdge,
   EdgeLabelRenderer,
   getBezierPath,
   LoomFlowCanvasShell,
   onLoomCanvasEvent,
-} from "@loom/canvas-workbench";
-import type { LoomMediaModelsResult, LoomPersonalAsset } from "@loom/contracts/ipc";
+} from "@designpod/canvas-workbench";
+import type { LoomMediaModelsResult, LoomPersonalAsset } from "@designpod/canvas-contracts/ipc";
 import type {
   LoomNotificationChannel,
   LoomWorkflowApprovalSubmitInput,
@@ -24,9 +24,9 @@ import type {
   LoomWorkflowNodeKind,
   LoomWorkflowRun,
   LoomWorkflowSummary,
-} from "@loom/contracts/workflow-graph";
-import type { ConnectedModelChoice } from "@opendesignbot/core";
-import { ListSearchInput, toast } from "@opendesignbot/ui-web";
+} from "@designpod/canvas-contracts/workflow-graph";
+import type { ConnectedModelChoice } from "@designpod/core";
+import { ListSearchInput, toast } from "@designpod/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { MediaLightbox } from "../../../components/MediaLightbox";
 import {

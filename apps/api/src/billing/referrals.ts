@@ -1,8 +1,8 @@
 import { randomInt } from "node:crypto";
-import type { BillingProvider } from "@opendesignbot/adapter-kit";
-import type { BillingStatus } from "@opendesignbot/contracts";
-import { BYOK_TIERS } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { BillingProvider } from "@designpod/adapter-kit";
+import type { BillingStatus } from "@designpod/contracts";
+import { BYOK_TIERS } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
 import {
   billingAccountForOrganization,
   extendByokFreePeriod,
@@ -11,8 +11,8 @@ import {
   isUniqueViolation,
   needsBillingPortal,
   reconcileCreditPurchase,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 
 const CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 const CODE_LENGTH = 8;

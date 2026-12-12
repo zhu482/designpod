@@ -1,6 +1,6 @@
-import type { UnreferencedMachine, UnreferencedMachineRecords } from "@opendesignbot/adapter-kit";
-import { deadlineSignal, retry, withAbort } from "@opendesignbot/core";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
+import type { UnreferencedMachine, UnreferencedMachineRecords } from "@designpod/adapter-kit";
+import { deadlineSignal, retry, withAbort } from "@designpod/core";
+import { bestEffort, getLogger } from "@designpod/logging";
 
 const ATTEMPTS = 4;
 /**

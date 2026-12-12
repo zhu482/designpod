@@ -1,13 +1,13 @@
-import type { ConnectorProvider, JobPublisher, SecretStore } from "@opendesignbot/adapter-kit";
-import { routineJobKey, routineWakeupJob } from "@opendesignbot/adapter-kit";
-import type { ChatPreferencesPatch, RoutineWatch } from "@opendesignbot/contracts";
+import type { ConnectorProvider, JobPublisher, SecretStore } from "@designpod/adapter-kit";
+import { routineJobKey, routineWakeupJob } from "@designpod/adapter-kit";
+import type { ChatPreferencesPatch, RoutineWatch } from "@designpod/contracts";
 import {
   ROUTINE_NAME_MAX_LENGTH,
   ROUTINE_WATCH_MIN_MINUTES,
   RoutineEmailSendersSchema,
   RoutineWatchSchema,
   TimeZoneSchema,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   cronFromPreset,
   isOneShotRoutineCron,
@@ -18,10 +18,10 @@ import {
   unevenInterval,
   wallClock,
   zonedDateTime,
-} from "@opendesignbot/core";
-import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
-import { Prisma, runAsSystemInTransaction } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/core";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
+import { Prisma, runAsSystemInTransaction } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import {
   newRoutineEnd,
   routineEndError,

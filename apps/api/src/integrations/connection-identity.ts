@@ -1,8 +1,8 @@
-import type { AdapterContext, ManagedConnectorProvider } from "@opendesignbot/adapter-kit";
-import { connectionOwnerWhere } from "@opendesignbot/adapters";
-import { mapConcurrent } from "@opendesignbot/core";
-import type { Prisma } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+import type { AdapterContext, ManagedConnectorProvider } from "@designpod/adapter-kit";
+import { connectionOwnerWhere } from "@designpod/adapters";
+import { mapConcurrent } from "@designpod/core";
+import type { Prisma } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 
 export async function findDuplicateAccount(
   tx: Pick<Prisma.TransactionClient, "connection">,

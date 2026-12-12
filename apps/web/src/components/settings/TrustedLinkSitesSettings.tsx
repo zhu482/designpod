@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { Button } from "@opendesignbot/ui-web";
+import { Button } from "@designpod/ui-web";
 import { useTrustedLinkSites } from "../../lib/integrations/trusted-link-sites";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
 import { SpaceRpcProvider } from "../../lib/query/space-rpc";

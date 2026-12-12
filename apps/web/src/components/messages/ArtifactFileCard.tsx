@@ -1,11 +1,11 @@
 import { i18n } from "@lingui/core";
 import { t as translate } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { ChatMarkdown } from "@opendesignbot/chat-ui/web";
-import { buildSvgImageDataUrl, svgToPngBlob } from "@opendesignbot/chat-ui/svg-preview";
-import { artifactPreviewKind, isAttachmentAudioMimeType } from "@opendesignbot/contracts";
-import { fileSizeParts } from "@opendesignbot/core";
-import { bestEffort } from "@opendesignbot/logging/best-effort";
+import { ChatMarkdown } from "@designpod/chat-ui/web";
+import { buildSvgImageDataUrl, svgToPngBlob } from "@designpod/chat-ui/svg-preview";
+import { artifactPreviewKind, isAttachmentAudioMimeType } from "@designpod/contracts";
+import { fileSizeParts } from "@designpod/core";
+import { bestEffort } from "@designpod/logging/best-effort";
 import {
   Button,
   CopyTextFallback,
@@ -15,7 +15,7 @@ import {
   DialogTitle,
   Spinner,
   toast,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import {
   Bookmark as BookmarkPlus,
   Check,

@@ -3,8 +3,8 @@ import type {
   ComputerRef,
   ProcessEvent,
   SandboxProvider,
-} from "@opendesignbot/adapter-kit";
-import type { PrismaClient } from "@opendesignbot/db";
+} from "@designpod/adapter-kit";
+import type { PrismaClient } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import {
   diskNoteInstruction,

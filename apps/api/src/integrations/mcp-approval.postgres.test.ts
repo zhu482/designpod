@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { createRouterClient } from "@orpc/server";
-import type { Actor, MessageBlock } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { Actor, MessageBlock } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
 import {
   createDb,
   createThreadMessageInTransaction,
   runAsSystem,
   runAsTenant,
   storedMessageBlocks,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";

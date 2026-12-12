@@ -1,5 +1,5 @@
-import type { VoiceProvider, VoiceUsage } from "@opendesignbot/adapter-kit";
-import type { VoiceCatalogEntry } from "@opendesignbot/contracts";
+import type { VoiceProvider, VoiceUsage } from "@designpod/adapter-kit";
+import type { VoiceCatalogEntry } from "@designpod/contracts";
 import type { VoiceConnectionFields, VoiceProviderOptions } from "./voice-provider-descriptor.js";
 import type { VoiceProviderId } from "./voice-providers.js";
 import { knownVoiceProvider, voiceProviders } from "./voice-providers.js";

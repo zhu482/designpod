@@ -5,21 +5,21 @@ import {
   RichInlineImageChip,
   RichInlinePillChip,
   RichInlineSurface,
-} from "@loom/components";
+} from "@designpod/canvas-components";
 import type {
   ArtifactDescriptor,
   ArtifactPageOptions,
   ArtifactPresentationOptions,
   ArtifactTextOptions,
   CanvasResultSnapshot,
-} from "@loom/contracts";
+} from "@designpod/canvas-contracts";
 import {
   canvasArtifactProjection,
   dispatchLoomToast,
   humanizeErrorMessage,
   PROJECT_LAYOUT,
   projectLayoutPath,
-} from "@loom/contracts";
+} from "@designpod/canvas-contracts";
 import type { Node, NodeProps } from "@xyflow/react";
 import { Handle, NodeResizer, Position } from "@xyflow/react";
 import {
@@ -325,7 +325,7 @@ export type CanvasBasicNode = {
   storyboardEntryMode?: StoryboardEntryMode;
   /** User-authored context layered on top of connected text when generating shots. */
   storyboardPrompt?: string;
-  storyboardRequirements?: import("@loom/contracts").ReportStoryboardRequirements;
+  storyboardRequirements?: import("@designpod/canvas-contracts").ReportStoryboardRequirements;
   /** First delivery only; manual movement is never continuously constrained. */
   storyboardInitialLayoutPending?: boolean;
   /** One-time marker after Plan A (Text → Assets → Storyboard) alignment has been applied. */

@@ -1,8 +1,8 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import type { JobPublisher, JobQueueOrder, JobWorkerHost } from "@opendesignbot/adapter-kit";
-import { liveModelCatalogEnabled, unwrapEnvFromKeyManager } from "@opendesignbot/adapters";
-import { loadRootEnv } from "@opendesignbot/core/node/load-root-env";
-import { stopOnShutdownSignals } from "@opendesignbot/core/node/shutdown-signals";
+import type { JobPublisher, JobQueueOrder, JobWorkerHost } from "@designpod/adapter-kit";
+import { liveModelCatalogEnabled, unwrapEnvFromKeyManager } from "@designpod/adapters";
+import { loadRootEnv } from "@designpod/core/node/load-root-env";
+import { stopOnShutdownSignals } from "@designpod/core/node/shutdown-signals";
 import { startWorkerHealth } from "./health.js";
 
 loadRootEnv();
@@ -63,18 +63,18 @@ import {
   userDeviceForwardSecret,
   withHostComputerScreen,
   withRunWorker,
-} from "@opendesignbot/adapters";
-import { emailCopyAvailable } from "@opendesignbot/auth/email-copy";
-import { LIFECYCLE_EMAIL_KINDS } from "@opendesignbot/contracts";
-import { abortableDelay, parseEnvFlag } from "@opendesignbot/core";
+} from "@designpod/adapters";
+import { emailCopyAvailable } from "@designpod/auth/email-copy";
+import { LIFECYCLE_EMAIL_KINDS } from "@designpod/contracts";
+import { abortableDelay, parseEnvFlag } from "@designpod/core";
 import {
   MAX_SANDBOX_COMMAND_TIMEOUT_MS,
   sandboxCommandTimeoutExceedsMax,
-} from "@opendesignbot/core/node/sandbox-command";
+} from "@designpod/core/node/sandbox-command";
 import {
   resolveEncryptionKey,
   resolveSupervisorToken,
-} from "@opendesignbot/core/node/secrets-guard";
+} from "@designpod/core/node/secrets-guard";
 import {
   createBoardEvents,
   createDb,
@@ -82,11 +82,11 @@ import {
   databaseOutage,
   parsePositiveInteger,
   runAsSystem,
-} from "@opendesignbot/db";
-import { bestEffort, SERVICE_NAMES } from "@opendesignbot/logging";
-import { createRootLogger } from "@opendesignbot/logging/axiom";
-import { watchEventLoopStalls } from "@opendesignbot/logging/event-loop";
-import { MarkdownMemoryStore } from "@opendesignbot/memory";
+} from "@designpod/db";
+import { bestEffort, SERVICE_NAMES } from "@designpod/logging";
+import { createRootLogger } from "@designpod/logging/axiom";
+import { watchEventLoopStalls } from "@designpod/logging/event-loop";
+import { MarkdownMemoryStore } from "@designpod/memory";
 
 const logger = await createRootLogger(SERVICE_NAMES.worker);
 

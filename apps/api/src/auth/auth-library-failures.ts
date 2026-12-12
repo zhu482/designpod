@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { databaseOutage } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+import { databaseOutage } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import {
   DATABASE_RETRY_AFTER_SECONDS,
   failedOnDatabaseOutage,

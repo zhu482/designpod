@@ -5,13 +5,13 @@ import type {
   ModelBilling,
   ModelCredentialFailedState,
   ModelCredentialRetireReason,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import {
   canonicalPiProviderId,
   creditOfferingFromConnectionId,
   OPENAI_COMPATIBLE_PROVIDER_ID,
-} from "@opendesignbot/contracts";
-import { MISSING_MODEL_RUN_ERROR, savedThinkingLevel } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import { MISSING_MODEL_RUN_ERROR, savedThinkingLevel } from "@designpod/core";
 import { isLocalCliProvider } from "../../cli-models/agent-clis.js";
 import {
   approvedModelCreditOffering,

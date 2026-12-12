@@ -5,7 +5,7 @@ import type {
   WebProvider,
   WebSearchHit,
   WebSearchRequest,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import { z } from "zod";
 import { combineSignals } from "../../../integrations/connector-safety.js";
 import type { RemoteTransportDependencies } from "../../../mcp/remote-mcp.js";

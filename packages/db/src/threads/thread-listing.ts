@@ -4,7 +4,7 @@ import {
   BACKGROUND_RUN_TRIGGERS,
   isDeliveryMessage,
   plainTextFromMarkdown,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import type { PrismaClient } from "../database/client.js";
 import { Prisma } from "../database/client.js";
 

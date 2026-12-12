@@ -1,7 +1,7 @@
-import type { ConnectorApp } from "@opendesignbot/adapter-kit";
-import { isBackgroundRunTrigger, redactSecrets } from "@opendesignbot/core";
-import { normalizedHttpUrl } from "@opendesignbot/core/egress";
-import { getLogger } from "@opendesignbot/logging";
+import type { ConnectorApp } from "@designpod/adapter-kit";
+import { isBackgroundRunTrigger, redactSecrets } from "@designpod/core";
+import { normalizedHttpUrl } from "@designpod/core/egress";
+import { getLogger } from "@designpod/logging";
 import { executeCloudAgentTool } from "../../cloud-agents/cloud-agent-service.js";
 import { connectApp } from "../../integrations/connect-app.js";
 import {

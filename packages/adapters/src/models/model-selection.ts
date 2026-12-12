@@ -1,15 +1,15 @@
-import { readDisabledCredentialIdsFromDisk } from "@loom/engine/workspace-settings-reader";
-import type { SecretStore } from "@opendesignbot/adapter-kit";
-import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
-import type { Actor, ModelSettings } from "@opendesignbot/contracts";
+import { readDisabledCredentialIdsFromDisk } from "@designpod/studio-engine/workspace-settings-reader";
+import type { SecretStore } from "@designpod/adapter-kit";
+import { SecretStoreUnavailableError } from "@designpod/adapter-kit";
+import type { Actor, ModelSettings } from "@designpod/contracts";
 import {
   ConnectionSetupError,
   canonicalPiProviderId,
   selectCompatibleModelCredential,
   usableModelId,
-} from "@opendesignbot/contracts";
-import { MODEL_UNPRICED_FOR_CREDITS_ERROR } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
+} from "@designpod/contracts";
+import { MODEL_UNPRICED_FOR_CREDITS_ERROR } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
 import {
   chooseModelCredential,
   findModelCredential,
@@ -17,7 +17,7 @@ import {
   GUEST_ROLE,
   modelCredentialProviderFilter,
   organizationForMember,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { isLocalCliProvider } from "../cli-models/agent-clis.js";
 import { approvedModelCreditOffering, modelCreditOfferings } from "../model-credits/offerings.js";
 import { availableModelCreditOfferings } from "../model-credits/routing.js";

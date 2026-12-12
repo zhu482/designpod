@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import type { RoutineWatchState } from "@opendesignbot/contracts";
-import { redactSecrets } from "@opendesignbot/core";
+import type { RoutineWatchState } from "@designpod/contracts";
+import { redactSecrets } from "@designpod/core";
 import { RoutineWatchError } from "./routine-watch-errors.js";
 
 /** Above this, a watch keeps only the fingerprint and reports a count. */

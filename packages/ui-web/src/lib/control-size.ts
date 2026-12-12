@@ -1,7 +1,7 @@
-import type { ControlSize } from "@opendesignbot/ui-tokens/layout";
+import type { ControlSize } from "@designpod/ui-tokens/layout";
 
 /**
- * The Tailwind classes for each control height in `@opendesignbot/ui-tokens`, used by every form control
+ * The Tailwind classes for each control height in `@designpod/ui-tokens`, used by every form control
  * (Button, SelectTrigger, OptionSelect, Input). Tailwind finds classes by reading source, so they
  * are written out; `control-size.test.ts` holds them to the shared heights.
  */

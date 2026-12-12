@@ -1,4 +1,4 @@
-import type { AdapterContext, WebFetchProvider, WebSearchProvider } from "@opendesignbot/adapter-kit";
+import type { AdapterContext, WebFetchProvider, WebSearchProvider } from "@designpod/adapter-kit";
 import { imageToolResult } from "../media/tool-result-image.js";
 import { clampMaxChars, clampMaxResults, clampOffset } from "./web-limits.js";
 

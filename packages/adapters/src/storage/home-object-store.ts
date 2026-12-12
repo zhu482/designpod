@@ -9,9 +9,9 @@ import type {
   ObjectStorage,
   PortableFile,
   WorkspaceExportLimits,
-} from "@opendesignbot/adapter-kit";
-import { retry } from "@opendesignbot/core";
-import type { ContentKeyRing, ContentLocation, DataKey, PrismaClient } from "@opendesignbot/db";
+} from "@designpod/adapter-kit";
+import { retry } from "@designpod/core";
+import type { ContentKeyRing, ContentLocation, DataKey, PrismaClient } from "@designpod/db";
 import {
   ContentDecryptionError,
   ciphertextKeyId,
@@ -21,8 +21,8 @@ import {
   openArtifact,
   runAsSystem,
   sealArtifact,
-} from "@opendesignbot/db";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { bestEffort, getLogger } from "@designpod/logging";
 import { sandboxKindCapabilities } from "../computers/sandbox/sandbox-kind-capabilities.js";
 import { createObjectStorage } from "./create-object-storage.js";
 import { LocalAgentHomeStore, newRevision } from "./home.js";

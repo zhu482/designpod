@@ -1,5 +1,5 @@
-import { MAX_TRANSCRIPTION_RESPONSE_BYTES, VOICE_RESPONSE_TIMEOUT_MS } from "@opendesignbot/core";
-import { deferred } from "@opendesignbot/core/test-async";
+import { MAX_TRANSCRIPTION_RESPONSE_BYTES, VOICE_RESPONSE_TIMEOUT_MS } from "@designpod/core";
+import { deferred } from "@designpod/core/test-async";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   combineTranscript,

@@ -1,6 +1,6 @@
-import type { RoutineApprovalChange } from "@opendesignbot/contracts";
-import { RoutineApprovalField } from "@opendesignbot/contracts";
-import { formatCron, redactSecrets, sliceWellFormed } from "@opendesignbot/core";
+import type { RoutineApprovalChange } from "@designpod/contracts";
+import { RoutineApprovalField } from "@designpod/contracts";
+import { formatCron, redactSecrets, sliceWellFormed } from "@designpod/core";
 import type { routineEventsView } from "../routines/routine-triggers.js";
 import { localDateTime } from "../runs/assembly/current-time.prompt.js";
 

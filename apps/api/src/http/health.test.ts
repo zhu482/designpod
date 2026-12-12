@@ -1,5 +1,5 @@
-import { InfisicalSecretStore } from "@opendesignbot/adapters";
-import { logSinkHealth } from "@opendesignbot/logging";
+import { InfisicalSecretStore } from "@designpod/adapters";
+import { logSinkHealth } from "@designpod/logging";
 import { describe, expect, it, vi } from "vitest";
 import { infisicalFake } from "../../../../packages/adapters/src/secrets/secret-store-fake.js";
 import { DATABASE_CHECK_TIMEOUT_MS, healthRoutes } from "./health.js";

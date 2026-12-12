@@ -8,12 +8,12 @@ import type {
   BillingProvider,
   BillingSubscriptionSnapshot,
   BillingSubscriptionStatus,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import {
   BillingCheckoutCompletedError,
   BillingCustomerNotFoundError,
   BillingNoMonthlyCreditsError,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import {
   holdsBillingSubscription,
   parseStripeWebhook,

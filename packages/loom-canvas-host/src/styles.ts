@@ -1,6 +1,6 @@
 import "@xyflow/react/dist/style.css";
-import "@loom/workbench-ui/styles.css";
-import "@loom/canvas-workbench/styles.css";
+import "@designpod/workbench-ui/styles.css";
+import "@designpod/canvas-workbench/styles.css";
 import "./document/document-editor.css";
 import "./loom-figma-import-modal.css";
 import "./project-files-drawer.css";

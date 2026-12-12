@@ -1,6 +1,6 @@
-import type { AgentHomeStore, JobPublisher } from "@opendesignbot/adapter-kit";
-import { COMPUTER_RECOVERY_REQUIRED_ERROR } from "@opendesignbot/contracts";
-import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
+import type { AgentHomeStore, JobPublisher } from "@designpod/adapter-kit";
+import { COMPUTER_RECOVERY_REQUIRED_ERROR } from "@designpod/contracts";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
 import { DesktopSandbox, SandboxNotFoundError } from "novita-sandbox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {

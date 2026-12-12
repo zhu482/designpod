@@ -17,9 +17,9 @@ import {
   countMatchedTaxonomyAxes,
   projectDesignSystemToWebTaxonomy,
   taxonomyToSearchTerms,
-} from "@loom/contracts/asset-taxonomy";
-import type { DesignSystemAssetSummary } from "@loom/contracts/design-system";
-import type { WebInspirationItem } from "@loom/contracts/inspiration";
+} from "@designpod/canvas-contracts/asset-taxonomy";
+import type { DesignSystemAssetSummary } from "@designpod/canvas-contracts/design-system";
+import type { WebInspirationItem } from "@designpod/canvas-contracts/inspiration";
 import { writeFileAtomicSync } from "../atomic-fs.js";
 import {
   diversifyRankedCandidates,

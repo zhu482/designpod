@@ -2,7 +2,7 @@ import {
   BillingCheckoutCompletedError,
   BillingCustomerNotFoundError,
   BillingPaymentNotCompletedError,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import { describe, expect, it, vi } from "vitest";
 import {
   encodeStripeForm,

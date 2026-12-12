@@ -1,4 +1,4 @@
-import type { LoomWorkflowDefinition } from "@loom/contracts/workflow-graph";
+import type { LoomWorkflowDefinition } from "@designpod/canvas-contracts/workflow-graph";
 
 export interface LoomWorkflowIntentMatch {
   readonly workflowId: string;

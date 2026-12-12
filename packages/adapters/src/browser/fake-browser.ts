@@ -8,7 +8,7 @@ import type {
   BrowserSnapshotRequest,
   BrowserSnapshotResult,
   ComputerRef,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import { fetchSafeWebText } from "../web/web-ssrf.js";
 import { PageBrowserSessionStore, pageBrowserSessionKey } from "./page-browser-session.js";
 

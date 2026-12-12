@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { ProtectedBrowserError } from "@opendesignbot/adapters";
-import { ClientError, deadlineSignal } from "@opendesignbot/core";
+import { ProtectedBrowserError } from "@designpod/adapters";
+import { ClientError, deadlineSignal } from "@designpod/core";
 import {
   assertLeaseHeld,
   LeaseHeldError,
@@ -11,8 +11,8 @@ import {
   Prisma,
   runAsSystem,
   withLease,
-} from "@opendesignbot/db";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { bestEffort, getLogger } from "@designpod/logging";
 import type { RouterContext } from "./context.js";
 
 class InvalidOrganizationLoginAgentsError extends ClientError {

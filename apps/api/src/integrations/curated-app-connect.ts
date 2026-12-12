@@ -1,8 +1,8 @@
-import type { CompanionSkillSpec } from "@loom/engine/app-cli-manager";
-import { isAppCliId, LoomAppCliManager } from "@loom/engine/app-cli-manager";
-import type { JobPublisher } from "@opendesignbot/adapter-kit";
-import { wakeRun } from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
+import type { CompanionSkillSpec } from "@designpod/studio-engine/app-cli-manager";
+import { isAppCliId, LoomAppCliManager } from "@designpod/studio-engine/app-cli-manager";
+import type { JobPublisher } from "@designpod/adapter-kit";
+import { wakeRun } from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
 import {
   APP_CONNECTION_FOLLOW_UP_NONCE_PREFIX,
   CURATED_CLI_CONNECTOR_ID,
@@ -10,8 +10,8 @@ import {
   connectedAppBlock,
   findCuratedApp,
   normalizeCuratedEndpoint,
-} from "@opendesignbot/core";
-import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
 import {
   appendEventInTransaction,
   availableInSpace,
@@ -19,8 +19,8 @@ import {
   IsolationError,
   isUniqueViolation,
   THREAD_LOCK_TRANSACTION_OPTIONS,
-} from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import { requireBotThread } from "../bots/bot-thread.js";
 import { appConnectedPrompt } from "../bots/hidden-turns.prompt.js";
 import { resolveThreadTarget } from "../threads/thread-target.js";

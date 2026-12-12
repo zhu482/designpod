@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import type { LoomPresentationWorkspacePort } from "@loom/canvas-host/panels/presentation";
+import type { LoomPresentationWorkspacePort } from "@designpod/canvas-host/panels/presentation";
 import {
   buildPresentationScopedPrompt,
   LoomPresentationDetailWorkspace,
-} from "@loom/canvas-host/panels/presentation";
-import { formatWebSelectionChipLabel } from "@loom/canvas-host/panels/webpage";
+} from "@designpod/canvas-host/panels/presentation";
+import { formatWebSelectionChipLabel } from "@designpod/canvas-host/panels/webpage";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";

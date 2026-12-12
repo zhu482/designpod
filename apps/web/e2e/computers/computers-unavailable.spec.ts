@@ -1,6 +1,6 @@
 import type { Route } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import { deferred } from "@opendesignbot/core/test-async";
+import { deferred } from "@designpod/core/test-async";
 import { captureScreenshot, completeOnboarding, openBotPanel, signup } from "../helpers/helpers";
 
 async function patchJson(route: Route, patch: (body: { json?: Record<string, unknown> }) => void) {

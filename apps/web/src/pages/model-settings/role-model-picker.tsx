@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useListSearch } from "@opendesignbot/chat-ui/hooks";
-import { canonicalPiProviderId } from "@opendesignbot/contracts";
-import { modelCatalogSearchText, newestModelsFirst } from "@opendesignbot/core";
+import { useListSearch } from "@designpod/chat-ui/hooks";
+import { canonicalPiProviderId } from "@designpod/contracts";
+import { modelCatalogSearchText, newestModelsFirst } from "@designpod/core";
 import {
   Command,
   CommandEmpty,
@@ -14,7 +14,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import type { ReactElement } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ModelCatalogEntry } from "../../lib/models/model-auth";

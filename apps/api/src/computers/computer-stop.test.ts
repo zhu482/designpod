@@ -2,22 +2,22 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { RPCHandler } from "@orpc/server/fetch";
-import type { AdapterContext } from "@opendesignbot/adapter-kit";
+import type { AdapterContext } from "@designpod/adapter-kit";
 import {
   FakeSandboxProvider,
   InMemoryJobQueue,
   LocalAgentHomeStore,
   provisionComputer,
-} from "@opendesignbot/adapters";
-import { deferred } from "@opendesignbot/core/test-async";
-import type * as Db from "@opendesignbot/db";
-import type { PrismaClient } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import { deferred } from "@designpod/core/test-async";
+import type * as Db from "@designpod/db";
+import type { PrismaClient } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";
 
 // The plan's size is read from billing, which these Prisma doubles do not model.
-vi.mock("@opendesignbot/db", async (importOriginal) => ({
+vi.mock("@designpod/db", async (importOriginal) => ({
   ...(await importOriginal<typeof Db>()),
   planComputerSize: vi.fn(async () => "standard"),
 }));

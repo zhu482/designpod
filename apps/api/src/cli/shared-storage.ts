@@ -7,10 +7,10 @@ import {
   migrateLocalPushTokens,
   PrismaPushTokenStore,
   unwrapEnvFromKeyManager,
-} from "@opendesignbot/adapters";
-import { loadRootEnv } from "@opendesignbot/core/node/load-root-env";
-import { resolveEncryptionKey } from "@opendesignbot/core/node/secrets-guard";
-import { createDb } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import { loadRootEnv } from "@designpod/core/node/load-root-env";
+import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
+import { createDb } from "@designpod/db";
 
 loadRootEnv();
 await unwrapEnvFromKeyManager();

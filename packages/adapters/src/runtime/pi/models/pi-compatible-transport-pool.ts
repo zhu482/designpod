@@ -1,6 +1,6 @@
 import { setImmediate } from "node:timers/promises";
 import { getCACertificates } from "node:tls";
-import { bestEffort } from "@opendesignbot/logging";
+import { bestEffort } from "@designpod/logging";
 import type { Dispatcher } from "undici";
 import type { ResolveHostname } from "../../../network/network-address.js";
 import type { captureProxySettings } from "../../../network/proxy-dispatcher.js";

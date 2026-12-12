@@ -1,8 +1,8 @@
-import type { SecretStore } from "@opendesignbot/adapter-kit";
-import { lockMcpOAuthMaterial, persistPreparedSecret } from "@opendesignbot/adapters";
-import type { PrismaClient } from "@opendesignbot/db";
-import { serverSecretOwner } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+import type { SecretStore } from "@designpod/adapter-kit";
+import { lockMcpOAuthMaterial, persistPreparedSecret } from "@designpod/adapters";
+import type { PrismaClient } from "@designpod/db";
+import { serverSecretOwner } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import type { McpSecretMaterial } from "./mcp-material.js";
 import { legacyMcpArgs } from "./mcp-material.js";
 

@@ -94,7 +94,7 @@ describe.skipIf(!enabled)("persisted source-verified history followups", () => {
       });
       const dataDir = await mkdtemp(path.join(tmpdir(), "odb-history-followup-"));
       try {
-        const { createApp } = await import("@opendesignbot/api/app");
+        const { createApp } = await import("@designpod/api/app");
         const result = await runTrial(
           {
             id: "synthetic-source-verified-followups",

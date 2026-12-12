@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/server";
-import { routineWakeupJob } from "@opendesignbot/adapter-kit";
-import type { OwnerComputerRefusal } from "@opendesignbot/adapters";
+import { routineWakeupJob } from "@designpod/adapter-kit";
+import type { OwnerComputerRefusal } from "@designpod/adapters";
 import {
   botEventRoutines,
   firstWatchCheck,
@@ -11,9 +11,9 @@ import {
   routineComputerFingerprint,
   routineGroupThreadId,
   routineRunModelPin,
-} from "@opendesignbot/adapters";
-import type { Actor, CreateRoutineInput, Routine } from "@opendesignbot/contracts";
-import { canonicalPiProviderId, RoutineEmailSendersSchema } from "@opendesignbot/contracts";
+} from "@designpod/adapters";
+import type { Actor, CreateRoutineInput, Routine } from "@designpod/contracts";
+import { canonicalPiProviderId, RoutineEmailSendersSchema } from "@designpod/contracts";
 import {
   ClientError,
   displayName,
@@ -21,9 +21,9 @@ import {
   isOneShotRoutineCrons,
   nextCronDateAcrossStrict,
   routineScheduleDelayed,
-} from "@opendesignbot/core";
-import type { Prisma, PrismaClient } from "@opendesignbot/db";
-import { IsolationError } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { Prisma, PrismaClient } from "@designpod/db";
+import { IsolationError } from "@designpod/db";
 import type { RouterDeps } from "../router.js";
 import type { RouterContext } from "../routes/context.js";
 

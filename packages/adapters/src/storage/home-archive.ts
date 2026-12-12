@@ -2,8 +2,8 @@ import { constants } from "node:fs";
 import type { FileHandle } from "node:fs/promises";
 import { lstat, mkdir, open, readdir, realpath } from "node:fs/promises";
 import path from "node:path";
-import type { WorkspaceExportLimits } from "@opendesignbot/adapter-kit";
-import { WorkspaceTooLargeError } from "@opendesignbot/adapter-kit";
+import type { WorkspaceExportLimits } from "@designpod/adapter-kit";
+import { WorkspaceTooLargeError } from "@designpod/adapter-kit";
 import { fileHandlePath } from "./file-handle-path.js";
 import { isContained } from "./home.js";
 import {

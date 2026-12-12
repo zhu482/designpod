@@ -1,5 +1,5 @@
-import { SandboxRateLimitError } from "@opendesignbot/adapter-kit";
-import { deferred } from "@opendesignbot/core/test-async";
+import { SandboxRateLimitError } from "@designpod/adapter-kit";
+import { deferred } from "@designpod/core/test-async";
 import type { DesktopSandbox, Novita } from "novita-sandbox";
 import { RateLimitError, SandboxNotFoundError, TimeoutError } from "novita-sandbox";
 import { describe, expect, it, vi } from "vitest";

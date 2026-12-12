@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import type { Bot, ThreadMessage, ThreadSnapshot } from "@opendesignbot/contracts";
+import type { Bot, ThreadMessage, ThreadSnapshot } from "@designpod/contracts";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
@@ -25,7 +25,7 @@ vi.mock("../../../lib/calls/tts", () => ({
 }));
 const toastError = vi.hoisted(() => vi.fn());
 const toastDismiss = vi.hoisted(() => vi.fn());
-vi.mock("@opendesignbot/ui-web", () => ({ toast: { error: toastError, dismiss: toastDismiss } }));
+vi.mock("@designpod/ui-web", () => ({ toast: { error: toastError, dismiss: toastDismiss } }));
 
 const speaking: Bot = { id: "bot-b", autoSpeak: true } as unknown as Bot;
 

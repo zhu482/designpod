@@ -1,10 +1,10 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import type { AgentSkillCatalogEntry } from "@opendesignbot/contracts";
-import type { ComposerMention, SLASH_ACTIONS, SlashActionId } from "@opendesignbot/core";
-import { mentionChipKey, truncateSlashDescription } from "@opendesignbot/core";
-import { Button } from "@opendesignbot/ui-web";
+import type { AgentSkillCatalogEntry } from "@designpod/contracts";
+import type { ComposerMention, SLASH_ACTIONS, SlashActionId } from "@designpod/core";
+import { mentionChipKey, truncateSlashDescription } from "@designpod/core";
+import { Button } from "@designpod/ui-web";
 import {
   ArrowUp,
   AudioLines,

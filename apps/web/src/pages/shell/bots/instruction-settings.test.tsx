@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import type { Bot } from "@opendesignbot/contracts";
-import { deferred } from "@opendesignbot/core/test-async";
+import type { Bot } from "@designpod/contracts";
+import { deferred } from "@designpod/core/test-async";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { act } from "react";

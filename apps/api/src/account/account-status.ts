@@ -1,12 +1,12 @@
-import type { MeetingCalendarService, PushTokenStore } from "@opendesignbot/adapters";
-import type { DirectoryAccountChange } from "@opendesignbot/auth";
-import type { PrismaClient, SpaceDeparture, ThreadEvents } from "@opendesignbot/db";
+import type { MeetingCalendarService, PushTokenStore } from "@designpod/adapters";
+import type { DirectoryAccountChange } from "@designpod/auth";
+import type { PrismaClient, SpaceDeparture, ThreadEvents } from "@designpod/db";
 import {
   cancelDeactivatedAccountRuns,
   leaveInvitedSpaces,
   recordSecurityEvent,
   runAsSystem,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import type { DeviceStore } from "../auth/user-devices.js";
 import { revokeUserDevices } from "../auth/user-devices.js";
 

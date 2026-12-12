@@ -1,6 +1,6 @@
 // Operator control: model-credit-cap.js set <email> <total-usd> | clear|status <email>
-import { contentKeyProviderFromEnv, unwrapEnvFromKeyManager } from "@opendesignbot/adapters";
-import { createDb, modelCreditCapStatus, runAsSystem, setModelCreditCap } from "@opendesignbot/db";
+import { contentKeyProviderFromEnv, unwrapEnvFromKeyManager } from "@designpod/adapters";
+import { createDb, modelCreditCapStatus, runAsSystem, setModelCreditCap } from "@designpod/db";
 import { loadEnv } from "../env.js";
 
 const [action, address, dollars, ...extra] = process.argv.slice(2);

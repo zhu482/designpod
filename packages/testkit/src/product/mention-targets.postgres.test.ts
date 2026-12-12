@@ -1,9 +1,9 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { ComposioConnector, FakeComposioClient } from "@opendesignbot/adapters";
-import type { createApp } from "@opendesignbot/api/app";
-import { deferred } from "@opendesignbot/core/test-async";
+import { ComposioConnector, FakeComposioClient } from "@designpod/adapters";
+import type { createApp } from "@designpod/api/app";
+import { deferred } from "@designpod/core/test-async";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { sessionCookieHeader } from "../index.js";
 import { asSystem } from "../system-db.js";
@@ -26,7 +26,7 @@ describeWithDatabase("structured @ mention targets", () => {
   const dataDir = mkdtempSync(path.join(tmpdir(), "odb-mention-targets-"));
 
   beforeAll(async () => {
-    const { createApp } = await import("@opendesignbot/api/app");
+    const { createApp } = await import("@designpod/api/app");
     handles = await createApp({
       databaseUrl: process.env.DATABASE_URL!,
       dataDir,

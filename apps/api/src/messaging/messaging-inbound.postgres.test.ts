@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { MessagingInboundMessage, MessagingSurface } from "@opendesignbot/adapter-kit";
-import { messagingInboundSettleJob, messagingInboundSettleJobKey } from "@opendesignbot/adapter-kit";
+import type { MessagingInboundMessage, MessagingSurface } from "@designpod/adapter-kit";
+import { messagingInboundSettleJob, messagingInboundSettleJobKey } from "@designpod/adapter-kit";
 import {
   GraphileJobPublisher,
   MessagingDelivery,
@@ -8,9 +8,9 @@ import {
   ownerStopKey,
   sealSettleText,
   settleInboundMessage,
-} from "@opendesignbot/adapters";
-import { deferred } from "@opendesignbot/core/test-async";
-import type { PrismaClient } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import { deferred } from "@designpod/core/test-async";
+import type { PrismaClient } from "@designpod/db";
 import {
   asSystem,
   createDb,
@@ -18,7 +18,7 @@ import {
   provisionMessagingIdentity,
   runAsSystem,
   runAsTenant,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createMessagingInboundHandler } from "./messaging-inbound.js";
 

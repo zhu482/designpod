@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import type { DesktopSetup, DesktopStackProbeResponse } from "@opendesignbot/contracts";
-import { parseServerHeaders } from "@opendesignbot/contracts";
-import { isLoopbackHost, normalizeServerUrl } from "@opendesignbot/contracts/network-host";
+import type { DesktopSetup, DesktopStackProbeResponse } from "@designpod/contracts";
+import { parseServerHeaders } from "@designpod/contracts";
+import { isLoopbackHost, normalizeServerUrl } from "@designpod/contracts/network-host";
 import { t } from "../i18n.js";
 
 /** Managed desktop origin; development keeps its usual web/API ports. */
@@ -16,7 +16,7 @@ export const ODB_CLOUD_URL = "";
 export const CLOUD_MODE_ENABLED = false;
 export const PROBE_RESPONSE_LIMIT_BYTES = 64 * 1024;
 
-export { normalizeServerUrl } from "@opendesignbot/contracts/network-host";
+export { normalizeServerUrl } from "@designpod/contracts/network-host";
 
 export const SETUP_FILE_NAME = "setup.json";
 

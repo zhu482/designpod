@@ -3,10 +3,10 @@ import type {
   PaymentWalletCredential,
   PaymentWalletProvider,
   SecretStore,
-} from "@opendesignbot/adapter-kit";
-import { PaymentWalletDisconnected } from "@opendesignbot/adapter-kit";
-import { deferred } from "@opendesignbot/core/test-async";
-import type { PaymentWallet, PrismaClient } from "@opendesignbot/db";
+} from "@designpod/adapter-kit";
+import { PaymentWalletDisconnected } from "@designpod/adapter-kit";
+import { deferred } from "@designpod/core/test-async";
+import type { PaymentWallet, PrismaClient } from "@designpod/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeCleanupJobs } from "../secrets/secret-cleanup.test-support.js";
 import type { PaymentWalletDeps } from "./payment-wallets.js";

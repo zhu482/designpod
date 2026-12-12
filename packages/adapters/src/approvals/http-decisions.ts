@@ -6,9 +6,9 @@ import type {
   DecisionProviderOptions,
   DecisionRequest,
   DecisionResult,
-} from "@opendesignbot/adapter-kit";
-import { DecisionProviderError } from "@opendesignbot/adapter-kit";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { DecisionProviderError } from "@designpod/adapter-kit";
+import { bestEffort } from "@designpod/logging";
 import { z } from "zod";
 import { estimateTextTokens, lowTextTokens } from "../runtime/context/context-selection.js";
 import { readBodyCapped } from "../web/web-ssrf.js";

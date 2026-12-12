@@ -8,12 +8,12 @@ import type {
 } from "@earendil-works/pi-ai";
 import { clampThinkingLevel } from "@earendil-works/pi-ai";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
-import type { AgentRunRequest } from "@opendesignbot/adapter-kit";
+import type { AgentRunRequest } from "@designpod/adapter-kit";
 import {
   canonicalPiProviderId,
   DEFAULT_THINKING_LEVEL,
   usableModelId,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import { DEFAULT_OPENROUTER_MODEL_ID } from "../../models/deployment-model.js";
 import { withAzureRouting } from "../../models/endpoints/azure-openai-routing.js";
 import { withDataRetention } from "../../models/endpoints/data-retention.js";

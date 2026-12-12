@@ -1,4 +1,4 @@
-import { hasThinkingActivityMarker, parseBotAvatarValue } from "@opendesignbot/contracts";
+import { hasThinkingActivityMarker, parseBotAvatarValue } from "@designpod/contracts";
 import { isBackgroundRunTrigger, isRunWaitingOnUser, isRunWorking } from "../runs/run-state.js";
 
 /** Minimal public stream fields used by web and native activity projections. */

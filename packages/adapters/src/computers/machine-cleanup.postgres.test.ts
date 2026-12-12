@@ -7,16 +7,16 @@ import type {
   ComputerRef,
   UnreferencedMachine,
   UnreferencedMachineRecords,
-} from "@opendesignbot/adapter-kit";
-import { machineCleanupJobKey } from "@opendesignbot/adapter-kit";
-import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
+} from "@designpod/adapter-kit";
+import { machineCleanupJobKey } from "@designpod/adapter-kit";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
 import {
   asSystem,
   createDb,
   provisionMessagingIdentity,
   runAsSystem,
   runAsTenant,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeSandboxProvider } from "../providers/computer/fake/fake-sandbox.js";
 import { GraphileJobPublisher } from "../runs/wakeups/wakeup.js";

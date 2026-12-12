@@ -4,11 +4,11 @@ import type {
   SandboxProvider,
   UnreferencedMachine,
   UnreferencedMachineRecords,
-} from "@opendesignbot/adapter-kit";
-import { machineCleanupJob, machineCleanupJobKey } from "@opendesignbot/adapter-kit";
-import type { PrismaClient } from "@opendesignbot/db";
-import { runAsSystem } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { machineCleanupJob, machineCleanupJobKey } from "@designpod/adapter-kit";
+import type { PrismaClient } from "@designpod/db";
+import { runAsSystem } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 
 /** One try's provider budget; the queue's backoff spaces the tries. */
 const ATTEMPT_MS = 30_000;

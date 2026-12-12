@@ -8,9 +8,9 @@ import type {
   ComputerRef,
   JobPublisher,
   SandboxProvider,
-} from "@opendesignbot/adapter-kit";
-import { deferred } from "@opendesignbot/core/test-async";
-import type { PrismaClient } from "@opendesignbot/db";
+} from "@designpod/adapter-kit";
+import { deferred } from "@designpod/core/test-async";
+import type { PrismaClient } from "@designpod/db";
 import {
   asSystem,
   bootstrapUserSpace,
@@ -20,7 +20,7 @@ import {
   createSpaceForMember,
   runAsTenant,
   SpaceDeletionInProgressError,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { SpaceDeletionDeps } from "./space-deletion.js";
 import { deleteSpaceWithContent } from "./space-deletion.js";

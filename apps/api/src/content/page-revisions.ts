@@ -1,12 +1,12 @@
-import type { JobPublisher } from "@opendesignbot/adapter-kit";
+import type { JobPublisher } from "@designpod/adapter-kit";
 import {
   pageRevisionAuthorized,
   pageRevisionJob,
   pageRevisionRequestSelect,
-} from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
-import type { Prisma, PrismaClient, ThreadEvents } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
+import type { Prisma, PrismaClient, ThreadEvents } from "@designpod/db";
 import {
   canPageRequestRevision,
   IsolationError,
@@ -15,8 +15,8 @@ import {
   pageVersionImages,
   signalPage,
   verifiedPageAccount,
-} from "@opendesignbot/db";
-import { pageAbilities } from "@opendesignbot/page-kit/validate";
+} from "@designpod/db";
+import { pageAbilities } from "@designpod/page-kit/validate";
 import type { RouterDeps } from "../router.js";
 import { readPageReview, StalePageReviewError, writePageReview } from "./page-collaboration.js";
 

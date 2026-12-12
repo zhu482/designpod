@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { HistorySearchInput } from "@opendesignbot/contracts";
+import type { HistorySearchInput } from "@designpod/contracts";
 import { describe, expect, it } from "vitest";
 import { historyFixture } from "../evals/history-fixtures.js";
 import { runTrial } from "../evals/runner.js";
@@ -142,7 +142,7 @@ describe.skipIf(!enabled)("unfinished broad history search", () => {
     });
     const dataDir = await mkdtemp(path.join(tmpdir(), "odb-history-continuation-"));
     try {
-      const { createApp } = await import("@opendesignbot/api/app");
+      const { createApp } = await import("@designpod/api/app");
       const result = await runTrial(
         {
           id: "synthetic-history-continuation",

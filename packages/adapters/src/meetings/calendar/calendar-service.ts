@@ -4,13 +4,13 @@ import type {
   MeetingCalendarEvent,
   MeetingCalendarProvider,
   MeetingJoinRequest,
-} from "@opendesignbot/adapter-kit";
-import { MeetingCalendarScheduleRejected, RetryJobLaterError } from "@opendesignbot/adapter-kit";
-import type { Actor, MeetingCalendarUpcoming } from "@opendesignbot/contracts";
-import { ClientError, deadlineSignal } from "@opendesignbot/core";
-import type { HeldLease, Prisma, PrismaClient } from "@opendesignbot/db";
-import { assertLeaseHeld, LeaseHeldError, runAsSystem, withLease } from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { MeetingCalendarScheduleRejected, RetryJobLaterError } from "@designpod/adapter-kit";
+import type { Actor, MeetingCalendarUpcoming } from "@designpod/contracts";
+import { ClientError, deadlineSignal } from "@designpod/core";
+import type { HeldLease, Prisma, PrismaClient } from "@designpod/db";
+import { assertLeaseHeld, LeaseHeldError, runAsSystem, withLease } from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import { parseMeetingUrl } from "../meeting-link.js";
 import {
   countSpaceMeetingsForDay,

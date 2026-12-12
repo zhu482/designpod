@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type * as TimersPromises from "node:timers/promises";
 import type { FileUrlResponse, SandboxStateEnum } from "@boatdev/sdk";
 import { FetchError, ResponseError } from "@boatdev/sdk";
-import type { ComputerRef, PortableFile, StreamedPortableFile } from "@opendesignbot/adapter-kit";
+import type { ComputerRef, PortableFile, StreamedPortableFile } from "@designpod/adapter-kit";
 import {
   SandboxDamagedError,
   SandboxDiskTooLargeError,
@@ -13,14 +13,14 @@ import {
   SandboxUnresponsiveError,
   WorkspaceSaveFailedError,
   WorkspaceTooLargeError,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import {
   desktopWorkCommand,
   screenDisplayArgv,
   shellQuote,
-} from "@opendesignbot/core/node/desktop-runtime";
-import { deferred } from "@opendesignbot/core/test-async";
-import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
+} from "@designpod/core/node/desktop-runtime";
+import { deferred } from "@designpod/core/test-async";
+import { createLogger, createTestSink, installLogger } from "@designpod/logging";
 import { parse } from "shell-quote";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installPageBrowserCommand } from "../../../browser/page-browser-install.js";

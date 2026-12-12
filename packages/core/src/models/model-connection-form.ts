@@ -6,7 +6,7 @@ import type {
   ModelHeaderRow,
   SettingsScope,
   ThinkingLevel,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   compatibleEndpointPresets,
   ModelHeaderRowsSchema,
@@ -16,7 +16,7 @@ import {
   OPENAI_COMPATIBLE_PROVIDER_ID,
   openAiCompatibleConnectReady,
   savedCompatibleEndpointMatches,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import { clampCatalogThinkingLevel, pickCatalogModelId } from "./model-providers.js";
 
 type CatalogModel = Pick<

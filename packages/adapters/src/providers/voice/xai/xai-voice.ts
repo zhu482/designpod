@@ -9,9 +9,9 @@ import type {
   VoiceTranscribeRequest,
   VoiceUsage,
   VoiceVerifyResult,
-} from "@opendesignbot/adapter-kit";
-import { VoiceAccountError } from "@opendesignbot/adapter-kit";
-import { deadlineSignal } from "@opendesignbot/core";
+} from "@designpod/adapter-kit";
+import { VoiceAccountError } from "@designpod/adapter-kit";
+import { deadlineSignal } from "@designpod/core";
 import {
   readVoiceAudio,
   readVoiceJson,

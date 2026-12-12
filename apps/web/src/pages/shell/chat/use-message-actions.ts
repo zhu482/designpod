@@ -1,5 +1,5 @@
-import type { ThreadMessage } from "@opendesignbot/contracts";
-import { bestEffort } from "@opendesignbot/logging/best-effort";
+import type { ThreadMessage } from "@designpod/contracts";
+import { bestEffort } from "@designpod/logging/best-effort";
 import { useCallback } from "react";
 import { hasOpenDialog } from "../../../lib/platform/has-open-dialog";
 

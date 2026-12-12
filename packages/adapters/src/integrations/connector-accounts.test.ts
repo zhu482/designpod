@@ -1,4 +1,4 @@
-import type { ConnectedConnector, ConnectorTool } from "@opendesignbot/adapter-kit";
+import type { ConnectedConnector, ConnectorTool } from "@designpod/adapter-kit";
 import { describe, expect, it } from "vitest";
 import { catalogEntries, resolveCatalogCall } from "../tools/lazy-tool-catalog.js";
 import { resolveAccountToolCall, scopeConnectorTools } from "./connector-accounts.js";

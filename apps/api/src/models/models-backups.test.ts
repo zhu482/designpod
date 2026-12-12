@@ -1,8 +1,8 @@
-import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
-import * as adapters from "@opendesignbot/adapters";
-import { listPiCatalog, serializeModelSecret } from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import { getLogger } from "@opendesignbot/logging";
+import { SecretStoreUnavailableError } from "@designpod/adapter-kit";
+import * as adapters from "@designpod/adapters";
+import { listPiCatalog, serializeModelSecret } from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import { getLogger } from "@designpod/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {

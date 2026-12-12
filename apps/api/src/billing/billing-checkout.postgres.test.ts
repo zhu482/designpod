@@ -2,17 +2,17 @@ import type {
   BillingByokCheckoutRequest,
   BillingCheckoutRequest,
   BillingCreditCheckoutRequest,
-} from "@opendesignbot/adapter-kit";
-import { BillingEmulator } from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import { deferred } from "@opendesignbot/core/test-async";
-import type { PrismaClient } from "@opendesignbot/db";
+} from "@designpod/adapter-kit";
+import { BillingEmulator } from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import { deferred } from "@designpod/core/test-async";
+import type { PrismaClient } from "@designpod/db";
 import {
   asSystem,
   billingAccountForOrganization,
   createBillingAccount,
   createDb,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createBillingService } from "./billing.js";
 import { expireCheckoutLease, watchCheckoutLeaseClaims } from "./checkout-lease.test-support.js";

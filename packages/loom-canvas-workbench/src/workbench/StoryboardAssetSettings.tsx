@@ -2,8 +2,8 @@
 import { CanvasFailedState, humanizeCanvasFailureReason } from './CanvasFailedState';
 import React from 'react';
 import { storyboardStackStatus } from './storyboard-stack-state';
-import { Button, Select } from '@loom/components';
-import type { StoryboardAsset } from '@loom/contracts';
+import { Button, Select } from '@designpod/canvas-components';
+import type { StoryboardAsset } from '@designpod/canvas-contracts';
 import { CompositionSafeInput, CompositionSafeTextarea } from './CompositionSafeField';
 import { CanvasSegmentedControl } from './CanvasSegmentedControl';
 import { requireCanvasMenuRenderer, useCanvasUiHost } from '../platform/ui-host';

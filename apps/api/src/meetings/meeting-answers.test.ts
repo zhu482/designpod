@@ -1,8 +1,8 @@
-import type { AgentRunRequest, AgentRuntime } from "@opendesignbot/adapter-kit";
-import { estimateTextTokens } from "@opendesignbot/adapters";
-import type { Actor, MeetingTurn } from "@opendesignbot/contracts";
-import { MISSING_MODEL_RUN_ERROR } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { AgentRunRequest, AgentRuntime } from "@designpod/adapter-kit";
+import { estimateTextTokens } from "@designpod/adapters";
+import type { Actor, MeetingTurn } from "@designpod/contracts";
+import { MISSING_MODEL_RUN_ERROR } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import { createMeetingAnswers } from "./meeting-answers.js";
 

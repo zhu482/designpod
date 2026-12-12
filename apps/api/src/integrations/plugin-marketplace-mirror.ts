@@ -2,11 +2,11 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, extname, join, resolve } from "node:path";
-import { resolvePluginMarketplaceMirrorBase } from "@loom/engine";
-import type { PluginRepoFetcher, PluginRepoFile, PluginSourceRef } from "@opendesignbot/adapters";
-import { fetchGitHubRepo } from "@opendesignbot/adapters";
-import type { PluginMarketplaceEntry } from "@opendesignbot/contracts";
-import { pluginCategory } from "@opendesignbot/core";
+import { resolvePluginMarketplaceMirrorBase } from "@designpod/studio-engine";
+import type { PluginRepoFetcher, PluginRepoFile, PluginSourceRef } from "@designpod/adapters";
+import { fetchGitHubRepo } from "@designpod/adapters";
+import type { PluginMarketplaceEntry } from "@designpod/contracts";
+import { pluginCategory } from "@designpod/core";
 
 interface MirroredCatalogEntry extends PluginMarketplaceEntry {
   logoFile?: string | null;

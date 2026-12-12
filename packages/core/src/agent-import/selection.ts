@@ -2,7 +2,7 @@ import type {
   AgentImportCreateInput,
   AgentImportMemoryDestination,
   AgentImportPlan,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import { looksLikeCredential } from "./credentials.js";
 
 /**

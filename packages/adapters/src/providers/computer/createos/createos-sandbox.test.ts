@@ -4,13 +4,13 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type * as TimersPromises from "node:timers/promises";
 import { promisify } from "node:util";
-import type { ComputerRef, PortableFile, ProcessEvent } from "@opendesignbot/adapter-kit";
-import { SandboxUnavailableError } from "@opendesignbot/adapter-kit";
+import type { ComputerRef, PortableFile, ProcessEvent } from "@designpod/adapter-kit";
+import { SandboxUnavailableError } from "@designpod/adapter-kit";
 import {
   browserProfilePathForScreen,
   DEFAULT_DESKTOP_ENV,
-} from "@opendesignbot/core/node/desktop-runtime";
-import { deferred } from "@opendesignbot/core/test-async";
+} from "@designpod/core/node/desktop-runtime";
+import { deferred } from "@designpod/core/test-async";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { isSandboxGoneError } from "../../../computers/sandbox/sandbox-errors.js";
 import {

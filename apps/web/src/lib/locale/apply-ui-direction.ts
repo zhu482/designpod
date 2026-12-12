@@ -1,4 +1,4 @@
-import { textDirectionForLocale } from "@opendesignbot/core";
+import { textDirectionForLocale } from "@designpod/core";
 import { resolveUiLocale } from "./ui-locale";
 
 export function applyUiDirection(locale: string = resolveUiLocale()) {

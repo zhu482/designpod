@@ -1,5 +1,5 @@
-import { isBotChatRouteId, isReservedAppSegment } from "@opendesignbot/core";
-import { bestEffort } from "@opendesignbot/logging";
+import { isBotChatRouteId, isReservedAppSegment } from "@designpod/core";
+import { bestEffort } from "@designpod/logging";
 import type { BrowserWindow } from "electron";
 
 export const DEEP_LINK_SCHEME = "opendesignbot";

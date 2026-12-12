@@ -1,5 +1,5 @@
-import type { Routine } from "@opendesignbot/contracts";
-import { ROUTINE_MENTION_BATCH_MAX } from "@opendesignbot/contracts";
+import type { Routine } from "@designpod/contracts";
+import { ROUTINE_MENTION_BATCH_MAX } from "@designpod/contracts";
 
 type RoutineList = { botId: string; routines: Routine[] };
 type Pending = {

@@ -1,5 +1,5 @@
-import type { AdapterContext, PaidServiceProvider, ToolSearchHit } from "@opendesignbot/adapter-kit";
-import { bestEffort } from "@opendesignbot/logging";
+import type { AdapterContext, PaidServiceProvider, ToolSearchHit } from "@designpod/adapter-kit";
+import { bestEffort } from "@designpod/logging";
 import { describePaidService, findPaidServices } from "../../payments/paid-service-tools.js";
 import type { ToolSearchSource } from "./tool-search.js";
 

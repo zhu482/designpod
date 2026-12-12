@@ -8,7 +8,7 @@ import {
   parseSpreadsheetBytes,
   type CanvasTableData,
   type CanvasTableSheet,
-} from "@loom/contracts";
+} from "@designpod/canvas-contracts";
 
 export type SyncableModality = "image" | "video" | "page" | "text" | "table" | "chart" | "audio";
 

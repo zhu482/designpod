@@ -1,5 +1,5 @@
-import type { OrganizationList } from "@opendesignbot/contracts";
-import { organizationLandingSpaceId, organizationOfSpace } from "@opendesignbot/core";
+import type { OrganizationList } from "@designpod/contracts";
+import { organizationLandingSpaceId, organizationOfSpace } from "@designpod/core";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { queryClient, spaceQueries, useQueryUserId } from "../query/query";
 import { ORGANIZATION_SPACES_STORAGE_KEY, rpc, selectedSpaceId, selectSpace } from "../query/rpc";

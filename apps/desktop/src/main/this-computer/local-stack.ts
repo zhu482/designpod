@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { copyFile, lstat, mkdir, readFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import path from "node:path";
-import type { DesktopLocalStackState } from "@opendesignbot/contracts";
+import type { DesktopLocalStackState } from "@designpod/contracts";
 import { t } from "../i18n.js";
 import { readPrivateFile, writePrivateFile } from "../setup/setup-store.js";
 import type { DockerFailureKind, RunDocker, RunDockerResult } from "./docker-cli.js";
@@ -697,7 +697,7 @@ export class LocalStackController extends StackLifecycle {
       code === "ENOENT"
         ? [
             "Missing local stack bundle or compose assets.",
-            "In development, run `pnpm --filter @opendesignbot/desktop dev` (connects to local :5173) or `pnpm --filter @opendesignbot/desktop prepare:local`.",
+            "In development, run `pnpm --filter @designpod/desktop dev` (connects to local :5173) or `pnpm --filter @designpod/desktop prepare:local`.",
           ]
         : undefined;
     this.push({

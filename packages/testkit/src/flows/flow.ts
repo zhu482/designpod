@@ -1,4 +1,4 @@
-import type { AdapterContext, ComputerRef, SandboxProvider } from "@opendesignbot/adapter-kit";
+import type { AdapterContext, ComputerRef, SandboxProvider } from "@designpod/adapter-kit";
 import type { JudgeInput } from "../evals/judge.js";
 
 export type Criterion = { id: string; pass: boolean; detail?: string };

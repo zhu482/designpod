@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useListSearch } from "@opendesignbot/chat-ui/hooks";
+import { useListSearch } from "@designpod/chat-ui/hooks";
 import {
   Button,
   Command,
@@ -10,7 +10,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { ChevronDown } from "lucide-react";
 import { useRef, useState } from "react";
 

@@ -1,4 +1,4 @@
-import { canvasImageModelId } from '@loom/contracts';
+import { canvasImageModelId } from '@designpod/canvas-contracts';
 import { cr } from '../locales/canvas-remainder';
 export type AnnotationRegenerateModel = string;
 export type AnnotationRegenerateRatio = '1:1' | '2:3' | '3:2' | '3:4' | '4:3' | '4:5' | '5:4' | '9:16' | '16:9' | '21:9';

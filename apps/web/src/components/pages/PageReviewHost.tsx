@@ -1,8 +1,8 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { PageReview, PageSectionAnchor } from "@opendesignbot/contracts";
-import { pageReviewPath } from "@opendesignbot/contracts";
-import type { PageReviewSections } from "@opendesignbot/core";
-import { pageReviewContent } from "@opendesignbot/core";
+import type { PageReview, PageSectionAnchor } from "@designpod/contracts";
+import { pageReviewPath } from "@designpod/contracts";
+import type { PageReviewSections } from "@designpod/core";
+import { pageReviewContent } from "@designpod/core";
 import {
   Button,
   Dialog,
@@ -13,7 +13,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
   Spinner,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { MessageSquare } from "lucide-react";
 import { useEffect, useState } from "react";

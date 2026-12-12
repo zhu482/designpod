@@ -1,4 +1,4 @@
-import { buildSkillMd } from "@opendesignbot/core";
+import { buildSkillMd } from "@designpod/core";
 
 /** Legacy empty docs list preserved for downstream type compatibility after replacing DesignPod with Loom Guide. */
 export const ODB_DOCS_URLS: readonly string[] = [];
@@ -50,7 +50,7 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
    - **工作流编排**：build visual DAGs, convert canvas selections into workflows (\`canvas-to-workflow\`), embed & run inside canvas flow frames (\`workflow-to-canvas\`), or approve/rerun/cancel mid-run.
    - **轻量定时与通知渠道**：use \`schedule_*\` for lightweight routines, and **设置 → 通知渠道** (\`loom_notification\`) for Feishu / DingTalk / WeCom / Slack / Telegram / Webhook delivery.
    - **助手创作习惯**：review/confirm recurring visual & copy preferences in each assistant's **创作习惯** panel (\`loom_habits\`).
-   - **MCP 双向生态与内置应用库**：connect external SaaS/design tools in **应用与 MCP 连接** (built-in catalog includes MasterGo, Figma PAT/Desktop, Pixso, Lanhu, Google Stitch, Google Workspace CLI for Drive/Docs/Sheets/Slides/Gmail/Calendar, Feishu \`lark-cli\`, DingTalk \`dws\`, WeCom, Notion, Linear, GitHub, etc.). When a user asks whether an app is supported or wants to use an unconnected app, call \`find_tool\` and immediately invoke \`connect_app(app: "<id>")\` in the same turn so an interactive setup/connection card appears right in chat rather than replying with plain text only. External agents (Claude Code, Codex, OpenClaw) can also connect to ODB via \`@loom/mcp-server\` (load \`ODB MCP & Integrations\`).`,
+   - **MCP 双向生态与内置应用库**：connect external SaaS/design tools in **应用与 MCP 连接** (built-in catalog includes MasterGo, Figma PAT/Desktop, Pixso, Lanhu, Google Stitch, Google Workspace CLI for Drive/Docs/Sheets/Slides/Gmail/Calendar, Feishu \`lark-cli\`, DingTalk \`dws\`, WeCom, Notion, Linear, GitHub, etc.). When a user asks whether an app is supported or wants to use an unconnected app, call \`find_tool\` and immediately invoke \`connect_app(app: "<id>")\` in the same turn so an interactive setup/connection card appears right in chat rather than replying with plain text only. External agents (Claude Code, Codex, OpenClaw) can also connect to ODB via \`@designpod/mcp-server\` (load \`ODB MCP & Integrations\`).`,
   },
   {
     name: "ODB Canvas",
@@ -652,7 +652,7 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
     name: "ODB MCP & Integrations",
     description:
       "Connect external MCP servers (Figma/Notion/GitHub/Linear) or expose ODB MCP Server（外部MCP接入与排错/对外开放 ODB MCP）",
-    body: `Connect external MCP servers cleanly inside ODB and help external agents connect to ODB's own MCP Server (\`@loom/mcp-server\`).
+    body: `Connect external MCP servers cleanly inside ODB and help external agents connect to ODB's own MCP Server (\`@designpod/mcp-server\`).
 
 1. Discover existing & built-in catalog apps first:
    - Always call \`find_tool\` before assuming an integration is missing — both already-connected MCP servers AND ODB's built-in 48-app catalog (MasterGo, Figma, Pixso, Lanhu, Google Stitch, Google Workspace Drive/Docs/Sheets/Slides/Gmail/Calendar, Feishu, DingTalk, WeCom, Notion, Linear, GitHub, etc.) appear there.
@@ -661,8 +661,8 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
    - Discover \`add_mcp_server\` / \`remove_mcp_server\` via \`find_tool\` when the user provides a server URL/command to connect (e.g. Figma Dev Mode / Desktop MCP, GitHub, Notion, Linear, Feishu/Lark, or custom HTTP/SSE/stdio endpoints).
    - Never ask the user to paste raw API tokens or OAuth secrets in plain chat text; use OAuth approval flows or \`request_secret\`, and end with a concise sentence asking the user to approve if an approval card is shown.
    - If an external MCP tool fails with 401/403 or timeout, report the exact failure reason clearly and guide the user to re-authorize or check **设置 → MCP 集成**.
-3. Expose ODB to External Coding Agents (\`@loom/mcp-server\`):
-   - When the user wants Claude Code, Codex, OpenClaw, or Cursor to read/write ODB canvases, search & stage Personal Library assets (\`loom_library_search\` with \`folder_id\`/\`space_id\` + \`loom_library_use_asset\`), inspect media models/tasks, match workflows, 6-axis filter \`DESIGN.md\` systems (\`loom_design_system_list\` / \`get\`), or search Visual/Web/Brand Inspiration galleries (\`loom_inspiration_search\` / \`web_search\` / \`brand_search\`), guide them to configure the stdio server \`@loom/mcp-server\` (\`loom-mcp-server --data-dir <LOOM_DATA_DIR>\`).`,
+3. Expose ODB to External Coding Agents (\`@designpod/mcp-server\`):
+   - When the user wants Claude Code, Codex, OpenClaw, or Cursor to read/write ODB canvases, search & stage Personal Library assets (\`loom_library_search\` with \`folder_id\`/\`space_id\` + \`loom_library_use_asset\`), inspect media models/tasks, match workflows, 6-axis filter \`DESIGN.md\` systems (\`loom_design_system_list\` / \`get\`), or search Visual/Web/Brand Inspiration galleries (\`loom_inspiration_search\` / \`web_search\` / \`brand_search\`), guide them to configure the stdio server \`@designpod/mcp-server\` (\`loom-mcp-server --data-dir <LOOM_DATA_DIR>\`).`,
   },
 ];
 

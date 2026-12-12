@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
-import type { Bot } from "@opendesignbot/contracts";
-import { Button, Popover, PopoverContent, PopoverTrigger } from "@opendesignbot/ui-web";
+import type { Bot } from "@designpod/contracts";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@designpod/ui-web";
 import { ArrowLeft, ArrowRight, PanelLeft, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { IconTooltip } from "../../../components/IconTooltip";
 import { WindowChrome } from "../../../components/WindowChrome";

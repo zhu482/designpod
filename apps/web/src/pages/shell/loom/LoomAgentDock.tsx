@@ -1,5 +1,5 @@
-import type { CanvasCardRef } from "@opendesignbot/chat-ui/web";
-import { ChatMarkdown, RemoteImagesContext } from "@opendesignbot/chat-ui/web";
+import type { CanvasCardRef } from "@designpod/chat-ui/web";
+import { ChatMarkdown, RemoteImagesContext } from "@designpod/chat-ui/web";
 import type {
   Bot,
   ComputerStatus,
@@ -7,10 +7,10 @@ import type {
   MessageBlock,
   ThreadMessage,
   ThreadSnapshot,
-} from "@opendesignbot/contracts";
-import { consecutiveImageRun, isAttachmentImageMimeType } from "@opendesignbot/contracts";
-import { activeThreadRuns } from "@opendesignbot/core";
-import { BotAvatar, FailureStateCard, ListSearchInput, Spinner } from "@opendesignbot/ui-web";
+} from "@designpod/contracts";
+import { consecutiveImageRun, isAttachmentImageMimeType } from "@designpod/contracts";
+import { activeThreadRuns } from "@designpod/core";
+import { BotAvatar, FailureStateCard, ListSearchInput, Spinner } from "@designpod/ui-web";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {

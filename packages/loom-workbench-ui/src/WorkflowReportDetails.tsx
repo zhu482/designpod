@@ -5,8 +5,8 @@ import { bindWorkflowLocale, wu } from './locales/workflow-ui';
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { createPortal } from 'react-dom';
-import { Button, Dialog, Input, Textarea } from '@loom/components';
-import { parseWorkflowReport, type WorkflowReport } from '@loom/contracts';
+import { Button, Dialog, Input, Textarea } from '@designpod/canvas-components';
+import { parseWorkflowReport, type WorkflowReport } from '@designpod/canvas-contracts';
 import styles from './WorkflowReportDetails.module.css';
 
 /** Selection and persistence belong to the workflow; this component owns only an edit draft. */

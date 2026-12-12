@@ -4,16 +4,16 @@ import {
   SandboxDiskTooLargeError,
   SandboxUnavailableError,
   SandboxUnresponsiveError,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import {
   COMPUTER_DAMAGED_ERROR,
   COMPUTER_RECOVERY_REQUIRED_ERROR,
   COMPUTER_START_FAILED_ERROR,
-} from "@opendesignbot/contracts";
-import { normalizeRunError } from "@opendesignbot/core";
-import { databaseOutage } from "@opendesignbot/db";
-import type { TestSink } from "@opendesignbot/logging";
-import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
+} from "@designpod/contracts";
+import { normalizeRunError } from "@designpod/core";
+import { databaseOutage } from "@designpod/db";
+import type { TestSink } from "@designpod/logging";
+import { createLogger, createTestSink, installLogger } from "@designpod/logging";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ComputerBusyError,

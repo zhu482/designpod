@@ -21,12 +21,12 @@ import type {
   JobPublisher,
   SandboxProvider,
   SemanticMemoryProvider,
-} from "@opendesignbot/adapter-kit";
-import { SandboxDamagedError } from "@opendesignbot/adapter-kit";
-import { browserProfilePathForScreen } from "@opendesignbot/core/node/desktop-runtime";
-import { deferred } from "@opendesignbot/core/test-async";
-import type { createRepos, PrismaClient } from "@opendesignbot/db";
-import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { SandboxDamagedError } from "@designpod/adapter-kit";
+import { browserProfilePathForScreen } from "@designpod/core/node/desktop-runtime";
+import { deferred } from "@designpod/core/test-async";
+import type { createRepos, PrismaClient } from "@designpod/db";
+import { createLogger, createTestSink, installLogger } from "@designpod/logging";
 import { describe, expect, it, vi } from "vitest";
 import { BrowserStoppedReleaseError } from "../computers/screens/computer-screens.js";
 import { LocalAgentHomeStore } from "../storage/home.js";
@@ -141,7 +141,7 @@ describe("spawned bot creation", () => {
       name: "Painter",
       threadId: "thread-2",
     });
-    const createReposSpy = vi.spyOn(await import("@opendesignbot/db"), "createRepos").mockReturnValue({
+    const createReposSpy = vi.spyOn(await import("@designpod/db"), "createRepos").mockReturnValue({
       createBot,
     } as unknown as ReturnType<typeof createRepos>);
 

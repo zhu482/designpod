@@ -3,10 +3,10 @@ import { cimd } from "@better-auth/cimd";
 import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { mcp } from "@better-auth/mcp";
 import { createResourceServerChallenge } from "@better-auth/oauth-provider";
-import { ClientError } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { runAsSystem } from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+import { ClientError } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { runAsSystem } from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
 import {

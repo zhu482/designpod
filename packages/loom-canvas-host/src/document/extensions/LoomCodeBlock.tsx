@@ -1,4 +1,4 @@
-import { Button, Select } from "@loom/components";
+import { Button, Select } from "@designpod/canvas-components";
 import { Node, textblockTypeInputRule } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";

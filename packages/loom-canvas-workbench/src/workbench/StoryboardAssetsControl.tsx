@@ -1,7 +1,7 @@
 'use client';
 import React from 'react';
-import { Button, Select } from '@loom/components';
-import type { StoryboardAsset, StoryboardAssetRef } from '@loom/contracts';
+import { Button, Select } from '@designpod/canvas-components';
+import type { StoryboardAsset, StoryboardAssetRef } from '@designpod/canvas-contracts';
 import { Icon } from '../ui/Icon';
 import { requireCanvasPopoverRenderer, useCanvasUiHost, useCanvasNodeOverlayPortalContainer } from '../platform/ui-host';
 import { projectFileUrl } from '../platform/api-base';

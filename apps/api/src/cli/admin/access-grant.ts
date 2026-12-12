@@ -1,5 +1,5 @@
-import type { ByokTier } from "@opendesignbot/contracts";
-import { BYOK_TIERS, ByokTierSchema } from "@opendesignbot/contracts";
+import type { ByokTier } from "@designpod/contracts";
+import { BYOK_TIERS, ByokTierSchema } from "@designpod/contracts";
 import {
   activeFreeByokTier,
   FREE_BYOK_ACCOUNT_SELECT,
@@ -7,7 +7,7 @@ import {
   isOwnerRole,
   needsBillingPortal,
   publishOrganizationChange,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { applyAccessGrants, createAccessGrant } from "../../auth/access-grants.js";
 import { adminEmail, findAdminAccount } from "./account-target.js";
 import type { AdminCommand, AdminContext } from "./admin-command.js";

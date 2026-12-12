@@ -1,5 +1,5 @@
-import { USER_DEVICE_CONNECT_PATH } from "@opendesignbot/contracts";
-import { secureHttpOrigin } from "@opendesignbot/contracts/network-host";
+import { USER_DEVICE_CONNECT_PATH } from "@designpod/contracts";
+import { secureHttpOrigin } from "@designpod/contracts/network-host";
 import WebSocket from "ws";
 import type { HostComputerFrame } from "../../computers/host/host-computer-protocol.js";
 import { HOST_COMPUTER_MAX_BYTES } from "../../computers/host/host-computer-protocol.js";

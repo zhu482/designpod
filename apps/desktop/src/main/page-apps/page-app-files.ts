@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { PAGE_APP_TOKEN } from "@opendesignbot/contracts";
+import { PAGE_APP_TOKEN } from "@designpod/contracts";
 import { PAGE_APP_ID } from "./bundle-name.js";
 
 /**

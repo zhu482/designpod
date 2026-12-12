@@ -1,4 +1,4 @@
-import { escapePromptData } from "@opendesignbot/core";
+import { escapePromptData } from "@designpod/core";
 import { formatCurrentTimeInstruction } from "../../runs/assembly/current-time.prompt.js";
 import { RECALLED_MEMORY_LEAD } from "./runtime-context.prompt.js";
 

@@ -7,4 +7,4 @@ export {
   type LoomMcpToolCallResult,
   type LoomMcpToolDefinition,
   startLoomMcpStdioServer,
-} from "@loom/engine/mcp-server";
+} from "@designpod/studio-engine/mcp-server";

@@ -1,4 +1,4 @@
-import { PROJECT_LAYOUT, projectLayoutPath } from '@loom/contracts';
+import { PROJECT_LAYOUT, projectLayoutPath } from '@designpod/canvas-contracts';
 import { cr } from '../locales/canvas-remainder';
 export type CanvasWebpageGenerationIntent = {
   prompt: string;

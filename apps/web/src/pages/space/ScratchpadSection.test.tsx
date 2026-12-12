@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import type { ScratchpadItem } from "@opendesignbot/contracts";
-import { deferred, flush } from "@opendesignbot/core/test-async";
+import type { ScratchpadItem } from "@designpod/contracts";
+import { deferred, flush } from "@designpod/core/test-async";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { act } from "react";

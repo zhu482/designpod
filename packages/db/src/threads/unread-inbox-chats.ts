@@ -1,4 +1,4 @@
-import { GROUP_MEMBER_MIN, SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX } from "@opendesignbot/contracts";
+import { GROUP_MEMBER_MIN, SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX } from "@designpod/contracts";
 import { GUEST_ROLE } from "../billing/billing.js";
 import type { PrismaClient } from "../database/client.js";
 import { runAsSystem } from "../database/row-security.js";

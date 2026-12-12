@@ -8,7 +8,7 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "paths": {
-      "@opendesignbot/ui-web/*": ["./src/*"]
+      "@designpod/ui-web/*": ["./src/*"]
     }
   },
   "include": ["src"]

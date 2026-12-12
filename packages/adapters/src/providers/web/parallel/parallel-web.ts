@@ -6,8 +6,8 @@ import type {
   WebProvider,
   WebSearchHit,
   WebSearchRequest,
-} from "@opendesignbot/adapter-kit";
-import { resolveEncryptionKey } from "@opendesignbot/core/node/secrets-guard";
+} from "@designpod/adapter-kit";
+import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
 import { z } from "zod";
 import { combineSignals } from "../../../integrations/connector-safety.js";
 import type { RemoteTransportDependencies } from "../../../mcp/remote-mcp.js";

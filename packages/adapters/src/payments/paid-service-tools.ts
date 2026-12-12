@@ -5,15 +5,15 @@ import type {
   PaidService,
   PaidServiceCallResult,
   PaidServiceProvider,
-} from "@opendesignbot/adapter-kit";
-import type { PrismaClient } from "@opendesignbot/db";
+} from "@designpod/adapter-kit";
+import type { PrismaClient } from "@designpod/db";
 import {
   organizationForMember,
   recordModelCreditReceipt,
   recordUsage,
   reserveModelCredits,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { z } from "zod";
 
 /** Hosted calls are billed at the provider's cost plus this share. */

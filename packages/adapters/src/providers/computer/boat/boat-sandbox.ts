@@ -28,7 +28,7 @@ import type {
   UnreferencedMachine,
   UnreferencedMachineRecords,
   WorkspaceExportLimits,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import {
   SandboxDamagedError,
   SandboxDiskTooLargeError,
@@ -39,11 +39,11 @@ import {
   SandboxUnresponsiveError,
   WorkspaceSaveFailedError,
   WorkspaceTooLargeError,
-} from "@opendesignbot/adapter-kit";
-import type { ComputerSize } from "@opendesignbot/contracts";
-import { retry } from "@opendesignbot/core";
-import { boundedSandboxCommandTimeoutMs } from "@opendesignbot/core/node/sandbox-command";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import type { ComputerSize } from "@designpod/contracts";
+import { retry } from "@designpod/core";
+import { boundedSandboxCommandTimeoutMs } from "@designpod/core/node/sandbox-command";
+import { getLogger } from "@designpod/logging";
 import {
   installAgentBrowserCommand,
   installPageBrowserCommand,

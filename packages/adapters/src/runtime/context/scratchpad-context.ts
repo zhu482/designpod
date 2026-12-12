@@ -1,5 +1,5 @@
-import { byteLength, escapePromptData, truncateUtf8 } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
+import { byteLength, escapePromptData, truncateUtf8 } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
 import type { ScratchpadToolDeps } from "../../tasks/scratchpad-tools.js";
 import { listScratchpadItems } from "../../tasks/scratchpad-tools.js";
 import {

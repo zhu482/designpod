@@ -9,8 +9,8 @@ import {
   computeCreationZonePlacement,
   DESIGN_SYSTEM_SHELF_BOTTOM_Y,
   DESIGN_SYSTEM_SHELF_GAP_X,
-} from "@loom/contracts/canvas-layout";
-import type { LoomCanvasRecord } from "@loom/contracts/ipc";
+} from "@designpod/canvas-contracts/canvas-layout";
+import type { LoomCanvasRecord } from "@designpod/canvas-contracts/ipc";
 import { describe, expect, it } from "vitest";
 import { applyQueuedOp, LoomCanvasStore } from "./canvas-store.js";
 

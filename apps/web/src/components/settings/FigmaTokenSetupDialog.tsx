@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { emitLoomCanvasEvent } from "@loom/canvas-workbench/events";
-import type { LoomFigmaTokenStatus } from "@loom/contracts/ipc";
+import { emitLoomCanvasEvent } from "@designpod/canvas-workbench/events";
+import type { LoomFigmaTokenStatus } from "@designpod/canvas-contracts/ipc";
 import {
   Button,
   Dialog,
@@ -10,7 +10,7 @@ import {
   DialogTitle,
   InlineFieldError,
   Input,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import {
   ArrowDown,
   ArrowLeft,

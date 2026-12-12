@@ -2,7 +2,7 @@ import {
   decodeLoomFigmaImportResult,
   extractFigmaClipboardPayload,
   parseFigmaShareUrl,
-} from "@loom/contracts";
+} from "@designpod/canvas-contracts";
 import { describe, expect, it } from "vitest";
 import { classifyImportableFile } from "./canvas-file-import";
 import { resolveCanvasSourceAttachments } from "./canvas-linked-attachments";

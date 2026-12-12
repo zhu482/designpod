@@ -19,7 +19,7 @@ import type {
   DesignSystemPatchInput,
   DesignSystemSpecIR,
   DesignSystemVersionSnapshot,
-} from "@loom/contracts/design-system";
+} from "@designpod/canvas-contracts/design-system";
 import { writeFileAtomicSync } from "../atomic-fs.js";
 import { resolveDesignSystemsMirrorBase } from "../cloud-mirror.js";
 import { isLoomZhLocale } from "../locale-utils.js";

@@ -1,8 +1,8 @@
-import type { Auth } from "@opendesignbot/auth";
-import type { Actor } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { IsolationError, requireMembership } from "@opendesignbot/db";
-import { enrichLogContext } from "@opendesignbot/logging";
+import type { Auth } from "@designpod/auth";
+import type { Actor } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { IsolationError, requireMembership } from "@designpod/db";
+import { enrichLogContext } from "@designpod/logging";
 import type { MiddlewareHandler } from "hono";
 
 /**

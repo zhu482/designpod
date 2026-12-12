@@ -4,8 +4,8 @@ import {
   CONNECTOR_AUTH_UNAVAILABLE,
   isVoiceAccountErrorCode,
   MCP_OAUTH_CLIENT_REQUIRED,
-} from "@opendesignbot/contracts";
-import type { CredentialField } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import type { CredentialField } from "@designpod/core";
 import {
   authErrorMessage,
   CALL_NOT_RINGING_ERROR,
@@ -14,7 +14,7 @@ import {
   MODEL_IMAGE_INPUT_ERROR,
   MODEL_IMAGE_INPUT_UNKNOWN,
   userErrorMessage,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 
 /** Text for a failure: human messages pass through; network and implementation detail become copy. */
 export function errorText(error: unknown, fallback = t`Something went wrong. Try again.`): string {

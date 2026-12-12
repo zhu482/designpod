@@ -2,8 +2,8 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:
 import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { LoomMediaSecretCipher } from "@loom/engine/media/config-store";
-import { LoomNotificationChannelStore } from "@loom/engine/notification-channels";
+import type { LoomMediaSecretCipher } from "@designpod/studio-engine/media/config-store";
+import { LoomNotificationChannelStore } from "@designpod/studio-engine/notification-channels";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { deliverRoutineNotificationChannel } from "../routines/routine-extras-store.js";
 import { syncWarmAcpPoolWithConfigMtime } from "../runtime/acp/acp-runtime.js";

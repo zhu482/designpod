@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { LoginFieldInput } from "@opendesignbot/contracts";
-import { LOGIN_FIELD_LIMIT } from "@opendesignbot/contracts";
-import { Button, Input, Label, Toggle } from "@opendesignbot/ui-web";
+import type { LoginFieldInput } from "@designpod/contracts";
+import { LOGIN_FIELD_LIMIT } from "@designpod/contracts";
+import { Button, Input, Label, Toggle } from "@designpod/ui-web";
 import { Lock, LockOpen, Plus, X } from "lucide-react";
 import { useId } from "react";
 import { passwordManagerIgnore } from "./password-manager-ignore";

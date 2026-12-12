@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
-import { formatCleanModelLabel } from "@loom/components";
-import type { LoomMediaModelSpec, LoomMediaProviderSpec } from "@loom/contracts/ipc";
+import { formatCleanModelLabel } from "@designpod/canvas-components";
+import type { LoomMediaModelSpec, LoomMediaProviderSpec } from "@designpod/canvas-contracts/ipc";
 import {
   Command,
   CommandEmpty,
@@ -16,7 +16,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { ChevronDown, Ellipsis as MoreHorizontal, Plus } from "lucide-react";
 import type { ReactElement } from "react";
 import { useMemo, useRef, useState } from "react";

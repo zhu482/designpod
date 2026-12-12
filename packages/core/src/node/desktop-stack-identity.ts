@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { isLoopbackAddress } from "@opendesignbot/contracts/network-host";
+import { isLoopbackAddress } from "@designpod/contracts/network-host";
 
 /**
  * The desktop app asks a loopback address whether the stack it manages answers there. Another

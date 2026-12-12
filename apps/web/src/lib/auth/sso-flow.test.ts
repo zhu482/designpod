@@ -1,4 +1,4 @@
-import { deferred } from "@opendesignbot/core/test-async";
+import { deferred } from "@designpod/core/test-async";
 import { afterEach, expect, it, vi } from "vitest";
 import { completeSsoCallback, runSsoFlow, SSO_CALLBACK_PATH } from "./sso-flow";
 

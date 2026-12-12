@@ -1,8 +1,8 @@
 import { useLingui } from "@lingui/react/macro";
-import { PageIcon } from "@opendesignbot/chat-ui/web";
-import type { PageSectionAnchor, PageState } from "@opendesignbot/contracts";
-import { PAGE_TITLE_MAX_LENGTH } from "@opendesignbot/contracts";
-import { cn, Dialog, DialogClose, DialogContent, DialogTitle } from "@opendesignbot/ui-web";
+import { PageIcon } from "@designpod/chat-ui/web";
+import type { PageSectionAnchor, PageState } from "@designpod/contracts";
+import { PAGE_TITLE_MAX_LENGTH } from "@designpod/contracts";
+import { cn, Dialog, DialogClose, DialogContent, DialogTitle } from "@designpod/ui-web";
 import { Pencil, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useRef, useState } from "react";

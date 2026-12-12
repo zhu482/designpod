@@ -1,4 +1,4 @@
-import { RESPONSE_STREAMING_STORAGE_KEY } from "@opendesignbot/core";
+import { RESPONSE_STREAMING_STORAGE_KEY } from "@designpod/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 afterEach(() => {

@@ -1,6 +1,6 @@
-import type { PageStateSave } from "@opendesignbot/chat-ui/page-state";
-import { pageStateRetryable, usePageStateQueue, withSavedValues } from "@opendesignbot/chat-ui/page-state";
-import type { PageState } from "@opendesignbot/contracts";
+import type { PageStateSave } from "@designpod/chat-ui/page-state";
+import { pageStateRetryable, usePageStateQueue, withSavedValues } from "@designpod/chat-ui/page-state";
+import type { PageState } from "@designpod/contracts";
 import type { QueryKey } from "@tanstack/react-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSave } from "../query/query";

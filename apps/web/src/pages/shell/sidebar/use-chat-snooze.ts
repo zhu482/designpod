@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
-import type { Bot, Group, Space } from "@opendesignbot/contracts";
-import { createSnoozeQueue } from "@opendesignbot/core";
-import { toast } from "@opendesignbot/ui-web";
+import type { Bot, Group, Space } from "@designpod/contracts";
+import { createSnoozeQueue } from "@designpod/core";
+import { toast } from "@designpod/ui-web";
 import type { Dispatch, SetStateAction } from "react";
 import { useCallback, useState } from "react";
 import type { createSpaceRpc } from "../../../lib/query/rpc";

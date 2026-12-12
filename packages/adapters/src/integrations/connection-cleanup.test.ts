@@ -3,17 +3,17 @@ import type {
   BackgroundJob,
   ManagedConnectorProvider,
   SecretStore,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import {
   CONNECTION_CLEANUP_MAX_ATTEMPTS,
   connectionCleanupJobKey,
   RetryJobLaterError,
-} from "@opendesignbot/adapter-kit";
-import type { Deferred } from "@opendesignbot/core/test-async";
-import { deferred } from "@opendesignbot/core/test-async";
-import type { PrismaClient } from "@opendesignbot/db";
-import { currentDbContext, runProviderTransaction } from "@opendesignbot/db";
-import { createLogger, createTestSink, installLogger, wrapJobPayload } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import type { Deferred } from "@designpod/core/test-async";
+import { deferred } from "@designpod/core/test-async";
+import type { PrismaClient } from "@designpod/db";
+import { currentDbContext, runProviderTransaction } from "@designpod/db";
+import { createLogger, createTestSink, installLogger, wrapJobPayload } from "@designpod/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createBackgroundJobHandlers } from "../runs/wakeups/background-job-handlers.js";
 import {

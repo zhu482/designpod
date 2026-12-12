@@ -1,4 +1,4 @@
-import { getLogger } from "@opendesignbot/logging";
+import { getLogger } from "@designpod/logging";
 import type Docker from "dockerode";
 import {
   computerBridgeNameFor,

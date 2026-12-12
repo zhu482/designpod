@@ -1,7 +1,7 @@
-import type { ConnectorCall, ConnectorTool } from "@opendesignbot/adapter-kit";
-import { BOT_INSTRUCTIONS_MAX_LENGTH, BotSecretAuth, OneTimeCodeTarget } from "@opendesignbot/contracts";
-import { approvalCardExpires, redactSecrets } from "@opendesignbot/core";
-import { runLoginKind } from "@opendesignbot/db";
+import type { ConnectorCall, ConnectorTool } from "@designpod/adapter-kit";
+import { BOT_INSTRUCTIONS_MAX_LENGTH, BotSecretAuth, OneTimeCodeTarget } from "@designpod/contracts";
+import { approvalCardExpires, redactSecrets } from "@designpod/core";
+import { runLoginKind } from "@designpod/db";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
 import type { TerminatingToolResult } from "../../approvals/approval-effect.js";
 import {
@@ -68,7 +68,7 @@ import {
   CATALOG_APPROVAL_TOOL,
   isSubagentToolExecution,
 } from "../lifecycle/run-effects.js";
-import { pickLoomText } from "@loom/engine";
+import { pickLoomText } from "@designpod/studio-engine";
 import { fleetPrepareDeps } from "../turn/run-model.js";
 import { refusal } from "../turn/tool-refusal.js";
 import { BUILTIN_AGENT_TOOL_NAMES, FLEET_WRITE_TOOL_NAMES_SET } from "./run-tool-selection.js";

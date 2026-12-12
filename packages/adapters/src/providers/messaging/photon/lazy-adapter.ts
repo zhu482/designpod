@@ -1,5 +1,5 @@
 import type { iMessageAdapter } from "@photon-ai/chat-adapter-imessage";
-import { getLogger } from "@opendesignbot/logging";
+import { getLogger } from "@designpod/logging";
 import type {
   Adapter,
   AdapterPostableMessage,

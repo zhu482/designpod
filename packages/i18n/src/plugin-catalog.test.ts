@@ -1,5 +1,5 @@
 import { i18n } from "@lingui/core";
-import { PLUGIN_CATEGORIES } from "@opendesignbot/core";
+import { PLUGIN_CATEGORIES } from "@designpod/core";
 import { expect, it } from "vitest";
 import { mcpServerStatusLabel, pluginCategoryLabel } from "./plugin-catalog";
 

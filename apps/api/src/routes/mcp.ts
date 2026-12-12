@@ -5,11 +5,11 @@ import {
   persistPreparedSecret,
   recordMcpServerHealth,
   wakeRun,
-} from "@opendesignbot/adapters";
-import type { Actor, McpOAuthClientKind } from "@opendesignbot/contracts";
-import { MCP_OAUTH_REDIRECT_MISMATCH, McpServerConfigInput } from "@opendesignbot/contracts";
-import { ClientError, customMcpServerInput } from "@opendesignbot/core";
-import type { Prisma } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import type { Actor, McpOAuthClientKind } from "@designpod/contracts";
+import { MCP_OAUTH_REDIRECT_MISMATCH, McpServerConfigInput } from "@designpod/contracts";
+import { ClientError, customMcpServerInput } from "@designpod/core";
+import type { Prisma } from "@designpod/db";
 import {
   AVAILABILITY_SELECT,
   assertNameFreeWhereAvailable,
@@ -23,8 +23,8 @@ import {
   personalOrOrganizationItemIn,
   serverSecretIn,
   serverSecretOwner,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import {
   checkMcpSignInCard,
   queueMcpConnectedRun,

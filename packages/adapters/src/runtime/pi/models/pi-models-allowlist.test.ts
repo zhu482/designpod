@@ -1,4 +1,4 @@
-import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@opendesignbot/contracts";
+import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@designpod/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   COMPATIBLE_ENDPOINT_PRESETS,

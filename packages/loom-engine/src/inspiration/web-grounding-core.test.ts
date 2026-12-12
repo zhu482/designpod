@@ -1,5 +1,5 @@
-import type { WebAssetTaxonomy } from "@loom/contracts/asset-taxonomy";
-import type { WebInspirationItem } from "@loom/contracts/inspiration";
+import type { WebAssetTaxonomy } from "@designpod/canvas-contracts/asset-taxonomy";
+import type { WebInspirationItem } from "@designpod/canvas-contracts/inspiration";
 import { describe, expect, it } from "vitest";
 import {
   applyWebFineFiltersWithSoftFallback,

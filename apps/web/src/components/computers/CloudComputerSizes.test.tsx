@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { i18n } from "@lingui/core";
-import type { CloudComputers } from "@opendesignbot/contracts";
-import { deferred, flush } from "@opendesignbot/core/test-async";
+import type { CloudComputers } from "@designpod/contracts";
+import { deferred, flush } from "@designpod/core/test-async";
 import { notifyManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
@@ -19,7 +19,7 @@ vi.mock("../../lib/query/rpc", () => {
   const rpc = { cloudComputers };
   return { rpc, rpcForSpace: () => rpc, createSpaceRpc: () => rpc, selectedSpaceId: () => null };
 });
-vi.mock("@opendesignbot/ui-web", () => ({
+vi.mock("@designpod/ui-web", () => ({
   Button: ({
     size: _size,
     variant: _variant,

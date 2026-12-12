@@ -1,5 +1,5 @@
-import { useKitLabels } from "@opendesignbot/ui-web/components/ui/kit-labels";
-import { cn } from "@opendesignbot/ui-web/lib/utils";
+import { useKitLabels } from "@designpod/ui-web/components/ui/kit-labels";
+import { cn } from "@designpod/ui-web/lib/utils";
 import { LoaderCircle } from "lucide-react";
 
 function Spinner({ className, ...props }: React.ComponentProps<"svg">) {

@@ -1,9 +1,9 @@
 import { constants } from "node:fs";
 import { lstat, open } from "node:fs/promises";
 import path from "node:path";
-import type { WorkspaceExportLimits } from "@opendesignbot/adapter-kit";
-import { shellQuote } from "@opendesignbot/core/node/desktop-runtime";
-import { bestEffort } from "@opendesignbot/logging";
+import type { WorkspaceExportLimits } from "@designpod/adapter-kit";
+import { shellQuote } from "@designpod/core/node/desktop-runtime";
+import { bestEffort } from "@designpod/logging";
 
 const GIB = 1024 ** 3;
 /** Saved homes are read back within `DEFAULT_HOME_ARCHIVE_LIMITS`, so a save cannot exceed it. */

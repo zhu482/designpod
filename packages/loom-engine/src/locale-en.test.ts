@@ -58,7 +58,7 @@ afterEach(() => {
   }
 });
 
-describe("English localization across @loom/engine", () => {
+describe("English localization across @designpod/studio-engine", () => {
   it("localizes media model catalog, providers, and cutout capability errors", () => {
     const zhCatalog = getLoomMediaModelsCatalog();
     const enCatalog = getLoomMediaModelsCatalog("en");

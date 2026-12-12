@@ -1,20 +1,20 @@
 import { createHash } from "node:crypto";
-import type { MessagingInboundAttachment } from "@opendesignbot/adapter-kit";
-import type { InboundEmail } from "@opendesignbot/adapters";
-import { INBOUND_EMAIL_MAX_BYTES, readInboundEmail } from "@opendesignbot/adapters";
-import type { RoutineEmailSenders } from "@opendesignbot/contracts";
-import { ATTACHMENT_MAX_COUNT } from "@opendesignbot/contracts";
-import { AttachmentValidationError, sanitizeMessagingLabel } from "@opendesignbot/core";
-import { hasValidBearerToken } from "@opendesignbot/core/node/secrets-guard";
-import type { EmailAttachment, ThreadEvents } from "@opendesignbot/db";
+import type { MessagingInboundAttachment } from "@designpod/adapter-kit";
+import type { InboundEmail } from "@designpod/adapters";
+import { INBOUND_EMAIL_MAX_BYTES, readInboundEmail } from "@designpod/adapters";
+import type { RoutineEmailSenders } from "@designpod/contracts";
+import { ATTACHMENT_MAX_COUNT } from "@designpod/contracts";
+import { AttachmentValidationError, sanitizeMessagingLabel } from "@designpod/core";
+import { hasValidBearerToken } from "@designpod/core/node/secrets-guard";
+import type { EmailAttachment, ThreadEvents } from "@designpod/db";
 import {
   appendEventInTransaction,
   createThreadMessageInTransaction,
   isUniqueViolation,
   SpaceDeletionInProgressError,
   storedEmailAttachments,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import type { Hono } from "hono";
 import { cancelBody, readBoundedBytes } from "../http/http-body.js";
 import {

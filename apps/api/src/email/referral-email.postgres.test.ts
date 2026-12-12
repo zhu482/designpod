@@ -1,7 +1,7 @@
-import type { TransactionalEmailProvider } from "@opendesignbot/adapter-kit";
-import { writeEmailCopyDir } from "@opendesignbot/auth/test-email-copy";
-import type { PrismaClient } from "@opendesignbot/db";
-import { asSystem, createDb } from "@opendesignbot/db";
+import type { TransactionalEmailProvider } from "@designpod/adapter-kit";
+import { writeEmailCopyDir } from "@designpod/auth/test-email-copy";
+import type { PrismaClient } from "@designpod/db";
+import { asSystem, createDb } from "@designpod/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { sendReferralEmails } from "./referral-email.js";
 

@@ -1,6 +1,6 @@
 /** @jsxRuntime automatic */
-import type { TransactionalEmail } from "@opendesignbot/adapter-kit";
-import { AGENT_IMPORT_ASSISTANTS } from "@opendesignbot/core";
+import type { TransactionalEmail } from "@designpod/adapter-kit";
+import { AGENT_IMPORT_ASSISTANTS } from "@designpod/core";
 import { Text } from "react-email";
 import { Button, emailText, greeting, message } from "./email.js";
 import { emailCopy } from "./email-copy/deployment-copy.js";

@@ -1,6 +1,6 @@
-import type { ComposerMention, ComposerMentionBinding } from "@opendesignbot/core";
-import { composerMentionSegments, mentionChipKey } from "@opendesignbot/core";
-import { resolvePersonaColorDef } from "@opendesignbot/ui-web";
+import type { ComposerMention, ComposerMentionBinding } from "@designpod/core";
+import { composerMentionSegments, mentionChipKey } from "@designpod/core";
+import { resolvePersonaColorDef } from "@designpod/ui-web";
 import type { InlineTokenBinding } from "./inline-attachments";
 import { INLINE_TOKEN_SENTINEL } from "./inline-attachments";
 

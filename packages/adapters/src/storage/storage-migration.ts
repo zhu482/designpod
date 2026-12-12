@@ -1,9 +1,9 @@
 import { constants } from "node:fs";
 import { open, readdir, rename } from "node:fs/promises";
 import path from "node:path";
-import type { AdapterContext, ArtifactStore } from "@opendesignbot/adapter-kit";
-import type { PrismaClient } from "@opendesignbot/db";
-import { runAsSystem } from "@opendesignbot/db";
+import type { AdapterContext, ArtifactStore } from "@designpod/adapter-kit";
+import type { PrismaClient } from "@designpod/db";
+import { runAsSystem } from "@designpod/db";
 import { MEETING_TRANSCRIPT_STORAGE_PREFIX } from "../meetings/meeting-transcript.js";
 import type { PushTokenStore } from "../notifications/push-token-store.js";
 import { PushSessionEndedError } from "../notifications/push-token-store.js";

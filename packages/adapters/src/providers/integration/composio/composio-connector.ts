@@ -11,10 +11,10 @@ import type {
   ConnectorEvent,
   ConnectorTool,
   ManagedConnectorProvider,
-} from "@opendesignbot/adapter-kit";
-import { ConnectorAuthUnavailableError } from "@opendesignbot/adapter-kit";
-import { isVitestRuntime } from "@opendesignbot/core/node/test-runtime";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { ConnectorAuthUnavailableError } from "@designpod/adapter-kit";
+import { isVitestRuntime } from "@designpod/core/node/test-runtime";
+import { bestEffort, getLogger } from "@designpod/logging";
 import { collectPages, filterCatalog } from "../../../integrations/connector-catalog.js";
 import { isLazyCatalogControlRoute } from "../../../tools/lazy-tool-catalog.js";
 import { connectedCalendarProvider } from "./calendar.js";

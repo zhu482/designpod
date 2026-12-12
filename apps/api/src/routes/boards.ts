@@ -1,8 +1,8 @@
 import { ORPCError } from "@orpc/server";
-import { commentTicket, createTicket, updateTicket } from "@opendesignbot/adapters";
-import { parseTicketRef } from "@opendesignbot/contracts";
-import { escapeSearchWildcards } from "@opendesignbot/core";
-import type { Board as BoardRow, Prisma, PrismaClient } from "@opendesignbot/db";
+import { commentTicket, createTicket, updateTicket } from "@designpod/adapters";
+import { parseTicketRef } from "@designpod/contracts";
+import { escapeSearchWildcards } from "@designpod/core";
+import type { Board as BoardRow, Prisma, PrismaClient } from "@designpod/db";
 import {
   ensureBoard,
   findTicket,
@@ -12,7 +12,7 @@ import {
   toBoardDto,
   toTicketCommentDto,
   toTicketDto,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import type { RouterContext } from "./context.js";
 import { HEARTBEAT, withHeartbeats } from "./shared.js";
 

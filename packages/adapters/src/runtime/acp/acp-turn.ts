@@ -3,8 +3,8 @@ import type {
   AgentInputImage,
   AgentRunRequest,
   AgentSteeringMessage,
-} from "@opendesignbot/adapter-kit";
-import { STEERING_CONTINUATION_PROMPT } from "@opendesignbot/core";
+} from "@designpod/adapter-kit";
+import { STEERING_CONTINUATION_PROMPT } from "@designpod/core";
 import type { AgentSession } from "./acp-sessions.js";
 import {
   conversationClose,

@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { Spinner } from "@opendesignbot/ui-web";
+import { Spinner } from "@designpod/ui-web";
 import { ArrowUpRight, Check, Copy, ImageOff, Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";

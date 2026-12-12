@@ -1,4 +1,4 @@
-import { cn } from "@opendesignbot/ui-web/lib/utils";
+import { cn } from "@designpod/ui-web/lib/utils";
 import { OTPInput, OTPInputContext } from "input-otp";
 import { MinusIcon } from "lucide-react";
 import * as React from "react";

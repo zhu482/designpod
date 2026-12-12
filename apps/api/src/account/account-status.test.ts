@@ -1,10 +1,10 @@
-import type * as Db from "@opendesignbot/db";
+import type * as Db from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import { revokeUserDevices } from "../auth/user-devices.js";
 import type { AccountStatusDeps } from "./account-status.js";
 import { endDeactivatedAccess } from "./account-status.js";
 
-vi.mock("@opendesignbot/db", async (original) => ({
+vi.mock("@designpod/db", async (original) => ({
   ...(await original<typeof Db>()),
   cancelDeactivatedAccountRuns: vi.fn(
     async (_prisma: unknown, events: { notify(threadId: string, seq: number): Promise<void> }) => {

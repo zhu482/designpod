@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import type { DeploymentModelSettings as Settings } from "@opendesignbot/contracts";
-import { deferred, flush } from "@opendesignbot/core/test-async";
-import type * as UiWeb from "@opendesignbot/ui-web";
+import type { DeploymentModelSettings as Settings } from "@designpod/contracts";
+import { deferred, flush } from "@designpod/core/test-async";
+import type * as UiWeb from "@designpod/ui-web";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
@@ -17,7 +17,7 @@ vi.mock("@lingui/react/macro", () => {
     Trans: ({ children }: { children: ReactNode }) => children,
   };
 });
-vi.mock("@opendesignbot/ui-web", async (importOriginal) => ({
+vi.mock("@designpod/ui-web", async (importOriginal) => ({
   Button: ({ size: _size, ...props }: ComponentProps<"button"> & { size?: string }) => (
     <button {...props} />
   ),

@@ -1,1 +1,1 @@
-export { useCopyText, writeClipboard } from "@opendesignbot/ui-web";
+export { useCopyText, writeClipboard } from "@designpod/ui-web";

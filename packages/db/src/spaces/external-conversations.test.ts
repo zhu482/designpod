@@ -1,4 +1,4 @@
-import type { Actor } from "@opendesignbot/contracts";
+import type { Actor } from "@designpod/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { IsolationError } from "../database/scope.js";
 import { createExternalConversationRepos } from "./external-conversations.js";

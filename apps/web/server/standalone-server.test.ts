@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { USER_DEVICE_CONNECT_PATH } from "@opendesignbot/contracts";
+import { USER_DEVICE_CONNECT_PATH } from "@designpod/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import { createWebServer, isEntrypoint } from "./standalone-server.js";
 

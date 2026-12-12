@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { i18n } from "@lingui/core";
-import type { Bot, BotTemplateListing, ConnectionCatalogItem } from "@opendesignbot/contracts";
-import { flush } from "@opendesignbot/core/test-async";
+import type { Bot, BotTemplateListing, ConnectionCatalogItem } from "@designpod/contracts";
+import { flush } from "@designpod/core/test-async";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
@@ -130,7 +130,7 @@ vi.mock("@lingui/react/macro", () => ({
   }),
 }));
 
-vi.mock("@opendesignbot/ui-web", () => ({
+vi.mock("@designpod/ui-web", () => ({
   AlertDialog: ({ open, children }: { open?: boolean; children?: ReactNode }) =>
     open ? <div role="alertdialog">{children}</div> : null,
   AlertDialogAction: ({

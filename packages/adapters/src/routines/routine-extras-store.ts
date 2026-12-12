@@ -1,13 +1,13 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
-import { withAdvisoryFileLockSync } from "@loom/engine/atomic-fs";
-import { assertOutboundHttpUrl } from "@loom/engine/inspiration/public-fetch";
+import { withAdvisoryFileLockSync } from "@designpod/studio-engine/atomic-fs";
+import { assertOutboundHttpUrl } from "@designpod/studio-engine/inspiration/public-fetch";
 import {
   deliverToNotificationChannel,
   LoomNotificationChannelStore,
-} from "@loom/engine/notification-channels";
-import { resolveEncryptionKey } from "@opendesignbot/core/node/secrets-guard";
+} from "@designpod/studio-engine/notification-channels";
+import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
 import { createAesSecretCipher } from "../runs/tools/run-tools-loom-shared.js";
 
 export type RoutineWebhookFilterRule = {

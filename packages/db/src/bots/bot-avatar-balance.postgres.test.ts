@@ -1,11 +1,11 @@
-import { BOT_COLORS } from "@opendesignbot/contracts";
+import { BOT_COLORS } from "@designpod/contracts";
 import {
   newClientId,
   ORGANIC_AVATAR_HEART_FAMILY,
   organicAvatarFamily,
   organicAvatarLook,
   seededLogoAvatarColor,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PrismaClient } from "../database/client.js";
 import { createDb } from "../database/client.js";

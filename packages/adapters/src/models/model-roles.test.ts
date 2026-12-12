@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@opendesignbot/db";
+import type { PrismaClient } from "@designpod/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DeploymentModelDefaults, MemberMainModel } from "./model-roles.js";
 import {

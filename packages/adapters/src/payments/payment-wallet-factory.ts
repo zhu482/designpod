@@ -1,4 +1,4 @@
-import type { PaymentWalletProvider } from "@opendesignbot/adapter-kit";
+import type { PaymentWalletProvider } from "@designpod/adapter-kit";
 import { EmulatorPaymentWalletProvider } from "./payment-wallet-emulator.js";
 
 export type PaymentWalletProviderKind = "none" | "link" | "emulator";

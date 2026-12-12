@@ -5,8 +5,8 @@ import type {
   CapabilityInstall,
   McpServer,
   OrganizationList,
-} from "@opendesignbot/contracts";
-import { MCP_OAUTH_CLIENT_REQUIRED } from "@opendesignbot/contracts";
+} from "@designpod/contracts";
+import { MCP_OAUTH_CLIENT_REQUIRED } from "@designpod/contracts";
 import {
   activeBotId,
   captureScreenshot,

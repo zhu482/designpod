@@ -1,5 +1,5 @@
-import type { AdapterContext, SecretStore } from "@opendesignbot/adapter-kit";
-import { isCiphertext } from "@opendesignbot/db";
+import type { AdapterContext, SecretStore } from "@designpod/adapter-kit";
+import { isCiphertext } from "@designpod/db";
 import { INFISICAL_REF_PREFIX } from "../providers/secret-store/infisical/infisical-secret-store.js";
 import { deleteSecretBestEffort } from "./secret-store-factory.js";
 

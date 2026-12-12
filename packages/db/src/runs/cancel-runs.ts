@@ -1,4 +1,4 @@
-import { ACTIVE_RUN_STATUSES, BACKGROUND_HELPER_TRIGGER } from "@opendesignbot/core";
+import { ACTIVE_RUN_STATUSES, BACKGROUND_HELPER_TRIGGER } from "@designpod/core";
 import type { Prisma } from "../database/client.js";
 import { clearEndedRunState } from "./run-secrets.js";
 

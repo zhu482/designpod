@@ -1,5 +1,5 @@
-import type { ColorTokens } from "@opendesignbot/ui-tokens";
-import { fontWeight, typeScale } from "@opendesignbot/ui-tokens";
+import type { ColorTokens } from "@designpod/ui-tokens";
+import { fontWeight, typeScale } from "@designpod/ui-tokens";
 import { Platform, StyleSheet } from "react-native";
 
 const BLOCK_GAP = 8;

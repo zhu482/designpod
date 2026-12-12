@@ -1,5 +1,5 @@
-import type { BackgroundJobPayloads, JobPublisher, JobTransaction } from "@opendesignbot/adapter-kit";
-import { messagingInboundSettleJob, messagingInboundSettleJobKey } from "@opendesignbot/adapter-kit";
+import type { BackgroundJobPayloads, JobPublisher, JobTransaction } from "@designpod/adapter-kit";
+import { messagingInboundSettleJob, messagingInboundSettleJobKey } from "@designpod/adapter-kit";
 import { DIRECT_MESSAGE_SETTLE_BUDGET_MS } from "./limits.js";
 
 export type SettlePayload = BackgroundJobPayloads["messaging.inbound_settle"];

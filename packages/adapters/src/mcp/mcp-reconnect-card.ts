@@ -1,14 +1,14 @@
-import type { MessageBlock } from "@opendesignbot/contracts";
-import { McpTransportSchema } from "@opendesignbot/contracts";
-import type { McpServer, PrismaClient, ThreadEvents } from "@opendesignbot/db";
+import type { MessageBlock } from "@designpod/contracts";
+import { McpTransportSchema } from "@designpod/contracts";
+import type { McpServer, PrismaClient, ThreadEvents } from "@designpod/db";
 import {
   appendEventInTransaction,
   createThreadMessageInTransaction,
   otherMembersRuns,
   readMessageBlocks,
   THREAD_LOCK_TRANSACTION_OPTIONS,
-} from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import { McpReauthorizationRequiredError } from "./mcp-oauth.js";
 
 const RECENT_MESSAGES = 50;

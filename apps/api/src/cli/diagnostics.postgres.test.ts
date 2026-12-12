@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { promisify } from "node:util";
-import { asSystem, bootstrapUserSpace, createDb } from "@opendesignbot/db";
+import { asSystem, bootstrapUserSpace, createDb } from "@designpod/db";
 import { expect, it } from "vitest";
 import { opaque } from "../telemetry/diagnostics.js";
 
@@ -41,7 +41,7 @@ it.skipIf(!testDatabase)(
 
       const { stdout } = await run(
         "pnpm",
-        ["--filter", "@opendesignbot/api", "exec", "tsx", "src/cli/diagnostics.ts"],
+        ["--filter", "@designpod/api", "exec", "tsx", "src/cli/diagnostics.ts"],
         {
           env: {
             ...process.env,

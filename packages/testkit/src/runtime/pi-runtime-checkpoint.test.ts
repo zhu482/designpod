@@ -1,8 +1,8 @@
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { AgentRunRequest, AgentRuntimeEvent } from "@opendesignbot/adapter-kit";
-import { deferred } from "@opendesignbot/core/test-async";
+import type { AgentRunRequest, AgentRuntimeEvent } from "@designpod/adapter-kit";
+import { deferred } from "@designpod/core/test-async";
 import { describe, expect, it, vi } from "vitest";
 import { MAX_APPROVAL_DETAIL_LENGTH } from "../../../adapters/src/approvals/approval-ask.js";
 import { approvalPausedToolResult } from "../../../adapters/src/approvals/approval-effect.js";

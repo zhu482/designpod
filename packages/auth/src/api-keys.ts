@@ -1,5 +1,5 @@
 import { apiKey } from "@better-auth/api-key";
-import { API_KEY_NAME_LIMIT } from "@opendesignbot/contracts";
+import { API_KEY_NAME_LIMIT } from "@designpod/contracts";
 import type { BetterAuthPlugin } from "better-auth";
 
 /** Marks a DesignPod key in logs and secret scanners. */

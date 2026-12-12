@@ -1,4 +1,4 @@
-import type { BotMessageIntent, MessageBlock } from "@opendesignbot/contracts";
+import type { BotMessageIntent, MessageBlock } from "@designpod/contracts";
 import {
   BOT_MESSAGE_MAX_LENGTH,
   BOT_MESSAGE_TOO_LONG,
@@ -11,8 +11,8 @@ import {
   resolveBotAddress,
   retry,
   sanitizeMessagingLabel,
-} from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
 import {
   appendEventInTransaction,
   createThreadMessageInTransaction,
@@ -21,8 +21,8 @@ import {
   storedMessageBlocks,
   THREAD_LOCK_TRANSACTION_OPTIONS,
   withTransactionRetry,
-} from "@opendesignbot/db";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { bestEffort, getLogger } from "@designpod/logging";
 import { runLeaseFor } from "../runs/assembly/run-messages.js";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
 import { wakeRun } from "../runs/wakeups/wake-run.js";

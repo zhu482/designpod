@@ -15,9 +15,9 @@ import type {
   PageBrowserCommand,
   PageBrowserResult,
   SandboxProvider,
-} from "@opendesignbot/adapter-kit";
-import { SandboxRequestRejectedError } from "@opendesignbot/adapter-kit";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { SandboxRequestRejectedError } from "@designpod/adapter-kit";
+import { getLogger } from "@designpod/logging";
 import type { FakeBrowserProviderOptions } from "../../browser/fake-browser.js";
 import { FakeBrowserProvider } from "../../browser/fake-browser.js";
 import { PAGE_BROWSER_TIMED_OUT } from "./computer-screens.js";

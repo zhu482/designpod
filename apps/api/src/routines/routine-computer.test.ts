@@ -1,5 +1,5 @@
 import { createRouterClient } from "@orpc/server";
-import { builtinAgentSkillRecords, routineComputerFingerprint } from "@opendesignbot/adapters";
+import { builtinAgentSkillRecords, routineComputerFingerprint } from "@designpod/adapters";
 import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router-test-support.js";

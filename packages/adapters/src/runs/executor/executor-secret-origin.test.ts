@@ -1,5 +1,5 @@
-import type { ComputerRef } from "@opendesignbot/adapter-kit";
-import * as Logging from "@opendesignbot/logging";
+import type { ComputerRef } from "@designpod/adapter-kit";
+import * as Logging from "@designpod/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type * as ComputerLifecycleModule from "../../computers/computer-lifecycle.js";
 import { prepareRequestSecretArguments } from "../../runtime/pi/tools/pi-runtime-tools.js";

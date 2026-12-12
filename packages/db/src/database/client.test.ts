@@ -1,4 +1,4 @@
-import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
+import { createLogger, createTestSink, installLogger } from "@designpod/logging";
 import type { Pool, PoolClient } from "pg";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {

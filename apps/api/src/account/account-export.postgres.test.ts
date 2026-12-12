@@ -2,15 +2,15 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { JobPublisher, SandboxProvider } from "@opendesignbot/adapter-kit";
-import { LocalAgentHomeStore } from "@opendesignbot/adapters";
-import type { AccountExportRecord, Actor } from "@opendesignbot/contracts";
+import type { JobPublisher, SandboxProvider } from "@designpod/adapter-kit";
+import { LocalAgentHomeStore } from "@designpod/adapters";
+import type { AccountExportRecord, Actor } from "@designpod/contracts";
 import {
   AccountExportManifestSchema,
   AccountExportRecordSchema,
   accountExportPaths,
-} from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
+} from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
 import {
   createDb,
   createThreadMessage,
@@ -18,7 +18,7 @@ import {
   masterKeysFromEnv,
   readAccountExport,
   runAsSystem,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { unzipSync } from "fflate";
 import { Hono } from "hono";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

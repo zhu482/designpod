@@ -1,12 +1,12 @@
-import { blocksToAgentHistoryText } from "@opendesignbot/core";
+import { blocksToAgentHistoryText } from "@designpod/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({
   createThreadMessageInTransaction: vi.fn(),
   appendEventInTransaction: vi.fn(),
 }));
-vi.mock("@opendesignbot/db", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@opendesignbot/db")>()),
+vi.mock("@designpod/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@designpod/db")>()),
   ...db,
 }));
 

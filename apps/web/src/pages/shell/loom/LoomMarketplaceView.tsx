@@ -5,9 +5,9 @@ import type {
   CapabilityInstall,
   ConnectionCatalogItem,
   PluginMarketplaceEntry,
-} from "@opendesignbot/contracts";
-import { BOT_COLOR_LIST, mcpServerConnection } from "@opendesignbot/contracts";
-import type { connectedAppMarks } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import { BOT_COLOR_LIST, mcpServerConnection } from "@designpod/contracts";
+import type { connectedAppMarks } from "@designpod/core";
 import {
   CROODLES_TOP_COLORS,
   catalogItemKey,
@@ -19,7 +19,7 @@ import {
   installedPluginSelection,
   managedAppFor,
   organizationOfSpace,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import {
   BotAvatar,
   Button,
@@ -29,7 +29,7 @@ import {
   InlineFieldError,
   ListSearchInput,
   Spinner,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { LucideIcon } from "lucide-react";
 import {

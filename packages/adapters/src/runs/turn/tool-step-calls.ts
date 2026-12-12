@@ -1,9 +1,9 @@
-import type { AgentRunRequest, AgentToolCompletion } from "@opendesignbot/adapter-kit";
-import type { ToolStepCall } from "@opendesignbot/contracts";
-import { storedImageMimeType } from "@opendesignbot/contracts";
-import { redactSecrets } from "@opendesignbot/core";
-import { isForeignKeyViolation } from "@opendesignbot/db";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
+import type { AgentRunRequest, AgentToolCompletion } from "@designpod/adapter-kit";
+import type { ToolStepCall } from "@designpod/contracts";
+import { storedImageMimeType } from "@designpod/contracts";
+import { redactSecrets } from "@designpod/core";
+import { isForeignKeyViolation } from "@designpod/db";
+import { bestEffort, getLogger } from "@designpod/logging";
 import { redactToolArgsForReview } from "../../approvals/auto-review.js";
 import { sanitizeConnectorError } from "../../integrations/connector-safety.js";
 import { PICTURE_READING_TOOLS } from "../../media/tool-result-image.js";

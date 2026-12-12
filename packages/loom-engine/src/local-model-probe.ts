@@ -2,7 +2,7 @@ import type {
   LoomLocalModelProbeResponse,
   LoomLocalModelServerId,
   LoomLocalModelServerProbeResult,
-} from "@loom/contracts/ipc";
+} from "@designpod/canvas-contracts/ipc";
 
 interface LocalServerCandidate {
   readonly id: LoomLocalModelServerId;

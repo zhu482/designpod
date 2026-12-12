@@ -1,9 +1,9 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readConfirmedLoomBotHabitsPrompt } from "@loom/engine/bot-habits";
-import { LoomPersonalAssetStore } from "@loom/engine/personal-assets-store";
-import type { Actor } from "@opendesignbot/contracts";
+import { readConfirmedLoomBotHabitsPrompt } from "@designpod/studio-engine/bot-habits";
+import { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
+import type { Actor } from "@designpod/contracts";
 import { Hono } from "hono";
 import { afterEach, describe, expect, it } from "vitest";
 import { mountLoomBotHabitsRoutes } from "./loom-bot-habits-routes.js";

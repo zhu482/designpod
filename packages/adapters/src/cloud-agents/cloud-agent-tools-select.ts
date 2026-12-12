@@ -1,4 +1,4 @@
-import type { ConnectorTool } from "@opendesignbot/adapter-kit";
+import type { ConnectorTool } from "@designpod/adapter-kit";
 
 export const CLOUD_AGENT_TOOL_NAMES = new Set([
   "cloud_agent_launch",

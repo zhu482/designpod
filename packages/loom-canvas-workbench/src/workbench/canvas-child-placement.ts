@@ -1,7 +1,7 @@
 import {
   resolveCanvasCardDefaultSize,
   UPSTREAM_CHILD_GAP_X,
-} from "@loom/contracts/canvas-layout";
+} from "@designpod/canvas-contracts/canvas-layout";
 import type { CanvasBasicNode } from "./BasicCanvasNode";
 import { getImageDisplaySize, type WorkbenchImage } from "./ImageAssetNode";
 import type { CanvasInstance, TaskDraft } from "./model/canvas-domain";

@@ -1,6 +1,6 @@
-import { ConnectionSetupError, MODEL_KEY_FORMAT_ERROR } from "@opendesignbot/contracts";
-import { expectLinearTime } from "@opendesignbot/contracts/test-timing";
-import { deferred } from "@opendesignbot/core/test-async";
+import { ConnectionSetupError, MODEL_KEY_FORMAT_ERROR } from "@designpod/contracts";
+import { expectLinearTime } from "@designpod/contracts/test-timing";
+import { deferred } from "@designpod/core/test-async";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { COMPATIBLE_ENDPOINT_PRESETS } from "../../../models/endpoints/openai-compatible-url.js";
 import type { SpaceCatalogAuth } from "../../../models/model-selection.js";

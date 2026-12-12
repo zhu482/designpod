@@ -5,10 +5,10 @@ import type {
   ConnectorEvent,
   ConnectorTool,
   ManagedConnectorProvider,
-} from "@opendesignbot/adapter-kit";
-import { readResponseWithin } from "@opendesignbot/core";
-import { isVitestRuntime } from "@opendesignbot/core/node/test-runtime";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { readResponseWithin } from "@designpod/core";
+import { isVitestRuntime } from "@designpod/core/node/test-runtime";
+import { getLogger } from "@designpod/logging";
 import { catalogToolPrefix } from "../../../approvals/approval-effect.js";
 import {
   approvedAccounts,

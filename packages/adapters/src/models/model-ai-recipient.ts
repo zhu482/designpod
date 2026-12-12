@@ -1,12 +1,12 @@
-import type { SecretStore } from "@opendesignbot/adapter-kit";
-import type { AiRecipient } from "@opendesignbot/contracts";
+import type { SecretStore } from "@designpod/adapter-kit";
+import type { AiRecipient } from "@designpod/contracts";
 import {
   AI_DISCLOSURE_VERSION,
   creditOfferingFromConnectionId,
   modelRoleConnectionId,
-} from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { findModelCredential, findModelCredentialById } from "@opendesignbot/db";
+} from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { findModelCredential, findModelCredentialById } from "@designpod/db";
 import { aiRecipient } from "./ai-consent.js";
 import {
   ORGANIZATION_MODEL_CONNECTION_PREFIX,

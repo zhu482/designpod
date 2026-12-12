@@ -1,5 +1,5 @@
-import type { AdapterContext, ComputerRef, PageBrowserCommand } from "@opendesignbot/adapter-kit";
-import { getLogger } from "@opendesignbot/logging";
+import type { AdapterContext, ComputerRef, PageBrowserCommand } from "@designpod/adapter-kit";
+import { getLogger } from "@designpod/logging";
 import { z } from "zod";
 import {
   COMPUTER_SCREEN_UNAVAILABLE,

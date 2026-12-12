@@ -1,16 +1,16 @@
-import type { McpTransport, MessageBlock } from "@opendesignbot/contracts";
-import { McpRemoteEndpointSchema, McpTransportSchema } from "@opendesignbot/contracts";
-import { deriveMcpSlug } from "@opendesignbot/core";
-import type { McpServer } from "@opendesignbot/db";
-import { availableInSpace, isUniqueViolation, organizationServerAt } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+import type { McpTransport, MessageBlock } from "@designpod/contracts";
+import { McpRemoteEndpointSchema, McpTransportSchema } from "@designpod/contracts";
+import { deriveMcpSlug } from "@designpod/core";
+import type { McpServer } from "@designpod/db";
+import { availableInSpace, isUniqueViolation, organizationServerAt } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { toStringRecord } from "../memory/memory-provider-factory.js";
 import { persistMessageInTransaction, runLeaseFor } from "../runs/assembly/run-messages.js";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
 import { removeMcpServerInTransaction } from "./mcp-server-removal.js";
 import { assertNoMcpEndpointCredential, assertSafeRemoteUrl } from "./remote-mcp.js";
 
-export { deriveMcpSlug } from "@opendesignbot/core";
+export { deriveMcpSlug } from "@designpod/core";
 
 const MAX_HEADERS = 32;
 

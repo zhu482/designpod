@@ -1,4 +1,4 @@
-import type { ProductEvent } from "@opendesignbot/contracts";
+import type { ProductEvent } from "@designpod/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Deferred } from "../primitives/async.test-support.js";
 import { deferred } from "../primitives/async.test-support.js";

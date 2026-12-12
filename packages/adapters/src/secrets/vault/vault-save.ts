@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
-import type { SecretStore } from "@opendesignbot/adapter-kit";
-import { SecretNotFoundError, SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
-import type { BotSecretDestination, SettingsScope, VaultPolicy } from "@opendesignbot/contracts";
+import type { SecretStore } from "@designpod/adapter-kit";
+import { SecretNotFoundError, SecretStoreUnavailableError } from "@designpod/adapter-kit";
+import type { BotSecretDestination, SettingsScope, VaultPolicy } from "@designpod/contracts";
 import {
   BotSecretAuth,
   commandVariableName,
@@ -13,15 +13,15 @@ import {
   loginCommandName,
   VAULT_ITEM_LIMIT,
   vaultLoginKey,
-} from "@opendesignbot/contracts";
-import type { Prisma, PrismaClient } from "@opendesignbot/db";
+} from "@designpod/contracts";
+import type { Prisma, PrismaClient } from "@designpod/db";
 import {
   ContentDecryptionError,
   ciphertextKeyId,
   settingsTarget,
   TransactionConflictError,
   withTransactionRetry,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import {
   botSecretToolView,
   canonicalSecretValue,

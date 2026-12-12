@@ -1,6 +1,6 @@
-import type { SecretStore } from "@opendesignbot/adapter-kit";
-import type { PrismaClient } from "@opendesignbot/db";
-import { runAsSystem } from "@opendesignbot/db";
+import type { SecretStore } from "@designpod/adapter-kit";
+import type { PrismaClient } from "@designpod/db";
+import { runAsSystem } from "@designpod/db";
 import { advisoryLock } from "../../locks/advisory-lock.js";
 import { REFRESH_REQUEST_TIMEOUT_MS, withRefreshLock } from "../../locks/refresh-lock.js";
 import { holdSecretNotifications } from "../../secrets/secret-store-factory.js";

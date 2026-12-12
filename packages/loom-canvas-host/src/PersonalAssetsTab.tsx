@@ -1,12 +1,12 @@
-import { ConfirmDialog } from "@loom/components";
+import { ConfirmDialog } from "@designpod/canvas-components";
 import type {
   ProjectFileCanvasAddOptions,
   ProjectFileDragPayload,
   ProjectFileKind,
-} from "@loom/contracts";
-import { PERSONAL_ASSET_DRAG_MIME, PROJECT_FILE_ADD_TO_CANVAS_EVENT } from "@loom/contracts";
-import type { DesignSystemAssetSummary } from "@loom/contracts/design-system";
-import type { LoomLibraryModality, LoomLibraryModalityFilter } from "@loom/contracts/library";
+} from "@designpod/canvas-contracts";
+import { PERSONAL_ASSET_DRAG_MIME, PROJECT_FILE_ADD_TO_CANVAS_EVENT } from "@designpod/canvas-contracts";
+import type { DesignSystemAssetSummary } from "@designpod/canvas-contracts/design-system";
+import type { LoomLibraryModality, LoomLibraryModalityFilter } from "@designpod/canvas-contracts/library";
 import {
   classifyLibraryModality,
   classifyLibrarySubkind,
@@ -18,7 +18,7 @@ import {
   matchesPersonalAssetBotId,
   parseSpreadsheetBytes,
   resolvePersonalAssetBotId,
-} from "@loom/contracts/library";
+} from "@designpod/canvas-contracts/library";
 import {
   Ellipsis,
   ExternalLink,

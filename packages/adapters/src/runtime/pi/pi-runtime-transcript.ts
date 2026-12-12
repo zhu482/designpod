@@ -1,5 +1,5 @@
 import type { Message } from "@earendil-works/pi-ai";
-import { getLogger } from "@opendesignbot/logging";
+import { getLogger } from "@designpod/logging";
 import { z } from "zod";
 import { withoutSavedMeetingResult } from "../../runs/turn/turn-checkpoint.js";
 import { USE_TOOL } from "../../tools/builtin.tool-definition.js";

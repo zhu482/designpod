@@ -14,9 +14,9 @@ import type {
   UnreferencedMachine,
   WorkspaceDirectoryRequest,
   WorkspaceExportLimits,
-} from "@opendesignbot/adapter-kit";
-import type { PrismaClient } from "@opendesignbot/db";
-import { runAsSystem } from "@opendesignbot/db";
+} from "@designpod/adapter-kit";
+import type { PrismaClient } from "@designpod/db";
+import { runAsSystem } from "@designpod/db";
 import { credentialDigest } from "../../secrets/credential-digest.js";
 import { cancelComputerRunWork, probeBackgroundWork, providerKeepsHome } from "../computer-idle.js";
 import {

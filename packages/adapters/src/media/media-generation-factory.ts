@@ -1,4 +1,4 @@
-import type { MediaGenerationProvider } from "@opendesignbot/adapter-kit";
+import type { MediaGenerationProvider } from "@designpod/adapter-kit";
 import { OpenAIMediaGenerationProvider } from "../providers/media/openai/openai-media.js";
 import { OpenRouterMediaGenerationProvider } from "../providers/media/openrouter/openrouter-media.js";
 import {

@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
 import { ORPCError } from "@orpc/server";
-import type { SecretStore } from "@opendesignbot/adapter-kit";
-import type { AgentImportSettings, ImportedMcpServer } from "@opendesignbot/adapters";
+import type { SecretStore } from "@designpod/adapter-kit";
+import type { AgentImportSettings, ImportedMcpServer } from "@designpod/adapters";
 import {
   BUILTIN_AGENT_SKILLS,
   isCatalogModelChoice,
   readAgentImportSettings,
   readBotExportImportSettings,
-} from "@opendesignbot/adapters";
+} from "@designpod/adapters";
 import type {
   Actor,
   AgentImportErrorReason,
@@ -25,7 +25,7 @@ import type {
   CreateRoutineInput as CreateRoutineInputType,
   McpServerConfigInput,
   MessageBlock,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   AgentImportCreateInput,
   BOT_DESCRIPTION_MAX_LENGTH,
@@ -33,8 +33,8 @@ import {
   CreateRoutineInput,
   isValidTimeZone,
   MEMORY_INDEX_PATH,
-} from "@opendesignbot/contracts";
-import type { RoutineTriggersAvailable, SkillFiles } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import type { RoutineTriggersAvailable, SkillFiles } from "@designpod/core";
 import {
   agentImportLeftoverMessages,
   agentImportSelection,
@@ -48,8 +48,8 @@ import {
   readAgentImportFolder,
   renameRoutineSkillMentions,
   resolveAgentImportNames,
-} from "@opendesignbot/core";
-import type { McpServer as McpServerRow, Prisma, PrismaClient, Routine } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { McpServer as McpServerRow, Prisma, PrismaClient, Routine } from "@designpod/db";
 import {
   appendEventInTransaction,
   availableInSpace,
@@ -58,8 +58,8 @@ import {
   JsonColumnMismatchError,
   readJsonColumn,
   reportJsonColumnOnce,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { z } from "zod";
 
 type Reader = Pick<Prisma.TransactionClient, "memoryDocument" | "agentSkill" | "mcpServer">;

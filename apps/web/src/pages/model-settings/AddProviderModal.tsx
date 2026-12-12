@@ -1,6 +1,6 @@
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@opendesignbot/contracts";
+import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@designpod/contracts";
 import {
   Button,
   Dialog,
@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
   ListSearchInput,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { ArrowLeft, ChevronRight, Plug, Search, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";

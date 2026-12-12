@@ -26,7 +26,7 @@ afterEach(() => {
   }
 });
 
-describe("Loom MCP Server (@loom/mcp-server core)", () => {
+describe("Loom MCP Server (@designpod/mcp-server core)", () => {
   it("handles MCP JSON-RPC initialize, ping, tools/list, and exposes all 5 capability groups", async () => {
     const dataDir = makeTempDir();
     const server = createLoomMcpServer({ dataDir, spaceId: "space-mcp", agentId: "agent-mcp" });
@@ -35,7 +35,7 @@ describe("Loom MCP Server (@loom/mcp-server core)", () => {
     expect(initRes?.id).toBe(1);
     expect(initRes?.result).toMatchObject({
       protocolVersion: "2024-11-05",
-      serverInfo: { name: "@loom/mcp-server" },
+      serverInfo: { name: "@designpod/mcp-server" },
     });
 
     const notifRes = await server.handleJsonRpc({

@@ -2,25 +2,25 @@ import type {
   LoomCanvasRecord,
   LoomMediaGenerateInput,
   LoomMediaVideoMode,
-} from "@loom/contracts/ipc";
-import { pickLoomText } from "@loom/engine";
-import type { SearchableLibraryAssetKind } from "@loom/engine/agent-tools/library-assets";
+} from "@designpod/canvas-contracts/ipc";
+import { pickLoomText } from "@designpod/studio-engine";
+import type { SearchableLibraryAssetKind } from "@designpod/studio-engine/agent-tools/library-assets";
 import {
   LIBRARY_ASSET_KINDS,
   openLibraryAsset,
   searchLibraryAssets,
-} from "@loom/engine/agent-tools/library-assets";
-import { readConfirmedLoomBotHabitDefaults } from "@loom/engine/bot-habits";
-import type { LoomCanvasStore } from "@loom/engine/canvas-store";
-import { getLoomMediaModelsCatalog } from "@loom/engine/media/models";
-import { LoomNotificationChannelStore } from "@loom/engine/notification-channels";
-import { hydrateLoomIconsInHtml } from "@loom/engine/web-design";
+} from "@designpod/studio-engine/agent-tools/library-assets";
+import { readConfirmedLoomBotHabitDefaults } from "@designpod/studio-engine/bot-habits";
+import type { LoomCanvasStore } from "@designpod/studio-engine/canvas-store";
+import { getLoomMediaModelsCatalog } from "@designpod/studio-engine/media/models";
+import { LoomNotificationChannelStore } from "@designpod/studio-engine/notification-channels";
+import { hydrateLoomIconsInHtml } from "@designpod/studio-engine/web-design";
 import {
   readWorkspaceBotDefaults,
   readWorkspaceBrowserProfiles,
   readWorkspaceMediaOverrides,
-} from "@loom/engine/workspace-settings-reader";
-import { resolveEncryptionKey } from "@opendesignbot/core/node/secrets-guard";
+} from "@designpod/studio-engine/workspace-settings-reader";
+import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
 import type { MultiToolImageInput } from "../../media/tool-result-image.js";
 import { multiImageToolResult } from "../../media/tool-result-image.js";
 import type { RunContext } from "../assembly/run-context.js";

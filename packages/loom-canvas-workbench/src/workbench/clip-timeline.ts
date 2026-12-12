@@ -1,4 +1,4 @@
-import { clipCompositionDuration, type ClipEditorExportFormat, type ClipEditorVisual } from '@loom/contracts';
+import { clipCompositionDuration, type ClipEditorExportFormat, type ClipEditorVisual } from '@designpod/canvas-contracts';
 import { cr } from '../locales/canvas-remainder';
 export type CanvasClipMediaKind = 'image' | 'video' | 'audio';
 

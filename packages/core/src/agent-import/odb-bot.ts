@@ -1,4 +1,4 @@
-import type { OdbBotImport } from "@opendesignbot/contracts";
+import type { OdbBotImport } from "@designpod/contracts";
 import {
   AGENT_IMPORT_MAX_FILES,
   AGENT_IMPORT_MAX_PATH_LENGTH,
@@ -9,7 +9,7 @@ import {
   MEMORY_INDEX_PATH,
   OdbBotImportSchema,
   ROUTINE_NAME_MAX_LENGTH,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import { isRecord } from "../primitives/records.js";
 import {
   InvalidRecurringCronError,

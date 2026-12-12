@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import type { Bot } from "@opendesignbot/contracts";
+import type { Bot } from "@designpod/contracts";
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -15,7 +15,7 @@ vi.mock("@lingui/react/macro", () => {
   };
 });
 
-vi.mock("@opendesignbot/ui-web", () => {
+vi.mock("@designpod/ui-web", () => {
   const Container = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
     BotAvatar: () => null,

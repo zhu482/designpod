@@ -1,5 +1,5 @@
-import type { Actor } from "@opendesignbot/contracts";
-import type { RosterChange } from "@opendesignbot/db";
+import type { Actor } from "@designpod/contracts";
+import type { RosterChange } from "@designpod/db";
 
 type RosterScope = (actor: Actor, input: unknown, output: unknown) => RosterChange;
 

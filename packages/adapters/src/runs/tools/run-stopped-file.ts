@@ -1,5 +1,5 @@
-import { SandboxFileTooLargeError } from "@opendesignbot/adapter-kit";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
+import { SandboxFileTooLargeError } from "@designpod/adapter-kit";
+import { bestEffort, getLogger } from "@designpod/logging";
 import { sandboxKindCapabilities } from "../../computers/sandbox/sandbox-kind-capabilities.js";
 import {
   normalizeWorkspacePath,

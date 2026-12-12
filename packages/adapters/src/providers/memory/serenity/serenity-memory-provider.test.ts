@@ -1,4 +1,4 @@
-import type { AdapterContext } from "@opendesignbot/adapter-kit";
+import type { AdapterContext } from "@designpod/adapter-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type * as SerenityClientModule from "./serenity-client.js";
 import {

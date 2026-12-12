@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import type { Actor } from "@opendesignbot/contracts";
-import { deferred } from "@opendesignbot/core/test-async";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { Actor } from "@designpod/contracts";
+import { deferred } from "@designpod/core/test-async";
+import type { PrismaClient } from "@designpod/db";
 import {
   appendEvent,
   asSystem,
@@ -12,7 +12,7 @@ import {
   runAsSystem,
   runAsTenant,
   sendUserMessage,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { destroyBot } from "../../../../packages/adapters/src/bots/child-bots.js";
 import { publishMessage } from "../../../../packages/adapters/src/runs/assembly/run-messages.js";

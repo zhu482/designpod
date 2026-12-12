@@ -1,5 +1,5 @@
-import type { LabFeature } from "@opendesignbot/contracts";
-import { LAB_FEATURES } from "@opendesignbot/contracts";
+import type { LabFeature } from "@designpod/contracts";
+import { LAB_FEATURES } from "@designpod/contracts";
 
 const BOARD_ENV = "TICKET_BOARD_ENABLED";
 

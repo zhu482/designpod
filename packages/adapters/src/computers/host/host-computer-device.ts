@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@opendesignbot/db";
+import type { PrismaClient } from "@designpod/db";
 import { sandboxKindCapabilities } from "../sandbox/sandbox-kind-capabilities.js";
 import type { HostComputerEnvironment, HostComputerRequest } from "./host-computer-protocol.js";
 import { HostComputerSandbox } from "./host-computer-sandbox.js";

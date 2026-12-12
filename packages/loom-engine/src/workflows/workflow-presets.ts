@@ -3,7 +3,7 @@ import type {
   LoomWorkflowDefinition,
   LoomWorkflowEdge,
   LoomWorkflowNode,
-} from "@loom/contracts/workflow-graph";
+} from "@designpod/canvas-contracts/workflow-graph";
 import { isLoomZhLocale } from "../locale-utils.js";
 
 function buildZhPresetWorkflows(): LoomWorkflowCreateInput[] {

@@ -1,4 +1,4 @@
-import type { AnalyticsBotSetting, UpdateBotInput } from "@opendesignbot/contracts";
+import type { AnalyticsBotSetting, UpdateBotInput } from "@designpod/contracts";
 
 type Field = Exclude<keyof UpdateBotInput, "botId">;
 

@@ -1,4 +1,4 @@
-import { wallClock } from "@opendesignbot/core";
+import { wallClock } from "@designpod/core";
 
 const DAY_MS = 86_400_000;
 const RELATIVE_DAY = /^\{\{today(?:([+-])(\d{1,3})d)?\}\}$/;

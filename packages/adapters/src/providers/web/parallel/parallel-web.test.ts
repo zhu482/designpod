@@ -1,5 +1,5 @@
-import type { AdapterContext } from "@opendesignbot/adapter-kit";
-import { deferred } from "@opendesignbot/core/test-async";
+import type { AdapterContext } from "@designpod/adapter-kit";
+import { deferred } from "@designpod/core/test-async";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { callRemoteMcpTool } from "../../../mcp/remote-mcp.js";
 import { MAX_WEB_FETCH_OFFSET } from "../../../web/web-limits.js";

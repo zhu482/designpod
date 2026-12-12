@@ -1,4 +1,4 @@
-import type { ConnectionCatalogItem } from "@opendesignbot/contracts";
+import type { ConnectionCatalogItem } from "@designpod/contracts";
 
 export const FEATURED_CONNECTOR_IDS = [
   "gmail",

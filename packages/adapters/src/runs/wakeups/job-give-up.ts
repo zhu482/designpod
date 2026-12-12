@@ -1,4 +1,4 @@
-import { bestEffort, getLogger, unwrapJobPayload } from "@opendesignbot/logging";
+import { bestEffort, getLogger, unwrapJobPayload } from "@designpod/logging";
 import type { Job } from "graphile-worker";
 import type { Pool } from "pg";
 

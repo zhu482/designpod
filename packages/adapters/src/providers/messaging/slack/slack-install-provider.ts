@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { MessagingInstallProvider } from "@opendesignbot/adapter-kit";
-import { MessagingInstallRefusedError } from "@opendesignbot/adapter-kit";
-import { readBoundedJsonResponse } from "@opendesignbot/core";
+import type { MessagingInstallProvider } from "@designpod/adapter-kit";
+import { MessagingInstallRefusedError } from "@designpod/adapter-kit";
+import { readBoundedJsonResponse } from "@designpod/core";
 import {
   ChatSdkMessagingSurface,
   MESSAGING_WEBHOOK_MAX_BODY_BYTES,

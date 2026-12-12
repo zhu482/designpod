@@ -1,5 +1,5 @@
-import { modelRoleConnectionId } from "@opendesignbot/contracts";
-import { personalOrOrganizationItemIn } from "@opendesignbot/db";
+import { modelRoleConnectionId } from "@designpod/contracts";
+import { personalOrOrganizationItemIn } from "@designpod/db";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
 import type { RunHold } from "../lifecycle/run-attempt.js";
 import type { RunCapabilities, StartedTurnModel } from "./run-assembly-capabilities.js";

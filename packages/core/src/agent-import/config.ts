@@ -1,4 +1,4 @@
-import { trimEndChars } from "@opendesignbot/contracts";
+import { trimEndChars } from "@designpod/contracts";
 import JSON5 from "json5";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { isRecord } from "../primitives/records.js";

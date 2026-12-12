@@ -1,4 +1,4 @@
-import type { MessageBlock } from "@opendesignbot/contracts";
+import type { MessageBlock } from "@designpod/contracts";
 import { isApprovalAskBlock, isSecretAskBlock } from "../runs/action-approval.js";
 import { isRunWorking } from "../runs/run-state.js";
 import { spokenDecision } from "./speech-text.js";

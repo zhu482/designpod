@@ -1,11 +1,11 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
-import type { UserDeviceSummary } from "@opendesignbot/contracts";
-import { USER_DEVICE_CONNECT_PATH } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { runAsSystem } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+import type { UserDeviceSummary } from "@designpod/contracts";
+import { USER_DEVICE_CONNECT_PATH } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { runAsSystem } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { WebSocketServer } from "ws";
 import { revokeSignedOut } from "../../devices/registry/paired-device-session-revocation.js";
 import {

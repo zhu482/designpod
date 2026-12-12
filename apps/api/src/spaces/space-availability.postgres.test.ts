@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { skillCreateFromTool } from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { createDb, itemSecretIn, runAsSystem, runAsTenant } from "@opendesignbot/db";
+import { skillCreateFromTool } from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { createDb, itemSecretIn, runAsSystem, runAsTenant } from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAgentSkillsService } from "../bots/agent-skills.js";
 import {

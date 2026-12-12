@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { createServer } from "node:net";
-import type { AdapterContext, ComputerRef, ProcessEvent } from "@opendesignbot/adapter-kit";
-import { SandboxUnavailableError } from "@opendesignbot/adapter-kit";
+import type { AdapterContext, ComputerRef, ProcessEvent } from "@designpod/adapter-kit";
+import { SandboxUnavailableError } from "@designpod/adapter-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ExecComputer } from "../../../computers/sandbox/exec-computer.js";
 import {

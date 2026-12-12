@@ -1,12 +1,12 @@
-import type { SpendingLimit, SpendingPayment, SpendingStatus } from "@opendesignbot/contracts";
+import type { SpendingLimit, SpendingPayment, SpendingStatus } from "@designpod/contracts";
 import {
   MAX_SPENDING_LIMIT,
   SPENDING_CURRENCIES,
   SpendingLimitSchema,
   SpendingPeriodSchema,
-} from "@opendesignbot/contracts";
-import { spendingPeriodStart } from "@opendesignbot/core";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/contracts";
+import { spendingPeriodStart } from "@designpod/core";
+import { getLogger } from "@designpod/logging";
 import type { PrismaClient } from "../database/client.js";
 import { Prisma } from "../database/client.js";
 import { runAsSystem } from "../database/row-security.js";

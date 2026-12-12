@@ -1,11 +1,11 @@
-import { Handle, Position } from "@loom/canvas-workbench";
+import { Handle, Position } from "@designpod/canvas-workbench";
 import type {
   LoomWorkflowApprovalQuestion,
   LoomWorkflowApprovalSubmitInput,
   LoomWorkflowNode,
   LoomWorkflowStepRun,
-} from "@loom/contracts/workflow-graph";
-import { Checkbox, toast } from "@opendesignbot/ui-web";
+} from "@designpod/canvas-contracts/workflow-graph";
+import { Checkbox, toast } from "@designpod/ui-web";
 import {
   CircleAlert as AlertCircle,
   Check,

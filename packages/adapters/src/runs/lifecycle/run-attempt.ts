@@ -1,6 +1,6 @@
-import type { AgentContextStrategy } from "@opendesignbot/adapter-kit";
-import type { RunStatus } from "@opendesignbot/contracts";
-import { BACKGROUND_HELPER_TRIGGER, isTerminal } from "@opendesignbot/core";
+import type { AgentContextStrategy } from "@designpod/adapter-kit";
+import type { RunStatus } from "@designpod/contracts";
+import { BACKGROUND_HELPER_TRIGGER, isTerminal } from "@designpod/core";
 import {
   accountDeactivated,
   appendEventInTransaction,
@@ -12,8 +12,8 @@ import {
   readRunTimingFields,
   retryWhileDatabaseUnavailable,
   settleReleasedTakeoverCards,
-} from "@opendesignbot/db";
-import { bestEffort, enrichLogContext, getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { bestEffort, enrichLogContext, getLogger } from "@designpod/logging";
 import type { ComputerExecutionLease } from "../../computers/computer-lifecycle.js";
 import {
   acquireComputerExecutionLease,

@@ -1,13 +1,13 @@
-import type { BillingByokPlan, BillingSubscriptionSnapshot } from "@opendesignbot/adapter-kit";
-import type { AnalyticsEvent, ByokInterval, ByokTier } from "@opendesignbot/contracts";
+import type { BillingByokPlan, BillingSubscriptionSnapshot } from "@designpod/adapter-kit";
+import type { AnalyticsEvent, ByokInterval, ByokTier } from "@designpod/contracts";
 import {
   BYOK_TIERS,
   ByokTierSchema,
   byokTierPriceCents,
   sandboxAllowanceHours,
-} from "@opendesignbot/contracts";
-import type { BillingAccount } from "@opendesignbot/db";
-import { hasBillingAccess, needsBillingPortal } from "@opendesignbot/db";
+} from "@designpod/contracts";
+import type { BillingAccount } from "@designpod/db";
+import { hasBillingAccess, needsBillingPortal } from "@designpod/db";
 
 /**
  * Only the own-key plan has a trial: credits are resold at cost. An organization that has

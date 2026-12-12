@@ -1,9 +1,9 @@
-import type { LoomMediaProviderId } from "@loom/contracts/ipc";
-import type { ExternalMediaProviderCredential } from "@loom/engine/media/config-store";
-import { readDisabledCredentialIdsFromDisk } from "@loom/engine/workspace-settings-reader";
-import type { SecretStore } from "@opendesignbot/adapter-kit";
-import { canonicalPiProviderId } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { LoomMediaProviderId } from "@designpod/canvas-contracts/ipc";
+import type { ExternalMediaProviderCredential } from "@designpod/studio-engine/media/config-store";
+import { readDisabledCredentialIdsFromDisk } from "@designpod/studio-engine/workspace-settings-reader";
+import type { SecretStore } from "@designpod/adapter-kit";
+import { canonicalPiProviderId } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
 import { parseModelSecret } from "../models/model-secret.js";
 import { loadStoredModelSecret } from "../models/model-selection.js";
 

@@ -1,5 +1,5 @@
-import type { KeptTimezone } from "@opendesignbot/core";
-import { parseKeptTimezone } from "@opendesignbot/core";
+import type { KeptTimezone } from "@designpod/core";
+import { parseKeptTimezone } from "@designpod/core";
 import { createStoredPreference } from "../preferences/stored-preference";
 
 function parseKept(raw: string | null): Record<string, KeptTimezone> {

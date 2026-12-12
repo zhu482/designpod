@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
-import type { SkillRecord } from "@opendesignbot/core";
-import { expandSkillReferencesInPrompt } from "@opendesignbot/core";
-import type { Prisma, PrismaClient } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+import type { SkillRecord } from "@designpod/core";
+import { expandSkillReferencesInPrompt } from "@designpod/core";
+import type { Prisma, PrismaClient } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { advisoryLock } from "../locks/advisory-lock.js";
 
 function promptFingerprint(text: string): string {

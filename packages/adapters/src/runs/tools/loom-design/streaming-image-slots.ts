@@ -3,9 +3,9 @@ import type {
   LoomImageRole,
   LoomImageSafeZone,
   LoomImageTreatment,
-} from "@loom/engine/web-design";
-import { isLoomImageTreatment } from "@loom/engine/web-design";
-import type { AgentInputImage } from "@opendesignbot/adapter-kit";
+} from "@designpod/studio-engine/web-design";
+import { isLoomImageTreatment } from "@designpod/studio-engine/web-design";
+import type { AgentInputImage } from "@designpod/adapter-kit";
 
 export interface StreamingHtmlImageSlot {
   readonly slot: string;

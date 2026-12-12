@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
-import { EncryptedSecretStore, InfisicalSecretStore, migrateSecrets } from "@opendesignbot/adapters";
-import type { PrismaClient, SpaceKeyRecord } from "@opendesignbot/db";
-import { ContentKeyRing, encryptText, LocalKeyProvider } from "@opendesignbot/db";
+import { EncryptedSecretStore, InfisicalSecretStore, migrateSecrets } from "@designpod/adapters";
+import type { PrismaClient, SpaceKeyRecord } from "@designpod/db";
+import { ContentKeyRing, encryptText, LocalKeyProvider } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import { infisicalFake } from "../../../../packages/adapters/src/secrets/secret-store-fake.js";
 import { createSecretMigrationRepository } from "./secret-migration.js";

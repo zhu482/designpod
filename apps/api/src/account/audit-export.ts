@@ -1,7 +1,7 @@
-import type { Actor } from "@opendesignbot/contracts";
-import { AuditEventFilterSchema } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { auditLogAccess, auditLogScope, exportAuditEvents, recordAuditEvent } from "@opendesignbot/db";
+import type { Actor } from "@designpod/contracts";
+import { AuditEventFilterSchema } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { auditLogAccess, auditLogScope, exportAuditEvents, recordAuditEvent } from "@designpod/db";
 import type { Hono } from "hono";
 
 /**

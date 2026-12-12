@@ -12,7 +12,7 @@
  */
 
 import { join } from "node:path";
-import type { LoomCanvasRecord, LoomJsonValue } from "@loom/contracts/ipc";
+import type { LoomCanvasRecord, LoomJsonValue } from "@designpod/canvas-contracts/ipc";
 import { applyQueuedOp, LoomCanvasStore } from "../packages/loom-engine/src/canvas-store.js";
 import { LoomDesignSystemStore, summarizeAsset } from "../packages/loom-engine/src/design-system/store.js";
 

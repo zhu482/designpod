@@ -1,11 +1,11 @@
-import type { ConnectorTool } from "@opendesignbot/adapter-kit";
+import type { ConnectorTool } from "@designpod/adapter-kit";
 import {
   TICKET_COMMENT_MAX_LENGTH,
   TICKET_DESCRIPTION_MAX_LENGTH,
   TICKET_PRIORITIES,
   TICKET_STATUSES,
   TICKET_TITLE_MAX_LENGTH,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   SCRATCHPAD_NOTES_MAX_LENGTH,
   SCRATCHPAD_TITLE_MAX_LENGTH,

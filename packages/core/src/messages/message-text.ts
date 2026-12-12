@@ -1,4 +1,4 @@
-import type { MessageBlock } from "@opendesignbot/contracts";
+import type { MessageBlock } from "@designpod/contracts";
 import { messagingProviderLabel } from "../messaging/messaging-providers.js";
 
 /** A relayed chat-app message with who sent it and over what. */

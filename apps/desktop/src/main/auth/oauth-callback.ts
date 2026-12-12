@@ -1,4 +1,4 @@
-import type { OdbDesktopOAuthCallback } from "@opendesignbot/contracts";
+import type { OdbDesktopOAuthCallback } from "@designpod/contracts";
 
 export type OAuthCallbackFromOptions = {
   /** SSO callbacks must reach the API, including a loopback API on a separate port. */

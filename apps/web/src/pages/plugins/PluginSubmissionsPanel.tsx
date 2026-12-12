@@ -3,7 +3,7 @@ import type {
   PluginSubmission,
   PluginSubmissionReview,
   PluginSubmissionStatus,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   Button,
   Dialog,
@@ -18,7 +18,7 @@ import {
   TabsTrigger,
   Textarea,
   toast,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight } from "lucide-react";
 import type { FormEvent } from "react";

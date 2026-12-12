@@ -5,8 +5,8 @@ import type {
   CuratedAppCatalogEntry,
   CuratedAppCategory,
   CuratedAppConnectMode,
-} from "@opendesignbot/core";
-import { CURATED_APP_CATALOG, CURATED_APP_CATEGORIES } from "@opendesignbot/core";
+} from "@designpod/core";
+import { CURATED_APP_CATALOG, CURATED_APP_CATEGORIES } from "@designpod/core";
 import { LOOM_OFFICIAL_VISUAL_SKILLS } from "./loom-official-visual-skills";
 
 export type LoomCuratedAppCategory = CuratedAppCategory;

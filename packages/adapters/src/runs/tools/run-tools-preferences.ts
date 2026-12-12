@@ -2,8 +2,8 @@ import {
   ChatPreferencesPatchSchema,
   ChatPreferencesSchema,
   TimeZoneSchema,
-} from "@opendesignbot/contracts";
-import { accountPreferencesChangesScope, chatPreferencesSelect } from "@opendesignbot/db";
+} from "@designpod/contracts";
+import { accountPreferencesChangesScope, chatPreferencesSelect } from "@designpod/db";
 import { z } from "zod";
 import { changeUserTimezone } from "../../tools/schedule-tools.js";
 import type { RunContext } from "../assembly/run-context.js";

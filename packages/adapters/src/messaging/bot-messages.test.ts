@@ -1,6 +1,6 @@
-import { BOT_MESSAGE_MAX_HOPS } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { RunHistoryWriteError } from "@opendesignbot/db";
+import { BOT_MESSAGE_MAX_HOPS } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { RunHistoryWriteError } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
 import {

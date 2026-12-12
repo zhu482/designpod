@@ -1,4 +1,4 @@
-import { LOCAL_COMPUTER_HOST_PATH, LOCAL_SETTINGS_TOKEN_HEADER } from "@opendesignbot/contracts";
+import { LOCAL_COMPUTER_HOST_PATH, LOCAL_SETTINGS_TOKEN_HEADER } from "@designpod/contracts";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 import { mountLocalComputerHost, validLocalSettingsToken } from "./local-settings.js";

@@ -1,5 +1,5 @@
-import type { JobPublisher } from "@opendesignbot/adapter-kit";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { JobPublisher } from "@designpod/adapter-kit";
+import type { PrismaClient } from "@designpod/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resumeRoutinesAfterRestore } from "./routine-resume.js";
 

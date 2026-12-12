@@ -1,5 +1,5 @@
-import type { AgentImportMemory, AgentImportSkill } from "@opendesignbot/contracts";
-import { BOT_NAME_MAX_LENGTH } from "@opendesignbot/contracts";
+import type { AgentImportMemory, AgentImportSkill } from "@designpod/contracts";
+import { BOT_NAME_MAX_LENGTH } from "@designpod/contracts";
 import { buildSkillMd } from "../skills/agent-skill.js";
 import type { AgentImportParse } from "./types.js";
 import { freeName, memoryItem, skillItem } from "./types.js";

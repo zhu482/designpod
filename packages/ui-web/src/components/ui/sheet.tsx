@@ -1,7 +1,7 @@
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
-import { Button } from "@opendesignbot/ui-web/components/ui/button";
-import { useKitLabels } from "@opendesignbot/ui-web/components/ui/kit-labels";
-import { cn } from "@opendesignbot/ui-web/lib/utils";
+import { Button } from "@designpod/ui-web/components/ui/button";
+import { useKitLabels } from "@designpod/ui-web/components/ui/kit-labels";
+import { cn } from "@designpod/ui-web/lib/utils";
 import { X } from "lucide-react";
 import type * as React from "react";
 

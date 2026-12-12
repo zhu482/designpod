@@ -27,7 +27,7 @@ import {
   Unlock,
   X,
 } from 'lucide-react';
-import { Button } from '@loom/components';
+import { Button } from '@designpod/canvas-components';
 import { canvasSelectionChrome } from '../locales/chrome';
 import { useCanvasLocale } from '../platform/canvas-locale';
 import type { CanvasAlignMode } from './canvas-power-ops';

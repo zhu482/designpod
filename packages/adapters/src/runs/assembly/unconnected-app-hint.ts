@@ -1,14 +1,14 @@
-import { isExecutableBrowserCliId, listConnectedAppCliIds } from "@loom/engine/app-cli-manager";
+import { isExecutableBrowserCliId, listConnectedAppCliIds } from "@designpod/studio-engine/app-cli-manager";
 import {
   findCuratedApp,
   getActiveCuratedAppCatalog,
   matchCuratedAppsByMentions,
   matchCuratedAppsByUrls,
   normalizeCuratedEndpoint,
-} from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { availableInSpace } from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { availableInSpace } from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import type { ConnectedCuratedAppsState } from "../../tools/tool-search/curated-app-source.js";
 import { isCuratedAppConnected } from "../../tools/tool-search/curated-app-source.js";
 

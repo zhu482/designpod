@@ -1,6 +1,6 @@
-import type { AutoReviewRequest, DecisionQuestion } from "@opendesignbot/adapter-kit";
-import type { LastingWrite } from "@opendesignbot/core";
-import { escapePromptData, lastingWriteKind } from "@opendesignbot/core";
+import type { AutoReviewRequest, DecisionQuestion } from "@designpod/adapter-kit";
+import type { LastingWrite } from "@designpod/core";
+import { escapePromptData, lastingWriteKind } from "@designpod/core";
 import { formatCurrentTimeInstruction } from "../runs/assembly/current-time.prompt.js";
 import { isReviewedChanges } from "./changed-text-review-args.js";
 

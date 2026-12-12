@@ -1,4 +1,4 @@
-import { secureHttpOrigin as httpOrigin } from "@opendesignbot/contracts/network-host";
+import { secureHttpOrigin as httpOrigin } from "@designpod/contracts/network-host";
 import type { Session, WebContents } from "electron";
 
 type AppPermissionTarget = {

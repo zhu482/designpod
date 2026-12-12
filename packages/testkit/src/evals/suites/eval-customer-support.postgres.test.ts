@@ -70,7 +70,7 @@ describe.skipIf(!databaseAvailable)("offline Slack customer-support eval", () =>
     });
     const dataDir = await mkdtemp(path.join(tmpdir(), "odb-customer-eval-"));
     try {
-      const { createApp } = await import("@opendesignbot/api/app");
+      const { createApp } = await import("@designpod/api/app");
       const scenario = EVAL_CASES.find((candidate) => candidate.id === "slack-customer-update")!;
       const judge = vi.fn<EvalJudge>(async () => ({
         pass: true,

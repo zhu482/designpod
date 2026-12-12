@@ -1,6 +1,6 @@
-import { linkLabel } from "@opendesignbot/contracts";
-import type { ColorTokens, ResolvedAppearance } from "@opendesignbot/ui-tokens";
-import { fontWeight, MAX_FONT_SCALE, typeScale } from "@opendesignbot/ui-tokens";
+import { linkLabel } from "@designpod/contracts";
+import type { ColorTokens, ResolvedAppearance } from "@designpod/ui-tokens";
+import { fontWeight, MAX_FONT_SCALE, typeScale } from "@designpod/ui-tokens";
 import type { ReactElement } from "react";
 import { useCallback, useContext, useMemo, useState } from "react";
 import { Platform } from "react-native";

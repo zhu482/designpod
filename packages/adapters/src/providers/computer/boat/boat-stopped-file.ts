@@ -1,12 +1,12 @@
-import { SandboxFileTooLargeError } from "@opendesignbot/adapter-kit";
+import { SandboxFileTooLargeError } from "@designpod/adapter-kit";
 import {
   anySignal,
   cancelResponseBody,
   deadlineSignal,
   ResponseTooLargeError,
   readResponseWithin,
-} from "@opendesignbot/core";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/core";
+import { getLogger } from "@designpod/logging";
 import type { BoatSandboxSdk } from "./boat-client.js";
 import { BoatApiError } from "./boat-errors.js";
 

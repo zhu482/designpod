@@ -1,4 +1,4 @@
-import { modelMark } from "@opendesignbot/core";
+import { modelMark } from "@designpod/core";
 import { describe, expect, it } from "vitest";
 import { resolveProviderBrandMark } from "./ProviderBrandIcon";
 

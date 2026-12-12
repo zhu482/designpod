@@ -1,11 +1,11 @@
-import { taskCallbackRootKey } from "@opendesignbot/adapters";
-import type { Auth } from "@opendesignbot/auth";
-import { mcpOAuthConfig } from "@opendesignbot/auth/mcp-oauth-config";
-import type { PublicTask } from "@opendesignbot/contracts";
-import { CreateTaskInputSchema, TaskMessageInputSchema } from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+import { taskCallbackRootKey } from "@designpod/adapters";
+import type { Auth } from "@designpod/auth";
+import { mcpOAuthConfig } from "@designpod/auth/mcp-oauth-config";
+import type { PublicTask } from "@designpod/contracts";
+import { CreateTaskInputSchema, TaskMessageInputSchema } from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import type { Context, Hono } from "hono";
 import type * as z from "zod";
 import { requestBodyLimit } from "../http/request-body-limit.js";
@@ -265,7 +265,7 @@ export async function prepareMcpAuthorization(
 ) {
   const config = mcpOAuthConfig(webOrigin, authUrl);
   if (!config) return undefined;
-  const { mcpOAuthAccess, mcpOAuthPlugins } = await import("@opendesignbot/auth/mcp-oauth");
+  const { mcpOAuthAccess, mcpOAuthPlugins } = await import("@designpod/auth/mcp-oauth");
   return {
     plugins: mcpOAuthPlugins(config, prisma),
     access: (auth: Auth) => mcpOAuthAccess(auth, prisma, config),

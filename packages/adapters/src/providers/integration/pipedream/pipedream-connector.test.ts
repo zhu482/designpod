@@ -1,11 +1,11 @@
-import type { AdapterContext } from "@opendesignbot/adapter-kit";
+import type { AdapterContext } from "@designpod/adapter-kit";
 import {
   appToolApprovalKey,
   connectorToolApprovalIdentity,
   ResponseTooLargeError,
   resolveActionApprovalDetail,
-} from "@opendesignbot/core";
-import { deferred } from "@opendesignbot/core/test-async";
+} from "@designpod/core";
+import { deferred } from "@designpod/core/test-async";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ThirdPartyConnectorEmulator } from "../../../integrations/third-party-connector-emulator.js";
 import {

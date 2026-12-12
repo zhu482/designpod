@@ -1,7 +1,7 @@
 import { i18n } from "@lingui/core";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { homeVersionChoices } from "@opendesignbot/core";
-import { Button, RadioGroup, RadioGroupItem } from "@opendesignbot/ui-web";
+import { homeVersionChoices } from "@designpod/core";
+import { Button, RadioGroup, RadioGroupItem } from "@designpod/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { useSave, useSpaceQueries } from "../../lib/query/query";

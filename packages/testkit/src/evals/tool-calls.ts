@@ -1,5 +1,5 @@
-import type { AgentRunRequest, AgentRuntime } from "@opendesignbot/adapter-kit";
-import { FIND_TOOL, findBuiltinTools, partitionTools } from "@opendesignbot/adapters";
+import type { AgentRunRequest, AgentRuntime } from "@designpod/adapter-kit";
+import { FIND_TOOL, findBuiltinTools, partitionTools } from "@designpod/adapters";
 
 /**
  * A call through use_tool is recorded as the tool it ran, flagged `viaUseTool`, and `loaded`

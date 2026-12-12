@@ -1,5 +1,5 @@
-import type { BillingInvoiceRefund } from "@opendesignbot/adapter-kit";
-import { ClientError } from "@opendesignbot/core";
+import type { BillingInvoiceRefund } from "@designpod/adapter-kit";
+import { ClientError } from "@designpod/core";
 import { z } from "zod";
 
 const invoiceSchema = z.object({

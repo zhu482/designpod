@@ -1,4 +1,4 @@
-import type { ClientErrorKind } from "@opendesignbot/core";
+import type { ClientErrorKind } from "@designpod/core";
 
 const STATUS = {
   BAD_REQUEST: 400,

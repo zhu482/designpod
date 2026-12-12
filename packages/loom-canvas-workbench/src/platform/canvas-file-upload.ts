@@ -1,5 +1,5 @@
-import { PROJECT_LAYOUT } from '@loom/contracts';
-import type { ApiErrorResponse, UploadProjectFilesResponse } from '@loom/contracts';
+import { PROJECT_LAYOUT } from '@designpod/canvas-contracts';
+import type { ApiErrorResponse, UploadProjectFilesResponse } from '@designpod/canvas-contracts';
 import type { TaskAttachment } from '../workbench/model/canvas-domain';
 import { apiErrorMessage, getCanvasHostContext, projectFetch, type CanvasHostContext } from './api-base';
 import { cr } from '../locales/canvas-remainder';

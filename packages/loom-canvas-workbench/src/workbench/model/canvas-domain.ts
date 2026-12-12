@@ -1,5 +1,5 @@
-import type { ArtifactDescriptor, WorkflowResultArtifact } from '@loom/contracts';
-import type { InputCardFlowOption, PlanFlowContract, WorkflowEditorConfig } from '@loom/workbench-core';
+import type { ArtifactDescriptor, WorkflowResultArtifact } from '@designpod/canvas-contracts';
+import type { InputCardFlowOption, PlanFlowContract, WorkflowEditorConfig } from '@designpod/workbench-core';
 import { cr } from '../../locales/canvas-remainder';
 import type {
   ContinueGenerateParams,

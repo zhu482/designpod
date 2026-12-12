@@ -7,7 +7,7 @@ import type {
   WebInspirationResponse,
   WebInspirationTone,
   WebInspirationWebScope,
-} from "@loom/contracts/inspiration";
+} from "@designpod/canvas-contracts/inspiration";
 import {
   BarChart3,
   Globe,

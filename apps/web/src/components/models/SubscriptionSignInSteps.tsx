@@ -1,7 +1,7 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import type { ModelCatalogEntry, ModelOAuthBegin } from "@opendesignbot/contracts";
-import type { StepperStep } from "@opendesignbot/ui-web";
-import { Button, buttonVariants, Input, Stepper } from "@opendesignbot/ui-web";
+import type { ModelCatalogEntry, ModelOAuthBegin } from "@designpod/contracts";
+import type { StepperStep } from "@designpod/ui-web";
+import { Button, buttonVariants, Input, Stepper } from "@designpod/ui-web";
 import { ArrowUpRight, Check } from "lucide-react";
 import type { ReactNode } from "react";
 

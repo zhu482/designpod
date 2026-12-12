@@ -1,7 +1,7 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { i18n } from "@lingui/core";
 import { msg, t } from "@lingui/core/macro";
-import type { Routine, RoutineRun } from "@opendesignbot/contracts";
+import type { Routine, RoutineRun } from "@designpod/contracts";
 import {
   formatCron,
   isOneShotRoutineCrons,
@@ -9,7 +9,7 @@ import {
   validTimezoneOrUtc,
   wallClock,
   zonedDateTime,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 
 export type CalendarViewMode = "day" | "week" | "month";
 

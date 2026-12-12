@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button } from '@loom/components';
+import { Button } from '@designpod/canvas-components';
 import { CompositionSafeInput } from './CompositionSafeField';
 import { cr } from '../locales/canvas-remainder';
 

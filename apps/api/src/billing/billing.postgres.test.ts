@@ -1,8 +1,8 @@
-import type { ProductAnalytics } from "@opendesignbot/adapter-kit";
-import { BillingEmulator } from "@opendesignbot/adapters";
-import type { Actor, AnalyticsEvent, AnalyticsPersonProperties } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { billingAccountForOrganization, createBillingAccount, createDb } from "@opendesignbot/db";
+import type { ProductAnalytics } from "@designpod/adapter-kit";
+import { BillingEmulator } from "@designpod/adapters";
+import type { Actor, AnalyticsEvent, AnalyticsPersonProperties } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { billingAccountForOrganization, createBillingAccount, createDb } from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   BILLING_RETURN_PATH,

@@ -3,8 +3,8 @@ import type {
   SandboxKindCapabilities,
   SandboxProvider,
   UnreferencedMachineRecords,
-} from "@opendesignbot/adapter-kit";
-import type { ComputerProviderDescriptor, ComputerProviderField } from "@opendesignbot/contracts";
+} from "@designpod/adapter-kit";
+import type { ComputerProviderDescriptor, ComputerProviderField } from "@designpod/contracts";
 import type { KubernetesSandboxOptions } from "../providers/computer/kubernetes/kubernetes-sandbox.js";
 
 export interface SandboxProviderOptions {

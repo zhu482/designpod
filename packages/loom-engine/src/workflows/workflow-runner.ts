@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { LibraryGraphWorkflowLineage } from "@loom/contracts/library";
+import type { LibraryGraphWorkflowLineage } from "@designpod/canvas-contracts/library";
 import type {
   LoomWorkflowApprovalQuestion,
   LoomWorkflowApprovalSubmitInput,
@@ -10,7 +10,7 @@ import type {
   LoomWorkflowRun,
   LoomWorkflowRunStartInput,
   LoomWorkflowStepRun,
-} from "@loom/contracts/workflow-graph";
+} from "@designpod/canvas-contracts/workflow-graph";
 import { assertOutboundHttpUrl } from "../inspiration/public-fetch.js";
 import { pickLoomText } from "../locale-utils.js";
 import type { LoomWorkflowStore } from "./workflow-store.js";

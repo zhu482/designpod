@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { IntegrationCatalogResult } from "@opendesignbot/contracts";
-import { signInMcpServers } from "@opendesignbot/core";
-import { Button, Disclosure, Input } from "@opendesignbot/ui-web";
+import type { IntegrationCatalogResult } from "@designpod/contracts";
+import { signInMcpServers } from "@designpod/core";
+import { Button, Disclosure, Input } from "@designpod/ui-web";
 import { useState } from "react";
 import { connectMcpEndpoint } from "../../lib/integrations/mcp-connect";
 import { rpc } from "../../lib/query/rpc";

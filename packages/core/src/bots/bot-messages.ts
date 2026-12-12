@@ -1,4 +1,4 @@
-import type { BotMessageIntent, MessageBlock } from "@opendesignbot/contracts";
+import type { BotMessageIntent, MessageBlock } from "@designpod/contracts";
 import { truncatePlainText } from "../messages/markdown-plain.js";
 
 export const BOT_MESSAGE_MAX_LENGTH = 8_000;

@@ -1,4 +1,4 @@
-import { REMOTE_IMAGES_STORAGE_KEY } from "@opendesignbot/core";
+import { REMOTE_IMAGES_STORAGE_KEY } from "@designpod/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 describe("web remote images preference", () => {

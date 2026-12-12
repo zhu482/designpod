@@ -8,18 +8,18 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
-import type { PersonalAssetTaxonomy } from "@loom/contracts/asset-taxonomy";
+import type { PersonalAssetTaxonomy } from "@designpod/canvas-contracts/asset-taxonomy";
 import {
   buildTaxonomyPromptSpec,
   normalizePersonalAssetTaxonomy,
-} from "@loom/contracts/asset-taxonomy";
+} from "@designpod/canvas-contracts/asset-taxonomy";
 import type {
   LoomPersonalAsset,
   LoomPersonalAssetAnalysisKind,
   LoomPersonalAssetAnalysisState,
   LoomPersonalAssetKind,
   LoomPersonalAssetPreviewAnalyzeResult,
-} from "@loom/contracts/ipc";
+} from "@designpod/canvas-contracts/ipc";
 import type { LoomPersonalAssetStore } from "./personal-assets-store.js";
 import { pickLoomText } from "./locale-utils.js";
 

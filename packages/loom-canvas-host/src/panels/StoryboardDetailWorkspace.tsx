@@ -1,4 +1,4 @@
-import { Button } from "@loom/components";
+import { Button } from "@designpod/canvas-components";
 import { ExternalLink, Eye, Film, FolderOpen, Plus, Send } from "lucide-react";
 import React from "react";
 import { isZhLocale } from "../locale-utils";

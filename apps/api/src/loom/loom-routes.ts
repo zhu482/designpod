@@ -14,9 +14,9 @@ import type { IncomingMessage } from "node:http";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import type { Duplex } from "node:stream";
 import { Readable } from "node:stream";
-import { computeMoodboardPlacement } from "@loom/contracts/canvas-layout";
-import type { DailyReportKind } from "@loom/contracts/inspiration";
-import { isDailyReportKind } from "@loom/contracts/inspiration";
+import { computeMoodboardPlacement } from "@designpod/canvas-contracts/canvas-layout";
+import type { DailyReportKind } from "@designpod/canvas-contracts/inspiration";
+import { isDailyReportKind } from "@designpod/canvas-contracts/inspiration";
 import type {
   LoomCanvasRecord,
   LoomCliActionKind,
@@ -28,8 +28,8 @@ import type {
   LoomPersonalAssetCreateInput,
   LoomPersonalAssetPatchInput,
   LoomProjectMetaPatchInput,
-} from "@loom/contracts/ipc";
-import type { LibraryGraphCanvasLineage, LibraryGraphLineageData } from "@loom/contracts/library";
+} from "@designpod/canvas-contracts/ipc";
+import type { LibraryGraphCanvasLineage, LibraryGraphLineageData } from "@designpod/canvas-contracts/library";
 import type {
   LoomNotificationChannelCreateInput,
   LoomNotificationChannelUpdateInput,
@@ -37,74 +37,74 @@ import type {
   LoomWorkflowCreateInput,
   LoomWorkflowRunStartInput,
   LoomWorkflowUpdateInput,
-} from "@loom/contracts/workflow-graph";
-import type { LoomLocale } from "@loom/engine";
+} from "@designpod/canvas-contracts/workflow-graph";
+import type { LoomLocale } from "@designpod/studio-engine";
 import {
   isLoomVisualGalleryEnabled,
   pickLoomText,
   resolveLoomGalleryMirrorUrl,
   resolveRequestLocale,
-} from "@loom/engine";
-import { LoomAppCliManager } from "@loom/engine/app-cli-manager";
-import { listArtifactVersions, restoreArtifactVersion } from "@loom/engine/artifact-versions";
-import { createAssistantsMirror, localizeAssistantItem } from "@loom/engine/assistants-mirror";
-import { getSharedLoomBrowserService } from "@loom/engine/browser/agent-browser-service";
-import { listProjectSummaries } from "@loom/engine/canvas-context";
-import { LoomCanvasStore, LoomPathForbiddenError } from "@loom/engine/canvas-store";
-import { isLoomCliProviderId, LoomCliRuntimeManager } from "@loom/engine/cli-runtime-manager";
-import { createCuratedAppsMirror } from "@loom/engine/curated-apps-mirror";
-import { imageSizeOfBytes } from "@loom/engine/image-size";
-import { isValidReportDate } from "@loom/engine/inspiration/daily-report/report";
-import { LoomInspirationService } from "@loom/engine/inspiration/inspiration-service";
+} from "@designpod/studio-engine";
+import { LoomAppCliManager } from "@designpod/studio-engine/app-cli-manager";
+import { listArtifactVersions, restoreArtifactVersion } from "@designpod/studio-engine/artifact-versions";
+import { createAssistantsMirror, localizeAssistantItem } from "@designpod/studio-engine/assistants-mirror";
+import { getSharedLoomBrowserService } from "@designpod/studio-engine/browser/agent-browser-service";
+import { listProjectSummaries } from "@designpod/studio-engine/canvas-context";
+import { LoomCanvasStore, LoomPathForbiddenError } from "@designpod/studio-engine/canvas-store";
+import { isLoomCliProviderId, LoomCliRuntimeManager } from "@designpod/studio-engine/cli-runtime-manager";
+import { createCuratedAppsMirror } from "@designpod/studio-engine/curated-apps-mirror";
+import { imageSizeOfBytes } from "@designpod/studio-engine/image-size";
+import { isValidReportDate } from "@designpod/studio-engine/inspiration/daily-report/report";
+import { LoomInspirationService } from "@designpod/studio-engine/inspiration/inspiration-service";
 import {
   cleanupLoomNotificationChannelReferences,
   cleanupLoomWorkflowReferences,
   readLoomBotDisabledSkillsSync,
   readLoomSpaceBotSkillsSync,
   writeLoomBotDisabledSkillsSync,
-} from "@loom/engine/lifecycle-cleanup";
-import { probeLocalModelServers } from "@loom/engine/local-model-probe";
-import { createLoomMcpServer } from "@loom/engine/mcp-server";
-import type { LoomMediaSecretCipher } from "@loom/engine/media/config-store";
-import { createLocalCliMediaAdapter } from "@loom/engine/media/local-cli-adapter";
-import { LoomMediaService } from "@loom/engine/media/media-service";
-import { LoomPersonalAssetAnalysisService } from "@loom/engine/personal-asset-analysis";
-import { LoomPersonalAssetStore } from "@loom/engine/personal-assets-store";
-import type { StartVideoExportInput } from "@loom/engine/video-export";
-import { FfmpegUnavailableError, LoomVideoExportManager } from "@loom/engine/video-export";
-import { inlineLocalHtmlAssets } from "@loom/engine/web-design/inline-html-assets";
-import type { ThumbnailRenderPriority } from "@loom/engine/web-design/render-html-thumbnail";
+} from "@designpod/studio-engine/lifecycle-cleanup";
+import { probeLocalModelServers } from "@designpod/studio-engine/local-model-probe";
+import { createLoomMcpServer } from "@designpod/studio-engine/mcp-server";
+import type { LoomMediaSecretCipher } from "@designpod/studio-engine/media/config-store";
+import { createLocalCliMediaAdapter } from "@designpod/studio-engine/media/local-cli-adapter";
+import { LoomMediaService } from "@designpod/studio-engine/media/media-service";
+import { LoomPersonalAssetAnalysisService } from "@designpod/studio-engine/personal-asset-analysis";
+import { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
+import type { StartVideoExportInput } from "@designpod/studio-engine/video-export";
+import { FfmpegUnavailableError, LoomVideoExportManager } from "@designpod/studio-engine/video-export";
+import { inlineLocalHtmlAssets } from "@designpod/studio-engine/web-design/inline-html-assets";
+import type { ThumbnailRenderPriority } from "@designpod/studio-engine/web-design/render-html-thumbnail";
 import {
   disposeThumbnailWorkers,
   renderHtmlThumbnailsToBuffers,
-} from "@loom/engine/web-design/render-html-thumbnail";
-import type { LoomWorkflowRunnerDeps } from "@loom/engine/workflows/workflow-runner";
+} from "@designpod/studio-engine/web-design/render-html-thumbnail";
+import type { LoomWorkflowRunnerDeps } from "@designpod/studio-engine/workflows/workflow-runner";
 import {
   collectWorkflowLineageFromStore,
   LoomWorkflowRunner,
-} from "@loom/engine/workflows/workflow-runner";
-import { LoomWorkflowScheduler } from "@loom/engine/workflows/workflow-scheduler";
-import { LoomWorkflowStore } from "@loom/engine/workflows/workflow-store";
-import { readWorkspaceMediaOverrides } from "@loom/engine/workspace-settings-reader";
-import type { JobPublisher, SecretStore } from "@opendesignbot/adapter-kit";
-import type { McpStdioPolicy } from "@opendesignbot/adapters";
+} from "@designpod/studio-engine/workflows/workflow-runner";
+import { LoomWorkflowScheduler } from "@designpod/studio-engine/workflows/workflow-scheduler";
+import { LoomWorkflowStore } from "@designpod/studio-engine/workflows/workflow-store";
+import { readWorkspaceMediaOverrides } from "@designpod/studio-engine/workspace-settings-reader";
+import type { JobPublisher, SecretStore } from "@designpod/adapter-kit";
+import type { McpStdioPolicy } from "@designpod/adapters";
 import {
   agentCli,
   clearWarmAcpPool,
   prewarmAcpAgent,
   resolveInheritedMediaCredentials,
   WebSocketServer,
-} from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
+} from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
 import {
   SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX,
   WORKFLOW_COPILOT_SPAWN_KEY,
-} from "@opendesignbot/contracts";
-import type { CuratedAppCatalogEntry } from "@opendesignbot/core";
-import { setRuntimeCuratedAppCatalog } from "@opendesignbot/core";
-import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
-import { createRepos, runAsSystem, runAsTenant } from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/contracts";
+import type { CuratedAppCatalogEntry } from "@designpod/core";
+import { setRuntimeCuratedAppCatalog } from "@designpod/core";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
+import { createRepos, runAsSystem, runAsTenant } from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import type { Context, Hono } from "hono";
 import {
   ensurePreinstalledFigmaMcp,
@@ -4430,7 +4430,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       if (!snapshot) {
         return c.json({ ok: false, error: "Official skills catalog unavailable" }, 503);
       }
-      const { localizeOfficialSkillItem } = await import("@loom/engine/official-skills-mirror");
+      const { localizeOfficialSkillItem } = await import("@designpod/studio-engine/official-skills-mirror");
       const items = snapshot.items.map((item) => localizeOfficialSkillItem(item, locale));
       return c.json({
         ok: true,

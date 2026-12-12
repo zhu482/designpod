@@ -13,7 +13,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { WorkspaceTooLargeError } from "@opendesignbot/adapter-kit";
+import { WorkspaceTooLargeError } from "@designpod/adapter-kit";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkHomeArchive, packHome, unpackHome } from "./home-archive.js";
 

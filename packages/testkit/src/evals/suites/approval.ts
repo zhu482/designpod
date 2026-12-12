@@ -1,5 +1,5 @@
-import type { AutoReviewProvider, AutoReviewRequest, AutoReviewResult } from "@opendesignbot/adapter-kit";
-import { ActionApprovalRuleSchema } from "@opendesignbot/contracts";
+import type { AutoReviewProvider, AutoReviewRequest, AutoReviewResult } from "@designpod/adapter-kit";
+import { ActionApprovalRuleSchema } from "@designpod/contracts";
 import { z } from "zod";
 import { readCasesFile } from "../cases.js";
 import type { EvalPricing, MeasuredCall } from "../measurement.js";

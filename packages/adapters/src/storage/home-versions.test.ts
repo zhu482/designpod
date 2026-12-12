@@ -1,5 +1,5 @@
-import { COMPUTER_RECOVERY_REQUIRED_ERROR, COMPUTER_RUNNING_ERROR } from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
+import { COMPUTER_RECOVERY_REQUIRED_ERROR, COMPUTER_RUNNING_ERROR } from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
 import { describe, expect, it, vi } from "vitest";
 import type { HomeVersion } from "./home-versions.js";
 import {

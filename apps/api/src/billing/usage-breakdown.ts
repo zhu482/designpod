@@ -1,8 +1,8 @@
-import type { Actor, UsageBreakdown, UsageBreakdownInput } from "@opendesignbot/contracts";
-import { MediaModelRoleSchema } from "@opendesignbot/contracts";
-import { validTimezoneOrUtc, wallClock, zonedDateTime } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { Prisma } from "@opendesignbot/db";
+import type { Actor, UsageBreakdown, UsageBreakdownInput } from "@designpod/contracts";
+import { MediaModelRoleSchema } from "@designpod/contracts";
+import { validTimezoneOrUtc, wallClock, zonedDateTime } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { Prisma } from "@designpod/db";
 
 /**
  * Images and videos made on a member's own key. They count no tokens, and one without a known cost

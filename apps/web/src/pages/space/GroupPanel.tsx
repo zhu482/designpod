@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Bot, Group } from "@opendesignbot/contracts";
-import { GROUP_MEMBER_MAX, GROUP_MEMBER_MIN, GROUP_NAME_MAX_LENGTH } from "@opendesignbot/contracts";
-import { BotAvatar, Button, Checkbox, Input, SectionHeading } from "@opendesignbot/ui-web";
+import type { Bot, Group } from "@designpod/contracts";
+import { GROUP_MEMBER_MAX, GROUP_MEMBER_MIN, GROUP_NAME_MAX_LENGTH } from "@designpod/contracts";
+import { BotAvatar, Button, Checkbox, Input, SectionHeading } from "@designpod/ui-web";
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";

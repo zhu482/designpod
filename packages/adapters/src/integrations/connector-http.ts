@@ -1,4 +1,4 @@
-import { ConnectionSetupError } from "@opendesignbot/contracts";
+import { ConnectionSetupError } from "@designpod/contracts";
 import { z } from "zod";
 
 /** Tab and printable Latin-1: what `Headers` accepts, without other control characters. */

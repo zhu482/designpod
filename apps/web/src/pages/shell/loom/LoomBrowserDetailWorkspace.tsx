@@ -1,8 +1,8 @@
 import { t as coreT } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { emitLoomCanvasEvent } from "@loom/canvas-workbench/events";
-import type { DesignSystemAsset } from "@loom/contracts/design-system";
-import { Checkbox, humanizeUiError, InlineFieldError, OptionSelect } from "@opendesignbot/ui-web";
+import { emitLoomCanvasEvent } from "@designpod/canvas-workbench/events";
+import type { DesignSystemAsset } from "@designpod/canvas-contracts/design-system";
+import { Checkbox, humanizeUiError, InlineFieldError, OptionSelect } from "@designpod/ui-web";
 import {
   ArrowLeft,
   ArrowRight,
@@ -49,7 +49,7 @@ function browserFetch(url: string, init?: RequestInit): Promise<Response> {
   return fetch(url, { credentials: "include", ...init, headers });
 }
 
-import { BrowserInspirationHome } from "@loom/canvas-host/browser-inspiration";
+import { BrowserInspirationHome } from "@designpod/canvas-host/browser-inspiration";
 import { desktopBridge } from "../../../lib/platform/desktop";
 import {
   AssetEditorialCard,

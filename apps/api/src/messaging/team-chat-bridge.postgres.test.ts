@@ -6,10 +6,10 @@ import type {
   MessagingInboundMessage,
   MessagingSurface,
   TeamChatInboundMessage,
-} from "@opendesignbot/adapter-kit";
-import { teamChatEngageJobKey } from "@opendesignbot/adapter-kit";
-import { GraphileJobPublisher, MessagingDelivery, TeamChat } from "@opendesignbot/adapters";
-import type { PrismaClient } from "@opendesignbot/db";
+} from "@designpod/adapter-kit";
+import { teamChatEngageJobKey } from "@designpod/adapter-kit";
+import { GraphileJobPublisher, MessagingDelivery, TeamChat } from "@designpod/adapters";
+import type { PrismaClient } from "@designpod/db";
 import {
   asSystem,
   createDb,
@@ -17,7 +17,7 @@ import {
   provisionMessagingIdentity,
   runAsSystem,
   sendUserMessage as sendUserMessageTo,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { wakeMessageRoutines } from "./messaging-inbound.js";
 import { TeamChatBridge } from "./team-chat-bridge.js";

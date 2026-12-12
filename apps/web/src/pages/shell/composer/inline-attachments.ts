@@ -1,12 +1,12 @@
 import { t } from "@lingui/core/macro";
-import type { AgentSkillCatalogEntry } from "@opendesignbot/contracts";
+import type { AgentSkillCatalogEntry } from "@designpod/contracts";
 import type {
   ComposerMention,
   ComposerMentionBinding,
   ComposerMentionQuery,
   ComposerMentionRange,
-} from "@opendesignbot/core";
-import { composerMentionQuery, composerSlashQuery } from "@opendesignbot/core";
+} from "@designpod/core";
+import { composerMentionQuery, composerSlashQuery } from "@designpod/core";
 import type { PendingAttachment } from "../chat/chat-shared";
 import type { ComposerLoomCommand } from "./loom-composer-ecosystem";
 

@@ -1,4 +1,4 @@
-import { Button, Input } from "@loom/components";
+import { Button, Input } from "@designpod/canvas-components";
 import type { Editor } from "@tiptap/core";
 import {
   AlignCenter,

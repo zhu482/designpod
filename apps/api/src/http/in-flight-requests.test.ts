@@ -1,4 +1,4 @@
-import { deferred } from "@opendesignbot/core/test-async";
+import { deferred } from "@designpod/core/test-async";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { trackInFlightRequests } from "./in-flight-requests.js";

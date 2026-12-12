@@ -1,6 +1,6 @@
-import { EmailRecipientRejectedError } from "@opendesignbot/adapter-kit";
-import type { Deferred } from "@opendesignbot/core/test-async";
-import { deferred } from "@opendesignbot/core/test-async";
+import { EmailRecipientRejectedError } from "@designpod/adapter-kit";
+import type { Deferred } from "@designpod/core/test-async";
+import { deferred } from "@designpod/core/test-async";
 import { describe, expect, it, vi } from "vitest";
 import { ResendEmailProvider } from "./resend-email.js";
 

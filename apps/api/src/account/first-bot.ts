@@ -1,14 +1,14 @@
-import type { LoomLocale } from "@loom/engine";
-import { pickLoomText } from "@loom/engine";
-import type { Actor, Bot } from "@opendesignbot/contracts";
+import type { LoomLocale } from "@designpod/studio-engine";
+import { pickLoomText } from "@designpod/studio-engine";
+import type { Actor, Bot } from "@designpod/contracts";
 import {
   BOT_COLOR_LIST,
   FIRST_BOT_SPAWN_KEY,
   SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX,
-} from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { runAsSystem } from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { runAsSystem } from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 
 const FIRST_BOT_NAME = "Chief";
 /** Default creative-director profile seeded on a space's initial Chief assistant. */

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { ThreadMessage } from "@opendesignbot/contracts";
+import type { ThreadMessage } from "@designpod/contracts";
 import type { ReactNode, RefObject } from "react";
 import { act, createRef } from "react";
 import type { Root } from "react-dom/client";

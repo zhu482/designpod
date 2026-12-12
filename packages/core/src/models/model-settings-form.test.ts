@@ -1,4 +1,4 @@
-import type { ModelCredential } from "@opendesignbot/contracts";
+import type { ModelCredential } from "@designpod/contracts";
 import { describe, expect, it } from "vitest";
 import { newestModelsFirst } from "./model-providers.js";
 import {

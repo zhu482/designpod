@@ -7,7 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
   Input,
-} from "@loom/components";
+} from "@designpod/canvas-components";
 import { X } from "lucide-react";
 import React from "react";
 

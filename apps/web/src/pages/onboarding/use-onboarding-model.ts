@@ -6,13 +6,13 @@ import {
   OPENAI_COMPATIBLE_PROVIDER_ID,
   openAiCompatibleConnectReady,
   providerDisplayName,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   connectionFormFields,
   pickCatalogModelId,
   popularModelProvidersFirst,
-} from "@opendesignbot/core";
-import { localizeEndpointPreset, localizeModelEntry } from "@opendesignbot/i18n/model-provider";
+} from "@designpod/core";
+import { localizeEndpointPreset, localizeModelEntry } from "@designpod/i18n/model-provider";
 import { useMemo, useState } from "react";
 import { useCopyText } from "../../lib/copy-text";
 import type { ModelCatalogEntry } from "../../lib/models/model-auth";

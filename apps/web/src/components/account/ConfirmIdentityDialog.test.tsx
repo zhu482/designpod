@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
 import { ORPCError } from "@orpc/client";
-import type { AccountSecurity } from "@opendesignbot/contracts";
-import { IDENTITY_CONFIRMATION_REQUIRED } from "@opendesignbot/contracts";
-import { deferred } from "@opendesignbot/core/test-async";
+import type { AccountSecurity } from "@designpod/contracts";
+import { IDENTITY_CONFIRMATION_REQUIRED } from "@designpod/contracts";
+import { deferred } from "@designpod/core/test-async";
 import type { ComponentProps, ReactNode } from "react";
 import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -20,7 +20,7 @@ vi.mock("@lingui/react/macro", () => ({
   useLingui: () => ({ t: (strings: TemplateStringsArray) => strings.join("") }),
   Trans: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock("@opendesignbot/ui-web", () => {
+vi.mock("@designpod/ui-web", () => {
   const Plain = ({ children }: { children?: ReactNode }) => <>{children}</>;
   return {
     Button: ({ variant: _variant, ...props }: ComponentProps<"button"> & { variant?: string }) => (

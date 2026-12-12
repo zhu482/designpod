@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { McpSourcePreset } from "@opendesignbot/contracts";
+import type { McpSourcePreset } from "@designpod/contracts";
 import {
   Button,
   DropdownMenu,
@@ -7,7 +7,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { Plus } from "lucide-react";
 import type { SourceKind } from "./source-form";
 

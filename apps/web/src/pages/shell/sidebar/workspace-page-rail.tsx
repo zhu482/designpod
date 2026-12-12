@@ -1,7 +1,7 @@
 import { t as coreT } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Bot, NavLink } from "@opendesignbot/contracts";
-import { canonicalPiProviderId, planUsagePercent } from "@opendesignbot/contracts";
+import type { Bot, NavLink } from "@designpod/contracts";
+import { canonicalPiProviderId, planUsagePercent } from "@designpod/contracts";
 import {
   accountDisplay,
   botModelPick,
@@ -10,8 +10,8 @@ import {
   formatTimeUntil,
   groupModelChoices,
   modelOptionKey,
-} from "@opendesignbot/core";
-import { localizeModelEntry } from "@opendesignbot/i18n/model-provider";
+} from "@designpod/core";
+import { localizeModelEntry } from "@designpod/i18n/model-provider";
 import {
   Button,
   Popover,
@@ -21,7 +21,7 @@ import {
   TooltipContent,
   TooltipTrigger,
   toast,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import {
   Bot as BotIcon,

@@ -3,14 +3,14 @@ import type { Server } from "node:http";
 import { createServer as createHttpServer, request as httpRequestFn } from "node:http";
 import type { AddressInfo } from "node:net";
 import { connect } from "node:net";
-import type { ScreenCapabilityScope } from "@opendesignbot/core/node/screen-capability";
+import type { ScreenCapabilityScope } from "@designpod/core/node/screen-capability";
 import {
   addScreenProxyCapability,
   openScreenCapability,
   SCREEN_TARGET_ENDPOINT,
-} from "@opendesignbot/core/node/screen-capability";
-import { deferred } from "@opendesignbot/core/test-async";
-import type { Logger } from "@opendesignbot/logging";
+} from "@designpod/core/node/screen-capability";
+import { deferred } from "@designpod/core/test-async";
+import type { Logger } from "@designpod/logging";
 import { afterEach, describe, expect, it } from "vitest";
 import { createWebSocketStream, WebSocketServer } from "ws";
 import type { Middleware, WebServerHost, WebServerSettings } from "./preview-middleware.js";

@@ -1,5 +1,5 @@
-import { truncateUtf8 } from "@opendesignbot/core";
-import { bestEffort } from "@opendesignbot/logging";
+import { truncateUtf8 } from "@designpod/core";
+import { bestEffort } from "@designpod/logging";
 import type { LocalServiceConnection } from "../../../network/local-service-endpoint.js";
 import { fetchLocalService } from "../../../network/local-service-endpoint.js";
 import { readBodyCapped } from "../../../web/web-ssrf.js";

@@ -3,11 +3,11 @@ import type {
   MediaModelRole,
   MediaModelRoleView,
   MediaModelsView,
-} from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
-import type { ModelRoleTarget, PrismaClient } from "@opendesignbot/db";
-import { getModelRole, updateModelRole } from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
+import type { ModelRoleTarget, PrismaClient } from "@designpod/db";
+import { getModelRole, updateModelRole } from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import { isMediaModelId } from "./images-api.js";
 import type { MediaModelOption } from "./media-models.js";
 import type { MediaConnection } from "./media-sources.js";

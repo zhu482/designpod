@@ -1,5 +1,5 @@
 {
-  "name": "@opendesignbot/page-kit",
+  "name": "@designpod/page-kit",
   "version": "0.1.0",
   "license": "Apache-2.0",
   "type": "module",
@@ -17,8 +17,8 @@
     "test": "vitest run --root ../.. packages/page-kit/src"
   },
   "dependencies": {
-    "@opendesignbot/contracts": "workspace:*",
-    "@opendesignbot/ui-tokens": "workspace:*",
+    "@designpod/contracts": "workspace:*",
+    "@designpod/ui-tokens": "workspace:*",
     "esbuild": "0.28.2",
     "lucide-react": "1.70.0",
     "react": "19.3.1",
@@ -26,7 +26,7 @@
     "sucrase": "3.35.1"
   },
   "devDependencies": {
-    "@opendesignbot/core": "workspace:*",
+    "@designpod/core": "workspace:*",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "typescript": "7.0.2",

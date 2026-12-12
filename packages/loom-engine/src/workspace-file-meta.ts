@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { open, readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
-import type { LoomCanvasFileEntry } from "@loom/contracts/ipc";
+import type { LoomCanvasFileEntry } from "@designpod/canvas-contracts/ipc";
 
 const MAX_HEAD_BYTES = 12 * 1024;
 const MAX_META_CACHE_ENTRIES = 2000;

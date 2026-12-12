@@ -3,15 +3,15 @@ import { Agent as HttpsAgent } from "node:https";
 import type { AddressInfo } from "node:net";
 import type * as S3Sdk from "@aws-sdk/client-s3";
 import { S3Client } from "@aws-sdk/client-s3";
-import type { Deferred } from "@opendesignbot/core/test-async";
-import { deferred } from "@opendesignbot/core/test-async";
+import type { Deferred } from "@designpod/core/test-async";
+import { deferred } from "@designpod/core/test-async";
 import {
   createLogger,
   createTestSink,
   getLogger,
   installLogger,
   runCorrelatedJob,
-} from "@opendesignbot/logging";
+} from "@designpod/logging";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   MemoryObjectStorage,

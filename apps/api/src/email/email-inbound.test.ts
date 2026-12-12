@@ -1,7 +1,7 @@
-import type { InboundEmail } from "@opendesignbot/adapters";
-import { INBOUND_EMAIL_MAX_BYTES } from "@opendesignbot/adapters";
-import { AttachmentValidationError } from "@opendesignbot/core";
-import { SpaceDeletionInProgressError } from "@opendesignbot/db";
+import type { InboundEmail } from "@designpod/adapters";
+import { INBOUND_EMAIL_MAX_BYTES } from "@designpod/adapters";
+import { AttachmentValidationError } from "@designpod/core";
+import { SpaceDeletionInProgressError } from "@designpod/db";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 import type { EmailInboundDeps } from "./email-inbound.js";

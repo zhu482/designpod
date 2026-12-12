@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { promptGalleryDbPath } from "@loom/engine/inspiration/store";
+import { promptGalleryDbPath } from "@designpod/studio-engine/inspiration/store";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BUILTIN_AGENT_SKILLS } from "../../tools/builtin-skills.prompt.js";
 import { findTools, partitionTools } from "../../tools/builtin-tool-bridge.js";

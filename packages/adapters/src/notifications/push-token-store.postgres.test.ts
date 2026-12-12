@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { deferred } from "@opendesignbot/core/test-async";
-import { createDb, runAsSystem, runAsTenant } from "@opendesignbot/db";
+import { deferred } from "@designpod/core/test-async";
+import { createDb, runAsSystem, runAsTenant } from "@designpod/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { credentialDigest } from "../secrets/credential-digest.js";
 import { PrismaPushTokenStore, PushSessionEndedError } from "./push-token-store.js";

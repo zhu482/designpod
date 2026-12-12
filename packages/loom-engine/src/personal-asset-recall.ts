@@ -5,9 +5,9 @@
  * computer. No model call. A search returns at most 20 compact YAML cards.
  */
 
-import type { PersonalAssetTaxonomy } from "@loom/contracts/asset-taxonomy";
-import { countMatchedTaxonomyAxes, taxonomyToSearchTerms } from "@loom/contracts/asset-taxonomy";
-import type { LoomPersonalAsset, LoomPersonalAssetKind } from "@loom/contracts/ipc";
+import type { PersonalAssetTaxonomy } from "@designpod/canvas-contracts/asset-taxonomy";
+import { countMatchedTaxonomyAxes, taxonomyToSearchTerms } from "@designpod/canvas-contracts/asset-taxonomy";
+import type { LoomPersonalAsset, LoomPersonalAssetKind } from "@designpod/canvas-contracts/ipc";
 import { Effect } from "effect";
 import { matchesLoomBotId } from "./atomic-fs.js";
 

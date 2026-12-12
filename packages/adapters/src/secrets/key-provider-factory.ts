@@ -1,10 +1,10 @@
-import type { KeyProvider } from "@opendesignbot/adapter-kit";
+import type { KeyProvider } from "@designpod/adapter-kit";
 import {
   LocalKeyProvider,
   lazyKeyProvider,
   masterKeysFromEnv,
   withLocalMasterKeys,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import {
   AwsKmsKeyProvider,
   awsKmsConfigFromEnv,

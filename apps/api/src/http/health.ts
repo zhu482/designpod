@@ -1,6 +1,6 @@
-import { isPrivateNetworkAddress } from "@opendesignbot/contracts/network-host";
-import type { PrismaClient } from "@opendesignbot/db";
-import { logSinkHealth } from "@opendesignbot/logging";
+import { isPrivateNetworkAddress } from "@designpod/contracts/network-host";
+import type { PrismaClient } from "@designpod/db";
+import { logSinkHealth } from "@designpod/logging";
 import { Hono } from "hono";
 import { socketPeer } from "./socket-peer.js";
 

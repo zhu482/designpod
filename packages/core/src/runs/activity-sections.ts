@@ -1,4 +1,4 @@
-import type { RunActivityRow } from "@opendesignbot/contracts";
+import type { RunActivityRow } from "@designpod/contracts";
 import { chatSnoozed } from "../threads/chat-snooze.js";
 import { isRunWaitingOnUser, isRunWorking } from "./run-state.js";
 import { isAgedStuckWork } from "./stuck-work.js";

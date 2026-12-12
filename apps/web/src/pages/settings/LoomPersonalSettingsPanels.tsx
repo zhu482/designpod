@@ -5,8 +5,8 @@ import type {
   BotAvatarSet,
   OdbDesktopAgentDockConfig,
   SignInProvider,
-} from "@opendesignbot/contracts";
-import { accountDisplay, displayName, localTimezone, sameTimeZone } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import { accountDisplay, displayName, localTimezone, sameTimeZone } from "@designpod/core";
 import {
   BotAvatar,
   Button,
@@ -16,7 +16,7 @@ import {
   Label,
   OptionSelect,
   Switch,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, Camera, Loader2, PanelRight, Trash2, Upload, UserRound, Volume2 } from "lucide-react";
 import type { ReactNode } from "react";

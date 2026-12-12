@@ -1,4 +1,4 @@
-import type { SpaceChangeKind } from "@opendesignbot/contracts";
+import type { SpaceChangeKind } from "@designpod/contracts";
 
 /**
  * Procedures that change what a Space change kind covers in the actor's Space, signalled once they

@@ -1,6 +1,6 @@
 import type { Api, Model } from "@earendil-works/pi-ai";
-import type { ModelConnectInput } from "@opendesignbot/contracts";
-import { modelRoutingId } from "@opendesignbot/contracts";
+import type { ModelConnectInput } from "@designpod/contracts";
+import { modelRoutingId } from "@designpod/contracts";
 
 type ProjectRouting = { projectId?: string; region?: string };
 

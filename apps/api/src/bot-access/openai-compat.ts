@@ -1,6 +1,6 @@
-import type { PublicBot, PublicTask } from "@opendesignbot/contracts";
-import { THREAD_MESSAGE_TEXT_MAX_LENGTH, taskSettled } from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
+import type { PublicBot, PublicTask } from "@designpod/contracts";
+import { THREAD_MESSAGE_TEXT_MAX_LENGTH, taskSettled } from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
 import * as z from "zod";
 
 const ContentPart = z.looseObject({ type: z.string(), text: z.string().optional() });

@@ -1,6 +1,6 @@
-import { MCP_OAUTH_CLIENT_REQUIRED } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
+import { MCP_OAUTH_CLIENT_REQUIRED } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { createLogger, createTestSink, installLogger } from "@designpod/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   MCP_DYNAMIC_REGISTRATION_UNSUPPORTED,

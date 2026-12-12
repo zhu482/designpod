@@ -1,5 +1,5 @@
-import type { ConnectionCatalogItem, MessageBlock } from "@opendesignbot/contracts";
-import { ConnectionLabelSchema } from "@opendesignbot/contracts";
+import type { ConnectionCatalogItem, MessageBlock } from "@designpod/contracts";
+import { ConnectionLabelSchema } from "@designpod/contracts";
 import { describe, expect, it } from "vitest";
 import {
   appConnectCard,

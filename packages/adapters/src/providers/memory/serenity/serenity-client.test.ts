@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { deferred } from "@opendesignbot/core/test-async";
+import { deferred } from "@designpod/core/test-async";
 import { fetch as undiciFetch } from "undici";
 import { describe, expect, it, vi } from "vitest";
 import {

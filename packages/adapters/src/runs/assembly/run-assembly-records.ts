@@ -1,11 +1,11 @@
-import { readLoomBotDisabledSkillsSync } from "@loom/engine/lifecycle-cleanup";
-import type { SemanticMemoryProvider } from "@opendesignbot/adapter-kit";
-import { hasLab, resolveLabs } from "@opendesignbot/contracts";
+import { readLoomBotDisabledSkillsSync } from "@designpod/studio-engine/lifecycle-cleanup";
+import type { SemanticMemoryProvider } from "@designpod/adapter-kit";
+import { hasLab, resolveLabs } from "@designpod/contracts";
 import {
   BACKGROUND_HELPER_TRIGGER,
   isMessagingChannelRun,
   messagingChannelId,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import {
   connectionIn,
   effectiveMemoryScope,
@@ -14,8 +14,8 @@ import {
   loadRunTurnState,
   readMessageBlocks,
   teamChatRunFromOwner,
-} from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import { cloudAgentForActor } from "../../cloud-agents/cloud-agent-service.js";
 import { screenLeaseIdForRun } from "../../computers/computer-lifecycle.js";
 import {

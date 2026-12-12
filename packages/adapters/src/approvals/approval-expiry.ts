@@ -1,8 +1,8 @@
-import type { JobPublisher, JobTransaction } from "@opendesignbot/adapter-kit";
-import { approvalExpireJob } from "@opendesignbot/adapter-kit";
-import { approvalCardExpires, unattendedApprovalExpireAfterMs } from "@opendesignbot/core";
-import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
-import { storedMessageBlocks } from "@opendesignbot/db";
+import type { JobPublisher, JobTransaction } from "@designpod/adapter-kit";
+import { approvalExpireJob } from "@designpod/adapter-kit";
+import { approvalCardExpires, unattendedApprovalExpireAfterMs } from "@designpod/core";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
+import { storedMessageBlocks } from "@designpod/db";
 import { wakeRun } from "../runs/wakeups/wake-run.js";
 
 /**

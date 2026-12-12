@@ -1,4 +1,4 @@
-import type { MessageBlock } from "@opendesignbot/contracts";
+import type { MessageBlock } from "@designpod/contracts";
 
 function isAppConnectOnlyMessage<Message extends { role: string; blocks: readonly MessageBlock[] }>(
   message: Message,

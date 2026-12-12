@@ -1,9 +1,9 @@
 import { RPCHandler } from "@orpc/server/fetch";
-import type { PiOAuthConnected, PiOAuthPersist } from "@opendesignbot/adapters";
-import * as adapters from "@opendesignbot/adapters";
-import { ModelSignInError } from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import { MODEL_KEY_FORMAT_ERROR } from "@opendesignbot/contracts";
+import type { PiOAuthConnected, PiOAuthPersist } from "@designpod/adapters";
+import * as adapters from "@designpod/adapters";
+import { ModelSignInError } from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import { MODEL_KEY_FORMAT_ERROR } from "@designpod/contracts";
 import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import type { RouterHandler } from "../router-test-support.js";

@@ -1,7 +1,7 @@
 import { i18n } from "@lingui/core";
-import type { CompatibleEndpointPreset, ModelCatalogEntry } from "@opendesignbot/contracts";
-import { organizationModelProviders, providerDisplayName } from "@opendesignbot/contracts";
-import { popularModelProvidersFirst } from "@opendesignbot/core";
+import type { CompatibleEndpointPreset, ModelCatalogEntry } from "@designpod/contracts";
+import { organizationModelProviders, providerDisplayName } from "@designpod/contracts";
+import { popularModelProvidersFirst } from "@designpod/core";
 
 export function localizeEndpointPreset<
   T extends Pick<

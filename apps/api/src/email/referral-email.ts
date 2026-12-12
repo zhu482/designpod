@@ -1,9 +1,9 @@
-import type { TransactionalEmailProvider } from "@opendesignbot/adapter-kit";
-import { LIFECYCLE_EMAIL_GAP_MS } from "@opendesignbot/adapters";
-import { emailLocale, referralEmail } from "@opendesignbot/auth";
-import { ActorSchema } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { claimProductEmail } from "@opendesignbot/db";
+import type { TransactionalEmailProvider } from "@designpod/adapter-kit";
+import { LIFECYCLE_EMAIL_GAP_MS } from "@designpod/adapters";
+import { emailLocale, referralEmail } from "@designpod/auth";
+import { ActorSchema } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { claimProductEmail } from "@designpod/db";
 import { unsubscribeUrl } from "./marketing-email.js";
 
 const HOUR_MS = 60 * 60 * 1000;

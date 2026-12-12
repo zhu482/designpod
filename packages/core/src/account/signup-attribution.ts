@@ -1,4 +1,4 @@
-import type { SignupAttribution as Attribution } from "@opendesignbot/contracts";
+import type { SignupAttribution as Attribution } from "@designpod/contracts";
 import {
   PARTNER_CLICK_COOKIE,
   PartnerClickId,
@@ -6,7 +6,7 @@ import {
   SIGNUP_SURFACE_HEADER,
   SignupAttribution,
   SignupSurface,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 
 export function signupAttributionFromCookie(cookie: string): Attribution {
   const encoded = cookie

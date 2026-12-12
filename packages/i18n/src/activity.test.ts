@@ -1,5 +1,5 @@
 import { i18n } from "@lingui/core";
-import type { RunActivityRow } from "@opendesignbot/contracts";
+import type { RunActivityRow } from "@designpod/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import { messages as zhCnMessages } from "../locales/zh-CN/messages.po";
 import {

@@ -1,6 +1,6 @@
 import type { ToolkitConnectionState } from "@composio/core";
-import type { AdapterContext, ConnectorEvent, ConnectorTool } from "@opendesignbot/adapter-kit";
-import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
+import type { AdapterContext, ConnectorEvent, ConnectorTool } from "@designpod/adapter-kit";
+import { createLogger, createTestSink, installLogger } from "@designpod/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { collectPages, filterCatalog } from "../../../integrations/connector-catalog.js";
 import { ConnectorRegistry } from "../../../integrations/connector-registry.js";

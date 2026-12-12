@@ -13,12 +13,12 @@ import type {
   StreamedPortableFile,
   TerminalRequest,
   WorkspaceExportLimits,
-} from "@opendesignbot/adapter-kit";
-import { SandboxFileTooLargeError } from "@opendesignbot/adapter-kit";
-import type { ComputerSize } from "@opendesignbot/contracts";
-import { retry } from "@opendesignbot/core";
-import { boundedSandboxCommandTimeoutMs } from "@opendesignbot/core/node/sandbox-command";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { SandboxFileTooLargeError } from "@designpod/adapter-kit";
+import type { ComputerSize } from "@designpod/contracts";
+import { retry } from "@designpod/core";
+import { boundedSandboxCommandTimeoutMs } from "@designpod/core/node/sandbox-command";
+import { bestEffort, getLogger } from "@designpod/logging";
 import { installPageBrowserCommand, privatePageInput } from "../../browser/page-browser-install.js";
 import { readWorkspaceArchive } from "../../storage/workspace-archive.js";
 import {

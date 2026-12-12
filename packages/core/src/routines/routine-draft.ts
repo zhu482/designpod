@@ -1,4 +1,4 @@
-import type { Routine, RoutineEmailSenders } from "@opendesignbot/contracts";
+import type { Routine, RoutineEmailSenders } from "@designpod/contracts";
 import {
   DAY_MS,
   isEndOfZonedDay,

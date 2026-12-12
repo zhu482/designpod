@@ -1,13 +1,13 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { AgentImportSetupState, MessageBlock } from "@opendesignbot/contracts";
+import type { AgentImportSetupState, MessageBlock } from "@designpod/contracts";
 import {
   importSetupStateInput,
   isImportSetupComplete,
   isImportSetupDone,
   isImportSetupVerifiable,
   isRetiredImportSetup,
-} from "@opendesignbot/core";
-import { Button } from "@opendesignbot/ui-web";
+} from "@designpod/core";
+import { Button } from "@designpod/ui-web";
 import { Check } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BuiCard, SuccessPop } from "../../../components/ai/primitives";

@@ -3,8 +3,8 @@ import type {
   LoomCliCatalogSnapshot,
   LoomCliProviderId,
   LoomCliProviderStatus,
-} from "@loom/contracts/ipc";
-import { Button, SectionHeading, Switch } from "@opendesignbot/ui-web";
+} from "@designpod/canvas-contracts/ipc";
+import { Button, SectionHeading, Switch } from "@designpod/ui-web";
 import { ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ProviderBrandIcon } from "../../components/models/ProviderBrandIcon";

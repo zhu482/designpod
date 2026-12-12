@@ -5,9 +5,9 @@ import type {
   SandboxProvider,
   UnreferencedMachine,
   UnreferencedMachineRecords,
-} from "@opendesignbot/adapter-kit";
-import { SandboxFileTooLargeError } from "@opendesignbot/adapter-kit";
-import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { SandboxFileTooLargeError } from "@designpod/adapter-kit";
+import { createLogger, createTestSink, installLogger } from "@designpod/logging";
 import { expect, vi } from "vitest";
 
 /** Deadline signals run on the runtime's own clock; this puts them on the faked one. */

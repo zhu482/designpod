@@ -1,4 +1,4 @@
-import { bestEffort } from "@opendesignbot/logging";
+import { bestEffort } from "@designpod/logging";
 import type { PrismaClient } from "../database/client.js";
 import { retryWhileDatabaseUnavailable } from "../database/database-outage.js";
 import { runAsSystem } from "../database/row-security.js";

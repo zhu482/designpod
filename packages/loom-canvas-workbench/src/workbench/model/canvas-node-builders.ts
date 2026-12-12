@@ -1,6 +1,6 @@
-import { workflowProjectPath } from '@loom/contracts';
-import type { WorkflowResultArtifact } from '@loom/contracts';
-import type { InputCardFlowOption } from '@loom/workbench-core';
+import { workflowProjectPath } from '@designpod/canvas-contracts';
+import type { WorkflowResultArtifact } from '@designpod/canvas-contracts';
+import type { InputCardFlowOption } from '@designpod/workbench-core';
 import type { Node } from '@xyflow/react';
 import { cr } from '../../locales/canvas-remainder';
 import type {

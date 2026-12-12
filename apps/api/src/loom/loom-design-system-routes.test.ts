@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Actor } from "@opendesignbot/contracts";
+import type { Actor } from "@designpod/contracts";
 import { Hono } from "hono";
 import { afterEach, describe, expect, it } from "vitest";
 import { mountLoomDesignSystemRoutes } from "./loom-design-system-routes.js";

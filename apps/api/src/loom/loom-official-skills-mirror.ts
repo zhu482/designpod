@@ -4,4 +4,4 @@ export {
   type OfficialSkillPreset,
   type OfficialSkillsCatalogSnapshot,
   type OfficialSkillsMirror,
-} from "@loom/engine/official-skills-mirror";
+} from "@designpod/studio-engine/official-skills-mirror";

@@ -5,8 +5,8 @@ import type {
   AgentImportNeed,
   AgentImportPlan,
   AgentImportSkill,
-} from "@opendesignbot/contracts";
-import { THREAD_MESSAGE_TEXT_MAX_LENGTH } from "@opendesignbot/contracts";
+} from "@designpod/contracts";
+import { THREAD_MESSAGE_TEXT_MAX_LENGTH } from "@designpod/contracts";
 import { parse as parseYaml } from "yaml";
 import { parseSkillMd } from "../skills/agent-skill.js";
 

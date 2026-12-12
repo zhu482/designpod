@@ -5,8 +5,8 @@ import type {
   CanvasPopoverRenderProps,
   CanvasTabsRenderProps,
   CanvasUiHost,
-} from "@loom/canvas-workbench";
-import { useAnchoredFloatingPosition } from "@loom/components";
+} from "@designpod/canvas-workbench";
+import { useAnchoredFloatingPosition } from "@designpod/canvas-components";
 import { Check, FilePenLine } from "lucide-react";
 import React from "react";
 import { createPortal } from "react-dom";

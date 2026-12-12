@@ -1,9 +1,9 @@
-import type { AdapterContext, JobPublisher, SandboxProvider } from "@opendesignbot/adapter-kit";
-import { computerControlExpireJob, computerControlExpireJobKey } from "@opendesignbot/adapter-kit";
-import { COMPUTER_CONTROL_LEASE_MS } from "@opendesignbot/core";
-import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
-import { recordComputerRunEnd } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+import type { AdapterContext, JobPublisher, SandboxProvider } from "@designpod/adapter-kit";
+import { computerControlExpireJob, computerControlExpireJobKey } from "@designpod/adapter-kit";
+import { COMPUTER_CONTROL_LEASE_MS } from "@designpod/core";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
+import { recordComputerRunEnd } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { wakeRun } from "../../runs/wakeups/wake-run.js";
 import { isSandboxGoneError } from "../sandbox/sandbox-errors.js";
 import { toComputerRef } from "./computer-support.js";
@@ -14,7 +14,7 @@ export {
   hasActiveComputerControl,
   holdsUserControl,
   userControlHeldBy,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 
 export const CONTROL_LEASE_MS = COMPUTER_CONTROL_LEASE_MS;
 

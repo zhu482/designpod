@@ -1,8 +1,8 @@
-import { planLimitsReader, readMemberPlanLimits, resolveBotWorkspacePath } from "@opendesignbot/adapters";
-import type { ExportManifest, UsageRecord } from "@opendesignbot/contracts";
-import { attachmentMaxBytes, resolveBotAvatarSet } from "@opendesignbot/contracts";
-import { AttachmentValidationError, ClientError } from "@opendesignbot/core";
-import { IsolationError, LISTED_ARTIFACT, parseComputerMode } from "@opendesignbot/db";
+import { planLimitsReader, readMemberPlanLimits, resolveBotWorkspacePath } from "@designpod/adapters";
+import type { ExportManifest, UsageRecord } from "@designpod/contracts";
+import { attachmentMaxBytes, resolveBotAvatarSet } from "@designpod/contracts";
+import { AttachmentValidationError, ClientError } from "@designpod/core";
+import { IsolationError, LISTED_ARTIFACT, parseComputerMode } from "@designpod/db";
 import { requireIdentityConfirmation } from "../auth/identity-confirmation.js";
 import { MEDIA_OPERATION_KINDS, readUsageBreakdown } from "../billing/usage-breakdown.js";
 import {

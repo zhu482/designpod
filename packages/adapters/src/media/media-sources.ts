@@ -1,15 +1,15 @@
-import { readDisabledCredentialIdsFromDisk } from "@loom/engine/workspace-settings-reader";
-import type { MediaGenerationProvider, SecretStore } from "@opendesignbot/adapter-kit";
-import type { MediaModelRole, ModelRoleSettings } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
+import { readDisabledCredentialIdsFromDisk } from "@designpod/studio-engine/workspace-settings-reader";
+import type { MediaGenerationProvider, SecretStore } from "@designpod/adapter-kit";
+import type { MediaModelRole, ModelRoleSettings } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
 import {
   appliedModelRole,
   JsonColumnMismatchError,
   newestModelCredentialOrder,
   readJsonColumn,
   reportJsonColumnOnce,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { z } from "zod";
 import {
   modelProviderAllowed,

@@ -87,7 +87,7 @@
 }
 
 /* ── 画板本地结果节点 ──────────────────────────────────────────
-   WorkflowStageCard 的轮次、候选项和操作样式归 @loom/workbench-ui；
+   WorkflowStageCard 的轮次、候选项和操作样式归 @designpod/workbench-ui；
    此处只保留画板自己渲染的 pending 节点与 ResultCard 加载骨架。 */
 .canvas-workbench .workflow-pending-card {
   --kind: #262626;

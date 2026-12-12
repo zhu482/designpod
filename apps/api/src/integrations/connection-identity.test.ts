@@ -1,5 +1,5 @@
-import type { AdapterContext, ManagedConnectorProvider } from "@opendesignbot/adapter-kit";
-import type { Prisma } from "@opendesignbot/db";
+import type { AdapterContext, ManagedConnectorProvider } from "@designpod/adapter-kit";
+import type { Prisma } from "@designpod/db";
 import { expect, it, vi } from "vitest";
 import { findDuplicateAccount } from "./connection-identity.js";
 

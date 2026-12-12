@@ -3,8 +3,8 @@ import { Agent as HttpsAgent } from "node:https";
 import type { Socket } from "node:net";
 import type { Duplex, Readable } from "node:stream";
 import type * as S3Sdk from "@aws-sdk/client-s3";
-import type { ObjectStorage } from "@opendesignbot/adapter-kit";
-import { warnExpectedFailure } from "@opendesignbot/logging";
+import type { ObjectStorage } from "@designpod/adapter-kit";
+import { warnExpectedFailure } from "@designpod/logging";
 import type { ObjectStorageConnection } from "../../../storage/object-storage-common.js";
 import {
   ObjectStorageUnavailableError,

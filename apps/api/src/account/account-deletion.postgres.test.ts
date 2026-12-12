@@ -9,14 +9,14 @@ import type {
   JobPublisher,
   PortableFile,
   SandboxProvider,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import {
   checkpointAndRecordComputerWorkspace,
   ObjectAgentHomeStore,
   PrismaAgentHomeRecords,
   teamBrowserProfileName,
-} from "@opendesignbot/adapters";
-import type { PrismaClient, SpaceKeyRecord, SpaceKeyStore } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import type { PrismaClient, SpaceKeyRecord, SpaceKeyStore } from "@designpod/db";
 import {
   asSystem,
   ContentKeyRing,
@@ -29,7 +29,7 @@ import {
   lockSpaceForContentCreation,
   runAsSystem,
   SpaceDeletionInProgressError,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryObjectStorage } from "../../../../packages/adapters/src/storage/object-storage.test-support.js";
 import type { SpaceDeletionDeps } from "../spaces/space-deletion.js";

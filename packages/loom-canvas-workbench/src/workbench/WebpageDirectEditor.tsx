@@ -1,7 +1,7 @@
 "use client";
 
-import { Select } from "@loom/components";
-import { dispatchLoomToast } from "@loom/contracts";
+import { Select } from "@designpod/canvas-components";
+import { dispatchLoomToast } from "@designpod/canvas-contracts";
 import {
   Image as ImageIcon,
   Layers,

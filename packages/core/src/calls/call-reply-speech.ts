@@ -1,4 +1,4 @@
-import type { MessageBlock } from "@opendesignbot/contracts";
+import type { MessageBlock } from "@designpod/contracts";
 import { progressMessageId } from "../messages/events.js";
 import { sentenceKey, splitSentences } from "./speech-text.js";
 

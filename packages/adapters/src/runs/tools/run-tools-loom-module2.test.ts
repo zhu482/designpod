@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { resolveFfmpegBinary } from "@loom/engine/web-design";
+import { resolveFfmpegBinary } from "@designpod/studio-engine/web-design";
 import { afterEach, describe, expect, it } from "vitest";
 import { loomTools } from "../../tools/builtin-loom.tool-definition.js";
 import { BUILTIN_AGENT_SKILLS } from "../../tools/builtin-skills.prompt.js";

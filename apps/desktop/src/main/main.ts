@@ -3,15 +3,15 @@ import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { HostScreen } from "@opendesignbot/adapters/host-screen";
-import { startUserDeviceClient } from "@opendesignbot/adapters/user-device-client";
+import type { HostScreen } from "@designpod/adapters/host-screen";
+import { startUserDeviceClient } from "@designpod/adapters/user-device-client";
 import type {
   DesktopLocalStackState,
   DesktopReachability,
   DesktopSetup,
   OdbDesktopDevice,
-} from "@opendesignbot/contracts";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/contracts";
+import { bestEffort } from "@designpod/logging";
 import type { Session } from "electron";
 import {
   app,

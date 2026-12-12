@@ -3,9 +3,9 @@ import type {
   AdapterContext,
   BackgroundJobPayloads,
   ManagedConnectorProvider,
-} from "@opendesignbot/adapter-kit";
-import { ConnectorAuthUnavailableError, connectionCleanupJob } from "@opendesignbot/adapter-kit";
-import type { ConnectionOwner } from "@opendesignbot/adapters";
+} from "@designpod/adapter-kit";
+import { ConnectorAuthUnavailableError, connectionCleanupJob } from "@designpod/adapter-kit";
+import type { ConnectionOwner } from "@designpod/adapters";
 import {
   advisoryLock,
   authorizationInUse,
@@ -24,19 +24,19 @@ import {
   providerScopeKey,
   readHostedSignIn,
   settleRevokedHostedSignIn,
-} from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import { ClientError, connectionLabelFrom, matchFeaturedConnectorId } from "@opendesignbot/core";
-import { normalizedHttpUrl } from "@opendesignbot/core/egress";
-import type { Prisma } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import { ClientError, connectionLabelFrom, matchFeaturedConnectorId } from "@designpod/core";
+import { normalizedHttpUrl } from "@designpod/core/egress";
+import type { Prisma } from "@designpod/db";
 import {
   IsolationError,
   lockOrganizationSpaces,
   ProviderTransactionBusyError,
   recordSecurityEvent,
   runAsSystem,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { connectionCreatedEvent } from "../auth/security-audit.js";
 import type { RouterDeps } from "../router.js";
 import {

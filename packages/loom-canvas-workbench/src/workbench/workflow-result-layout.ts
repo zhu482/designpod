@@ -1,4 +1,4 @@
-import type { WorkflowResultArtifact } from '@loom/contracts';
+import type { WorkflowResultArtifact } from '@designpod/canvas-contracts';
 
 export type WorkflowResultPosition = { x: number; y: number };
 

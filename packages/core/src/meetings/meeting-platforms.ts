@@ -1,4 +1,4 @@
-import type { MeetingPlatform } from "@opendesignbot/contracts";
+import type { MeetingPlatform } from "@designpod/contracts";
 
 export const meetingPlatformNames: Record<MeetingPlatform, string> = {
   zoom: "Zoom",

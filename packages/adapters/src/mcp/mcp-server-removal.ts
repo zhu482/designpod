@@ -1,11 +1,11 @@
-import type { MessageBlock } from "@opendesignbot/contracts";
-import type { Prisma } from "@opendesignbot/db";
+import type { MessageBlock } from "@designpod/contracts";
+import type { Prisma } from "@designpod/db";
 import {
   appendEventInTransaction,
   changeMessageBlocks,
   organizationItemIn,
   runAsSystemInTransaction,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 
 type OwnerScope = { spaceId: string; userId: string };
 type ApprovalBlock = Extract<MessageBlock, { kind: "mcp_approval" }>;

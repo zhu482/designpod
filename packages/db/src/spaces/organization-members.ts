@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { OrganizationRole } from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
+import type { OrganizationRole } from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
 import { GUEST_ROLE, isOwnerRole, LIVE_ORGANIZATION } from "../billing/billing.js";
 import type { PrismaClient } from "../database/client.js";
 import { Prisma } from "../database/client.js";

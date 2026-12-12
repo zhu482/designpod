@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { Button } from "@opendesignbot/ui-web";
+import { Button } from "@designpod/ui-web";
 import { Check, Copy } from "lucide-react";
 import { useCopyText } from "../../lib/copy-text";
 import { SETTINGS_PILL_BUTTON, SettingsGroup, SettingsRow } from "./SettingsRows";

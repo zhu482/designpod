@@ -1,4 +1,4 @@
-import { darkTokens, lightTokens } from "@opendesignbot/ui-tokens";
+import { darkTokens, lightTokens } from "@designpod/ui-tokens";
 import { describe, expect, it } from "vitest";
 import { chatMermaidConfig, isMermaidFence, mermaidSvgImage } from "./mermaid";
 

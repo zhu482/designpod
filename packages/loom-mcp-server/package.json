@@ -1,5 +1,5 @@
 {
-  "name": "@loom/mcp-server",
+  "name": "@designpod/mcp-server",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -15,8 +15,8 @@
     "typecheck": "tsrs --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@loom/contracts": "workspace:*",
-    "@loom/engine": "workspace:*"
+    "@designpod/canvas-contracts": "workspace:*",
+    "@designpod/studio-engine": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "24.19.2"

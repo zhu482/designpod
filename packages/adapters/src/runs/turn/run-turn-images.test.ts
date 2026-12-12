@@ -1,4 +1,4 @@
-import type { MessageBlock } from "@opendesignbot/contracts";
+import type { MessageBlock } from "@designpod/contracts";
 import sharp from "sharp";
 import { expect, it, vi } from "vitest";
 import {

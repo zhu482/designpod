@@ -1,4 +1,4 @@
-import type { CapabilityInstall, PluginMarketplaceEntry } from "@opendesignbot/contracts";
+import type { CapabilityInstall, PluginMarketplaceEntry } from "@designpod/contracts";
 import { describe, expect, it } from "vitest";
 import {
   browsablePlugins,

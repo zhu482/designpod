@@ -1,5 +1,5 @@
-import { Button, Select } from "@loom/components";
-import type { ClipEditorExportFormat, ClipEditorExportQuality } from "@loom/contracts";
+import { Button, Select } from "@designpod/canvas-components";
+import type { ClipEditorExportFormat, ClipEditorExportQuality } from "@designpod/canvas-contracts";
 import { X } from "lucide-react";
 import React from "react";
 import { cep } from "../locales/clip-export-panel";

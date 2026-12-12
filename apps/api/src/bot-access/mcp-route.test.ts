@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { LoomDesignSystemStore } from "@loom/engine/design-system";
+import { LoomDesignSystemStore } from "@designpod/studio-engine/design-system";
 import { Hono } from "hono";
 import { afterEach, describe, expect, it } from "vitest";
 import type { BotAccess } from "./bot-access.js";

@@ -1,7 +1,7 @@
-import type { IngressProvider } from "@opendesignbot/adapter-kit";
-import { createIngressProvider } from "@opendesignbot/adapters";
-import { botInboundUrl } from "@opendesignbot/contracts";
-import { deadlineSignal } from "@opendesignbot/core";
+import type { IngressProvider } from "@designpod/adapter-kit";
+import { createIngressProvider } from "@designpod/adapters";
+import { botInboundUrl } from "@designpod/contracts";
+import { deadlineSignal } from "@designpod/core";
 import type { AdminCommand, AdminResult } from "./admin-command.js";
 import { AdminCommandError } from "./admin-command.js";
 

@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
-import { agentImportErrorReason } from "@opendesignbot/contracts";
-import type { GrokBotExportErrorCode } from "@opendesignbot/core";
-import { translateRunError } from "@opendesignbot/i18n/run-error";
+import { agentImportErrorReason } from "@designpod/contracts";
+import type { GrokBotExportErrorCode } from "@designpod/core";
+import { translateRunError } from "@designpod/i18n/run-error";
 
 function errorProvider(error: unknown): string {
   const data = error && typeof error === "object" && "data" in error ? error.data : undefined;

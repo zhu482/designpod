@@ -1,5 +1,5 @@
-import { useNow } from "@opendesignbot/chat-ui/hooks";
-import { cn } from "@opendesignbot/ui-web";
+import { useNow } from "@designpod/chat-ui/hooks";
+import { cn } from "@designpod/ui-web";
 import { Check } from "lucide-react";
 import { useState } from "react";
 import "./beautiful-ui.css";

@@ -1,4 +1,4 @@
-import { SandboxRateLimitError } from "@opendesignbot/adapter-kit";
+import { SandboxRateLimitError } from "@designpod/adapter-kit";
 import type {
   RemoteDesktop,
   RemoteDesktopSdk,

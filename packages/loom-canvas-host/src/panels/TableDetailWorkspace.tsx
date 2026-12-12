@@ -1,11 +1,11 @@
-import { Button } from "@loom/components";
+import { Button } from "@designpod/canvas-components";
 import {
   type CanvasTableData,
   type CanvasTableSheet,
   humanizeErrorMessage,
   isBinarySpreadsheetFile,
   parseSpreadsheetBytes,
-} from "@loom/contracts";
+} from "@designpod/canvas-contracts";
 import {
   ArrowDown,
   ArrowUp,

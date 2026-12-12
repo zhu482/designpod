@@ -1,6 +1,6 @@
-import { AGENT_IMPORT_ASK_ACTION_ID, FIRST_BOT_SPAWN_KEY } from "@opendesignbot/contracts";
-import { displayName, redactSecrets, TAKEOVER_COMPUTER_PENDING_STATE } from "@opendesignbot/core";
-import { storedMessageBlocks } from "@opendesignbot/db";
+import { AGENT_IMPORT_ASK_ACTION_ID, FIRST_BOT_SPAWN_KEY } from "@designpod/contracts";
+import { displayName, redactSecrets, TAKEOVER_COMPUTER_PENDING_STATE } from "@designpod/core";
+import { storedMessageBlocks } from "@designpod/db";
 import { MAX_APPROVAL_DETAIL_LENGTH, truncate } from "../../approvals/approval-ask.js";
 import { scheduleComputerSleep } from "../../computers/computer-idle.js";
 import { holdComputerExecutionLeaseForTakeover } from "../../computers/computer-lifecycle.js";

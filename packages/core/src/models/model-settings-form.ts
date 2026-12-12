@@ -3,7 +3,7 @@ import type {
   ModelCredential,
   ModelSettings,
   ThinkingLevel,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   canonicalPiProviderId,
   DEFAULT_MODEL_CONTEXT_WINDOW,
@@ -15,7 +15,7 @@ import {
   parseModelMaxImagesPerPrompt,
   parseModelMaxTokens,
   ThinkingLevelSchema,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   clampCatalogThinkingLevel,
   compatibleThinkingLevels,

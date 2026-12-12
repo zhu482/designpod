@@ -1,6 +1,6 @@
 import React from 'react';
 import { Palette } from 'lucide-react';
-import { Button } from '@loom/components';
+import { Button } from '@designpod/canvas-components';
 import { CanvasLengthMenu } from './CanvasLengthMenu';
 import { cr } from '../locales/canvas-remainder';
 import type { CanvasBasicNode } from './BasicCanvasNode';

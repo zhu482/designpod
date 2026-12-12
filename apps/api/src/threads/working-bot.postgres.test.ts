@@ -1,6 +1,6 @@
-import type { SandboxProvider } from "@opendesignbot/adapter-kit";
-import type { Actor } from "@opendesignbot/contracts";
-import type { ThreadEvents } from "@opendesignbot/db";
+import type { SandboxProvider } from "@designpod/adapter-kit";
+import type { Actor } from "@designpod/contracts";
+import type { ThreadEvents } from "@designpod/db";
 import {
   appendEventInTransaction,
   createDb,
@@ -9,7 +9,7 @@ import {
   provisionMessagingIdentity,
   runAsSystem,
   runAsTenant,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import { threadSnapshot } from "./thread-snapshot.js";
 import {

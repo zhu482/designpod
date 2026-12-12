@@ -1,4 +1,4 @@
-import { ClientError } from "@opendesignbot/core";
+import { ClientError } from "@designpod/core";
 import { GUEST_ROLE } from "../billing/billing.js";
 import { runAsSystemInTransaction } from "../database/row-security.js";
 import type { Prisma } from "../generated/prisma/client.js";

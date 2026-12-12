@@ -1,7 +1,7 @@
-import { BillingEmulator } from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { asSystem, billingAccountForOrganization, createDb, spaceHasModelAccess } from "@opendesignbot/db";
+import { BillingEmulator } from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { asSystem, billingAccountForOrganization, createDb, spaceHasModelAccess } from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createBillingService, TRIAL_DAYS } from "./billing.js";
 

@@ -1,6 +1,6 @@
-import type { BotAvatarSet, BotColorDef } from "@opendesignbot/contracts";
-import { BOT_COLOR_LIST, BOT_COLORS } from "@opendesignbot/contracts";
-import type { CroodlesAvatarSpec, LogoAvatarActivity } from "@opendesignbot/core";
+import type { BotAvatarSet, BotColorDef } from "@designpod/contracts";
+import { BOT_COLOR_LIST, BOT_COLORS } from "@designpod/contracts";
+import type { CroodlesAvatarSpec, LogoAvatarActivity } from "@designpod/core";
 import {
   avatarIdentitySeed,
   CROODLES_AVATAR_VIEWBOX,
@@ -13,7 +13,7 @@ import {
   resolvePersonaColorDef,
   SHIPPED_BOT_AVATAR_SHAPE_KEYS,
   SHIPPED_BOT_AVATAR_SHAPES,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import { memo, useMemo } from "react";
 import { cn } from "./lib/utils.js";
 import "./styles.css";

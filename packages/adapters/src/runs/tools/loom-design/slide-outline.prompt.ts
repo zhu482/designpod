@@ -1,5 +1,5 @@
-import type { DeckReadingMode } from "@loom/engine/web-design";
-import { buildArchetypeCatalogLines, DECK_MODES, DECK_ROLES } from "@loom/engine/web-design";
+import type { DeckReadingMode } from "@designpod/studio-engine/web-design";
+import { buildArchetypeCatalogLines, DECK_MODES, DECK_ROLES } from "@designpod/studio-engine/web-design";
 import { PROCESS_ARTIFACT_SURFACING_CHARTER } from "./canvas-process-artifacts.js";
 
 /** Static system instructions for the fast outline planner (kept stable for Prompt Cache hits). */

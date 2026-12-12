@@ -1,4 +1,4 @@
-import { createLogger, createTestSink, installLogger, runWithLogContext } from "@opendesignbot/logging";
+import { createLogger, createTestSink, installLogger, runWithLogContext } from "@designpod/logging";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createSecurityEventPruner,

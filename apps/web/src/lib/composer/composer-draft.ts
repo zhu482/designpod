@@ -1,5 +1,5 @@
-import type { ComposerMentionBinding } from "@opendesignbot/core";
-import { createKeyedListeners, validateComposerMentionBindings } from "@opendesignbot/core";
+import type { ComposerMentionBinding } from "@designpod/core";
+import { createKeyedListeners, validateComposerMentionBindings } from "@designpod/core";
 
 export const COMPOSER_DRAFT_STORAGE_PREFIX = "opendesignbot.devposerDraft.";
 const COMPOSER_BINDINGS_STORAGE_PREFIX = "opendesignbot.devposerBindings.";

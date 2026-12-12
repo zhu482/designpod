@@ -10,7 +10,7 @@ import {
   type LoomMediaProviderConfigView,
   type LoomMediaProviderHealth,
   type LoomMediaProviderId,
-} from "@loom/contracts/ipc";
+} from "@designpod/canvas-contracts/ipc";
 import { isDynamicRecord, isMissingFileError, writeFileAtomically } from "../fs-utils.js";
 import type { LoomEngineHost } from "../host.js";
 import { findLoomMediaProvider, LOOM_MEDIA_PROVIDERS } from "./models.js";

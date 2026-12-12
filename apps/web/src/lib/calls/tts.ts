@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
-import type { SettingsScope } from "@opendesignbot/contracts";
-import type { SpeechFeed } from "@opendesignbot/core";
+import type { SettingsScope } from "@designpod/contracts";
+import type { SpeechFeed } from "@designpod/core";
 import {
   createSpeechFeed,
   readVoiceAudio,
@@ -8,7 +8,7 @@ import {
   requestDeadline,
   VOICE_RESPONSE_TIMEOUT_MS,
   withAbort,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import { rpc, selectedSpaceId, withSpaceHeaders } from "../query/rpc.js";
 import { errorText, voiceAccountErrorText } from "../query/user-error.js";
 

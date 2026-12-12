@@ -1,5 +1,5 @@
-import type { AgentRunModel } from "@opendesignbot/adapter-kit";
-import { expectLinearTime } from "@opendesignbot/contracts/test-timing";
+import type { AgentRunModel } from "@designpod/adapter-kit";
+import { expectLinearTime } from "@designpod/contracts/test-timing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   autoReviewMinConfidence,

@@ -1,5 +1,5 @@
-import type { ProviderSettingsField } from "@opendesignbot/contracts";
-import { trimEndChars } from "@opendesignbot/contracts";
+import type { ProviderSettingsField } from "@designpod/contracts";
+import { trimEndChars } from "@designpod/contracts";
 
 type Values = Record<string, string>;
 

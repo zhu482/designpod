@@ -12,8 +12,8 @@ import { expect, test } from "@playwright/test";
 import {
   addScreenProxyCapability,
   openScreenCapability,
-} from "@opendesignbot/core/node/screen-capability";
-import { screenProbeUrl } from "@opendesignbot/core/screen-reconnect";
+} from "@designpod/core/node/screen-capability";
+import { screenProbeUrl } from "@designpod/core/screen-reconnect";
 import type { Plugin, ViteDevServer } from "vite";
 import { createServer, preview } from "vite";
 

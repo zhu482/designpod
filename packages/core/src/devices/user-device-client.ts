@@ -1,5 +1,5 @@
-import type { UserDeviceSummary } from "@opendesignbot/contracts";
-import { USER_DEVICE_PATH, userDeviceListSchema } from "@opendesignbot/contracts";
+import type { UserDeviceSummary } from "@designpod/contracts";
+import { USER_DEVICE_PATH, userDeviceListSchema } from "@designpod/contracts";
 
 export type UserDeviceRequest = (
   path: string,

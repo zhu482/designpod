@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import type { ProductEvent } from "@opendesignbot/contracts";
-import { BotAvatar, BotAvatarActivityProvider } from "@opendesignbot/ui-web";
+import type { ProductEvent } from "@designpod/contracts";
+import { BotAvatar, BotAvatarActivityProvider } from "@designpod/ui-web";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";

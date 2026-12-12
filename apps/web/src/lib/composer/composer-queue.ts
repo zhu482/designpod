@@ -1,5 +1,5 @@
-import type { ComposerMention } from "@opendesignbot/core";
-import { newClientId } from "@opendesignbot/core";
+import type { ComposerMention } from "@designpod/core";
+import { newClientId } from "@designpod/core";
 import { useSyncExternalStore } from "react";
 import { LOOM_HIDDEN_CONTEXT_START } from "../loom/chat-message-display";
 

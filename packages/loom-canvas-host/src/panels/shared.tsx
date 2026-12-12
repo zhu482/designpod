@@ -1,4 +1,4 @@
-import { Button } from "@loom/components";
+import { Button } from "@designpod/canvas-components";
 import { Check, Copy } from "lucide-react";
 import React from "react";
 import { createRoot, type Root } from "react-dom/client";

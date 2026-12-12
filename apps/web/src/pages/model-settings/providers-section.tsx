@@ -1,11 +1,11 @@
 import { t as coreT } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { LoomCliProviderId, LoomCliProviderStatus } from "@loom/contracts/ipc";
-import { useListSearch } from "@opendesignbot/chat-ui/hooks";
+import type { LoomCliProviderId, LoomCliProviderStatus } from "@designpod/canvas-contracts/ipc";
+import { useListSearch } from "@designpod/chat-ui/hooks";
 import {
   MAX_MODEL_CONNECTION_LABEL,
   OPENAI_COMPATIBLE_PROVIDER_ID,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   Button,
   Command,
@@ -21,7 +21,7 @@ import {
   PopoverTrigger,
   SectionHeading,
   Switch,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { ChevronRight, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { useRef, useState } from "react";

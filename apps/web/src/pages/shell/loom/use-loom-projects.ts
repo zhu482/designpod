@@ -1,4 +1,4 @@
-import type { LoomProjectCoverPreview, LoomProjectSummary } from "@loom/contracts/ipc";
+import type { LoomProjectCoverPreview, LoomProjectSummary } from "@designpod/canvas-contracts/ipc";
 import { t as translate } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useMemo, useState } from "react";

@@ -1,13 +1,13 @@
 import { createHash, randomUUID } from "node:crypto";
-import type { ComputerMode } from "@opendesignbot/contracts";
-import { ComputerModeSchema } from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
+import type { ComputerMode } from "@designpod/contracts";
+import { ComputerModeSchema } from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
 import type { PrismaClient } from "../database/client.js";
 import { Prisma } from "../database/client.js";
 import { runAsSystem, runAsSystemInTransaction } from "../database/row-security.js";
 import { withTransactionRetry } from "../database/transaction-retry.js";
 
-export type { ComputerMode } from "@opendesignbot/contracts";
+export type { ComputerMode } from "@designpod/contracts";
 
 /**
  * Whether this person may act on a computer's user control. Members of a Space share its

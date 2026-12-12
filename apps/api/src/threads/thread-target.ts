@@ -4,14 +4,14 @@ import type {
   NotificationProvider,
   ProductAnalytics,
   SandboxProvider,
-} from "@opendesignbot/adapter-kit";
-import { notifyMemberMessage, wakeRun } from "@opendesignbot/adapters";
-import type { Actor, GroupMember, MessageBlock, ReplyPreview } from "@opendesignbot/contracts";
+} from "@designpod/adapter-kit";
+import { notifyMemberMessage, wakeRun } from "@designpod/adapters";
+import type { Actor, GroupMember, MessageBlock, ReplyPreview } from "@designpod/contracts";
 import {
   GROUP_MEMBER_MIN,
   MessageBlock as MessageBlockSchema,
   resolveBotAvatarSet,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   ACTIVE_RUN_STATUSES,
   BACKGROUND_HELPER_TRIGGER,
@@ -25,9 +25,9 @@ import {
   QUEUE_HOLDING_RUN_STATUSES,
   resolveGroupTargetBotIds,
   runReadsThreadHistory,
-} from "@opendesignbot/core";
-import { deriveMessageQuote, messageReplyPreview } from "@opendesignbot/core/message-quote";
-import type { Prisma, PrismaClient, ThreadEvents } from "@opendesignbot/db";
+} from "@designpod/core";
+import { deriveMessageQuote, messageReplyPreview } from "@designpod/core/message-quote";
+import type { Prisma, PrismaClient, ThreadEvents } from "@designpod/db";
 import {
   answerWaitingRunWithTextInTransaction,
   appendEventInTransaction,
@@ -48,8 +48,8 @@ import {
   THREAD_LOCK_TRANSACTION_OPTIONS,
   touchGroupUpdatedAt,
   withTransactionRetry,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import {
   buildSendPrompt,
   buildUserMessageBlocks,

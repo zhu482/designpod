@@ -1,7 +1,7 @@
 'use client';
 import React from 'react';
 import { getBezierPath, Position } from '@xyflow/react';
-import type { StoryboardAsset } from '@loom/contracts';
+import type { StoryboardAsset } from '@designpod/canvas-contracts';
 import type { StoryboardShot } from './storyboard-card';
 import type { StoryboardRelationFocus } from './storyboard-relations';
 import { storyboardRelationGalleryLinks, type StoryboardGallery } from './storyboard-gallery';

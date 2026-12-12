@@ -1,6 +1,6 @@
-import { VoiceAccountError } from "@opendesignbot/adapter-kit";
-import { MAX_VOICE_AUDIO_BYTES } from "@opendesignbot/core";
-import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
+import { VoiceAccountError } from "@designpod/adapter-kit";
+import { MAX_VOICE_AUDIO_BYTES } from "@designpod/core";
+import { createLogger, createTestSink, installLogger } from "@designpod/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CartesiaVoiceProvider } from "../providers/voice/cartesia/cartesia-voice.js";
 import { ElevenLabsVoiceProvider } from "../providers/voice/elevenlabs/elevenlabs-voice.js";

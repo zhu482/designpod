@@ -1,4 +1,4 @@
-import { connectionCleanupJob } from "@opendesignbot/adapter-kit";
+import { connectionCleanupJob } from "@designpod/adapter-kit";
 import {
   CONNECTION_CLEANUP_BACKUP_MS,
   connectionProviderWhere,
@@ -8,10 +8,10 @@ import {
   providerScopeKey,
   readHostedSignIn,
   retryConnectionCleanup,
-} from "@opendesignbot/adapters";
-import type { HeldLease } from "@opendesignbot/db";
-import { assertLeaseHeld } from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/adapters";
+import type { HeldLease } from "@designpod/db";
+import { assertLeaseHeld } from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import type { RouterDeps } from "../router.js";
 
 export async function cleanOrganizationConnections(

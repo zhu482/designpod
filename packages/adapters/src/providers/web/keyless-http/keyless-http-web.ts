@@ -6,7 +6,7 @@ import type {
   WebProvider,
   WebSearchHit,
   WebSearchRequest,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import { isToolImage } from "../../../media/tool-result-image.js";
 import {
   clampMaxChars,

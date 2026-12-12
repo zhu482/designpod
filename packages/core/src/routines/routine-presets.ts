@@ -1,4 +1,4 @@
-export { ROUTINE_NAME_MAX_LENGTH } from "@opendesignbot/contracts";
+export { ROUTINE_NAME_MAX_LENGTH } from "@designpod/contracts";
 export { wallClock } from "../primitives/time.js";
 export {
   ROUTINE_DEFAULT_NAME,

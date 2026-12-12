@@ -2,13 +2,13 @@ import type { Credential, OAuthCredential } from "@earendil-works/pi-ai";
 import type {
   ModelCredentialFailedState,
   ModelCredentialRetireReason,
-} from "@opendesignbot/adapter-kit";
-import { isModelCredentialRejected } from "@opendesignbot/adapter-kit";
-import { containsSecret, redactSecrets } from "@opendesignbot/core";
-import type { Deferred } from "@opendesignbot/core/test-async";
-import { deferred, flush } from "@opendesignbot/core/test-async";
-import type { PrismaClient } from "@opendesignbot/db";
-import { createLogger, createTestSink, getLogger, installLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { isModelCredentialRejected } from "@designpod/adapter-kit";
+import { containsSecret, redactSecrets } from "@designpod/core";
+import type { Deferred } from "@designpod/core/test-async";
+import { deferred, flush } from "@designpod/core/test-async";
+import type { PrismaClient } from "@designpod/db";
+import { createLogger, createTestSink, getLogger, installLogger } from "@designpod/logging";
 import type { Mock } from "vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {

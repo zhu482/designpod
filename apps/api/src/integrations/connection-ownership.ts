@@ -1,9 +1,9 @@
-import type { Actor, Connection } from "@opendesignbot/contracts";
-import { ORGANIZATION_CONNECTION_NAME_TAKEN } from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
-import type { Prisma } from "@opendesignbot/db";
-import { connectionIn, isUniqueViolation, managedOrganizationId, runAsSystem } from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+import type { Actor, Connection } from "@designpod/contracts";
+import { ORGANIZATION_CONNECTION_NAME_TAKEN } from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
+import type { Prisma } from "@designpod/db";
+import { connectionIn, isUniqueViolation, managedOrganizationId, runAsSystem } from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import type { RouterDeps } from "../router.js";
 
 type ConnectionRow = Prisma.ConnectionGetPayload<Record<string, never>>;

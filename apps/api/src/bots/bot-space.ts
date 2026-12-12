@@ -1,7 +1,7 @@
-import type { Actor } from "@opendesignbot/contracts";
-import { GROUP_MEMBER_MIN } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { runAsSystem } from "@opendesignbot/db";
+import type { Actor } from "@designpod/contracts";
+import { GROUP_MEMBER_MIN } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { runAsSystem } from "@designpod/db";
 
 /** The other Space holding one of the caller's own bots, among the Spaces they belong to in any organization. */
 export function otherSpaceOfBot(

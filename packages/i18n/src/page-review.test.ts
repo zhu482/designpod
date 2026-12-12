@@ -1,4 +1,4 @@
-import type { PageComment } from "@opendesignbot/contracts";
+import type { PageComment } from "@designpod/contracts";
 import { expect, it } from "vitest";
 import { pageCommentStatusLabel } from "./page-review.js";
 

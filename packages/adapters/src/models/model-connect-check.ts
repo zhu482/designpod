@@ -1,5 +1,5 @@
-import type { AgentRunModel } from "@opendesignbot/adapter-kit";
-import { MODEL_REQUEST_LIMIT_ERROR, normalizeRunError } from "@opendesignbot/core";
+import type { AgentRunModel } from "@designpod/adapter-kit";
+import { MODEL_REQUEST_LIMIT_ERROR, normalizeRunError } from "@designpod/core";
 import { withChatCompletionsCompatibility } from "../runtime/chat-completions-compat.js";
 import { resolveRuntimeModel } from "../runtime/pi/pi-runtime-models.js";
 import { reliableModelStream } from "../runtime/pi/stream/pi-runtime-stream.js";

@@ -1,4 +1,4 @@
-import { ATTACHMENT_MAX_BYTES, attachmentSizeLabel } from "@opendesignbot/contracts";
+import { ATTACHMENT_MAX_BYTES, attachmentSizeLabel } from "@designpod/contracts";
 import type { Context, Hono, MiddlewareHandler } from "hono";
 import { cancelBody } from "./http-body.js";
 

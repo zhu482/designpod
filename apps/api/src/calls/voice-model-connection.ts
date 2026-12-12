@@ -1,4 +1,4 @@
-import { readDisabledCredentialIdsFromDisk } from "@loom/engine/workspace-settings-reader";
+import { readDisabledCredentialIdsFromDisk } from "@designpod/studio-engine/workspace-settings-reader";
 import {
   listPiCatalog,
   listVoiceCatalog,
@@ -7,11 +7,11 @@ import {
   parseModelConnectionVoiceSecret,
   resolveSharedLoomDataDir,
   voiceCatalogEntry,
-} from "@opendesignbot/adapters";
-import type { Actor, VoiceCatalogEntry } from "@opendesignbot/contracts";
-import { connectionDisplayName } from "@opendesignbot/contracts";
-import { modelCredentialProviderFilter, newestModelCredentialOrder } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapters";
+import type { Actor, VoiceCatalogEntry } from "@designpod/contracts";
+import { connectionDisplayName } from "@designpod/contracts";
+import { modelCredentialProviderFilter, newestModelCredentialOrder } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import type { VoiceDeps } from "./voice.js";
 
 /**

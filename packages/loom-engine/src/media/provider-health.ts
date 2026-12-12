@@ -2,7 +2,7 @@ import type {
   LoomMediaProviderHealth,
   LoomMediaProviderId,
   LoomMediaTaskRecord,
-} from "@loom/contracts/ipc";
+} from "@designpod/canvas-contracts/ipc";
 import { pickLoomText } from "../locale-utils.js";
 
 export type MediaFailureKind = "auth" | "network" | "rate_limit" | "timeout" | "policy" | "other";

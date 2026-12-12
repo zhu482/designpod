@@ -1,11 +1,11 @@
-import type { ProductAnalytics, RealtimeFanout } from "@opendesignbot/adapter-kit";
-import type { ChatAlert, MessageBlock, ProductEvent, SpaceChangeKind } from "@opendesignbot/contracts";
+import type { ProductAnalytics, RealtimeFanout } from "@designpod/adapter-kit";
+import type { ChatAlert, MessageBlock, ProductEvent, SpaceChangeKind } from "@designpod/contracts";
 import {
   AnalyticsTrigger,
   hasThinkingActivityMarker,
   STEP_SCREENSHOT_MIME_TYPES,
   ThreadActivityPayloadSchema,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   BACKGROUND_HELPER_TRIGGER,
   callIdFromClientNonce,
@@ -17,8 +17,8 @@ import {
   QUEUE_HOLDING_RUN_STATUSES,
   sanitizeJsonValue,
   splitToolHistory,
-} from "@opendesignbot/core";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/core";
+import { getLogger } from "@designpod/logging";
 import type { RosterChange } from "../bots/roster-changes.js";
 import {
   followRosterChanges,

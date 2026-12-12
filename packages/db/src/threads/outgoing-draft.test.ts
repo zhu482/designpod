@@ -1,5 +1,5 @@
-import type { OutgoingDraft } from "@opendesignbot/contracts";
-import { CATALOG_APPROVAL_TOOL, outgoingDraftAnswer } from "@opendesignbot/contracts";
+import type { OutgoingDraft } from "@designpod/contracts";
+import { CATALOG_APPROVAL_TOOL, outgoingDraftAnswer } from "@designpod/contracts";
 import { describe, expect, it } from "vitest";
 import { editOutgoingDraft } from "./outgoing-draft.js";
 

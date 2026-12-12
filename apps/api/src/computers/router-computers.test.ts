@@ -3,17 +3,17 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { onError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
-import { SandboxFileTooLargeError } from "@opendesignbot/adapter-kit";
-import * as adapters from "@opendesignbot/adapters";
+import { SandboxFileTooLargeError } from "@designpod/adapter-kit";
+import * as adapters from "@designpod/adapters";
 import {
   COMPUTER_SCREEN_UNAVAILABLE,
   ComputerBusyError,
   ComputerScreenUnavailableError,
   LocalAgentHomeStore,
-} from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import { openScreenCapability } from "@opendesignbot/core/node/screen-capability";
-import type { PrismaClient } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import { openScreenCapability } from "@designpod/core/node/screen-capability";
+import type { PrismaClient } from "@designpod/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { appHandler, createRouter, handle } from "../router-test-support.js";

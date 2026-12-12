@@ -13,15 +13,15 @@ import type {
   UnreferencedMachine,
   UnreferencedMachineRecords,
   WorkspaceExportLimits,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import {
   SandboxFileTooLargeError,
   SandboxRateLimitError,
   SandboxUnavailableError,
   WorkspaceTooLargeError,
-} from "@opendesignbot/adapter-kit";
-import { withAbort } from "@opendesignbot/core";
-import { boundedSandboxCommandTimeoutMs } from "@opendesignbot/core/node/sandbox-command";
+} from "@designpod/adapter-kit";
+import { withAbort } from "@designpod/core";
+import { boundedSandboxCommandTimeoutMs } from "@designpod/core/node/sandbox-command";
 import {
   BASE_SNAPSHOT_BUILD_TIMEOUT_MS,
   BaseSnapshotCache,

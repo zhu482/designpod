@@ -1,4 +1,4 @@
-import type { AgentRunRequest, MemoryReadRequest } from "@opendesignbot/adapter-kit";
+import type { AgentRunRequest, MemoryReadRequest } from "@designpod/adapter-kit";
 import { describe, expect, it, vi } from "vitest";
 import type * as ComputerLifecycleModule from "../../computers/computer-lifecycle.js";
 import { createRunExecutor } from "./executor.js";

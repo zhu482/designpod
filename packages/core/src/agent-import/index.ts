@@ -3,14 +3,14 @@ import type {
   AgentImportInstruction,
   AgentImportPlan,
   AgentImportSource,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   AGENT_IMPORT_MAX_FILE_LENGTH,
   AGENT_IMPORT_MAX_FILES,
   AGENT_IMPORT_MAX_TOTAL_LENGTH,
   GROK_BOT_EXPORT_PATH,
   ODB_BOT_EXPORT_PATH,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import { AgentImportArchiveError } from "./archive.js";
 import {
   AGENT_IMPORT_CONFIG_FILES,

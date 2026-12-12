@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { ORPCError } from "@orpc/server";
-import type { AgentHomeStore, SandboxProvider } from "@opendesignbot/adapter-kit";
-import { computerControlExpireJobKey, SandboxFileTooLargeError } from "@opendesignbot/adapter-kit";
+import type { AgentHomeStore, SandboxProvider } from "@designpod/adapter-kit";
+import { computerControlExpireJobKey, SandboxFileTooLargeError } from "@designpod/adapter-kit";
 import {
   applyTeachingDesktopInput,
   ComputerScreenUnavailableError,
@@ -29,24 +29,24 @@ import {
   touchRunningComputer,
   WorkspacePathError,
   wakeableComputerRef,
-} from "@opendesignbot/adapters";
+} from "@designpod/adapters";
 import {
   attachmentMaxBytes,
   attachmentSizeLabel,
   ComputerCommandSchema,
   foldComputerCommands,
-} from "@opendesignbot/contracts";
-import { ACTIVE_RUN_STATUSES, ClientError, computerUsingRuns, scrollDirection } from "@opendesignbot/core";
-import { addScreenProxyCapability } from "@opendesignbot/core/node/screen-capability";
-import type { ComputerRunEnd } from "@opendesignbot/db";
+} from "@designpod/contracts";
+import { ACTIVE_RUN_STATUSES, ClientError, computerUsingRuns, scrollDirection } from "@designpod/core";
+import { addScreenProxyCapability } from "@designpod/core/node/screen-capability";
+import type { ComputerRunEnd } from "@designpod/db";
 import {
   expireComputerExecutionLeases,
   IsolationError,
   isRecordNotFound,
   parseComputerMode,
   recordComputerRunEnd,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import {
   acquireBootLease,
   answerComputerRequest,

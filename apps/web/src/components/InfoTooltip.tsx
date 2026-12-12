@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@opendesignbot/ui-web/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@designpod/ui-web/components/ui/tooltip";
 import { CircleHelp } from "lucide-react";
 import { useId, useRef, useState } from "react";
 

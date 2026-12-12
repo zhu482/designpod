@@ -1,7 +1,7 @@
-import type { ConnectorTool } from "@opendesignbot/adapter-kit";
-import { toolEffectIdempotencyKey } from "@opendesignbot/core/node/approval-effect-key";
-import type { PrismaClient } from "@opendesignbot/db";
-import { loadRunTurnState, retireIntroTurnCheckpoint } from "@opendesignbot/db";
+import type { ConnectorTool } from "@designpod/adapter-kit";
+import { toolEffectIdempotencyKey } from "@designpod/core/node/approval-effect-key";
+import type { PrismaClient } from "@designpod/db";
+import { loadRunTurnState, retireIntroTurnCheckpoint } from "@designpod/db";
 import { expect, it, vi } from "vitest";
 import { namedAgentTools } from "../../runtime/pi/tools/pi-runtime-tools.js";
 import { PausedTurnToolsUnavailableError } from "../lifecycle/run-lifecycle.js";

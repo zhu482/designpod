@@ -4,9 +4,9 @@ import { join } from "node:path";
 import {
   readConfirmedLoomBotHabitDefaults,
   readConfirmedLoomBotHabitsPrompt,
-} from "@loom/engine/bot-habits";
-import { LoomNotificationChannelStore } from "@loom/engine/notification-channels";
-import { resolveEncryptionKey } from "@opendesignbot/core/node/secrets-guard";
+} from "@designpod/studio-engine/bot-habits";
+import { LoomNotificationChannelStore } from "@designpod/studio-engine/notification-channels";
+import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LOOM_TOOL_NAMES, loomTools } from "../../tools/builtin-loom.tool-definition.js";
 import { BUILTIN_AGENT_SKILLS } from "../../tools/builtin-skills.prompt.js";

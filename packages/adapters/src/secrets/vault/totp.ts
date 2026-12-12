@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import type { AuthenticatorKey } from "@opendesignbot/contracts";
+import type { AuthenticatorKey } from "@designpod/contracts";
 
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 

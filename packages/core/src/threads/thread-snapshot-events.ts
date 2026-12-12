@@ -1,5 +1,5 @@
-import type { Run, RunStatus, RunTrigger, ThreadMessage } from "@opendesignbot/contracts";
-import { RUN_TRIGGERS } from "@opendesignbot/contracts";
+import type { Run, RunStatus, RunTrigger, ThreadMessage } from "@designpod/contracts";
+import { RUN_TRIGGERS } from "@designpod/contracts";
 import {
   isRunTerminalEvent,
   progressMessageId,

@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Button } from '@loom/components';
+import { Button } from '@designpod/canvas-components';
 import { Icon } from '../ui/Icon';
 import { cr } from '../locales/canvas-remainder';
 import { emitLoomCanvasEvent } from '../platform/canvas-event-bus';

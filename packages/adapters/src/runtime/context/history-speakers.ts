@@ -1,6 +1,6 @@
-import { botMessageContext } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { loadMessageAuthors, storedMessageBlocks } from "@opendesignbot/db";
+import { botMessageContext } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { loadMessageAuthors, storedMessageBlocks } from "@designpod/db";
 
 /** What the model reads for the person of a personal space: never their real name. */
 export const USER_SPEAKER = "User";

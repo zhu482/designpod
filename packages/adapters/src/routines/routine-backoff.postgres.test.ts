@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { PrismaClient } from "@opendesignbot/db";
-import { asSystem, createDb, provisionMessagingIdentity, runAsSystem } from "@opendesignbot/db";
+import type { PrismaClient } from "@designpod/db";
+import { asSystem, createDb, provisionMessagingIdentity, runAsSystem } from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   backOffRoutineAfterAccountError,

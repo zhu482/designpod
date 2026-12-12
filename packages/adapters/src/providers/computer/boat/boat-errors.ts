@@ -5,8 +5,8 @@ import {
   SandboxRateLimitError,
   SandboxUnavailableError,
   SandboxUnresponsiveError,
-} from "@opendesignbot/adapter-kit";
-import { parseRetryAfter, readErrorTextWithin, redactSecrets } from "@opendesignbot/core";
+} from "@designpod/adapter-kit";
+import { parseRetryAfter, readErrorTextWithin, redactSecrets } from "@designpod/core";
 
 const MAX_BOAT_ERROR_RESPONSE_BYTES = 16 * 1024;
 const BOAT_ERROR_RESPONSE_TIMEOUT_MS = 2_000;

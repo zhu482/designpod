@@ -1,5 +1,5 @@
-import type { TestSink } from "@opendesignbot/logging";
-import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
+import type { TestSink } from "@designpod/logging";
+import { createLogger, createTestSink, installLogger } from "@designpod/logging";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { authLibraryLogger, withAuthLibraryFailures } from "./auth-library-failures.js";
 

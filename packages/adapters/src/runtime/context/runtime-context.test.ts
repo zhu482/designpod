@@ -1,7 +1,7 @@
 import type { Api, Context, Message, Model } from "@earendil-works/pi-ai";
-import type { AgentRunRequest } from "@opendesignbot/adapter-kit";
-import { DEFAULT_CONTEXT_STRATEGY } from "@opendesignbot/adapter-kit";
-import { getLogger } from "@opendesignbot/logging";
+import type { AgentRunRequest } from "@designpod/adapter-kit";
+import { DEFAULT_CONTEXT_STRATEGY } from "@designpod/adapter-kit";
+import { getLogger } from "@designpod/logging";
 import { describe, expect, it, vi } from "vitest";
 import { toHistory } from "../pi/pi-runtime-history.js";
 import { ContextBudgetError, ContextCacheTracker } from "./context-selection.js";

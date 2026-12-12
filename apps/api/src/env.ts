@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
-import type { WorkspaceExportLimits } from "@opendesignbot/adapter-kit";
+import type { WorkspaceExportLimits } from "@designpod/adapter-kit";
 import type {
   ApnsVoipConfig,
   MessagingEnvironmentValues,
   SandboxProviderOptions,
-} from "@opendesignbot/adapters";
+} from "@designpod/adapters";
 import {
   absoluteHttpOrigin,
   apnsVoipConfig,
@@ -22,37 +22,37 @@ import {
   secretStoreOptionsFromEnv,
   webOriginFromEnv,
   workspaceSaveLimits,
-} from "@opendesignbot/adapters";
-import type { OidcConfig, SocialAuthConfig } from "@opendesignbot/auth";
-import { oidcAuthorizationParams, socialAuthFromFields } from "@opendesignbot/auth";
-import type { LabFeature, MinimumClientBuilds, NavLink } from "@opendesignbot/contracts";
-import { isPrivateNetworkHost, parseMinimumClientBuilds, parseNavLinks } from "@opendesignbot/contracts";
-import { parseCrispWebsiteId } from "@opendesignbot/contracts/content-security-policy";
+} from "@designpod/adapters";
+import type { OidcConfig, SocialAuthConfig } from "@designpod/auth";
+import { oidcAuthorizationParams, socialAuthFromFields } from "@designpod/auth";
+import type { LabFeature, MinimumClientBuilds, NavLink } from "@designpod/contracts";
+import { isPrivateNetworkHost, parseMinimumClientBuilds, parseNavLinks } from "@designpod/contracts";
+import { parseCrispWebsiteId } from "@designpod/contracts/content-security-policy";
 import {
   attachmentCountFromEnv,
   parseEnvFlag,
   phoneCallSettings,
   SIGNUPS_ENABLED_VALUES,
   uploadSizeFromEnv,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import {
   MAX_SANDBOX_COMMAND_TIMEOUT_MS,
   sandboxCommandTimeoutExceedsMax,
-} from "@opendesignbot/core/node/sandbox-command";
+} from "@designpod/core/node/sandbox-command";
 import {
   resolveAuthSecret,
   resolveContentEncryption,
   resolveEncryptionKey,
   resolveScreenProxySecret,
   resolveSupervisorToken,
-} from "@opendesignbot/core/node/secrets-guard";
-import { getLogger, monitoringPseudonymSecret } from "@opendesignbot/logging";
+} from "@designpod/core/node/secrets-guard";
+import { getLogger, monitoringPseudonymSecret } from "@designpod/logging";
 import type { CreditCode } from "./billing/credit-codes.js";
 import { parseCreditCodes } from "./billing/credit-codes.js";
 import type { DeploymentVoice } from "./voice/deployment-config.js";
 import { deploymentVoiceFromEnv } from "./voice/deployment-config.js";
 
-export { resolveCloudAgentProvider, resolveSandboxProvider } from "@opendesignbot/adapters";
+export { resolveCloudAgentProvider, resolveSandboxProvider } from "@designpod/adapters";
 
 export interface AppEnv extends MessagingEnvironmentValues {
   deploymentVoice?: DeploymentVoice;

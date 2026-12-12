@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { contentKeyProviderFromEnv, unwrapEnvFromKeyManager } from "@opendesignbot/adapters";
-import { createAuth } from "@opendesignbot/auth";
-import { bootstrapUserSpace, createDb, runAsSystem } from "@opendesignbot/db";
+import { contentKeyProviderFromEnv, unwrapEnvFromKeyManager } from "@designpod/adapters";
+import { createAuth } from "@designpod/auth";
+import { bootstrapUserSpace, createDb, runAsSystem } from "@designpod/db";
 
 function required(name: string): string {
   const value = process.env[name];

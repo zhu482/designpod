@@ -1,4 +1,4 @@
-import { deferred } from "@opendesignbot/core/test-async";
+import { deferred } from "@designpod/core/test-async";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 import type { InboundAttachmentStore } from "./inbound-attachments.js";

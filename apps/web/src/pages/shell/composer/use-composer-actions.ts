@@ -7,7 +7,7 @@ import type {
   MessageReaction,
   ThreadMessage,
   ThreadSnapshot,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   attachmentMaxBytes,
   attachmentMaxCount,
@@ -15,8 +15,8 @@ import {
   isAttachmentImageMimeType,
   messageTextFits,
   THREAD_MESSAGE_TEXT_MAX_LENGTH,
-} from "@opendesignbot/contracts";
-import type { ComposerMention } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import type { ComposerMention } from "@designpod/core";
 import {
   applyThreadSendReceipt,
   attachmentsForThread,
@@ -26,7 +26,7 @@ import {
   isImageInputConfirmation,
   newClientId,
   resolveComposerSendPlan,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readSeenRunErrorIds, rememberSeenRunErrorId } from "../../../lib/chat/run-error-storage";

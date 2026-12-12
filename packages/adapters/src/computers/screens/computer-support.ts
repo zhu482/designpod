@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
-import type { ComputerAction, ComputerObservation, ComputerRef } from "@opendesignbot/adapter-kit";
-import type { ComputerMode } from "@opendesignbot/contracts";
+import type { ComputerAction, ComputerObservation, ComputerRef } from "@designpod/adapter-kit";
+import type { ComputerMode } from "@designpod/contracts";
 
 export function toComputerRef(computer: {
   homeKey: string;
@@ -219,4 +219,4 @@ function stripVirtualWorkspaceRoot(value: string): string | null {
   return portable.startsWith("/") ? portable.slice(1) : null;
 }
 
-export { shellQuote } from "@opendesignbot/core/node/desktop-runtime";
+export { shellQuote } from "@designpod/core/node/desktop-runtime";

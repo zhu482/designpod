@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
-import type { IncomingBotCall } from "@opendesignbot/contracts";
-import type * as CoreModule from "@opendesignbot/core";
-import type { Deferred } from "@opendesignbot/core/test-async";
-import { deferred, flush } from "@opendesignbot/core/test-async";
+import type { IncomingBotCall } from "@designpod/contracts";
+import type * as CoreModule from "@designpod/core";
+import type { Deferred } from "@designpod/core/test-async";
+import { deferred, flush } from "@designpod/core/test-async";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { act } from "react";
@@ -27,7 +27,7 @@ vi.mock("@lingui/react/macro", () => ({
       "message" in parts ? parts.message : String.raw(parts, ...values),
   }),
 }));
-vi.mock("@opendesignbot/ui-web", () => ({
+vi.mock("@designpod/ui-web", () => ({
   BotAvatar: () => null,
   cn: (...classes: unknown[]) => classes.filter(Boolean).join(" "),
   defaultBotAvatarValue: () => "",
@@ -35,7 +35,7 @@ vi.mock("@opendesignbot/ui-web", () => ({
     <button {...props}>{children}</button>
   ),
 }));
-vi.mock("@opendesignbot/core", async (importOriginal) => ({
+vi.mock("@designpod/core", async (importOriginal) => ({
   ...(await importOriginal<typeof CoreModule>()),
   runThreadSubscription: vi.fn(async () => undefined),
 }));

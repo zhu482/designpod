@@ -1,5 +1,5 @@
-import { MessageBlock, storedImageMimeType, ToolStepCallSchema } from "@opendesignbot/contracts";
-import { reportJsonColumnOnce, runTurnCheckpointRow } from "@opendesignbot/db";
+import { MessageBlock, storedImageMimeType, ToolStepCallSchema } from "@designpod/contracts";
+import { reportJsonColumnOnce, runTurnCheckpointRow } from "@designpod/db";
 import { z } from "zod";
 import type { ReplyState } from "./run-context.js";
 

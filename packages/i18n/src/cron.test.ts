@@ -1,6 +1,6 @@
 import type { Messages } from "@lingui/core";
 import { i18n } from "@lingui/core";
-import { formatCron } from "@opendesignbot/core";
+import { formatCron } from "@designpod/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { messages as zhCN } from "../locales/zh-CN/messages.po";
 import { cronLabels } from "./cron";

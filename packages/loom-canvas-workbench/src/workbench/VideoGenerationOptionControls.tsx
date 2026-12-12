@@ -1,6 +1,6 @@
 import React from 'react';
-import { Button, formatCleanModelLabel } from '@loom/components';
-import { VIDEO_GENERATION_ASPECTS, VIDEO_GENERATION_RESOLUTIONS, videoGenerationLengths, type ArtifactVideoOptions } from '@loom/contracts';
+import { Button, formatCleanModelLabel } from '@designpod/canvas-components';
+import { VIDEO_GENERATION_ASPECTS, VIDEO_GENERATION_RESOLUTIONS, videoGenerationLengths, type ArtifactVideoOptions } from '@designpod/canvas-contracts';
 import { requireCanvasMenuRenderer, useCanvasUiHost } from '../platform/ui-host';
 import { vn } from '../locales/video-node';
 import { cr } from '../locales/canvas-remainder';

@@ -1,5 +1,5 @@
-import { ModelOutputError } from "@opendesignbot/adapter-kit";
-import { MISSING_TOOL_FINAL_RESPONSE_ERROR } from "@opendesignbot/core";
+import { ModelOutputError } from "@designpod/adapter-kit";
+import { MISSING_TOOL_FINAL_RESPONSE_ERROR } from "@designpod/core";
 import { describe, expect, it } from "vitest";
 import { runIdentityInstruction } from "../assembly/run-instructions.prompt.js";
 import {

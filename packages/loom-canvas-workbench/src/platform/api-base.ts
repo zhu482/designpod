@@ -5,7 +5,7 @@
  * 所有请求使用宿主注入的 projectId 与 Workspace 身份。
  */
 
-import type { WorkspaceCollabContext } from '@loom/contracts';
+import type { WorkspaceCollabContext } from '@designpod/canvas-contracts';
 import { localizeDaemonMessage } from '../locales/daemon-messages';
 import { getCanvasActiveLocale } from './canvas-locale';
 import { setCanvasMediaPolicy } from './media-policy';

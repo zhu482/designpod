@@ -8,9 +8,9 @@ import type {
   DesktopSetup,
   DesktopSetupState,
   OdbSetup,
-} from "@opendesignbot/contracts";
-import type { Deferred } from "@opendesignbot/core/test-async";
-import { deferred } from "@opendesignbot/core/test-async";
+} from "@designpod/contracts";
+import type { Deferred } from "@designpod/core/test-async";
+import { deferred } from "@designpod/core/test-async";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ZH_CN_MESSAGES } from "../main/locales/zh-CN.js";

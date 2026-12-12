@@ -1,4 +1,4 @@
-import { cn } from "@opendesignbot/ui-web/lib/utils";
+import { cn } from "@designpod/ui-web/lib/utils";
 import type { FieldSize } from "../../lib/control-size.js";
 import {
   Select,

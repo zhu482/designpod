@@ -22,8 +22,8 @@ import {
   type ExistingCanvasBasicNodeLike,
   type ExistingCanvasGroupLike,
   type ExistingCanvasImageLike,
-} from "@loom/contracts/canvas-layout";
-import type { ThreadMessage } from "@opendesignbot/contracts";
+} from "@designpod/canvas-contracts/canvas-layout";
+import type { ThreadMessage } from "@designpod/contracts";
 import { classifyImportableFile, type SyncableModality } from "./chat-file-parser";
 
 export type ChatCanvasSyncKind = SyncableModality | "whiteboard";

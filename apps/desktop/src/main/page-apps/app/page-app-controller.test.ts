@@ -1,5 +1,5 @@
-import type { PageAppView } from "@opendesignbot/contracts";
-import { pageAskAnswer } from "@opendesignbot/core";
+import type { PageAppView } from "@designpod/contracts";
+import { pageAskAnswer } from "@designpod/core";
 import { describe, expect, it, vi } from "vitest";
 import type { PageAppApi } from "../page-app-api.js";
 import { PageAppRequestError } from "../page-app-api.js";

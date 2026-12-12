@@ -1,4 +1,4 @@
-import { deferred } from "@opendesignbot/core/test-async";
+import { deferred } from "@designpod/core/test-async";
 import { describe, expect, it, vi } from "vitest";
 import type { EvalActor, EvalApp } from "./runner.js";
 import { cleanupActors, threadOf } from "./runner.js";

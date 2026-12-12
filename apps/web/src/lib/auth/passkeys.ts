@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { hostMatchesPasskeyRpId } from "@opendesignbot/core";
+import { hostMatchesPasskeyRpId } from "@designpod/core";
 import { WebAuthnAbortService } from "@simplewebauthn/browser";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { OdbDesktop } from "../platform/desktop";

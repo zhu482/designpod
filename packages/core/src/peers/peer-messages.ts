@@ -1,4 +1,4 @@
-import type { MessageBlock } from "@opendesignbot/contracts";
+import type { MessageBlock } from "@designpod/contracts";
 import { foldPeerReplies } from "../messages/message-visibility.js";
 import { isPeerReplyBlock, unreturnedPeerReplies } from "./peer-exchanges.js";
 

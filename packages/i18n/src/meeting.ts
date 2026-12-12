@@ -1,6 +1,6 @@
 import { i18n } from "@lingui/core";
-import type { MeetingPlatform, MeetingStatus } from "@opendesignbot/contracts";
-import { meetingPlatformNames } from "@opendesignbot/core";
+import type { MeetingPlatform, MeetingStatus } from "@designpod/contracts";
+import { meetingPlatformNames } from "@designpod/core";
 
 export function meetingPlatformLabel(platform: MeetingPlatform): string {
   return meetingPlatformNames[platform];

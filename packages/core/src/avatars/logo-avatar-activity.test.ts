@@ -1,4 +1,4 @@
-import type { ProductEvent } from "@opendesignbot/contracts";
+import type { ProductEvent } from "@designpod/contracts";
 import { describe, expect, it } from "vitest";
 import {
   initialLogoAvatarSignals,

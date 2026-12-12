@@ -143,7 +143,7 @@ const EN = {
     clickOrDropImage: 'Click to choose, or drop an image',
   },
   prompts: {
-    textGeneration: (prompt: string, current: string, options: import('@loom/contracts').ArtifactTextOptions) => [
+    textGeneration: (prompt: string, current: string, options: import('@designpod/canvas-contracts').ArtifactTextOptions) => [
       'Write the requested text. Return only the complete final body in plain text or Markdown, without explanations or tool calls. Read any attached references first.',
       `Length: ${options.length === 'short' ? 'concise' : options.length === 'medium' ? 'medium' : options.length === 'long' ? 'detailed' : 'match the request'}.`,
       options.templatePrompt ? `Template guidance: ${options.templatePrompt}` : '',
@@ -305,7 +305,7 @@ const ZH = {
     clickOrDropImage: '点击选择，或拖入图片',
   },
   prompts: {
-    textGeneration: (prompt: string, current: string, options: import('@loom/contracts').ArtifactTextOptions) => [
+    textGeneration: (prompt: string, current: string, options: import('@designpod/canvas-contracts').ArtifactTextOptions) => [
       '请按用户要求撰写文本。只返回完整的最终正文，可使用纯文本或 Markdown，不要附加解释，不要调用工具。若有附件，先读取参考内容。',
       `篇幅：${options.length === 'short' ? '精简' : options.length === 'medium' ? '适中' : options.length === 'long' ? '详细' : '按需求自动判断'}。`,
       options.templatePrompt ? `模板要求：${options.templatePrompt}` : '',

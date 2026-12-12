@@ -1,4 +1,4 @@
-import { normalizeResponseStreamingPreference, RESPONSE_STREAMING_STORAGE_KEY } from "@opendesignbot/core";
+import { normalizeResponseStreamingPreference, RESPONSE_STREAMING_STORAGE_KEY } from "@designpod/core";
 import { createStoredPreference } from "./stored-preference";
 
 /** Saved choice wins. Nothing saved leaves streaming off. */

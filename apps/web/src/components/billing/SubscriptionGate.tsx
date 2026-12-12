@@ -1,4 +1,4 @@
-import type { BillingStatus } from "@opendesignbot/contracts";
+import type { BillingStatus } from "@designpod/contracts";
 import type { ReactNode } from "react";
 import { createContext, useContext } from "react";
 

@@ -1,4 +1,4 @@
-import type { InspirationErrorCode, InspirationImage, InspirationItem } from "@loom/contracts/inspiration";
+import type { InspirationErrorCode, InspirationImage, InspirationItem } from "@designpod/canvas-contracts/inspiration";
 import { extractScriptBodies } from "./html-xml.js";
 
 export class JimengError extends Error {

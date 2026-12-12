@@ -5,7 +5,7 @@ import {
   PROMPT_GALLERY_COLLECT_SOURCES,
   type PromptGalleryCollectSource,
   type PromptGalleryCollectStatus,
-} from "@loom/contracts/inspiration";
+} from "@designpod/canvas-contracts/inspiration";
 import { resolveInspirationResourceDir } from "./seed-import.js";
 import { promptGalleryDbPath } from "./store.js";
 import { rebuildTaxonomyFile } from "./taxonomy-persist.js";

@@ -3,7 +3,7 @@ import {
   voiceDeploymentConnectionSupported,
   voiceDeploymentModelSupported,
   voiceTranscriptionUsageUnit,
-} from "@opendesignbot/adapters";
+} from "@designpod/adapters";
 import { z } from "zod";
 
 const price = z

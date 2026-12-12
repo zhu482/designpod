@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import type { SecretStore } from "@opendesignbot/adapter-kit";
-import { SecretNotFoundError } from "@opendesignbot/adapter-kit";
-import { asSystem, createDb, runAsTenant } from "@opendesignbot/db";
+import type { SecretStore } from "@designpod/adapter-kit";
+import { SecretNotFoundError } from "@designpod/adapter-kit";
+import { asSystem, createDb, runAsTenant } from "@designpod/db";
 import type { Pool } from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 import { PostgresRealtimeFanout } from "../notifications/realtime.js";

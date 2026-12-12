@@ -4,11 +4,11 @@ import type {
   MediaGenerationInput,
   MediaGenerationProvider,
   MediaVideoJob,
-} from "@opendesignbot/adapter-kit";
-import { MediaGenerationError } from "@opendesignbot/adapter-kit";
-import { ATTACHMENT_MAX_BYTES } from "@opendesignbot/contracts";
-import { deadlineSignal, ResponseTooLargeError } from "@opendesignbot/core";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { MediaGenerationError } from "@designpod/adapter-kit";
+import { ATTACHMENT_MAX_BYTES } from "@designpod/contracts";
+import { deadlineSignal, ResponseTooLargeError } from "@designpod/core";
+import { bestEffort } from "@designpod/logging";
 import { z } from "zod";
 import {
   checkMediaModelId,

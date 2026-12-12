@@ -12,8 +12,8 @@ import {
   UNIFIED_ASSET_TAXONOMY_VERSION,
   validateBrandAssetTaxonomy,
   validateWebAssetTaxonomy,
-} from "@loom/contracts/asset-taxonomy";
-import type { DesignSystemAssetSummary } from "@loom/contracts/design-system";
+} from "@designpod/canvas-contracts/asset-taxonomy";
+import type { DesignSystemAssetSummary } from "@designpod/canvas-contracts/design-system";
 import { describe, expect, it } from "vitest";
 import { parseAnalysisMetadataJson } from "./personal-asset-analysis.js";
 import { searchPersonalAssetsWithGraph } from "./personal-asset-recall.js";

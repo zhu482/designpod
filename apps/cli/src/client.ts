@@ -1,4 +1,4 @@
-import type { PublicTask } from "@opendesignbot/contracts";
+import type { PublicTask } from "@designpod/contracts";
 import type { CliConfig } from "./config.js";
 import { readEvents } from "./sse.js";
 

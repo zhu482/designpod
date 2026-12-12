@@ -1,15 +1,15 @@
-import type { AdapterContext, PaidServiceProvider } from "@opendesignbot/adapter-kit";
+import type { AdapterContext, PaidServiceProvider } from "@designpod/adapter-kit";
 import {
   organizationForMember,
   recordModelCreditReceipt,
   recordUsage,
   reserveModelCredits,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { findPaidServices, serviceCallFromTool } from "./paid-service-tools.js";
 import { FakePaidServiceProvider } from "./paid-services-factory.js";
 
-vi.mock("@opendesignbot/db", () => ({
+vi.mock("@designpod/db", () => ({
   organizationForMember: vi.fn(),
   reserveModelCredits: vi.fn(),
   recordModelCreditReceipt: vi.fn(),

@@ -1,6 +1,6 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import { useListSearch } from "@opendesignbot/chat-ui/hooks";
-import { isUnlistedCompatibleModel, toggleEnabledModelId } from "@opendesignbot/core";
+import { useListSearch } from "@designpod/chat-ui/hooks";
+import { isUnlistedCompatibleModel, toggleEnabledModelId } from "@designpod/core";
 import {
   Button,
   Checkbox,
@@ -9,7 +9,7 @@ import {
   Label,
   ListSearchInput,
   OptionSelect,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import type { ReactNode } from "react";
 import { ModelHeadersEditor } from "../../components/models/ModelHeadersEditor";
 

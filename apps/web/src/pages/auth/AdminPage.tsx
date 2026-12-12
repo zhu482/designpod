@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { Button, buttonVariants } from "@opendesignbot/ui-web";
-import { cn } from "@opendesignbot/ui-web/lib/utils";
+import { Button, buttonVariants } from "@designpod/ui-web";
+import { cn } from "@designpod/ui-web/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Link, Navigate } from "react-router-dom";

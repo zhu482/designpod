@@ -1,5 +1,5 @@
-import { reportUiLocale } from "@opendesignbot/core";
-import { bestEffort } from "@opendesignbot/logging/best-effort";
+import { reportUiLocale } from "@designpod/core";
+import { bestEffort } from "@designpod/logging/best-effort";
 import { useEffect, useRef } from "react";
 import { i18n } from "../../lib/locale/i18n";
 import { normalizeUiLocale } from "../../lib/locale/ui-locale";

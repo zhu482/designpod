@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { PAGE_RUNTIME_PATH } from "@opendesignbot/core";
+import { PAGE_RUNTIME_PATH } from "@designpod/core";
 
 for (const { lang, dir, text, note } of [
   { lang: "en", dir: "ltr", text: "Task A", note: "Updated this morning" },

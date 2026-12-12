@@ -4,8 +4,8 @@ vi.mock("@lingui/core/macro", () => ({
   t: (strings: TemplateStringsArray) => strings.join(""),
 }));
 
-import type { Routine } from "@opendesignbot/contracts";
-import { ROUTINE_DEFAULT_NAME, ROUTINE_DEFAULT_PROMPT } from "@opendesignbot/core";
+import type { Routine } from "@designpod/contracts";
+import { ROUTINE_DEFAULT_NAME, ROUTINE_DEFAULT_PROMPT } from "@designpod/core";
 import {
   draftStateFromRoutine,
   emptyRoutineDraftState,

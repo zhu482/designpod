@@ -1,5 +1,5 @@
-import type { RealtimeFanout } from "@opendesignbot/adapter-kit";
-import type { BoardEvent } from "@opendesignbot/contracts";
+import type { RealtimeFanout } from "@designpod/adapter-kit";
+import type { BoardEvent } from "@designpod/contracts";
 
 /** A transient "this board changed" signal. Clients refetch the list on any frame. */
 export interface BoardEvents {

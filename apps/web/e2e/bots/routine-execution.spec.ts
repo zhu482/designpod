@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { Routine, RoutineHistory } from "@opendesignbot/contracts";
+import type { Routine, RoutineHistory } from "@designpod/contracts";
 import {
   activeBotId,
   captureScreenshot,

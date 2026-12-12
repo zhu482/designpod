@@ -1,4 +1,4 @@
-import type { ComputerSize } from "@opendesignbot/contracts";
+import type { ComputerSize } from "@designpod/contracts";
 import type { ConnectedCalendarProvider } from "./personal-calendar.js";
 import type {
   AdapterContext,

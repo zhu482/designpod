@@ -1,15 +1,15 @@
-import type { BackgroundJob, JobTransaction } from "@opendesignbot/adapter-kit";
+import type { BackgroundJob, JobTransaction } from "@designpod/adapter-kit";
 import {
   messagingReplyJob,
   messagingReplyJobKey,
   teamChatAmbientJob,
   teamChatEngageJob,
   teamChatEngageJobKey,
-} from "@opendesignbot/adapter-kit";
-import type { MessageBlock } from "@opendesignbot/contracts";
-import { teamChatAmbientPrompt, teamChatPrompt } from "@opendesignbot/core";
-import type { Prisma, PrismaClient, SendUserMessageInput, SendUserMessageResult } from "@opendesignbot/db";
-import { SendClaimLostError, SpaceDeletionInProgressError } from "@opendesignbot/db";
+} from "@designpod/adapter-kit";
+import type { MessageBlock } from "@designpod/contracts";
+import { teamChatAmbientPrompt, teamChatPrompt } from "@designpod/core";
+import type { Prisma, PrismaClient, SendUserMessageInput, SendUserMessageResult } from "@designpod/db";
+import { SendClaimLostError, SpaceDeletionInProgressError } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import {
   inboundDeliveryClientNonce,

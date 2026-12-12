@@ -2,8 +2,8 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@opendesignbot/ui-web/components/ui/collapsible";
-import { cn } from "@opendesignbot/ui-web/lib/utils";
+} from "@designpod/ui-web/components/ui/collapsible";
+import { cn } from "@designpod/ui-web/lib/utils";
 import { ChevronDown } from "lucide-react";
 import type * as React from "react";
 

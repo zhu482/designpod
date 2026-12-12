@@ -2,7 +2,7 @@ import fs from "node:fs";
 import fsPromises from "node:fs/promises";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import type { InspirationItem } from "@loom/contracts/inspiration";
+import type { InspirationItem } from "@designpod/canvas-contracts/inspiration";
 import { isJimengImageUrl } from "./jimeng-parser.js";
 import type { JimengService } from "./jimeng.js";
 import { fetchPublicResource, type PublicResource } from "./public-fetch.js";

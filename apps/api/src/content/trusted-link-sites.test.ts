@@ -1,6 +1,6 @@
 import { createRouterClient } from "@orpc/server";
-import type { Actor } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { Actor } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
 import { describe, expect, it } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";

@@ -1,4 +1,4 @@
-import type { ModelCatalogEntry, ModelCredential, ThinkingLevel } from "@opendesignbot/contracts";
+import type { ModelCatalogEntry, ModelCredential, ThinkingLevel } from "@designpod/contracts";
 import { modelMark } from "../models/model-marks.js";
 import {
   chatModelChoices,

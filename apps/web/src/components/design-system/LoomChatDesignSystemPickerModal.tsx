@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
-import type { DesignSystemAssetSummary } from "@loom/contracts/design-system";
-import { ListSearchInput } from "@opendesignbot/ui-web";
+import type { DesignSystemAssetSummary } from "@designpod/canvas-contracts/design-system";
+import { ListSearchInput } from "@designpod/ui-web";
 import { Check, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";

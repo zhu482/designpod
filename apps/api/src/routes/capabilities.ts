@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { syncLoomSkillRenameOrDelete } from "@loom/engine/lifecycle-cleanup";
+import { syncLoomSkillRenameOrDelete } from "@designpod/studio-engine/lifecycle-cleanup";
 import {
   applyMcpSourcePreset,
   createPluginMarketplace,
@@ -9,17 +9,17 @@ import {
   prepareGraphqlInstall,
   previewPluginInstall,
   verifyMcpInstall,
-} from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import { ConnectionSetupError } from "@opendesignbot/contracts";
+} from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import { ConnectionSetupError } from "@designpod/contracts";
 import {
   ClientError,
   comparePlugins,
   containsSecret,
   matchesPluginQuery,
   mcpSourcePresetsFor,
-} from "@opendesignbot/core";
-import type { Prisma } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { Prisma } from "@designpod/db";
 import {
   AVAILABILITY_SELECT,
   itemSecretIn,
@@ -27,7 +27,7 @@ import {
   OrganizationAdminRequiredError,
   personalOrOrganizationItemIn,
   spaceAvailability,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { ORPCError } from "@orpc/server";
 import { requireAdmin } from "../auth/admins.js";
 import { searchIntegrationCatalog } from "../integrations/integration-catalog.js";

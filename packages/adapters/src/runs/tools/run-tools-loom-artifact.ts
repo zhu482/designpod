@@ -1,18 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import type { DesignSystemAsset } from "@loom/contracts/design-system";
-import type { LoomCanvasRecord } from "@loom/contracts/ipc";
+import type { DesignSystemAsset } from "@designpod/canvas-contracts/design-system";
+import type { LoomCanvasRecord } from "@designpod/canvas-contracts/ipc";
 import {
   listArtifactVersions,
   recordArtifactVersion,
   toCanvasVersionSnapshot,
-} from "@loom/engine/artifact-versions";
-import { resolveUpstreamDesignSystemFromCanvasState } from "@loom/engine/canvas-context";
+} from "@designpod/studio-engine/artifact-versions";
+import { resolveUpstreamDesignSystemFromCanvasState } from "@designpod/studio-engine/canvas-context";
 import {
   buildWebReferenceCraftBrief,
   deriveWebAntiPatternRedLines,
-} from "@loom/engine/inspiration/web-grounding-core";
+} from "@designpod/studio-engine/inspiration/web-grounding-core";
 import type {
   LoomMediaCapabilities,
   LoomMediaCapabilityTier,
@@ -20,7 +20,7 @@ import type {
   LoomVideoSlotSpec,
   ReferenceFidelityTarget,
   ResolvedArtifactVideoAsset,
-} from "@loom/engine/web-design";
+} from "@designpod/studio-engine/web-design";
 import {
   auditAiSlopSignals,
   auditReferenceFidelity,
@@ -36,8 +36,8 @@ import {
   postProcessGeneratedWebpageHtml,
   resolveEffectiveMediaTier,
   retrieveWebDesignReference,
-} from "@loom/engine/web-design";
-import type { AgentInputImage } from "@opendesignbot/adapter-kit";
+} from "@designpod/studio-engine/web-design";
+import type { AgentInputImage } from "@designpod/adapter-kit";
 import { createIdleWatchdog } from "../../models/model-oneshot.js";
 import type { RunContext } from "../assembly/run-context.js";
 import type {

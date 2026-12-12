@@ -1,8 +1,8 @@
 import { i18n } from "@lingui/core";
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { MessageReaction, ThreadMessage } from "@opendesignbot/contracts";
-import { canReactToThreadMessage, MESSAGE_REACTIONS } from "@opendesignbot/contracts";
-import { canMarkMessageUnread, copyableMessageText, formatTimeSeparator } from "@opendesignbot/core";
+import type { MessageReaction, ThreadMessage } from "@designpod/contracts";
+import { canReactToThreadMessage, MESSAGE_REACTIONS } from "@designpod/contracts";
+import { canMarkMessageUnread, copyableMessageText, formatTimeSeparator } from "@designpod/core";
 import {
   CopyTextFallback,
   DropdownMenu,
@@ -13,7 +13,7 @@ import {
   PopoverContent,
   PopoverTrigger,
   useCopyText,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import {
   Check,
   Copy,

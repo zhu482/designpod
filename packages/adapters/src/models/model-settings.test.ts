@@ -1,4 +1,4 @@
-import { credentialModelSettings, modelSettingsFields, modelSettingsRequest } from "@opendesignbot/core";
+import { credentialModelSettings, modelSettingsFields, modelSettingsRequest } from "@designpod/core";
 import { describe, expect, it, vi } from "vitest";
 import { liveCatalogEntry } from "../runtime/pi/models/pi-live-catalog.js";
 import { resolveRuntimeModel } from "../runtime/pi/pi-runtime-models.js";

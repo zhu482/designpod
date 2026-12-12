@@ -18,7 +18,7 @@ vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children: ReactNode }) => children,
   useLingui: () => ({ t: (strings: TemplateStringsArray) => strings.join("") }),
 }));
-vi.mock("@opendesignbot/ui-web", () => ({
+vi.mock("@designpod/ui-web", () => ({
   Button: (props: ComponentProps<"button">) => <button type="button" {...props} />,
 }));
 

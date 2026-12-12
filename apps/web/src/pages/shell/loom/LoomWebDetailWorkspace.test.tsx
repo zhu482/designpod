@@ -3,8 +3,8 @@ import {
   buildWebPageScopedPrompt,
   formatWebSelectionChipLabel,
   LoomWebDetailWorkspace,
-} from "@loom/canvas-host/panels/webpage";
-import type { LoomWorkspaceFileSyncPort } from "@loom/canvas-host/workspace";
+} from "@designpod/canvas-host/panels/webpage";
+import type { LoomWorkspaceFileSyncPort } from "@designpod/canvas-host/workspace";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";

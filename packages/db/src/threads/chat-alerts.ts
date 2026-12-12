@@ -1,6 +1,6 @@
-import type { RealtimeFanout } from "@opendesignbot/adapter-kit";
-import type { ChatAlert } from "@opendesignbot/contracts";
-import { ChatAlertSchema } from "@opendesignbot/contracts";
+import type { RealtimeFanout } from "@designpod/adapter-kit";
+import type { ChatAlert } from "@designpod/contracts";
+import { ChatAlertSchema } from "@designpod/contracts";
 
 /** Transient: an alert published while the user has no app open is not replayed. */
 export interface ChatAlerts {

@@ -3,8 +3,8 @@ import { useLingui } from "@lingui/react/macro";
 import type {
   LoomNotificationChannel,
   LoomNotificationChannelProvider,
-} from "@loom/contracts/workflow-graph";
-import { Button, Input, Switch, toast } from "@opendesignbot/ui-web";
+} from "@designpod/canvas-contracts/workflow-graph";
+import { Button, Input, Switch, toast } from "@designpod/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CircleCheck as CheckCircle2,

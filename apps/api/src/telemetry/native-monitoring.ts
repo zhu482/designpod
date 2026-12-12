@@ -1,13 +1,13 @@
 import { promisify } from "node:util";
 import { gunzip } from "node:zlib";
-import { AnalyticsScreen } from "@opendesignbot/contracts";
+import { AnalyticsScreen } from "@designpod/contracts";
 import {
   CORRELATION_TAG_KEYS,
   isMonitoringUserId,
   sanitizeMonitoringEvent,
   scrubMonitoringText,
   stripMonitoringUrl,
-} from "@opendesignbot/logging/monitoring";
+} from "@designpod/logging/monitoring";
 
 const decompress = promisify(gunzip);
 const MAX_BYTES = 1024 * 1024;

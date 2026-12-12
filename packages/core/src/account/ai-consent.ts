@@ -1,5 +1,5 @@
-import type { AiConsentStatus, AiDataUse, AiRecipient, SettingsScope } from "@opendesignbot/contracts";
-import { AI_CONSENT_REQUIRED, SettingsScopeSchema } from "@opendesignbot/contracts";
+import type { AiConsentStatus, AiDataUse, AiRecipient, SettingsScope } from "@designpod/contracts";
+import { AI_CONSENT_REQUIRED, SettingsScopeSchema } from "@designpod/contracts";
 
 /** A foreground check failed before the requested mutation was dispatched. */
 export class AiConsentBlocked extends Error {

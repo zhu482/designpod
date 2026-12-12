@@ -3,15 +3,15 @@ import type {
   LoomBrowserInputEvent,
   LoomBrowserProfilePolicy,
   LoomBrowserViewportMode,
-} from "@loom/engine/browser/agent-browser-service";
-import { resolveRequestLocale } from "@loom/engine";
+} from "@designpod/studio-engine/browser/agent-browser-service";
+import { resolveRequestLocale } from "@designpod/studio-engine";
 import {
   getSharedLoomBrowserService,
   sanitizeBrowserSessionId,
-} from "@loom/engine/browser/agent-browser-service";
-import type { LoomCanvasStore } from "@loom/engine/canvas-store";
-import type { LoomPersonalAssetStore } from "@loom/engine/personal-assets-store";
-import type { Actor } from "@opendesignbot/contracts";
+} from "@designpod/studio-engine/browser/agent-browser-service";
+import type { LoomCanvasStore } from "@designpod/studio-engine/canvas-store";
+import type { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
+import type { Actor } from "@designpod/contracts";
 import type { Context, Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 

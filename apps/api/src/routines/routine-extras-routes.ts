@@ -1,8 +1,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { join, resolve } from "node:path";
-import { LoomWorkflowRunner } from "@loom/engine/workflows/workflow-runner";
-import { LoomWorkflowStore } from "@loom/engine/workflows/workflow-store";
-import type { JobPublisher } from "@opendesignbot/adapter-kit";
+import { LoomWorkflowRunner } from "@designpod/studio-engine/workflows/workflow-runner";
+import { LoomWorkflowStore } from "@designpod/studio-engine/workflows/workflow-store";
+import type { JobPublisher } from "@designpod/adapter-kit";
 import {
   appendRoutineActivity,
   deliverRoutineNotificationChannel,
@@ -17,20 +17,20 @@ import {
   resolveSharedLoomDataDir,
   rotateRoutineFeed,
   updateRoutineExtrasConfig,
-} from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import { isOneShotRoutineCrons, nextCronDateAcross } from "@opendesignbot/core";
-import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import { isOneShotRoutineCrons, nextCronDateAcross } from "@designpod/core";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
 import {
   appendEventInTransaction,
   createThreadMessageInTransaction,
   runAsSystem,
   runAsTenant,
   THREAD_LOCK_TRANSACTION_OPTIONS,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import type { Hono } from "hono";
 import * as z from "zod";
-import { type LoomLocale, pickLoomText, resolveRequestLocale } from "@loom/engine";
+import { type LoomLocale, pickLoomText, resolveRequestLocale } from "@designpod/studio-engine";
 import { formatWebhookPrompt } from "../webhooks/webhook.js";
 import { deliverWebhookEvent } from "../webhooks/webhook-inbound.js";
 

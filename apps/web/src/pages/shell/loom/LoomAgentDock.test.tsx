@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import type { Bot } from "@opendesignbot/contracts";
-import { flush } from "@opendesignbot/core/test-async";
-import type * as UiWeb from "@opendesignbot/ui-web";
+import type { Bot } from "@designpod/contracts";
+import { flush } from "@designpod/core/test-async";
+import type * as UiWeb from "@designpod/ui-web";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
@@ -88,7 +88,7 @@ vi.mock("../../../lib/query/rpc", () => ({
   selectedSpaceId: () => null,
 }));
 
-vi.mock("@opendesignbot/ui-web", async (importOriginal) => ({
+vi.mock("@designpod/ui-web", async (importOriginal) => ({
   ...(await importOriginal<typeof UiWeb>()),
   BotAvatar: ({ identity }: { identity?: string }) => (
     <span data-testid={`bot-avatar-${identity ?? "unknown"}`} />
@@ -96,7 +96,7 @@ vi.mock("@opendesignbot/ui-web", async (importOriginal) => ({
   Spinner: () => <span role="status" />,
 }));
 
-vi.mock("@opendesignbot/chat-ui/web", () => ({
+vi.mock("@designpod/chat-ui/web", () => ({
   ChatMarkdown: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   RemoteImagesContext: {
     Provider: ({ children }: { children?: ReactNode }) => children,

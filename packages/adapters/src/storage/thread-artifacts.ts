@@ -5,8 +5,8 @@ import type {
   ArtifactStore,
   ComputerRef,
   SandboxProvider,
-} from "@opendesignbot/adapter-kit";
-import type { AttachmentImageMimeType, ComputerMode, MessageBlock } from "@opendesignbot/contracts";
+} from "@designpod/adapter-kit";
+import type { AttachmentImageMimeType, ComputerMode, MessageBlock } from "@designpod/contracts";
 import {
   ARTIFACT_DESCRIPTION_MAX_LENGTH,
   ARTIFACT_NAME_MAX_LENGTH,
@@ -16,7 +16,7 @@ import {
   HISTORY_ATTACHMENTS_PER_RESPONSE,
   MCP_APP_MIME_TYPE,
   stepScreenshotMimeType,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   attachmentComputerPath,
   attachmentStoredName,
@@ -24,14 +24,14 @@ import {
   messageBlockForArtifact,
   redactSecrets,
   validateAttachmentMimeType,
-} from "@opendesignbot/core";
-import type { Artifact, Prisma, PrismaClient, ThreadEvents } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { Artifact, Prisma, PrismaClient, ThreadEvents } from "@designpod/db";
 import {
   THREAD_LOCK_TRANSACTION_OPTIONS,
   withResolvedArtifactVersion,
   withTransactionRetry,
-} from "@opendesignbot/db";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { bestEffort, getLogger } from "@designpod/logging";
 import { resolveBotWorkspacePath } from "../computers/screens/computer-support.js";
 
 export type MaterializedThreadFile = {

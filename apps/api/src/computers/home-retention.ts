@@ -1,8 +1,8 @@
-import type { TransactionalEmailProvider } from "@opendesignbot/adapter-kit";
-import { sandboxKindsWhere } from "@opendesignbot/adapters";
-import type { HomeDeletionReason } from "@opendesignbot/auth";
-import { emailLocale, homeDeletionEmail } from "@opendesignbot/auth";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { TransactionalEmailProvider } from "@designpod/adapter-kit";
+import { sandboxKindsWhere } from "@designpod/adapters";
+import type { HomeDeletionReason } from "@designpod/auth";
+import { emailLocale, homeDeletionEmail } from "@designpod/auth";
+import type { PrismaClient } from "@designpod/db";
 import {
   assertLeaseHeld,
   hasModelAccess,
@@ -11,8 +11,8 @@ import {
   Prisma,
   runAsSystem,
   withLease,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PLAN_ENDED_DAYS = 30;

@@ -1,6 +1,6 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import type { AccountItem, Bot, BotSection } from "@opendesignbot/contracts";
-import { botRemovalWarning } from "@opendesignbot/i18n/bot-removal";
+import type { AccountItem, Bot, BotSection } from "@designpod/contracts";
+import { botRemovalWarning } from "@designpod/i18n/bot-removal";
 import {
   Button,
   Checkbox,
@@ -13,7 +13,7 @@ import {
   Input,
   RadioGroup,
   RadioGroupItem,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
 import { useId, useState } from "react";

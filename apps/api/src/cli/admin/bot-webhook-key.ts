@@ -1,6 +1,6 @@
-import { storeBotWebhookKey } from "@opendesignbot/adapters";
-import { botInboundUrl } from "@opendesignbot/contracts";
-import { recordSecurityEvent } from "@opendesignbot/db";
+import { storeBotWebhookKey } from "@designpod/adapters";
+import { botInboundUrl } from "@designpod/contracts";
+import { recordSecurityEvent } from "@designpod/db";
 import type { AdminCommand, AdminDbContext, AdminResult } from "./admin-command.js";
 import { AdminCommandError } from "./admin-command.js";
 

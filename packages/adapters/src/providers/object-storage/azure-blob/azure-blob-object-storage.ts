@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type * as AzureSdk from "@azure/storage-blob";
-import type { ObjectStorage } from "@opendesignbot/adapter-kit";
+import type { ObjectStorage } from "@designpod/adapter-kit";
 import {
   objectStorageTargetFromEnv,
   PART_BYTES,

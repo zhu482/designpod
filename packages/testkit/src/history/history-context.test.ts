@@ -1,5 +1,5 @@
-import type { AgentRunRequest } from "@opendesignbot/adapter-kit";
-import { PiAgentRuntime } from "@opendesignbot/adapters";
+import type { AgentRunRequest } from "@designpod/adapter-kit";
+import { PiAgentRuntime } from "@designpod/adapters";
 import { describe, expect, it } from "vitest";
 import { estimateTextTokens } from "../../../adapters/src/runtime/context/context-selection.js";
 import { startModelEmulator } from "../model-emulator.js";

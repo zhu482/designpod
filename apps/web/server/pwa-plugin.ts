@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
-import { isBuildId } from "@opendesignbot/contracts/client-build";
-import { webDarkTokens } from "@opendesignbot/ui-tokens";
+import { isBuildId } from "@designpod/contracts/client-build";
+import { webDarkTokens } from "@designpod/ui-tokens";
 import type { Plugin, Rolldown } from "vite";
 import { CACHE_PREFIX } from "../src/pwa/service-worker.js";
 

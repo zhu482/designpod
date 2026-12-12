@@ -1,6 +1,6 @@
 import { t as coreT } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { cn } from "@opendesignbot/ui-web";
+import { cn } from "@designpod/ui-web";
 import {
   AlertCircle,
   ArrowRight,

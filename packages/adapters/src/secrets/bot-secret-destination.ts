@@ -1,4 +1,4 @@
-import type { BotSecretDestination } from "@opendesignbot/contracts";
+import type { BotSecretDestination } from "@designpod/contracts";
 import {
   AUTHENTICATOR_KEY_UNREADABLE,
   BotSecretAuth,
@@ -14,8 +14,8 @@ import {
   LOGIN_FIELD_LIMIT,
   LoginFieldLabels,
   OneTimeCodeTarget,
-} from "@opendesignbot/contracts";
-import { isRecord } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import { isRecord } from "@designpod/core";
 import { z } from "zod";
 import { VaultItemRefusedError } from "./vault/vault-access.js";
 

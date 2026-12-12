@@ -1,5 +1,5 @@
-import type { AgentUsage, ModelUsageLookup } from "@opendesignbot/adapter-kit";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { AgentUsage, ModelUsageLookup } from "@designpod/adapter-kit";
+import type { PrismaClient } from "@designpod/db";
 import {
   expireModelCredits,
   hasFinalModelCost,
@@ -11,8 +11,8 @@ import {
   recordModelCreditReceipt,
   recordUsage,
   runAsSystem,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { z } from "zod";
 import type { ModelCreditOffering } from "../../model-credits/offerings.js";
 import { offeringUsage } from "../../model-credits/offerings.js";

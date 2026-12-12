@@ -7,14 +7,14 @@ import type {
   ModelOAuthSignInMode,
   ModelRoutingField,
   ThinkingLevel,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   assertHeaderSafeApiKey,
   ConnectionSetupError,
   canonicalPiProviderId,
   MODEL_KEY_REJECTED_ERROR,
   trimEndChars,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   approvedModelCreditOffering,
   modelCreditOfferings,

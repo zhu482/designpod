@@ -2,8 +2,8 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { AutoReviewProvider, AutoReviewRequest, AutoReviewResult } from "@opendesignbot/adapter-kit";
-import { deferred } from "@opendesignbot/core/test-async";
+import type { AutoReviewProvider, AutoReviewRequest, AutoReviewResult } from "@designpod/adapter-kit";
+import { deferred } from "@designpod/core/test-async";
 import { describe, expect, it, vi } from "vitest";
 import type { MeasuredCall } from "../measurement.js";
 import type { ApprovalCase } from "./approval.js";
@@ -326,7 +326,7 @@ describe("approval suite CLI", () => {
       import { registerHooks } from 'node:module';
       registerHooks({
         resolve(specifier, context, nextResolve) {
-          if (specifier === '@opendesignbot/db' || specifier === '@opendesignbot/adapters' || specifier.includes('adapters/src/'))
+          if (specifier === '@designpod/db' || specifier === '@designpod/adapters' || specifier.includes('adapters/src/'))
             throw new Error('Runtime imported for --list');
           return nextResolve(specifier, context);
         }

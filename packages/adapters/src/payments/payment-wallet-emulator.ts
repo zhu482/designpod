@@ -13,8 +13,8 @@ import type {
   PurchaseCredentialKind,
   PurchaseRequest,
   PurchaseSnapshot,
-} from "@opendesignbot/adapter-kit";
-import { PaymentWalletDisconnected, PaymentWalletRequestRejected } from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
+import { PaymentWalletDisconnected, PaymentWalletRequestRejected } from "@designpod/adapter-kit";
 import {
   readStripeChargeChallenge,
   stripeChargeAuthorization,

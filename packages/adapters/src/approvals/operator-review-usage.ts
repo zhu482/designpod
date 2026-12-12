@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import type { AgentRuntimeEvent, ModelCallObserver } from "@opendesignbot/adapter-kit";
-import type { PrismaClient, UsageAttribution } from "@opendesignbot/db";
-import { recordUsage } from "@opendesignbot/db";
+import type { AgentRuntimeEvent, ModelCallObserver } from "@designpod/adapter-kit";
+import type { PrismaClient, UsageAttribution } from "@designpod/db";
+import { recordUsage } from "@designpod/db";
 import { decisionInputCost, decisionModel } from "./decision-models.js";
 
 /** Record intent before dispatch, so a process loss leaves an explicitly unknown expense. */

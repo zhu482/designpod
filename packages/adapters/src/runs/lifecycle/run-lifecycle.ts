@@ -4,8 +4,8 @@ import {
   SandboxRateLimitError,
   SandboxUnavailableError,
   SandboxUnresponsiveError,
-} from "@opendesignbot/adapter-kit";
-import type { RunStatus } from "@opendesignbot/contracts";
+} from "@designpod/adapter-kit";
+import type { RunStatus } from "@designpod/contracts";
 import {
   assertTransition,
   BACKGROUND_HELPER_TRIGGER,
@@ -16,11 +16,11 @@ import {
   redactSecrets,
   truncatePlainText,
   userRunError,
-} from "@opendesignbot/core";
-import type { Prisma, PrismaClient } from "@opendesignbot/db";
-import { databaseOutage, retryWhileDatabaseUnavailable, spaceTakesWork } from "@opendesignbot/db";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
-import { sanitizedError } from "@opendesignbot/logging/monitoring";
+} from "@designpod/core";
+import type { Prisma, PrismaClient } from "@designpod/db";
+import { databaseOutage, retryWhileDatabaseUnavailable, spaceTakesWork } from "@designpod/db";
+import { bestEffort, getLogger } from "@designpod/logging";
+import { sanitizedError } from "@designpod/logging/monitoring";
 import { sleepDeferReason } from "../../computers/computer-idle.js";
 import type { ComputerExecutionLease } from "../../computers/computer-lifecycle.js";
 import {

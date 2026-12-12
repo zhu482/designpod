@@ -1,8 +1,8 @@
-import type { JobPublisher } from "@opendesignbot/adapter-kit";
-import { flush } from "@opendesignbot/core/test-async";
-import type * as Db from "@opendesignbot/db";
-import type { PrismaClient } from "@opendesignbot/db";
-import { memberHasModelAccess } from "@opendesignbot/db";
+import type { JobPublisher } from "@designpod/adapter-kit";
+import { flush } from "@designpod/core/test-async";
+import type * as Db from "@designpod/db";
+import type { PrismaClient } from "@designpod/db";
+import { memberHasModelAccess } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import {
   createStrategicInitiativeReconciler,
@@ -13,7 +13,7 @@ import {
   strategicInitiativeToolAllowed,
 } from "./strategic-initiative.js";
 
-vi.mock("@opendesignbot/db", async (importOriginal) => ({
+vi.mock("@designpod/db", async (importOriginal) => ({
   ...(await importOriginal<typeof Db>()),
   memberHasModelAccess: vi.fn(async () => true),
 }));

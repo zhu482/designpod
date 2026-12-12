@@ -204,7 +204,7 @@ const moduleRequire = createRequire(import.meta.url);
 let cachedBundledAgentBrowserBin: string | null | undefined;
 
 /**
- * Resolves the bundled `agent-browser` native binary (installed via `@loom/engine` dependencies)
+ * Resolves the bundled `agent-browser` native binary (installed via `@designpod/studio-engine` dependencies)
  * so fresh users get working browser automation without installing `agent-browser` globally.
  */
 export function resolveBundledAgentBrowserBin(): string | null {

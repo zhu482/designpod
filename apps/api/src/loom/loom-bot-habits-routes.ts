@@ -7,14 +7,14 @@ import type {
   LoomHabitSynthesizeInput,
   LoomHabitToolboxActionInput,
   LoomHabitVisualBoardUpsertInput,
-} from "@loom/contracts/habits";
-import { pickLoomText, resolveRequestLocale } from "@loom/engine";
+} from "@designpod/canvas-contracts/habits";
+import { pickLoomText, resolveRequestLocale } from "@designpod/studio-engine";
 import type {
   LoomBotHabitSkillSignal,
   LoomBotHabitsContext,
   LoomBotHabitUserMessage,
   LoomHabitSynthesisProposals,
-} from "@loom/engine/bot-habits";
+} from "@designpod/studio-engine/bot-habits";
 import {
   buildRulesHabitsAiPrompt,
   buildVisualHabitsAiPrompt,
@@ -23,11 +23,11 @@ import {
   parseRulesHabitsAiJson,
   parseVisualHabitsAiJson,
   sanitizeUserMessageForHabits,
-} from "@loom/engine/bot-habits";
-import type { LoomPersonalAssetStore } from "@loom/engine/personal-assets-store";
-import type { Actor } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { personalOrOrganizationItemIn, runAsTenant } from "@opendesignbot/db";
+} from "@designpod/studio-engine/bot-habits";
+import type { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
+import type { Actor } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { personalOrOrganizationItemIn, runAsTenant } from "@designpod/db";
 import type { Context, Hono } from "hono";
 
 export type LoomBotHabitsAiRunner = (

@@ -1,5 +1,5 @@
-import { ResponseTooLargeError, readResponseWithin, sliceWellFormed } from "@opendesignbot/core";
-import { bestEffort } from "@opendesignbot/logging";
+import { ResponseTooLargeError, readResponseWithin, sliceWellFormed } from "@designpod/core";
+import { bestEffort } from "@designpod/logging";
 import type { LocalServiceConnection } from "../../../network/local-service-endpoint.js";
 import { fetchLocalService, parseServiceBaseUrl } from "../../../network/local-service-endpoint.js";
 

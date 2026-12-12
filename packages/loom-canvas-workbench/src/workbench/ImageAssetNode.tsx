@@ -13,7 +13,7 @@ import { cr } from '../locales/canvas-remainder';
 
 import React from 'react';
 import { ImageReferenceResourcePicker, type CanvasReferenceResource } from './ImageReferenceResourcePicker';
-import type { CanvasResultSnapshot } from '@loom/contracts';
+import type { CanvasResultSnapshot } from '@designpod/canvas-contracts';
 import { CanvasPreviewImage } from './CanvasPreviewImage';
 import { CanvasGeneratingWave } from './CanvasGeneratingWave';
 import {
@@ -21,7 +21,7 @@ import {
   RichInlineImageChip,
   RichInlinePillChip,
   RichInlineSurface,
-} from '@loom/components';
+} from '@designpod/canvas-components';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { projectScopedUrl, projectFileUrl } from '../platform/api-base';
 import { useCanvasLocale } from '../platform/canvas-locale';

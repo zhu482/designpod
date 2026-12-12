@@ -1,4 +1,4 @@
-import { SandboxFileTooLargeError, SandboxProviderAccountError } from "@opendesignbot/adapter-kit";
+import { SandboxFileTooLargeError, SandboxProviderAccountError } from "@designpod/adapter-kit";
 import { describe, expect, it, vi } from "vitest";
 import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall } from "./run-tool-gate.js";

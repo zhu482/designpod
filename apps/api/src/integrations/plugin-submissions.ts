@@ -1,21 +1,21 @@
 import { createHash, randomBytes } from "node:crypto";
 import { ORPCError } from "@orpc/server";
-import type { TransactionalEmail } from "@opendesignbot/adapter-kit";
-import { parsePluginSource, previewPluginInstall } from "@opendesignbot/adapters";
+import type { TransactionalEmail } from "@designpod/adapter-kit";
+import { parsePluginSource, previewPluginInstall } from "@designpod/adapters";
 import {
   emailLocale,
   integrationClaimConfirmEmail,
   pluginSubmissionAdminEmail,
   pluginSubmissionReceivedEmail,
   pluginSubmissionReviewedEmail,
-} from "@opendesignbot/auth";
+} from "@designpod/auth";
 import type {
   IntegrationClaim,
   PluginMarketplaceEntry,
   PluginSubmission,
   PluginSubmissionReview,
   PluginSubmissionStatus,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   INTEGRATION_CLAIM_CONFIRM_PATH,
   INTEGRATION_CLAIMS_PATH,
@@ -23,9 +23,9 @@ import {
   integrationPageUrl,
   PLUGIN_SUBMISSIONS_PATH,
   PluginSubmissionInputSchema,
-} from "@opendesignbot/contracts";
-import { ClientError, pluginCategory } from "@opendesignbot/core";
-import type { PluginSubmission as PluginSubmissionRow, PrismaClient } from "@opendesignbot/db";
+} from "@designpod/contracts";
+import { ClientError, pluginCategory } from "@designpod/core";
+import type { PluginSubmission as PluginSubmissionRow, PrismaClient } from "@designpod/db";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { readBoundedBody } from "../http/http-body.js";

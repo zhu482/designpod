@@ -1,4 +1,4 @@
-import { encodeTerminalInput, encodeTerminalResize } from "@opendesignbot/contracts";
+import { encodeTerminalInput, encodeTerminalResize } from "@designpod/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FakeTerminalGateway } from "./fake-terminal.js";
 

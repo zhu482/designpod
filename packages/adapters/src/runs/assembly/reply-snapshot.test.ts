@@ -1,5 +1,5 @@
-import type { Run } from "@opendesignbot/db";
-import * as Logging from "@opendesignbot/logging";
+import type { Run } from "@designpod/db";
+import * as Logging from "@designpod/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
 import { createReplyState } from "../lifecycle/run-progress.js";

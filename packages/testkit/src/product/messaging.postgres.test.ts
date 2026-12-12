@@ -8,14 +8,14 @@ import {
   MessagingDelivery,
   ScriptedAgentRuntime,
   SendBlueEmulator,
-} from "@opendesignbot/adapters";
-import type { PrismaClient } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import type { PrismaClient } from "@designpod/db";
 import {
   createThreadEvents,
   createThreadMessage,
   formatMessagingLinkCode,
   issueMessagingLinkCode,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { asSystem } from "../system-db.js";
 
@@ -103,7 +103,7 @@ describeMessaging("messaging surface journeys", () => {
   };
 
   beforeAll(async () => {
-    const { createApp } = await import("@opendesignbot/api/app");
+    const { createApp } = await import("@designpod/api/app");
     const handles = await createApp({
       databaseUrl: process.env.DATABASE_URL!,
       dataDir,

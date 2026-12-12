@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import { CONNECTION_LABEL_MAX_LENGTH } from "@opendesignbot/contracts";
-import { deferred } from "@opendesignbot/core/test-async";
+import { CONNECTION_LABEL_MAX_LENGTH } from "@designpod/contracts";
+import { deferred } from "@designpod/core/test-async";
 import {
   activeBotId,
   captureScreenshot,

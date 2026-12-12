@@ -1,4 +1,4 @@
-import { ComputerProviderDescriptorSchema } from "@opendesignbot/contracts";
+import { ComputerProviderDescriptorSchema } from "@designpod/contracts";
 import { describe, expect, it } from "vitest";
 import {
   computerProviderDescriptor,

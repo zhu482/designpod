@@ -1,6 +1,6 @@
-import { BACKGROUND_HELPER_TRIGGER, HELPER_RESULT_TRIGGER } from "@opendesignbot/core";
-import type { PrismaClient, Run } from "@opendesignbot/db";
-import { storedMessageBlocks } from "@opendesignbot/db";
+import { BACKGROUND_HELPER_TRIGGER, HELPER_RESULT_TRIGGER } from "@designpod/core";
+import type { PrismaClient, Run } from "@designpod/db";
+import { storedMessageBlocks } from "@designpod/db";
 
 type RunOrigin = Pick<
   Run,

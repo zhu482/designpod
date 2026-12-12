@@ -7,8 +7,8 @@ import type {
   BrowserSnapshotResult,
   ComputerRef,
   SandboxProvider,
-} from "@opendesignbot/adapter-kit";
-import { FakeBrowserProvider, pageBrowserSessionKey } from "@opendesignbot/adapters";
+} from "@designpod/adapter-kit";
+import { FakeBrowserProvider, pageBrowserSessionKey } from "@designpod/adapters";
 
 export const CONTACTS_CSV =
   "name,email\nAlex Example,alex@example.test\nSam Example,sam@example.test\n";

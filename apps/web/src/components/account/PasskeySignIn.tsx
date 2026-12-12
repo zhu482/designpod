@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { Button } from "@opendesignbot/ui-web";
+import { Button } from "@designpod/ui-web";
 import { useEffect, useRef, useState } from "react";
 import { authClient } from "../../lib/auth/auth";
 import {

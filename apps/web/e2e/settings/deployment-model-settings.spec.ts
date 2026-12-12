@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Route } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import type { DeploymentModelSettings } from "@opendesignbot/contracts";
+import type { DeploymentModelSettings } from "@designpod/contracts";
 import {
   captureScreenshot,
   chooseOption,

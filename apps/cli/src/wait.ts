@@ -1,5 +1,5 @@
-import type { PublicTask } from "@opendesignbot/contracts";
-import { abortableDelay } from "@opendesignbot/core";
+import type { PublicTask } from "@designpod/contracts";
+import { abortableDelay } from "@designpod/core";
 import type { Client } from "./client.js";
 import { ApiError } from "./client.js";
 

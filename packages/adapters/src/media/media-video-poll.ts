@@ -1,8 +1,8 @@
-import type { AdapterContext, ArtifactStore, JobPublisher } from "@opendesignbot/adapter-kit";
-import { mediaPollJob } from "@opendesignbot/adapter-kit";
-import type { Prisma, PrismaClient, ThreadEvents } from "@opendesignbot/db";
-import { chargeMedia } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+import type { AdapterContext, ArtifactStore, JobPublisher } from "@designpod/adapter-kit";
+import { mediaPollJob } from "@designpod/adapter-kit";
+import type { Prisma, PrismaClient, ThreadEvents } from "@designpod/db";
+import { chargeMedia } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { persistMessageInTransaction } from "../runs/assembly/run-messages.js";
 import { wakeRun } from "../runs/wakeups/wake-run.js";
 import { mediaVideoWakePrompt } from "../runs/wakeups/wakes.prompt.js";

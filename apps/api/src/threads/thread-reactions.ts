@@ -1,7 +1,7 @@
-import type { JobPublisher } from "@opendesignbot/adapter-kit";
-import type { Actor, MessageBlock, MessageReaction } from "@opendesignbot/contracts";
-import { ACTIVE_RUN_STATUSES, messageReaction, QUEUE_HOLDING_RUN_STATUSES } from "@opendesignbot/core";
-import type { Prisma, PrismaClient } from "@opendesignbot/db";
+import type { JobPublisher } from "@designpod/adapter-kit";
+import type { Actor, MessageBlock, MessageReaction } from "@designpod/contracts";
+import { ACTIVE_RUN_STATUSES, messageReaction, QUEUE_HOLDING_RUN_STATUSES } from "@designpod/core";
+import type { Prisma, PrismaClient } from "@designpod/db";
 import {
   answerWaitingRunWithTextInTransaction,
   appendEventInTransaction,
@@ -12,7 +12,7 @@ import {
   runHoldsChat,
   THREAD_LOCK_TRANSACTION_OPTIONS,
   touchGroupUpdatedAt,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import type { ThreadTarget } from "./thread-target.js";
 import {
   cancelSupersededQueuedRuns,

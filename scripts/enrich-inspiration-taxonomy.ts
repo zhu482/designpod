@@ -14,7 +14,7 @@
  *   2. `--prepare-batch --out-dir <dir>` [--limit N] [--concurrency N] [--force]
  *      Selects untagged items, downloads images (R2 mirror first, thumbnailUrl fallback),
  *      saves them into `<dir>/images/`, and emits `<dir>/manifest.json` + `<dir>/prompt-spec.txt`
- *      generated directly from `@loom/contracts/asset-taxonomy`.
+ *      generated directly from `@designpod/canvas-contracts/asset-taxonomy`.
  *
  *   3. `--apply-batch <results.json>` [--dry-run]
  *      Reads `{ items: [{ id, taxonomy }] }` produced by the multimodal workflow, normalizes &

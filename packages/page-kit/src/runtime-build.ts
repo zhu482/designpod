@@ -10,7 +10,7 @@ export async function buildPageRuntime(): Promise<string> {
   // Imported on use: a server bundle inlines the built runtime and never loads the bundler.
   const { build } = await import("esbuild");
   const result = await build({
-    entryPoints: [require.resolve("@opendesignbot/page-kit/runtime")],
+    entryPoints: [require.resolve("@designpod/page-kit/runtime")],
     bundle: true,
     write: false,
     format: "iife",

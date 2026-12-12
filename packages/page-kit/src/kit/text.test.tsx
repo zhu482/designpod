@@ -2,8 +2,8 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expectLinearTime } from "@opendesignbot/contracts/test-timing";
-import { pageKitPalette } from "@opendesignbot/ui-tokens";
+import { expectLinearTime } from "@designpod/contracts/test-timing";
+import { pageKitPalette } from "@designpod/ui-tokens";
 import type { ReactElement } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";

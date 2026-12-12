@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import type { Bot } from "@opendesignbot/contracts";
-import { deferred } from "@opendesignbot/core/test-async";
+import type { Bot } from "@designpod/contracts";
+import { deferred } from "@designpod/core/test-async";
 import type { ReactNode } from "react";
 import { act, Suspense } from "react";
 import { createRoot } from "react-dom/client";
@@ -18,7 +18,7 @@ vi.mock("@lingui/react/macro", () => ({
       "message" in parts ? parts.message : String.raw(parts, ...values),
   }),
 }));
-vi.mock("@opendesignbot/ui-web", () => ({
+vi.mock("@designpod/ui-web", () => ({
   BotAvatar: () => null,
   defaultBotAvatarValue: () => "",
   Button: ({ children, ...props }: { children: ReactNode }) => (

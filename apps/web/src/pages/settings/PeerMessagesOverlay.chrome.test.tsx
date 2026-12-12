@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { OdbDesktop } from "@opendesignbot/contracts";
+import type { OdbDesktop } from "@designpod/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { act } from "react";

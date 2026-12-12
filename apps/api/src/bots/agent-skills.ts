@@ -1,14 +1,14 @@
-import { syncLoomSkillRenameOrDelete } from "@loom/engine/lifecycle-cleanup";
+import { syncLoomSkillRenameOrDelete } from "@designpod/studio-engine/lifecycle-cleanup";
 import {
   BUILTIN_AGENT_SKILLS,
   MAX_SKILL_FILES,
   MAX_SKILL_FILES_BYTES,
   renameSkillInRoutines,
   signalRenamedRoutines,
-} from "@opendesignbot/adapters";
-import type { Actor, AgentSkill, AgentSkillSource } from "@opendesignbot/contracts";
-import { UpdateAgentSkillInput } from "@opendesignbot/contracts";
-import type { SkillSource } from "@opendesignbot/core";
+} from "@designpod/adapters";
+import type { Actor, AgentSkill, AgentSkillSource } from "@designpod/contracts";
+import { UpdateAgentSkillInput } from "@designpod/contracts";
+import type { SkillSource } from "@designpod/core";
 import {
   buildSkillMd,
   ClientError,
@@ -16,8 +16,8 @@ import {
   isSkillReadOnly,
   mergeBuiltinSkills,
   parseSkillMd,
-} from "@opendesignbot/core";
-import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
 import {
   AVAILABILITY_SELECT,
   assertNameFreeWhereAvailable,
@@ -34,7 +34,7 @@ import {
   spaceAvailability,
   TransactionConflictError,
   withTransactionRetry,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import { userAddedAvailability } from "../spaces/name-claims.js";

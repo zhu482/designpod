@@ -1,4 +1,4 @@
-import { deferred } from "@opendesignbot/core/test-async";
+import { deferred } from "@designpod/core/test-async";
 import { describe, expect, it, vi } from "vitest";
 import { createAppOpener } from "./app-opener.js";
 

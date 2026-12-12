@@ -1,8 +1,8 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { validateToolArguments } from "@earendil-works/pi-ai/utils/validation";
-import { MCP_SOURCE_PRESETS } from "@opendesignbot/core";
-import { approvalEffectKey } from "@opendesignbot/core/node/approval-effect-key";
+import { MCP_SOURCE_PRESETS } from "@designpod/core";
+import { approvalEffectKey } from "@designpod/core/node/approval-effect-key";
 import { describe, expect, it, vi } from "vitest";
 import {
   approvedCatalogReplay,

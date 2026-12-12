@@ -1,20 +1,20 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useListSearch } from "@opendesignbot/chat-ui/hooks";
+import { useListSearch } from "@designpod/chat-ui/hooks";
 import type {
   ActionApprovalRule,
   ActionAutoReviewSettings,
   ApprovalMode,
   SettingsScope,
-} from "@opendesignbot/contracts";
-import type { ApprovalRuleChoice } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import type { ApprovalRuleChoice } from "@designpod/core";
 import {
   APPROVAL_RULE_EFFECTS,
   approvalRuleApplies,
   approvalRuleChoices,
   approvalRuleEffectChoices,
   approvalRuleLabel,
-} from "@opendesignbot/core";
-import { writeSaved } from "@opendesignbot/core/query";
+} from "@designpod/core";
+import { writeSaved } from "@designpod/core/query";
 import {
   Button,
   Command,
@@ -28,7 +28,7 @@ import {
   SectionHeading,
   ToggleGroup,
   ToggleGroupItem,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";

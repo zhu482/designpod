@@ -1,9 +1,9 @@
 "use client";
 
-import { Button } from "@opendesignbot/ui-web/components/ui/button";
-import { Input } from "@opendesignbot/ui-web/components/ui/input";
-import { Textarea } from "@opendesignbot/ui-web/components/ui/textarea";
-import { cn } from "@opendesignbot/ui-web/lib/utils";
+import { Button } from "@designpod/ui-web/components/ui/button";
+import { Input } from "@designpod/ui-web/components/ui/input";
+import { Textarea } from "@designpod/ui-web/components/ui/textarea";
+import { cn } from "@designpod/ui-web/lib/utils";
 import type { VariantProps } from "class-variance-authority";
 import { cva } from "class-variance-authority";
 import * as React from "react";

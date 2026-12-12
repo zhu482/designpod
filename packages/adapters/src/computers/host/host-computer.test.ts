@@ -10,9 +10,9 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { ComputerRef, ProcessEvent } from "@opendesignbot/adapter-kit";
-import { SandboxFileTooLargeError } from "@opendesignbot/adapter-kit";
-import { deferred } from "@opendesignbot/core/test-async";
+import type { ComputerRef, ProcessEvent } from "@designpod/adapter-kit";
+import { SandboxFileTooLargeError } from "@designpod/adapter-kit";
+import { deferred } from "@designpod/core/test-async";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { win32NtRelativeAvailable } from "../../providers/computer/desktop/desktop-sandbox-win32-path.js";
 import { LocalAgentHomeStore } from "../../storage/home.js";

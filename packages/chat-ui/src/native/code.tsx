@@ -1,5 +1,5 @@
-import type { ColorTokens, ResolvedAppearance } from "@opendesignbot/ui-tokens";
-import { darkTokens } from "@opendesignbot/ui-tokens";
+import type { ColorTokens, ResolvedAppearance } from "@designpod/ui-tokens";
+import { darkTokens } from "@designpod/ui-tokens";
 import { Highlight, themes } from "prism-react-renderer";
 import type { ComponentType, ReactNode } from "react";
 import { createContext, useContext } from "react";

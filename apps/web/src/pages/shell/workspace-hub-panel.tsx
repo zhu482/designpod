@@ -1,8 +1,8 @@
 import { t as coreT } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import type { LoomProjectCoverPreview, LoomProjectSummary } from "@loom/contracts/ipc";
-import type { Bot, Group, Space } from "@opendesignbot/contracts";
-import { BotAvatar, GroupAvatar, ListSearchInput } from "@opendesignbot/ui-web";
+import type { LoomProjectCoverPreview, LoomProjectSummary } from "@designpod/canvas-contracts/ipc";
+import type { Bot, Group, Space } from "@designpod/contracts";
+import { BotAvatar, GroupAvatar, ListSearchInput } from "@designpod/ui-web";
 import {
   CalendarClock,
   FileText,

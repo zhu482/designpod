@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
 import { i18n } from "@lingui/core";
-import type { LoomMediaConfigSnapshot, LoomMediaModelsResult } from "@loom/contracts/ipc";
-import type { Bot } from "@opendesignbot/contracts";
+import type { LoomMediaConfigSnapshot, LoomMediaModelsResult } from "@designpod/canvas-contracts/ipc";
+import type { Bot } from "@designpod/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { act } from "react";

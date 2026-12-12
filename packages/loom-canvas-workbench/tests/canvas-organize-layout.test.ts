@@ -13,7 +13,7 @@ import {
   MOODBOARD_RIGHT_EDGE,
   WIDESCREEN_BLOCK_GAP_X,
   WIDESCREEN_STACK_THRESHOLD_Y,
-} from '@loom/contracts/canvas-layout';
+} from '@designpod/canvas-contracts/canvas-layout';
 import {
   computeSelectionTidyPositions,
   computeTidyPositions,

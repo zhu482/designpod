@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { ATTACHMENT_IMAGE_MAX_EDGE, ATTACHMENT_MAX_BYTES } from "@opendesignbot/contracts";
-import { getLogger } from "@opendesignbot/logging";
+import { ATTACHMENT_IMAGE_MAX_EDGE, ATTACHMENT_MAX_BYTES } from "@designpod/contracts";
+import { getLogger } from "@designpod/logging";
 import { detectImageMimeType } from "../media/image-mime-type.js";
 import type { SafeWebFetchOptions } from "../web/web-ssrf.js";
 import { fetchSafeWebBytes } from "../web/web-ssrf.js";

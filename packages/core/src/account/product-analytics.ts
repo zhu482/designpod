@@ -1,4 +1,4 @@
-import type { AnalyticsScreen } from "@opendesignbot/contracts";
+import type { AnalyticsScreen } from "@designpod/contracts";
 
 /** Convert navigation to a fixed vocabulary; never return paths, entity ids or search parameters. */
 export function analyticsScreen(pathname: string): AnalyticsScreen | undefined {

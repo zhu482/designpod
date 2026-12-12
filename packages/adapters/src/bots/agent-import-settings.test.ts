@@ -1,4 +1,4 @@
-import { agentImportUpload, parseGrokBotExport, readAgentImportFolder } from "@opendesignbot/core";
+import { agentImportUpload, parseGrokBotExport, readAgentImportFolder } from "@designpod/core";
 import { describe, expect, it } from "vitest";
 import {
   intervalCron,

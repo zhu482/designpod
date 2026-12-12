@@ -1,4 +1,4 @@
-import { cn } from "@opendesignbot/ui-web/lib/utils";
+import { cn } from "@designpod/ui-web/lib/utils";
 
 function Kbd({ className, ...props }: React.ComponentProps<"kbd">) {
   return (

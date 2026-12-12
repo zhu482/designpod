@@ -1,7 +1,7 @@
-import type { RealtimeFanout } from "@opendesignbot/adapter-kit";
-import type { MessageBlock } from "@opendesignbot/contracts";
-import type { TeachRecordingEvent, TeachSnapshot } from "@opendesignbot/core";
-import { buildPlaybookFromRecording } from "@opendesignbot/core";
+import type { RealtimeFanout } from "@designpod/adapter-kit";
+import type { MessageBlock } from "@designpod/contracts";
+import type { TeachRecordingEvent, TeachSnapshot } from "@designpod/core";
+import { buildPlaybookFromRecording } from "@designpod/core";
 import type { Prisma, PrismaClient } from "../database/client.js";
 import { notifyRealtime } from "../threads/event-stream.js";
 import { appendEventInTransaction } from "../threads/events.js";

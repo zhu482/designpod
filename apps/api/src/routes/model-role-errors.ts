@@ -1,4 +1,4 @@
-import { ClientError } from "@opendesignbot/core";
+import { ClientError } from "@designpod/core";
 
 export class ModelCreditOfferingUnavailableError extends ClientError {
   constructor() {

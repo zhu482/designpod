@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { parsePresentationDeckSlides } from "@loom/engine/surgical-edits";
+import { parsePresentationDeckSlides } from "@designpod/studio-engine/surgical-edits";
 import type {
   DeckArchetypeId,
   DeckReadingMode,
@@ -7,7 +7,7 @@ import type {
   DeckRole,
   LoomImageTreatment,
   WebpageAuditIssue,
-} from "@loom/engine/web-design";
+} from "@designpod/studio-engine/web-design";
 import {
   archetypesForRole,
   DECK_ARCHETYPES,
@@ -15,8 +15,8 @@ import {
   isDeckRhythm,
   isDeckRole,
   isLoomImageTreatment,
-} from "@loom/engine/web-design";
-import type { AgentRunModel, AgentRuntime } from "@opendesignbot/adapter-kit";
+} from "@designpod/studio-engine/web-design";
+import type { AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import type { ProcessArtifactRole } from "./canvas-process-artifacts.js";
 import { sanitizeProcessMilestoneRoles } from "./canvas-process-artifacts.js";
 import { buildSlideOutlinePrompt, SLIDE_OUTLINE_INSTRUCTIONS } from "./slide-outline.prompt.js";

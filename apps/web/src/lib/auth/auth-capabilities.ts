@@ -1,8 +1,8 @@
-import type { AuthCapabilities } from "@opendesignbot/contracts";
-import { authCapabilitiesSchema, legacyAuthCapabilitiesSchema } from "@opendesignbot/contracts";
-import { ResponseBodyTooLargeError, readBoundedJsonResponse } from "@opendesignbot/core";
+import type { AuthCapabilities } from "@designpod/contracts";
+import { authCapabilitiesSchema, legacyAuthCapabilitiesSchema } from "@designpod/contracts";
+import { ResponseBodyTooLargeError, readBoundedJsonResponse } from "@designpod/core";
 
-export type { AuthCapabilities } from "@opendesignbot/contracts";
+export type { AuthCapabilities } from "@designpod/contracts";
 
 const TIMEOUT_MS = 8_000;
 const MAX_RESPONSE_BYTES = 64 * 1024;

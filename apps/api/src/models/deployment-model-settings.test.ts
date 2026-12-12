@@ -1,5 +1,5 @@
-import type { Actor } from "@opendesignbot/contracts";
-import * as db from "@opendesignbot/db";
+import type { Actor } from "@designpod/contracts";
+import * as db from "@designpod/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DeploymentModelSettingsDeps } from "./deployment-model-settings.js";
 import {

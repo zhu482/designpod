@@ -2,30 +2,30 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:
 import { existsSync, mkdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import type { LoomCanvasRecord, LoomJsonValue } from "@loom/contracts/ipc";
-import { pickLoomText, resolveLoomLocale } from "@loom/engine";
-import { getSharedLoomBrowserService } from "@loom/engine/browser/agent-browser-service";
+import type { LoomCanvasRecord, LoomJsonValue } from "@designpod/canvas-contracts/ipc";
+import { pickLoomText, resolveLoomLocale } from "@designpod/studio-engine";
+import { getSharedLoomBrowserService } from "@designpod/studio-engine/browser/agent-browser-service";
 import {
   applyQueuedOp,
   cleanDisplayFileName,
   extractFileTitleAndExcerpt,
   isGenericOrInternalTitle,
   LoomCanvasStore,
-} from "@loom/engine/canvas-store";
-import { LoomCliRuntimeManager } from "@loom/engine/cli-runtime-manager";
-import { LoomDesignSystemStore } from "@loom/engine/design-system";
-import { imageSizeOfBytes } from "@loom/engine/image-size";
-import { LoomInspirationService } from "@loom/engine/inspiration/inspiration-service";
+} from "@designpod/studio-engine/canvas-store";
+import { LoomCliRuntimeManager } from "@designpod/studio-engine/cli-runtime-manager";
+import { LoomDesignSystemStore } from "@designpod/studio-engine/design-system";
+import { imageSizeOfBytes } from "@designpod/studio-engine/image-size";
+import { LoomInspirationService } from "@designpod/studio-engine/inspiration/inspiration-service";
 import type {
   ExternalMediaProviderCredential,
   LoomMediaSecretCipher,
-} from "@loom/engine/media/config-store";
-import { createLocalCliMediaAdapter } from "@loom/engine/media/local-cli-adapter";
-import { LoomMediaService } from "@loom/engine/media/media-service";
-import { LoomPersonalAssetStore } from "@loom/engine/personal-assets-store";
-import { LoomWorkflowStore } from "@loom/engine/workflows/workflow-store";
-import { readWorkspaceMediaOverrides } from "@loom/engine/workspace-settings-reader";
-import { resolveEncryptionKey } from "@opendesignbot/core/node/secrets-guard";
+} from "@designpod/studio-engine/media/config-store";
+import { createLocalCliMediaAdapter } from "@designpod/studio-engine/media/local-cli-adapter";
+import { LoomMediaService } from "@designpod/studio-engine/media/media-service";
+import { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
+import { LoomWorkflowStore } from "@designpod/studio-engine/workflows/workflow-store";
+import { readWorkspaceMediaOverrides } from "@designpod/studio-engine/workspace-settings-reader";
+import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
 import type { PrecreatedCanvasCard, RunContext } from "../assembly/run-context.js";
 import type { StreamableLoomCardPreview } from "./loom-card-stream-preview.js";
 import { defaultGeneratingStatusText, inferArtifactKind } from "./loom-card-stream-preview.js";
@@ -159,7 +159,7 @@ export interface LoomToolServices {
 
 type ExternalMediaCredResolver = () => Promise<
   Partial<
-    Record<import("@loom/contracts/ipc").LoomMediaProviderId, ExternalMediaProviderCredential>
+    Record<import("@designpod/canvas-contracts/ipc").LoomMediaProviderId, ExternalMediaProviderCredential>
   >
 >;
 

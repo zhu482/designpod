@@ -1,5 +1,5 @@
-import type { SandboxKindCapabilities } from "@opendesignbot/adapter-kit";
-import { DEFAULT_COMPUTER_SCREEN } from "@opendesignbot/core";
+import type { SandboxKindCapabilities } from "@designpod/adapter-kit";
+import { DEFAULT_COMPUTER_SCREEN } from "@designpod/core";
 import { computerProviders, isKnownSandboxKind, knownSandboxKinds } from "../computer-providers.js";
 
 export type { KnownSandboxKind } from "../computer-providers.js";

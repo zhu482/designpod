@@ -1,7 +1,7 @@
 import { createHash, createHmac, generateKeyPairSync, randomBytes, sign } from "node:crypto";
-import type { TransactionalEmail } from "@opendesignbot/adapter-kit";
-import type * as Db from "@opendesignbot/db";
-import { bootstrapUserSpace, recordSecurityEvent, SpaceDeletionInProgressError } from "@opendesignbot/db";
+import type { TransactionalEmail } from "@designpod/adapter-kit";
+import type * as Db from "@designpod/db";
+import { bootstrapUserSpace, recordSecurityEvent, SpaceDeletionInProgressError } from "@designpod/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthEnv } from "./index.js";
 import { CLIENT_IP_HEADER, createAuth } from "./index.js";
@@ -29,7 +29,7 @@ vi.mock("better-auth/adapters/prisma", async () => {
     },
   };
 });
-vi.mock("@opendesignbot/db", async (original) => ({
+vi.mock("@designpod/db", async (original) => ({
   ...(await original<typeof Db>()),
   bootstrapUserSpace: vi.fn(async () => ({ spaceId: "space-1" })),
   leaveInvitedSpaces: vi.fn(async () => ({ ownedOrganizationIds: [] })),

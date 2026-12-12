@@ -5,9 +5,9 @@ import type {
   DeckReadingMode,
   ReferenceFidelityTarget,
   WebpageAuditIssue,
-} from "@loom/engine/web-design";
-import { auditRenderedDeckHtml, auditRenderedWebpageHtml } from "@loom/engine/web-design";
-import type { AgentInputImage } from "@opendesignbot/adapter-kit";
+} from "@designpod/studio-engine/web-design";
+import { auditRenderedDeckHtml, auditRenderedWebpageHtml } from "@designpod/studio-engine/web-design";
+import type { AgentInputImage } from "@designpod/adapter-kit";
 import type { SlideOutline } from "./slide-outline.js";
 import { checkDeckAgainstOutline } from "./slide-outline.js";
 

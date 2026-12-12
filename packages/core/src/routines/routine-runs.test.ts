@@ -1,4 +1,4 @@
-import type { RoutineRun } from "@opendesignbot/contracts";
+import type { RoutineRun } from "@designpod/contracts";
 import { describe, expect, it } from "vitest";
 import {
   formatCompactDuration,

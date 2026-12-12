@@ -1,4 +1,4 @@
-import { nextRoutineRunDateAcross } from "@opendesignbot/core";
+import { nextRoutineRunDateAcross } from "@designpod/core";
 import { routineTimerScheduledFor } from "./routine-coalescing.js";
 
 /**

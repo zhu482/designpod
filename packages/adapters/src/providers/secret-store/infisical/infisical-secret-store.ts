@@ -5,14 +5,14 @@ import type {
   SecretPutOptions,
   SecretRecord,
   SecretStore,
-} from "@opendesignbot/adapter-kit";
-import { SecretNotFoundError, SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
-import { parseRetryAfter, readBoundedJsonResponse, retry } from "@opendesignbot/core";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { SecretNotFoundError, SecretStoreUnavailableError } from "@designpod/adapter-kit";
+import { parseRetryAfter, readBoundedJsonResponse, retry } from "@designpod/core";
+import { getLogger } from "@designpod/logging";
 import { credentialDigest } from "../../../secrets/credential-digest.js";
 import { SecretChanges } from "../../../secrets/secret-changes.js";
 
-export { SecretNotFoundError, SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
+export { SecretNotFoundError, SecretStoreUnavailableError } from "@designpod/adapter-kit";
 
 export const INFISICAL_REF_PREFIX = "infisical:v1:";
 export interface InfisicalSecretStoreOptions {

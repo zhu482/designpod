@@ -5,12 +5,12 @@ import {
   RichInlineImageChip,
   RichInlinePillChip,
   RichInlineSurface,
-} from "@loom/components";
+} from "@designpod/canvas-components";
 import type {
   ParsedFigmaClipboardPayload,
   ParsedFigmaShareUrl,
   ProjectFileDragPayload,
-} from "@loom/contracts";
+} from "@designpod/canvas-contracts";
 import {
   extractFigmaClipboardPayload,
   IMAGE_GENERATION_RATIOS,
@@ -22,7 +22,7 @@ import {
   PROJECT_FILE_DRAG_MIME,
   parseFigmaShareUrl,
   parseProjectFileDragPayload,
-} from "@loom/contracts";
+} from "@designpod/canvas-contracts";
 import type {
   Connection,
   Edge,

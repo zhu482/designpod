@@ -1,4 +1,4 @@
-import { LifecycleEmailKind } from "@opendesignbot/contracts";
+import { LifecycleEmailKind } from "@designpod/contracts";
 import { z } from "zod";
 import type {
   BackgroundJob,

@@ -1,15 +1,15 @@
-import { pickLoomText } from "@loom/engine";
-import type { LoomHabitRuleType } from "@loom/contracts/habits";
-import { isLoomHabitRuleType } from "@loom/contracts/habits";
+import { pickLoomText } from "@designpod/studio-engine";
+import type { LoomHabitRuleType } from "@designpod/canvas-contracts/habits";
+import { isLoomHabitRuleType } from "@designpod/canvas-contracts/habits";
 import {
   type LoomBotHabitsContext,
   LoomBotHabitsStore,
-} from "@loom/engine/bot-habits";
+} from "@designpod/studio-engine/bot-habits";
 import {
   deliverToNotificationChannel,
   LoomNotificationChannelStore,
-} from "@loom/engine/notification-channels";
-import { resolveEncryptionKey } from "@opendesignbot/core/node/secrets-guard";
+} from "@designpod/studio-engine/notification-channels";
+import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
 import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import {

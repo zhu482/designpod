@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { flush } from "@opendesignbot/core/test-async";
+import { flush } from "@designpod/core/test-async";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
@@ -25,7 +25,7 @@ vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children?: ReactNode }) => children,
 }));
 
-vi.mock("@opendesignbot/ui-web", () => {
+vi.mock("@designpod/ui-web", () => {
   const Box = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
     Badge: ({ children }: { children?: ReactNode }) => <span>{children}</span>,

@@ -1,7 +1,7 @@
 import type { ModelsSimpleStreamOptions } from "@earendil-works/pi-ai";
-import type { AgentRunModel } from "@opendesignbot/adapter-kit";
-import type { ModelRoutingField } from "@opendesignbot/contracts";
-import { modelRoutingId } from "@opendesignbot/contracts";
+import type { AgentRunModel } from "@designpod/adapter-kit";
+import type { ModelRoutingField } from "@designpod/contracts";
+import { modelRoutingId } from "@designpod/contracts";
 
 export const CLOUDFLARE_AI_GATEWAY_PROVIDER_ID = "cloudflare-ai-gateway";
 

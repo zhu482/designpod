@@ -1,7 +1,7 @@
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { useLingui } from "@lingui/react/macro";
-import { InputRevealLabelsProvider, KitLabelsProvider } from "@opendesignbot/ui-web";
+import { InputRevealLabelsProvider, KitLabelsProvider } from "@designpod/ui-web";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { bootstrapI18n, getActiveUiLocale } from "../lib/locale/i18n";

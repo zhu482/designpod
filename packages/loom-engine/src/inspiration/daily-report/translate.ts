@@ -1,4 +1,4 @@
-import type { DailyReport, ReportItem } from "@loom/contracts/inspiration";
+import type { DailyReport, ReportItem } from "@designpod/canvas-contracts/inspiration";
 
 export const TRANSLATE_ENDPOINT = "https://api.deepseek.com/chat/completions";
 export const TRANSLATE_MODEL = "deepseek-flash";

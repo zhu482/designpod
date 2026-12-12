@@ -1,4 +1,4 @@
-import type { McpServerConfigInput } from "@opendesignbot/contracts";
+import type { McpServerConfigInput } from "@designpod/contracts";
 
 type McpOAuthClient = {
   client_id: string;

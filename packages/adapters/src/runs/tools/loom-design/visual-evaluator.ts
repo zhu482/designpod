@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { WebpageAuditIssue } from "@loom/engine/web-design";
-import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@opendesignbot/adapter-kit";
+import type { WebpageAuditIssue } from "@designpod/studio-engine/web-design";
+import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import { DECK_EVALUATOR_INSTRUCTIONS, DECK_REPAIR_RULES } from "./deck-evaluator.prompt.js";
 
 export interface VisualEvaluationResult {

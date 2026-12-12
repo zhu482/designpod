@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
-import type { Bot, BotSection } from "@opendesignbot/contracts";
-import type { SnoozePreset } from "@opendesignbot/core";
-import { SNOOZE_PRESETS, snoozePresetTime } from "@opendesignbot/core";
+import type { Bot, BotSection } from "@designpod/contracts";
+import type { SnoozePreset } from "@designpod/core";
+import { SNOOZE_PRESETS, snoozePresetTime } from "@designpod/core";
 import {
   ContextMenuContent,
   ContextMenuItem,
@@ -9,7 +9,7 @@ import {
   ContextMenuSub,
   ContextMenuSubContent,
   ContextMenuSubTrigger,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import {
   Archive,
   Bell,

@@ -1,5 +1,5 @@
-import type { ListSearchOptions } from "@opendesignbot/core";
-import { listSearch } from "@opendesignbot/core";
+import type { ListSearchOptions } from "@designpod/core";
+import { listSearch } from "@designpod/core";
 import { useEffect, useEffectEvent, useState } from "react";
 
 /**

@@ -1,7 +1,7 @@
-import type { LoomLocale } from "@loom/engine";
-import { pickLoomText } from "@loom/engine";
-import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
-import type { CatalogReads } from "@opendesignbot/adapters";
+import type { LoomLocale } from "@designpod/studio-engine";
+import { pickLoomText } from "@designpod/studio-engine";
+import { SecretStoreUnavailableError } from "@designpod/adapter-kit";
+import type { CatalogReads } from "@designpod/adapters";
 import {
   adminDeploymentModel,
   applyCodexLiveCatalog,
@@ -42,7 +42,7 @@ import {
   validateConnectedModelChoice,
   validateCreditOfferingChoice,
   withLiveModelSettings,
-} from "@opendesignbot/adapters";
+} from "@designpod/adapters";
 import type {
   Actor,
   ModelCatalogEntry,
@@ -50,7 +50,7 @@ import type {
   ModelRoleChoice,
   ModelRoleView,
   ThinkingLevel,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   appContract,
   canonicalPiProviderId,
@@ -58,9 +58,9 @@ import {
   modelSupportsRole,
   OPENAI_COMPATIBLE_PROVIDER_ID,
   ThinkingLevelSchema,
-} from "@opendesignbot/contracts";
-import { createGroupRepos, createRepos, recordSecurityEvent, runAsTenant } from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/contracts";
+import { createGroupRepos, createRepos, recordSecurityEvent, runAsTenant } from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import { implement, ORPCError } from "@orpc/server";
 import { procedureSecurityEvent } from "../auth/security-audit.js";
 import { createAgentImportServices } from "../bots/agent-import-services.js";

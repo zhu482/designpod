@@ -1,6 +1,6 @@
-import type { AdapterContext } from "@opendesignbot/adapter-kit";
-import type { TestSink } from "@opendesignbot/logging";
-import { createLogger, createTestSink, getLogger, installLogger } from "@opendesignbot/logging";
+import type { AdapterContext } from "@designpod/adapter-kit";
+import type { TestSink } from "@designpod/logging";
+import { createLogger, createTestSink, getLogger, installLogger } from "@designpod/logging";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ChatSdkMessagingSurface } from "./chat-sdk-surface.js";
 import { messagingPlatformsFromEnv, splitOutboundBody } from "./messaging-platforms.js";

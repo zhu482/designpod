@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { AdapterContext, ArtifactStore, SecretStore } from "@opendesignbot/adapter-kit";
-import { forgetPageShareSecrets } from "@opendesignbot/adapters";
+import type { AdapterContext, ArtifactStore, SecretStore } from "@designpod/adapter-kit";
+import { forgetPageShareSecrets } from "@designpod/adapters";
 import type {
   Actor,
   PageDetail,
@@ -8,22 +8,22 @@ import type {
   PageSummary,
   PageVisibility,
   SharedPage,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   knownPageAbilities,
   PageIconColorSchema,
   pageReviewPath,
   pageShareTokenFromSlug,
   pageShareUrl,
-} from "@opendesignbot/contracts";
-import { ClientError, escapeSearchWildcards } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import { ClientError, escapeSearchWildcards } from "@designpod/core";
 import type {
   PageShareSecret,
   Prisma,
   PrismaClient,
   StoredPageImage,
   ThreadEvents,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import {
   cancelPageGrantRequests,
   findPageVersionImage,
@@ -37,8 +37,8 @@ import {
   runAsSystem,
   signalPage,
   signalPageUsers,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 
 const PAGE_SHARE_SECRET_KIND = "page_share";
 const DEFAULT_LIST_LIMIT = 30;

@@ -1,6 +1,6 @@
-import type { JobPublisher, NotificationProvider } from "@opendesignbot/adapter-kit";
-import { STUCK_WORK_NOTICE, stuckWorkStatusMessage } from "@opendesignbot/core";
-import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
+import type { JobPublisher, NotificationProvider } from "@designpod/adapter-kit";
+import { STUCK_WORK_NOTICE, stuckWorkStatusMessage } from "@designpod/core";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ExpoPushProvider } from "../../notifications/expo-push.js";
 import { MemoryPushTokenStore } from "../../notifications/push-token-store.test-support.js";

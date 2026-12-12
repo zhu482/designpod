@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
-import type { RunActivityRow } from "@opendesignbot/contracts";
-import { activityPreview } from "@opendesignbot/i18n/activity";
+import type { RunActivityRow } from "@designpod/contracts";
+import { activityPreview } from "@designpod/i18n/activity";
 import { describe, expect, it, vi } from "vitest";
 import {
   activityFiltersActive,

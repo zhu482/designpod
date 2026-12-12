@@ -1,4 +1,4 @@
-import type { KnowledgeGraphEdge, LoomKnowledgeGraphNode } from "@loom/contracts/library";
+import type { KnowledgeGraphEdge, LoomKnowledgeGraphNode } from "@designpod/canvas-contracts/library";
 
 export interface GraphNodePosition {
   x: number;

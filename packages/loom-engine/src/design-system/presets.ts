@@ -1,4 +1,4 @@
-import type { DesignSystemSpecIR } from "@loom/contracts/design-system";
+import type { DesignSystemSpecIR } from "@designpod/canvas-contracts/design-system";
 
 export interface BuiltInDesignSystemPreset {
   readonly presetId: string;

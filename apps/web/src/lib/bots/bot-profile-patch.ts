@@ -1,5 +1,5 @@
-import { BOT_DESCRIPTION_MAX_LENGTH } from "@opendesignbot/contracts";
-import { sliceWellFormed } from "@opendesignbot/core";
+import { BOT_DESCRIPTION_MAX_LENGTH } from "@designpod/contracts";
+import { sliceWellFormed } from "@designpod/core";
 
 /** Instructions are edited separately; profile edits must preserve them. */
 export function botProfilePatch(stored: string, next: string): { description?: string } {

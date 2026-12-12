@@ -1,5 +1,5 @@
-import type { ModelSettings } from "@opendesignbot/contracts";
-import { ModelSettingsSchema, modelOutputLeavesInputRoom } from "@opendesignbot/contracts";
+import type { ModelSettings } from "@designpod/contracts";
+import { ModelSettingsSchema, modelOutputLeavesInputRoom } from "@designpod/contracts";
 
 /** What a server's model list says one model can do. */
 export type ListedModelDetails = Pick<

@@ -1,5 +1,5 @@
 import { createServer, Socket } from "node:net";
-import { EmailRecipientRejectedError } from "@opendesignbot/adapter-kit";
+import { EmailRecipientRejectedError } from "@designpod/adapter-kit";
 import nodemailer from "nodemailer";
 import { describe, expect, it, vi } from "vitest";
 import { SmtpEmailProvider } from "./smtp-email.js";

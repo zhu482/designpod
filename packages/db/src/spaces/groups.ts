@@ -1,6 +1,6 @@
-import type { Actor, Group, GroupMember, SpaceGroup } from "@opendesignbot/contracts";
-import { GROUP_MEMBER_MAX, GROUP_MEMBER_MIN, resolveBotAvatarSet } from "@opendesignbot/contracts";
-import { displayName } from "@opendesignbot/core";
+import type { Actor, Group, GroupMember, SpaceGroup } from "@designpod/contracts";
+import { GROUP_MEMBER_MAX, GROUP_MEMBER_MIN, resolveBotAvatarSet } from "@designpod/contracts";
+import { displayName } from "@designpod/core";
 import { deletePageShareSecrets } from "../artifacts/page-shares.js";
 import {
   expireComputerExecutionLeases,

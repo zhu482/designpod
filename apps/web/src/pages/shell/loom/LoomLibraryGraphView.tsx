@@ -1,7 +1,7 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg, t as coreT } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import type { LoomPersonalAsset } from "@loom/contracts/ipc";
+import type { LoomPersonalAsset } from "@designpod/canvas-contracts/ipc";
 import type {
   KnowledgeGraphEdge,
   LibraryGraphLineageData,
@@ -10,10 +10,10 @@ import type {
   LoomLibraryFolderLike,
   LoomStoredFileRow,
   ManualGraphLink,
-} from "@loom/contracts/library";
-import { buildLibraryKnowledgeGraph, collectNeighborhood } from "@loom/contracts/library";
-import type { Bot } from "@opendesignbot/contracts";
-import { BotAvatar, ListSearchInput } from "@opendesignbot/ui-web";
+} from "@designpod/canvas-contracts/library";
+import { buildLibraryKnowledgeGraph, collectNeighborhood } from "@designpod/canvas-contracts/library";
+import type { Bot } from "@designpod/contracts";
+import { BotAvatar, ListSearchInput } from "@designpod/ui-web";
 import {
   Bot as BotIcon,
   Check,

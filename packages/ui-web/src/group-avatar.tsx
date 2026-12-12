@@ -1,6 +1,6 @@
-import type { BotAvatarSet } from "@opendesignbot/contracts";
-import type { GroupAvatarSlot } from "@opendesignbot/core";
-import { groupAvatarLayout } from "@opendesignbot/core";
+import type { BotAvatarSet } from "@designpod/contracts";
+import type { GroupAvatarSlot } from "@designpod/core";
+import { groupAvatarLayout } from "@designpod/core";
 import type { CSSProperties } from "react";
 import { memo } from "react";
 import { BotAvatar } from "./bot-avatar.js";

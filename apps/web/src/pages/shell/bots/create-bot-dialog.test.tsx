@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import type { BotAvatarSet } from "@opendesignbot/contracts";
-import { ORGANIC_AVATAR_LOOKS } from "@opendesignbot/core";
+import type { BotAvatarSet } from "@designpod/contracts";
+import { ORGANIC_AVATAR_LOOKS } from "@designpod/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { act } from "react";

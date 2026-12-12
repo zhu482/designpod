@@ -4,8 +4,8 @@ import type {
   ConnectorCall,
   ConnectorEvent,
   ConnectorTool,
-} from "@opendesignbot/adapter-kit";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { getLogger } from "@designpod/logging";
 import { catalogToolPrefix } from "../../../approvals/approval-effect.js";
 import { scopeConnectorTools } from "../../../integrations/connector-accounts.js";
 import {

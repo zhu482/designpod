@@ -4,7 +4,7 @@ import { useCanvasLocale } from "../platform/canvas-locale";
 
 import React from "react";
 import { Upload, X } from "lucide-react";
-import { Button, Select, useConfirm } from "@loom/components";
+import { Button, Select, useConfirm } from "@designpod/canvas-components";
 import { CanvasHostedDialog } from "../platform/ui-host";
 import styles from "./ImageAdjustOverlay.module.css";
 

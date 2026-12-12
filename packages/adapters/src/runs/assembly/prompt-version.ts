@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { FLEET_WRITE_TOOL_NAMES, RUN_TRIGGERS } from "@opendesignbot/contracts";
+import { FLEET_WRITE_TOOL_NAMES, RUN_TRIGGERS } from "@designpod/contracts";
 import {
   messagingChannelPrivacyBlock,
   messagingDmSurfaceNote,
   nonOwnerChatPrivacyBlock,
-} from "@opendesignbot/core";
-import { promptSourceVersion } from "@opendesignbot/core/node/prompt-source-version";
+} from "@designpod/core";
+import { promptSourceVersion } from "@designpod/core/node/prompt-source-version";
 import { teamWorkspaceInstruction } from "../../computers/screens/computer-support.prompt.js";
 import { CONTEXT_POLICY_SETTINGS } from "../../runtime/context/runtime-context.js";
 import { HISTORY_FORMAT_VERSION } from "../../runtime/pi/pi-runtime-history.js";

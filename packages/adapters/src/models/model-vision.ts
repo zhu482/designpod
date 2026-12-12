@@ -1,6 +1,6 @@
 import type { Models } from "@earendil-works/pi-ai";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
-import { canonicalPiProviderId } from "@opendesignbot/contracts";
+import { canonicalPiProviderId } from "@designpod/contracts";
 import { agentCli, agentCliModel } from "../cli-models/agent-clis.js";
 import { jsonCli, jsonCliModel } from "../cli-models/json-clis.js";
 import {

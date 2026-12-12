@@ -1,5 +1,5 @@
-import { validateModelAuthAvailability } from "@opendesignbot/adapters";
-import { ClientError } from "@opendesignbot/core";
+import { validateModelAuthAvailability } from "@designpod/adapters";
+import { ClientError } from "@designpod/core";
 import {
   accountPreferencesChangesScope,
   lockOrganizationMembers,
@@ -9,7 +9,7 @@ import {
   Prisma,
   runAsSystem,
   withTransactionRetry,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { createModelConnector } from "../models/model-credentials.js";
 import type { RouterContext } from "./context.js";
 

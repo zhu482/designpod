@@ -1,8 +1,8 @@
-import type { JobPublisher } from "@opendesignbot/adapter-kit";
-import { routineWakeupJob } from "@opendesignbot/adapter-kit";
-import { firstWatchCheck } from "@opendesignbot/adapters";
-import { isOneShotRoutineCrons, nextCronDateAcross } from "@opendesignbot/core";
-import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
+import type { JobPublisher } from "@designpod/adapter-kit";
+import { routineWakeupJob } from "@designpod/adapter-kit";
+import { firstWatchCheck } from "@designpod/adapters";
+import { isOneShotRoutineCrons, nextCronDateAcross } from "@designpod/core";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
 
 interface ResumeDeps {
   prisma: PrismaClient;

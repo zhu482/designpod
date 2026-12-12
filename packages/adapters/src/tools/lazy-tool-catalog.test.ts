@@ -1,4 +1,4 @@
-import type { ConnectorTool } from "@opendesignbot/adapter-kit";
+import type { ConnectorTool } from "@designpod/adapter-kit";
 import { describe, expect, it, vi } from "vitest";
 import {
   assertConnectorToolArgs,

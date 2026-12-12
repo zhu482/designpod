@@ -8,16 +8,16 @@ import type {
   LoomProjectDecisionSource,
   LoomProjectMetaPatchInput,
   LoomProjectStage,
-} from "@loom/contracts/ipc";
-import { summarizeAsset } from "@loom/engine/design-system";
-import type { PresentationAspectRatio } from "@loom/engine/surgical-edits";
+} from "@designpod/canvas-contracts/ipc";
+import { summarizeAsset } from "@designpod/studio-engine/design-system";
+import type { PresentationAspectRatio } from "@designpod/studio-engine/surgical-edits";
 import {
   editCsvTable,
   editPresentationSlide,
   patchWebpageHtml,
   updateReasoningWhiteboard,
-} from "@loom/engine/surgical-edits";
-import { auditAiSlopSignals, resolveFfmpegBinary } from "@loom/engine/web-design";
+} from "@designpod/studio-engine/surgical-edits";
+import { auditAiSlopSignals, resolveFfmpegBinary } from "@designpod/studio-engine/web-design";
 import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import {

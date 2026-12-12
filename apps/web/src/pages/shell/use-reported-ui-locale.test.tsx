@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { deferred } from "@opendesignbot/core/test-async";
-import { installConsoleLogger } from "@opendesignbot/logging/console-logger";
+import { deferred } from "@designpod/core/test-async";
+import { installConsoleLogger } from "@designpod/logging/console-logger";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";

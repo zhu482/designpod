@@ -1,7 +1,7 @@
-import type { Actor } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { isUniqueViolation, personalOrOrganizationItemIn } from "@opendesignbot/db";
-import { type LoomLocale, pickLoomText } from "@loom/engine";
+import type { Actor } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { isUniqueViolation, personalOrOrganizationItemIn } from "@designpod/db";
+import { type LoomLocale, pickLoomText } from "@designpod/studio-engine";
 import { MCP_OAUTH_PENDING_MESSAGE } from "./mcp-servers.js";
 
 export const PREINSTALLED_FIGMA_MCP_SLUG = "figma";

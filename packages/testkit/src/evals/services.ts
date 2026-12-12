@@ -4,13 +4,13 @@ import type {
   ConnectorCall,
   ConnectorEvent,
   ConnectorTool,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import {
   ComposioConnector,
   FakeComposioClient,
   FakeWebProvider,
   ODB_DOCS_URLS,
-} from "@opendesignbot/adapters";
+} from "@designpod/adapters";
 import { CUSTOMER_SUPPORT_PROVIDERS, CUSTOMER_SUPPORT_TOOLS } from "./service-contract.js";
 
 export const INBOX = [

@@ -2,7 +2,7 @@ import "../video/video-header.css";
 import "../video/video-studio.css";
 import "../video/video-inspector.css";
 import "../video/video-timeline.css";
-import type { LoomCanvasFileListResult } from "@loom/contracts/ipc";
+import type { LoomCanvasFileListResult } from "@designpod/canvas-contracts/ipc";
 import { LoaderCircle, PanelLeft, PanelRight } from "lucide-react";
 import React from "react";
 import { isZhLocale, pickLocaleText } from "../locale-utils";

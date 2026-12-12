@@ -1,7 +1,7 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import type { LoomNotificationChannel, LoomWorkflowSummary } from "@loom/contracts/workflow-graph";
+import type { LoomNotificationChannel, LoomWorkflowSummary } from "@designpod/canvas-contracts/workflow-graph";
 import type {
   Bot,
   Group,
@@ -9,16 +9,16 @@ import type {
   ModelCredential,
   Routine,
   RoutineEmailSenders,
-} from "@opendesignbot/contracts";
-import { isIdentityConfirmationRequired, ROUTINE_NAME_MAX_LENGTH } from "@opendesignbot/contracts";
+} from "@designpod/contracts";
+import { isIdentityConfirmationRequired, ROUTINE_NAME_MAX_LENGTH } from "@designpod/contracts";
 import {
   credentialForModel,
   modelDefaultThinkingLevel,
   modelThinkingLevels,
   routineEventTriggered,
   wallClock,
-} from "@opendesignbot/core";
-import { thinkingLevelLabel } from "@opendesignbot/i18n/thinking-level";
+} from "@designpod/core";
+import { thinkingLevelLabel } from "@designpod/i18n/thinking-level";
 import {
   BotAvatar,
   Checkbox,
@@ -31,7 +31,7 @@ import {
   OptionSelect,
   Switch,
   Textarea,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import {
   CalendarClock,

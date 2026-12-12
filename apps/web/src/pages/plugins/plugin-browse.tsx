@@ -3,9 +3,9 @@ import type {
   ConnectionCatalogItem,
   McpSourcePreset,
   PluginMarketplaceEntry,
-} from "@opendesignbot/contracts";
-import { SUBMIT_PLUGIN_URL } from "@opendesignbot/contracts";
-import type { CatalogMcpServer } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import { SUBMIT_PLUGIN_URL } from "@designpod/contracts";
+import type { CatalogMcpServer } from "@designpod/core";
 import {
   addedMcpEndpoints,
   browseMcpPresets,
@@ -16,8 +16,8 @@ import {
   managedAppFor,
   OTHER_PLUGINS,
   publicMcpCatalogQuery,
-} from "@opendesignbot/core";
-import { Button, SectionHeading, Spinner } from "@opendesignbot/ui-web";
+} from "@designpod/core";
+import { Button, SectionHeading, Spinner } from "@designpod/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight } from "lucide-react";
 import type { PluginSelection } from "../../components/integrations/plugin-marketplace";

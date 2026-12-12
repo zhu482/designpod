@@ -1,15 +1,15 @@
-import { renderPageAppIconPng } from "@opendesignbot/adapters";
-import type { Actor, PageSummary, PageWebAppIcon } from "@opendesignbot/contracts";
+import { renderPageAppIconPng } from "@designpod/adapters";
+import type { Actor, PageSummary, PageWebAppIcon } from "@designpod/contracts";
 import {
   PAGE_WEB_APP_ICONS,
   PAGE_WEB_APP_SPACE_PARAM,
   pageWebAppIconUrl,
   pageWebAppPath,
   pageWebAppUrl,
-} from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { IsolationError, runAsTenant } from "@opendesignbot/db";
-import { webDarkTokens } from "@opendesignbot/ui-tokens";
+} from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { IsolationError, runAsTenant } from "@designpod/db";
+import { webDarkTokens } from "@designpod/ui-tokens";
 import type { Context, Hono } from "hono";
 import { windowCounter } from "../http/window-counter.js";
 import { getPageSummary } from "./pages.js";

@@ -1,5 +1,5 @@
-import type { TaughtSkill } from "@opendesignbot/contracts";
-import { DEFAULT_COMPUTER_SCREEN, mapTeachPointer, teachCaptureKey } from "@opendesignbot/core";
+import type { TaughtSkill } from "@designpod/contracts";
+import { DEFAULT_COMPUTER_SCREEN, mapTeachPointer, teachCaptureKey } from "@designpod/core";
 import { useEffect, useRef } from "react";
 import { rpc } from "../../lib/query/rpc";
 import { enqueueTeachComputerInput } from "./teach-computer-input-chain";

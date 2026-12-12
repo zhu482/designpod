@@ -1,11 +1,11 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { ArtifactStore, JobPublisher } from "@opendesignbot/adapter-kit";
-import { BillingEmulator } from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import { deferred } from "@opendesignbot/core/test-async";
-import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
+import type { ArtifactStore, JobPublisher } from "@designpod/adapter-kit";
+import { BillingEmulator } from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import { deferred } from "@designpod/core/test-async";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
 import {
   asSystem,
   claimSpacesLeavingWithAccount,
@@ -16,7 +16,7 @@ import {
   runAsSystem,
   SPACE_DELETION_CLAIM_TIMEOUT_MS,
   SpaceDeletionInProgressError,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createBillingService } from "../billing/billing.js";
 import type { SpaceDeletionDeps } from "../spaces/space-deletion.js";

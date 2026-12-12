@@ -1,7 +1,7 @@
 import { createHmac, randomUUID } from "node:crypto";
-import type { ProductAnalytics } from "@opendesignbot/adapter-kit";
-import { AnalyticsEvent, AnalyticsPersonProperties } from "@opendesignbot/contracts";
-import { getLogger } from "@opendesignbot/logging";
+import type { ProductAnalytics } from "@designpod/adapter-kit";
+import { AnalyticsEvent, AnalyticsPersonProperties } from "@designpod/contracts";
+import { getLogger } from "@designpod/logging";
 
 /** Vendor configuration and translation stay here; no SDK ever reads the UI or request context. */
 export function createProductAnalytics(

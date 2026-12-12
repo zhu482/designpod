@@ -1,17 +1,17 @@
-import { readConfirmedLoomBotHabitsPrompt } from "@loom/engine/bot-habits";
+import { readConfirmedLoomBotHabitsPrompt } from "@designpod/studio-engine/bot-habits";
 import {
   readWorkspacePersonalityPrompt,
   stripLegacyWorkspacePersonalityBlock,
-} from "@loom/engine/workspace-settings-reader";
-import type { AgentRunRequest } from "@opendesignbot/adapter-kit";
-import { modelRoleConnectionId } from "@opendesignbot/contracts";
+} from "@designpod/studio-engine/workspace-settings-reader";
+import type { AgentRunRequest } from "@designpod/adapter-kit";
+import { modelRoleConnectionId } from "@designpod/contracts";
 import {
   BACKGROUND_HELPER_TRIGGER,
   isAppConnectionFollowUp,
   redactSecrets,
-} from "@opendesignbot/core";
-import { isDatabaseUnavailable, recordUsage } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/core";
+import { isDatabaseUnavailable, recordUsage } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { isStrategicInitiativeRun } from "../../routines/strategic-initiative.js";
 import { personSpeaker } from "../../runtime/context/history-speakers.js";
 import { backgroundHelpersAllowed } from "../../tasks/background-helpers.js";

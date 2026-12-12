@@ -8,7 +8,7 @@ import {
   DialogTitle,
   InlineFieldError,
   Input,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { loomAppClisApi } from "../../../lib/loom/loom-api-client";

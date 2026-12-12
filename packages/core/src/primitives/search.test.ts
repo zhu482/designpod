@@ -1,4 +1,4 @@
-import type { SearchHit } from "@opendesignbot/contracts";
+import type { SearchHit } from "@designpod/contracts";
 import { describe, expect, it } from "vitest";
 import {
   dedupeSearchHits,

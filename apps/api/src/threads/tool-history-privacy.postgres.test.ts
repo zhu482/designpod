@@ -1,5 +1,5 @@
-import type { Actor, MessageBlock } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { Actor, MessageBlock } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
 import {
   asSystem,
   createDb,
@@ -8,7 +8,7 @@ import {
   provisionMessagingIdentity,
   runAsSystem,
   runAsTenant,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadMessagePage } from "./thread-message-pages.js";
 import { threadSnapshot } from "./thread-snapshot.js";

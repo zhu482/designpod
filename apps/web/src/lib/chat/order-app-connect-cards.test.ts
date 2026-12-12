@@ -1,4 +1,4 @@
-import type { MessageBlock, ThreadMessage } from "@opendesignbot/contracts";
+import type { MessageBlock, ThreadMessage } from "@designpod/contracts";
 import { describe, expect, it } from "vitest";
 import { orderAppConnectCards } from "./order-app-connect-cards";
 

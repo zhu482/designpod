@@ -1,10 +1,10 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { ThreadMessage, ToolQuestionDraft, ToolQuestionField } from "@opendesignbot/contracts";
+import type { ThreadMessage, ToolQuestionDraft, ToolQuestionField } from "@designpod/contracts";
 import {
   toolQuestionInitialDraft,
   toolQuestionSentValues,
   toolQuestionShownStatus,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   Button,
   Checkbox,
@@ -13,7 +13,7 @@ import {
   FieldLabel,
   Input,
   OptionSelect,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { Check } from "lucide-react";
 import { useId, useState } from "react";
 import type { ArtifactTarget } from "../../lib/pages/artifact-open";

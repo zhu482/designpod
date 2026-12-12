@@ -1,4 +1,4 @@
-import type { PageDetail } from "@opendesignbot/contracts";
+import type { PageDetail } from "@designpod/contracts";
 import { MutationObserver, QueryClient, QueryObserver } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import { spaceQueries } from "../query/query";

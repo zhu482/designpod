@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { deferred } from "@opendesignbot/core/test-async";
+import { deferred } from "@designpod/core/test-async";
 import { Pool } from "pg";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { PrismaClient } from "../database/client.js";

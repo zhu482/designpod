@@ -1,13 +1,13 @@
 import { useLingui } from "@lingui/react/macro";
-import { useTimeout } from "@opendesignbot/chat-ui/hooks";
-import type { VoiceChatGroup } from "@opendesignbot/core";
+import { useTimeout } from "@designpod/chat-ui/hooks";
+import type { VoiceChatGroup } from "@designpod/core";
 import {
   callRequestBlock,
   speechFromBlocks,
   voiceChatDuration,
   voiceChatSummary,
-} from "@opendesignbot/core";
-import { Button, buttonVariants, Collapsible, CollapsibleContent, cn } from "@opendesignbot/ui-web";
+} from "@designpod/core";
+import { Button, buttonVariants, Collapsible, CollapsibleContent, cn } from "@designpod/ui-web";
 import { ChevronDown, Phone, PhoneIncoming, PhoneMissed } from "lucide-react";
 import { useMemo, useState } from "react";
 import { BuiCard } from "../ai/primitives";

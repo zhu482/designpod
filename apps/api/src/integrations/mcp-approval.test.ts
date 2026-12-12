@@ -1,5 +1,5 @@
-import type * as db from "@opendesignbot/db";
-import { personalOrOrganizationItemIn } from "@opendesignbot/db";
+import type * as db from "@designpod/db";
+import { personalOrOrganizationItemIn } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import {
   queueMcpConnectedRun,
@@ -7,7 +7,7 @@ import {
   revertConnectedMcpApprovals,
 } from "./mcp-approval.js";
 
-vi.mock("@opendesignbot/db", async (original) => ({
+vi.mock("@designpod/db", async (original) => ({
   ...(await original<typeof db>()),
   appendEventInTransaction: vi.fn(async () => ({ seq: 1 })),
 }));

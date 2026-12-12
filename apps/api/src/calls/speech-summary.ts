@@ -1,9 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
-import type { AgentRunRequest, AgentRuntime, AgentRuntimeEvent } from "@opendesignbot/adapter-kit";
-import type { Actor } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { recordUsage } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+import type { AgentRunRequest, AgentRuntime, AgentRuntimeEvent } from "@designpod/adapter-kit";
+import type { Actor } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { recordUsage } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { SUMMARY_MAX_CHARS, speechSummaryInstructions } from "./speech-summary.prompt.js";
 
 // Under the phone's 8-second request timeout, so a slow summary falls back to the full reply.

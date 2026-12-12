@@ -1,5 +1,5 @@
 {
-  "name": "@loom/canvas-workbench",
+  "name": "@designpod/canvas-workbench",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -18,10 +18,10 @@
     "react-dom": ">=18.3.1"
   },
   "dependencies": {
-    "@loom/components": "workspace:*",
-    "@loom/contracts": "workspace:*",
-    "@loom/workbench-core": "workspace:*",
-    "@loom/workbench-ui": "workspace:*",
+    "@designpod/canvas-components": "workspace:*",
+    "@designpod/canvas-contracts": "workspace:*",
+    "@designpod/workbench-core": "workspace:*",
+    "@designpod/workbench-ui": "workspace:*",
     "idiomorph": "0.8.0",
     "lucide-react": "0.468.0",
     "micromark": "4.0.2",

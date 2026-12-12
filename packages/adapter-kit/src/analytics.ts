@@ -1,4 +1,4 @@
-import type { AnalyticsEvent, AnalyticsPersonProperties } from "@opendesignbot/contracts";
+import type { AnalyticsEvent, AnalyticsPersonProperties } from "@designpod/contracts";
 
 /** Optional, best-effort product measurement. Implementations must never throw or block work. */
 export interface ProductAnalytics {

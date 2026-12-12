@@ -8,23 +8,23 @@ import type {
   PaymentWalletProvider,
   SandboxProvider,
   SecretStore,
-} from "@opendesignbot/adapter-kit";
-import { routineJobKey, routineWakeupJob } from "@opendesignbot/adapter-kit";
-import type { RoutineWatch, RoutineWatchState, StoredRoutineWatchState } from "@opendesignbot/contracts";
+} from "@designpod/adapter-kit";
+import { routineJobKey, routineWakeupJob } from "@designpod/adapter-kit";
+import type { RoutineWatch, RoutineWatchState, StoredRoutineWatchState } from "@designpod/contracts";
 import {
   ROUTINE_WATCH_MIN_MINUTES,
   RoutineWatchSchema,
   RoutineWatchStateSchema,
-} from "@opendesignbot/contracts";
-import type { ActionApprovalRule } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import type { ActionApprovalRule } from "@designpod/core";
 import {
   connectorKindFromToolName,
   connectorToolApprovalIdentity,
   isAbandonedRequest,
   redactSecrets,
   watchToolRefusal,
-} from "@opendesignbot/core";
-import type { ComputerMode, PrismaClient, ThreadEvents } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { ComputerMode, PrismaClient, ThreadEvents } from "@designpod/db";
 import {
   appendEventInTransaction,
   connectionIn,
@@ -33,8 +33,8 @@ import {
   listApprovalRules,
   parseComputerMode,
   reportJsonColumnOnce,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { scheduleComputerSleep } from "../computers/computer-idle.js";
 import { ComputerBusyError, provisionComputer } from "../computers/computer-lifecycle.js";
 import { nativeShellCommandArgv } from "../computers/host/native-shell.js";

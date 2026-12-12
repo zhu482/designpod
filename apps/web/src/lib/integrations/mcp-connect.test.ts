@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { OdbDesktopMcpOAuthCallback, OdbDesktopOAuthCallback } from "@opendesignbot/contracts";
+import type { OdbDesktopMcpOAuthCallback, OdbDesktopOAuthCallback } from "@designpod/contracts";
 import { beforeEach, expect, it, vi } from "vitest";
 import { connectMcpEndpoint, connectMcpOauth, MCP_OAUTH_CHANNEL } from "./mcp-connect";
 

@@ -2,7 +2,7 @@ import { t } from "@lingui/core/macro";
 import type {
   OdbDesktopScreenshotCaptureResult,
   OdbDesktopScreenshotConfig,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import { desktopBridge } from "../platform/desktop";
 
 export type LoomScreenshotConfig = OdbDesktopScreenshotConfig;

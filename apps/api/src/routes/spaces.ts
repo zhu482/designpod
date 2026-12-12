@@ -1,7 +1,7 @@
 import { ORPCError } from "@orpc/server";
-import { spaceInvitationEmail } from "@opendesignbot/auth";
-import type { Actor, SpaceNavigation } from "@opendesignbot/contracts";
-import type { createGroupRepos, createRepos, PrismaClient } from "@opendesignbot/db";
+import { spaceInvitationEmail } from "@designpod/auth";
+import type { Actor, SpaceNavigation } from "@designpod/contracts";
+import type { createGroupRepos, createRepos, PrismaClient } from "@designpod/db";
 import {
   acceptSpaceInvite,
   accountPreferencesChangesScope,
@@ -27,7 +27,7 @@ import {
   SpaceNotFoundError,
   setSpaceSettingOverride,
   spaceSettingOverrides,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { hasChatHistory } from "../account/first-bot.js";
 import { otherSpaceOfBot, otherSpaceOfGroup } from "../bots/bot-space.js";
 import { invitationRecipientKey, sendInvitationEmail } from "../email/invitation-email.js";

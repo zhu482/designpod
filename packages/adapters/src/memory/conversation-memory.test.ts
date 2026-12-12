@@ -3,9 +3,9 @@ import type {
   BackgroundJob,
   SemanticMemoryProvider,
   SemanticMemoryResponse,
-} from "@opendesignbot/adapter-kit";
-import { memoryRetainTurnJob } from "@opendesignbot/adapter-kit";
-import type { PrismaClient } from "@opendesignbot/db";
+} from "@designpod/adapter-kit";
+import { memoryRetainTurnJob } from "@designpod/adapter-kit";
+import type { PrismaClient } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import { createHindsightProvider } from "../providers/memory/hindsight/hindsight-memory-provider.js";
 import {

@@ -10,15 +10,15 @@ import type {
   UnreferencedMachine,
   UnreferencedMachineRecords,
   WorkspaceExportLimits,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import {
   SandboxFileTooLargeError,
   SandboxRateLimitError,
   WorkspaceTooLargeError,
-} from "@opendesignbot/adapter-kit";
-import { anySignal, cancelResponseBody, parseRetryAfter } from "@opendesignbot/core";
-import { COMPUTER_CACHE_ENV } from "@opendesignbot/core/node/desktop-runtime";
-import { boundedSandboxCommandTimeoutMs } from "@opendesignbot/core/node/sandbox-command";
+} from "@designpod/adapter-kit";
+import { anySignal, cancelResponseBody, parseRetryAfter } from "@designpod/core";
+import { COMPUTER_CACHE_ENV } from "@designpod/core/node/desktop-runtime";
+import { boundedSandboxCommandTimeoutMs } from "@designpod/core/node/sandbox-command";
 import type * as Railway from "railway";
 import type { ConnectOptions, Sandbox, SandboxStatus } from "railway";
 import WebSocket from "ws";

@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Button } from '@loom/components';
+import { Button } from '@designpod/canvas-components';
 import {
   Check,
   ChevronDown,

@@ -6,7 +6,7 @@ import type {
   ModelsSimpleStreamOptions,
   ProviderHeaders,
 } from "@earendil-works/pi-ai";
-import { DEFAULT_MODEL_MAX_TOKENS } from "@opendesignbot/contracts";
+import { DEFAULT_MODEL_MAX_TOKENS } from "@designpod/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_MODEL_STREAM_MAX_RETRIES, MODEL_STREAM_TIMEOUT_MS } from "../pi-runtime-limits.js";
 import { resolveRuntimeModel } from "../pi-runtime-models.js";

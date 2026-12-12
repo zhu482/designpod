@@ -3,17 +3,17 @@ import type {
   AgentRuntime,
   JobPublisher,
   SemanticMemoryResponse,
-} from "@opendesignbot/adapter-kit";
-import { historyCompactJob } from "@opendesignbot/adapter-kit";
-import type { MessageBlock } from "@opendesignbot/contracts";
-import { deferred } from "@opendesignbot/core/test-async";
-import type { PrismaClient } from "@opendesignbot/db";
+} from "@designpod/adapter-kit";
+import { historyCompactJob } from "@designpod/adapter-kit";
+import type { MessageBlock } from "@designpod/contracts";
+import { deferred } from "@designpod/core/test-async";
+import type { PrismaClient } from "@designpod/db";
 import {
   createLogger,
   createTestSink,
   installLogger,
   wrapJobPayload,
-} from "@opendesignbot/logging";
+} from "@designpod/logging";
 import { describe, expect, it, vi } from "vitest";
 import {
   COMPACTION_BATCH_SIZE,

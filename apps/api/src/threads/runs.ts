@@ -1,5 +1,5 @@
-import type { Actor, RunActivityRow, RunStatus, RunTrigger } from "@opendesignbot/contracts";
-import { MessageBlock } from "@opendesignbot/contracts";
+import type { Actor, RunActivityRow, RunStatus, RunTrigger } from "@designpod/contracts";
+import { MessageBlock } from "@designpod/contracts";
 import {
   ACTIVE_RUN_STATUSES,
   BACKGROUND_HELPER_TRIGGER,
@@ -8,9 +8,9 @@ import {
   displayName,
   HELPER_RESULT_TRIGGER,
   truncatePlainText,
-} from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { Prisma } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { Prisma } from "@designpod/db";
 
 const RECENT_LIMIT = 20;
 // Background ticket work belongs on the board, not in the activity list. A background helper and

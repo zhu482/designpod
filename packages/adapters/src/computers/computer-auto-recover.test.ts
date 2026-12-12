@@ -2,10 +2,10 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type * as TimersPromises from "node:timers/promises";
-import type { AdapterContext } from "@opendesignbot/adapter-kit";
-import { SandboxDamagedError } from "@opendesignbot/adapter-kit";
-import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
-import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
+import type { AdapterContext } from "@designpod/adapter-kit";
+import { SandboxDamagedError } from "@designpod/adapter-kit";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
+import { createLogger, createTestSink, installLogger } from "@designpod/logging";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   FakeBoatApi,

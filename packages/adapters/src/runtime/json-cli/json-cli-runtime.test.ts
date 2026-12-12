@@ -1,7 +1,7 @@
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AgentRunRequest, AgentRuntime, AgentRuntimeEvent } from "@opendesignbot/adapter-kit";
+import type { AgentRunRequest, AgentRuntime, AgentRuntimeEvent } from "@designpod/adapter-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { agentCli } from "../../cli-models/agent-clis.js";
 import {

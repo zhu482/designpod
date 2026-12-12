@@ -3,11 +3,11 @@ import type {
   PaymentWalletCredential,
   PaymentWalletProvider,
   SecretStore,
-} from "@opendesignbot/adapter-kit";
-import { PaymentWalletDisconnected, SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
-import type { PaymentWalletStatus } from "@opendesignbot/contracts";
-import type { PaymentWallet, Prisma, PrismaClient } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { PaymentWalletDisconnected, SecretStoreUnavailableError } from "@designpod/adapter-kit";
+import type { PaymentWalletStatus } from "@designpod/contracts";
+import type { PaymentWallet, Prisma, PrismaClient } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { advisoryLock } from "../locks/advisory-lock.js";
 import { withRefreshLock } from "../locks/refresh-lock.js";
 import type { SecretCleanup, SecretCleanupDeps } from "../secrets/secret-cleanup.js";

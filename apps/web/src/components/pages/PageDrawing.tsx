@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
-import { useTimeout } from "@opendesignbot/chat-ui/hooks";
-import type { PageSectionAnchor, PageState } from "@opendesignbot/contracts";
+import { useTimeout } from "@designpod/chat-ui/hooks";
+import type { PageSectionAnchor, PageState } from "@designpod/contracts";
 import type { ComponentProps } from "react";
 import { useCallback, useState } from "react";
 import { PageFrame } from "./PageFrame";

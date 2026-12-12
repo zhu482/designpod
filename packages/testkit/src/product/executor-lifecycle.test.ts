@@ -7,9 +7,9 @@ import {
   ComputerBusyError,
   DestinationEmulator,
   releaseComputerExecutionLease,
-} from "@opendesignbot/adapters";
-import type { createApp } from "@opendesignbot/api/app";
-import { approvalEffectKey } from "@opendesignbot/core/node/approval-effect-key";
+} from "@designpod/adapters";
+import type { createApp } from "@designpod/api/app";
+import { approvalEffectKey } from "@designpod/core/node/approval-effect-key";
 import {
   createDb,
   createThreadEvents,
@@ -17,7 +17,7 @@ import {
   loadRunHistoryMessages,
   runAsSystem,
   runAsTenant,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { discardBotIntroFromCreate } from "../discard-bot-intro.js";
 import { asSystem } from "../system-db.js";
@@ -37,7 +37,7 @@ describeIntegration("run executor lifecycle", () => {
   const stamp = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
   beforeAll(async () => {
-    const { createApp } = await import("@opendesignbot/api/app");
+    const { createApp } = await import("@designpod/api/app");
     handles = await createApp({
       databaseUrl: process.env.DATABASE_URL!,
       dataDir,

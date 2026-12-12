@@ -1,6 +1,6 @@
-import type { Bot, BotSection, Group } from "@opendesignbot/contracts";
-import { chatSnoozed, groupBotsForSidebar } from "@opendesignbot/core";
-import { bestEffort } from "@opendesignbot/logging/best-effort";
+import type { Bot, BotSection, Group } from "@designpod/contracts";
+import { chatSnoozed, groupBotsForSidebar } from "@designpod/core";
+import { bestEffort } from "@designpod/logging/best-effort";
 import type { Dispatch, SetStateAction } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { NavigateFunction } from "react-router-dom";

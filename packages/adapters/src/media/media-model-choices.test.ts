@@ -1,6 +1,6 @@
-import type * as Db from "@opendesignbot/db";
-import type { ModelRoleTarget, PrismaClient } from "@opendesignbot/db";
-import { updateModelRole } from "@opendesignbot/db";
+import type * as Db from "@designpod/db";
+import type { ModelRoleTarget, PrismaClient } from "@designpod/db";
+import { updateModelRole } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import { clearOpenRouterMediaModelsForTest } from "../providers/media/openrouter/openrouter-media-models.js";
 import {
@@ -9,7 +9,7 @@ import {
   setMediaModel,
 } from "./media-model-choices.js";
 
-vi.mock("@opendesignbot/db", async (importOriginal) => ({
+vi.mock("@designpod/db", async (importOriginal) => ({
   ...(await importOriginal<typeof Db>()),
   updateModelRole: vi.fn(),
 }));

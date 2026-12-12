@@ -1,4 +1,4 @@
-import { GROUP_MEMBER_MAX } from "@opendesignbot/contracts";
+import { GROUP_MEMBER_MAX } from "@designpod/contracts";
 import { describe, expect, it } from "vitest";
 import { resolveRosterDrop } from "./roster-drop";
 

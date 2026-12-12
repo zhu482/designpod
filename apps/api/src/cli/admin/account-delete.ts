@@ -13,7 +13,7 @@ import {
   SpaceMemoryProviderResolver,
   UserDevices,
   userDeviceForwardSecret,
-} from "@opendesignbot/adapters";
+} from "@designpod/adapters";
 import {
   assertNoOwnedOrganizationWithMembers,
   clearAccountIdentity,
@@ -23,8 +23,8 @@ import {
   personalOrganizationIds,
   recordAuditEvent,
   recordSecurityEvent,
-} from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import { accountDeletionHooks } from "../../auth/session-hooks.js";
 import { revokeUserDevices } from "../../auth/user-devices.js";
 import { createBillingService } from "../../billing/billing.js";

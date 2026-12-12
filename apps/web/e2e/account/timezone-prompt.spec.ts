@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import type { Me } from "@opendesignbot/contracts";
+import type { Me } from "@designpod/contracts";
 import { captureScreenshot, completeOnboarding, rpc, signup } from "../helpers/helpers";
 
 test.use({ timezoneId: "Asia/Tokyo" });

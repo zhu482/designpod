@@ -1,9 +1,9 @@
 import { useLingui } from "@lingui/react/macro";
-import { useTimeout } from "@opendesignbot/chat-ui/hooks";
-import type { Bot } from "@opendesignbot/contracts";
-import { nextIncomingCall, respondToIncomingCall } from "@opendesignbot/core";
-import { bestEffort } from "@opendesignbot/logging/best-effort";
-import { BotAvatar, Button, defaultBotAvatarValue } from "@opendesignbot/ui-web";
+import { useTimeout } from "@designpod/chat-ui/hooks";
+import type { Bot } from "@designpod/contracts";
+import { nextIncomingCall, respondToIncomingCall } from "@designpod/core";
+import { bestEffort } from "@designpod/logging/best-effort";
+import { BotAvatar, Button, defaultBotAvatarValue } from "@designpod/ui-web";
 import { Phone, PhoneOff } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { callAutoLanguage } from "../../lib/calls/call-language-preference";

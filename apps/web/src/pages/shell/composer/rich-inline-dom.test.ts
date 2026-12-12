@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import type { ComposerMentionBinding } from "@opendesignbot/core";
+import type { ComposerMentionBinding } from "@designpod/core";
 import { describe, expect, it } from "vitest";
 import type { InlineTokenBinding } from "./inline-attachments";
 import { INLINE_TOKEN_SENTINEL } from "./inline-attachments";

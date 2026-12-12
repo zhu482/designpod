@@ -1,6 +1,6 @@
-import type { RealtimeFanout } from "@opendesignbot/adapter-kit";
-import type { ProductEvent } from "@opendesignbot/contracts";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
+import type { RealtimeFanout } from "@designpod/adapter-kit";
+import type { ProductEvent } from "@designpod/contracts";
+import { bestEffort, getLogger } from "@designpod/logging";
 import type { PrismaClient } from "../database/client.js";
 import { JsonObject, readJsonColumn } from "../database/json-column.js";
 import { readRunTimingFields } from "../runs/run-timing.js";

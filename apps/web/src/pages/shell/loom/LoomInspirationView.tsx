@@ -1,8 +1,8 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { t as coreT, msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { emitLoomCanvasEvent } from "@loom/canvas-workbench/events";
-import type { DesignSystemAssetSummary } from "@loom/contracts/design-system";
+import { emitLoomCanvasEvent } from "@designpod/canvas-workbench/events";
+import type { DesignSystemAssetSummary } from "@designpod/canvas-contracts/design-system";
 import type {
   DailyReport,
   DailyReportKind,
@@ -10,10 +10,10 @@ import type {
   PromptGalleryCollectStatus,
   PromptGalleryListItem,
   WebInspirationItem,
-} from "@loom/contracts/inspiration";
-import type { Bot } from "@opendesignbot/contracts";
-import type { connectedAppMarks } from "@opendesignbot/core";
-import { humanizeUiError, ListSearchInput, toast } from "@opendesignbot/ui-web";
+} from "@designpod/canvas-contracts/inspiration";
+import type { Bot } from "@designpod/contracts";
+import type { connectedAppMarks } from "@designpod/core";
+import { humanizeUiError, ListSearchInput, toast } from "@designpod/ui-web";
 import {
   LayoutGrid as Blocks,
   Bot as BotIcon,

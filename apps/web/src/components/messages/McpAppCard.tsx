@@ -1,10 +1,10 @@
 import { useLingui } from "@lingui/react/macro";
-import { useTimeout } from "@opendesignbot/chat-ui/hooks";
-import { useExternalLinkOpener } from "@opendesignbot/chat-ui/web";
-import type { MessageBlock } from "@opendesignbot/contracts";
-import { MCP_APP_VIEWER_PATH } from "@opendesignbot/contracts/content-security-policy";
-import { createMcpAppHost, mcpAppCsp, mcpAppDocument } from "@opendesignbot/core";
-import { cn } from "@opendesignbot/ui-web";
+import { useTimeout } from "@designpod/chat-ui/hooks";
+import { useExternalLinkOpener } from "@designpod/chat-ui/web";
+import type { MessageBlock } from "@designpod/contracts";
+import { MCP_APP_VIEWER_PATH } from "@designpod/contracts/content-security-policy";
+import { createMcpAppHost, mcpAppCsp, mcpAppDocument } from "@designpod/core";
+import { cn } from "@designpod/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { composerDraftKey, offerComposerText } from "../../lib/composer/composer-draft";

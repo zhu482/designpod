@@ -1,20 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { createRouterClient, ORPCError, onError } from "@orpc/server";
-import type { JobPublisher } from "@opendesignbot/adapter-kit";
-import { taskCallbackJob } from "@opendesignbot/adapter-kit";
+import type { JobPublisher } from "@designpod/adapter-kit";
+import { taskCallbackJob } from "@designpod/adapter-kit";
 import {
   apiKeyStillGrants,
   assertCallbackUrl,
   readPublicTask,
   taskCallbackSecret,
-} from "@opendesignbot/adapters";
-import type { Auth } from "@opendesignbot/auth";
-import type { McpOAuthGrant } from "@opendesignbot/auth/mcp-oauth";
-import type { Actor, PublicBot, PublicTask } from "@opendesignbot/contracts";
-import { taskSettled } from "@opendesignbot/contracts";
-import { ClientError, deadlineSignal } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { runAsSystem, runAsTenant } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import type { Auth } from "@designpod/auth";
+import type { McpOAuthGrant } from "@designpod/auth/mcp-oauth";
+import type { Actor, PublicBot, PublicTask } from "@designpod/contracts";
+import { taskSettled } from "@designpod/contracts";
+import { ClientError, deadlineSignal } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { runAsSystem, runAsTenant } from "@designpod/db";
 import { clientErrorStatus } from "../client-error-status.js";
 import type { createRouter } from "../router.js";
 import { handleRpcError } from "../rpc-errors.js";

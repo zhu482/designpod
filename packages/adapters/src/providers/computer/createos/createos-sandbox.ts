@@ -16,20 +16,20 @@ import type {
   ScreenSession,
   UnreferencedMachine,
   UnreferencedMachineRecords,
-} from "@opendesignbot/adapter-kit";
-import { SandboxFileTooLargeError, SandboxUnavailableError } from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
+import { SandboxFileTooLargeError, SandboxUnavailableError } from "@designpod/adapter-kit";
 import {
   deadlineSignal,
   ResponseTooLargeError,
   readErrorTextWithin,
   readResponseWithin,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import {
   browserProfilePathForScreen,
   DEFAULT_DESKTOP_ENV,
   quiesceBrowserProfilesCommand,
-} from "@opendesignbot/core/node/desktop-runtime";
-import { boundedSandboxCommandTimeoutMs } from "@opendesignbot/core/node/sandbox-command";
+} from "@designpod/core/node/desktop-runtime";
+import { boundedSandboxCommandTimeoutMs } from "@designpod/core/node/sandbox-command";
 import { computerIdleSleepEnabled, sandboxIdleMs } from "../../../computers/computer-idle.js";
 import {
   deleteUnreferencedMachine,

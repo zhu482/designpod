@@ -1,13 +1,13 @@
-import type { SpeechClip } from "@opendesignbot/adapter-kit";
+import type { SpeechClip } from "@designpod/adapter-kit";
 import {
   MEETING_MEDIA_PATH,
   meetingMediaPageUrl,
   meetingMediaSignature,
-} from "@opendesignbot/adapters/meeting-media";
-import type { Actor } from "@opendesignbot/contracts";
-import { pollUntil, requestDeadline } from "@opendesignbot/core";
-import { timingSafeStringEqual } from "@opendesignbot/core/node/secrets-guard";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapters/meeting-media";
+import type { Actor } from "@designpod/contracts";
+import { pollUntil, requestDeadline } from "@designpod/core";
+import { timingSafeStringEqual } from "@designpod/core/node/secrets-guard";
+import { getLogger } from "@designpod/logging";
 import type { Hono } from "hono";
 import * as z from "zod";
 import { parseJson, readBoundedBody, readBoundedBytes } from "../../http/http-body.js";

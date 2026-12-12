@@ -1,6 +1,6 @@
-import type { Actor } from "@opendesignbot/contracts";
-import { canonicalPiProviderId } from "@opendesignbot/contracts";
-import { connectedModelChoices as pickerModelChoices } from "@opendesignbot/core";
+import type { Actor } from "@designpod/contracts";
+import { canonicalPiProviderId } from "@designpod/contracts";
+import { connectedModelChoices as pickerModelChoices } from "@designpod/core";
 import { listAvailablePiCatalog } from "../runtime/pi/models/pi-catalog-availability.js";
 import type { PiCatalogEntry } from "../runtime/pi/models/pi-models.js";
 import { listPiCatalog, offeredCatalog } from "../runtime/pi/models/pi-models.js";

@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { buttonVariants } from "@opendesignbot/ui-web";
+import { buttonVariants } from "@designpod/ui-web";
 import { MessagesSquare, SquareKanban } from "lucide-react";
 import type { ReactNode } from "react";
 import { createContext, Suspense, use } from "react";

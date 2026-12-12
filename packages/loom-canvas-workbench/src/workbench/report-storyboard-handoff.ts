@@ -1,4 +1,4 @@
-import { parseWorkflowReport, reportStoryboardTasks, type WorkflowResultArtifact } from '@loom/contracts';
+import { parseWorkflowReport, reportStoryboardTasks, type WorkflowResultArtifact } from '@designpod/canvas-contracts';
 import { STORYBOARD_CARD_DEFAULT_HEIGHT, STORYBOARD_CARD_DEFAULT_WIDTH, type CanvasBasicNode } from './BasicCanvasNode';
 import { buildStoryboardGenerationPrompt, createDefaultStoryboardPlan } from './storyboard-card';
 import type { AgentTaskSubmitter } from '../platform/agent-bridge';

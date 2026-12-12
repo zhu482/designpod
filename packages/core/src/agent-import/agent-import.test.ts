@@ -1,11 +1,11 @@
-import type { AgentImportFile } from "@opendesignbot/contracts";
+import type { AgentImportFile } from "@designpod/contracts";
 import {
   AGENT_IMPORT_MAX_FILES,
   BOT_INSTRUCTIONS_MAX_LENGTH,
   ODB_BOT_EXPORT_PATH,
   ROUTINE_NAME_MAX_LENGTH,
-} from "@opendesignbot/contracts";
-import { expectLinearTime } from "@opendesignbot/contracts/test-timing";
+} from "@designpod/contracts";
+import { expectLinearTime } from "@designpod/contracts/test-timing";
 import { describe, expect, it } from "vitest";
 import { parseSkillMd } from "../skills/agent-skill.js";
 import {

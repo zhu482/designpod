@@ -1,13 +1,13 @@
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { getLoomMediaModelsCatalog } from "@loom/engine/media/models";
-import type { FontMood, ReferenceFidelityTarget } from "@loom/engine/web-design";
+import { getLoomMediaModelsCatalog } from "@designpod/studio-engine/media/models";
+import type { FontMood, ReferenceFidelityTarget } from "@designpod/studio-engine/web-design";
 import {
   auditRenderedWebpageHtml,
   LOOM_FONT_PAIRINGS,
   LOOM_ICON_FAMILIES,
   searchFontCatalog,
-} from "@loom/engine/web-design";
+} from "@designpod/studio-engine/web-design";
 import type { MultiToolImageInput } from "../../media/tool-result-image.js";
 import { multiImageToolResult } from "../../media/tool-result-image.js";
 import type { RunContext } from "../assembly/run-context.js";

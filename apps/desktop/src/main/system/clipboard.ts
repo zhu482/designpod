@@ -1,4 +1,4 @@
-import { secureHttpOrigin } from "@opendesignbot/contracts/network-host";
+import { secureHttpOrigin } from "@designpod/contracts/network-host";
 import type { AppTarget } from "../windows/app-frame.js";
 
 export function createClipboardHandler(

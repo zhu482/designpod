@@ -1,5 +1,5 @@
-import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
-import * as adapters from "@opendesignbot/adapters";
+import { SecretStoreUnavailableError } from "@designpod/adapter-kit";
+import * as adapters from "@designpod/adapters";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   availableModel,

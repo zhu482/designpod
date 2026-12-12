@@ -1,5 +1,5 @@
-import type { MessageBlock, MessageReaction } from "@opendesignbot/contracts";
-import { MessageReactionSchema } from "@opendesignbot/contracts";
+import type { MessageBlock, MessageReaction } from "@designpod/contracts";
+import { MessageReactionSchema } from "@designpod/contracts";
 
 type ReactionMessage = {
   id: string;

@@ -5,9 +5,9 @@ import {
   habitsFilePathForBot,
   readConfirmedLoomBotHabitDefaults,
   readConfirmedLoomBotHabitsPrompt,
-} from "@loom/engine/bot-habits";
-import { LoomPersonalAssetStore } from "@loom/engine/personal-assets-store";
-import type { Actor } from "@opendesignbot/contracts";
+} from "@designpod/studio-engine/bot-habits";
+import { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
+import type { Actor } from "@designpod/contracts";
 import { Hono } from "hono";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {

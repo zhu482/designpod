@@ -1,4 +1,4 @@
-import type { DesktopSetup } from "@opendesignbot/contracts";
+import type { DesktopSetup } from "@designpod/contracts";
 import type { BrowserWindow } from "electron";
 import type { UserDeviceAccess } from "./devices/user-device.js";
 import type { prepareHostComputer } from "./this-computer/host-computer.js";

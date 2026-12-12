@@ -1,7 +1,7 @@
 import { once } from "node:events";
 import { createServer } from "node:http";
-import { VoiceAccountError } from "@opendesignbot/adapter-kit";
-import { ResponseTooLargeError } from "@opendesignbot/core";
+import { VoiceAccountError } from "@designpod/adapter-kit";
+import { ResponseTooLargeError } from "@designpod/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   MAX_VOICE_JSON_BYTES,

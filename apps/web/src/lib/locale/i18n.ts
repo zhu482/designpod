@@ -14,8 +14,8 @@ type CatalogModule = { messages: CatalogMessages };
 type CatalogLoader = () => Promise<CatalogModule>;
 
 const defaultCatalogLoaders: Record<UiLocale, CatalogLoader> = {
-  en: () => import("@opendesignbot/i18n/locales/en/messages.po") as Promise<CatalogModule>,
-  "zh-CN": () => import("@opendesignbot/i18n/locales/zh-CN/messages.po") as Promise<CatalogModule>,
+  en: () => import("@designpod/i18n/locales/en/messages.po") as Promise<CatalogModule>,
+  "zh-CN": () => import("@designpod/i18n/locales/zh-CN/messages.po") as Promise<CatalogModule>,
 };
 
 let catalogLoaders: Record<UiLocale, CatalogLoader> = defaultCatalogLoaders;

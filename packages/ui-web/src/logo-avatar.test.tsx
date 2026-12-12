@@ -1,5 +1,5 @@
-import { BOT_COLOR_LIST } from "@opendesignbot/contracts";
-import { contrastRatio, seededLogoAvatarColor } from "@opendesignbot/core";
+import { BOT_COLOR_LIST } from "@designpod/contracts";
+import { contrastRatio, seededLogoAvatarColor } from "@designpod/core";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { BotAvatar } from "./bot-avatar.js";

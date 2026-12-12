@@ -1,29 +1,29 @@
-import type { AppCliId } from "@loom/engine/app-cli-manager";
-import { isAppCliId, LoomAppCliManager } from "@loom/engine/app-cli-manager";
-import type { JobPublisher, SecretStore } from "@opendesignbot/adapter-kit";
-import type { McpStdioPolicy } from "@opendesignbot/adapters";
+import type { AppCliId } from "@designpod/studio-engine/app-cli-manager";
+import { isAppCliId, LoomAppCliManager } from "@designpod/studio-engine/app-cli-manager";
+import type { JobPublisher, SecretStore } from "@designpod/adapter-kit";
+import type { McpStdioPolicy } from "@designpod/adapters";
 import {
   assertNoMcpEndpointCredential,
   assertSafeRemoteUrl,
   buildMcpCredentialBlob,
   mcpStdioRefusal,
-} from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import { McpRemoteEndpointSchema } from "@opendesignbot/contracts";
+} from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import { McpRemoteEndpointSchema } from "@designpod/contracts";
 import {
   CURATED_CLI_CONNECTOR_ID,
   CURATED_MCP_CONNECTOR_ID,
   deriveMcpSlug,
   findCuratedApp,
   normalizeCuratedEndpoint,
-} from "@opendesignbot/core";
-import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
 import {
   availableInSpace,
   IsolationError,
   isUniqueViolation,
   runAsTenant,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import type { Context, Hono } from "hono";
 import {
   provisionCompanionSkill,
@@ -296,7 +296,7 @@ export function mountLoomAppCliRoutes(app: Hono, deps: MountLoomAppCliRoutesDeps
             statusCode: 403 as const,
           };
         }
-        const { APP_CLI_DESCRIPTORS } = await import("@loom/engine/app-cli-manager");
+        const { APP_CLI_DESCRIPTORS } = await import("@designpod/studio-engine/app-cli-manager");
         const descriptor = APP_CLI_DESCRIPTORS[cliId];
         const envKey = descriptor.tokenEnvVar ?? "TOKEN";
         const canRegisterStdio =

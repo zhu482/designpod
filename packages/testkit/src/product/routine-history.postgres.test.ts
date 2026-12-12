@@ -1,8 +1,8 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { RoutineHistory } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { RoutineHistory } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sessionCookieHeader } from "../index.js";
 import { asSystem } from "../system-db.js";
@@ -24,7 +24,7 @@ describeHistory("routines.history late starts", () => {
   const dataDir = mkdtempSync(path.join(tmpdir(), "odb-routine-history-"));
 
   beforeAll(async () => {
-    const { createApp } = await import("@opendesignbot/api/app");
+    const { createApp } = await import("@designpod/api/app");
     const handles = await createApp({
       databaseUrl: process.env.DATABASE_URL!,
       dataDir,

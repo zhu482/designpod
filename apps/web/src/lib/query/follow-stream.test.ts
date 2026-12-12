@@ -1,4 +1,4 @@
-import { deferred } from "@opendesignbot/core/test-async";
+import { deferred } from "@designpod/core/test-async";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { followStream } from "./follow-stream";
 

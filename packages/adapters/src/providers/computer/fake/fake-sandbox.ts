@@ -12,9 +12,9 @@ import type {
   ScreenRequest,
   ScreenSession,
   TerminalRequest,
-} from "@opendesignbot/adapter-kit";
-import { SandboxFileTooLargeError } from "@opendesignbot/adapter-kit";
-import { canReleaseScreenLease, canTakeScreenLease } from "@opendesignbot/core/node/screen-lease";
+} from "@designpod/adapter-kit";
+import { SandboxFileTooLargeError } from "@designpod/adapter-kit";
+import { canReleaseScreenLease, canTakeScreenLease } from "@designpod/core/node/screen-lease";
 import { sandboxCommandEnvironment } from "../../../computers/sandbox/sandbox-command-environment.js";
 import {
   ComputerScreenUnavailableError,

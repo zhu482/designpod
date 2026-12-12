@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import type { AdapterContext, ConnectorCall } from "@opendesignbot/adapter-kit";
+import type { AdapterContext, ConnectorCall } from "@designpod/adapter-kit";
 import { describe, expect, it } from "vitest";
 import type { EvalCase, Evidence } from "./cases.js";
 import {

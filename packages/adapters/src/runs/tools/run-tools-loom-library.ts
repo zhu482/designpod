@@ -1,10 +1,10 @@
-import { pickLoomText } from "@loom/engine";
+import { pickLoomText } from "@designpod/studio-engine";
 import { existsSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
-import type { LoomPersonalAsset, LoomPersonalAssetPatchInput } from "@loom/contracts/ipc";
-import { LoomPersonalAssetAnalysisService } from "@loom/engine/personal-asset-analysis";
-import { collectWorkflowLineageFromStore } from "@loom/engine/workflows/workflow-runner";
+import type { LoomPersonalAsset, LoomPersonalAssetPatchInput } from "@designpod/canvas-contracts/ipc";
+import { LoomPersonalAssetAnalysisService } from "@designpod/studio-engine/personal-asset-analysis";
+import { collectWorkflowLineageFromStore } from "@designpod/studio-engine/workflows/workflow-runner";
 import { runOneShotModelPrompt } from "../../models/model-oneshot.js";
 import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";

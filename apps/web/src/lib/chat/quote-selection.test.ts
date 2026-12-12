@@ -1,5 +1,5 @@
-import type { ThreadMessage } from "@opendesignbot/contracts";
-import { REPLY_QUOTE_MAX_LENGTH } from "@opendesignbot/contracts";
+import type { ThreadMessage } from "@designpod/contracts";
+import { REPLY_QUOTE_MAX_LENGTH } from "@designpod/contracts";
 import { describe, expect, it } from "vitest";
 import { quoteDraftForSelection } from "./quote-selection.js";
 

@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { ORPCError } from "@orpc/server";
-import type { AgentHomeStore, JobPublisher, SandboxProvider } from "@opendesignbot/adapter-kit";
+import type { AgentHomeStore, JobPublisher, SandboxProvider } from "@designpod/adapter-kit";
 import {
   createAdapterContext,
   skillTeachingExpireJob,
   skillTeachingExpireJobKey,
-} from "@opendesignbot/adapter-kit";
-import type { TaughtSkillRow, TeachComputerInput } from "@opendesignbot/adapters";
+} from "@designpod/adapter-kit";
+import type { TaughtSkillRow, TeachComputerInput } from "@designpod/adapters";
 import {
   acquireComputerExecutionLease,
   anotherPersonHoldsControl,
@@ -27,9 +27,9 @@ import {
   sandboxKindCapabilities,
   screenLeaseIdForRun,
   wakeRun,
-} from "@opendesignbot/adapters";
-import type { Actor, MessageBlock, TaughtSkill } from "@opendesignbot/contracts";
-import type { SkillPlaybook, TeachRecordingEvent } from "@opendesignbot/core";
+} from "@designpod/adapters";
+import type { Actor, MessageBlock, TaughtSkill } from "@designpod/contracts";
+import type { SkillPlaybook, TeachRecordingEvent } from "@designpod/core";
 import {
   ACTIVE_RUN_STATUSES,
   buildPlaybookFromRecording,
@@ -37,8 +37,8 @@ import {
   computerUsingRuns,
   formatSkillRunPrompt,
   teachRecordingTtlMs,
-} from "@opendesignbot/core";
-import type { createRepos, PrismaClient, ThreadEvents } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { createRepos, PrismaClient, ThreadEvents } from "@designpod/db";
 import {
   changeMessageBlocks,
   clearEndedRunState,
@@ -46,8 +46,8 @@ import {
   IsolationError,
   isUniqueViolation,
   storedMessageBlocks,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { takeComputerControl } from "../computers/computer-control.js";
 
 export interface TaughtSkillsDeps {

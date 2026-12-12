@@ -6,7 +6,7 @@ import type {
   JobPublisher,
   RealtimeFanout,
   SandboxProvider,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import {
   computerControlExpireJobKey,
   machineCleanupJobKey,
@@ -15,9 +15,9 @@ import {
   SandboxSizeUnavailableError,
   SandboxUnavailableError,
   SandboxUnresponsiveError,
-} from "@opendesignbot/adapter-kit";
-import type { ComputerSize, ComputerUpdate } from "@opendesignbot/contracts";
-import { COMPUTER_RECOVERY_REQUIRED_ERROR } from "@opendesignbot/contracts";
+} from "@designpod/adapter-kit";
+import type { ComputerSize, ComputerUpdate } from "@designpod/contracts";
+import { COMPUTER_RECOVERY_REQUIRED_ERROR } from "@designpod/contracts";
 import {
   ACTIVE_RUN_STATUSES,
   abortableDelay,
@@ -27,9 +27,9 @@ import {
   PERSON_RUN_TRIGGERS,
   pollUntil,
   WakeLatch,
-} from "@opendesignbot/core";
-import { parseScreenLeaseId, screenLeaseId } from "@opendesignbot/core/node/screen-lease";
-import type { Prisma, PrismaClient, ThreadEvents } from "@opendesignbot/db";
+} from "@designpod/core";
+import { parseScreenLeaseId, screenLeaseId } from "@designpod/core/node/screen-lease";
+import type { Prisma, PrismaClient, ThreadEvents } from "@designpod/db";
 import {
   computerLeaseTopic,
   expireComputerExecutionLeases,
@@ -40,8 +40,8 @@ import {
   recordComputerRunStart,
   spaceTakesWork,
   withTransactionRetry,
-} from "@opendesignbot/db";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { bestEffort, getLogger } from "@designpod/logging";
 import { resolveAgentHomePath } from "../storage/home.js";
 import { ObjectAgentHomeStore } from "../storage/home-object-store.js";
 import {

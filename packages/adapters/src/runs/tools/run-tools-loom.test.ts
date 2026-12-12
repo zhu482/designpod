@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildLoomCanvasMapForPrompt } from "@loom/engine/canvas-context";
+import { buildLoomCanvasMapForPrompt } from "@designpod/studio-engine/canvas-context";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall } from "./run-tool-gate.js";

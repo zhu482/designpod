@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { browserMeetingMediaEmulator } from "@opendesignbot/api/test-meeting-media";
-import { deferred } from "@opendesignbot/core/test-async";
+import { browserMeetingMediaEmulator } from "@designpod/api/test-meeting-media";
+import { deferred } from "@designpod/core/test-async";
 import { captureScreenshot } from "../helpers/helpers";
 
 type MeetingAudioProbe = typeof window & {

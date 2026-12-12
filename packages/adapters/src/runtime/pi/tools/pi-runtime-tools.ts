@@ -8,10 +8,10 @@ import type {
   AgentToolExecutionResult,
   ConnectorTool,
   ModelCallObserver,
-} from "@opendesignbot/adapter-kit";
-import { DEFAULT_CONTEXT_STRATEGY } from "@opendesignbot/adapter-kit";
-import { FLEET_TOOL_NAMES } from "@opendesignbot/contracts";
-import { batchActions, humanizeToolName, redactSecrets } from "@opendesignbot/core";
+} from "@designpod/adapter-kit";
+import { DEFAULT_CONTEXT_STRATEGY } from "@designpod/adapter-kit";
+import { FLEET_TOOL_NAMES } from "@designpod/contracts";
+import { batchActions, humanizeToolName, redactSecrets } from "@designpod/core";
 import { MAX_APPROVAL_DETAIL_LENGTH } from "../../../approvals/approval-ask.js";
 import {
   isInternalTermination,

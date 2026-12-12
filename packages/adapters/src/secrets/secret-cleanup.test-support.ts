@@ -1,4 +1,4 @@
-import type { BackgroundJob } from "@opendesignbot/adapter-kit";
+import type { BackgroundJob } from "@designpod/adapter-kit";
 import { vi } from "vitest";
 import type { SecretCleanup, SecretCleanupDeps } from "./secret-cleanup.js";
 import { retrySecretCleanup } from "./secret-cleanup.js";

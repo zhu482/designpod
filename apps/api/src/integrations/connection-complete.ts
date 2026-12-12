@@ -1,5 +1,5 @@
-import type { BackgroundJobPayloads } from "@opendesignbot/adapter-kit";
-import { connectionCleanupJob } from "@opendesignbot/adapter-kit";
+import type { BackgroundJobPayloads } from "@designpod/adapter-kit";
+import { connectionCleanupJob } from "@designpod/adapter-kit";
 import {
   connectionCleanupRetryAt,
   connectionOwnerWhere,
@@ -11,11 +11,11 @@ import {
   providerScopeKey,
   readHostedSignIn,
   tryLockProviderConnectionScope,
-} from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
-import { IsolationError, ProviderTransactionBusyError, recordSecurityEvent } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
+import { IsolationError, ProviderTransactionBusyError, recordSecurityEvent } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { connectionCreatedEvent } from "../auth/security-audit.js";
 import type { RouterDeps } from "../router.js";
 import {

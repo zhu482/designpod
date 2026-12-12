@@ -1,7 +1,7 @@
-import type { BackgroundJob, JobPublisher } from "@opendesignbot/adapter-kit";
-import { ResponseTooLargeError } from "@opendesignbot/core";
-import { deferred } from "@opendesignbot/core/test-async";
-import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
+import type { BackgroundJob, JobPublisher } from "@designpod/adapter-kit";
+import { ResponseTooLargeError } from "@designpod/core";
+import { deferred } from "@designpod/core/test-async";
+import { createLogger, createTestSink, installLogger } from "@designpod/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { credentialDigest } from "../secrets/credential-digest.js";
 import type { ExpoPushTicket } from "./expo-push.js";

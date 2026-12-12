@@ -6,10 +6,10 @@ import {
   ExpoPushProvider,
   FakeComposioClient,
   PrismaPushTokenStore,
-} from "@opendesignbot/adapters";
-import type { createApp } from "@opendesignbot/api/app";
-import type { appContract, RpcOutput, Space, SpaceNavigation } from "@opendesignbot/contracts";
-import { APPROVAL_RULES_CHANGED } from "@opendesignbot/contracts";
+} from "@designpod/adapters";
+import type { createApp } from "@designpod/api/app";
+import type { appContract, RpcOutput, Space, SpaceNavigation } from "@designpod/contracts";
+import { APPROVAL_RULES_CHANGED } from "@designpod/contracts";
 import {
   claimSpaceDeletionForMember,
   deleteClaimedSpaceForMember,
@@ -21,7 +21,7 @@ import {
   runAsTenant,
   setSpaceSettingOverride,
   withLease,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { BotIntroHarness } from "../discard-bot-intro.js";
 import { discardBotIntroFromCreate } from "../discard-bot-intro.js";
@@ -58,7 +58,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
   const dataDir = mkdtempSync(path.join(tmpdir(), "odb-authz-"));
 
   beforeAll(async () => {
-    const { createApp } = await import("@opendesignbot/api/app");
+    const { createApp } = await import("@designpod/api/app");
     handles = await createApp({
       databaseUrl: process.env.DATABASE_URL!,
       encryptionKey,

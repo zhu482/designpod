@@ -1,8 +1,8 @@
-import { readDisabledCredentialIdsFromDisk } from "@loom/engine/workspace-settings-reader";
-import type { SecretStore } from "@opendesignbot/adapter-kit";
-import { VoiceAccountError } from "@opendesignbot/adapter-kit";
-import type { PrismaClient } from "@opendesignbot/db";
-import { findModelCredential, findModelCredentialById } from "@opendesignbot/db";
+import { readDisabledCredentialIdsFromDisk } from "@designpod/studio-engine/workspace-settings-reader";
+import type { SecretStore } from "@designpod/adapter-kit";
+import { VoiceAccountError } from "@designpod/adapter-kit";
+import type { PrismaClient } from "@designpod/db";
+import { findModelCredential, findModelCredentialById } from "@designpod/db";
 import {
   resolveStoredModelAuth,
   withModelCredentialLock,

@@ -2,14 +2,14 @@ import type { IncomingHttpHeaders } from "node:http";
 import { connect } from "node:net";
 import type { Duplex } from "node:stream";
 import tls from "node:tls";
-import type { ScreenProxyTarget } from "@opendesignbot/core/node/screen-capability";
+import type { ScreenProxyTarget } from "@designpod/core/node/screen-capability";
 import {
   isScreenProxyTarget,
   SCREEN_RECHECK_MS,
   SCREEN_TARGET_ENDPOINT,
   SCREEN_UNCONFIRMED_MAX_MS,
-} from "@opendesignbot/core/node/screen-capability";
-import { SCREEN_PROBE_PARAM } from "@opendesignbot/core/screen-reconnect";
+} from "@designpod/core/node/screen-capability";
+import { SCREEN_PROBE_PARAM } from "@designpod/core/screen-reconnect";
 import WebSocket, { createWebSocketStream } from "ws";
 
 const TUNNEL_HANDSHAKE_TIMEOUT_MS = 10_000;

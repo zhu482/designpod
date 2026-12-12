@@ -1,6 +1,6 @@
 import { createRouterClient } from "@orpc/server";
-import type { PluginRepoFetcher } from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
+import type { PluginRepoFetcher } from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
 import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";

@@ -1,5 +1,5 @@
-import { purgeClearedConversationMemory } from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
+import { purgeClearedConversationMemory } from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
 import type { RouterDeps } from "../router.js";
 import { computerContext } from "../routes/shared.js";
 

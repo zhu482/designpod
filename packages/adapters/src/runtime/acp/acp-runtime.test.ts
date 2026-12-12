@@ -8,8 +8,8 @@ import type {
   AgentRuntime,
   AgentRuntimeEvent,
   ConnectorTool,
-} from "@opendesignbot/adapter-kit";
-import { STEERING_CONTINUATION_PROMPT } from "@opendesignbot/core";
+} from "@designpod/adapter-kit";
+import { STEERING_CONTINUATION_PROMPT } from "@designpod/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { approvalPausedToolResult } from "../../approvals/approval-effect.js";
 import { buildApprovalContinuation } from "../../runs/lifecycle/run-effects.js";

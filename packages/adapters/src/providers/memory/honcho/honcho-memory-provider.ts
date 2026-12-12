@@ -7,8 +7,8 @@ import type {
   SemanticMemoryResponse,
   SemanticMemoryResult,
   SemanticMemorySaveRequest,
-} from "@opendesignbot/adapter-kit";
-import { byteLength } from "@opendesignbot/core";
+} from "@designpod/adapter-kit";
+import { byteLength } from "@designpod/core";
 import {
   assertLocalServiceBaseUrlSync,
   LocalServiceHost,

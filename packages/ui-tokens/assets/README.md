@@ -6,8 +6,8 @@ source for DesignPod (Croodles-inspired hand-scribbled ink cat on crisp white).
 Run the export scripts after updating `default.png`:
 
 ```bash
-pnpm --filter @opendesignbot/ui-tokens export:brand
-pnpm --filter @opendesignbot/ui-tokens export:app-icons
+pnpm --filter @designpod/ui-tokens export:brand
+pnpm --filter @designpod/ui-tokens export:app-icons
 ```
 
 ## Platform exports

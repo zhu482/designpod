@@ -1,10 +1,10 @@
-import type { AgentRunRequest } from "@opendesignbot/adapter-kit";
-import { isModelCredentialRejected } from "@opendesignbot/adapter-kit";
-import type { ModelRoleChoice } from "@opendesignbot/contracts";
-import { creditOfferingFromConnectionId, modelRoleConnectionId } from "@opendesignbot/contracts";
-import { MISSING_MODEL_RUN_ERROR, MODEL_ACCESS_REQUIRED_RUN_ERROR } from "@opendesignbot/core";
-import { memberHasModelAccess } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+import type { AgentRunRequest } from "@designpod/adapter-kit";
+import { isModelCredentialRejected } from "@designpod/adapter-kit";
+import type { ModelRoleChoice } from "@designpod/contracts";
+import { creditOfferingFromConnectionId, modelRoleConnectionId } from "@designpod/contracts";
+import { MISSING_MODEL_RUN_ERROR, MODEL_ACCESS_REQUIRED_RUN_ERROR } from "@designpod/core";
+import { memberHasModelAccess } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { HostedModelCreditsRequiredError } from "../../models/credits/model-credit-observer.js";
 import type { SavedDeploymentModel } from "../../models/deployment-model.js";
 import { withoutDeclinedModels } from "../../models/model-ai-recipient.js";

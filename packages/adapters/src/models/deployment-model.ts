@@ -1,6 +1,6 @@
 import { getEnvApiKey } from "@earendil-works/pi-ai/compat";
-import type { ModelUsageLookup, SecretStore } from "@opendesignbot/adapter-kit";
-import { canonicalPiProviderId } from "@opendesignbot/contracts";
+import type { ModelUsageLookup, SecretStore } from "@designpod/adapter-kit";
+import { canonicalPiProviderId } from "@designpod/contracts";
 import { modelCreditOfferings } from "../model-credits/offerings.js";
 import { LOCAL_PROVIDER_ID, localModelIds } from "../runtime/pi/models/pi-local-provider-id.js";
 import type { PiCatalogEntry } from "../runtime/pi/models/pi-models.js";

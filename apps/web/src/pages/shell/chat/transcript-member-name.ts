@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { botDisplayName } from "@opendesignbot/core";
+import { botDisplayName } from "@designpod/core";
 
 type NamedBot = {
   id: string;

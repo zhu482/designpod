@@ -1,10 +1,10 @@
 "use client";
 
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { Button } from "@opendesignbot/ui-web/components/ui/button";
-import { useKitLabels } from "@opendesignbot/ui-web/components/ui/kit-labels";
+import { Button } from "@designpod/ui-web/components/ui/button";
+import { useKitLabels } from "@designpod/ui-web/components/ui/kit-labels";
 
-import { cn } from "@opendesignbot/ui-web/lib/utils";
+import { cn } from "@designpod/ui-web/lib/utils";
 import type { VariantProps } from "class-variance-authority";
 import { cva } from "class-variance-authority";
 import { X } from "lucide-react";

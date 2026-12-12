@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import type { Me } from "@opendesignbot/contracts";
+import type { Me } from "@designpod/contracts";
 import {
   Download as Import,
   Keyboard,

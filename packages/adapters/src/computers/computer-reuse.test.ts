@@ -1,8 +1,8 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
-import type { AdapterContext } from "@opendesignbot/adapter-kit";
-import type * as Db from "@opendesignbot/db";
-import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
+import type { AdapterContext } from "@designpod/adapter-kit";
+import type * as Db from "@designpod/db";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DockerSandboxProvider } from "../providers/computer/docker/docker-sandbox.js";
 import { FakeSandboxProvider } from "../providers/computer/fake/fake-sandbox.js";
@@ -12,7 +12,7 @@ import { ComputerBusyError, provisionComputer } from "./computer-lifecycle.js";
 import { HostAwareSandbox } from "./sandbox/host-aware-sandbox.js";
 
 // The plan's size is read from billing, which these Prisma doubles do not model.
-vi.mock("@opendesignbot/db", async (importOriginal) => ({
+vi.mock("@designpod/db", async (importOriginal) => ({
   ...(await importOriginal<typeof Db>()),
   planComputerSize: vi.fn(async () => "standard"),
 }));

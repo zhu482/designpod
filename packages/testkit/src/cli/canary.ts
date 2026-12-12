@@ -2,7 +2,7 @@ import { execSync } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { loadRootEnv } from "@opendesignbot/core/node/load-root-env";
+import { loadRootEnv } from "@designpod/core/node/load-root-env";
 import type { DisposablePostgres } from "./postgres.js";
 import { disposableDatabaseEnv, startPostgres } from "./postgres.js";
 
@@ -49,8 +49,8 @@ async function main() {
       DATA_DIR: dataDir,
     };
     if (postgres) {
-      execSync("pnpm --filter @opendesignbot/db generate", { stdio: "inherit", env });
-      execSync("pnpm --filter @opendesignbot/db exec prisma migrate deploy", {
+      execSync("pnpm --filter @designpod/db generate", { stdio: "inherit", env });
+      execSync("pnpm --filter @designpod/db exec prisma migrate deploy", {
         stdio: "inherit",
         env,
         cwd: path.resolve("packages/db"),

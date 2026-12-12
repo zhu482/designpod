@@ -1,6 +1,6 @@
 import { createRouterClient } from "@orpc/server";
-import type { Actor, ChatAlert } from "@opendesignbot/contracts";
-import { deferred, flush } from "@opendesignbot/core/test-async";
+import type { Actor, ChatAlert } from "@designpod/contracts";
+import { deferred, flush } from "@designpod/core/test-async";
 import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";

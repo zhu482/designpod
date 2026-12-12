@@ -4,8 +4,8 @@ import { chmod, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { promisify } from "node:util";
-import { deadlineSignal } from "@opendesignbot/core";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
+import { deadlineSignal } from "@designpod/core";
+import { bestEffort, getLogger } from "@designpod/logging";
 import type {
   ProtectedBrowserLauncher,
   ProtectedBrowserRequest,

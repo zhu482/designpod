@@ -1,4 +1,4 @@
-import type { AgentSkillCatalogEntry, SpaceMemoryConfig, VoiceStatus } from "@opendesignbot/contracts";
+import type { AgentSkillCatalogEntry, SpaceMemoryConfig, VoiceStatus } from "@designpod/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback } from "react";
 import type { SpaceQueries } from "../../lib/query/query";

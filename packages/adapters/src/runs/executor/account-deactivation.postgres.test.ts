@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { BackgroundJob } from "@opendesignbot/adapter-kit";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { BackgroundJob } from "@designpod/adapter-kit";
+import type { PrismaClient } from "@designpod/db";
 import {
   appendEvent,
   asSystem,
@@ -9,7 +9,7 @@ import {
   createRepos,
   provisionMessagingIdentity,
   runAsSystem,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createRunExecutor } from "./executor.js";
 

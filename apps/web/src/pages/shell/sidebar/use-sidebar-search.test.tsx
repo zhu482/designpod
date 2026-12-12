@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { i18n } from "@lingui/core";
-import type { SearchHit } from "@opendesignbot/contracts";
-import { SEARCH_QUERY_MAX_LENGTH } from "@opendesignbot/contracts";
+import type { SearchHit } from "@designpod/contracts";
+import { SEARCH_QUERY_MAX_LENGTH } from "@designpod/contracts";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";

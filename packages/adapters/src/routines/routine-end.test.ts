@@ -1,11 +1,11 @@
-import type * as Db from "@opendesignbot/db";
+import type * as Db from "@designpod/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({
   createThreadMessageInTransaction: vi.fn(),
   appendEventInTransaction: vi.fn(),
 }));
-vi.mock("@opendesignbot/db", async (importOriginal) => ({
+vi.mock("@designpod/db", async (importOriginal) => ({
   ...(await importOriginal<typeof Db>()),
   ...db,
 }));

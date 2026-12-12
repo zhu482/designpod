@@ -1,7 +1,7 @@
 'use client';
 import React from 'react';
 import { Check, FolderPlus } from 'lucide-react';
-import { Button } from '@loom/components';
+import { Button } from '@designpod/canvas-components';
 import { useCanvasUiHost } from '../platform/ui-host';
 import { cr } from '../locales/canvas-remainder';
 

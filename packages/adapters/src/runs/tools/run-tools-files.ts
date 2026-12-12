@@ -1,13 +1,13 @@
-import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
-import type { MessageBlock } from "@opendesignbot/contracts";
-import { ATTACHMENT_MAX_BYTES } from "@opendesignbot/contracts";
+import { SecretStoreUnavailableError } from "@designpod/adapter-kit";
+import type { MessageBlock } from "@designpod/contracts";
+import { ATTACHMENT_MAX_BYTES } from "@designpod/contracts";
 import {
   inferAttachmentMimeType,
   isBackgroundRunTrigger,
   messageBlockForArtifact,
-} from "@opendesignbot/core";
-import type { Artifact, Prisma } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/core";
+import type { Artifact, Prisma } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { resolveBotWorkspacePath } from "../../computers/screens/computer-support.js";
 import {
   generateMediaFromTool,

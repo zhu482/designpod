@@ -1,9 +1,9 @@
-import type { ArtifactStore } from "@opendesignbot/adapter-kit";
-import type { Actor } from "@opendesignbot/contracts";
-import { attachmentComputerPath } from "@opendesignbot/core";
-import { deferred, flush } from "@opendesignbot/core/test-async";
-import type { PrismaClient } from "@opendesignbot/db";
-import { IsolationError } from "@opendesignbot/db";
+import type { ArtifactStore } from "@designpod/adapter-kit";
+import type { Actor } from "@designpod/contracts";
+import { attachmentComputerPath } from "@designpod/core";
+import { deferred, flush } from "@designpod/core/test-async";
+import type { PrismaClient } from "@designpod/db";
+import { IsolationError } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import { InboundAttachmentUnavailableError } from "../messaging/inbound-attachments.js";
 import type { DownloadBudget } from "../messaging/intake/download-budget.js";

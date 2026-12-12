@@ -6,9 +6,9 @@ import type {
   OdbDesktopAppBehavior,
   OdbDesktopScreenshotCaptureResult,
   OdbDesktopScreenshotConfig,
-} from "@opendesignbot/contracts";
-import { DEFAULT_APP_ICON } from "@opendesignbot/contracts";
-import { requestDeadline, withAbort } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import { DEFAULT_APP_ICON } from "@designpod/contracts";
+import { requestDeadline, withAbort } from "@designpod/core";
 import type { Session } from "electron";
 import {
   app,

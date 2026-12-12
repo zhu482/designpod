@@ -15,7 +15,7 @@ import type {
   LoomProjectMeta,
   LoomProjectMetaPatchInput,
   LoomProjectSummary,
-} from "@loom/contracts/ipc";
+} from "@designpod/canvas-contracts/ipc";
 import type {
   LoomArtifactGenerationBinding,
   LoomCanvasArtifactGenerationResult,

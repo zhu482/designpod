@@ -1,6 +1,6 @@
-import type { JobPublisher } from "@opendesignbot/adapter-kit";
-import { PiAgentRuntime } from "@opendesignbot/adapters";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { JobPublisher } from "@designpod/adapter-kit";
+import { PiAgentRuntime } from "@designpod/adapters";
+import type { PrismaClient } from "@designpod/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { compactHistory } from "../../../adapters/src/runtime/context/history-compaction.js";
 import { startModelEmulator } from "../model-emulator.js";

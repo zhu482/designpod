@@ -1,5 +1,5 @@
-import type { VoiceProvider, VoiceUsage } from "@opendesignbot/adapter-kit";
-import type { VoiceCatalogEntry } from "@opendesignbot/contracts";
+import type { VoiceProvider, VoiceUsage } from "@designpod/adapter-kit";
+import type { VoiceCatalogEntry } from "@designpod/contracts";
 
 export interface VoiceProviderOptions {
   /** The caller's decision that this connection may reach a private address. */

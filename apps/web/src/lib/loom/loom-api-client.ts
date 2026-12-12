@@ -13,8 +13,8 @@ import type {
   LoomReasoningWritePort,
   LoomVideoWorkspacePort,
   LoomWorkspaceFileSyncPort,
-} from "@loom/canvas-host";
-import { emitLoomCanvasEvent } from "@loom/canvas-workbench/events";
+} from "@designpod/canvas-host";
+import { emitLoomCanvasEvent } from "@designpod/canvas-workbench/events";
 import type {
   DesignSystemAsset,
   DesignSystemExportBundle,
@@ -22,7 +22,7 @@ import type {
   DesignSystemImportInput,
   DesignSystemListResponse,
   DesignSystemPatchInput,
-} from "@loom/contracts/design-system";
+} from "@designpod/canvas-contracts/design-system";
 import type {
   DailyReportDeleteResult,
   DailyReportGenerateInput,
@@ -53,7 +53,7 @@ import type {
   UpdatePromptGallerySafetyInput,
   WebInspirationQueryInput,
   WebInspirationResponse,
-} from "@loom/contracts/inspiration";
+} from "@designpod/canvas-contracts/inspiration";
 import type {
   LoomCliActionKind,
   LoomCliCatalogSnapshot,
@@ -81,8 +81,8 @@ import type {
   LoomProjectMeta,
   LoomProjectMetaPatchInput,
   LoomProjectSummary,
-} from "@loom/contracts/ipc";
-import type { LibraryGraphLineageData } from "@loom/contracts/library";
+} from "@designpod/canvas-contracts/ipc";
+import type { LibraryGraphLineageData } from "@designpod/canvas-contracts/library";
 import type {
   LoomNotificationChannel,
   LoomNotificationChannelCreateInput,
@@ -95,9 +95,9 @@ import type {
   LoomWorkflowRunStartInput,
   LoomWorkflowSummary,
   LoomWorkflowUpdateInput,
-} from "@loom/contracts/workflow-graph";
-import type { Bot } from "@opendesignbot/contracts";
-import type { CuratedAppCatalogEntry } from "@opendesignbot/core";
+} from "@designpod/canvas-contracts/workflow-graph";
+import type { Bot } from "@designpod/contracts";
+import type { CuratedAppCatalogEntry } from "@designpod/core";
 import { desktopBridge } from "../platform/desktop";
 import { clearSpaceSelection, selectedSpaceId, withSpaceHeaders } from "../query/rpc";
 import type { LoomCuratedAssistant, LoomCuratedSkill } from "./loom-marketplace-catalog";

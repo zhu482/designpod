@@ -6,8 +6,8 @@ import {
   COMPUTER_RECOVERY_REQUIRED_ERROR,
   COMPUTER_START_FAILED_ERROR,
   COMPUTER_UNRESPONSIVE_ERROR,
-} from "@opendesignbot/contracts";
-import { expectLinearTime } from "@opendesignbot/contracts/test-timing";
+} from "@designpod/contracts";
+import { expectLinearTime } from "@designpod/contracts/test-timing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   APPROVED_ACTION_NOT_RUN_ERROR,

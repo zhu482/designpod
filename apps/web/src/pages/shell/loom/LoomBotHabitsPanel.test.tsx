@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { i18n } from "@lingui/core";
-import type { LoomBotHabitsOverview } from "@loom/contracts/habits";
-import { flush } from "@opendesignbot/core/test-async";
+import type { LoomBotHabitsOverview } from "@designpod/canvas-contracts/habits";
+import { flush } from "@designpod/core/test-async";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps } from "react";
 import { act } from "react";
@@ -37,7 +37,7 @@ vi.mock("../../../lib/loom/loom-habits-client", () => ({
   listLoomBotHabitCertifiedImages: listLoomBotHabitCertifiedImagesMock,
 }));
 
-vi.mock("@opendesignbot/ui-web", () => ({
+vi.mock("@designpod/ui-web", () => ({
   Input: (props: ComponentProps<"input">) => <input {...props} />,
   Textarea: (props: ComponentProps<"textarea">) => <textarea {...props} />,
 }));

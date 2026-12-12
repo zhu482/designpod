@@ -1,4 +1,4 @@
-import { MCP_APP_MIME_TYPE } from "@opendesignbot/contracts";
+import { MCP_APP_MIME_TYPE } from "@designpod/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { InstalledConnectorProvider } from "../integrations/installed-connectors.js";
 import {

@@ -1,5 +1,5 @@
-import { useExternalLinkOpener } from "@opendesignbot/chat-ui/web";
-import type { PageSectionAnchor, PageState } from "@opendesignbot/contracts";
+import { useExternalLinkOpener } from "@designpod/chat-ui/web";
+import type { PageSectionAnchor, PageState } from "@designpod/contracts";
 import {
   pageAskAnswer,
   pageAskRequest,
@@ -8,7 +8,7 @@ import {
   pageLinkRequest,
   pageReviewSections,
   pageStateRequest,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import type { CSSProperties } from "react";
 import { useCallback, useRef, useState } from "react";
 import { writeClipboard } from "../../lib/copy-text";

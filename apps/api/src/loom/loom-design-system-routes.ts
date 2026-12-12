@@ -6,12 +6,12 @@ import type {
   DesignSystemExtractInput,
   DesignSystemImportInput,
   DesignSystemPatchInput,
-} from "@loom/contracts/design-system";
+} from "@designpod/canvas-contracts/design-system";
 import {
   getSharedLoomBrowserService,
   sanitizeBrowserSessionId,
-} from "@loom/engine/browser/agent-browser-service";
-import type { WebEvalPayload } from "@loom/engine/design-system";
+} from "@designpod/studio-engine/browser/agent-browser-service";
+import type { WebEvalPayload } from "@designpod/studio-engine/design-system";
 import {
   DesignSystemReferencedError,
   evidenceFromWebPayload,
@@ -25,15 +25,15 @@ import {
   resolveDesignSystemsMirrorBase,
   WEB_EXTRACTION_DOM_SCRIPT,
   writeTempMediaFile,
-} from "@loom/engine/design-system";
+} from "@designpod/studio-engine/design-system";
 import {
   assertOutboundHttpUrl,
   fetchPublicResource,
   shouldAllowPrivateOutboundUrls,
-} from "@loom/engine/inspiration/public-fetch";
-import type { Actor } from "@opendesignbot/contracts";
+} from "@designpod/studio-engine/inspiration/public-fetch";
+import type { Actor } from "@designpod/contracts";
 import type { Context, Hono } from "hono";
-import { pickLoomText, resolveRequestLocale } from "@loom/engine";
+import { pickLoomText, resolveRequestLocale } from "@designpod/studio-engine";
 
 export interface MountLoomDesignSystemRoutesDeps {
   readonly engineDataRoot: string;

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import type { AppBootstrap, Bot, Group, Me } from "@opendesignbot/contracts";
-import { deferred } from "@opendesignbot/core/test-async";
+import type { AppBootstrap, Bot, Group, Me } from "@designpod/contracts";
+import { deferred } from "@designpod/core/test-async";
 import type { ComponentType } from "react";
 import { act, lazy, StrictMode, Suspense, useLayoutEffect, useRef, useState } from "react";
 import type { Root } from "react-dom/client";

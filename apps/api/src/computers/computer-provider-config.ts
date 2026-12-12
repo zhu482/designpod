@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/server";
-import type { SandboxProvider, SecretStore } from "@opendesignbot/adapter-kit";
-import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
+import type { SandboxProvider, SecretStore } from "@designpod/adapter-kit";
+import { SecretStoreUnavailableError } from "@designpod/adapter-kit";
 import type {
   ComputerGrant,
   ComputerSignInClient,
@@ -8,7 +8,7 @@ import type {
   SecretCleanup,
   SecretCleanupDeps,
   StoredComputerSettings,
-} from "@opendesignbot/adapters";
+} from "@designpod/adapters";
 import {
   assertSafeWebUrl,
   COMPUTER_PROVIDER_SECRET_KIND,
@@ -29,13 +29,13 @@ import {
   refreshComputerProvider,
   revokeComputerGrant,
   savedSecretIn,
-} from "@opendesignbot/adapters";
-import type { Actor, ComputerProviderSettings, ComputerProviderUpdate } from "@opendesignbot/contracts";
-import { COMPUTER_SIGN_IN_CALLBACK_PATH } from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { Prisma, runAsSystem, withTransactionRetry } from "@opendesignbot/db";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapters";
+import type { Actor, ComputerProviderSettings, ComputerProviderUpdate } from "@designpod/contracts";
+import { COMPUTER_SIGN_IN_CALLBACK_PATH } from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { Prisma, runAsSystem, withTransactionRetry } from "@designpod/db";
+import { bestEffort, getLogger } from "@designpod/logging";
 import { requireAdmin } from "../auth/admins.js";
 import type { RouterDeps } from "../router.js";
 

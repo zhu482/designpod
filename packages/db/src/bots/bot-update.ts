@@ -1,5 +1,5 @@
-import { displayName } from "@opendesignbot/core";
-import { getLogger } from "@opendesignbot/logging";
+import { displayName } from "@designpod/core";
+import { getLogger } from "@designpod/logging";
 import type { Bot, Prisma, PrismaClient } from "../database/client.js";
 import { appendEventInTransaction, THREAD_LOCK_TRANSACTION_OPTIONS } from "../threads/events.js";
 import { writeBotInstructions } from "./bot-instructions.js";

@@ -1,6 +1,6 @@
 import { i18n } from "@lingui/core";
-import type { VaultSaveDrop, VaultSaveSent } from "@opendesignbot/core";
-import { secretAnswerRefusal, vaultImportProblemList, vaultSaveDrops } from "@opendesignbot/core";
+import type { VaultSaveDrop, VaultSaveSent } from "@designpod/core";
+import { secretAnswerRefusal, vaultImportProblemList, vaultSaveDrops } from "@designpod/core";
 
 /**
  * Vault text both apps show, kept here so the copy and its choice can't drift between them. Static

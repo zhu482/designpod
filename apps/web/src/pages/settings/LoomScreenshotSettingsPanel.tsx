@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
-import type { OdbDesktopScreenshotPermissionStatus } from "@opendesignbot/contracts";
-import { Switch, toast } from "@opendesignbot/ui-web";
+import type { OdbDesktopScreenshotPermissionStatus } from "@designpod/contracts";
+import { Switch, toast } from "@designpod/ui-web";
 import {
   CircleCheck as CheckCircle2,
   ExternalLink,

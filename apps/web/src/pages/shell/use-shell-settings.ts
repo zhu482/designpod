@@ -1,4 +1,4 @@
-import type { Space } from "@opendesignbot/contracts";
+import type { Space } from "@designpod/contracts";
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import type { SetURLSearchParams } from "react-router-dom";
 import { useFigmaSetupRouting } from "../../lib/loom/figma-setup-request";

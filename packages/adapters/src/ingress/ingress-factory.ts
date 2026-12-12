@@ -1,4 +1,4 @@
-import type { IngressProvider } from "@opendesignbot/adapter-kit";
+import type { IngressProvider } from "@designpod/adapter-kit";
 import { ManualIngressProvider } from "../providers/ingress/manual/manual-ingress.js";
 import { TailscaleIngressProvider } from "../providers/ingress/tailscale/tailscale-ingress.js";
 

@@ -1,6 +1,6 @@
 import { t as coreT } from "@lingui/core/macro";
-import type { MessageBlock } from "@opendesignbot/contracts";
-import { cn } from "@opendesignbot/ui-web";
+import type { MessageBlock } from "@designpod/contracts";
+import { cn } from "@designpod/ui-web";
 import { ChatEntityPill, type ChatEntityKind, type ChatEntityPillState } from "./ChatEntityPill";
 
 export interface ExecutionReceiptItem {

@@ -1,4 +1,4 @@
-import type { MessageBlock } from "@opendesignbot/contracts";
+import type { MessageBlock } from "@designpod/contracts";
 import { describe, expect, it } from "vitest";
 import {
   chatAppConnectNote,

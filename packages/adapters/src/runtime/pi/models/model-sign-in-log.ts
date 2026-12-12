@@ -1,5 +1,5 @@
-import { AnalyticsSurface } from "@opendesignbot/contracts";
-import { getLogger } from "@opendesignbot/logging";
+import { AnalyticsSurface } from "@designpod/contracts";
+import { getLogger } from "@designpod/logging";
 import type { PiOAuthEnd, PiOAuthPending } from "./pi-oauth-ended.js";
 
 type SignInLogContext = Pick<PiOAuthPending, "provider" | "startedAt" | "measure"> & {

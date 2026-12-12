@@ -17,7 +17,7 @@ import type {
   LoomCliProviderCategory,
   LoomCliProviderId,
   LoomCliProviderStatus,
-} from "@loom/contracts/ipc";
+} from "@designpod/canvas-contracts/ipc";
 import { isMissingFileError, writeFileAtomically } from "./fs-utils.js";
 import { isLoomZhLocale, pickLoomText } from "./locale-utils.js";
 import type { LoomMediaSecretCipher } from "./media/config-store.js";

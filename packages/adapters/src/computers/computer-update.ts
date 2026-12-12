@@ -1,4 +1,4 @@
-import type { AdapterContext } from "@opendesignbot/adapter-kit";
+import type { AdapterContext } from "@designpod/adapter-kit";
 import {
   computerControlExpireJobKey,
   isSandboxProviderOutage,
@@ -6,13 +6,13 @@ import {
   SandboxUnavailableError,
   SandboxUnresponsiveError,
   WorkspaceTooLargeError,
-} from "@opendesignbot/adapter-kit";
-import type { ComputerUpdate } from "@opendesignbot/contracts";
-import { ComputerUpdateSchema } from "@opendesignbot/contracts";
-import { ACTIVE_RUN_STATUSES, computerUsingRuns } from "@opendesignbot/core";
-import type { Prisma, PrismaClient, ThreadEvents } from "@opendesignbot/db";
-import { draftRecordingsOfLeaseInTransaction, spaceTakesWork } from "@opendesignbot/db";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import type { ComputerUpdate } from "@designpod/contracts";
+import { ComputerUpdateSchema } from "@designpod/contracts";
+import { ACTIVE_RUN_STATUSES, computerUsingRuns } from "@designpod/core";
+import type { Prisma, PrismaClient, ThreadEvents } from "@designpod/db";
+import { draftRecordingsOfLeaseInTransaction, spaceTakesWork } from "@designpod/db";
+import { bestEffort, getLogger } from "@designpod/logging";
 import { announceUnsavedHome, scheduleComputerSleep } from "./computer-idle.js";
 import {
   ComputerBusyError,

@@ -1,7 +1,7 @@
-import { destroyBot } from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import type { createRepos } from "@opendesignbot/db";
-import { requireSpaceOwner } from "@opendesignbot/db";
+import { destroyBot } from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import type { createRepos } from "@designpod/db";
+import { requireSpaceOwner } from "@designpod/db";
 import type { RouterDeps } from "../router.js";
 
 /** A bot this actor may remove: theirs or the owner's, in this space, archived included. */

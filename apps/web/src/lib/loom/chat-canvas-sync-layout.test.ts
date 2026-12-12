@@ -4,8 +4,8 @@ import {
   extractCanvasObstacleBoxes,
   MOODBOARD_COL_GAP,
   WIDESCREEN_BLOCK_GAP_X,
-} from "@loom/contracts/canvas-layout";
-import type { ThreadMessage } from "@opendesignbot/contracts";
+} from "@designpod/canvas-contracts/canvas-layout";
+import type { ThreadMessage } from "@designpod/contracts";
 import { describe, expect, it } from "vitest";
 import type { ExistingCanvasImageLike } from "./chat-canvas-sync-layout";
 import {

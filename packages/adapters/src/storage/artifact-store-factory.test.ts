@@ -2,9 +2,9 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { AdapterContext } from "@opendesignbot/adapter-kit";
-import type { DataKey, PrismaClient } from "@opendesignbot/db";
-import { isSealedArtifact } from "@opendesignbot/db";
+import type { AdapterContext } from "@designpod/adapter-kit";
+import type { DataKey, PrismaClient } from "@designpod/db";
+import { isSealedArtifact } from "@designpod/db";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   createArtifactStore,

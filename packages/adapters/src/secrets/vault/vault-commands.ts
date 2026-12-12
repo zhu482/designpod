@@ -1,8 +1,8 @@
-import type { SecretStore } from "@opendesignbot/adapter-kit";
-import type { BotSecretDestination } from "@opendesignbot/contracts";
-import { commandVariableName, commandVariableProblem } from "@opendesignbot/contracts";
-import { mapConcurrent } from "@opendesignbot/core";
-import type { Prisma, PrismaClient } from "@opendesignbot/db";
+import type { SecretStore } from "@designpod/adapter-kit";
+import type { BotSecretDestination } from "@designpod/contracts";
+import { commandVariableName, commandVariableProblem } from "@designpod/contracts";
+import { mapConcurrent } from "@designpod/core";
+import type { Prisma, PrismaClient } from "@designpod/db";
 import { isCommandCredential } from "../bot-secret-destination.js";
 import type { BotSecretScope, VaultItemUse } from "./vault-access.js";
 import {

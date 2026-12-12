@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
-import type { Bot } from "@opendesignbot/contracts";
-import { BOT_COLORS } from "@opendesignbot/contracts";
-import type * as UiWeb from "@opendesignbot/ui-web";
+import type { Bot } from "@designpod/contracts";
+import { BOT_COLORS } from "@designpod/contracts";
+import type * as UiWeb from "@designpod/ui-web";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import type { Root } from "react-dom/client";
@@ -20,7 +20,7 @@ vi.mock("@lingui/react/macro", () => ({
   Plural: ({ value, one, other }: { value: number; one: string; other: string }) =>
     (value === 1 ? one : other).replace("#", String(value)),
 }));
-vi.mock("@opendesignbot/ui-web", async (importOriginal) => {
+vi.mock("@designpod/ui-web", async (importOriginal) => {
   const { useCopyText } = await importOriginal<typeof UiWeb>();
   const Plain = ({ children }: { children?: ReactNode }) => <>{children}</>;
   return {

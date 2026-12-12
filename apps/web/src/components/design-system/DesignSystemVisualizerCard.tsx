@@ -1,7 +1,7 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import type { DesignSystemAsset } from "@loom/contracts/design-system";
+import type { DesignSystemAsset } from "@designpod/canvas-contracts/design-system";
 import {
   Check,
   Copy,

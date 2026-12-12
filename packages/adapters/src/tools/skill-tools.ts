@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { SkillRecord, SkillSource } from "@opendesignbot/core";
+import type { SkillRecord, SkillSource } from "@designpod/core";
 import {
   buildSkillMd,
   ClientError,
@@ -11,8 +11,8 @@ import {
   parseSkillMd,
   renameRoutineSkillMentions,
   routineSkillMentionSequence,
-} from "@opendesignbot/core";
-import type { Prisma, PrismaClient, ThreadEvents } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { Prisma, PrismaClient, ThreadEvents } from "@designpod/db";
 import {
   AVAILABILITY_SELECT,
   assertNameFreeWhereAvailable,
@@ -21,7 +21,7 @@ import {
   personalOrOrganizationItemIn,
   runAsSystemInTransaction,
   spaceAvailability,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { BUILTIN_AGENT_SKILLS } from "./builtin-skills.prompt.js";
 
 export const SKILL_TOOL_NAMES = new Set([

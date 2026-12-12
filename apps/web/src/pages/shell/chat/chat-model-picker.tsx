@@ -1,12 +1,12 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useListSearch } from "@opendesignbot/chat-ui/hooks";
-import type { ChatModelChoice, ModelMark } from "@opendesignbot/core";
+import { useListSearch } from "@designpod/chat-ui/hooks";
+import type { ChatModelChoice, ModelMark } from "@designpod/core";
 import {
   collapseOlderModels,
   groupModelChoices,
   modelChoiceSearchText,
   modelMark,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import {
   Command,
   CommandEmpty,
@@ -21,7 +21,7 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import {
   Check as CheckIcon,
   ChevronDown as ChevronDownIcon,

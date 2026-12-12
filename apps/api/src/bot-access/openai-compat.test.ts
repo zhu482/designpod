@@ -1,4 +1,4 @@
-import type { PublicTask } from "@opendesignbot/contracts";
+import type { PublicTask } from "@designpod/contracts";
 import { describe, expect, it } from "vitest";
 import {
   ChatCompletionRequestSchema,

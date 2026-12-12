@@ -1,5 +1,5 @@
-import type { configuredMeetingMedia } from "@opendesignbot/adapters/meeting-media";
-import { memberHasModelAccess, runAsSystem, runAsTenant } from "@opendesignbot/db";
+import type { configuredMeetingMedia } from "@designpod/adapters/meeting-media";
+import { memberHasModelAccess, runAsSystem, runAsTenant } from "@designpod/db";
 import { createMeetingMedia, meetingVoiceReady } from "./meeting-media.js";
 
 type MediaDeps = Parameters<typeof createMeetingMedia>[0];

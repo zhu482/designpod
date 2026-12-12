@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useNow } from "@opendesignbot/chat-ui/hooks";
-import type { TaughtSkill } from "@opendesignbot/contracts";
-import { Button, Input } from "@opendesignbot/ui-web";
+import { useNow } from "@designpod/chat-ui/hooks";
+import type { TaughtSkill } from "@designpod/contracts";
+import { Button, Input } from "@designpod/ui-web";
 import { CornerDownLeft } from "lucide-react";
 import type { FormEvent } from "react";
 import { useEffect, useRef, useState } from "react";

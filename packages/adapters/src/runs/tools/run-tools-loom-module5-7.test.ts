@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readLoomBotDisabledSkillsSync } from "@loom/engine/lifecycle-cleanup";
+import { readLoomBotDisabledSkillsSync } from "@designpod/studio-engine/lifecycle-cleanup";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runOneShotModelPrompt } from "../../models/model-oneshot.js";
 import { LOOM_TOOL_NAMES, loomTools } from "../../tools/builtin-loom.tool-definition.js";

@@ -1,6 +1,6 @@
-import type { RealtimeFanout } from "@opendesignbot/adapter-kit";
-import { SpaceChangeKind } from "@opendesignbot/contracts";
-import { getLogger } from "@opendesignbot/logging";
+import type { RealtimeFanout } from "@designpod/adapter-kit";
+import { SpaceChangeKind } from "@designpod/contracts";
+import { getLogger } from "@designpod/logging";
 import { retryWhileDatabaseUnavailable } from "../database/database-outage.js";
 import { ChangeLatch } from "../threads/event-stream.js";
 

@@ -11,8 +11,8 @@ import type {
   WorkflowResultArtifact,
   WorkflowResultItem,
   WorkflowResultSyncDetail,
-} from '@loom/contracts';
-import { WORKFLOW_RESULT_SYNC_EVENT, parseWorkflowReport, type WorkflowReport } from '@loom/contracts';
+} from '@designpod/canvas-contracts';
+import { WORKFLOW_RESULT_SYNC_EVENT, parseWorkflowReport, type WorkflowReport } from '@designpod/canvas-contracts';
 import { WorkflowReportDetails } from './WorkflowReportDetails';
 
 export type WorkflowStageInteraction = {

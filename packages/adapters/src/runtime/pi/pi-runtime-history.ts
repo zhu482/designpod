@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { AssistantMessage, Context, Message, ToolCall } from "@earendil-works/pi-ai";
-import type { AgentRunRequest, AgentSteeringMessage } from "@opendesignbot/adapter-kit";
-import { TOOL_STEP_CALLS_KEPT, toolStepOutcomeText } from "@opendesignbot/core";
+import type { AgentRunRequest, AgentSteeringMessage } from "@designpod/adapter-kit";
+import { TOOL_STEP_CALLS_KEPT, toolStepOutcomeText } from "@designpod/core";
 import {
   bounded,
   IMAGE_NOT_KEPT,

@@ -1,5 +1,5 @@
-import type { MessageBlock } from "@opendesignbot/contracts";
-import type { ToolStepOutcome } from "@opendesignbot/core";
+import type { MessageBlock } from "@designpod/contracts";
+import type { ToolStepOutcome } from "@designpod/core";
 import {
   appendTextSegment,
   appendToolCallSegment,
@@ -11,9 +11,9 @@ import {
   redactSecrets,
   redactSecretsAfter,
   withToolStepOutcomes,
-} from "@opendesignbot/core";
-import type { Run } from "@opendesignbot/db";
-import { storedMessageBlocks } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { Run } from "@designpod/db";
+import { storedMessageBlocks } from "@designpod/db";
 import { USER_COMPUTER_SCREEN_TOOLS } from "../../computers/host/user-computer-tools.js";
 import { IMAGE_RETURNING_COMPUTER_TOOLS } from "../../models/model-vision.js";
 import type { ReplyState, RunContext } from "../assembly/run-context.js";

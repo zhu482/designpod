@@ -1,4 +1,4 @@
-import type { DesktopMenuCommand, DesktopUpdateState } from "@opendesignbot/contracts";
+import type { DesktopMenuCommand, DesktopUpdateState } from "@designpod/contracts";
 import { app, dialog, Menu } from "electron";
 import { desktop } from "../desktop-state.js";
 import { desktopLocale, t } from "../i18n.js";

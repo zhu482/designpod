@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
-import type { BackgroundJob } from "@opendesignbot/adapter-kit";
-import { ONCE_ROUTINE_CRON } from "@opendesignbot/core";
-import type { Prisma, PrismaClient } from "@opendesignbot/db";
+import type { BackgroundJob } from "@designpod/adapter-kit";
+import { ONCE_ROUTINE_CRON } from "@designpod/core";
+import type { Prisma, PrismaClient } from "@designpod/db";
 import {
   appendEvent,
   asSystem,
   createDb,
   provisionMessagingIdentity,
   runAsSystem,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createRunExecutor } from "../runs/executor/executor.js";
 import { findPendingRoutineTick, routineTimerNonce } from "./routine-coalescing.js";

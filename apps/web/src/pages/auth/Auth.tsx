@@ -1,13 +1,13 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { signInProviders } from "@opendesignbot/contracts";
+import { signInProviders } from "@designpod/contracts";
 import {
   credentialIssue,
   MAX_PASSWORD_LENGTH,
   MIN_PASSWORD_LENGTH,
   signupRequiresEmailVerification,
   suggestEmailCorrection,
-} from "@opendesignbot/core";
-import { Button, Input, InputOTP, InputOTPGroup, InputOTPSlot, Label } from "@opendesignbot/ui-web";
+} from "@designpod/core";
+import { Button, Input, InputOTP, InputOTPGroup, InputOTPSlot, Label } from "@designpod/ui-web";
 import { ChevronLeft, Lock, Mail, User } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";

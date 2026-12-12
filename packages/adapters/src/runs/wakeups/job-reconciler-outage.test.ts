@@ -1,8 +1,8 @@
-import type { JobPublisher } from "@opendesignbot/adapter-kit";
-import type { PrismaClient } from "@opendesignbot/db";
-import { DatabaseOutage } from "@opendesignbot/db";
-import type { LogEvent } from "@opendesignbot/logging";
-import { createLogger, createTestSink, getLogger, installLogger } from "@opendesignbot/logging";
+import type { JobPublisher } from "@designpod/adapter-kit";
+import type { PrismaClient } from "@designpod/db";
+import { DatabaseOutage } from "@designpod/db";
+import type { LogEvent } from "@designpod/logging";
+import { createLogger, createTestSink, getLogger, installLogger } from "@designpod/logging";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createJobReconciler } from "./job-reconciler.js";
 

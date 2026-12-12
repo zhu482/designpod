@@ -5,7 +5,7 @@ import {
   InlineFieldError,
   OptionSelect,
   toast,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { Bookmark as BookmarkPlus, LoaderCircle, Star } from "lucide-react";
 import { useEffect, useState } from "react";
 import { loomPersonalAssetsApi } from "../../../lib/loom/loom-api-client";

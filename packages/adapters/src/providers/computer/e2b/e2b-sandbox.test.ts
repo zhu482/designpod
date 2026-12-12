@@ -13,9 +13,9 @@ import {
   SandboxUnreachableError,
   TimeoutError,
 } from "@e2b/desktop";
-import type { CommandRequest, ComputerRef, ProcessEvent } from "@opendesignbot/adapter-kit";
-import { SandboxRateLimitError } from "@opendesignbot/adapter-kit";
-import { deferred } from "@opendesignbot/core/test-async";
+import type { CommandRequest, ComputerRef, ProcessEvent } from "@designpod/adapter-kit";
+import { SandboxRateLimitError } from "@designpod/adapter-kit";
+import { deferred } from "@designpod/core/test-async";
 import { describe, expect, it, vi } from "vitest";
 import { sandboxIdleMs, sleepDeferReason } from "../../../computers/computer-idle.js";
 import { shouldSkipPortableWorkspaceFile } from "../../../computers/computer-workspace.js";

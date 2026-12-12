@@ -1,7 +1,7 @@
-import type { MediaGenerationProvider } from "@opendesignbot/adapter-kit";
-import { MEDIA_ALLOWANCE_CENTS } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { mediaAllowancePlan, mediaChargedMicros } from "@opendesignbot/db";
+import type { MediaGenerationProvider } from "@designpod/adapter-kit";
+import { MEDIA_ALLOWANCE_CENTS } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { mediaAllowancePlan, mediaChargedMicros } from "@designpod/db";
 import { queuedMediaMicros } from "./media-queued.js";
 import type { ResolvedMediaSource } from "./media-sources.js";
 import { MEDIA_REFUSALS } from "./media-usage.prompt.js";

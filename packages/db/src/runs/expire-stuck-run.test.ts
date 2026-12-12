@@ -1,4 +1,4 @@
-import { stuckWorkStatusMessage, TAKEOVER_COMPUTER_SKIPPED_STATE } from "@opendesignbot/core";
+import { stuckWorkStatusMessage, TAKEOVER_COMPUTER_SKIPPED_STATE } from "@designpod/core";
 import { describe, expect, it, vi } from "vitest";
 import type { Prisma } from "../database/client.js";
 import { TransactionConflictError } from "../database/transaction-retry.js";

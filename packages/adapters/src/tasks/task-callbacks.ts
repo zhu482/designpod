@@ -1,15 +1,15 @@
 import { createHash, createHmac } from "node:crypto";
-import type { JobPublisher } from "@opendesignbot/adapter-kit";
-import { taskCallbackJob } from "@opendesignbot/adapter-kit";
-import type { PublicTask, TaskCallbackBody } from "@opendesignbot/contracts";
+import type { JobPublisher } from "@designpod/adapter-kit";
+import { taskCallbackJob } from "@designpod/adapter-kit";
+import type { PublicTask, TaskCallbackBody } from "@designpod/contracts";
 import {
   TASK_CALLBACK_DELIVERY_HEADER,
   TASK_CALLBACK_SIGNATURE_HEADER,
   taskSettled,
-} from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { isEgressRefused } from "../network/network-address.js";
 import type { SafeWebFetchOptions } from "../web/web-ssrf.js";
 import { assertSafeWebUrl, fetchSafeHttpRequest } from "../web/web-ssrf.js";

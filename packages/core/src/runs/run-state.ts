@@ -1,4 +1,4 @@
-import type { RunStatus, RunTrigger } from "@opendesignbot/contracts";
+import type { RunStatus, RunTrigger } from "@designpod/contracts";
 
 /** Runs the bot is working on, which the chat shows as working. */
 export const WORKING_RUN_STATUSES = [

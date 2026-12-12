@@ -1,6 +1,6 @@
-import type { BillingSubscriptionSnapshot } from "@opendesignbot/adapter-kit";
-import type { ByokTier } from "@opendesignbot/contracts";
-import { BYOK_TIERS, ByokTierSchema } from "@opendesignbot/contracts";
+import type { BillingSubscriptionSnapshot } from "@designpod/adapter-kit";
+import type { ByokTier } from "@designpod/contracts";
+import { BYOK_TIERS, ByokTierSchema } from "@designpod/contracts";
 import type { BillingAccount, PrismaClient } from "../database/client.js";
 import { Prisma } from "../database/client.js";
 import { isUniqueViolation } from "../database/prisma-errors.js";

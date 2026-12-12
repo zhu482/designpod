@@ -1,4 +1,4 @@
-import { BillingNoMonthlyCreditsError, BillingPaymentNotCompletedError } from "@opendesignbot/adapter-kit";
+import { BillingNoMonthlyCreditsError, BillingPaymentNotCompletedError } from "@designpod/adapter-kit";
 import { describe, expect, it, vi } from "vitest";
 import { byokTierOf, StripeBillingProvider } from "./stripe-billing.js";
 

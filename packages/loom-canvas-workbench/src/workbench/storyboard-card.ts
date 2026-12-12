@@ -1,4 +1,4 @@
-import type { StoryboardAsset, StoryboardAssetRef, ReportStoryboardRequirements } from '@loom/contracts';
+import type { StoryboardAsset, StoryboardAssetRef, ReportStoryboardRequirements } from '@designpod/canvas-contracts';
 import { storyboardAssetDescription, storyboardReferenceContext } from './storyboard-assets';
 import type { StoryboardShotSize, StoryboardCameraMovement } from '../locales/storyboard-enums';
 export type { StoryboardShotSize, StoryboardCameraMovement };
@@ -307,4 +307,4 @@ export function buildStoryboardGenerationPrompt(
 }
 
 // The daemon and canvas share the same result parser.
-export { parseStoryboardGenerationResult } from '@loom/contracts';
+export { parseStoryboardGenerationResult } from '@designpod/canvas-contracts';

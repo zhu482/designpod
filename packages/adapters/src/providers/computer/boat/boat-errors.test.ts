@@ -5,8 +5,8 @@ import {
   SandboxRateLimitError,
   SandboxUnavailableError,
   SandboxUnresponsiveError,
-} from "@opendesignbot/adapter-kit";
-import { COMPUTER_PROVIDER_UNAVAILABLE_ERROR } from "@opendesignbot/contracts";
+} from "@designpod/adapter-kit";
+import { COMPUTER_PROVIDER_UNAVAILABLE_ERROR } from "@designpod/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { isSandboxGoneError } from "../../../computers/sandbox/sandbox-errors.js";
 import { BoatApiError, BoatRequestGate, boatResponseError, wrapBoatCall } from "./boat-errors.js";

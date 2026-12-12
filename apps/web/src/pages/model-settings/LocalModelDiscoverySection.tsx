@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
-import type { LoomLocalModelProbeResponse } from "@loom/contracts/ipc";
-import { Button, FailureStateCard, SectionHeading, Spinner } from "@opendesignbot/ui-web";
+import type { LoomLocalModelProbeResponse } from "@designpod/canvas-contracts/ipc";
+import { Button, FailureStateCard, SectionHeading, Spinner } from "@designpod/ui-web";
 import { Radar, HardDrive as Server } from "lucide-react";
 import { useEffect, useState } from "react";
 import { loomLocalModelsApi } from "../../lib/loom/loom-api-client";

@@ -1,4 +1,4 @@
-import type { StoryboardAsset } from '@loom/contracts';
+import type { StoryboardAsset } from '@designpod/canvas-contracts';
 import type { StoryboardShot } from './storyboard-card';
 
 export type StoryboardRelationTarget = { kind: 'shot' | 'asset'; id: string; variantId?: string };

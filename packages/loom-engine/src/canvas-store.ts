@@ -16,7 +16,7 @@ import type {
   CanvasArtifactGroup,
   CanvasViewportHint,
   FlowBandLayoutNode,
-} from "@loom/contracts/canvas-layout";
+} from "@designpod/canvas-contracts/canvas-layout";
 import {
   computeCreationZonePlacement,
   computeDesignSystemShelfPlacement,
@@ -29,7 +29,7 @@ import {
   resolveCanvasCardDefaultSize,
   resolveImageAspectSize,
   resolveVideoAspectSize,
-} from "@loom/contracts/canvas-layout";
+} from "@designpod/canvas-contracts/canvas-layout";
 import type {
   LoomCanvasFileEntry,
   LoomCanvasFileStatResult,
@@ -41,7 +41,7 @@ import type {
   LoomProjectMeta,
   LoomProjectMetaPatchInput,
   LoomProjectSummary,
-} from "@loom/contracts/ipc";
+} from "@designpod/canvas-contracts/ipc";
 import { withAdvisoryFileLock } from "./atomic-fs.js";
 import { isDynamicRecord, isMissingFileError, isPathInside } from "./fs-utils.js";
 import { isLoomZhLocale, pickLoomText } from "./locale-utils.js";

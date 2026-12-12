@@ -1,11 +1,11 @@
-import type { BotSecretMetadata, LoginFieldInput, VaultPolicy } from "@opendesignbot/contracts";
+import type { BotSecretMetadata, LoginFieldInput, VaultPolicy } from "@designpod/contracts";
 import {
   BLOCKED_ITEM_ANSWER,
   encodeLoginSecret,
   FULL_VAULT_ANSWER,
   UNCHOSEN_ITEM_ANSWER,
   VAULT_ALSO_ON_LIMIT,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import { describe, expect, it } from "vitest";
 import type { VaultBots } from "./vault.js";
 import {

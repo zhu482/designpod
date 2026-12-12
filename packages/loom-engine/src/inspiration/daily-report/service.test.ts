@@ -1,7 +1,7 @@
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { DailyReport, NewsFeedItem } from "@loom/contracts/inspiration";
+import type { DailyReport, NewsFeedItem } from "@designpod/canvas-contracts/inspiration";
 import { afterEach, describe, expect, it } from "vitest";
 import { DailyReportService } from "./service.js";
 

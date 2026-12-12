@@ -15,9 +15,9 @@ import type {
   ComputerRef,
   PageBrowserCommand,
   PageBrowserResult,
-} from "@opendesignbot/adapter-kit";
-import { COMPUTER_CACHE_ENV } from "@opendesignbot/core/node/desktop-runtime";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { COMPUTER_CACHE_ENV } from "@designpod/core/node/desktop-runtime";
+import { bestEffort } from "@designpod/logging";
 import type { RawExecEvent } from "../../../computers/sandbox/exec-computer.js";
 import {
   RawExecChannel,

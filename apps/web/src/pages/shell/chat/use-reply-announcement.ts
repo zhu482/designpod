@@ -1,6 +1,6 @@
-import { useTimeout } from "@opendesignbot/chat-ui/hooks";
-import type { ThreadMessage } from "@opendesignbot/contracts";
-import { isPeerReceiptBlocks, selectableMessageText, truncatedPlainText } from "@opendesignbot/core";
+import { useTimeout } from "@designpod/chat-ui/hooks";
+import type { ThreadMessage } from "@designpod/contracts";
+import { isPeerReceiptBlocks, selectableMessageText, truncatedPlainText } from "@designpod/core";
 import { useEffect, useRef, useState } from "react";
 
 const ANNOUNCED_CHARS = 200;

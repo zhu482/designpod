@@ -7,10 +7,10 @@ import type {
   BackgroundJob,
   JobPublisher,
   MediaVideoJob,
-} from "@opendesignbot/adapter-kit";
-import { MediaGenerationError } from "@opendesignbot/adapter-kit";
-import type { PrismaClient } from "@opendesignbot/db";
-import { asSystem, clearThread, createDb, runAsSystem, runAsTenant } from "@opendesignbot/db";
+} from "@designpod/adapter-kit";
+import { MediaGenerationError } from "@designpod/adapter-kit";
+import type { PrismaClient } from "@designpod/db";
+import { asSystem, clearThread, createDb, runAsSystem, runAsTenant } from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createArtifactStore } from "../storage/artifact-store-factory.js";
 import { FakeMediaGenerationProvider } from "./media-generation-provider.js";

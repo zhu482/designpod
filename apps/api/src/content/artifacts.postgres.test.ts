@@ -1,8 +1,8 @@
-import type { ArtifactStore } from "@opendesignbot/adapter-kit";
-import type { Actor } from "@opendesignbot/contracts";
-import { MCP_APP_MIME_TYPE } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { asSystem, createDb, IsolationError, runAsTenant } from "@opendesignbot/db";
+import type { ArtifactStore } from "@designpod/adapter-kit";
+import type { Actor } from "@designpod/contracts";
+import { MCP_APP_MIME_TYPE } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { asSystem, createDb, IsolationError, runAsTenant } from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createOwnedArtifact, listSpaceArtifacts } from "./artifacts.js";
 

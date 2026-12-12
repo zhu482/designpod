@@ -1,4 +1,4 @@
-import { BOT_MEMORY_MAX_BYTES } from "@opendesignbot/contracts";
+import { BOT_MEMORY_MAX_BYTES } from "@designpod/contracts";
 import type { Criterion, EvalCase, Evidence } from "../cases.js";
 import type { JudgeInput } from "../judge.js";
 

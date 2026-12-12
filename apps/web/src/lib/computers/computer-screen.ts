@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
-import { isLocalhostOrLoopbackIp } from "@opendesignbot/contracts";
-import { COMPUTER_SCREEN_PATH } from "@opendesignbot/contracts/content-security-policy";
-import { sliceWellFormed } from "@opendesignbot/core";
+import { isLocalhostOrLoopbackIp } from "@designpod/contracts";
+import { COMPUTER_SCREEN_PATH } from "@designpod/contracts/content-security-policy";
+import { sliceWellFormed } from "@designpod/core";
 import { errorText } from "../query/user-error";
 
 export interface ComputerScreenResult {

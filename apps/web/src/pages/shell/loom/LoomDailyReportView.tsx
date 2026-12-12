@@ -7,8 +7,8 @@ import type {
   NativeAiDailyDigestResponse,
   NewsFeedItem,
   NewsFeedResponse,
-} from "@loom/contracts/inspiration";
-import { ListSearchInput } from "@opendesignbot/ui-web";
+} from "@designpod/canvas-contracts/inspiration";
+import { ListSearchInput } from "@designpod/ui-web";
 import {
   Bookmark,
   Check,

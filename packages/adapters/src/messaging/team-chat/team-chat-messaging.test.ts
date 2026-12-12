@@ -1,4 +1,4 @@
-import type { MessagingInboundMessage, MessagingSurface } from "@opendesignbot/adapter-kit";
+import type { MessagingInboundMessage, MessagingSurface } from "@designpod/adapter-kit";
 import { describe, expect, it, vi } from "vitest";
 import {
   createMessagingTeamChatHistory,

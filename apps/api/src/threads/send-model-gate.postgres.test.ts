@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { RPCHandler } from "@orpc/server/fetch";
-import type { Actor } from "@opendesignbot/contracts";
-import { MODEL_REQUIRED_SEND_ERROR } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { Actor } from "@designpod/contracts";
+import { MODEL_REQUIRED_SEND_ERROR } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
 import {
   asSystem,
   createDb,
@@ -10,7 +10,7 @@ import {
   createThreadMessage,
   provisionMessagingIdentity,
   runAsSystem,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";

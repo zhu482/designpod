@@ -1,11 +1,11 @@
-import { MemoryRevisionConflictError } from "@opendesignbot/adapter-kit";
+import { MemoryRevisionConflictError } from "@designpod/adapter-kit";
 import {
   HistoryReadInputSchema,
   HistorySearchInputSchema,
   isDeletableMemoryDocument,
   MEMORY_INDEX_PATH,
-} from "@opendesignbot/contracts";
-import { readHistory, searchHistory } from "@opendesignbot/db";
+} from "@designpod/contracts";
+import { readHistory, searchHistory } from "@designpod/db";
 import { redactConnectorPayload } from "../../integrations/connector-safety.js";
 import { stampMemoryEntry, userMemoryDate } from "../../memory/memory-expiry.js";
 import { reportRecallFailure } from "../../memory/memory-failures.js";

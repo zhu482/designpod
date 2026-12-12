@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@opendesignbot/db";
+import type { PrismaClient } from "@designpod/db";
 
 /**
  * Executor dep answering "does this bot belong to a messaging identity?" —

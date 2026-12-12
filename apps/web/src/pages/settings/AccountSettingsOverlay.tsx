@@ -4,7 +4,7 @@ import type {
   AccountSecurity,
   BotAvatarSet,
   SignInProvider,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   APP_LOCALE_LABELS,
   accountDisplay,
@@ -13,7 +13,7 @@ import {
   MAX_PASSWORD_LENGTH,
   MIN_PASSWORD_LENGTH,
   sameTimeZone,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import {
   Button,
   Field,
@@ -24,7 +24,7 @@ import {
   Switch,
   ToggleGroup,
   ToggleGroupItem,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { AccountAccess, LinkSsoRow } from "../../components/account/AccountAccess";

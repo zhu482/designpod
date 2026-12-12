@@ -1,13 +1,13 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { ModelAccountError, ModelOutputError, TransientModelError } from "@opendesignbot/adapter-kit";
+import { ModelAccountError, ModelOutputError, TransientModelError } from "@designpod/adapter-kit";
 import {
   MODEL_CONTEXT_TOO_SMALL_ERROR,
   MODEL_CREDITS_EXHAUSTED_ERROR,
   MODEL_OUTPUT_LIMIT_ERROR,
   MODEL_UNPRICED_FOR_CREDITS_ERROR,
   modelFallbackFailure,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const provider = vi.hoisted(() => ({ errorMessage: "", rejectRequest: false, status: 400 }));

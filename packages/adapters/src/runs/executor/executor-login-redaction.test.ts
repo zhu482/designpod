@@ -1,6 +1,6 @@
-import type { ComputerRef } from "@opendesignbot/adapter-kit";
-import { encodeLoginSecret } from "@opendesignbot/contracts";
-import { installAuditEventStore } from "@opendesignbot/db";
+import type { ComputerRef } from "@designpod/adapter-kit";
+import { encodeLoginSecret } from "@designpod/contracts";
+import { installAuditEventStore } from "@designpod/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type * as ComputerLifecycleModule from "../../computers/computer-lifecycle.js";
 import { fakeAuditLog, fakeDatabase } from "../../secrets/bot-secrets.test-support.js";

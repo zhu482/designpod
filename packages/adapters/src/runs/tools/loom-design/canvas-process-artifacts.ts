@@ -7,12 +7,12 @@ import {
   FLOW_BRANCH_GAP_Y,
   FLOW_COLUMN_GAP_X,
   WIDESCREEN_BLOCK_GAP_X,
-} from "@loom/contracts/canvas-layout";
-import type { DesignSystemAsset } from "@loom/contracts/design-system";
-import type { LoomCanvasRecord } from "@loom/contracts/ipc";
-import type { LoomCanvasStore } from "@loom/engine/canvas-store";
-import { auditDesignSystemMarkdown, summarizeAsset } from "@loom/engine/design-system";
-import type { AgentInputImage } from "@opendesignbot/adapter-kit";
+} from "@designpod/canvas-contracts/canvas-layout";
+import type { DesignSystemAsset } from "@designpod/canvas-contracts/design-system";
+import type { LoomCanvasRecord } from "@designpod/canvas-contracts/ipc";
+import type { LoomCanvasStore } from "@designpod/studio-engine/canvas-store";
+import { auditDesignSystemMarkdown, summarizeAsset } from "@designpod/studio-engine/design-system";
+import type { AgentInputImage } from "@designpod/adapter-kit";
 import { detectImageMimeType } from "../../../media/image-mime-type.js";
 
 export type ProcessArtifactRole = "insight" | "moodboard" | "design-spec" | "blueprint";

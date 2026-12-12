@@ -1,4 +1,4 @@
-import type { OdbDesktop, OdbSetup } from "@opendesignbot/contracts";
+import type { OdbDesktop, OdbSetup } from "@designpod/contracts";
 import type { PageAppShell } from "../page-apps/app/page-app-shell.js";
 
 /**

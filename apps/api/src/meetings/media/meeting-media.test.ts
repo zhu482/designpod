@@ -1,10 +1,10 @@
-import type { AgentRunRequest, AgentRuntime, VoiceProvider } from "@opendesignbot/adapter-kit";
-import { ModelAccountError, VoiceAccountError } from "@opendesignbot/adapter-kit";
-import { NoVoiceConfigured, UnavailableModelForAuthError } from "@opendesignbot/adapters";
-import { MEETING_MEDIA_PATH } from "@opendesignbot/adapters/meeting-media";
-import { MISSING_MODEL_RUN_ERROR } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+import type { AgentRunRequest, AgentRuntime, VoiceProvider } from "@designpod/adapter-kit";
+import { ModelAccountError, VoiceAccountError } from "@designpod/adapter-kit";
+import { NoVoiceConfigured, UnavailableModelForAuthError } from "@designpod/adapters";
+import { MEETING_MEDIA_PATH } from "@designpod/adapters/meeting-media";
+import { MISSING_MODEL_RUN_ERROR } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { Hono } from "hono";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { VoiceDeps } from "../../calls/voice.js";
@@ -29,12 +29,12 @@ vi.mock("../../calls/voice.js", () => ({
   voiceProviderFor: vi.fn(),
 }));
 vi.mock("../../voice/deployment-consent.js", () => ({ hasDeploymentVoiceConsent: vi.fn() }));
-vi.mock("@opendesignbot/adapters", () => ({
+vi.mock("@designpod/adapters", () => ({
   NoVoiceConfigured: class extends Error {},
   UnavailableModelForAuthError: class extends Error {},
   isRetiredModelCredentialError: () => false,
 }));
-vi.mock("@opendesignbot/db", () => ({
+vi.mock("@designpod/db", () => ({
   LeaseHeldError: class extends Error {},
   recordUsage: vi.fn(),
   runAsTenant: (_scope: unknown, work: () => unknown) => work(),

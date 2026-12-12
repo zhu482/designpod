@@ -10,8 +10,8 @@ import type {
   VoiceTranscribeRequest,
   VoiceUsage,
   VoiceVerifyResult,
-} from "@opendesignbot/adapter-kit";
-import { deadlineSignal } from "@opendesignbot/core";
+} from "@designpod/adapter-kit";
+import { deadlineSignal } from "@designpod/core";
 import { parsePcmContentType, pcmToWav } from "../../../voice/pcm-wav.js";
 import {
   readVoiceAudio,

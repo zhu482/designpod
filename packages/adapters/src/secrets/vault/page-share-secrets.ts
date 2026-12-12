@@ -1,6 +1,6 @@
-import type { SecretStore } from "@opendesignbot/adapter-kit";
-import type { PageShareSecret } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+import type { SecretStore } from "@designpod/adapter-kit";
+import type { PageShareSecret } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 
 /**
  * Deleting a page link's secret row does not reach a remote secret provider, so once that delete

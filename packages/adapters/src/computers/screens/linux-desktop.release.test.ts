@@ -1,9 +1,9 @@
-import type { AdapterContext, ComputerRef } from "@opendesignbot/adapter-kit";
+import type { AdapterContext, ComputerRef } from "@designpod/adapter-kit";
 import {
   BROWSER_STILL_RUNNING_EXIT,
   SCREEN_NOT_READY_EXIT,
-} from "@opendesignbot/core/node/desktop-runtime";
-import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
+} from "@designpod/core/node/desktop-runtime";
+import { createLogger, createTestSink, installLogger } from "@designpod/logging";
 import { describe, expect, it } from "vitest";
 import {
   BrowserStillRunningError,

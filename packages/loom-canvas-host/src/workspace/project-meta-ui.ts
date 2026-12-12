@@ -3,7 +3,7 @@ import type {
   LoomProjectDeliverableBreakdown,
   LoomProjectDeliverableKind,
   LoomProjectSummary,
-} from "@loom/contracts/ipc";
+} from "@designpod/canvas-contracts/ipc";
 import { isZhLocale } from "../locale-utils";
 
 export const DELIVERABLE_KIND_LABELS: Readonly<Record<LoomProjectDeliverableKind, string>> = {

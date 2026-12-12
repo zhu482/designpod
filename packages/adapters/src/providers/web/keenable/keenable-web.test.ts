@@ -1,5 +1,5 @@
-import type { AdapterContext } from "@opendesignbot/adapter-kit";
-import { deferred } from "@opendesignbot/core/test-async";
+import type { AdapterContext } from "@designpod/adapter-kit";
+import { deferred } from "@designpod/core/test-async";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createWebProvider, resolveWebProviderKind } from "../../../web/web-provider-factory.js";
 import { webFetchFromTool, webSearchFromTool } from "../../../web/web-tools.js";

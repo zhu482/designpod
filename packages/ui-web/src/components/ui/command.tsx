@@ -6,10 +6,10 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@opendesignbot/ui-web/components/ui/dialog";
-import { InputGroup, InputGroupAddon } from "@opendesignbot/ui-web/components/ui/input-group";
+} from "@designpod/ui-web/components/ui/dialog";
+import { InputGroup, InputGroupAddon } from "@designpod/ui-web/components/ui/input-group";
 
-import { cn } from "@opendesignbot/ui-web/lib/utils";
+import { cn } from "@designpod/ui-web/lib/utils";
 import { Command as CommandPrimitive } from "cmdk";
 import { Check, Search } from "lucide-react";
 import type * as React from "react";

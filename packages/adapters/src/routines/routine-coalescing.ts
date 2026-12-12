@@ -1,5 +1,5 @@
-import type { Prisma } from "@opendesignbot/db";
-import { appendEventInTransaction } from "@opendesignbot/db";
+import type { Prisma } from "@designpod/db";
+import { appendEventInTransaction } from "@designpod/db";
 
 /** Reserved provenance for recurring timer ticks; manual/event/retry runs never use it. */
 export function routineTimerNonce(routineId: string, scheduledFor: string): string {

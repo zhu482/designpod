@@ -18,7 +18,7 @@ import {
   isBinarySpreadsheetFile,
   type CanvasTableData,
   type CanvasTableSheet,
-} from '@loom/contracts';
+} from '@designpod/canvas-contracts';
 import { projectFileUrl } from '../platform/api-base';
 import { openArtifact } from '../platform/artifact-bridge';
 import { emitLoomCanvasEvent } from '../platform/canvas-event-bus';

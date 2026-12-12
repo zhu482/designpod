@@ -1,4 +1,4 @@
-import type { OdbDesktopSpeechEvent } from "@opendesignbot/contracts";
+import type { OdbDesktopSpeechEvent } from "@designpod/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DesktopSpeechRecognition } from "./desktop-speech.js";
 import { Dictation } from "./dictation.js";

@@ -4,15 +4,15 @@ import {
   INSPIRATION_DROP_EVENT,
   PROMPT_GALLERY_PURPOSE_BUCKETS,
   PROMPT_GALLERY_STYLE_BUCKETS,
-} from "@loom/contracts";
-import type { DesignSystemAssetSummary } from "@loom/contracts/design-system";
+} from "@designpod/canvas-contracts";
+import type { DesignSystemAssetSummary } from "@designpod/canvas-contracts/design-system";
 import type {
   InspirationCanvasDragPayload,
   InspirationCanvasDropDetail,
   PromptGalleryFacetValue,
   PromptGalleryListItem,
   WebInspirationItem,
-} from "@loom/contracts/inspiration";
+} from "@designpod/canvas-contracts/inspiration";
 import {
   Bookmark,
   BookmarkPlus,

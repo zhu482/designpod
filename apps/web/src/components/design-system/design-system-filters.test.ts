@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import type { DesignSystemAssetSummary } from "@loom/contracts/design-system";
+import type { DesignSystemAssetSummary } from "@designpod/canvas-contracts/design-system";
 import { describe, expect, it } from "vitest";
 import {
   classifyDesignSystemFont,

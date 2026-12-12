@@ -3,20 +3,20 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdir, rm } from "node:fs/promises";
 import { hostname } from "node:os";
 import path from "node:path";
-import type { UserDeviceClientOptions } from "@opendesignbot/adapters/user-device-client";
+import type { UserDeviceClientOptions } from "@designpod/adapters/user-device-client";
 import type {
   OdbDesktopDevice,
   UserDevicePairRequest,
   UserDevicePairResponse,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   USER_DEVICE_PAIR_PATH,
   USER_DEVICE_PATH,
   USER_DEVICE_SESSION_PATH,
-} from "@opendesignbot/contracts";
-import { secureHttpOrigin } from "@opendesignbot/contracts/network-host";
-import { isRetryableError, parseRetryAfter } from "@opendesignbot/core";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/contracts";
+import { secureHttpOrigin } from "@designpod/contracts/network-host";
+import { isRetryableError, parseRetryAfter } from "@designpod/core";
+import { bestEffort } from "@designpod/logging";
 import { readPrivateFile, writePrivateFile } from "../setup/setup-store.js";
 
 export interface DeviceTokenCipher {

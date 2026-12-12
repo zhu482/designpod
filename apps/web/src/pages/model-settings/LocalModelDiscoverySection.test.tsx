@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import type { LoomLocalModelProbeResponse } from "@loom/contracts/ipc";
-import { flush } from "@opendesignbot/core/test-async";
+import type { LoomLocalModelProbeResponse } from "@designpod/canvas-contracts/ipc";
+import { flush } from "@designpod/core/test-async";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

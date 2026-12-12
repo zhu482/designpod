@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
-import type { JobPublisher, NotificationProvider } from "@opendesignbot/adapter-kit";
-import { callExpireJob } from "@opendesignbot/adapter-kit";
-import type { IncomingBotCall, MessageBlock } from "@opendesignbot/contracts";
-import { resolveBotAvatarSet } from "@opendesignbot/contracts";
-import type { CallRequestBlock } from "@opendesignbot/core";
+import type { JobPublisher, NotificationProvider } from "@designpod/adapter-kit";
+import { callExpireJob } from "@designpod/adapter-kit";
+import type { IncomingBotCall, MessageBlock } from "@designpod/contracts";
+import { resolveBotAvatarSet } from "@designpod/contracts";
+import type { CallRequestBlock } from "@designpod/core";
 import {
   CALL_CLIENT_NONCE_PREFIX,
   callIdFromClientNonce,
@@ -13,8 +13,8 @@ import {
   phoneCallSettings,
   ringingCall,
   sliceWellFormed,
-} from "@opendesignbot/core";
-import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
 import {
   appendEventInTransaction,
   changeMessageBlocks,
@@ -23,8 +23,8 @@ import {
   runAsSystem,
   storedMessageBlocks,
   THREAD_LOCK_TRANSACTION_OPTIONS,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { advisoryLock } from "../locks/advisory-lock.js";
 import { publishMessage, runLeaseFor } from "../runs/assembly/run-messages.js";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";

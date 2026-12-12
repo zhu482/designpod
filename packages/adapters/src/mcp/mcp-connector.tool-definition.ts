@@ -1,5 +1,5 @@
-import type { ConnectorTool } from "@opendesignbot/adapter-kit";
-import type { McpServer } from "@opendesignbot/db";
+import type { ConnectorTool } from "@designpod/adapter-kit";
+import type { McpServer } from "@designpod/db";
 import { MAX_GROUP_LENGTH } from "../tools/lazy-tool-catalog.tool-definition.js";
 
 /** Route name of the stand-in tool for an assigned server whose discovery failed. */

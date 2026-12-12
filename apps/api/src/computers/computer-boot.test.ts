@@ -1,12 +1,12 @@
 import { onError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
-import { SandboxDamagedError } from "@opendesignbot/adapter-kit";
-import type * as Adapters from "@opendesignbot/adapters";
-import { ComputerBusyError, ComputerRecoveryRequiredError } from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import { deferred } from "@opendesignbot/core/test-async";
-import type { PrismaClient } from "@opendesignbot/db";
-import { Prisma } from "@opendesignbot/db";
+import { SandboxDamagedError } from "@designpod/adapter-kit";
+import type * as Adapters from "@designpod/adapters";
+import { ComputerBusyError, ComputerRecoveryRequiredError } from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import { deferred } from "@designpod/core/test-async";
+import type { PrismaClient } from "@designpod/db";
+import { Prisma } from "@designpod/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";
@@ -19,7 +19,7 @@ const lifecycle = vi.hoisted(() => ({
   releaseComputerExecutionLease: vi.fn(),
 }));
 
-vi.mock("@opendesignbot/adapters", async (original) => {
+vi.mock("@designpod/adapters", async (original) => {
   const adapters = await original<typeof Adapters>();
   lifecycle.realAcquire = adapters.acquireComputerExecutionLease;
   return {

@@ -5,8 +5,8 @@
 import "./styles.css";
 
 // 2. Loom brand tokens + shared component primitives
-import "@loom/brand/tokens.css";
-import "@loom/components/styles.css";
+import "@designpod/brand/tokens.css";
+import "@designpod/canvas-components/styles.css";
 
 // 3. Canvas base layers (xyflow -> workbench-ui -> canvas-workbench -> loom-canvas host)
-import "@loom/canvas-host/styles";
+import "@designpod/canvas-host/styles";

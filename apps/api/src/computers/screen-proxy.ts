@@ -1,8 +1,8 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { hasActiveComputerControl } from "@opendesignbot/adapters";
-import { openScreenCapability, SCREEN_TARGET_ENDPOINT } from "@opendesignbot/core/node/screen-capability";
-import type { PrismaClient } from "@opendesignbot/db";
-import { runAsSystem } from "@opendesignbot/db";
+import { hasActiveComputerControl } from "@designpod/adapters";
+import { openScreenCapability, SCREEN_TARGET_ENDPOINT } from "@designpod/core/node/screen-capability";
+import type { PrismaClient } from "@designpod/db";
+import { runAsSystem } from "@designpod/db";
 import type { Hono } from "hono";
 import { requestBodyLimit } from "../http/request-body-limit.js";
 

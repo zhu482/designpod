@@ -1,28 +1,28 @@
-import type { ConnectorCatalogItem } from "@opendesignbot/adapter-kit";
+import type { ConnectorCatalogItem } from "@designpod/adapter-kit";
 import {
   connectedContext,
   isLazyCatalogControlRoute,
   loadOrganizationReconnectCheck,
   planLiveConnectionSync,
   sanitizeIntegrationError,
-} from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import type { AppPermissionTool } from "@opendesignbot/core";
+} from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import type { AppPermissionTool } from "@designpod/core";
 import {
   appToolApprovalKey,
   availableChatApps,
   deadlineSignal,
   isAvailableChatApp,
   withAbort,
-} from "@opendesignbot/core";
-import type { Prisma } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { Prisma } from "@designpod/db";
 import {
   connectionIn,
   IsolationError,
   managedOrganizationId,
   recordSecurityEvent,
-} from "@opendesignbot/db";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { bestEffort, getLogger } from "@designpod/logging";
 import { connectionCreatedEvent } from "../auth/security-audit.js";
 import {
   completeConnection,

@@ -13,9 +13,9 @@ import type {
   SecretPutOptions,
   SecretRecord,
   SecretStore,
-} from "@opendesignbot/adapter-kit";
-import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { SecretStoreUnavailableError } from "@designpod/adapter-kit";
+import { getLogger } from "@designpod/logging";
 import { SecretChanges } from "./secret-changes.js";
 
 const VERSION_PREFIX = "v2:";

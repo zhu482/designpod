@@ -1,5 +1,5 @@
-import type { AgentRuntimeEvent, AutoReviewProvider } from "@opendesignbot/adapter-kit";
-import { recordUsage } from "@opendesignbot/db";
+import type { AgentRuntimeEvent, AutoReviewProvider } from "@designpod/adapter-kit";
+import { recordUsage } from "@designpod/db";
 import type { AutoReviewChecker } from "../../approvals/auto-review.js";
 import {
   autoReviewTimeoutMs,

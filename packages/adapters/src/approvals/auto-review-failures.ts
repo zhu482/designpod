@@ -2,8 +2,8 @@ import {
   DecisionProviderError,
   SecretNotFoundError,
   SecretStoreUnavailableError,
-} from "@opendesignbot/adapter-kit";
-import { ContentDecryptionError } from "@opendesignbot/db";
+} from "@designpod/adapter-kit";
+import { ContentDecryptionError } from "@designpod/db";
 import { ModelCreditConnectionUnavailableError } from "../model-credits/routing.js";
 import {
   HostedModelCreditsRequiredError,

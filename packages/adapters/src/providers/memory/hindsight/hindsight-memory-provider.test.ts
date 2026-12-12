@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
-import type { AdapterContext, SemanticMemoryConversationRequest } from "@opendesignbot/adapter-kit";
-import type { Deferred } from "@opendesignbot/core/test-async";
-import { deferred } from "@opendesignbot/core/test-async";
-import { createLogger, createTestSink, getLogger, installLogger } from "@opendesignbot/logging";
+import type { AdapterContext, SemanticMemoryConversationRequest } from "@designpod/adapter-kit";
+import type { Deferred } from "@designpod/core/test-async";
+import { deferred } from "@designpod/core/test-async";
+import { createLogger, createTestSink, getLogger, installLogger } from "@designpod/logging";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ResolveHostname } from "../../../network/network-address.js";
 import { MemoryProviderPrivateEndpointRequiredError } from "../serenity/serenity-memory-provider.js";

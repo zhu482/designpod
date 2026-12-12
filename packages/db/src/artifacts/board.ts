@@ -1,10 +1,10 @@
-import type { Board, Ticket, TicketComment, TicketPriority, TicketStatus } from "@opendesignbot/contracts";
+import type { Board, Ticket, TicketComment, TicketPriority, TicketStatus } from "@designpod/contracts";
 import {
   parseTicketRef,
   TicketPrioritySchema,
   TicketStatusSchema,
   ticketRef,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import type {
   Board as BoardRow,
   Prisma,

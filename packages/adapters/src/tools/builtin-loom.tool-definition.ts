@@ -1,4 +1,4 @@
-import type { ConnectorTool } from "@opendesignbot/adapter-kit";
+import type { ConnectorTool } from "@designpod/adapter-kit";
 
 export const LOOM_TOOL_NAMES = [
   "loom_list_projects",

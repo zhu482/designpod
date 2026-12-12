@@ -1,4 +1,4 @@
-import type { OdbDesktop } from "@opendesignbot/contracts";
+import type { OdbDesktop } from "@designpod/contracts";
 import { useEffect, useRef, useState } from "react";
 
 /**

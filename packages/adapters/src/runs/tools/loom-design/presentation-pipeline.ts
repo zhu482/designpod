@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import type { WebInspirationItem } from "@loom/contracts/inspiration";
-import type { LoomInspirationService } from "@loom/engine/inspiration/inspiration-service";
-import type { LoomMediaCapabilities, LoomMediaTierPreference } from "@loom/engine/web-design";
-import { buildArtDirectedImagePrompt, inferDeckReadingMode } from "@loom/engine/web-design";
+import type { WebInspirationItem } from "@designpod/canvas-contracts/inspiration";
+import type { LoomInspirationService } from "@designpod/studio-engine/inspiration/inspiration-service";
+import type { LoomMediaCapabilities, LoomMediaTierPreference } from "@designpod/studio-engine/web-design";
+import { buildArtDirectedImagePrompt, inferDeckReadingMode } from "@designpod/studio-engine/web-design";
 import type { GeneratedImageSurfaceReport } from "./image-surface-probe.js";
 import { inspectGeneratedImageSurface } from "./image-surface-probe.js";
-import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@opendesignbot/adapter-kit";
-import { getLogger } from "@opendesignbot/logging";
+import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
+import { getLogger } from "@designpod/logging";
 import { detectImageMimeType } from "../../../media/image-mime-type.js";
 import { normalizeReferenceImageForModel } from "../../../media/tool-result-image.js";
 import type {

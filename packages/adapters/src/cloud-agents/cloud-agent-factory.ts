@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { CloudAgentProvider } from "@opendesignbot/adapter-kit";
+import type { CloudAgentProvider } from "@designpod/adapter-kit";
 import { CursorCloudAgentProvider } from "../providers/cloud-agent/cursor/cursor-cloud-agent.js";
 import { EmulatorCloudAgentProvider } from "./cloud-agent-emulator.js";
 import { resolveCloudAgentProvider } from "./cloud-agent-provider-env.js";

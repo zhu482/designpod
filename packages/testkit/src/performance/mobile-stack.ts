@@ -1,8 +1,8 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { asSystem, createDb } from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+import { asSystem, createDb } from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import { startPostgres } from "../cli/postgres.js";
 import { startIosScreenshotBackend } from "../screenshots/ios-screenshot-backend.js";
 import { ensurePlan, ensureUser, rpc } from "../screenshots/ios-screenshot-seed.js";

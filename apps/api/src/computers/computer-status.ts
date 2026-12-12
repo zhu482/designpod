@@ -3,10 +3,10 @@ import {
   diskUsedPercent,
   holdsUserControl,
   sandboxKindCapabilities,
-} from "@opendesignbot/adapters";
-import type { ComputerStatus } from "@opendesignbot/contracts";
-import { ACTIVE_RUN_STATUSES } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import type { ComputerStatus } from "@designpod/contracts";
+import { ACTIVE_RUN_STATUSES } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
 
 /** What this bot is doing with its computer: which run holds it, and whether one waits for a person. */
 export async function resolveComputerWork(

@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { AccountSecurity } from "@opendesignbot/contracts";
-import { identityConfirmationProviders, runWithIdentityConfirmation } from "@opendesignbot/contracts";
+import type { AccountSecurity } from "@designpod/contracts";
+import { identityConfirmationProviders, runWithIdentityConfirmation } from "@designpod/contracts";
 import {
   Button,
   Dialog,
@@ -10,7 +10,7 @@ import {
   Field,
   FieldLabel,
   Input,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   confirmIdentity,

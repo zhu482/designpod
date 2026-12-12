@@ -1,4 +1,4 @@
-import type { CanvasTransport } from "@loom/canvas-workbench";
+import type { CanvasTransport } from "@designpod/canvas-workbench";
 import { pickLocaleText } from "./locale-utils";
 import { buildLoomFileUrl, sanitizeRelativeTarget } from "./loom-file-url";
 import type { LoomCanvasBackend, LoomCanvasJsonValue, LoomCanvasStateRecord } from "./types";

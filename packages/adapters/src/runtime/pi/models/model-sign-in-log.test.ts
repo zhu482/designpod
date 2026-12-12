@@ -1,7 +1,7 @@
 import type { Credential, OAuthCredential } from "@earendil-works/pi-ai";
-import { deferred } from "@opendesignbot/core/test-async";
-import type { Logger, TestSink } from "@opendesignbot/logging";
-import { createLogger, createTestSink, getLogger, installLogger } from "@opendesignbot/logging";
+import { deferred } from "@designpod/core/test-async";
+import type { Logger, TestSink } from "@designpod/logging";
+import { createLogger, createTestSink, getLogger, installLogger } from "@designpod/logging";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHATGPT_OAUTH_PROVIDER, PiOAuthLogins } from "./pi-oauth.js";
 

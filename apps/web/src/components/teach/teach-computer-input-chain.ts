@@ -1,4 +1,4 @@
-import { requestDeadline, withAbort } from "@opendesignbot/core";
+import { requestDeadline, withAbort } from "@designpod/core";
 
 const SETTLE_MS = 5_000;
 const chains = new Map<string, Promise<void>>();

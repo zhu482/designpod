@@ -1,6 +1,6 @@
-import type { AdapterContext, AgentToolExecutionResult } from "@opendesignbot/adapter-kit";
-import { expectLinearTime } from "@opendesignbot/contracts/test-timing";
-import { deferred } from "@opendesignbot/core/test-async";
+import type { AdapterContext, AgentToolExecutionResult } from "@designpod/adapter-kit";
+import { expectLinearTime } from "@designpod/contracts/test-timing";
+import { deferred } from "@designpod/core/test-async";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { IMAGE_MODEL_CANNOT_SEE } from "../../../media/tool-result-image.prompt.js";

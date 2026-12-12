@@ -2,14 +2,14 @@ import type { MessageDescriptor } from "@lingui/core";
 import { i18n } from "@lingui/core";
 import { msg, t as coreT } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { isAttachmentImageMimeType } from "@opendesignbot/contracts";
-import { inferAttachmentMimeType } from "@opendesignbot/core";
+import { isAttachmentImageMimeType } from "@designpod/contracts";
+import { inferAttachmentMimeType } from "@designpod/core";
 import {
   type LoomPersonalAsset,
   normalizeCanvasCardKind,
   resolveCanvasCardKindLabel,
-} from "@loom/contracts";
-import { Button, cn, Input } from "@opendesignbot/ui-web";
+} from "@designpod/canvas-contracts";
+import { Button, cn, Input } from "@designpod/ui-web";
 import {
   Check,
   Film as Clapperboard,

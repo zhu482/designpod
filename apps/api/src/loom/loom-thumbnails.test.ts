@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Actor } from "@opendesignbot/contracts";
+import type { Actor } from "@designpod/contracts";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -18,9 +18,9 @@ const { fakeJpeg, renderHtmlThumbnailsToBuffersMock } = vi.hoisted(() => {
   };
 });
 
-vi.mock("@loom/engine/web-design/render-html-thumbnail", async (importOriginal) => {
+vi.mock("@designpod/studio-engine/web-design/render-html-thumbnail", async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import("@loom/engine/web-design/render-html-thumbnail")>();
+    await importOriginal<typeof import("@designpod/studio-engine/web-design/render-html-thumbnail")>();
   return {
     ...actual,
     renderHtmlThumbnailsToBuffers: renderHtmlThumbnailsToBuffersMock,

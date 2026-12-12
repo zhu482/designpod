@@ -5,13 +5,13 @@ import type {
   AuditEventMetadata,
   AuditEventPage,
   AuditOutcome,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   AuditActorTypeSchema,
   AuditEventMetadataSchema,
   AuditOutcomeSchema,
-} from "@opendesignbot/contracts";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/contracts";
+import { getLogger } from "@designpod/logging";
 import { GUEST_ROLE, ownedOrganizationId } from "../billing/billing.js";
 import type { Prisma, PrismaClient } from "../database/client.js";
 import { JsonObject, readJsonColumn, warnJsonColumnOnce } from "../database/json-column.js";

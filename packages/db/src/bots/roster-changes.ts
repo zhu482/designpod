@@ -1,7 +1,7 @@
-import type { RealtimeFanout } from "@opendesignbot/adapter-kit";
-import { SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX } from "@opendesignbot/contracts";
-import { abortableDelay } from "@opendesignbot/core";
-import { getLogger } from "@opendesignbot/logging";
+import type { RealtimeFanout } from "@designpod/adapter-kit";
+import { SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX } from "@designpod/contracts";
+import { abortableDelay } from "@designpod/core";
+import { getLogger } from "@designpod/logging";
 import type { PrismaClient } from "../database/client.js";
 import { retryWhileDatabaseUnavailable } from "../database/database-outage.js";
 import { runAsSystem } from "../database/row-security.js";

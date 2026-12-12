@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Space } from "@opendesignbot/contracts";
-import { snoozeWakeDay } from "@opendesignbot/core";
-import { BotAvatar, Button, GroupAvatar } from "@opendesignbot/ui-web";
+import type { Space } from "@designpod/contracts";
+import { snoozeWakeDay } from "@designpod/core";
+import { BotAvatar, Button, GroupAvatar } from "@designpod/ui-web";
 import { SidebarShelf } from "./sidebar-shelf";
 import type { SnoozeChat } from "./use-chat-snooze";
 

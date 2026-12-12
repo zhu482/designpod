@@ -1,5 +1,5 @@
 import type { Node } from '@xyflow/react';
-import type { WorkflowCanvasRun, WorkflowResultArtifact, WorkflowStepRun } from '@loom/contracts';
+import type { WorkflowCanvasRun, WorkflowResultArtifact, WorkflowStepRun } from '@designpod/canvas-contracts';
 
 export type WorkflowRunGroupLayout = {
   x: number; y: number; collapsed?: boolean; dismissed?: boolean; layoutVersion?: number;

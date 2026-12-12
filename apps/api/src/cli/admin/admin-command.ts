@@ -1,5 +1,5 @@
-import type { RealtimeFanout, SecretStore } from "@opendesignbot/adapter-kit";
-import type { Pool, PrismaClient } from "@opendesignbot/db";
+import type { RealtimeFanout, SecretStore } from "@designpod/adapter-kit";
+import type { Pool, PrismaClient } from "@designpod/db";
 import type { AppEnv } from "../../env.js";
 
 export type AdminContext = AdminDbContext & {

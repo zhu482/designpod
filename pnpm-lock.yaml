@@ -252,48 +252,48 @@ importers:
 
   apps/api:
     dependencies:
+      '@designpod/adapter-kit':
+        specifier: workspace:*
+        version: link:../../packages/adapter-kit
+      '@designpod/adapters':
+        specifier: workspace:*
+        version: link:../../packages/adapters
+      '@designpod/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
+      '@designpod/canvas-contracts':
+        specifier: workspace:*
+        version: link:../../packages/loom-contracts
+      '@designpod/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@designpod/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@designpod/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@designpod/logging':
+        specifier: workspace:*
+        version: link:../../packages/logging
+      '@designpod/memory':
+        specifier: workspace:*
+        version: link:../../packages/memory
+      '@designpod/page-kit':
+        specifier: workspace:*
+        version: link:../../packages/page-kit
+      '@designpod/studio-engine':
+        specifier: workspace:*
+        version: link:../../packages/loom-engine
+      '@designpod/ui-tokens':
+        specifier: workspace:*
+        version: link:../../packages/ui-tokens
       '@hono/node-server':
         specifier: 2.1.6
         version: 2.1.6(hono@4.13.17)
-      '@loom/contracts':
-        specifier: workspace:*
-        version: link:../../packages/loom-contracts
-      '@loom/engine':
-        specifier: workspace:*
-        version: link:../../packages/loom-engine
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(@cfworker/json-schema@4.1.1)(supports-color@8.1.1)(zod@4.6.7)
-      '@opendesignbot/adapter-kit':
-        specifier: workspace:*
-        version: link:../../packages/adapter-kit
-      '@opendesignbot/adapters':
-        specifier: workspace:*
-        version: link:../../packages/adapters
-      '@opendesignbot/auth':
-        specifier: workspace:*
-        version: link:../../packages/auth
-      '@opendesignbot/contracts':
-        specifier: workspace:*
-        version: link:../../packages/contracts
-      '@opendesignbot/core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      '@opendesignbot/db':
-        specifier: workspace:*
-        version: link:../../packages/db
-      '@opendesignbot/logging':
-        specifier: workspace:*
-        version: link:../../packages/logging
-      '@opendesignbot/memory':
-        specifier: workspace:*
-        version: link:../../packages/memory
-      '@opendesignbot/page-kit':
-        specifier: workspace:*
-        version: link:../../packages/page-kit
-      '@opendesignbot/ui-tokens':
-        specifier: workspace:*
-        version: link:../../packages/ui-tokens
       '@orpc/server':
         specifier: 1.16.2
         version: 1.16.2(@opentelemetry/api@1.10.0)(crossws@0.3.5)(ws@8.22.0)
@@ -322,10 +322,10 @@ importers:
 
   apps/cli:
     dependencies:
-      '@opendesignbot/contracts':
+      '@designpod/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@opendesignbot/core':
+      '@designpod/core':
         specifier: workspace:*
         version: link:../../packages/core
     devDependencies:
@@ -354,19 +354,19 @@ importers:
         specifier: 3.3.7
         version: 3.3.7
     devDependencies:
-      '@opendesignbot/adapters':
+      '@designpod/adapters':
         specifier: workspace:*
         version: link:../../packages/adapters
-      '@opendesignbot/contracts':
+      '@designpod/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@opendesignbot/core':
+      '@designpod/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@opendesignbot/logging':
+      '@designpod/logging':
         specifier: workspace:*
         version: link:../../packages/logging
-      '@opendesignbot/ui-tokens':
+      '@designpod/ui-tokens':
         specifier: workspace:*
         version: link:../../packages/ui-tokens
       '@playwright/test':
@@ -399,6 +399,57 @@ importers:
       '@better-auth/passkey':
         specifier: 1.7.28
         version: 1.7.28(503efd609a9d53247840622846086958)
+      '@designpod/adapters':
+        specifier: workspace:*
+        version: link:../../packages/adapters
+      '@designpod/brand':
+        specifier: workspace:*
+        version: link:../../packages/loom-brand
+      '@designpod/canvas-components':
+        specifier: workspace:*
+        version: link:../../packages/loom-components
+      '@designpod/canvas-contracts':
+        specifier: workspace:*
+        version: link:../../packages/loom-contracts
+      '@designpod/canvas-host':
+        specifier: workspace:*
+        version: link:../../packages/loom-canvas-host
+      '@designpod/canvas-workbench':
+        specifier: workspace:*
+        version: link:../../packages/loom-canvas-workbench
+      '@designpod/chat-ui':
+        specifier: workspace:*
+        version: link:../../packages/chat-ui
+      '@designpod/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@designpod/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@designpod/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@designpod/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
+      '@designpod/logging':
+        specifier: workspace:*
+        version: link:../../packages/logging
+      '@designpod/page-kit':
+        specifier: workspace:*
+        version: link:../../packages/page-kit
+      '@designpod/ui-tokens':
+        specifier: workspace:*
+        version: link:../../packages/ui-tokens
+      '@designpod/ui-web':
+        specifier: workspace:*
+        version: link:../../packages/ui-web
+      '@designpod/workbench-core':
+        specifier: workspace:*
+        version: link:../../packages/loom-workbench-core
+      '@designpod/workbench-ui':
+        specifier: workspace:*
+        version: link:../../packages/loom-workbench-ui
       '@lingui/babel-plugin-lingui-macro':
         specifier: 6.12.0
         version: 6.12.0(@babel/core@7.29.13(supports-color@8.1.1))
@@ -417,57 +468,6 @@ importers:
       '@lingui/vite-plugin':
         specifier: 6.12.0
         version: 6.12.0(@babel/core@7.29.13(supports-color@8.1.1))(@lingui/babel-plugin-lingui-macro@6.12.0(@babel/core@7.29.13(supports-color@8.1.1)))(@rolldown/plugin-babel@0.2.4(@babel/core@7.29.13(supports-color@8.1.1))(@babel/plugin-transform-runtime@7.29.7(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@babel/runtime@7.29.7)(rolldown@1.2.14)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.50.0)(tsx@4.23.15)(yaml@2.9.1)))(esbuild@0.28.2)(rolldown@1.2.14)(supports-color@8.1.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.50.0)(tsx@4.23.15)(yaml@2.9.1))
-      '@loom/brand':
-        specifier: workspace:*
-        version: link:../../packages/loom-brand
-      '@loom/canvas-host':
-        specifier: workspace:*
-        version: link:../../packages/loom-canvas-host
-      '@loom/canvas-workbench':
-        specifier: workspace:*
-        version: link:../../packages/loom-canvas-workbench
-      '@loom/components':
-        specifier: workspace:*
-        version: link:../../packages/loom-components
-      '@loom/contracts':
-        specifier: workspace:*
-        version: link:../../packages/loom-contracts
-      '@loom/workbench-core':
-        specifier: workspace:*
-        version: link:../../packages/loom-workbench-core
-      '@loom/workbench-ui':
-        specifier: workspace:*
-        version: link:../../packages/loom-workbench-ui
-      '@opendesignbot/adapters':
-        specifier: workspace:*
-        version: link:../../packages/adapters
-      '@opendesignbot/chat-ui':
-        specifier: workspace:*
-        version: link:../../packages/chat-ui
-      '@opendesignbot/contracts':
-        specifier: workspace:*
-        version: link:../../packages/contracts
-      '@opendesignbot/core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      '@opendesignbot/db':
-        specifier: workspace:*
-        version: link:../../packages/db
-      '@opendesignbot/i18n':
-        specifier: workspace:*
-        version: link:../../packages/i18n
-      '@opendesignbot/logging':
-        specifier: workspace:*
-        version: link:../../packages/logging
-      '@opendesignbot/page-kit':
-        specifier: workspace:*
-        version: link:../../packages/page-kit
-      '@opendesignbot/ui-tokens':
-        specifier: workspace:*
-        version: link:../../packages/ui-tokens
-      '@opendesignbot/ui-web':
-        specifier: workspace:*
-        version: link:../../packages/ui-web
       '@orpc/client':
         specifier: 1.16.2
         version: 1.16.2(@opentelemetry/api@1.10.0)
@@ -523,12 +523,12 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@designpod/api':
+        specifier: workspace:*
+        version: link:../api
       '@lingui/cli':
         specifier: 6.12.0
         version: 6.12.0(esbuild@0.28.2)(rolldown@1.2.14)(supports-color@8.1.1)
-      '@opendesignbot/api':
-        specifier: workspace:*
-        version: link:../api
       '@playwright/test':
         specifier: 1.64.1
         version: 1.64.1
@@ -556,28 +556,28 @@ importers:
 
   apps/worker:
     dependencies:
-      '@opendesignbot/adapter-kit':
+      '@designpod/adapter-kit':
         specifier: workspace:*
         version: link:../../packages/adapter-kit
-      '@opendesignbot/adapters':
+      '@designpod/adapters':
         specifier: workspace:*
         version: link:../../packages/adapters
-      '@opendesignbot/auth':
+      '@designpod/auth':
         specifier: workspace:*
         version: link:../../packages/auth
-      '@opendesignbot/contracts':
+      '@designpod/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@opendesignbot/core':
+      '@designpod/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@opendesignbot/db':
+      '@designpod/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@opendesignbot/logging':
+      '@designpod/logging':
         specifier: workspace:*
         version: link:../../packages/logging
-      '@opendesignbot/memory':
+      '@designpod/memory':
         specifier: workspace:*
         version: link:../../packages/memory
     devDependencies:
@@ -596,15 +596,15 @@ importers:
 
   infra/sandboxes/supervisor:
     dependencies:
+      '@designpod/core':
+        specifier: workspace:*
+        version: link:../../../packages/core
+      '@designpod/logging':
+        specifier: workspace:*
+        version: link:../../../packages/logging
       '@hono/node-server':
         specifier: 2.1.6
         version: 2.1.6(hono@4.13.17)
-      '@opendesignbot/core':
-        specifier: workspace:*
-        version: link:../../../packages/core
-      '@opendesignbot/logging':
-        specifier: workspace:*
-        version: link:../../../packages/logging
       dockerode:
         specifier: 5.0.1
         version: 5.0.1(patch_hash=403e430f65af44de0d8ed7b581ae29cdd3430136633fc357769a9d8a0ce50810)(supports-color@8.1.1)
@@ -630,7 +630,7 @@ importers:
 
   packages/adapter-kit:
     dependencies:
-      '@opendesignbot/contracts':
+      '@designpod/contracts':
         specifier: workspace:*
         version: link:../contracts
       zod:
@@ -700,6 +700,30 @@ importers:
       '@daytona/sdk':
         specifier: 0.231.0
         version: 0.231.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      '@designpod/adapter-kit':
+        specifier: workspace:*
+        version: link:../adapter-kit
+      '@designpod/canvas-contracts':
+        specifier: workspace:*
+        version: link:../loom-contracts
+      '@designpod/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@designpod/core':
+        specifier: workspace:*
+        version: link:../core
+      '@designpod/db':
+        specifier: workspace:*
+        version: link:../db
+      '@designpod/logging':
+        specifier: workspace:*
+        version: link:../logging
+      '@designpod/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
+      '@designpod/studio-engine':
+        specifier: workspace:*
+        version: link:../loom-engine
       '@e2b/desktop':
         specifier: 2.5.0
         version: 2.5.0
@@ -721,12 +745,6 @@ importers:
       '@larksuiteoapi/node-sdk':
         specifier: 1.76.0
         version: 1.76.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
-      '@loom/contracts':
-        specifier: workspace:*
-        version: link:../loom-contracts
-      '@loom/engine':
-        specifier: workspace:*
-        version: link:../loom-engine
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(@cfworker/json-schema@4.1.1)(supports-color@8.1.1)(zod@4.6.7)
@@ -736,24 +754,6 @@ importers:
       '@observablehq/plot':
         specifier: 0.6.19
         version: 0.6.19
-      '@opendesignbot/adapter-kit':
-        specifier: workspace:*
-        version: link:../adapter-kit
-      '@opendesignbot/contracts':
-        specifier: workspace:*
-        version: link:../contracts
-      '@opendesignbot/core':
-        specifier: workspace:*
-        version: link:../core
-      '@opendesignbot/db':
-        specifier: workspace:*
-        version: link:../db
-      '@opendesignbot/logging':
-        specifier: workspace:*
-        version: link:../logging
-      '@opendesignbot/page-kit':
-        specifier: workspace:*
-        version: link:../page-kit
       '@opentelemetry/api':
         specifier: 1.10.0
         version: 1.10.0
@@ -899,22 +899,22 @@ importers:
       '@better-auth/scim':
         specifier: 1.7.28
         version: 1.7.28(@better-auth/core@1.7.28(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.2.8)(kysely@0.29.5)(nanostores@1.4.2))(@better-auth/utils@0.5.1)(better-auth@1.7.28(@opentelemetry/api@1.10.0)(@prisma/client@7.10.1(prisma@7.10.1(@types/node@24.19.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(typescript@7.0.2))(mysql2@3.24.4(@types/node@24.19.2))(pg@8.23.1)(prisma@7.10.1(@types/node@24.19.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.50.0)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))
-      '@opendesignbot/adapter-kit':
+      '@designpod/adapter-kit':
         specifier: workspace:*
         version: link:../adapter-kit
-      '@opendesignbot/contracts':
+      '@designpod/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@opendesignbot/core':
+      '@designpod/core':
         specifier: workspace:*
         version: link:../core
-      '@opendesignbot/db':
+      '@designpod/db':
         specifier: workspace:*
         version: link:../db
-      '@opendesignbot/logging':
+      '@designpod/logging':
         specifier: workspace:*
         version: link:../logging
-      '@opendesignbot/ui-tokens':
+      '@designpod/ui-tokens':
         specifier: workspace:*
         version: link:../ui-tokens
       better-auth:
@@ -945,19 +945,19 @@ importers:
 
   packages/chat-ui:
     dependencies:
-      '@opendesignbot/contracts':
+      '@designpod/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@opendesignbot/core':
+      '@designpod/core':
         specifier: workspace:*
         version: link:../core
-      '@opendesignbot/logging':
+      '@designpod/logging':
         specifier: workspace:*
         version: link:../logging
-      '@opendesignbot/ui-tokens':
+      '@designpod/ui-tokens':
         specifier: workspace:*
         version: link:../ui-tokens
-      '@opendesignbot/ui-web':
+      '@designpod/ui-web':
         specifier: workspace:*
         version: link:../ui-web
       katex:
@@ -1043,15 +1043,15 @@ importers:
 
   packages/core:
     dependencies:
+      '@designpod/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@designpod/ui-tokens':
+        specifier: workspace:*
+        version: link:../ui-tokens
       '@observablehq/plot':
         specifier: 0.6.19
         version: 0.6.19
-      '@opendesignbot/contracts':
-        specifier: workspace:*
-        version: link:../contracts
-      '@opendesignbot/ui-tokens':
-        specifier: workspace:*
-        version: link:../ui-tokens
       '@tanstack/query-core':
         specifier: 5.107.1
         version: 5.107.1
@@ -1110,16 +1110,16 @@ importers:
 
   packages/db:
     dependencies:
-      '@opendesignbot/adapter-kit':
+      '@designpod/adapter-kit':
         specifier: workspace:*
         version: link:../adapter-kit
-      '@opendesignbot/contracts':
+      '@designpod/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@opendesignbot/core':
+      '@designpod/core':
         specifier: workspace:*
         version: link:../core
-      '@opendesignbot/logging':
+      '@designpod/logging':
         specifier: workspace:*
         version: link:../logging
       '@prisma/adapter-pg':
@@ -1153,15 +1153,15 @@ importers:
 
   packages/i18n:
     dependencies:
+      '@designpod/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@designpod/core':
+        specifier: workspace:*
+        version: link:../core
       '@lingui/core':
         specifier: 6.12.0
         version: 6.12.0(@babel/core@7.29.13(supports-color@8.1.1))
-      '@opendesignbot/contracts':
-        specifier: workspace:*
-        version: link:../contracts
-      '@opendesignbot/core':
-        specifier: workspace:*
-        version: link:../core
     devDependencies:
       typescript:
         specifier: 7.0.2
@@ -1200,21 +1200,21 @@ importers:
 
   packages/loom-canvas-host:
     dependencies:
+      '@designpod/canvas-components':
+        specifier: workspace:*
+        version: link:../loom-components
+      '@designpod/canvas-contracts':
+        specifier: workspace:*
+        version: link:../loom-contracts
+      '@designpod/canvas-workbench':
+        specifier: workspace:*
+        version: link:../loom-canvas-workbench
+      '@designpod/workbench-ui':
+        specifier: workspace:*
+        version: link:../loom-workbench-ui
       '@drawnix/drawnix':
         specifier: 0.4.0-2
         version: 0.4.0-2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)
-      '@loom/canvas-workbench':
-        specifier: workspace:*
-        version: link:../loom-canvas-workbench
-      '@loom/components':
-        specifier: workspace:*
-        version: link:../loom-components
-      '@loom/contracts':
-        specifier: workspace:*
-        version: link:../loom-contracts
-      '@loom/workbench-ui':
-        specifier: workspace:*
-        version: link:../loom-workbench-ui
       '@plait-board/markdown-to-drawnix':
         specifier: 0.0.8
         version: 0.0.8(supports-color@8.1.1)
@@ -1321,16 +1321,16 @@ importers:
 
   packages/loom-canvas-workbench:
     dependencies:
-      '@loom/components':
+      '@designpod/canvas-components':
         specifier: workspace:*
         version: link:../loom-components
-      '@loom/contracts':
+      '@designpod/canvas-contracts':
         specifier: workspace:*
         version: link:../loom-contracts
-      '@loom/workbench-core':
+      '@designpod/workbench-core':
         specifier: workspace:*
         version: link:../loom-workbench-core
-      '@loom/workbench-ui':
+      '@designpod/workbench-ui':
         specifier: workspace:*
         version: link:../loom-workbench-ui
       idiomorph:
@@ -1385,7 +1385,7 @@ importers:
 
   packages/loom-engine:
     dependencies:
-      '@loom/contracts':
+      '@designpod/canvas-contracts':
         specifier: workspace:*
         version: link:../loom-contracts
       agent-browser:
@@ -1404,10 +1404,10 @@ importers:
 
   packages/loom-mcp-server:
     dependencies:
-      '@loom/contracts':
+      '@designpod/canvas-contracts':
         specifier: workspace:*
         version: link:../loom-contracts
-      '@loom/engine':
+      '@designpod/studio-engine':
         specifier: workspace:*
         version: link:../loom-engine
     devDependencies:
@@ -1417,19 +1417,19 @@ importers:
 
   packages/loom-workbench-core:
     dependencies:
-      '@loom/contracts':
+      '@designpod/canvas-contracts':
         specifier: workspace:*
         version: link:../loom-contracts
 
   packages/loom-workbench-ui:
     dependencies:
-      '@loom/components':
+      '@designpod/canvas-components':
         specifier: workspace:*
         version: link:../loom-components
-      '@loom/contracts':
+      '@designpod/canvas-contracts':
         specifier: workspace:*
         version: link:../loom-contracts
-      '@loom/workbench-core':
+      '@designpod/workbench-core':
         specifier: workspace:*
         version: link:../loom-workbench-core
       lucide-react:
@@ -1460,14 +1460,14 @@ importers:
 
   packages/memory:
     dependencies:
-      '@opendesignbot/adapter-kit':
+      '@designpod/adapter-kit':
         specifier: workspace:*
         version: link:../adapter-kit
-      '@opendesignbot/db':
+      '@designpod/db':
         specifier: workspace:*
         version: link:../db
     devDependencies:
-      '@opendesignbot/core':
+      '@designpod/core':
         specifier: workspace:*
         version: link:../core
       typescript:
@@ -1479,10 +1479,10 @@ importers:
 
   packages/page-kit:
     dependencies:
-      '@opendesignbot/contracts':
+      '@designpod/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@opendesignbot/ui-tokens':
+      '@designpod/ui-tokens':
         specifier: workspace:*
         version: link:../ui-tokens
       esbuild:
@@ -1501,7 +1501,7 @@ importers:
         specifier: 3.35.1
         version: 3.35.1
     devDependencies:
-      '@opendesignbot/core':
+      '@designpod/core':
         specifier: workspace:*
         version: link:../core
       '@types/react':
@@ -1519,6 +1519,27 @@ importers:
 
   packages/testkit:
     dependencies:
+      '@designpod/adapter-kit':
+        specifier: workspace:*
+        version: link:../adapter-kit
+      '@designpod/adapters':
+        specifier: workspace:*
+        version: link:../adapters
+      '@designpod/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@designpod/core':
+        specifier: workspace:*
+        version: link:../core
+      '@designpod/db':
+        specifier: workspace:*
+        version: link:../db
+      '@designpod/logging':
+        specifier: workspace:*
+        version: link:../logging
+      '@designpod/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
       '@hono/node-server':
         specifier: 2.1.6
         version: 2.1.6(hono@4.13.17)
@@ -1531,27 +1552,6 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(@cfworker/json-schema@4.1.1)(supports-color@8.1.1)(zod@4.6.7)
-      '@opendesignbot/adapter-kit':
-        specifier: workspace:*
-        version: link:../adapter-kit
-      '@opendesignbot/adapters':
-        specifier: workspace:*
-        version: link:../adapters
-      '@opendesignbot/contracts':
-        specifier: workspace:*
-        version: link:../contracts
-      '@opendesignbot/core':
-        specifier: workspace:*
-        version: link:../core
-      '@opendesignbot/db':
-        specifier: workspace:*
-        version: link:../db
-      '@opendesignbot/logging':
-        specifier: workspace:*
-        version: link:../logging
-      '@opendesignbot/page-kit':
-        specifier: workspace:*
-        version: link:../page-kit
       '@testcontainers/postgresql':
         specifier: 12.2.1
         version: 12.2.1(supports-color@8.1.1)
@@ -1568,10 +1568,10 @@ importers:
       '@aws-sdk/client-s3':
         specifier: 3.1164.0
         version: 3.1164.0
-      '@opendesignbot/api':
+      '@designpod/api':
         specifier: workspace:*
         version: link:../../apps/api
-      '@opendesignbot/sandbox-supervisor':
+      '@designpod/sandbox-supervisor':
         specifier: workspace:*
         version: link:../../infra/sandboxes/supervisor
       '@playwright/test':
@@ -1604,13 +1604,13 @@ importers:
       '@base-ui/react':
         specifier: 1.9.0
         version: 1.9.0(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@opendesignbot/contracts':
+      '@designpod/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@opendesignbot/core':
+      '@designpod/core':
         specifier: workspace:*
         version: link:../core
-      '@opendesignbot/ui-tokens':
+      '@designpod/ui-tokens':
         specifier: workspace:*
         version: link:../ui-tokens
       class-variance-authority:

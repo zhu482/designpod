@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@opendesignbot/db";
+import type { PrismaClient } from "@designpod/db";
 
 /**
  * A working remote MCP server two bots can use, for the integrations and MCP server screens. It

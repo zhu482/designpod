@@ -4,8 +4,8 @@ import type {
   RunStatus,
   ThreadMessagePage,
   ThreadSnapshot,
-} from "@opendesignbot/contracts";
-import { activeThreadRuns, isActive, prependThreadHistoryPage } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import { activeThreadRuns, isActive, prependThreadHistoryPage } from "@designpod/core";
 
 const computerStates: ReadonlySet<unknown> = new Set<ComputerStatus["state"]>([
   "stopped",

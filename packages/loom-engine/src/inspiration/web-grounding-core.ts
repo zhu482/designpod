@@ -20,7 +20,7 @@ import type {
   WebLayoutId,
   WebPageTypeId,
   WebSurfaceCraftId,
-} from "@loom/contracts/asset-taxonomy";
+} from "@designpod/canvas-contracts/asset-taxonomy";
 import {
   matchTaxonomyOption,
   UNIFIED_COLOR_HUE_SPECS,
@@ -34,8 +34,8 @@ import {
   WEB_SURFACE_CRAFT_SPECS,
   WEB_SURFACE_SCOPE_SPECS,
   WEB_UI_PATTERN_SPECS,
-} from "@loom/contracts/asset-taxonomy";
-import type { WebInspirationItem } from "@loom/contracts/inspiration";
+} from "@designpod/canvas-contracts/asset-taxonomy";
+import type { WebInspirationItem } from "@designpod/canvas-contracts/inspiration";
 
 export interface WebFineTaxonomyFilters {
   readonly pageType?: string | undefined;

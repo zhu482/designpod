@@ -5,14 +5,14 @@ import type {
   ConnectedCalendarOperation,
   ConnectedCalendarProvider,
   ConnectedConnector,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import type {
   CalendarRef,
   CalendarResponse,
   EventDraft as EventDraftSchema,
-} from "@opendesignbot/contracts";
-import { CalendarResults } from "@opendesignbot/contracts";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/contracts";
+import { CalendarResults } from "@designpod/contracts";
+import { getLogger } from "@designpod/logging";
 import * as z from "zod";
 import { isComposioOutage } from "./composio-errors.js";
 import { ianaZone } from "./windows-zones.js";

@@ -1,4 +1,4 @@
-import type { LoomFigmaImportResult } from "@loom/contracts/ipc";
+import type { LoomFigmaImportResult } from "@designpod/canvas-contracts/ipc";
 import { FilePlus2, FileUp, Link2, X } from "lucide-react";
 import React from "react";
 import { createPortal } from "react-dom";

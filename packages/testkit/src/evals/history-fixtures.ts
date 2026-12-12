@@ -1,4 +1,4 @@
-import type { HistoryToolStep } from "@opendesignbot/contracts";
+import type { HistoryToolStep } from "@designpod/contracts";
 import type { Criterion } from "./cases.js";
 import type { JudgeInput } from "./judge.js";
 

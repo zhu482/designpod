@@ -1,14 +1,14 @@
-import type { ProcessEvent } from "@opendesignbot/adapter-kit";
+import type { ProcessEvent } from "@designpod/adapter-kit";
 import {
   SandboxDamagedError,
   SandboxFileTooLargeError,
   SandboxRequestRejectedError,
   SandboxUnresponsiveError,
   WorkspaceTooLargeError,
-} from "@opendesignbot/adapter-kit";
-import { COMPUTER_UNRESPONSIVE_ERROR } from "@opendesignbot/contracts";
-import type { Deferred } from "@opendesignbot/core/test-async";
-import { deferred } from "@opendesignbot/core/test-async";
+} from "@designpod/adapter-kit";
+import { COMPUTER_UNRESPONSIVE_ERROR } from "@designpod/contracts";
+import type { Deferred } from "@designpod/core/test-async";
+import { deferred } from "@designpod/core/test-async";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { isSandboxGoneError } from "../../../computers/sandbox/sandbox-errors.js";
 import { assertSandboxReadLimit } from "../../../computers/sandbox/sandbox-test-support.js";

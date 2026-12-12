@@ -1,5 +1,5 @@
-import type { ColorTokens, ResolvedAppearance } from "@opendesignbot/ui-tokens";
-import { darkTokens } from "@opendesignbot/ui-tokens";
+import type { ColorTokens, ResolvedAppearance } from "@designpod/ui-tokens";
+import { darkTokens } from "@designpod/ui-tokens";
 import { createMarkdownIt } from "@ronradtke/react-native-markdown-display";
 import { memo, useMemo } from "react";
 import { View } from "react-native";

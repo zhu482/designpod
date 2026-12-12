@@ -1,5 +1,5 @@
-import type { AgentRuntimeEvent, AgentUsage, ModelUsageLookup } from "@opendesignbot/adapter-kit";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { AgentRuntimeEvent, AgentUsage, ModelUsageLookup } from "@designpod/adapter-kit";
+import type { PrismaClient } from "@designpod/db";
 import {
   asSystem,
   createDb,
@@ -8,7 +8,7 @@ import {
   recordModelCreditReceipt,
   recordUsage,
   reserveModelCredits,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { offeringUsage } from "../../model-credits/offerings.js";
 import { createModelCreditReconciler } from "./model-credit-reconciler.js";

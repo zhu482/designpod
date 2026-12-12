@@ -4,10 +4,10 @@ import type {
   ArtifactStore,
   SandboxProvider,
   SecretStore,
-} from "@opendesignbot/adapter-kit";
-import { deferred } from "@opendesignbot/core/test-async";
-import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
-import { createDb, runAsSystem, runAsTenant } from "@opendesignbot/db";
+} from "@designpod/adapter-kit";
+import { deferred } from "@designpod/core/test-async";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
+import { createDb, runAsSystem, runAsTenant } from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { InMemoryRealtimeFanout } from "../../notifications/realtime.js";
 import { createBackgroundJobHandlers } from "../wakeups/background-job-handlers.js";

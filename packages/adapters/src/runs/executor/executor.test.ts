@@ -1,11 +1,11 @@
 import { normalizeContext } from "@earendil-works/pi-ai";
-import { WorkspaceTooLargeError } from "@opendesignbot/adapter-kit";
-import type { MessageBlock } from "@opendesignbot/contracts";
-import { FLEET_TOOL_NAMES } from "@opendesignbot/contracts";
-import { BACKGROUND_HELPER_TRIGGER, isOwnerStartedRun, ONCE_ROUTINE_CRON } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { personalOrOrganizationItemIn, RunHistoryWriteError } from "@opendesignbot/db";
-import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
+import { WorkspaceTooLargeError } from "@designpod/adapter-kit";
+import type { MessageBlock } from "@designpod/contracts";
+import { FLEET_TOOL_NAMES } from "@designpod/contracts";
+import { BACKGROUND_HELPER_TRIGGER, isOwnerStartedRun, ONCE_ROUTINE_CRON } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { personalOrOrganizationItemIn, RunHistoryWriteError } from "@designpod/db";
+import { createLogger, createTestSink, installLogger } from "@designpod/logging";
 import { describe, expect, it, vi } from "vitest";
 import { parseUpdateBotPatch } from "../../bots/update-bot-patch.js";
 import {

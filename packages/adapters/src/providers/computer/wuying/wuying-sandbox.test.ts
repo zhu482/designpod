@@ -1,6 +1,6 @@
 import type * as TimersPromises from "node:timers/promises";
-import type { ComputerRef, ProcessEvent } from "@opendesignbot/adapter-kit";
-import { WorkspaceTooLargeError } from "@opendesignbot/adapter-kit";
+import type { ComputerRef, ProcessEvent } from "@designpod/adapter-kit";
+import { WorkspaceTooLargeError } from "@designpod/adapter-kit";
 import { describe, expect, it, vi } from "vitest";
 import { isSandboxGoneError } from "../../../computers/sandbox/sandbox-errors.js";
 import {

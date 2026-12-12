@@ -9,7 +9,7 @@ import {
   removeRichInlineTokenById,
   RICH_INLINE_SENTINEL,
   syncRichInlineTokensWithValue,
-} from "@loom/components";
+} from "@designpod/canvas-components";
 import {
   hydrateInlineAttachmentsState,
   parseVideoOmniRichValue,

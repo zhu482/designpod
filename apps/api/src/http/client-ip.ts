@@ -2,8 +2,8 @@ import { lookup } from "node:dns/promises";
 import { existsSync } from "node:fs";
 import { BlockList, isIP } from "node:net";
 import { networkInterfaces } from "node:os";
-import { CLIENT_IP_HEADER } from "@opendesignbot/auth";
-import { withSecurityRequest } from "@opendesignbot/db";
+import { CLIENT_IP_HEADER } from "@designpod/auth";
+import { withSecurityRequest } from "@designpod/db";
 import type { Context, MiddlewareHandler } from "hono";
 import { socketPeer } from "./socket-peer.js";
 

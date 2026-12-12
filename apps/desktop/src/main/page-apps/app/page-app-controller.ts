@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { PageAbility, PageAppView, PageState } from "@opendesignbot/contracts";
+import type { PageAbility, PageAppView, PageState } from "@designpod/contracts";
 import {
   abortableDelay,
   deadlineSignal,
@@ -8,8 +8,8 @@ import {
   pageViewerDocument,
   retry,
   withSandboxedArtifactCsp,
-} from "@opendesignbot/core";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
+} from "@designpod/core";
+import { bestEffort, getLogger } from "@designpod/logging";
 import { desktopLocale, t } from "../../i18n.js";
 import type { PageAppApi } from "../page-app-api.js";
 import { PageAppRequestError } from "../page-app-api.js";

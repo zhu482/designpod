@@ -1,4 +1,4 @@
-import { withCanvasResultHistory } from '@loom/contracts';
+import { withCanvasResultHistory } from '@designpod/canvas-contracts';
 import type { WorkbenchImage } from './ImageAssetNode';
 
 /** Settle already accepted legacy tasks; new image requests use connected child nodes. */

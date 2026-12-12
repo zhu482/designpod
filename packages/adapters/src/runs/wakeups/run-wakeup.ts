@@ -8,16 +8,16 @@ import type {
   JobWorkerHost,
   QueuedAhead,
   RealtimeFanout,
-} from "@opendesignbot/adapter-kit";
-import { dispatchBackgroundJob } from "@opendesignbot/adapter-kit";
-import type { DatabaseOutage, Prisma, PrismaClient } from "@opendesignbot/db";
+} from "@designpod/adapter-kit";
+import { dispatchBackgroundJob } from "@designpod/adapter-kit";
+import type { DatabaseOutage, Prisma, PrismaClient } from "@designpod/db";
 import {
   databaseOutage,
   endTakeoverWaits,
   isTooManyDatabaseConnections,
   runAsSystem,
-} from "@opendesignbot/db";
-import { getLogger, runCorrelatedJob } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger, runCorrelatedJob } from "@designpod/logging";
 import type { Pool } from "pg";
 import { RunExecutionHost } from "../lifecycle/run-execution.js";
 import { findRunRecoveryBlockers } from "../lifecycle/run-recovery.js";

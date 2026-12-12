@@ -1,14 +1,14 @@
 import { onError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
-import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
-import type { Actor, BotSecretMetadata } from "@opendesignbot/contracts";
+import { SecretStoreUnavailableError } from "@designpod/adapter-kit";
+import type { Actor, BotSecretMetadata } from "@designpod/contracts";
 import {
   encodeLoginSecret,
   newVaultImportRows,
   parseVaultCsv,
   VAULT_ITEM_LIMIT,
-} from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
+} from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";
@@ -18,7 +18,7 @@ import { handleRpcError } from "../rpc-errors.js";
 const TEST_KEY = ("GEZDGNBV" + "GY3TQOJQ").repeat(2);
 
 const events = vi.hoisted(() => ({ record: vi.fn() }));
-vi.mock("@opendesignbot/db", async (original) => ({
+vi.mock("@designpod/db", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   recordSecurityEvent: events.record,
 }));

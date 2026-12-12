@@ -12,7 +12,7 @@ import type {
   LoomWorkflowStepRun,
   LoomWorkflowSummary,
   LoomWorkflowUpdateInput,
-} from "@loom/contracts/workflow-graph";
+} from "@designpod/canvas-contracts/workflow-graph";
 import { isProcessAlive } from "../atomic-fs.js";
 import { pickLoomText } from "../locale-utils.js";
 import { localizePresetWorkflow } from "./workflow-presets.js";

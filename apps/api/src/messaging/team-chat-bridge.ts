@@ -2,18 +2,18 @@ import type {
   JobPublisher,
   MessagingInboundAttachment,
   TeamChatInboundMessage,
-} from "@opendesignbot/adapter-kit";
-import { teamChatEngageJob } from "@opendesignbot/adapter-kit";
-import type { TeamChat } from "@opendesignbot/adapters";
+} from "@designpod/adapter-kit";
+import { teamChatEngageJob } from "@designpod/adapter-kit";
+import type { TeamChat } from "@designpod/adapters";
 import {
   TEAM_CHAT_ENGAGE_BACKUP_MS,
   TEAM_CHAT_ROUTING_MS,
   teamChatAttachmentNonce,
-} from "@opendesignbot/adapters";
-import { ATTACHMENT_MAX_COUNT } from "@opendesignbot/contracts";
-import type { Prisma, PrismaClient } from "@opendesignbot/db";
-import { isUniqueViolation } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapters";
+import { ATTACHMENT_MAX_COUNT } from "@designpod/contracts";
+import type { Prisma, PrismaClient } from "@designpod/db";
+import { isUniqueViolation } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import type { InboundAttachmentStore } from "./inbound-attachments.js";
 import { storeInboundAttachments } from "./inbound-attachments.js";
 import type { MessagingReceipts } from "./messaging-receipts.js";

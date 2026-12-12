@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
-import type { AskAction } from "@opendesignbot/contracts";
-import { resolveAskChoice } from "@opendesignbot/core";
+import type { AskAction } from "@designpod/contracts";
+import { resolveAskChoice } from "@designpod/core";
 import type { AskBlock } from "./AskCard";
 
 export type AskResolvedAssetForAnswer = {

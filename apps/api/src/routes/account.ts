@@ -10,23 +10,23 @@ import {
   PushSessionEndedError,
   settleCallRequest,
   validateCreditOfferingChoice,
-} from "@opendesignbot/adapters";
+} from "@designpod/adapters";
 import type {
   ActionApprovalRule,
   Actor,
   Me,
   SettingsScope,
   SpaceChangeKind,
-} from "@opendesignbot/contracts";
-import { parseLabs } from "@opendesignbot/contracts";
+} from "@designpod/contracts";
+import { parseLabs } from "@designpod/contracts";
 import {
   abortableDelay,
   approvalModeFromPreference,
   approvalPreferenceFromMode,
   ClientError,
   callRequestClientNonce,
-} from "@opendesignbot/core";
-import { urlSite } from "@opendesignbot/core/egress";
+} from "@designpod/core";
+import { urlSite } from "@designpod/core/egress";
 import {
   accountPreferencesChangesScope,
   auditLogAccess,
@@ -54,8 +54,8 @@ import {
   selectVoicePreference,
   voicePreferenceTarget,
   withTransactionRetry,
-} from "@opendesignbot/db";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { bestEffort, getLogger } from "@designpod/logging";
 import { aiConsentStatus, allowAiConsent, declineAiConsent } from "../account/ai-consent.js";
 import { createAccessGrant, listAccessGrants, revokeAccessGrant } from "../auth/access-grants.js";
 import { requireAdmin } from "../auth/admins.js";

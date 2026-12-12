@@ -11,7 +11,7 @@ import {
   FLOW_STANDALONE_MAX_PER_ROW,
   packWidescreenBlocks,
   TALL_MONOLITH_HEIGHT,
-} from '@loom/contracts/canvas-layout';
+} from '@designpod/canvas-contracts/canvas-layout';
 
 export type FlowLayoutPosition = { id: string; x: number; y: number };
 

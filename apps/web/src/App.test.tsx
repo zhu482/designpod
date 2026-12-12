@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { flush } from "@opendesignbot/core/test-async";
+import { flush } from "@designpod/core/test-async";
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";

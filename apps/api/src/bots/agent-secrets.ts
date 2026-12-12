@@ -1,21 +1,21 @@
 import { ORPCError } from "@orpc/server";
-import type { SecretStore } from "@opendesignbot/adapter-kit";
+import type { SecretStore } from "@designpod/adapter-kit";
 import {
   forgetBotSecret,
   getBotSecretMetadata,
   listBotSecretMetadata,
   storeBotSecret,
-} from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
+} from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
 import {
   AGENT_SECRET_NAME_PATTERN,
   BotSecretAuth,
   BotSecretName,
   commandVariableName,
   commandVariableProblem,
-} from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { requireSpaceOwner } from "@opendesignbot/db";
+} from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { requireSpaceOwner } from "@designpod/db";
 
 type AgentSecretDeps = {
   prisma: PrismaClient;

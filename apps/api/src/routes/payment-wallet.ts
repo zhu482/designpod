@@ -1,12 +1,12 @@
 import { ORPCError } from "@orpc/server";
-import { PaymentWalletRequestRejected } from "@opendesignbot/adapter-kit";
-import type { PaymentWalletDeps } from "@opendesignbot/adapters";
+import { PaymentWalletRequestRejected } from "@designpod/adapter-kit";
+import type { PaymentWalletDeps } from "@designpod/adapters";
 import {
   connectPaymentWallet,
   disconnectPaymentWallet,
   paymentWalletStatus,
-} from "@opendesignbot/adapters";
-import { recordSecurityEvent } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import { recordSecurityEvent } from "@designpod/db";
 import { paymentWalletConnectedEvent } from "../auth/security-audit.js";
 import type { RouterContext } from "./context.js";
 

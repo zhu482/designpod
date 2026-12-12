@@ -7,10 +7,10 @@ import {
   E2BSandboxProvider,
   NovitaSandboxProvider,
   PiAgentRuntime,
-} from "@opendesignbot/adapters";
-import type { RunStatus } from "@opendesignbot/contracts";
-import { isTerminal } from "@opendesignbot/core";
-import { loadRootEnv } from "@opendesignbot/core/node/load-root-env";
+} from "@designpod/adapters";
+import type { RunStatus } from "@designpod/contracts";
+import { isTerminal } from "@designpod/core";
+import { loadRootEnv } from "@designpod/core/node/load-root-env";
 import { afterAll, describe, expect, it } from "vitest";
 import { sessionCookieHeader } from "../index.js";
 
@@ -377,7 +377,7 @@ describePiApp("live OpenRouter product journey", () => {
   });
 
   it("completes a bot turn through the API with the live model", async () => {
-    const { createApp } = await import("@opendesignbot/api/app");
+    const { createApp } = await import("@designpod/api/app");
     dataDir = mkdtempSync(path.join(tmpdir(), "odb-pi-"));
     const handles = await createApp({
       databaseUrl: process.env.DATABASE_URL!,

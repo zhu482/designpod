@@ -1,5 +1,5 @@
-import { expectLinearTime } from "@opendesignbot/contracts/test-timing";
-import { RunHistoryWriteError } from "@opendesignbot/db";
+import { expectLinearTime } from "@designpod/contracts/test-timing";
+import { RunHistoryWriteError } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import {
   buildApprovalContinuation,

@@ -4,7 +4,7 @@ import {
   BROWSER_INSPIRATION_SITES,
   BROWSER_QUICK_LAUNCH_SITES,
   BrowserInspirationHome,
-} from "@loom/canvas-host/browser-inspiration";
+} from "@designpod/canvas-host/browser-inspiration";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";

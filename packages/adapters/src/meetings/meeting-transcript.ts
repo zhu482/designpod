@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
-import type { MeetingTurn } from "@opendesignbot/contracts";
-import { MeetingTurnSchema } from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
-import { JsonColumnMismatchError, readJsonColumn, reportJsonColumnOnce } from "@opendesignbot/db";
+import type { MeetingTurn } from "@designpod/contracts";
+import { MeetingTurnSchema } from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
+import { JsonColumnMismatchError, readJsonColumn, reportJsonColumnOnce } from "@designpod/db";
 
 export const MEETING_TRANSCRIPT_STORAGE_PREFIX = "meeting-transcript:";
 

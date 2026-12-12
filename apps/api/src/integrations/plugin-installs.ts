@@ -1,17 +1,17 @@
 import { createHash } from "node:crypto";
 import { ORPCError } from "@orpc/server";
-import type { SecretStore } from "@opendesignbot/adapter-kit";
-import type { PluginMcpServerEntry, PluginRepoFetcher } from "@opendesignbot/adapters";
+import type { SecretStore } from "@designpod/adapter-kit";
+import type { PluginMcpServerEntry, PluginRepoFetcher } from "@designpod/adapters";
 import {
   buildMcpCredentialBlob,
   isPluginLoadFault,
   persistPreparedSecret,
   pluginPreviewDto,
   previewPluginInstall,
-} from "@opendesignbot/adapters";
-import type { Actor, CapabilityInstall, PluginPart } from "@opendesignbot/contracts";
-import { ClientError, installedPluginParts } from "@opendesignbot/core";
-import type { Prisma, PrismaClient } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import type { Actor, CapabilityInstall, PluginPart } from "@designpod/contracts";
+import { ClientError, installedPluginParts } from "@designpod/core";
+import type { Prisma, PrismaClient } from "@designpod/db";
 import {
   AVAILABILITY_SELECT,
   assertNameFreeWhereAvailable,
@@ -26,8 +26,8 @@ import {
   requireManagedOrganizationId,
   runAsSystemInTransaction,
   spaceAvailability,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { assertNotInOrganization } from "./mcp-servers.js";
 
 export type PluginInstallDeps = {

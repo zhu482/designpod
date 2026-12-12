@@ -1,4 +1,4 @@
-import type { Bot, Group, ThreadSnapshot } from "@opendesignbot/contracts";
+import type { Bot, Group, ThreadSnapshot } from "@designpod/contracts";
 import {
   activeThreadRuns,
   answerableAskMessageIds,
@@ -7,8 +7,8 @@ import {
   isActive,
   isRunWorking,
   workingRoutineName,
-} from "@opendesignbot/core";
-import type { GroupAvatarMember } from "@opendesignbot/ui-web";
+} from "@designpod/core";
+import type { GroupAvatarMember } from "@designpod/ui-web";
 import { useCallback, useMemo } from "react";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
 import { FALLBACK_BOT_COLOR } from "./chat-shared";

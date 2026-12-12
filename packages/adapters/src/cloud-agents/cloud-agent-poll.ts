@@ -3,10 +3,10 @@ import type {
   BackgroundJobPayloads,
   CloudAgentProvider,
   CloudAgentSnapshot,
-} from "@opendesignbot/adapter-kit";
-import { CloudAgentRequestRejected, CloudAgentRetryLater } from "@opendesignbot/adapter-kit";
-import { cloudAgentHttpsUrl, deadlineSignal } from "@opendesignbot/core";
-import type { CloudAgent, HeldLease } from "@opendesignbot/db";
+} from "@designpod/adapter-kit";
+import { CloudAgentRequestRejected, CloudAgentRetryLater } from "@designpod/adapter-kit";
+import { cloudAgentHttpsUrl, deadlineSignal } from "@designpod/core";
+import type { CloudAgent, HeldLease } from "@designpod/db";
 import {
   appendEventInTransaction,
   assertLeaseHeld,
@@ -15,8 +15,8 @@ import {
   Prisma,
   THREAD_LOCK_TRANSACTION_OPTIONS,
   withLease,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { wakeRun } from "../runs/wakeups/wake-run.js";
 import { cloudAgentWakePrompt } from "../runs/wakeups/wakes.prompt.js";
 import type { CloudAgentDeps } from "./cloud-agent-service.js";

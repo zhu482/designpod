@@ -1,18 +1,18 @@
 import { createRouterClient } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
-import type { BackgroundJob } from "@opendesignbot/adapter-kit";
+import type { BackgroundJob } from "@designpod/adapter-kit";
 import {
   ConnectorAuthUnavailableError,
   connectionCleanupJob,
   connectionCleanupJobKey,
-} from "@opendesignbot/adapter-kit";
-import { providerScopeKey } from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import { CONNECTOR_AUTH_UNAVAILABLE } from "@opendesignbot/contracts";
-import { deferred } from "@opendesignbot/core/test-async";
-import type { PrismaClient } from "@opendesignbot/db";
-import { connectionIn, IsolationError, runProviderTransaction } from "@opendesignbot/db";
-import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { providerScopeKey } from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import { CONNECTOR_AUTH_UNAVAILABLE } from "@designpod/contracts";
+import { deferred } from "@designpod/core/test-async";
+import type { PrismaClient } from "@designpod/db";
+import { connectionIn, IsolationError, runProviderTransaction } from "@designpod/db";
+import { createLogger, createTestSink, installLogger } from "@designpod/logging";
 import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { appHandler, createRouter, handle } from "../router-test-support.js";

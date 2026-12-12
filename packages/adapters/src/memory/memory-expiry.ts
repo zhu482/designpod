@@ -1,6 +1,6 @@
-import { wallClock } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+import { wallClock } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import { userTimeZone } from "../tools/schedule-tools.js";
 
 const STAMP = /\s*\(saved (\d{4}-\d{2}-\d{2})(?:, ends (.+))?\)$/;

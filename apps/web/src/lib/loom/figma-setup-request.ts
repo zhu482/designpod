@@ -1,4 +1,4 @@
-import { emitLoomCanvasEvent, onLoomCanvasEvent } from "@loom/canvas-workbench/events";
+import { emitLoomCanvasEvent, onLoomCanvasEvent } from "@designpod/canvas-workbench/events";
 import { useEffect, useRef } from "react";
 
 export type FigmaSetupReason = "missing" | "rejected";

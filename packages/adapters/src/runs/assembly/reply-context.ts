@@ -1,15 +1,15 @@
-import type { MessageBlock, ToolHistory } from "@opendesignbot/contracts";
-import { ToolHistorySchema, truncateReplyQuote } from "@opendesignbot/contracts";
-import type { AgentHistorySegment } from "@opendesignbot/core";
+import type { MessageBlock, ToolHistory } from "@designpod/contracts";
+import { ToolHistorySchema, truncateReplyQuote } from "@designpod/contracts";
+import type { AgentHistorySegment } from "@designpod/core";
 import {
   blocksToAgentHistorySegments,
   blocksToAgentHistoryText,
   messageReaction,
   withToolHistory,
-} from "@opendesignbot/core";
-import { isPageCardMessage } from "@opendesignbot/core/message-quote";
-import type { PrismaClient } from "@opendesignbot/db";
-import { storedMessageBlocks } from "@opendesignbot/db";
+} from "@designpod/core";
+import { isPageCardMessage } from "@designpod/core/message-quote";
+import type { PrismaClient } from "@designpod/db";
+import { storedMessageBlocks } from "@designpod/db";
 import { replyTargetNote } from "../../runtime/context/history-replay.prompt.js";
 
 type QuotedMessage = {

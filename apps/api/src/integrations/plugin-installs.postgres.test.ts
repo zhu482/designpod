@@ -5,11 +5,11 @@ import {
   previewPluginInstall,
   skillReadFromTool,
   withSecretPersistence,
-} from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import { buildSkillMd } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { createDb, runAsSystem, runAsTenant } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import { buildSkillMd } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { createDb, runAsSystem, runAsTenant } from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createAgentSkillsService } from "../bots/agent-skills.js";
 import type { RouterDeps } from "../router.js";

@@ -1,8 +1,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { DirectoryAccountChange } from "@opendesignbot/auth";
-import { CLIENT_IP_HEADER, createDirectory } from "@opendesignbot/auth";
-import type { PrismaClient } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+import type { DirectoryAccountChange } from "@designpod/auth";
+import { CLIENT_IP_HEADER, createDirectory } from "@designpod/auth";
+import type { PrismaClient } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import type { Hono } from "hono";
 import type { AccountStatusDeps } from "../account/account-status.js";
 import { settleDirectoryChange } from "../account/account-status.js";

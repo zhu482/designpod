@@ -1,4 +1,4 @@
-import { ConnectionSetupError } from "@opendesignbot/contracts";
+import { ConnectionSetupError } from "@designpod/contracts";
 import { z } from "zod";
 import type { RemoteTransportDependencies, RemoteUrlPolicy } from "../mcp/remote-mcp.js";
 import { assertSafeRemoteUrl, createSafeRemoteFetch } from "../mcp/remote-mcp.js";

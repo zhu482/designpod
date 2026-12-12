@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { OAuthCredential } from "@earendil-works/pi-ai";
-import { VoiceAccountError } from "@opendesignbot/adapter-kit";
-import { asSystem, createDb, runAsTenant } from "@opendesignbot/db";
+import { VoiceAccountError } from "@designpod/adapter-kit";
+import { asSystem, createDb, runAsTenant } from "@designpod/db";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { serializeModelSecret } from "../models/model-secret.js";
 import { EncryptedSecretStore } from "../secrets/secrets.js";

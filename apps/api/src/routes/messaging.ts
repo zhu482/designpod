@@ -1,7 +1,7 @@
 import { ORPCError } from "@orpc/server";
-import { MessagingInstallRefusedError } from "@opendesignbot/adapter-kit";
-import { ClientError, displayName } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
+import { MessagingInstallRefusedError } from "@designpod/adapter-kit";
+import { ClientError, displayName } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
 import {
   crossSpaceCommunicationAllowed,
   formatMessagingLinkCode,
@@ -9,7 +9,7 @@ import {
   isUniqueViolation,
   runAsSystem,
   spaceIsShared,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import type { RouterContext } from "./context.js";
 
 export function messagingRoutes(ctx: RouterContext) {

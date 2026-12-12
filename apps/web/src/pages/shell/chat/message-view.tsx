@@ -1,7 +1,7 @@
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { CanvasCardRef } from "@opendesignbot/chat-ui/web";
-import { ChatMarkdown, LinkifiedText, withBlockMentions } from "@opendesignbot/chat-ui/web";
+import type { CanvasCardRef } from "@designpod/chat-ui/web";
+import { ChatMarkdown, LinkifiedText, withBlockMentions } from "@designpod/chat-ui/web";
 import type {
   BotAvatarSet,
   ComputerReleaseReason,
@@ -9,16 +9,16 @@ import type {
   MessageBlock,
   MessageReaction,
   ThreadMessage,
-} from "@opendesignbot/contracts";
-import { consecutiveImageRun } from "@opendesignbot/contracts";
-import type { ChildBotBlock, PeerExchange } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import { consecutiveImageRun } from "@designpod/contracts";
+import type { ChildBotBlock, PeerExchange } from "@designpod/core";
 import {
   isPeerReceiptBlocks,
   isToolActivityBlock,
   messageAuthorName,
   otherAuthor,
-} from "@opendesignbot/core";
-import { BotAvatar, cn, resolvePersonaColorDef } from "@opendesignbot/ui-web";
+} from "@designpod/core";
+import { BotAvatar, cn, resolvePersonaColorDef } from "@designpod/ui-web";
 import { ArrowRight, Check, User as UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 import { memo, useCallback, useMemo } from "react";

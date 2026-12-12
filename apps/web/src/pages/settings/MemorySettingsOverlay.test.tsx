@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import type { MemoryProviderDescriptor, SpaceMemoryConfig } from "@opendesignbot/contracts";
-import { flush } from "@opendesignbot/core/test-async";
+import type { MemoryProviderDescriptor, SpaceMemoryConfig } from "@designpod/contracts";
+import { flush } from "@designpod/core/test-async";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { act } from "react";

@@ -1,5 +1,5 @@
-import type { BillingProvider } from "@opendesignbot/adapter-kit";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { BillingProvider } from "@designpod/adapter-kit";
+import type { PrismaClient } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import { createReferrals } from "./referrals.js";
 

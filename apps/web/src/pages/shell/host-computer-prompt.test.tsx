@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import type { Me, OdbDesktop } from "@opendesignbot/contracts";
-import { deferred, flush } from "@opendesignbot/core/test-async";
+import type { Me, OdbDesktop } from "@designpod/contracts";
+import { deferred, flush } from "@designpod/core/test-async";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -19,7 +19,7 @@ vi.mock("@lingui/react/macro", () => ({
   }),
   Trans: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock("@opendesignbot/ui-web", () => {
+vi.mock("@designpod/ui-web", () => {
   const Block = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
     Button: ({

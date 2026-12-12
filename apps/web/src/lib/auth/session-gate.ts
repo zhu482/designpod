@@ -1,4 +1,4 @@
-import { jitterMs } from "@opendesignbot/core";
+import { jitterMs } from "@designpod/core";
 
 export interface SessionGateInput {
   data: { user?: unknown } | null | undefined;

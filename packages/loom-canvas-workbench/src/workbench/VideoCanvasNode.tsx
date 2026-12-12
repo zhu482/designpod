@@ -4,7 +4,7 @@ import { vn } from '../locales/video-node';
 import styles from './VideoCanvasNode.module.css';
 import { CanvasFailedState } from './CanvasFailedState';
 import { CanvasEmptyCardSurface } from './CanvasNodeStarter';
-import { PROJECT_LAYOUT, projectLayoutPath, videoGenerationLengths } from '@loom/contracts';import { CanvasSaveAssetButton } from './CanvasSaveAssetButton';
+import { PROJECT_LAYOUT, projectLayoutPath, videoGenerationLengths } from '@designpod/canvas-contracts';import { CanvasSaveAssetButton } from './CanvasSaveAssetButton';
 import { requireCanvasMenuRenderer, requireCanvasPopoverRenderer, useCanvasUiHost } from '../platform/ui-host';
 
 import React from 'react';
@@ -22,8 +22,8 @@ import {
   RichInlineImageChip,
   RichInlinePillChip,
   RichInlineSurface,
-} from '@loom/components';
-import type { MediaTaskResumeRequest, ProjectMediaTasksResponse } from '@loom/contracts';
+} from '@designpod/canvas-components';
+import type { MediaTaskResumeRequest, ProjectMediaTasksResponse } from '@designpod/canvas-contracts';
 import { projectFetch, projectFileUrl } from '../platform/api-base';
 import { useCanvasLocale } from '../platform/canvas-locale';
 import { openArtifact } from '../platform/artifact-bridge';

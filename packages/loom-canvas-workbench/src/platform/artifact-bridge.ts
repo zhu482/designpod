@@ -1,6 +1,6 @@
 'use client';
 
-import type { ArtifactResource } from '@loom/contracts';
+import type { ArtifactResource } from '@designpod/canvas-contracts';
 import { cr } from '../locales/canvas-remainder';
 
 export type ArtifactOpener = (resource: ArtifactResource) => void | Promise<void>;

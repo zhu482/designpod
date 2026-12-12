@@ -1,4 +1,4 @@
-import { accountDisplay } from "@opendesignbot/core";
+import { accountDisplay } from "@designpod/core";
 import type { ReactNode } from "react";
 import { useState } from "react";
 

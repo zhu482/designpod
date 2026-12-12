@@ -1,5 +1,5 @@
-import type { ModelSettings } from "@opendesignbot/contracts";
-import { DEFAULT_MODEL_MAX_TOKENS, withModelDefaults } from "@opendesignbot/contracts";
+import type { ModelSettings } from "@designpod/contracts";
+import { DEFAULT_MODEL_MAX_TOKENS, withModelDefaults } from "@designpod/contracts";
 import { REASONING_MODEL_MAX_TOKENS } from "../runtime/pi/pi-runtime-limits.js";
 import { isPrivateOpenAiCompatibleHostname } from "./endpoints/openai-compatible-url.js";
 import type { StoredModelSecret } from "./model-secret.js";

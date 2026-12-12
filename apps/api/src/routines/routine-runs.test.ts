@@ -1,7 +1,7 @@
-import type { Actor } from "@opendesignbot/contracts";
-import { RoutineHistorySchema } from "@opendesignbot/contracts";
-import { runFailureError } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { Actor } from "@designpod/contracts";
+import { RoutineHistorySchema } from "@designpod/contracts";
+import { runFailureError } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import { listRoutineRuns } from "./routine-runs.js";
 

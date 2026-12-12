@@ -1,5 +1,5 @@
-import type { LoomCanvasRecord } from "@loom/contracts/ipc";
-import type { LoomWorkflowEdge, LoomWorkflowNode } from "@loom/contracts/workflow-graph";
+import type { LoomCanvasRecord } from "@designpod/canvas-contracts/ipc";
+import type { LoomWorkflowEdge, LoomWorkflowNode } from "@designpod/canvas-contracts/workflow-graph";
 
 export interface ConvertCanvasToWorkflowOptions {
   readonly nodeIds?: readonly string[] | undefined;

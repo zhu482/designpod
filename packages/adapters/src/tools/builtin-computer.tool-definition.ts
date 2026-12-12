@@ -1,5 +1,5 @@
-import type { ConnectorTool } from "@opendesignbot/adapter-kit";
-import { PURCHASE_CARD_FIELDS } from "@opendesignbot/contracts";
+import type { ConnectorTool } from "@designpod/adapter-kit";
+import { PURCHASE_CARD_FIELDS } from "@designpod/contracts";
 import { BROWSER_ACT_KINDS } from "../browser/browser-tools.js";
 
 export const READ_FILE_MAX_BYTES = 250_000;

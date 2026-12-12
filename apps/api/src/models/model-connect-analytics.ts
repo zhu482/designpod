@@ -1,21 +1,21 @@
-import type { ProductAnalytics } from "@opendesignbot/adapter-kit";
-import type { PiOAuthEnded, PiOAuthMeasure, PiOAuthPending } from "@opendesignbot/adapters";
-import { listPiCatalog } from "@opendesignbot/adapters";
+import type { ProductAnalytics } from "@designpod/adapter-kit";
+import type { PiOAuthEnded, PiOAuthMeasure, PiOAuthPending } from "@designpod/adapters";
+import { listPiCatalog } from "@designpod/adapters";
 import type {
   Actor,
   AnalyticsErrorKind,
   AnalyticsModelConnectMethod,
   AnalyticsModelSignInFlow,
   AnalyticsModelSignInStep,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   AnalyticsSurface,
   canonicalPiProviderId,
   MODEL_KEY_REJECTED_ERROR,
   OPENAI_COMPATIBLE_PROVIDER_ID,
-} from "@opendesignbot/contracts";
-import { normalizeRunError } from "@opendesignbot/core";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/contracts";
+import { normalizeRunError } from "@designpod/core";
+import { bestEffort } from "@designpod/logging";
 import type { RouterDeps } from "../router.js";
 import { modelSetup } from "../routes/shared.js";
 

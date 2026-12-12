@@ -1,7 +1,7 @@
-import type { TextDirection } from "@opendesignbot/core/text-direction";
-import { textDirectionForLocale } from "@opendesignbot/core/text-direction";
-import { translate } from "@opendesignbot/core/translate";
-import { matchUiLocale } from "@opendesignbot/core/ui-locale";
+import type { TextDirection } from "@designpod/core/text-direction";
+import { textDirectionForLocale } from "@designpod/core/text-direction";
+import { translate } from "@designpod/core/translate";
+import { matchUiLocale } from "@designpod/core/ui-locale";
 import type { DesktopCatalogTag, DesktopMessages } from "./locale-catalogs.js";
 import { desktopCatalogTags, loadDesktopCatalog } from "./locale-catalogs.js";
 

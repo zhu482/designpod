@@ -1,27 +1,27 @@
-import type { JobPublisher } from "@opendesignbot/adapter-kit";
+import type { JobPublisher } from "@designpod/adapter-kit";
 import {
   messagingReplyJob,
   teamChatAmbientJob,
   teamChatEngageJob,
   teamChatEngageJobKey,
-} from "@opendesignbot/adapter-kit";
-import type { AutomatedSenderPolicies } from "@opendesignbot/contracts";
-import { ATTACHMENT_MAX_COUNT, AutomatedSenderPoliciesSchema } from "@opendesignbot/contracts";
+} from "@designpod/adapter-kit";
+import type { AutomatedSenderPolicies } from "@designpod/contracts";
+import { ATTACHMENT_MAX_COUNT, AutomatedSenderPoliciesSchema } from "@designpod/contracts";
 import {
   messageBlockForArtifact,
   promptTextForAttachments,
   teamChatAmbientPrompt,
   teamChatPrompt,
-} from "@opendesignbot/core";
-import type { Prisma, PrismaClient, ThreadEvents } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { Prisma, PrismaClient, ThreadEvents } from "@designpod/db";
 import {
   runAsSystem,
   SendClaimLostError,
   SpaceDeletionInProgressError,
   storedMessageBlocks,
   teamChatRunClientNonce,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { wakeRun } from "../../runs/wakeups/wake-run.js";
 import {
   inboundDeliveryClientNonce,

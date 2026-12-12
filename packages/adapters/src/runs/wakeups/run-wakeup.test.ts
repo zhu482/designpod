@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { BackgroundJobHandlers, JobPublisher, JobQueueOrder } from "@opendesignbot/adapter-kit";
-import { runContinueJob } from "@opendesignbot/adapter-kit";
-import { deferred, flush } from "@opendesignbot/core/test-async";
-import type { PrismaClient } from "@opendesignbot/db";
-import { currentDbContext } from "@opendesignbot/db";
-import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
+import type { BackgroundJobHandlers, JobPublisher, JobQueueOrder } from "@designpod/adapter-kit";
+import { runContinueJob } from "@designpod/adapter-kit";
+import { deferred, flush } from "@designpod/core/test-async";
+import type { PrismaClient } from "@designpod/db";
+import { currentDbContext } from "@designpod/db";
+import { createLogger, createTestSink, installLogger } from "@designpod/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InMemoryRealtimeFanout } from "../../notifications/realtime.js";
 import { RunExecutionHost } from "../lifecycle/run-execution.js";

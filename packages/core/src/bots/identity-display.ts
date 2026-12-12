@@ -1,4 +1,4 @@
-import type { MessageBlock } from "@opendesignbot/contracts";
+import type { MessageBlock } from "@designpod/contracts";
 import { displayMessageBlock, displayName } from "./display-name.js";
 import { identitySourceField, preserveIdentitySource } from "./identity-source.js";
 

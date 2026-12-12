@@ -1,9 +1,9 @@
-import type { BrowserActStep, PageBrowserCommand, PageBrowserResult } from "@opendesignbot/adapter-kit";
+import type { BrowserActStep, PageBrowserCommand, PageBrowserResult } from "@designpod/adapter-kit";
 import {
   browserResultForModel,
   serializeToolResult,
   TOOL_RESULT_TEXT_LIMIT,
-} from "@opendesignbot/adapters";
+} from "@designpod/adapters";
 
 /** The site under test and a second site for cross-site frames, both served inside the computer. */
 export const SITE = "https://localhost:8443";

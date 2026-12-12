@@ -1,8 +1,8 @@
-import type { JobPublisher, TransactionalEmail } from "@opendesignbot/adapter-kit";
-import { lifecycleEmailJob } from "@opendesignbot/adapter-kit";
-import { agentImportEmail, emailLocale, modelConnectionEmail } from "@opendesignbot/auth";
-import type { LifecycleEmailKind } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { JobPublisher, TransactionalEmail } from "@designpod/adapter-kit";
+import { lifecycleEmailJob } from "@designpod/adapter-kit";
+import { agentImportEmail, emailLocale, modelConnectionEmail } from "@designpod/auth";
+import type { LifecycleEmailKind } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
 import { unsubscribeUrl } from "./marketing-email.js";
 
 /** How long after a plan starts the model-connection mail is due. */

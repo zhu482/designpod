@@ -1,10 +1,10 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { LoomAppCliManager } from "@loom/engine/app-cli-manager";
-import type { Actor } from "@opendesignbot/contracts";
-import { CURATED_CLI_CONNECTOR_ID } from "@opendesignbot/core";
-import { currentDbContext } from "@opendesignbot/db";
+import { LoomAppCliManager } from "@designpod/studio-engine/app-cli-manager";
+import type { Actor } from "@designpod/contracts";
+import { CURATED_CLI_CONNECTOR_ID } from "@designpod/core";
+import { currentDbContext } from "@designpod/db";
 import { Hono } from "hono";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MountLoomAppCliRoutesDeps } from "./loom-app-cli-routes.js";

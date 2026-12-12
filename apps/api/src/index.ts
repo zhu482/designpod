@@ -1,16 +1,16 @@
 import type { Server } from "node:http";
-import { createIngressProvider, ingressPort, unwrapEnvFromKeyManager } from "@opendesignbot/adapters";
-import { deadlineSignal } from "@opendesignbot/core";
-import { loadRootEnv } from "@opendesignbot/core/node/load-root-env";
-import { stopOnShutdownSignals } from "@opendesignbot/core/node/shutdown-signals";
+import { createIngressProvider, ingressPort, unwrapEnvFromKeyManager } from "@designpod/adapters";
+import { deadlineSignal } from "@designpod/core";
+import { loadRootEnv } from "@designpod/core/node/load-root-env";
+import { stopOnShutdownSignals } from "@designpod/core/node/shutdown-signals";
 
 loadRootEnv();
 await unwrapEnvFromKeyManager();
 
 import { serve } from "@hono/node-server";
-import { bestEffort, SERVICE_NAMES } from "@opendesignbot/logging";
-import { createRootLogger } from "@opendesignbot/logging/axiom";
-import { watchEventLoopStalls } from "@opendesignbot/logging/event-loop";
+import { bestEffort, SERVICE_NAMES } from "@designpod/logging";
+import { createRootLogger } from "@designpod/logging/axiom";
+import { watchEventLoopStalls } from "@designpod/logging/event-loop";
 import { createApp } from "./app.js";
 import { loadEnv } from "./env.js";
 import { RUN_DRAIN_SIGNAL, trackConnections } from "./http/drain.js";

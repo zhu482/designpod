@@ -1,5 +1,5 @@
-import type { PartnerProgram } from "@opendesignbot/adapter-kit";
-import { deadlineSignal } from "@opendesignbot/core";
+import type { PartnerProgram } from "@designpod/adapter-kit";
+import { deadlineSignal } from "@designpod/core";
 import { z } from "zod";
 
 const API = "https://api.dub.co";

@@ -1,7 +1,7 @@
-import { runContinueJob } from "@opendesignbot/adapter-kit";
-import { settleRunSubagents } from "@opendesignbot/core";
-import type * as Db from "@opendesignbot/db";
-import { appendEventInTransaction, createThreadMessageInTransaction } from "@opendesignbot/db";
+import { runContinueJob } from "@designpod/adapter-kit";
+import { settleRunSubagents } from "@designpod/core";
+import type * as Db from "@designpod/db";
+import { appendEventInTransaction, createThreadMessageInTransaction } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import { aiRecipient } from "../models/ai-consent.js";
 import type { RunContext } from "../runs/assembly/run-context.js";
@@ -11,7 +11,7 @@ import { fleetTools } from "../tools/builtin-fleet.tool-definition.js";
 import { returnHelperOutcome, startBackgroundHelper } from "./background-helpers.js";
 import { HELPER_MODEL_DECLINED, startedNote } from "./background-helpers.prompt.js";
 
-vi.mock("@opendesignbot/db", async (original) => ({
+vi.mock("@designpod/db", async (original) => ({
   ...(await original<typeof Db>()),
   assertRunCanWriteHistory: vi.fn(async () => undefined),
   createThreadMessageInTransaction: vi.fn(async () => ({ id: "card" })),

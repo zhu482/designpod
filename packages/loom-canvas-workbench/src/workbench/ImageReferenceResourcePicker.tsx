@@ -3,7 +3,7 @@ import { ir } from '../locales/image-reference-picker';
 
 import React from 'react';
 import { Check, Film, Image as ImageIcon, Music, Search, Upload, X } from 'lucide-react';
-import { Button } from '@loom/components';
+import { Button } from '@designpod/canvas-components';
 
 import {
   requireCanvasDialogRenderer,

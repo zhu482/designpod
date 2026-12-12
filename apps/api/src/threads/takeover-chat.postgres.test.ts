@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { RPCHandler } from "@orpc/server/fetch";
-import type { AgentRunRequest, JobPublisher } from "@opendesignbot/adapter-kit";
-import { computerControlExpireJobKey, runJobKey } from "@opendesignbot/adapter-kit";
+import type { AgentRunRequest, JobPublisher } from "@designpod/adapter-kit";
+import { computerControlExpireJobKey, runJobKey } from "@designpod/adapter-kit";
 import {
   acquireComputerExecutionLease,
   ComputerBusyError,
@@ -16,14 +16,14 @@ import {
   ScriptedAgentRuntime,
   screenLeaseIdForRun,
   updateFleetGroup,
-} from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
+} from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
 import {
   stuckWorkStatusMessage,
   TAKEOVER_COMPUTER_PENDING_STATE,
   TAKEOVER_WAIT_EXPIRE_AFTER_MS,
-} from "@opendesignbot/core";
-import type { Prisma, PrismaClient } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { Prisma, PrismaClient } from "@designpod/db";
 import {
   asSystem,
   createDb,
@@ -32,8 +32,8 @@ import {
   expireStuckRun,
   runAsSystem,
   runAsTenant,
-} from "@opendesignbot/db";
-import { MarkdownMemoryStore } from "@opendesignbot/memory";
+} from "@designpod/db";
+import { MarkdownMemoryStore } from "@designpod/memory";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";

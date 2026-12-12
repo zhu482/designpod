@@ -1,4 +1,4 @@
-import { botEyeColor } from "@opendesignbot/ui-tokens";
+import { botEyeColor } from "@designpod/ui-tokens";
 import type { AvatarEyes } from "./avatar-shape.js";
 import { contrastRatio } from "./bot-avatar-colors.js";
 

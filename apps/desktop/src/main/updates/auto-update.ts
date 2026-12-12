@@ -1,4 +1,4 @@
-import type { DesktopUpdateState } from "@opendesignbot/contracts";
+import type { DesktopUpdateState } from "@designpod/contracts";
 import { t } from "../i18n.js";
 import { reportDesktopError } from "../system/monitoring.js";
 import { SignatureUnreachableError } from "./linux-update-signature.js";

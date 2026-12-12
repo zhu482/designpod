@@ -17,7 +17,7 @@ import {
   type NewsFeedResponse,
   type NewsFeedSourceStat,
   type ReportItem,
-} from "@loom/contracts/inspiration";
+} from "@designpod/canvas-contracts/inspiration";
 import {
   isLoomZhLocale,
   type LoomLocale,

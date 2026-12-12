@@ -7,7 +7,7 @@ import type {
   PromptGalleryItem,
   PromptGalleryListItem,
   PromptGallerySearchResponse,
-} from "@loom/contracts/inspiration";
+} from "@designpod/canvas-contracts/inspiration";
 import { isNsfwText, NSFW_SCORE_THRESHOLD } from "./safety.js";
 import {
   classifyTaxonomy,

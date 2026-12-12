@@ -5,8 +5,8 @@ import type {
   Bot,
   ExternalConversation,
   ExternalConversationPolicy,
-} from "@opendesignbot/contracts";
-import type { ListenMode } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import type { ListenMode } from "@designpod/core";
 import {
   AUTOMATED_SENDER_MODES,
   ambientValue,
@@ -15,7 +15,7 @@ import {
   senderPolicy,
   withRollupHours,
   withSenderMode,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import {
   Button,
   Input,
@@ -28,7 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
   Textarea,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { RotateCcw } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
 import { SuccessPop } from "../../components/ai/primitives";

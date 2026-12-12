@@ -5,7 +5,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@opendesignbot/ui-web/components/ui/dropdown-menu";
+} from "@designpod/ui-web/components/ui/dropdown-menu";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";

@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/server";
-import { type LoomLocale, pickLoomText } from "@loom/engine";
-import { routineJobKey, routineWakeupJob } from "@opendesignbot/adapter-kit";
+import { type LoomLocale, pickLoomText } from "@designpod/studio-engine";
+import { routineJobKey, routineWakeupJob } from "@designpod/adapter-kit";
 import {
   botEventRoutines,
   deleteRoutineExtras,
@@ -24,17 +24,17 @@ import {
   stableStringify,
   validateRoutineWatch,
   wakeRun,
-} from "@opendesignbot/adapters";
-import type { Actor, RoutineWatch } from "@opendesignbot/contracts";
-import { canonicalPiProviderId, ROUTINE_TRIGGER_REQUIRED } from "@opendesignbot/contracts";
+} from "@designpod/adapters";
+import type { Actor, RoutineWatch } from "@designpod/contracts";
+import { canonicalPiProviderId, ROUTINE_TRIGGER_REQUIRED } from "@designpod/contracts";
 import {
   ClientError,
   expandSkillReferencesInPrompt,
   hasMixedOneShotSchedule,
   isOneShotRoutineCrons,
-} from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { IsolationError, isRecordNotFound, Prisma } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { IsolationError, isRecordNotFound, Prisma } from "@designpod/db";
 import { assertRoutineModel } from "../bots/model-pins.js";
 import { assertEmailTrigger } from "../email/bot-email-address.js";
 import { listRoutineRuns } from "../routines/routine-runs.js";

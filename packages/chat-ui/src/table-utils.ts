@@ -1,4 +1,4 @@
-import { droppedTableHtmlText } from "@opendesignbot/contracts";
+import { droppedTableHtmlText } from "@designpod/contracts";
 import type { MarkdownCopy } from "./markdown-copy";
 import { defaultMarkdownCopy } from "./markdown-copy";
 

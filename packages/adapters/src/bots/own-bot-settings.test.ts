@@ -1,5 +1,5 @@
-import { VoiceAccountError } from "@opendesignbot/adapter-kit";
-import type { PrismaClient } from "@opendesignbot/db";
+import { VoiceAccountError } from "@designpod/adapter-kit";
+import type { PrismaClient } from "@designpod/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as ModelSelection from "../models/model-selection.js";
 import { validateBotModelChange } from "../models/model-selection.js";

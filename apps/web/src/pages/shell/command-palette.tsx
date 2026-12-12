@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
-import { PageIcon } from "@opendesignbot/chat-ui/web";
-import type { Bot, PageSummary } from "@opendesignbot/contracts";
+import { PageIcon } from "@designpod/chat-ui/web";
+import type { Bot, PageSummary } from "@designpod/contracts";
 import {
   BotAvatar,
   Command,
@@ -13,7 +13,7 @@ import {
   CommandList,
   CommandShortcut,
   Kbd,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { Check } from "lucide-react";
 import type { ComponentType } from "react";
 import { useEffect, useMemo, useState } from "react";

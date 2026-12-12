@@ -1,10 +1,10 @@
-import { latestCanvasAgentReply } from "@loom/contracts/chat";
+import { latestCanvasAgentReply } from "@designpod/canvas-contracts/chat";
 import type {
   LoomCanvasFileEntry,
   LoomPersonalAsset,
   LoomPersonalAssetKind,
   LoomPersonalAssetPatchInput,
-} from "@loom/contracts/ipc";
+} from "@designpod/canvas-contracts/ipc";
 import { isZhLocale, pickLocaleText } from "../locale-utils";
 import { getDefaultNewPresentationHtml } from "../presentation";
 import type {

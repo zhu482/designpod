@@ -1,4 +1,4 @@
-import { writeSaved } from "@opendesignbot/core/query";
+import { writeSaved } from "@designpod/core/query";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { spaceQueries, useQueryUserId } from "../query/query";

@@ -13,11 +13,11 @@
   "iconLibrary": "lucide",
   "rtl": false,
   "aliases": {
-    "components": "@opendesignbot/ui-web/components",
-    "utils": "@opendesignbot/ui-web/lib/utils",
-    "ui": "@opendesignbot/ui-web/components/ui",
-    "lib": "@opendesignbot/ui-web/lib",
-    "hooks": "@opendesignbot/ui-web/hooks"
+    "components": "@designpod/ui-web/components",
+    "utils": "@designpod/ui-web/lib/utils",
+    "ui": "@designpod/ui-web/components/ui",
+    "lib": "@designpod/ui-web/lib",
+    "hooks": "@designpod/ui-web/hooks"
   },
   "menuColor": "default",
   "menuAccent": "subtle",

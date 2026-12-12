@@ -1,7 +1,7 @@
 "use client";
 
-import type { DesignSystemAsset } from "@loom/contracts/design-system";
-import { Button } from "@loom/components";
+import type { DesignSystemAsset } from "@designpod/canvas-contracts/design-system";
+import { Button } from "@designpod/canvas-components";
 import {
   Copy,
   FileText,

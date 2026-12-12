@@ -1,19 +1,19 @@
 import { ORPCError } from "@orpc/server";
-import type { CodexLiveCatalog, parseModelSecret } from "@opendesignbot/adapters";
+import type { CodexLiveCatalog, parseModelSecret } from "@designpod/adapters";
 import {
   assertModelProviderAllowed,
   findConnectedModelCredential,
   isLocalCliProvider,
   validateConnectedModelChoice,
-} from "@opendesignbot/adapters";
-import type { Actor, ModelDisconnectPreview } from "@opendesignbot/contracts";
+} from "@designpod/adapters";
+import type { Actor, ModelDisconnectPreview } from "@designpod/contracts";
 import {
   canonicalPiProviderId,
   MAX_MODEL_DISCONNECT_NAMES,
   OPENAI_COMPATIBLE_PROVIDER_ID,
   usableModelId,
-} from "@opendesignbot/contracts";
-import { modelCredentialProviderFilter, modelRoleTarget, runAsSystem } from "@opendesignbot/db";
+} from "@designpod/contracts";
+import { modelCredentialProviderFilter, modelRoleTarget, runAsSystem } from "@designpod/db";
 import type { RouterDeps } from "../router.js";
 
 /**

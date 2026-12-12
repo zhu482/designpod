@@ -1,6 +1,6 @@
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { Button, cn } from "@opendesignbot/ui-web";
+import { Button, cn } from "@designpod/ui-web";
 import { ChevronLeft, ChevronRight, LocateFixed } from "lucide-react";
 import type { ReactNode } from "react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";

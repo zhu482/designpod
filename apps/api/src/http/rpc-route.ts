@@ -1,9 +1,9 @@
 import { onError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
-import { databaseOutage } from "@opendesignbot/db";
-import { enrichLogContext } from "@opendesignbot/logging";
+import { databaseOutage } from "@designpod/db";
+import { enrichLogContext } from "@designpod/logging";
 import type { Hono } from "hono";
-import { resolveRequestLocale } from "@loom/engine";
+import { resolveRequestLocale } from "@designpod/studio-engine";
 import type { requestSessions } from "../auth/request-session.js";
 import { isTrustedOrigin } from "../auth/trusted-origins.js";
 import type { AppEnv } from "../env.js";

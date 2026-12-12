@@ -1,10 +1,10 @@
 import path from "node:path";
-import { wuyingScreenPolicy } from "@opendesignbot/adapters/wuying-screen-policy";
+import { wuyingScreenPolicy } from "@designpod/adapters/wuying-screen-policy";
 import {
   COMPUTER_SCREEN_RUNTIME_PATH,
   CSP_REPORTING_ENDPOINTS,
   contentSecurityPolicyFor,
-} from "@opendesignbot/contracts/content-security-policy";
+} from "@designpod/contracts/content-security-policy";
 
 const PASSTHROUGH_PATHS = ["/api", "/rpc", "/novnc"];
 

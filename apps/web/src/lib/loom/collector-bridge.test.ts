@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { OdbDesktopBrowserCollectEvent, OdbDesktopBrowserState } from "@opendesignbot/contracts";
+import type { OdbDesktopBrowserCollectEvent, OdbDesktopBrowserState } from "@designpod/contracts";
 import { createOdbLoomBackend, emitPersonalAssetsChanged } from "./loom-api-client";
 
 describe("createOdbLoomBackend collector & library unification", () => {

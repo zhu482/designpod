@@ -2,9 +2,9 @@
 
 import { i18n } from "@lingui/core";
 import { ORPCError } from "@orpc/client";
-import type { Bot, BotAvatarSet } from "@opendesignbot/contracts";
-import { flush } from "@opendesignbot/core/test-async";
-import type * as UiWeb from "@opendesignbot/ui-web";
+import type { Bot, BotAvatarSet } from "@designpod/contracts";
+import { flush } from "@designpod/core/test-async";
+import type * as UiWeb from "@designpod/ui-web";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
@@ -44,7 +44,7 @@ vi.mock("@lingui/react/macro", () => {
     parts.reduce((text, part, index) => `${text}${index > 0 ? values[index - 1] : ""}${part}`, "");
   return { useLingui: () => ({ t }), Trans: ({ children }: { children: ReactNode }) => children };
 });
-vi.mock("@opendesignbot/ui-web", async (importOriginal) => {
+vi.mock("@designpod/ui-web", async (importOriginal) => {
   const { OptionSelect } = await importOriginal<typeof UiWeb>();
   const { createContext, useContext } = await import("react");
   const PopoverOpen = createContext<(open: boolean) => void>(() => undefined);

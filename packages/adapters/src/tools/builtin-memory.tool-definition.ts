@@ -1,5 +1,5 @@
-import type { ConnectorTool } from "@opendesignbot/adapter-kit";
-import { HISTORY_QUERIES_MAX_BYTES, HISTORY_SEARCH_KINDS } from "@opendesignbot/contracts";
+import type { ConnectorTool } from "@designpod/adapter-kit";
+import { HISTORY_QUERIES_MAX_BYTES, HISTORY_SEARCH_KINDS } from "@designpod/contracts";
 
 /** my_chats is offered only to runs historyMyChatsAllowed lets use it. */
 function searchHistoryTool(myChats: boolean): ConnectorTool {

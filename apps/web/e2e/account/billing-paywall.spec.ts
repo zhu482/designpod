@@ -1,11 +1,11 @@
 import type { Route } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import type { BillingStatus } from "@opendesignbot/contracts";
+import type { BillingStatus } from "@designpod/contracts";
 import {
   BYOK_TIERS,
   SANDBOX_SIZE_HOURLY_COST_MICROS,
   sandboxAllowanceHours,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   captureScreenshot,
   completeOnboarding,

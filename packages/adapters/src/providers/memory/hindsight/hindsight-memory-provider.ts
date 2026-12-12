@@ -10,9 +10,9 @@ import type {
   SemanticMemoryResponse,
   SemanticMemoryResult,
   SemanticMemorySaveRequest,
-} from "@opendesignbot/adapter-kit";
-import { byteLength, truncateUtf8 } from "@opendesignbot/core";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { byteLength, truncateUtf8 } from "@designpod/core";
+import { getLogger } from "@designpod/logging";
 import { warnMemoryAccountRefused } from "../../../memory/memory-failures.js";
 import { memoryConnectionIdentity } from "../../../memory/memory-provider-descriptor.js";
 import {

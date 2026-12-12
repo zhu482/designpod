@@ -3,8 +3,8 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import type { AdapterContext, ComputerAction, ComputerRef } from "@opendesignbot/adapter-kit";
-import { browserProfilePathForScreen } from "@opendesignbot/core/node/desktop-runtime";
+import type { AdapterContext, ComputerAction, ComputerRef } from "@designpod/adapter-kit";
+import { browserProfilePathForScreen } from "@designpod/core/node/desktop-runtime";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { LinuxDesktop } from "./linux-desktop.js";
 

@@ -1,6 +1,6 @@
 # ODB 统一资产标签规范 v1（Unified Asset Taxonomy）
 
-> **唯一真源（Single Source of Truth）**：`packages/loom-contracts/src/asset-taxonomy.ts`（导出路径 `@loom/contracts/asset-taxonomy`）。
+> **唯一真源（Single Source of Truth）**：`packages/loom-contracts/src/asset-taxonomy.ts`（导出路径 `@designpod/canvas-contracts/asset-taxonomy`）。
 > 本文档用于人工查阅与新资产接入约束；**一切代码枚举、VLM 打标提示词、CDN 发布校验闸门与检索引擎必须直接引用代码模块，严禁另抄一份私有词表。**
 
 ---

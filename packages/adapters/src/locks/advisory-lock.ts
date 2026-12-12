@@ -1,4 +1,4 @@
-import type { Prisma } from "@opendesignbot/db";
+import type { Prisma } from "@designpod/db";
 
 /**
  * How a lock's namespace and key become a Postgres advisory-lock key: `pair` locks

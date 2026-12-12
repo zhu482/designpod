@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { ElectronApplication } from "@playwright/test";
 import { _electron as electron, expect, test } from "@playwright/test";
-import type { OdbDesktop } from "@opendesignbot/contracts";
+import type { OdbDesktop } from "@designpod/contracts";
 import { shownWindow } from "./shown-window.js";
 
 const fixture = `<!doctype html>

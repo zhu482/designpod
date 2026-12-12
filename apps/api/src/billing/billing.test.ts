@@ -1,7 +1,7 @@
-import type { BillingProvider } from "@opendesignbot/adapter-kit";
-import { BillingPaymentNotCompletedError } from "@opendesignbot/adapter-kit";
-import type { Actor } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { BillingProvider } from "@designpod/adapter-kit";
+import { BillingPaymentNotCompletedError } from "@designpod/adapter-kit";
+import type { Actor } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import { createBillingService } from "./billing.js";
 import { trialOutcome } from "./trial-outcome.js";

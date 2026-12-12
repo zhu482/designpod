@@ -1,22 +1,22 @@
-import { pickLoomText } from "@loom/engine";
+import { pickLoomText } from "@designpod/studio-engine";
 import { resolve } from "node:path";
-import type { LoomCanvasRecord } from "@loom/contracts/ipc";
+import type { LoomCanvasRecord } from "@designpod/canvas-contracts/ipc";
 import {
   computeCreationZonePlacement,
   extractCanvasViewportHint,
-} from "@loom/contracts/canvas-layout";
+} from "@designpod/canvas-contracts/canvas-layout";
 import type {
   LoomBrowserAiAction,
   LoomBrowserViewportMode,
-} from "@loom/engine/browser/agent-browser-service";
+} from "@designpod/studio-engine/browser/agent-browser-service";
 import {
   getSharedLoomBrowserService,
   sanitizeBrowserSessionId,
-} from "@loom/engine/browser/agent-browser-service";
-import type { UserChromeActionInput } from "@loom/engine/browser/user-chrome-service";
-import { getSharedUserChromeService } from "@loom/engine/browser/user-chrome-service";
-import { imageSizeOfBytes } from "@loom/engine/image-size";
-import { readWorkspaceBrowserProfiles } from "@loom/engine/workspace-settings-reader";
+} from "@designpod/studio-engine/browser/agent-browser-service";
+import type { UserChromeActionInput } from "@designpod/studio-engine/browser/user-chrome-service";
+import { getSharedUserChromeService } from "@designpod/studio-engine/browser/user-chrome-service";
+import { imageSizeOfBytes } from "@designpod/studio-engine/image-size";
+import { readWorkspaceBrowserProfiles } from "@designpod/studio-engine/workspace-settings-reader";
 import { readWorkspaceBrowserPreference } from "../assembly/loom-turn-context.js";
 import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";

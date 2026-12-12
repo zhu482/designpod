@@ -3,7 +3,7 @@ import type {
   AutoReviewRequest,
   AutoReviewResult,
   DecisionProviderOptions,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import { JevAutoReviewProvider } from "../providers/decision/typesafe/jev-auto-review.js";
 import type { LlmAutoReviewOptions } from "./auto-review.js";
 import {

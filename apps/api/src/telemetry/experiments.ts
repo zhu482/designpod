@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import type { ExperimentCatalog } from "@opendesignbot/contracts";
-import { EXPERIMENTS } from "@opendesignbot/contracts";
+import type { ExperimentCatalog } from "@designpod/contracts";
+import { EXPERIMENTS } from "@designpod/contracts";
 
 /** `runningKeys` is the deployment's `EXPERIMENTS` setting: comma-separated keys. Unknown keys are ignored. */
 export function createExperiments<C extends ExperimentCatalog = typeof EXPERIMENTS>(

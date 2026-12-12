@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { DeploymentModelSettings as Settings } from "@opendesignbot/contracts";
+import type { DeploymentModelSettings as Settings } from "@designpod/contracts";
 import {
   Button,
   Field,
@@ -8,7 +8,7 @@ import {
   Input,
   OptionSelect,
   SectionHeading,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { SuccessPop } from "../../components/ai/primitives";

@@ -1,4 +1,4 @@
-import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
+import { createLogger, createTestSink, installLogger } from "@designpod/logging";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { auditLogConfig, createAuditEventForwarder } from "./audit-forwarding.js";
 

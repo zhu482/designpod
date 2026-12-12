@@ -1,5 +1,5 @@
-import type { PrismaClient } from "@opendesignbot/db";
-import { runAsSystem } from "@opendesignbot/db";
+import type { PrismaClient } from "@designpod/db";
+import { runAsSystem } from "@designpod/db";
 
 const connectedDeviceSession = {
   id: true,

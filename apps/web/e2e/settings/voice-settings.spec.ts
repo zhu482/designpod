@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { AI_DISCLOSURE_VERSION, AI_PRIVACY_URL } from "@opendesignbot/contracts";
+import { AI_DISCLOSURE_VERSION, AI_PRIVACY_URL } from "@designpod/contracts";
 import {
   captureScreenshot,
   chooseOption,

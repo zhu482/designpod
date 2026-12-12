@@ -1,5 +1,5 @@
-import type { DecisionProvider, DecisionProviderOptions } from "@opendesignbot/adapter-kit";
-import type { ModelCatalogEntry } from "@opendesignbot/contracts";
+import type { DecisionProvider, DecisionProviderOptions } from "@designpod/adapter-kit";
+import type { ModelCatalogEntry } from "@designpod/contracts";
 
 /** How a decision model's `confidence` relates to p, the probability of the answer it chose. */
 export interface DecisionCalibration {

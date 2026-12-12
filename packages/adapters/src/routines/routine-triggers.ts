@@ -1,9 +1,9 @@
 import { randomBytes } from "node:crypto";
-import type { AdapterContext, SecretStore } from "@opendesignbot/adapter-kit";
-import type { RoutineEmailSenders } from "@opendesignbot/contracts";
-import { RoutineEmailSendersSchema } from "@opendesignbot/contracts";
-import { messagingProviderName, messagingProviderNamed } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { AdapterContext, SecretStore } from "@designpod/adapter-kit";
+import type { RoutineEmailSenders } from "@designpod/contracts";
+import { RoutineEmailSendersSchema } from "@designpod/contracts";
+import { messagingProviderName, messagingProviderNamed } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
 import { persistPreparedSecret } from "../secrets/secret-persistence.js";
 
 export const EMAIL_NOT_RECEIVED = "This server doesn't receive email.";

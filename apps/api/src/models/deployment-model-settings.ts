@@ -1,4 +1,4 @@
-import type { SecretCleanup } from "@opendesignbot/adapters";
+import type { SecretCleanup } from "@designpod/adapters";
 import {
   adminDeploymentModel,
   assertModelProviderAllowed,
@@ -11,11 +11,11 @@ import {
   recordSecretCleanup,
   savedSecretIn,
   verifyCatalogProviderApiKey,
-} from "@opendesignbot/adapters";
-import type { Actor, DeploymentModelSettings, DeploymentModelUpdate } from "@opendesignbot/contracts";
-import { canonicalPiProviderId } from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
-import { Prisma, recordSecurityEvent, runAsSystem, withTransactionRetry } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import type { Actor, DeploymentModelSettings, DeploymentModelUpdate } from "@designpod/contracts";
+import { canonicalPiProviderId } from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
+import { Prisma, recordSecurityEvent, runAsSystem, withTransactionRetry } from "@designpod/db";
 import { requireAdmin } from "../auth/admins.js";
 import type { RouterDeps } from "../router.js";
 import { modelConnectionErrorMessage } from "./model-credentials.js";

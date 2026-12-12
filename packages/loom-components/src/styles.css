@@ -1,7 +1,7 @@
 /*
  * Deprecated compatibility entrypoint.
  *
- * Kept intentionally so existing `@loom/components/styles.css` imports keep
+ * Kept intentionally so existing `@designpod/canvas-components/styles.css` imports keep
  * resolving. Components own their visual rules through CSS Modules; this file
  * must remain side-effect free and must not add document-wide selectors.
  */

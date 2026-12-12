@@ -1,13 +1,13 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { ComputerMode, ThinkingLevel } from "@opendesignbot/contracts";
+import type { ComputerMode, ThinkingLevel } from "@designpod/contracts";
 import {
   BOT_COMPUTER_MODES,
   BOT_DESCRIPTION_MAX_LENGTH,
   BUILTIN_TOOL_NAMES,
-} from "@opendesignbot/contracts";
-import type { ChatModelChoice } from "@opendesignbot/core";
-import { thinkingLevelLabel } from "@opendesignbot/i18n/thinking-level";
-import { Button, OptionSelect, SectionHeading, Switch, Textarea, Toggle } from "@opendesignbot/ui-web";
+} from "@designpod/contracts";
+import type { ChatModelChoice } from "@designpod/core";
+import { thinkingLevelLabel } from "@designpod/i18n/thinking-level";
+import { Button, OptionSelect, SectionHeading, Switch, Textarea, Toggle } from "@designpod/ui-web";
 import { X } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
 import { ChatModelPicker } from "../chat/chat-model-picker";

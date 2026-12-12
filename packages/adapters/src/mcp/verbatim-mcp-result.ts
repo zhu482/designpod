@@ -1,4 +1,4 @@
-import type { AgentRunRequest } from "@opendesignbot/adapter-kit";
+import type { AgentRunRequest } from "@designpod/adapter-kit";
 import { catalogExecuteToolName } from "../approvals/approval-effect.js";
 import { GROUP_SEPARATORS } from "../tools/lazy-tool-catalog.js";
 

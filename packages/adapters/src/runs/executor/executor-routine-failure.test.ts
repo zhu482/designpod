@@ -1,14 +1,14 @@
-import type { NotificationMessage } from "@opendesignbot/adapter-kit";
+import type { NotificationMessage } from "@designpod/adapter-kit";
 import {
   ModelAccountError,
   SandboxAllowanceUsedError,
   SandboxProviderAccountError,
   SandboxRateLimitError,
   TransientModelError,
-} from "@opendesignbot/adapter-kit";
-import type * as DbModule from "@opendesignbot/db";
-import { countUnreadInboxChats } from "@opendesignbot/db";
-import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import type * as DbModule from "@designpod/db";
+import { countUnreadInboxChats } from "@designpod/db";
+import { createLogger, createTestSink, installLogger } from "@designpod/logging";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as ComputerLifecycleModule from "../../computers/computer-lifecycle.js";
 import { createRunExecutor } from "./executor.js";
@@ -21,7 +21,7 @@ vi.mock("../../computers/computer-lifecycle.js", async (importOriginal) => ({
   provisionComputer: async () => ({ id: "computer-1", kind: "desktop" }),
 }));
 
-vi.mock("@opendesignbot/db", async (importOriginal) => ({
+vi.mock("@designpod/db", async (importOriginal) => ({
   ...(await importOriginal<typeof DbModule>()),
   countUnreadInboxChats: vi.fn(),
 }));

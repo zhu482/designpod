@@ -1,5 +1,5 @@
-import type { AdapterContext, ManagedConnectorProvider } from "@opendesignbot/adapter-kit";
-import type { MessageBlock } from "@opendesignbot/contracts";
+import type { AdapterContext, ManagedConnectorProvider } from "@designpod/adapter-kit";
+import type { MessageBlock } from "@designpod/contracts";
 import {
   appConnectCard,
   CURATED_CLI_CONNECTOR_ID,
@@ -7,15 +7,15 @@ import {
   findCuratedApp,
   matchAppCatalog,
   matchesAppConnection,
-} from "@opendesignbot/core";
-import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
 import {
   appendEventInTransaction,
   createThreadMessageInTransaction,
   storedMessageBlocks,
   THREAD_LOCK_TRANSACTION_OPTIONS,
-} from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import { loadConnectedCuratedApps } from "../runs/assembly/unconnected-app-hint.js";
 import { isCuratedAppConnected } from "../tools/tool-search/curated-app-source.js";
 import { loadOrganizationReconnectCheck } from "./connection-context.js";

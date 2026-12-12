@@ -1,5 +1,5 @@
-import type { ConnectorTool } from "@opendesignbot/adapter-kit";
-import { approvalEffectKey } from "@opendesignbot/core/node/approval-effect-key";
+import type { ConnectorTool } from "@designpod/adapter-kit";
+import { approvalEffectKey } from "@designpod/core/node/approval-effect-key";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   approvalPausedToolResult,

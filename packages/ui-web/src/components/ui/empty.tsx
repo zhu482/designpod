@@ -1,4 +1,4 @@
-import { cn } from "@opendesignbot/ui-web/lib/utils";
+import { cn } from "@designpod/ui-web/lib/utils";
 import type { VariantProps } from "class-variance-authority";
 import { cva } from "class-variance-authority";
 import type * as React from "react";
@@ -96,7 +96,7 @@ function EmptyContent({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 /**
- * Unified Variant-A EmptyState matching `@loom/components` EmptyState:
+ * Unified Variant-A EmptyState matching `@designpod/canvas-components` EmptyState:
  * frameless centered icon badge + concise title + muted description + optional CTA.
  */
 function EmptyState({

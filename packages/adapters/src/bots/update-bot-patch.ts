@@ -4,8 +4,8 @@ import {
   ComputerModeSchema,
   DisabledBuiltinToolsSchema,
   UpdateBotInput,
-} from "@opendesignbot/contracts";
-import { argumentGiven } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import { argumentGiven } from "@designpod/core";
 import * as z from "zod";
 
 export type UpdateBotPatch = {

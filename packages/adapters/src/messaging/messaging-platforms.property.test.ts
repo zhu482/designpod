@@ -1,6 +1,6 @@
 import { TelegramFormatConverter } from "@chat-adapter/telegram";
 import { WhatsAppAdapter } from "@chat-adapter/whatsapp";
-import type { MessagingOutbound } from "@opendesignbot/adapter-kit";
+import type { MessagingOutbound } from "@designpod/adapter-kit";
 import { ConsoleLogger, convertEmojiPlaceholders, markdownToPlainText } from "chat";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";

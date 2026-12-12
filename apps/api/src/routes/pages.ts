@@ -1,5 +1,5 @@
-import { AI_CONSENT_REQUIRED } from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
+import { AI_CONSENT_REQUIRED } from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
 import { aiConsentStatus } from "../account/ai-consent.js";
 import { installPageApp, removePageApp } from "../content/page-apps.js";
 import { askFromPage } from "../content/page-ask.js";

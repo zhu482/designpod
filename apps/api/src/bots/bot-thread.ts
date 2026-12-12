@@ -1,6 +1,6 @@
-import type { Actor } from "@opendesignbot/contracts";
-import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
-import { IsolationError } from "@opendesignbot/db";
+import type { Actor } from "@designpod/contracts";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
+import { IsolationError } from "@designpod/db";
 
 export type BotThreadDeps = {
   prisma: PrismaClient;

@@ -15,8 +15,8 @@ import type {
   ModelBilling,
   ModelCallObserver,
   UsageOperationKind,
-} from "@opendesignbot/adapter-kit";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { getLogger } from "@designpod/logging";
 import { withDataRetentionPayload } from "../../../models/endpoints/data-retention.js";
 import { withGoogleToolHistory } from "../../../models/endpoints/google-tool-history.js";
 import { openRouterInferenceFetch } from "../../../models/endpoints/openrouter-usage.js";

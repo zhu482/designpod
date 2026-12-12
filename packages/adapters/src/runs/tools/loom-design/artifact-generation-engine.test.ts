@@ -1,8 +1,8 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { DesignSystemAssetSummary } from "@loom/contracts/design-system";
-import type { AgentRunModel, AgentRuntime } from "@opendesignbot/adapter-kit";
+import type { DesignSystemAssetSummary } from "@designpod/canvas-contracts/design-system";
+import type { AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import { afterEach, describe, expect, it } from "vitest";
 import { selectAutoDesignSystemForArtifact } from "./artifact-generation-engine.js";
 

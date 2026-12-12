@@ -3,7 +3,7 @@ import {
   DEFAULT_CONTEXT_STRATEGY,
   historyCompactJob,
   memoryRetainTurnJob,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import {
   BACKGROUND_HELPER_TRIGGER,
   containsSecret,
@@ -11,15 +11,15 @@ import {
   isBackgroundRunTrigger,
   redactSecrets,
   withoutLastToolStepNotes,
-} from "@opendesignbot/core";
-import { resolveEncryptionKey } from "@opendesignbot/core/node/secrets-guard";
-import type { Prisma } from "@opendesignbot/db";
+} from "@designpod/core";
+import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
+import type { Prisma } from "@designpod/db";
 import {
   appendEventInTransaction,
   createThreadMessageInTransaction,
   THREAD_LOCK_TRANSACTION_OPTIONS,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { resolveBotWorkspacePath } from "../../computers/screens/computer-support.js";
 import {
   answeredSteeringMessageIds,

@@ -39,7 +39,7 @@ vi.mock("@tanstack/react-query", () => ({
     refetch: pageRead.refetch,
   }),
 }));
-vi.mock("@opendesignbot/ui-web", async (importActual) => ({
+vi.mock("@designpod/ui-web", async (importActual) => ({
   ...(await importActual<object>()),
   DropdownMenu: ({ children }: { children: ReactNode }) => children,
   DropdownMenuTrigger: () => null,

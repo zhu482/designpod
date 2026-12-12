@@ -1,9 +1,9 @@
-import type { MessageBlock, ReplyMode } from "@opendesignbot/contracts";
+import type { MessageBlock, ReplyMode } from "@designpod/contracts";
 import {
   BACKGROUND_HELPER_TRIGGER,
   isBackgroundRunTrigger,
   isConversationalRun,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import { messageUserMaxLength } from "../lifecycle/user-progress.js";
 import { NO_RESPONSE } from "./silent-reply.js";
 

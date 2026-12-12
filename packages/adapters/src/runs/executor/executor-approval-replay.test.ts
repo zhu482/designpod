@@ -1,6 +1,6 @@
-import type { ConnectorTool } from "@opendesignbot/adapter-kit";
-import { APPROVED_ACTION_NOT_RUN_ERROR } from "@opendesignbot/core";
-import { approvalEffectKey } from "@opendesignbot/core/node/approval-effect-key";
+import type { ConnectorTool } from "@designpod/adapter-kit";
+import { APPROVED_ACTION_NOT_RUN_ERROR } from "@designpod/core";
+import { approvalEffectKey } from "@designpod/core/node/approval-effect-key";
 import { describe, expect, it } from "vitest";
 import {
   approvalReplayResourceError,

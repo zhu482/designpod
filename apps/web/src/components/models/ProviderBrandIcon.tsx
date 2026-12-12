@@ -1,6 +1,6 @@
-import type { ModelMark } from "@opendesignbot/core";
-import { modelMark } from "@opendesignbot/core";
-import { cn } from "@opendesignbot/ui-web";
+import type { ModelMark } from "@designpod/core";
+import { modelMark } from "@designpod/core";
+import { cn } from "@designpod/ui-web";
 import {
   Cpu as CpuIcon,
   Image as ImageIcon,

@@ -1,13 +1,13 @@
-import type { VoiceVerifyResult } from "@opendesignbot/adapter-kit";
-import { VoiceAccountError } from "@opendesignbot/adapter-kit";
-import type { VoiceAccountErrorCode } from "@opendesignbot/contracts";
+import type { VoiceVerifyResult } from "@designpod/adapter-kit";
+import { VoiceAccountError } from "@designpod/adapter-kit";
+import type { VoiceAccountErrorCode } from "@designpod/contracts";
 import {
   ClientError,
   cancelResponseBody,
   deadlineSignal,
   MAX_VOICE_AUDIO_BYTES,
   ResponseTooLargeError,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import { readBodyCapped } from "../web/web-ssrf.js";
 
 export const MAX_SPEAK_CHARS = 2000;

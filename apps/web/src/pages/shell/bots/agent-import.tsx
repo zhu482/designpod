@@ -1,20 +1,20 @@
 import { t as coreT } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Bot } from "@opendesignbot/contracts";
+import type { Bot } from "@designpod/contracts";
 import {
   BOT_DESCRIPTION_MAX_LENGTH,
   GROK_BOT_EXPORT_PATH,
   ODB_BOT_EXPORT_PATH,
-} from "@opendesignbot/contracts";
-import type { AgentImportAssistant } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import type { AgentImportAssistant } from "@designpod/core";
 import {
   AGENT_IMPORT_ASSISTANTS,
   AGENT_IMPORT_PROMPT,
   agentImportSelection,
   GROK_BOT_EXPORT_PROMPT,
   grokBotExportJson,
-} from "@opendesignbot/core";
-import { Button, CopyTextFallback, Spinner, Textarea, useCopyText } from "@opendesignbot/ui-web";
+} from "@designpod/core";
+import { Button, CopyTextFallback, Spinner, Textarea, useCopyText } from "@designpod/ui-web";
 import { ArrowLeft, Check, ChevronRight, Copy, Sparkles, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useCallback, useId, useMemo, useState } from "react";

@@ -1,6 +1,6 @@
-import type { NotificationMessage } from "@opendesignbot/adapter-kit";
-import type { MessageBlock } from "@opendesignbot/contracts";
-import { isToolActivityBlock } from "@opendesignbot/core";
+import type { NotificationMessage } from "@designpod/adapter-kit";
+import type { MessageBlock } from "@designpod/contracts";
+import { isToolActivityBlock } from "@designpod/core";
 import type { Criterion, EvalCase, Evidence } from "../cases.js";
 import type { ServiceCall } from "../services.js";
 

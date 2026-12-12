@@ -1,4 +1,4 @@
-import type { ModelCatalogEntry } from "@opendesignbot/contracts";
+import type { ModelCatalogEntry } from "@designpod/contracts";
 import {
   openRouterDecisionModel,
   openRouterMicrosoftDecisionModel,

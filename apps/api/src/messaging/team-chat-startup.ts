@@ -1,4 +1,4 @@
-import type { MessagingInboundMessage } from "@opendesignbot/adapter-kit";
+import type { MessagingInboundMessage } from "@designpod/adapter-kit";
 
 export function prefersTeamChatSurface(
   event: Pick<MessagingInboundMessage, "provider" | "workspaceId" | "isDirect">,

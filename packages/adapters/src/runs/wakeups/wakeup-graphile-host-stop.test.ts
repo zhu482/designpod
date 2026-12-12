@@ -1,6 +1,6 @@
 import { getHeapStatistics } from "node:v8";
-import { deferred } from "@opendesignbot/core/test-async";
-import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
+import { deferred } from "@designpod/core/test-async";
+import { createLogger, createTestSink, installLogger } from "@designpod/logging";
 import type * as GraphileWorker from "graphile-worker";
 import type { Runner } from "graphile-worker";
 import type { Pool } from "pg";

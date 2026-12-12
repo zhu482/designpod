@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Copy, X } from 'lucide-react';
-import { Button } from '@loom/components';
+import { Button } from '@designpod/canvas-components';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { CompositionSafeTextarea } from './CompositionSafeField';
 import { handleCanvasCardKeyDown } from './CanvasCardPrimitives';

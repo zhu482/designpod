@@ -8,7 +8,7 @@ import {
   type LoomMediaModelsResult,
   type LoomMediaProviderId,
   type LoomMediaProviderSpec,
-} from "@loom/contracts/ipc";
+} from "@designpod/canvas-contracts/ipc";
 import {
   Button,
   FailureStateCard,
@@ -16,7 +16,7 @@ import {
   SectionHeading,
   Spinner,
   toast,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { ChevronRight, Plus, RefreshCw } from "lucide-react";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useState } from "react";

@@ -1,8 +1,8 @@
 import { RPCHandler } from "@orpc/server/fetch";
-import type { PaymentWalletProvider } from "@opendesignbot/adapter-kit";
-import { createPaymentWalletProvider } from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { PaymentWalletProvider } from "@designpod/adapter-kit";
+import { createPaymentWalletProvider } from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";

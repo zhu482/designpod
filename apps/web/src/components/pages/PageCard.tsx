@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useTimeout } from "@opendesignbot/chat-ui/hooks";
-import type { PageVisibility } from "@opendesignbot/contracts";
-import { pageSharingLabel } from "@opendesignbot/i18n/page-review";
+import { useTimeout } from "@designpod/chat-ui/hooks";
+import type { PageVisibility } from "@designpod/contracts";
+import { pageSharingLabel } from "@designpod/i18n/page-review";
 import type { CSSProperties } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatRelativeTime } from "../../lib/locale/relative-time";

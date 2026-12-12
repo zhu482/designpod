@@ -1,4 +1,4 @@
-import { buildTrustedOrigins } from "@opendesignbot/auth";
+import { buildTrustedOrigins } from "@designpod/auth";
 import type { AppEnv } from "../env.js";
 
 type OriginEnv = Pick<AppEnv, "webOrigin" | "apiUrl" | "authUrl"> & {

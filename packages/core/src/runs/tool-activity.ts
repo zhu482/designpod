@@ -1,4 +1,4 @@
-import type { MessageBlock } from "@opendesignbot/contracts";
+import type { MessageBlock } from "@designpod/contracts";
 
 /** Undo empties the checklist as well as marking it, so older clients hide it too. */
 export function isRetiredImportSetup(block: MessageBlock): boolean {

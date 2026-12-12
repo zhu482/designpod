@@ -1,6 +1,6 @@
 import { Duplex, Readable, Writable } from "node:stream";
-import { resolveSupervisorToken } from "@opendesignbot/core/node/secrets-guard";
-import { deferred } from "@opendesignbot/core/test-async";
+import { resolveSupervisorToken } from "@designpod/core/node/secrets-guard";
+import { deferred } from "@designpod/core/test-async";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { computerCommandEnv } from "./supervisor-logic.js";
 

@@ -1,5 +1,5 @@
-import type { AdapterContext, MessagingPlatformDescriptor } from "@opendesignbot/adapter-kit";
-import { getLogger } from "@opendesignbot/logging";
+import type { AdapterContext, MessagingPlatformDescriptor } from "@designpod/adapter-kit";
+import { getLogger } from "@designpod/logging";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMessagingReceipts } from "./messaging-receipts.js";
 

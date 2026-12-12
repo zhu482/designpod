@@ -10,8 +10,8 @@ import type {
   PaymentWalletProvider,
   PurchaseRequest,
   PurchaseSnapshot,
-} from "@opendesignbot/adapter-kit";
-import type { PrismaClient, Purchase } from "@opendesignbot/db";
+} from "@designpod/adapter-kit";
+import type { PrismaClient, Purchase } from "@designpod/db";
 import { fakeSpendingPrisma } from "../billing/fake-spending.js";
 import {
   readStripeChargeChallenge,

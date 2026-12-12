@@ -1,10 +1,10 @@
 import { ORPCError } from "@orpc/server";
-import { EMAIL_NOT_RECEIVED, emailTriggerError } from "@opendesignbot/adapters";
-import type { BotEmailAddress, BotEmailAddresses } from "@opendesignbot/contracts";
-import { BOT_EMAIL_NAME_TAKEN } from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { claimBotEmailName } from "@opendesignbot/db";
+import { EMAIL_NOT_RECEIVED, emailTriggerError } from "@designpod/adapters";
+import type { BotEmailAddress, BotEmailAddresses } from "@designpod/contracts";
+import { BOT_EMAIL_NAME_TAKEN } from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { claimBotEmailName } from "@designpod/db";
 
 /** The bot's address, once claimed; null when this server receives no email. */
 export async function botEmailAddress(

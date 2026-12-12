@@ -1,7 +1,7 @@
 import type { OAuthCredential } from "@earendil-works/pi-ai";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
-import type { ModelCredentialFailedState, ModelCredentialRetireReason } from "@opendesignbot/adapter-kit";
-import { deferred } from "@opendesignbot/core/test-async";
+import type { ModelCredentialFailedState, ModelCredentialRetireReason } from "@designpod/adapter-kit";
+import { deferred } from "@designpod/core/test-async";
 import { describe, expect, it, vi } from "vitest";
 import { serializeModelSecret } from "../../../models/model-secret.js";
 import { PiRuntimeCredentialStore } from "./pi-credentials.js";

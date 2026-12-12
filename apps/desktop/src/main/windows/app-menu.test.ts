@@ -1,4 +1,4 @@
-import { deferred, flush } from "@opendesignbot/core/test-async";
+import { deferred, flush } from "@designpod/core/test-async";
 import type { BrowserWindow, MenuItemConstructorOptions } from "electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { desktop } from "../desktop-state.js";

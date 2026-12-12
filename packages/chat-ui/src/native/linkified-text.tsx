@@ -1,6 +1,6 @@
-import { linkLabel } from "@opendesignbot/contracts";
-import type { ColorTokens } from "@opendesignbot/ui-tokens";
-import { typeScale } from "@opendesignbot/ui-tokens";
+import { linkLabel } from "@designpod/contracts";
+import type { ColorTokens } from "@designpod/ui-tokens";
+import { typeScale } from "@designpod/ui-tokens";
 import type { ReactNode } from "react";
 import { Fragment, memo } from "react";
 import type { TextStyle } from "react-native";

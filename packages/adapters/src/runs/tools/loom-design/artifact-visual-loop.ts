@@ -5,9 +5,9 @@ import type {
   ReferenceFidelityTarget,
   WebpageAuditIssue,
   WebpageTrack,
-} from "@loom/engine/web-design";
-import { postProcessGeneratedWebpageHtml } from "@loom/engine/web-design";
-import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@opendesignbot/adapter-kit";
+} from "@designpod/studio-engine/web-design";
+import { postProcessGeneratedWebpageHtml } from "@designpod/studio-engine/web-design";
+import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import { runArtifactAudit } from "./artifact-audit-runner.js";
 import type { SlideOutline } from "./slide-outline.js";
 import {

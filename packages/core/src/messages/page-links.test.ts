@@ -1,5 +1,5 @@
-import type { MessageBlock } from "@opendesignbot/contracts";
-import { expectLinearTime } from "@opendesignbot/contracts/test-timing";
+import type { MessageBlock } from "@designpod/contracts";
+import { expectLinearTime } from "@designpod/contracts/test-timing";
 import { describe, expect, it } from "vitest";
 import {
   newestPageCards,

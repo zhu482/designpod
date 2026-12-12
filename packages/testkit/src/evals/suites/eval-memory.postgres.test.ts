@@ -129,8 +129,8 @@ describe.skipIf(!databaseAvailable)("memory eval through the product", () => {
       const dataDir = await mkdtemp(path.join(tmpdir(), "odb-memory-eval-"));
       let evidence: Evidence | undefined;
       try {
-        const { createApp } = await import("@opendesignbot/api/app");
-        const { PiAgentRuntime } = await import("@opendesignbot/adapters");
+        const { createApp } = await import("@designpod/api/app");
+        const { PiAgentRuntime } = await import("@designpod/adapters");
         const result = await runTrial(
           {
             ...scenario,

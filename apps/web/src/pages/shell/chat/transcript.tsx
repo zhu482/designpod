@@ -1,14 +1,14 @@
 import { i18n } from "@lingui/core";
 import { useLingui } from "@lingui/react/macro";
-import { useTimeout } from "@opendesignbot/chat-ui/hooks";
+import { useTimeout } from "@designpod/chat-ui/hooks";
 import type {
   BotAvatarSet,
   ComputerReleaseReason,
   LoginFieldInput,
   MessageReaction,
   ThreadMessage,
-} from "@opendesignbot/contracts";
-import type { ChildBotBlock, FoldedTranscript } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import type { ChildBotBlock, FoldedTranscript } from "@designpod/core";
 import {
   continuedSenderMessageIds,
   expandPeerReplies,
@@ -23,9 +23,9 @@ import {
   timeSeparatorIds,
   unreadDividerMessageId,
   voiceChatHoldsMessage,
-} from "@opendesignbot/core";
-import type { GroupAvatarMember } from "@opendesignbot/ui-web";
-import { Button, cn, Spinner } from "@opendesignbot/ui-web";
+} from "@designpod/core";
+import type { GroupAvatarMember } from "@designpod/ui-web";
+import { Button, cn, Spinner } from "@designpod/ui-web";
 import { ArrowDown } from "lucide-react";
 import type { CSSProperties, RefObject } from "react";
 import {

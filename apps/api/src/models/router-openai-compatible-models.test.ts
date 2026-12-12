@@ -1,15 +1,15 @@
 import { createRouterClient } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
-import * as adapters from "@opendesignbot/adapters";
+import * as adapters from "@designpod/adapters";
 import {
   findConnectedModelCredential,
   listPiCatalog,
   modelCredentialDto,
   parseModelSecret,
   serializeModelSecret,
-} from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import {

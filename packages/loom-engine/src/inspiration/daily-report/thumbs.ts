@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import type { DailyReport, ReportItem } from "@loom/contracts/inspiration";
+import type { DailyReport, ReportItem } from "@designpod/canvas-contracts/inspiration";
 import { extractMetaContent } from "../html-xml.js";
 import { assertPublicHttpUrl, fetchPublicResource, isNonPublicHost } from "../public-fetch.js";
 

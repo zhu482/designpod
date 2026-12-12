@@ -1,11 +1,11 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { ProcessEvent } from "@opendesignbot/adapter-kit";
-import type { BotSecretDestination } from "@opendesignbot/contracts";
-import { createStreamingRedactor, redactSecrets } from "@opendesignbot/core";
-import { deferred, flush } from "@opendesignbot/core/test-async";
-import { installAuditEventStore } from "@opendesignbot/db";
+import type { ProcessEvent } from "@designpod/adapter-kit";
+import type { BotSecretDestination } from "@designpod/contracts";
+import { createStreamingRedactor, redactSecrets } from "@designpod/core";
+import { deferred, flush } from "@designpod/core/test-async";
+import { installAuditEventStore } from "@designpod/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { redactAgentCommandResult } from "../computers/sandbox/agent-environment.js";
 import { DesktopSandboxProvider } from "../providers/computer/desktop/desktop-sandbox.js";

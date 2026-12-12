@@ -3,8 +3,8 @@ import {
   connectedBackupOptions,
   modelConnectionNames,
   providerDisplayName,
-} from "@opendesignbot/contracts";
-import { botModelState, connectedModelChoices } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import { botModelState, connectedModelChoices } from "@designpod/core";
 import { afterEach, expect, it } from "vitest";
 import { messages as zhCnMessages } from "../locales/zh-CN/messages.po";
 import { localizeModelEntry } from "./model-provider";

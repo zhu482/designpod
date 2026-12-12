@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { i18n } from "@lingui/core";
-import type { DesignSystemAsset, DesignSystemAssetSummary } from "@loom/contracts/design-system";
+import type { DesignSystemAsset, DesignSystemAssetSummary } from "@designpod/canvas-contracts/design-system";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

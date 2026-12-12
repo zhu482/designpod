@@ -2,8 +2,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import type { Bot, ExportManifest, MemoryDocument, Routine } from "@opendesignbot/contracts";
-import { BOT_INSTRUCTIONS_MAX_LENGTH } from "@opendesignbot/contracts";
+import type { Bot, ExportManifest, MemoryDocument, Routine } from "@designpod/contracts";
+import { BOT_INSTRUCTIONS_MAX_LENGTH } from "@designpod/contracts";
 import {
   activeBotId,
   captureScreenshot,

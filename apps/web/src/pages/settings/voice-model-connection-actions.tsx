@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
-import type { VoiceCatalogEntry } from "@opendesignbot/contracts";
-import { Button } from "@opendesignbot/ui-web";
+import type { VoiceCatalogEntry } from "@designpod/contracts";
+import { Button } from "@designpod/ui-web";
 import { SubscriptionSignInSteps } from "../../components/models/SubscriptionSignInSteps";
 import { useCopyText } from "../../lib/copy-text";
 import type { useModelOAuthSignIn } from "../../lib/models/use-model-oauth-signin";

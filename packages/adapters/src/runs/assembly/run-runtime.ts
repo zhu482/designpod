@@ -1,10 +1,10 @@
 import { hostname } from "node:os";
 import { resolve } from "node:path";
-import { LoomCliRuntimeManager } from "@loom/engine/cli-runtime-manager";
+import { LoomCliRuntimeManager } from "@designpod/studio-engine/cli-runtime-manager";
 import {
   readCliConfigMtimeMs,
   readDisabledCliProvidersFromDisk,
-} from "@loom/engine/workspace-settings-reader";
+} from "@designpod/studio-engine/workspace-settings-reader";
 import type {
   AgentRuntime,
   ArtifactStore,
@@ -16,25 +16,25 @@ import type {
   MessagingSurface,
   SecretStore,
   WorkspaceExportLimits,
-} from "@opendesignbot/adapter-kit";
-import type { LabFeature } from "@opendesignbot/contracts";
-import { isLocalhostOrLoopbackIp } from "@opendesignbot/contracts";
+} from "@designpod/adapter-kit";
+import type { LabFeature } from "@designpod/contracts";
+import { isLocalhostOrLoopbackIp } from "@designpod/contracts";
 import {
   attachmentCountFromEnv,
   availableChatApps,
   messagingProviderName,
   phoneCallSettings,
   uploadSizeFromEnv,
-} from "@opendesignbot/core";
-import { resolveEncryptionKey } from "@opendesignbot/core/node/secrets-guard";
-import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
+} from "@designpod/core";
+import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
 import {
   chatHistoryRetentionDays,
   createChatHistoryPruner,
   createRetentionPruner,
   createSecurityEventPruner,
   securityEventRetentionDays,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { cliModelRuntime } from "../../cli-models/runtime.js";
 import { reconcileCloudAgents } from "../../cloud-agents/cloud-agent-service.js";
 import { createIdleComputerSweeper } from "../../computers/computer-idle.js";

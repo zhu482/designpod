@@ -1,13 +1,13 @@
-import type { BackgroundJob, SandboxProvider } from "@opendesignbot/adapter-kit";
-import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
+import type { BackgroundJob, SandboxProvider } from "@designpod/adapter-kit";
+import { SecretStoreUnavailableError } from "@designpod/adapter-kit";
 import {
   computerProviderDescriptors,
   computerSignInClient,
   recordSecretCleanup,
   retrySecretCleanup,
   secretCleanupJobKey,
-} from "@opendesignbot/adapters";
-import type { PrismaClient } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import type { PrismaClient } from "@designpod/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   beginAccountComputerSignIn,

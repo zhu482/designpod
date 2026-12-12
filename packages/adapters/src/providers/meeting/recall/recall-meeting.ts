@@ -1,13 +1,13 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { MeetingJoinRequest, MeetingObservation, MeetingProvider } from "@opendesignbot/adapter-kit";
-import { MeetingJoinRejected } from "@opendesignbot/adapter-kit";
-import type { MeetingTurn } from "@opendesignbot/contracts";
+import type { MeetingJoinRequest, MeetingObservation, MeetingProvider } from "@designpod/adapter-kit";
+import { MeetingJoinRejected } from "@designpod/adapter-kit";
+import type { MeetingTurn } from "@designpod/contracts";
 import {
   cancelResponseBody,
   parseRetryAfter,
   ResponseBodyTooLargeError,
   readBoundedJsonResponse,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import { z } from "zod";
 
 const id = z.string().uuid();

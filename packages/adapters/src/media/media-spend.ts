@@ -1,5 +1,5 @@
-import type { MediaModelRole } from "@opendesignbot/contracts";
-import type { Prisma } from "@opendesignbot/db";
+import type { MediaModelRole } from "@designpod/contracts";
+import type { Prisma } from "@designpod/db";
 
 /** What one generation on the owner's own key cost them, kept with the model usage. */
 export interface OwnKeyMediaSpend {

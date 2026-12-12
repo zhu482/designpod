@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Bot, Group, RunActivityRow, RunStatus } from "@opendesignbot/contracts";
-import { activitySections } from "@opendesignbot/core";
-import { activityPreview, runStatusLabel } from "@opendesignbot/i18n/activity";
+import type { Bot, Group, RunActivityRow, RunStatus } from "@designpod/contracts";
+import { activitySections } from "@designpod/core";
+import { activityPreview, runStatusLabel } from "@designpod/i18n/activity";
 import {
   BotAvatar,
   Button,
@@ -14,7 +14,7 @@ import {
   OptionSelect,
   SectionHeading,
   Spinner,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, X } from "lucide-react";
 import type { ReactNode } from "react";

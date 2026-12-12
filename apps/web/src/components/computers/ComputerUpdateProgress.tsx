@@ -1,8 +1,8 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { ComputerUpdate } from "@opendesignbot/contracts";
-import { COMPUTER_UPDATE_STAGES } from "@opendesignbot/contracts";
-import { computerUpdateNeedsAttention, computerUpdateStages } from "@opendesignbot/core";
-import { Button, cn, Dialog, DialogContent, DialogTitle, Spinner } from "@opendesignbot/ui-web";
+import type { ComputerUpdate } from "@designpod/contracts";
+import { COMPUTER_UPDATE_STAGES } from "@designpod/contracts";
+import { computerUpdateNeedsAttention, computerUpdateStages } from "@designpod/core";
+import { Button, cn, Dialog, DialogContent, DialogTitle, Spinner } from "@designpod/ui-web";
 import { CircleCheck as CheckCircle2, Circle, CircleAlert } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { computerUpdates } from "../../lib/computers/computer-updates";

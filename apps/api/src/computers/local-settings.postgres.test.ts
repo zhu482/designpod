@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { LOCAL_COMPUTER_HOST_PATH, LOCAL_SETTINGS_TOKEN_HEADER } from "@opendesignbot/contracts";
-import { asSystem, bootstrapUserSpace, createDb, runAsSystem } from "@opendesignbot/db";
+import { LOCAL_COMPUTER_HOST_PATH, LOCAL_SETTINGS_TOKEN_HEADER } from "@designpod/contracts";
+import { asSystem, bootstrapUserSpace, createDb, runAsSystem } from "@designpod/db";
 import { Hono } from "hono";
 import { expect, it } from "vitest";
 import { mountLocalComputerHost } from "./local-settings.js";

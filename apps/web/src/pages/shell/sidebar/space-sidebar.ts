@@ -1,4 +1,4 @@
-import { chatSnoozed, chatWoke, groupBotsForSidebar } from "@opendesignbot/core";
+import { chatSnoozed, chatWoke, groupBotsForSidebar } from "@designpod/core";
 import type { ChatSortOrder } from "../../../lib/preferences/loom-personal-preferences";
 
 type SidebarChat = {

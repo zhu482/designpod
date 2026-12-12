@@ -1,6 +1,6 @@
-import type { BillingSubscriptionSnapshot } from "@opendesignbot/adapter-kit";
-import type { Deferred } from "@opendesignbot/core/test-async";
-import { deferred } from "@opendesignbot/core/test-async";
+import type { BillingSubscriptionSnapshot } from "@designpod/adapter-kit";
+import type { Deferred } from "@designpod/core/test-async";
+import { deferred } from "@designpod/core/test-async";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PrismaClient } from "../database/client.js";
 import { createDb } from "../database/client.js";

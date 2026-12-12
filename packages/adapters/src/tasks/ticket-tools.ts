@@ -1,4 +1,4 @@
-import type { TicketStatus } from "@opendesignbot/contracts";
+import type { TicketStatus } from "@designpod/contracts";
 import {
   CommentTicketInput,
   CreateTicketInput,
@@ -6,9 +6,9 @@ import {
   TICKET_TITLE_MAX_LENGTH,
   TicketStatusSchema,
   UpdateTicketInput,
-} from "@opendesignbot/contracts";
-import { sliceWellFormed } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
+} from "@designpod/contracts";
+import { sliceWellFormed } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
 import {
   allocateTicketNumber,
   ensureBoard,
@@ -16,7 +16,7 @@ import {
   listTicketComments,
   toTicketCommentDto,
   toTicketDto,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { TOOL_RESULT_TEXT_LIMIT } from "../runtime/pi/pi-runtime-limits.js";
 import type { TicketChangeNotifier } from "./ticket-changes.js";
 

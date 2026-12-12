@@ -1,4 +1,4 @@
-import { createAuth } from "@opendesignbot/auth";
+import { createAuth } from "@designpod/auth";
 import { describe, expect, it } from "vitest";
 import { isTrustedOrigin, mobileAuthOrigins, trustedRequestOrigins } from "./trusted-origins.js";
 

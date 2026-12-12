@@ -1,5 +1,5 @@
-import type { OutgoingDraft } from "@opendesignbot/contracts";
-import { CATALOG_APPROVAL_TOOL, draftBatchEntry, OutgoingDraftValues } from "@opendesignbot/contracts";
+import type { OutgoingDraft } from "@designpod/contracts";
+import { CATALOG_APPROVAL_TOOL, draftBatchEntry, OutgoingDraftValues } from "@designpod/contracts";
 import { z } from "zod";
 import { JsonObject, readJsonColumn } from "../database/json-column.js";
 

@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
-import type { BotSecretDestination, MessageBlock } from "@opendesignbot/contracts";
-import { encodeCardSecret, encodeContactSecret, encodeLoginSecret } from "@opendesignbot/contracts";
-import { allocateTicketNumber, createDb, createThreadMessage, ensureBoard } from "@opendesignbot/db";
-import { pageViewerCode } from "@opendesignbot/page-kit/compile";
+import type { BotSecretDestination, MessageBlock } from "@designpod/contracts";
+import { encodeCardSecret, encodeContactSecret, encodeLoginSecret } from "@designpod/contracts";
+import { allocateTicketNumber, createDb, createThreadMessage, ensureBoard } from "@designpod/db";
+import { pageViewerCode } from "@designpod/page-kit/compile";
 import { PNG } from "pngjs";
 import { sessionCookieHeader } from "../index.js";
 import { ensureMcpServer } from "./mcp-server-fixture.js";

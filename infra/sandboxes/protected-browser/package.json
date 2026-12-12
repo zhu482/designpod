@@ -1,5 +1,5 @@
 {
-  "name": "@opendesignbot/protected-browser",
+  "name": "@designpod/protected-browser",
   "private": true,
   "type": "module",
   "scripts": {

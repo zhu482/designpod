@@ -1,5 +1,5 @@
-import { SpaceChangeKind } from "@opendesignbot/contracts";
-import { flush } from "@opendesignbot/core/test-async";
+import { SpaceChangeKind } from "@designpod/contracts";
+import { flush } from "@designpod/core/test-async";
 import { describe, expect, it } from "vitest";
 import { followSpaceChanges, publishSpaceChange } from "./space-changes.js";
 

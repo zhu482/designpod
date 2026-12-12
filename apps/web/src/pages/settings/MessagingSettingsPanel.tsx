@@ -1,19 +1,19 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useTimeout } from "@opendesignbot/chat-ui/hooks";
+import { useTimeout } from "@designpod/chat-ui/hooks";
 import type {
   MessagingAgentConnection,
   MessagingChannelMembership,
   MessagingInstallationsStatus,
   MessagingStatus,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   abortableDelay,
   createMessagingLinkGuard,
   isRetryableError,
   messagingChatApps,
   messagingRequests,
-} from "@opendesignbot/core";
-import { fetchFresh, writeSaved } from "@opendesignbot/core/query";
+} from "@designpod/core";
+import { fetchFresh, writeSaved } from "@designpod/core/query";
 import {
   Button,
   DropdownMenu,
@@ -27,7 +27,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   SectionHeading,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check as CheckIcon, Ellipsis as EllipsisIcon, Plus as PlusIcon } from "lucide-react";
 import type { ReactNode } from "react";

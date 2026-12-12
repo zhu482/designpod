@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Me } from "@opendesignbot/contracts";
-import { deviceTimezoneStep, localTimezone, timeZonePlace } from "@opendesignbot/core";
+import type { Me } from "@designpod/contracts";
+import { deviceTimezoneStep, localTimezone, timeZonePlace } from "@designpod/core";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -9,7 +9,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { keepTimezone, keptTimezones } from "../../lib/locale/kept-timezone";
 import { useSave, useSpaceQueries } from "../../lib/query/query";

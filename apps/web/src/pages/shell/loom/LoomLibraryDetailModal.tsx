@@ -5,10 +5,10 @@ import type {
   LoomPersonalAsset,
   LoomPersonalAssetAnalysisKind,
   LoomPersonalAssetAnalysisState,
-} from "@loom/contracts/ipc";
-import { ChatMarkdown } from "@opendesignbot/chat-ui/web";
-import type { Artifact, Bot } from "@opendesignbot/contracts";
-import { humanizeUiError, InlineFieldError } from "@opendesignbot/ui-web";
+} from "@designpod/canvas-contracts/ipc";
+import { ChatMarkdown } from "@designpod/chat-ui/web";
+import type { Artifact, Bot } from "@designpod/contracts";
+import { humanizeUiError, InlineFieldError } from "@designpod/ui-web";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import {
   Bookmark as BookmarkCheck,

@@ -1,8 +1,8 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Bot, Group, NavLink } from "@opendesignbot/contracts";
-import { accountDisplay } from "@opendesignbot/core";
-import { formatBillingDate } from "@opendesignbot/i18n/billing";
-import { Button, Popover, PopoverContent, PopoverTrigger, Sidebar } from "@opendesignbot/ui-web";
+import type { Bot, Group, NavLink } from "@designpod/contracts";
+import { accountDisplay } from "@designpod/core";
+import { formatBillingDate } from "@designpod/i18n/billing";
+import { Button, Popover, PopoverContent, PopoverTrigger, Sidebar } from "@designpod/ui-web";
 import { PanelLeft, Plus, Search, X } from "lucide-react";
 import type { ReactNode, Ref, UIEvent } from "react";
 import { useEffect, useRef, useState } from "react";

@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Bot, Group } from "@opendesignbot/contracts";
+import type { Bot, Group } from "@designpod/contracts";
 import {
   BotAvatar,
   Button,
@@ -9,7 +9,7 @@ import {
   ContextMenuTrigger,
   GroupAvatar,
   toast,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { RotateCcw as ArchiveRestore, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { createSpaceRpc } from "../../../lib/query/rpc";

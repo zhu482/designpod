@@ -1,6 +1,6 @@
-import * as adapters from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import * as db from "@opendesignbot/db";
+import * as adapters from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import * as db from "@designpod/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VoiceDeps } from "./voice.js";
 import { updateVoiceSpeechModel } from "./voice.js";

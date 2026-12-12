@@ -1,11 +1,11 @@
 import { useLingui } from "@lingui/react/macro";
-import type { Me, SettingsScope, ThinkingLevel } from "@opendesignbot/contracts";
+import type { Me, SettingsScope, ThinkingLevel } from "@designpod/contracts";
 import {
   modelConnectionNames,
   modelRoutingDirty,
   providerDisplayName,
   savedCompatibleEndpointMatches,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   clampCatalogThinkingLevel,
   compatibleConnectionReady,
@@ -16,10 +16,10 @@ import {
   modelConnectRequest,
   popularModelProvidersFirst,
   savedCompatibleModelIds,
-} from "@opendesignbot/core";
-import { fetchFresh } from "@opendesignbot/core/query";
-import { modelDisconnectWarning } from "@opendesignbot/i18n/model-disconnect";
-import { localizeModelEntry } from "@opendesignbot/i18n/model-provider";
+} from "@designpod/core";
+import { fetchFresh } from "@designpod/core/query";
+import { modelDisconnectWarning } from "@designpod/i18n/model-disconnect";
+import { localizeModelEntry } from "@designpod/i18n/model-provider";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useCopyText } from "../../lib/copy-text";

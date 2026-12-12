@@ -1,10 +1,10 @@
-import type { CompatibleEndpointPreset, ModelApiProtocol, ModelHeaderRow } from "@opendesignbot/contracts";
+import type { CompatibleEndpointPreset, ModelApiProtocol, ModelHeaderRow } from "@designpod/contracts";
 import {
   ModelHeaderRowsSchema,
   modelHeadersInput,
   normalizeOpenAiCompatibleBaseUrl,
   savedCompatibleEndpointMatches,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 
 export const MODEL_DISCOVERY_DELAY_MS = 450;
 

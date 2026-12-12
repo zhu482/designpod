@@ -1,9 +1,9 @@
 import { useLingui } from "@lingui/react/macro";
-import { useLinkFavicon } from "@opendesignbot/chat-ui/web";
-import type { BotSecretMetadata, VaultKind } from "@opendesignbot/contracts";
-import { vaultItemSubtitle } from "@opendesignbot/contracts";
-import { registrableDomain } from "@opendesignbot/core/egress";
-import { cn } from "@opendesignbot/ui-web";
+import { useLinkFavicon } from "@designpod/chat-ui/web";
+import type { BotSecretMetadata, VaultKind } from "@designpod/contracts";
+import { vaultItemSubtitle } from "@designpod/contracts";
+import { registrableDomain } from "@designpod/core/egress";
+import { cn } from "@designpod/ui-web";
 import type { LucideIcon as LucideIcon } from "lucide-react";
 import {
   Braces,

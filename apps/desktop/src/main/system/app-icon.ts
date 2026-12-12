@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import type { AppIcon } from "@opendesignbot/contracts";
-import { DEFAULT_APP_ICON, isAppIcon } from "@opendesignbot/contracts";
+import type { AppIcon } from "@designpod/contracts";
+import { DEFAULT_APP_ICON, isAppIcon } from "@designpod/contracts";
 import { readPrivateFile, writePrivateFile } from "../setup/setup-store.js";
 
 const APP_ICON_FILE_NAME = "app-icon.txt";

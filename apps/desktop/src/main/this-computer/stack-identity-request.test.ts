@@ -8,7 +8,7 @@ import {
   DESKTOP_STACK_CHALLENGE_HEADER,
   DESKTOP_STACK_PROOF_HEADER,
   stackIdentityProof,
-} from "@opendesignbot/core/node/desktop-stack-identity";
+} from "@designpod/core/node/desktop-stack-identity";
 import type { ResolvedEndpoint } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { STACK_TOKEN_FILE, STACK_WEB_URL_FILE } from "./local-stack.js";

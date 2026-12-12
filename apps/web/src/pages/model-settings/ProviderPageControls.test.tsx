@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { flush } from "@opendesignbot/core/test-async";
-import type * as UiWeb from "@opendesignbot/ui-web";
+import { flush } from "@designpod/core/test-async";
+import type * as UiWeb from "@designpod/ui-web";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -21,7 +21,7 @@ vi.mock("@lingui/react/macro", () => {
   };
 });
 
-vi.mock("@opendesignbot/ui-web", async (importOriginal) => {
+vi.mock("@designpod/ui-web", async (importOriginal) => {
   const actual = await importOriginal<UiWebModule>();
   return {
     ...actual,

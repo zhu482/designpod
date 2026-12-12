@@ -1,5 +1,5 @@
-import type { BotColorDef } from "@opendesignbot/contracts";
-import { BOT_COLOR_LIST, parseBotAvatarValue } from "@opendesignbot/contracts";
+import type { BotColorDef } from "@designpod/contracts";
+import { BOT_COLOR_LIST, parseBotAvatarValue } from "@designpod/contracts";
 
 /** Shared identity color for Avatar Studio reset/fallback (Executive Violet). */
 export const DEFAULT_BOT_AVATAR_COLOR = BOT_COLOR_LIST.find((color) => color.id === "violet")!.hex;

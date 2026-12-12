@@ -1,7 +1,7 @@
-import type { BackgroundJob, JobPublisher } from "@opendesignbot/adapter-kit";
-import { stuckWorkStatusMessages } from "@opendesignbot/core";
-import { deferred, flush } from "@opendesignbot/core/test-async";
-import type { Pool, PrismaClient, ThreadEvents } from "@opendesignbot/db";
+import type { BackgroundJob, JobPublisher } from "@designpod/adapter-kit";
+import { stuckWorkStatusMessages } from "@designpod/core";
+import { deferred, flush } from "@designpod/core/test-async";
+import type { Pool, PrismaClient, ThreadEvents } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import { returnBotMessageOutcome } from "../../messaging/bot-messages.js";
 import { returnHelperOutcome } from "../../tasks/background-helpers.js";

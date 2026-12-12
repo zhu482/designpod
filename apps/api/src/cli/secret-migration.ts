@@ -1,7 +1,7 @@
-import type { SecretMigrationRepository, SecretMigrationRow } from "@opendesignbot/adapters";
-import { openSealedVaultValue } from "@opendesignbot/adapters";
-import type { PrismaClient } from "@opendesignbot/db";
-import { isCiphertext } from "@opendesignbot/db";
+import type { SecretMigrationRepository, SecretMigrationRow } from "@designpod/adapters";
+import { openSealedVaultValue } from "@designpod/adapters";
+import type { PrismaClient } from "@designpod/db";
+import { isCiphertext } from "@designpod/db";
 
 const tables = ["secret", "botSecret", "vaultCredential", "integrationProviderConfig"] as const;
 

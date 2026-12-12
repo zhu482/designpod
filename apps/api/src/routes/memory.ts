@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { MemoryRevisionConflictError } from "@opendesignbot/adapter-kit";
+import { MemoryRevisionConflictError } from "@designpod/adapter-kit";
 import {
   buildAgentMemoryPrompt,
   isScratchpadStatus,
@@ -8,10 +8,10 @@ import {
   mapScratchpadItem,
   memoryProviderDescriptors,
   readAgentMemory,
-} from "@opendesignbot/adapters";
-import { isDeletableMemoryDocument } from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
-import { findSpaceMemoryConfig, IsolationError } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import { isDeletableMemoryDocument } from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
+import { findSpaceMemoryConfig, IsolationError } from "@designpod/db";
 import {
   disconnectMemoryProvider,
   persistMemoryProviderConfig,

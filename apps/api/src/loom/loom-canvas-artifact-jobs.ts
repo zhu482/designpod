@@ -1,34 +1,34 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
-import type { DesignSystemAsset } from "@loom/contracts/design-system";
-import type { LoomLocale } from "@loom/engine";
-import { pickLoomText, resolveRequestLocale } from "@loom/engine";
-import { readConfirmedLoomBotHabitsPrompt } from "@loom/engine/bot-habits";
-import { resolveUpstreamDesignSystemFromCanvasState } from "@loom/engine/canvas-context";
-import { LoomCanvasStore } from "@loom/engine/canvas-store";
-import { LoomDesignSystemStore } from "@loom/engine/design-system";
-import type { LoomInspirationService } from "@loom/engine/inspiration/inspiration-service";
-import type { LoomMediaService } from "@loom/engine/media/media-service";
+import type { DesignSystemAsset } from "@designpod/canvas-contracts/design-system";
+import type { LoomLocale } from "@designpod/studio-engine";
+import { pickLoomText, resolveRequestLocale } from "@designpod/studio-engine";
+import { readConfirmedLoomBotHabitsPrompt } from "@designpod/studio-engine/bot-habits";
+import { resolveUpstreamDesignSystemFromCanvasState } from "@designpod/studio-engine/canvas-context";
+import { LoomCanvasStore } from "@designpod/studio-engine/canvas-store";
+import { LoomDesignSystemStore } from "@designpod/studio-engine/design-system";
+import type { LoomInspirationService } from "@designpod/studio-engine/inspiration/inspiration-service";
+import type { LoomMediaService } from "@designpod/studio-engine/media/media-service";
 import type {
   DeckReadingMode,
   HydratedInspirationReference,
   LoomMediaCapabilities,
   WebDesignReferenceResolution,
-} from "@loom/engine/web-design";
+} from "@designpod/studio-engine/web-design";
 import {
   auditAiSlopSignals,
   hydrateInspirationReferences,
   postProcessGeneratedWebpageHtml,
   retrieveWebDesignReference,
-} from "@loom/engine/web-design";
-import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@opendesignbot/adapter-kit";
+} from "@designpod/studio-engine/web-design";
+import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import type {
   ArtifactImageSpec,
   PresentationPipelineResult,
   ProcessMilestonePayload,
   SlideOutline,
-} from "@opendesignbot/adapters/loom-artifact-engine";
+} from "@designpod/adapters/loom-artifact-engine";
 import {
   buildLoomArtifactPrompt,
   detectLoomMediaCapabilities,
@@ -44,13 +44,13 @@ import {
   stampTargetLastGeneratedInputsHash,
   stripAppendedCanvasAttachmentBlocks,
   syncProcessMilestoneOnCanvas,
-} from "@opendesignbot/adapters/loom-artifact-engine";
+} from "@designpod/adapters/loom-artifact-engine";
 import {
   auditAndPolishRenderedArtifact,
   formatProjectConstitutionPromptBlock,
   loadProjectConstitution,
-} from "@opendesignbot/adapters/loom-design-loop";
-import type { Actor } from "@opendesignbot/contracts";
+} from "@designpod/adapters/loom-design-loop";
+import type { Actor } from "@designpod/contracts";
 import type { Hono } from "hono";
 import { isOfficialFigmaSvgHtml, resolveUpstreamFigmaContext } from "./loom-figma-context.js";
 

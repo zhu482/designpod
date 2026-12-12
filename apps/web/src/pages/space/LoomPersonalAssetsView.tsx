@@ -1,12 +1,12 @@
 import { useLingui } from "@lingui/react/macro";
-import type { LoomPersonalAsset, LoomPersonalAssetKind } from "@loom/contracts/ipc";
+import type { LoomPersonalAsset, LoomPersonalAssetKind } from "@designpod/canvas-contracts/ipc";
 import {
   Button,
   FailureStateCard,
   humanizeUiError,
   ListSearchInput,
   Spinner,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { FileText, Image as ImageIcon, Search, Trash2, Upload, Video } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useConfirm } from "../../components/ConfirmDialog";

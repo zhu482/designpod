@@ -1,16 +1,16 @@
-import type { JobPublisher, SecretStore } from "@opendesignbot/adapter-kit";
-import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
-import type { InboundSource } from "@opendesignbot/adapters";
+import type { JobPublisher, SecretStore } from "@designpod/adapter-kit";
+import { SecretStoreUnavailableError } from "@designpod/adapter-kit";
+import type { InboundSource } from "@designpod/adapters";
 import {
   inboundDeliveryClientNonce,
   inboundRoutineModelPin,
   isPermanentDecryptFailure,
   wakeRun,
-} from "@opendesignbot/adapters";
-import type { MessageBlock } from "@opendesignbot/contracts";
-import { inboundRoutineBlock } from "@opendesignbot/core";
-import type { PrismaClient, SendUserMessageInput } from "@opendesignbot/db";
-import { accountDeactivated, SpaceDeletionInProgressError } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import type { MessageBlock } from "@designpod/contracts";
+import { inboundRoutineBlock } from "@designpod/core";
+import type { PrismaClient, SendUserMessageInput } from "@designpod/db";
+import { accountDeactivated, SpaceDeletionInProgressError } from "@designpod/db";
 import type { Context } from "hono";
 
 export const WEBHOOK_MAX_BODY_BYTES = 64 * 1024;

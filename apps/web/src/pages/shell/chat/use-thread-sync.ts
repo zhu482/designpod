@@ -1,4 +1,4 @@
-import { emitLoomCanvasEvent } from "@loom/canvas-workbench/events";
+import { emitLoomCanvasEvent } from "@designpod/canvas-workbench/events";
 import type {
   AppBootstrap,
   Bot,
@@ -7,7 +7,7 @@ import type {
   ProductEvent,
   RoutineHistory,
   ThreadSnapshot,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   activeThreadRuns,
   createRefreshCoalescer,
@@ -20,9 +20,9 @@ import {
   reduceThreadSnapshot,
   rememberTerminalRun,
   runThreadSubscription,
-} from "@opendesignbot/core";
-import { fetchFresh } from "@opendesignbot/core/query";
-import { bestEffort } from "@opendesignbot/logging/best-effort";
+} from "@designpod/core";
+import { fetchFresh } from "@designpod/core/query";
+import { bestEffort } from "@designpod/logging/best-effort";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {

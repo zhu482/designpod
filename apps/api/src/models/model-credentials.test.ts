@@ -1,13 +1,13 @@
-import type * as Adapters from "@opendesignbot/adapters";
-import type { CodexLiveCatalog } from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import { ModelConnectInputSchema, OPENAI_COMPATIBLE_PROVIDER_ID } from "@opendesignbot/contracts";
+import type * as Adapters from "@designpod/adapters";
+import type { CodexLiveCatalog } from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import { ModelConnectInputSchema, OPENAI_COMPATIBLE_PROVIDER_ID } from "@designpod/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createModelConnector, prepareModelCredential } from "./model-credentials.js";
 
 const compatibleKeyCheck = vi.hoisted(() => vi.fn());
-vi.mock("@opendesignbot/adapters", async (importOriginal) => {
+vi.mock("@designpod/adapters", async (importOriginal) => {
   const adapters = await importOriginal<typeof Adapters>();
   compatibleKeyCheck.mockImplementation(adapters.verifyOpenAiCompatibleApiKey);
   return { ...adapters, verifyOpenAiCompatibleApiKey: compatibleKeyCheck };

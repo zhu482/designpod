@@ -1,6 +1,6 @@
-import type { ArtifactStore } from "@opendesignbot/adapter-kit";
-import { SHARED_PAGE_PATH_PREFIX } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { ArtifactStore } from "@designpod/adapter-kit";
+import { SHARED_PAGE_PATH_PREFIX } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
 import type { Context, Hono } from "hono";
 import { throttleKey, windowCounter } from "../http/window-counter.js";
 import { readSharedPage, readSharedPageImage } from "./pages.js";

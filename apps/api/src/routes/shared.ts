@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import type { SavedDeploymentModel } from "@opendesignbot/adapters";
+import type { SavedDeploymentModel } from "@designpod/adapters";
 import {
   adminDeploymentModel,
   deploymentModelRole,
@@ -11,8 +11,8 @@ import {
   resolveMemberMainModel,
   sandboxKindCapabilities,
   selectConfiguredModel,
-} from "@opendesignbot/adapters";
-import type { Actor, Me } from "@opendesignbot/contracts";
+} from "@designpod/adapters";
+import type { Actor, Me } from "@designpod/contracts";
 import {
   AccountChatPreferencesSchema,
   attachmentMaxBytes,
@@ -20,13 +20,13 @@ import {
   canonicalPiProviderId,
   modelCreditsUsd,
   resolveBotAvatarSet,
-} from "@opendesignbot/contracts";
-import { chatPreferencesSelect } from "@opendesignbot/db";
+} from "@designpod/contracts";
+import { chatPreferencesSelect } from "@designpod/db";
 import { isAdmin } from "../auth/admins.js";
 import { effectiveSandboxProvider } from "../computers/computer-provider-config.js";
 import type { RouterDeps } from "../router.js";
 
-export { createAdapterContext as computerContext } from "@opendesignbot/adapter-kit";
+export { createAdapterContext as computerContext } from "@designpod/adapter-kit";
 
 function hostCredentials(active: boolean, provider: string) {
   return active

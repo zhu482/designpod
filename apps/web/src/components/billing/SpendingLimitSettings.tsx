@@ -5,10 +5,10 @@ import type {
   SpendingPayment,
   SpendingPeriod,
   SpendingStatus,
-} from "@opendesignbot/contracts";
-import { SPENDING_CURRENCIES } from "@opendesignbot/contracts";
-import { formatMinorAmount, parseLimitInput } from "@opendesignbot/core";
-import { writeSaved } from "@opendesignbot/core/query";
+} from "@designpod/contracts";
+import { SPENDING_CURRENCIES } from "@designpod/contracts";
+import { formatMinorAmount, parseLimitInput } from "@designpod/core";
+import { writeSaved } from "@designpod/core/query";
 import {
   Button,
   Input,
@@ -18,7 +18,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import { useState } from "react";

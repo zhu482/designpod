@@ -1,14 +1,14 @@
 import { t as coreT } from "@lingui/core/macro";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import { ChatMarkdown } from "@opendesignbot/chat-ui/web";
-import type { ThreadMessage, ToolStepCategory } from "@opendesignbot/contracts";
-import { formatCompactDuration } from "@opendesignbot/core";
-import { cn } from "@opendesignbot/ui-web";
+import { ChatMarkdown } from "@designpod/chat-ui/web";
+import type { ThreadMessage, ToolStepCategory } from "@designpod/contracts";
+import { formatCompactDuration } from "@designpod/core";
+import { cn } from "@designpod/ui-web";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@opendesignbot/ui-web/components/ui/collapsible";
+} from "@designpod/ui-web/components/ui/collapsible";
 import { Check, ChevronRight, Loader2, PauseCircle, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Fragment } from "react";

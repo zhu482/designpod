@@ -1,4 +1,4 @@
-import type { PageAbility, PageAppView, PageAskEvent, PageState } from "@opendesignbot/contracts";
+import type { PageAbility, PageAppView, PageAskEvent, PageState } from "@designpod/contracts";
 import {
   knownPageAbilities,
   PAGE_APP_API_PATH,
@@ -7,13 +7,13 @@ import {
   PageDetailSchema,
   PageIconColorSchema,
   PageImageSourceSchema,
-} from "@opendesignbot/contracts";
-import { deadlineSignal, PAGE_RUNTIME_PATH } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import { deadlineSignal, PAGE_RUNTIME_PATH } from "@designpod/core";
 
 const REVOKE_DEADLINE_MS = 15_000;
 const CHANGES_SILENCE_MS = 60_000;
 
-import { getLogger } from "@opendesignbot/logging";
+import { getLogger } from "@designpod/logging";
 
 const strings = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];

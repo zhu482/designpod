@@ -1,5 +1,5 @@
-import type { Actor, ExternalConversation, ExternalConversationPolicy } from "@opendesignbot/contracts";
-import { AutomatedSenderPoliciesSchema } from "@opendesignbot/contracts";
+import type { Actor, ExternalConversation, ExternalConversationPolicy } from "@designpod/contracts";
+import { AutomatedSenderPoliciesSchema } from "@designpod/contracts";
 import type { PrismaClient } from "../database/client.js";
 import { Prisma } from "../database/client.js";
 import { IsolationError } from "../database/scope.js";

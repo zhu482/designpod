@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
-import { useNow } from "@opendesignbot/chat-ui/hooks";
-import { Button, cn, toast } from "@opendesignbot/ui-web";
+import { useNow } from "@designpod/chat-ui/hooks";
+import { Button, cn, toast } from "@designpod/ui-web";
 import { ArrowUp, ChevronUp, Lock, Mic, Trash2 } from "lucide-react";
 import type { PointerEvent } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";

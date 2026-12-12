@@ -6,7 +6,7 @@ import type {
   LoomWorkflowNode,
   LoomWorkflowNodeKind,
   LoomWorkflowRun,
-} from "@loom/contracts/workflow-graph";
+} from "@designpod/canvas-contracts/workflow-graph";
 import type { ComposerLoomCommand } from "./loom-composer-ecosystem";
 
 export interface WorkflowComposerScope {

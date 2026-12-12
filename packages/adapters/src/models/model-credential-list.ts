@@ -1,8 +1,8 @@
-import type { SecretStore } from "@opendesignbot/adapter-kit";
-import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
-import type { Actor, ModelCredential } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { comparePreferenceOrder, newestModelCredentialOrder } from "@opendesignbot/db";
+import type { SecretStore } from "@designpod/adapter-kit";
+import { SecretStoreUnavailableError } from "@designpod/adapter-kit";
+import type { Actor, ModelCredential } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { comparePreferenceOrder, newestModelCredentialOrder } from "@designpod/db";
 import { modelCredentialDto } from "./model-connect.js";
 import { modelProviderAllowed, modelProviderAllowlist } from "./model-provider-allowlist.js";
 import { resolveMemberMainModel } from "./model-roles.js";

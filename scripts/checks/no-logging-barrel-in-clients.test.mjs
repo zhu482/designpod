@@ -13,12 +13,12 @@ const fixture = mkdtempSync(path.join(tmpdir(), "logging-barrel-"));
 after(() => rmSync(fixture, { recursive: true }));
 
 const sources = {
-  "apps/web/src/pages/Boot.tsx": 'import { log } from "@opendesignbot/logging";\n',
-  "apps/mobile/lib/query/query.ts": 'import { log } from "@opendesignbot/logging";\n',
-  "packages/chat-ui/src/markdown.ts": 'import { log } from "@opendesignbot/logging";\n',
-  "packages/ui-web/src/lib/cn.ts": 'import { log } from "@opendesignbot/logging";\n',
-  "packages/chat-ui/src/log.ts": 'export { bestEffort } from "@opendesignbot/logging/best-effort";\n',
-  "packages/adapters/src/tool.ts": 'import { log } from "@opendesignbot/logging";\n',
+  "apps/web/src/pages/Boot.tsx": 'import { log } from "@designpod/logging";\n',
+  "apps/mobile/lib/query/query.ts": 'import { log } from "@designpod/logging";\n',
+  "packages/chat-ui/src/markdown.ts": 'import { log } from "@designpod/logging";\n',
+  "packages/ui-web/src/lib/cn.ts": 'import { log } from "@designpod/logging";\n',
+  "packages/chat-ui/src/log.ts": 'export { bestEffort } from "@designpod/logging/best-effort";\n',
+  "packages/adapters/src/tool.ts": 'import { log } from "@designpod/logging";\n',
 };
 for (const [file, text] of Object.entries(sources)) {
   mkdirSync(path.dirname(path.join(fixture, file)), { recursive: true });

@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
-import type { BotAvatarSet, ProductEvent, ThreadMessage, ThreadSnapshot } from "@opendesignbot/contracts";
-import type { CallExchange } from "@opendesignbot/core";
+import type { BotAvatarSet, ProductEvent, ThreadMessage, ThreadSnapshot } from "@designpod/contracts";
+import type { CallExchange } from "@designpod/core";
 import {
   CALL_FAREWELL_TIMEOUT_MS,
   callClientNonce,
@@ -26,7 +26,7 @@ import {
   speechFromBlocks,
   spokenMemory,
   withBotSpeech,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import { getGlobalBroadcastChannel } from "better-auth/client";
 import { useSyncExternalStore } from "react";
 import {

@@ -1,7 +1,7 @@
 import { Trans } from "@lingui/react/macro";
-import type { McpServerHealth } from "@opendesignbot/contracts";
-import { MCP_OAUTH_CLIENT_REQUIRED } from "@opendesignbot/contracts";
-import { Disclosure } from "@opendesignbot/ui-web";
+import type { McpServerHealth } from "@designpod/contracts";
+import { MCP_OAUTH_CLIENT_REQUIRED } from "@designpod/contracts";
+import { Disclosure } from "@designpod/ui-web";
 import { CircleDashed, LoaderCircle, TriangleAlert } from "lucide-react";
 
 /**

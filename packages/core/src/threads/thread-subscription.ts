@@ -1,4 +1,4 @@
-import type { ProductEvent } from "@opendesignbot/contracts";
+import type { ProductEvent } from "@designpod/contracts";
 import { abortableDelay } from "../primitives/async.js";
 import { isRetryableError, reconnectDelayMs, retryDelayMs } from "../primitives/retry-policy.js";
 

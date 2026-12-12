@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { Button, SectionHeading } from "@opendesignbot/ui-web";
+import { Button, SectionHeading } from "@designpod/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { Check, Copy, Mail } from "lucide-react";
 import { useCopyText } from "../../lib/copy-text";

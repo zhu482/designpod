@@ -1,5 +1,5 @@
-import type { MessagingInboundMessage, TeamChatInboundMessage } from "@opendesignbot/adapter-kit";
-import { SpaceDeletionInProgressError } from "@opendesignbot/db";
+import type { MessagingInboundMessage, TeamChatInboundMessage } from "@designpod/adapter-kit";
+import { SpaceDeletionInProgressError } from "@designpod/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Inbound from "./messaging-inbound.js";
 import type { MessagingInboundDeps } from "./messaging-inbound.js";

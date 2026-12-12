@@ -1,6 +1,6 @@
-import { runContinueJob } from "@opendesignbot/adapter-kit";
-import { IsolationError } from "@opendesignbot/db";
-import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
+import { runContinueJob } from "@designpod/adapter-kit";
+import { IsolationError } from "@designpod/db";
+import { createLogger, createTestSink, installLogger } from "@designpod/logging";
 import { afterEach, expect, it, vi } from "vitest";
 import type { TaughtSkillsDeps } from "./taught-skills.js";
 import { createTaughtSkillsService } from "./taught-skills.js";

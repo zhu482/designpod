@@ -1,6 +1,6 @@
 import { validateFileSize, WhatsAppApiError } from "@chat-adapter/whatsapp";
-import type { AdapterContext } from "@opendesignbot/adapter-kit";
-import { getLogger } from "@opendesignbot/logging";
+import type { AdapterContext } from "@designpod/adapter-kit";
+import { getLogger } from "@designpod/logging";
 import { SendblueAdapter } from "chat-adapter-sendblue";
 import { describe, expect, it, vi } from "vitest";
 import { Domain } from "../providers/messaging/lark/thread-id.js";

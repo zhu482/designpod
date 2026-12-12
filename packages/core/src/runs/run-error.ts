@@ -1,4 +1,4 @@
-import type { RunErrorKind } from "@opendesignbot/contracts";
+import type { RunErrorKind } from "@designpod/contracts";
 import {
   COMPUTER_DAMAGED_ERROR,
   COMPUTER_PROVIDER_UNAVAILABLE_ERROR,
@@ -8,7 +8,7 @@ import {
   COMPUTER_UNRESPONSIVE_ERROR,
   isComputerAllowanceUsed,
   providerQuotaResetAt,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import { stuckWorkStatusMessages } from "./stuck-work.js";
 
 export const MISSING_TOOL_FINAL_RESPONSE_ERROR =

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { Button, Input } from '@loom/components';
+import { Button, Input } from '@designpod/canvas-components';
 import {
   Check,
   FlipHorizontal2,

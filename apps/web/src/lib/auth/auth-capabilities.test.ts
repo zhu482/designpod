@@ -1,14 +1,14 @@
-import { deferred } from "@opendesignbot/core/test-async";
+import { deferred } from "@designpod/core/test-async";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { AuthCapabilities } from "./auth-capabilities";
 
 // Load the dependencies once; resetModules below only needs a fresh request cache.
 const loaded = await vi.hoisted(async () => ({
-  contracts: await import("@opendesignbot/contracts"),
-  core: await import("@opendesignbot/core"),
+  contracts: await import("@designpod/contracts"),
+  core: await import("@designpod/core"),
 }));
-vi.mock("@opendesignbot/contracts", () => loaded.contracts);
-vi.mock("@opendesignbot/core", () => loaded.core);
+vi.mock("@designpod/contracts", () => loaded.contracts);
+vi.mock("@designpod/core", () => loaded.core);
 
 let fetchAuthCapabilities: () => Promise<AuthCapabilities>;
 beforeEach(async () => {

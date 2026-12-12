@@ -1,6 +1,6 @@
 import type { Route } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import type { BillingStatus } from "@opendesignbot/contracts";
+import type { BillingStatus } from "@designpod/contracts";
 import { captureScreenshot, completeOnboarding, signup } from "../helpers/helpers";
 
 function billingStatus(overrides: Partial<BillingStatus>): BillingStatus {

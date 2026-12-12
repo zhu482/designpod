@@ -13,6 +13,6 @@ full export pipeline.
 Refresh all icon exports with:
 
 ```bash
-pnpm --filter @opendesignbot/ui-tokens export:brand
-pnpm --filter @opendesignbot/ui-tokens export:app-icons
+pnpm --filter @designpod/ui-tokens export:brand
+pnpm --filter @designpod/ui-tokens export:app-icons
 ```

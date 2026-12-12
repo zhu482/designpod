@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { organizationInvitationEmail } from "@opendesignbot/auth";
+import { organizationInvitationEmail } from "@designpod/auth";
 import {
   acceptOrganizationInvitation,
   cancelOrganizationInvitation,
@@ -18,8 +18,8 @@ import {
   revokeOrganizationMember,
   runAsSystem,
   setOrganizationMemberRole,
-} from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import { deleteOrganization } from "../account/account-deletion.js";
 import { invitationRecipientKey, sendInvitationEmail } from "../email/invitation-email.js";
 import type { RouterDeps } from "../router.js";

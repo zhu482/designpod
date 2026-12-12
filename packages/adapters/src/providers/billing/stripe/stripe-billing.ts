@@ -10,22 +10,22 @@ import type {
   BillingProvider,
   BillingSubscriptionSnapshot,
   BillingSubscriptionStatus,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import {
   BillingCheckoutCompletedError,
   BillingCustomerNotFoundError,
   BillingNoMonthlyCreditsError,
   BillingPaymentNotCompletedError,
-} from "@opendesignbot/adapter-kit";
-import type { BillingCancellationReason, ByokTier } from "@opendesignbot/contracts";
+} from "@designpod/adapter-kit";
+import type { BillingCancellationReason, ByokTier } from "@designpod/contracts";
 import {
   BILLING_CANCELLATION_REASONS,
   BYOK_TIERS,
   ByokTierSchema,
   HeldCreditAmountSchema,
   ModelCreditAmountSchema,
-} from "@opendesignbot/contracts";
-import { readBoundedJsonResponse } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import { readBoundedJsonResponse } from "@designpod/core";
 import { z } from "zod";
 import { stripeInvoiceRefund } from "./stripe-invoice-refund.js";
 

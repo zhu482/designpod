@@ -1,26 +1,26 @@
-import type { JobPublisher } from "@opendesignbot/adapter-kit";
+import type { JobPublisher } from "@designpod/adapter-kit";
 import {
   routineJobKey,
   routineRetryJob,
   routineWakeupJob,
   runContinueJob,
   TransientModelError,
-} from "@opendesignbot/adapter-kit";
-import { ROUTINE_WATCH_DEFAULT_MINUTES } from "@opendesignbot/contracts";
+} from "@designpod/adapter-kit";
+import { ROUTINE_WATCH_DEFAULT_MINUTES } from "@designpod/contracts";
 import {
   ACTIVE_RUN_STATUSES,
   displayName,
   expandSkillReferencesInPrompt,
   isOneShotRoutineCrons,
   nextRoutineRunDateAcross,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import {
   accountDeactivated,
   isUniqueViolation,
   SpaceDeletionInProgressError,
   spaceTakesWork,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { routineRunModelPin } from "../../models/model-selection.js";
 import { protectedComputerLifecycleRefusal } from "../../providers/computer/desktop/desktop-command-guard.js";
 import { findPendingRoutineTick, routineTimerNonce } from "../../routines/routine-coalescing.js";

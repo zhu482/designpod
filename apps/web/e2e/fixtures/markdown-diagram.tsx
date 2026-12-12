@@ -1,4 +1,4 @@
-import { ChatMarkdown } from "@opendesignbot/chat-ui/web";
+import { ChatMarkdown } from "@designpod/chat-ui/web";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../../src/styles.css";

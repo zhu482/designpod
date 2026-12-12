@@ -3,7 +3,7 @@ import type {
   ModelApiProtocol,
   ModelCatalogEntry,
   ModelSettings,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   canonicalPiProviderId,
   modelConnectionNames,
@@ -11,7 +11,7 @@ import {
   OPENAI_COMPATIBLE_PROVIDER_ID,
   selectCompatibleModelCredential,
   withConnectionName,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import { listSearch } from "../primitives/list-search.js";
 
 /** Bots that pick their own model ignore the space default and its changes. */

@@ -1,5 +1,5 @@
-import type { AutoReviewResult } from "@opendesignbot/adapter-kit";
-import { getLogger } from "@opendesignbot/logging";
+import type { AutoReviewResult } from "@designpod/adapter-kit";
+import { getLogger } from "@designpod/logging";
 import type { AutoReviewChecker } from "./auto-review.js";
 import { AUTO_REVIEW_FAILURE_REASONS, autoReviewFailureCode } from "./auto-review-failures.js";
 

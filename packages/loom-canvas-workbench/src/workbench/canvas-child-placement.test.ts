@@ -2,7 +2,7 @@ import {
   computeUnifiedCardPlacement,
   extractCanvasViewportHint,
   placeBatchCardsInGrid,
-} from "@loom/contracts/canvas-layout";
+} from "@designpod/canvas-contracts/canvas-layout";
 import { describe, expect, it } from "vitest";
 import type { CanvasChildPlacementScene } from "./canvas-child-placement";
 import {
@@ -136,7 +136,7 @@ describe("unified canvas child-card placement", () => {
     expect(placed).toEqual({ x: 100 + 640 + CHILD_CARD_GAP_X, y: 100 });
   });
 
-  it("ignores embeddedInSource ghost images in shared @loom/contracts/canvas-layout placement", () => {
+  it("ignores embeddedInSource ghost images in shared @designpod/canvas-contracts/canvas-layout placement", () => {
     const placed = computeUnifiedCardPlacement(
       {
         instances: [{ id: "visual-dog", kind: "visual", x: 500, y: 200, width: 340, height: 340 }],

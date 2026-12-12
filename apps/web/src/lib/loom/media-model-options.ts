@@ -6,7 +6,7 @@ import {
   type LoomMediaModelsResult,
   type LoomMediaProviderId,
   type LoomMediaProviderSpec,
-} from "@loom/contracts/ipc";
+} from "@designpod/canvas-contracts/ipc";
 
 export type LoomMediaModalityTab = "image" | "video" | "music";
 

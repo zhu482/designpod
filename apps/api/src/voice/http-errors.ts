@@ -1,12 +1,12 @@
 import { ORPCError } from "@orpc/server";
-import { VoiceAccountError } from "@opendesignbot/adapter-kit";
-import { NoVoiceConfigured, VoiceProviderRefusedError } from "@opendesignbot/adapters";
-import type { VoiceAccountErrorCode } from "@opendesignbot/contracts";
-import { ConnectionSetupError } from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
-import { IsolationError } from "@opendesignbot/db";
-import { getLogContext, getLogger } from "@opendesignbot/logging";
-import { markExpectedFailure } from "@opendesignbot/logging/hono";
+import { VoiceAccountError } from "@designpod/adapter-kit";
+import { NoVoiceConfigured, VoiceProviderRefusedError } from "@designpod/adapters";
+import type { VoiceAccountErrorCode } from "@designpod/contracts";
+import { ConnectionSetupError } from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
+import { IsolationError } from "@designpod/db";
+import { getLogContext, getLogger } from "@designpod/logging";
+import { markExpectedFailure } from "@designpod/logging/hono";
 import type { Context } from "hono";
 import { clientErrorStatus } from "../client-error-status.js";
 

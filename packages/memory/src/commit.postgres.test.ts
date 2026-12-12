@@ -1,7 +1,7 @@
-import type { AdapterContext, MemoryCommitRequest } from "@opendesignbot/adapter-kit";
-import { deferred } from "@opendesignbot/core/test-async";
-import type { PrismaClient } from "@opendesignbot/db";
-import { asSystem, createDb, runAsSystem } from "@opendesignbot/db";
+import type { AdapterContext, MemoryCommitRequest } from "@designpod/adapter-kit";
+import { deferred } from "@designpod/core/test-async";
+import type { PrismaClient } from "@designpod/db";
+import { asSystem, createDb, runAsSystem } from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MarkdownMemoryStore } from "./index.js";
 

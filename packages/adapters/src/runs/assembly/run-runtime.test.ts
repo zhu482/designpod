@@ -1,5 +1,5 @@
-import { phoneCallSettings, uploadSizeFromEnv } from "@opendesignbot/core";
-import { resolveEncryptionKey } from "@opendesignbot/core/node/secrets-guard";
+import { phoneCallSettings, uploadSizeFromEnv } from "@designpod/core";
+import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
 import { describe, expect, it } from "vitest";
 import { mcpStdioOptionsFromEnv } from "../../mcp/mcp-connector.js";
 import { resolveDeploymentModel } from "../../models/deployment-model.js";

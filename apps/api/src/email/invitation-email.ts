@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
-import type { TransactionalEmail } from "@opendesignbot/adapter-kit";
-import { emailLocale } from "@opendesignbot/auth";
+import type { TransactionalEmail } from "@designpod/adapter-kit";
+import { emailLocale } from "@designpod/auth";
 import type { RouterDeps } from "../router.js";
 
 /** Names an invited address in the security log, so its daily limit outlives any deletion. */

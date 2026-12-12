@@ -1,4 +1,4 @@
-import { cleanupLoomSpaceData } from "@loom/engine/lifecycle-cleanup";
+import { cleanupLoomSpaceData } from "@designpod/studio-engine/lifecycle-cleanup";
 import type {
   AdapterContext,
   AgentHomeStore,
@@ -6,17 +6,17 @@ import type {
   JobPublisher,
   SandboxProvider,
   SecretStore,
-} from "@opendesignbot/adapter-kit";
-import type { MeetingCalendarService, MemoryProviderResolver } from "@opendesignbot/adapters";
+} from "@designpod/adapter-kit";
+import type { MeetingCalendarService, MemoryProviderResolver } from "@designpod/adapters";
 import {
   destroyBot,
   forgetPageShareSecrets,
   removeAgentHome,
   toComputerRef,
-} from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
-import type { HeldLease, PrismaClient } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
+import type { HeldLease, PrismaClient } from "@designpod/db";
 import {
   assertLeaseHeld,
   assertSpaceDeletable,
@@ -33,8 +33,8 @@ import {
   SPACE_DELETION_CLAIM_TIMEOUT_MS,
   SpaceDeletionInProgressError,
   withLease,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { rehomeItemsLeaving } from "./name-claims.js";
 import type { afterSpaceDeparture } from "./space-departure.js";
 

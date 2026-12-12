@@ -1,15 +1,15 @@
 import { createHash, createHmac } from "node:crypto";
-import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
+import { SecretStoreUnavailableError } from "@designpod/adapter-kit";
 import {
   ComposedSecretStore,
   EncryptedSecretStore,
   GithubWebhookEmulator,
   InfisicalSecretStore,
-} from "@opendesignbot/adapters";
-import { deferred } from "@opendesignbot/core/test-async";
-import { SpaceDeletionInProgressError } from "@opendesignbot/db";
-import { createLogger, createTestSink } from "@opendesignbot/logging";
-import { requestLogging } from "@opendesignbot/logging/hono";
+} from "@designpod/adapters";
+import { deferred } from "@designpod/core/test-async";
+import { SpaceDeletionInProgressError } from "@designpod/db";
+import { createLogger, createTestSink } from "@designpod/logging";
+import { requestLogging } from "@designpod/logging/hono";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 import { infisicalFake } from "../../../../packages/adapters/src/secrets/secret-store-fake.js";

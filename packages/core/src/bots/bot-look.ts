@@ -1,5 +1,5 @@
-import type { BotAvatarSet } from "@opendesignbot/contracts";
-import { parseBotAvatarValue } from "@opendesignbot/contracts";
+import type { BotAvatarSet } from "@designpod/contracts";
+import { parseBotAvatarValue } from "@designpod/contracts";
 import {
   ORGANIC_AVATAR_HEART_FAMILY,
   ORGANIC_AVATAR_LOOKS,

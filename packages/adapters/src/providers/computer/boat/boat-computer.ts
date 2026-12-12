@@ -1,5 +1,5 @@
 import type { SandboxTypeEnum } from "@boatdev/sdk";
-import type { ComputerSize } from "@opendesignbot/contracts";
+import type { ComputerSize } from "@designpod/contracts";
 import type { ComputerProviderDefinition } from "../../../computers/computer-provider-descriptor.js";
 
 export const BOAT_MACHINE_TYPES: Record<ComputerSize, SandboxTypeEnum> = {

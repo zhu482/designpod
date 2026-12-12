@@ -1,11 +1,11 @@
-import type { McpAppCsp } from "@opendesignbot/contracts";
+import type { McpAppCsp } from "@designpod/contracts";
 import {
   ipVersion,
   isCloudMetadataHost,
   isInternalHostname,
   MCP_APP_DOMAINS_MAX,
   MCP_APP_PROTOCOL_VERSION,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 
 /**
  * MCP Apps (SEP-1865) on the host side: the content policy an app runs under, the document the

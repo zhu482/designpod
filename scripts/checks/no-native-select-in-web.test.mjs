@@ -12,7 +12,7 @@ after(() => rmSync(fixture, { recursive: true }));
 
 const sources = {
   "apps/web/src/pages/Settings.tsx":
-    'import { NativeSelect } from "@opendesignbot/ui-web";\n<NativeSelect value={value} />\n',
+    'import { NativeSelect } from "@designpod/ui-web";\n<NativeSelect value={value} />\n',
   "packages/ui-web/src/components/ui/picker.tsx": "return <select\n  value={value}>\n<select>\n",
   "apps/web/src/pages/space/Board.tsx": "<OptionSelect value={value} options={options} />\n",
   "apps/web/src/pages/space/Board.test.tsx": "const stub = () => <select />;\n",

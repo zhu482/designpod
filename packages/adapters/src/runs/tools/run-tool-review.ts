@@ -1,13 +1,13 @@
-import type { AdapterContext, AutoReviewRequest } from "@opendesignbot/adapter-kit";
-import type { connectorKindFromToolName, resolveActionApprovalForTools } from "@opendesignbot/core";
+import type { AdapterContext, AutoReviewRequest } from "@designpod/adapter-kit";
+import type { connectorKindFromToolName, resolveActionApprovalForTools } from "@designpod/core";
 import {
   applyJudgeDecision,
   BACKGROUND_HELPER_TRIGGER,
   HELPER_RESULT_TRIGGER,
   lastingWriteKind,
   redactSecrets,
-} from "@opendesignbot/core";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/core";
+import { bestEffort } from "@designpod/logging";
 import type { AutoReviewChecker } from "../../approvals/auto-review.js";
 import { ownComputerReviewArgs, redactToolArgsForReview } from "../../approvals/auto-review.js";
 import type { AutoReviewCandidate } from "../../approvals/auto-review-backups.js";

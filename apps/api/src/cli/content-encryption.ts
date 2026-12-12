@@ -13,10 +13,10 @@ import {
   vaultItemsNotUnderKeys,
   vaultItemsUnderOlderKeys,
   withSecretPersistence,
-} from "@opendesignbot/adapters";
-import { loadRootEnv } from "@opendesignbot/core/node/load-root-env";
-import { resolveContentEncryption, resolveEncryptionKey } from "@opendesignbot/core/node/secrets-guard";
-import type { ContentMigrationMode } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import { loadRootEnv } from "@designpod/core/node/load-root-env";
+import { resolveContentEncryption, resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
+import type { ContentMigrationMode } from "@designpod/db";
 import {
   contentEncryptionStatus,
   createDb,
@@ -25,8 +25,8 @@ import {
   rewrapSpaceKeys,
   rotateSpaceDataKeys,
   runAsSystem,
-} from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import { moveMcpArgsIntoSecrets } from "../integrations/mcp-args-migration.js";
 import { createSecretMigrationRepository } from "./secret-migration.js";
 

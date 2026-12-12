@@ -1,8 +1,8 @@
-import type { BackgroundJobHandlers } from "@opendesignbot/adapter-kit";
-import type { PrismaClient } from "@opendesignbot/db";
-import { DatabaseOutage } from "@opendesignbot/db";
-import type { LogEvent } from "@opendesignbot/logging";
-import { createLogger, createTestSink, getLogger, installLogger } from "@opendesignbot/logging";
+import type { BackgroundJobHandlers } from "@designpod/adapter-kit";
+import type { PrismaClient } from "@designpod/db";
+import { DatabaseOutage } from "@designpod/db";
+import type { LogEvent } from "@designpod/logging";
+import { createLogger, createTestSink, getLogger, installLogger } from "@designpod/logging";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { InMemoryRealtimeFanout } from "../../notifications/realtime.js";
 import { RunStarter, RunWorkerHost } from "./run-wakeup.js";

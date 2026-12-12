@@ -4,9 +4,9 @@ import {
   createAgentHomeStore,
   ObjectAgentHomeStore,
   unwrapEnvFromKeyManager,
-} from "@opendesignbot/adapters";
-import { loadRootEnv } from "@opendesignbot/core/node/load-root-env";
-import { createDb } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import { loadRootEnv } from "@designpod/core/node/load-root-env";
+import { createDb } from "@designpod/db";
 
 loadRootEnv();
 await unwrapEnvFromKeyManager();

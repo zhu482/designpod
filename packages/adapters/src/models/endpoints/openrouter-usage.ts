@@ -1,5 +1,5 @@
-import type { AgentUsage, ModelUsageLookup } from "@opendesignbot/adapter-kit";
-import { cancelResponseBody, readBoundedJsonResponse } from "@opendesignbot/core";
+import type { AgentUsage, ModelUsageLookup } from "@designpod/adapter-kit";
+import { cancelResponseBody, readBoundedJsonResponse } from "@designpod/core";
 import { z } from "zod";
 import { readBoundedText } from "../../integrations/connector-http.js";
 

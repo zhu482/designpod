@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import type { IdentityLabels } from "@opendesignbot/core";
+import type { IdentityLabels } from "@designpod/core";
 
 export function identityLabels(): IdentityLabels {
   return {

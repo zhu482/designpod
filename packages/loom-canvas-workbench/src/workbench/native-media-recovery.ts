@@ -1,5 +1,5 @@
-import { isGeneratedImagePath } from '@loom/contracts';
-import type { ProjectFile } from '@loom/contracts';
+import { isGeneratedImagePath } from '@designpod/canvas-contracts';
+import type { ProjectFile } from '@designpod/canvas-contracts';
 
 /**
  * Resolve the durable output behind an expired native media task.

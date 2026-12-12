@@ -1,6 +1,6 @@
 import { passkeyClient } from "@better-auth/passkey/client";
-import { SIGNUP_SURFACE_HEADER } from "@opendesignbot/contracts";
-import { rememberSignupAttribution } from "@opendesignbot/core/signup-attribution";
+import { SIGNUP_SURFACE_HEADER } from "@designpod/contracts";
+import { rememberSignupAttribution } from "@designpod/core/signup-attribution";
 import type { OrganizationClientOptions } from "better-auth/client/plugins";
 import { emailOTPClient, organizationClient } from "better-auth/client/plugins";
 import type { ReactAuthClient } from "better-auth/react";

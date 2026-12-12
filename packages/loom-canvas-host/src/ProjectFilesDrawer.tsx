@@ -1,15 +1,15 @@
-import { ConfirmDialog } from "@loom/components";
+import { ConfirmDialog } from "@designpod/canvas-components";
 import type {
   ArtifactKind,
   ProjectFileCanvasAddOptions,
   ProjectFileDragPayload,
   ProjectFileKind,
-} from "@loom/contracts";
+} from "@designpod/canvas-contracts";
 import {
   dispatchLoomToast,
   PROJECT_FILE_ADD_TO_CANVAS_EVENT,
   PROJECT_FILE_DRAG_MIME,
-} from "@loom/contracts";
+} from "@designpod/canvas-contracts";
 import {
   BookmarkPlus,
   Check,

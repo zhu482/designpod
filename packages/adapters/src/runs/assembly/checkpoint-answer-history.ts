@@ -1,7 +1,7 @@
-import type { AgentRunRequest } from "@opendesignbot/adapter-kit";
-import { isQuestionAskBlock, resolveAskChoice } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { storedMessageBlocks } from "@opendesignbot/db";
+import type { AgentRunRequest } from "@designpod/adapter-kit";
+import { isQuestionAskBlock, resolveAskChoice } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { storedMessageBlocks } from "@designpod/db";
 import { neutralizeSpeakerLabels } from "../../runtime/context/history-speakers.js";
 import { messageToAgentHistoryText } from "./reply-context.js";
 

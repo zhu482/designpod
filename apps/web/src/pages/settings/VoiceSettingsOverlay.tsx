@@ -7,7 +7,7 @@ import type {
   VoiceInfo,
   VoiceModelInfo,
   VoiceStatus,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   DEFAULT_COMPATIBLE_STT_MODEL,
   DEFAULT_COMPATIBLE_TTS_MODEL,
@@ -16,9 +16,9 @@ import {
   remainingVoiceDraftEdits,
   savedVoiceTranscriptionVocabulary,
   voiceConnectionForm,
-} from "@opendesignbot/contracts";
-import { fetchFresh } from "@opendesignbot/core/query";
-import { bestEffort } from "@opendesignbot/logging/best-effort";
+} from "@designpod/contracts";
+import { fetchFresh } from "@designpod/core/query";
+import { bestEffort } from "@designpod/logging/best-effort";
 import {
   Button,
   Dialog,
@@ -32,7 +32,7 @@ import {
   OptionSelect,
   Spinner,
   Switch,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { useQueryClient } from "@tanstack/react-query";
 import { Play, X as XIcon } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";

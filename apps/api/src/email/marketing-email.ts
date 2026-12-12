@@ -1,8 +1,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { TransactionalEmailProvider } from "@opendesignbot/adapter-kit";
-import { emailLocale, welcomeEmail } from "@opendesignbot/auth";
-import type { PrismaClient } from "@opendesignbot/db";
-import { runAsSystem } from "@opendesignbot/db";
+import type { TransactionalEmailProvider } from "@designpod/adapter-kit";
+import { emailLocale, welcomeEmail } from "@designpod/auth";
+import type { PrismaClient } from "@designpod/db";
+import { runAsSystem } from "@designpod/db";
 import { Hono } from "hono";
 
 export const UNSUBSCRIBE_PATH = "/api/v1/email/unsubscribe";

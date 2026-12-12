@@ -2,8 +2,8 @@ import {
   connectedBackupOptions,
   MODEL_KEY_FORMAT_ERROR,
   ModelConnectInputSchema,
-} from "@opendesignbot/contracts";
-import { canUseCompatibleModelAsDefault } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import { canUseCompatibleModelAsDefault } from "@designpod/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CLOUDFLARE_AI_GATEWAY_CONFIG_MESSAGE,

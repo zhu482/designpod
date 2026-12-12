@@ -1,4 +1,4 @@
-import type { ConnectionCatalogItem, PluginMarketplaceEntry } from "@opendesignbot/contracts";
+import type { ConnectionCatalogItem, PluginMarketplaceEntry } from "@designpod/contracts";
 import {
   browsablePlugins,
   buildFeaturedConnectorTiles,
@@ -10,8 +10,8 @@ import {
   matchesWordPrefixes,
   pluginBrands,
   pluginCategories,
-} from "@opendesignbot/core";
-import { pluginCategoryLabel } from "@opendesignbot/i18n/plugin-catalog";
+} from "@designpod/core";
+import { pluginCategoryLabel } from "@designpod/i18n/plugin-catalog";
 import { useMemo, useState } from "react";
 import type { PluginConnections } from "./use-plugin-connections";
 

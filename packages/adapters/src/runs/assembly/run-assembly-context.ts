@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
-import { extractProjectIdFromPromptText } from "@loom/engine/canvas-context";
-import { readLoomBotDisabledSkillsSync } from "@loom/engine/lifecycle-cleanup";
-import type { AgentRunRequest } from "@opendesignbot/adapter-kit";
+import { extractProjectIdFromPromptText } from "@designpod/studio-engine/canvas-context";
+import { readLoomBotDisabledSkillsSync } from "@designpod/studio-engine/lifecycle-cleanup";
+import type { AgentRunRequest } from "@designpod/adapter-kit";
 import {
   expandSkillReferencesInPrompt,
   formatSkillRunPrompt,
@@ -10,8 +10,8 @@ import {
   redactSecrets,
   renderBotDirectory,
   resolveExpandedSkillNames,
-} from "@opendesignbot/core";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/core";
+import { bestEffort } from "@designpod/logging";
 import { loadBotGroupDirectory } from "../../bots/group-handoff.js";
 import { parsePlaybook } from "../../bots/teaching-session.js";
 import type { RunMediaSources } from "../../media/media-sources.js";

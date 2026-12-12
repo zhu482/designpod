@@ -1,9 +1,9 @@
 import type { OAuthCredential } from "@earendil-works/pi-ai";
-import type { SecretStore } from "@opendesignbot/adapter-kit";
-import type { PlanLimits, PlanLimitWindow } from "@opendesignbot/contracts";
-import { readBoundedJsonResponse } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+import type { SecretStore } from "@designpod/adapter-kit";
+import type { PlanLimits, PlanLimitWindow } from "@designpod/contracts";
+import { readBoundedJsonResponse } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import {
   modelProviderAllowed,
   modelProviderAllowlist,

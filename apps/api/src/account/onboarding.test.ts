@@ -1,10 +1,10 @@
-import type * as db from "@opendesignbot/db";
-import { appendEventInTransaction } from "@opendesignbot/db";
+import type * as db from "@designpod/db";
+import { appendEventInTransaction } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import { chooseFocus, dismissFocus, markAppConnected, promptFocus } from "./onboarding.js";
 
 const posted = vi.hoisted(() => [] as Array<{ blocks: unknown[]; markUnread?: boolean }>);
-vi.mock("@opendesignbot/db", async (original) => ({
+vi.mock("@designpod/db", async (original) => ({
   ...(await original<typeof db>()),
   createThreadMessageInTransaction: vi.fn(async (_tx, input) => {
     posted.push(input);

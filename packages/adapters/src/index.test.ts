@@ -3,7 +3,7 @@ import {
   BUILTIN_TOOL_NAMES,
   DisabledBuiltinToolsSchema,
   FLEET_TOOL_NAMES,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import { describe, expect, it } from "vitest";
 import {
   offersAgentConnectionTools,

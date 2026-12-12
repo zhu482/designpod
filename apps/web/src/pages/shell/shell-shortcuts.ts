@@ -1,5 +1,5 @@
-import type { DesktopMenuCommand } from "@opendesignbot/contracts";
-import { isDesktopMenuCommand } from "@opendesignbot/contracts";
+import type { DesktopMenuCommand } from "@designpod/contracts";
+import { isDesktopMenuCommand } from "@designpod/contracts";
 import { useEffect, useEffectEvent } from "react";
 import { desktopBridge } from "../../lib/platform/desktop";
 import { useEventListener } from "../../lib/use-event-listener";

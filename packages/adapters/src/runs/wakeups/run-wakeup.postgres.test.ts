@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import type { BackgroundJobHandlers, JobPublisher, JobQueueOrder } from "@opendesignbot/adapter-kit";
-import { runContinueJob } from "@opendesignbot/adapter-kit";
-import { stuckWorkStatusMessage } from "@opendesignbot/core";
-import { deferred } from "@opendesignbot/core/test-async";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { BackgroundJobHandlers, JobPublisher, JobQueueOrder } from "@designpod/adapter-kit";
+import { runContinueJob } from "@designpod/adapter-kit";
+import { stuckWorkStatusMessage } from "@designpod/core";
+import { deferred } from "@designpod/core/test-async";
+import type { PrismaClient } from "@designpod/db";
 import {
   appendEvent,
   appendEventInTransaction,
@@ -15,8 +15,8 @@ import {
   provisionMessagingIdentity,
   runAsSystem,
   runAsTenant,
-} from "@opendesignbot/db";
-import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { createLogger, createTestSink, installLogger } from "@designpod/logging";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { InMemoryRealtimeFanout } from "../../notifications/realtime.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import type { SearchHit } from "@opendesignbot/contracts";
-import { ContextMenuContent, ContextMenuItem } from "@opendesignbot/ui-web";
+import type { SearchHit } from "@designpod/contracts";
+import { ContextMenuContent, ContextMenuItem } from "@designpod/ui-web";
 import type { ReactNode } from "react";
 import { act, useState } from "react";
 import type { Root } from "react-dom/client";

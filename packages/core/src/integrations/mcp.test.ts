@@ -1,4 +1,4 @@
-import { McpServerConfigInput } from "@opendesignbot/contracts";
+import { McpServerConfigInput } from "@designpod/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { deriveMcpSlug } from "./mcp.js";
 

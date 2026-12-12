@@ -1,5 +1,5 @@
-import type { SecretStore } from "@opendesignbot/adapter-kit";
-import { VoiceAccountError } from "@opendesignbot/adapter-kit";
+import type { SecretStore } from "@designpod/adapter-kit";
+import { VoiceAccountError } from "@designpod/adapter-kit";
 import { describe, expect, it, vi } from "vitest";
 import { serializeModelSecret } from "../models/model-secret.js";
 import type { VoiceKeyDeps } from "./voice-model-connection.js";

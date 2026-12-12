@@ -1,4 +1,4 @@
-export { DestinationEmulator, McpEmulator } from "@opendesignbot/adapters";
+export { DestinationEmulator, McpEmulator } from "@designpod/adapters";
 
 export function sessionCookieHeader(response: Response) {
   const cookies = response.headers.getSetCookie?.() ?? [];

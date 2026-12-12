@@ -1,16 +1,16 @@
-import type { SecretStore } from "@opendesignbot/adapter-kit";
-import type { BotSecretDestination, LoginField } from "@opendesignbot/contracts";
+import type { SecretStore } from "@designpod/adapter-kit";
+import type { BotSecretDestination, LoginField } from "@designpod/contracts";
 import {
   authenticatorKey,
   BotSecretAuth,
   decodeCardSecret,
   decodeLoginSecret,
   ONE_TIME_CODE_MIN_LENGTH,
-} from "@opendesignbot/contracts";
-import { mapConcurrent } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { ContentDecryptionError, ciphertextKeyId } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/contracts";
+import { mapConcurrent } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { ContentDecryptionError, ciphertextKeyId } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { credentialHeader, percentEncoded } from "../bot-secret-destination.js";
 import type { BotSecretScope } from "./vault-access.js";
 import { VAULT_UNLOCK_CONCURRENCY, vaultFields, vaultRow } from "./vault-access.js";

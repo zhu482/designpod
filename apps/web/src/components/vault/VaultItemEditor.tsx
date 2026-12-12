@@ -5,7 +5,7 @@ import type {
   LoginFieldInput,
   VaultKind,
   VaultPolicy,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   BotSecretName,
   CardSecretValue as CardSecretValueSchema,
@@ -17,8 +17,8 @@ import {
   encodeContactSecret,
   parseCardExpiry,
   VAULT_ALSO_ON_LIMIT,
-} from "@opendesignbot/contracts";
-import { vaultLoginSave } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import { vaultLoginSave } from "@designpod/core";
 import {
   Button,
   Dialog,
@@ -29,7 +29,7 @@ import {
   Label,
   OptionSelect,
   Switch,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import type { ComponentProps, ReactNode } from "react";
 import { useId, useRef, useState } from "react";
 import type { AgentAccess } from "../integrations/agent-access";

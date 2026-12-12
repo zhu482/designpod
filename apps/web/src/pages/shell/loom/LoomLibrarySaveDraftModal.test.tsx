@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { LoomPersonalAsset, LoomPersonalAssetListResult } from "@loom/contracts/ipc";
+import type { LoomPersonalAsset, LoomPersonalAssetListResult } from "@designpod/canvas-contracts/ipc";
 import type { ReactNode } from "react";
 import { act } from "react";
 import type { Root } from "react-dom/client";
@@ -35,9 +35,9 @@ vi.mock("../../../components/IconTooltip", () => ({
   IconTooltip: ({ children }: { children: ReactNode }) => children,
 }));
 
-vi.mock("@opendesignbot/ui-web", async () => {
+vi.mock("@designpod/ui-web", async () => {
   const actual =
-    await vi.importActual<typeof import("@opendesignbot/ui-web")>("@opendesignbot/ui-web");
+    await vi.importActual<typeof import("@designpod/ui-web")>("@designpod/ui-web");
   return {
     ...actual,
     OptionSelect: ({

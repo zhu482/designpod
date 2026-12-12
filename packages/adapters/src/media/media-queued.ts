@@ -1,5 +1,5 @@
-import type { PrismaClient } from "@opendesignbot/db";
-import { JsonColumnMismatchError, reportJsonColumnOnce, runAsSystem } from "@opendesignbot/db";
+import type { PrismaClient } from "@designpod/db";
+import { JsonColumnMismatchError, reportJsonColumnOnce, runAsSystem } from "@designpod/db";
 import { MEDIA_JOB_KIND, savedMediaCharge } from "./media-generation-tools.js";
 import { MEDIA_POLL_DEADLINE_MS } from "./media-video-poll.js";
 

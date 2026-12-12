@@ -40,7 +40,7 @@ describe.skipIf(!databaseAvailable)("eval history accounting", () => {
       });
       const dataDir = await mkdtemp(path.join(tmpdir(), "odb-eval-history-"));
       try {
-        const { createApp } = await import("@opendesignbot/api/app");
+        const { createApp } = await import("@designpod/api/app");
         const result = await runTrial(
           {
             id: "cleared-history-fixture",

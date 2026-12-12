@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import type { AdapterContext, ComputerRef, PageBrowserCommand } from "@opendesignbot/adapter-kit";
-import { authenticatorKey, encodeLoginSecret } from "@opendesignbot/contracts";
-import { createStreamingRedactor } from "@opendesignbot/core";
-import { installAuditEventStore, runLoginKind } from "@opendesignbot/db";
-import * as Logging from "@opendesignbot/logging";
+import type { AdapterContext, ComputerRef, PageBrowserCommand } from "@designpod/adapter-kit";
+import { authenticatorKey, encodeLoginSecret } from "@designpod/contracts";
+import { createStreamingRedactor } from "@designpod/core";
+import { installAuditEventStore, runLoginKind } from "@designpod/db";
+import * as Logging from "@designpod/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FakeBrowserProvider } from "../../browser/fake-browser.js";
 import { ComputerBrowserProvider } from "../../computers/screens/computer-browser.js";

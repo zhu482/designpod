@@ -1,11 +1,11 @@
 import path from "node:path";
-import type { AdapterContext, ComputerRef, SandboxProvider } from "@opendesignbot/adapter-kit";
-import { isSandboxProviderOutage, SandboxFileTooLargeError } from "@opendesignbot/adapter-kit";
-import type { ComputerMode } from "@opendesignbot/contracts";
-import { ATTACHMENT_MAX_BYTES } from "@opendesignbot/contracts";
-import { inferAttachmentMimeType, redactSecrets } from "@opendesignbot/core";
-import { PLOT_TOOL_GUIDE, searchChartCatalog } from "@opendesignbot/core/plot-catalog";
-import { getLogger } from "@opendesignbot/logging";
+import type { AdapterContext, ComputerRef, SandboxProvider } from "@designpod/adapter-kit";
+import { isSandboxProviderOutage, SandboxFileTooLargeError } from "@designpod/adapter-kit";
+import type { ComputerMode } from "@designpod/contracts";
+import { ATTACHMENT_MAX_BYTES } from "@designpod/contracts";
+import { inferAttachmentMimeType, redactSecrets } from "@designpod/core";
+import { PLOT_TOOL_GUIDE, searchChartCatalog } from "@designpod/core/plot-catalog";
+import { getLogger } from "@designpod/logging";
 import {
   displayBotWorkspacePath,
   resolveBotWorkspacePath,

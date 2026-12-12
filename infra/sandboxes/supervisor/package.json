@@ -1,5 +1,5 @@
 {
-  "name": "@opendesignbot/sandbox-supervisor",
+  "name": "@designpod/sandbox-supervisor",
   "version": "0.1.0",
   "license": "Apache-2.0",
   "type": "module",
@@ -16,8 +16,8 @@
   },
   "dependencies": {
     "@hono/node-server": "2.1.6",
-    "@opendesignbot/core": "workspace:*",
-    "@opendesignbot/logging": "workspace:*",
+    "@designpod/core": "workspace:*",
+    "@designpod/logging": "workspace:*",
     "dockerode": "5.0.1",
     "hono": "4.13.17",
     "tsx": "4.23.15",

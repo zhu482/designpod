@@ -1,5 +1,5 @@
-import type { BillingProvider, BillingSubscriptionStatus } from "@opendesignbot/adapter-kit";
-import { BillingCheckoutCompletedError, BillingCustomerNotFoundError } from "@opendesignbot/adapter-kit";
+import type { BillingProvider, BillingSubscriptionStatus } from "@designpod/adapter-kit";
+import { BillingCheckoutCompletedError, BillingCustomerNotFoundError } from "@designpod/adapter-kit";
 import { describe, expect, it } from "vitest";
 import {
   StripeBillingProvider,

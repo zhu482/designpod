@@ -1,4 +1,4 @@
-import { HTML_VIEWER_PATH } from "@opendesignbot/contracts/content-security-policy";
+import { HTML_VIEWER_PATH } from "@designpod/contracts/content-security-policy";
 import { useEffect, useRef, useState } from "react";
 import { useEventListener } from "../../lib/use-event-listener";
 

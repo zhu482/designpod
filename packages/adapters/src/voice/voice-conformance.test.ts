@@ -1,6 +1,6 @@
 import { writeFile } from "node:fs/promises";
-import type { VoiceProvider } from "@opendesignbot/adapter-kit";
-import { VoiceCatalogEntrySchema } from "@opendesignbot/contracts";
+import type { VoiceProvider } from "@designpod/adapter-kit";
+import { VoiceCatalogEntrySchema } from "@designpod/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CartesiaVoiceProvider } from "../providers/voice/cartesia/cartesia-voice.js";
 import { ElevenLabsVoiceProvider } from "../providers/voice/elevenlabs/elevenlabs-voice.js";

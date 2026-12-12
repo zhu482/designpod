@@ -1,10 +1,10 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EmailEmulator, FakeSandboxProvider, USER_DEVICE_LIMIT } from "@opendesignbot/adapters";
-import { USER_DEVICE_PAIR_PATH, USER_DEVICE_PATH } from "@opendesignbot/contracts";
-import { deferred } from "@opendesignbot/core/test-async";
-import { lockOwner, runAsSystem } from "@opendesignbot/db";
+import { EmailEmulator, FakeSandboxProvider, USER_DEVICE_LIMIT } from "@designpod/adapters";
+import { USER_DEVICE_PAIR_PATH, USER_DEVICE_PATH } from "@designpod/contracts";
+import { deferred } from "@designpod/core/test-async";
+import { lockOwner, runAsSystem } from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { sessionCookieHeader } from "../../../../packages/testkit/src/index.js";
 import type { AppHandles } from "../app.js";

@@ -1,5 +1,5 @@
-import type { SettingsScope, SpaceSetting } from "@opendesignbot/contracts";
-import { SpaceSettingSchema } from "@opendesignbot/contracts";
+import type { SettingsScope, SpaceSetting } from "@designpod/contracts";
+import { SpaceSettingSchema } from "@designpod/contracts";
 import type { PrismaClient } from "../database/client.js";
 import { Prisma } from "../database/client.js";
 import { withTransactionRetry } from "../database/transaction-retry.js";

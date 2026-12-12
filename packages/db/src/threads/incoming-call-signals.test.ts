@@ -1,4 +1,4 @@
-import type { RealtimeFanout } from "@opendesignbot/adapter-kit";
+import type { RealtimeFanout } from "@designpod/adapter-kit";
 import { describe, expect, it } from "vitest";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { createThreadEvents } from "./events.js";

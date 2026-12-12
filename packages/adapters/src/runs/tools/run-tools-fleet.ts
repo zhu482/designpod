@@ -1,4 +1,4 @@
-import { BotSettingsValuesSchema } from "@opendesignbot/contracts";
+import { BotSettingsValuesSchema } from "@designpod/contracts";
 import {
   appendEventInTransaction,
   commitBotUpdate,
@@ -11,8 +11,8 @@ import {
   SpaceLimitError,
   THREAD_LOCK_TRANSACTION_OPTIONS,
   writeBotInstructions,
-} from "@opendesignbot/db";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { bestEffort, getLogger } from "@designpod/logging";
 import { uncertainEffectResult } from "../../approvals/approval-effect.js";
 import { updateChildBot } from "../../bots/child-bot-settings.js";
 import { archiveSpawnedBot, spawnBot } from "../../bots/child-bots.js";

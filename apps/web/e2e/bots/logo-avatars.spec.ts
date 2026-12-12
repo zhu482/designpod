@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { BOT_COLORS } from "@opendesignbot/contracts";
+import { BOT_COLORS } from "@designpod/contracts";
 import { captureScreenshot } from "../helpers/helpers";
 
 test.use({ viewport: { width: 1260, height: 1000 } });

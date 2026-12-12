@@ -1,6 +1,6 @@
-import type { HistoryToolStep } from "@opendesignbot/contracts";
-import { MessageBlock, ToolStepCallSchema } from "@opendesignbot/contracts";
-import { toolStepsHistoryText } from "@opendesignbot/core";
+import type { HistoryToolStep } from "@designpod/contracts";
+import { MessageBlock, ToolStepCallSchema } from "@designpod/contracts";
+import { toolStepsHistoryText } from "@designpod/core";
 import { z } from "zod";
 import type { Criterion, EvalCase, Evidence } from "../cases.js";
 import { readCasesFile } from "../cases.js";

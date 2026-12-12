@@ -1,4 +1,4 @@
-import { botInboundUrl } from "@opendesignbot/contracts";
+import { botInboundUrl } from "@designpod/contracts";
 import { createContext, useContext } from "react";
 
 const InboundOriginContext = createContext<string | undefined>(undefined);

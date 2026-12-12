@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/server";
-import type { SecretStore } from "@opendesignbot/adapter-kit";
-import type { CodexLiveCatalog } from "@opendesignbot/adapters";
+import type { SecretStore } from "@designpod/adapter-kit";
+import type { CodexLiveCatalog } from "@designpod/adapters";
 import {
   CHATGPT_OAUTH_PROVIDER,
   codexLiveModel,
@@ -18,12 +18,12 @@ import {
   runtimeModelAcceptsImages,
   selectConfiguredModel,
   selectedOrganizationModelConnection,
-} from "@opendesignbot/adapters";
-import type { Actor, MessageBlock } from "@opendesignbot/contracts";
-import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@opendesignbot/contracts";
-import { MODEL_IMAGE_INPUT_ERROR, MODEL_IMAGE_INPUT_UNKNOWN } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { appliedModelRole, findModelCredential, findModelCredentialById } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import type { Actor, MessageBlock } from "@designpod/contracts";
+import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@designpod/contracts";
+import { MODEL_IMAGE_INPUT_ERROR, MODEL_IMAGE_INPUT_UNKNOWN } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { appliedModelRole, findModelCredential, findModelCredentialById } from "@designpod/db";
 
 type ModelChoice = {
   modelProvider: string | null;

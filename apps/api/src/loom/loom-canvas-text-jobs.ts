@@ -1,15 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, resolve } from "node:path";
-import type { LoomLocale } from "@loom/engine";
-import { pickLoomText, resolveRequestLocale } from "@loom/engine";
-import { readConfirmedLoomBotHabitsPrompt } from "@loom/engine/bot-habits";
+import type { LoomLocale } from "@designpod/studio-engine";
+import { pickLoomText, resolveRequestLocale } from "@designpod/studio-engine";
+import { readConfirmedLoomBotHabitsPrompt } from "@designpod/studio-engine/bot-habits";
 import {
   LOOM_PROJECT_STAGE_LABELS,
   normalizeProjectMeta,
   projectMetaFilePath,
-} from "@loom/engine/project-meta";
-import type { Actor } from "@opendesignbot/contracts";
+} from "@designpod/studio-engine/project-meta";
+import type { Actor } from "@designpod/contracts";
 import type { Hono } from "hono";
 
 const RESTART_ERROR_ZH = "后台服务已重启，请点击重新生成";

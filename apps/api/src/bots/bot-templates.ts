@@ -7,12 +7,12 @@ import type {
   ConnectionCatalogItem,
   CreateRoutineInput as CreateRoutineInputType,
   MessageBlock,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   BOT_TEMPLATE_CHANGED,
   BOT_TEMPLATE_IMPORT_KEY_PREFIX,
   CreateRoutineInput,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   appConnectCard,
   BOT_TEMPLATES,
@@ -21,8 +21,8 @@ import {
   findBotTemplate,
   renameRoutineSkillMentions,
   renameSkillMd,
-} from "@opendesignbot/core";
-import { availableInSpace, Prisma } from "@opendesignbot/db";
+} from "@designpod/core";
+import { availableInSpace, Prisma } from "@designpod/db";
 import type { AgentImportServices, Built } from "./agent-import.js";
 import { requestDigest, savedTimeZone, writeImportedBot } from "./agent-import.js";
 

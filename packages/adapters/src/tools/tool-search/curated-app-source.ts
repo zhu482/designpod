@@ -1,11 +1,11 @@
-import type { ToolSearchHit } from "@opendesignbot/adapter-kit";
-import type { CuratedAppCatalogEntry } from "@opendesignbot/core";
+import type { ToolSearchHit } from "@designpod/adapter-kit";
+import type { CuratedAppCatalogEntry } from "@designpod/core";
 import {
   findCuratedApp,
   getActiveCuratedAppCatalog,
   normalizeCuratedEndpoint,
   searchCuratedApps,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import type { ToolSearchSource } from "./tool-search.js";
 
 export interface ConnectedCuratedAppsState {

@@ -1,7 +1,7 @@
-import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
-import type { Actor } from "@opendesignbot/contracts";
-import { credentialForModel } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
+import { SecretStoreUnavailableError } from "@designpod/adapter-kit";
+import type { Actor } from "@designpod/contracts";
+import { credentialForModel } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import { listAvailablePiCatalog } from "../runtime/pi/models/pi-catalog-availability.js";
 import type { CodexLiveCatalog } from "../runtime/pi/models/pi-codex-catalog.js";

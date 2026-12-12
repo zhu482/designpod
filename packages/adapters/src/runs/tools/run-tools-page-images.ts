@@ -1,10 +1,10 @@
-import type { PageImages } from "@opendesignbot/contracts";
-import { PAGE_IMAGE_NAME, PAGE_IMAGES_MAX } from "@opendesignbot/contracts";
-import { resolveActionApprovalDetail, siteAlwaysAllowed } from "@opendesignbot/core";
-import { normalizedHttpUrl, urlSite } from "@opendesignbot/core/egress";
-import type { Prisma } from "@opendesignbot/db";
-import { pageImagesNamedIn } from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+import type { PageImages } from "@designpod/contracts";
+import { PAGE_IMAGE_NAME, PAGE_IMAGES_MAX } from "@designpod/contracts";
+import { resolveActionApprovalDetail, siteAlwaysAllowed } from "@designpod/core";
+import { normalizedHttpUrl, urlSite } from "@designpod/core/egress";
+import type { Prisma } from "@designpod/db";
+import { pageImagesNamedIn } from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import { MAX_FETCH_URL_LENGTH } from "../../approvals/approval-ask.js";
 import { resolveBotWorkspacePath } from "../../computers/screens/computer-support.js";
 import type { EncodedPageImage } from "../../pages/page-image.js";

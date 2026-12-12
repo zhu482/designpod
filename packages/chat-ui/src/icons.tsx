@@ -1,4 +1,4 @@
-import { Check, Copy, Globe, Image, LOOM_ICON_STROKE_WIDTH } from "@opendesignbot/ui-web/icons";
+import { Check, Copy, Globe, Image, LOOM_ICON_STROKE_WIDTH } from "@designpod/ui-web/icons";
 
 export function CopyIcon() {
   return <Copy size={14} strokeWidth={LOOM_ICON_STROKE_WIDTH} aria-hidden="true" />;

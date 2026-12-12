@@ -139,7 +139,7 @@ describe.skipIf(!databaseAvailable)("routine silence eval through the product", 
       const dataDir = await mkdtemp(path.join(tmpdir(), "odb-silence-eval-"));
       let evidence: Evidence | undefined;
       try {
-        const { createApp } = await import("@opendesignbot/api/app");
+        const { createApp } = await import("@designpod/api/app");
         const result = await runTrial(
           {
             ...scenario,
@@ -228,7 +228,7 @@ describe.skipIf(!databaseAvailable)("offline judge model protocol", () => {
         },
       ],
     });
-    const { PiAgentRuntime } = await import("@opendesignbot/adapters");
+    const { PiAgentRuntime } = await import("@designpod/adapters");
     try {
       const judge = createEvalJudge(new PiAgentRuntime(), {
         provider: model.model.provider,

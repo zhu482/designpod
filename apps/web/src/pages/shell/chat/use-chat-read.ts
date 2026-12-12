@@ -1,6 +1,6 @@
-import type { Bot, Group } from "@opendesignbot/contracts";
-import type { ReadBoundary } from "@opendesignbot/core";
-import { chatWoke, createChatQueues, settleReadBoundary } from "@opendesignbot/core";
+import type { Bot, Group } from "@designpod/contracts";
+import type { ReadBoundary } from "@designpod/core";
+import { chatWoke, createChatQueues, settleReadBoundary } from "@designpod/core";
 import type { Dispatch, SetStateAction } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { autoReadStillWanted } from "../../../lib/chat/auto-read";

@@ -1,5 +1,5 @@
-import type { MessageBlock } from "@opendesignbot/contracts";
-import { BOT_AVATAR_VALUE_MAX_LENGTH, isBotAvatarValue } from "@opendesignbot/contracts";
+import type { MessageBlock } from "@designpod/contracts";
+import { BOT_AVATAR_VALUE_MAX_LENGTH, isBotAvatarValue } from "@designpod/contracts";
 
 export const BOT_AVATAR_ENCODE_SIZE = 256;
 

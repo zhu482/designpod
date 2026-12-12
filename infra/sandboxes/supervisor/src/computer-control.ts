@@ -1,4 +1,4 @@
-import { readBoundedJsonResponse } from "@opendesignbot/core";
+import { readBoundedJsonResponse } from "@designpod/core";
 import type Docker from "dockerode";
 import type { z } from "zod";
 import {

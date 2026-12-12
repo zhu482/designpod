@@ -1,4 +1,4 @@
-import type { MessageBlock } from "@opendesignbot/contracts";
+import type { MessageBlock } from "@designpod/contracts";
 import {
   Id,
   IsoDate,
@@ -9,14 +9,14 @@ import {
   PAGE_TITLE_MAX_LENGTH,
   PageIconColorSchema,
   PageTitleSchema,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   CARD_TITLE_ESCAPED_CHARACTERS,
   containsSecret,
   escapeSearchWildcards,
   redactSecrets,
-} from "@opendesignbot/core";
-import type { Prisma } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { Prisma } from "@designpod/db";
 import {
   isUniqueViolation,
   pageImageNames,
@@ -26,10 +26,10 @@ import {
   runAsSystem,
   signalPage,
   signalPageUsers,
-} from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
-import { isPageIcon } from "@opendesignbot/page-kit/icon-names";
-import { checkPageSource, PAGE_KIT_GUIDE } from "@opendesignbot/page-kit/validate";
+} from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
+import { isPageIcon } from "@designpod/page-kit/icon-names";
+import { checkPageSource, PAGE_KIT_GUIDE } from "@designpod/page-kit/validate";
 import { z } from "zod";
 import { MAX_APPROVAL_DETAIL_LENGTH } from "../../approvals/approval-ask.js";
 import { argumentGiven } from "../../bots/update-bot-patch.js";

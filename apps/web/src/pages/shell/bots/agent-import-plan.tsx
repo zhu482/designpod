@@ -5,15 +5,15 @@ import type {
   AgentImportSkipReason,
   AgentImportStatus,
   AgentImportWarning,
-} from "@opendesignbot/contracts";
-import { BOT_NAME_MAX_LENGTH } from "@opendesignbot/contracts";
-import { looksLikeCredential } from "@opendesignbot/core";
-import { Checkbox, Input, Label, OptionSelect } from "@opendesignbot/ui-web";
+} from "@designpod/contracts";
+import { BOT_NAME_MAX_LENGTH } from "@designpod/contracts";
+import { looksLikeCredential } from "@designpod/core";
+import { Checkbox, Input, Label, OptionSelect } from "@designpod/ui-web";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@opendesignbot/ui-web/components/ui/collapsible";
+} from "@designpod/ui-web/components/ui/collapsible";
 import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { useImportStatusText } from "./import-status";

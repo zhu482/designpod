@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
-import type { UserDeviceRequest } from "@opendesignbot/core";
-import { listUserDevicesWith, readBoundedJsonResponse, removeUserDeviceWith } from "@opendesignbot/core";
+import type { UserDeviceRequest } from "@designpod/core";
+import { listUserDevicesWith, readBoundedJsonResponse, removeUserDeviceWith } from "@designpod/core";
 
 const request: UserDeviceRequest = async (path, method) => {
   const response = await fetch(path, {

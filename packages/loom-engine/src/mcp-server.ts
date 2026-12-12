@@ -6,12 +6,12 @@ import type {
   DesignSystemColorHue,
   DesignSystemFontStyle,
   DesignSystemTone,
-} from "@loom/contracts/design-system-filters";
+} from "@designpod/canvas-contracts/design-system-filters";
 import {
   EMPTY_DESIGN_SYSTEM_FILTERS,
   matchesDesignSystemFilters,
-} from "@loom/contracts/design-system-filters";
-import type { LoomCanvasRecord } from "@loom/contracts/ipc";
+} from "@designpod/canvas-contracts/design-system-filters";
+import type { LoomCanvasRecord } from "@designpod/canvas-contracts/ipc";
 import type { SearchableLibraryAssetKind } from "./agent-tools/library-assets.js";
 import { openLibraryAsset, searchLibraryAssets } from "./agent-tools/library-assets.js";
 import { sanitizeLoomSegment } from "./atomic-fs.js";
@@ -1587,7 +1587,7 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
             resources: { subscribe: false, listChanged: false },
             prompts: { listChanged: false },
           },
-          serverInfo: { name: "@loom/mcp-server", version: "0.1.0" },
+          serverInfo: { name: "@designpod/mcp-server", version: "0.1.0" },
         },
       };
     }

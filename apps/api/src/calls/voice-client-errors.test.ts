@@ -1,14 +1,14 @@
-import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
-import * as adapters from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
+import { SecretStoreUnavailableError } from "@designpod/adapter-kit";
+import * as adapters from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
 import {
   createLogger,
   createTestSink,
   getLogContext,
   installLogger,
   runWithLogContext,
-} from "@opendesignbot/logging";
+} from "@designpod/logging";
 import { Hono } from "hono";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VoiceDeps } from "./voice.js";

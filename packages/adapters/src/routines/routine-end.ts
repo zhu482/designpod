@@ -5,9 +5,9 @@ import {
   wallClock,
   zonedDateTime,
   zonedEndDateTime,
-} from "@opendesignbot/core";
-import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/core";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import { deleteRoutineExtras } from "./routine-extras-store.js";
 import { postRoutineNotice } from "./routine-notice.js";
 

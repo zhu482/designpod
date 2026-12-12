@@ -1,6 +1,6 @@
-import type { MessageBlock } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { createThreadMessage, runAsSystem } from "@opendesignbot/db";
+import type { MessageBlock } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { createThreadMessage, runAsSystem } from "@designpod/db";
 
 const TOPICS = [
   "the onboarding funnel",

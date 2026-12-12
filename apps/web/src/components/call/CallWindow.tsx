@@ -1,6 +1,6 @@
-import { Dialog, DialogContent } from "@opendesignbot/ui-web/components/ui/dialog";
-import { useIsMobile } from "@opendesignbot/ui-web/hooks/use-mobile";
-import { cn } from "@opendesignbot/ui-web/lib/utils";
+import { Dialog, DialogContent } from "@designpod/ui-web/components/ui/dialog";
+import { useIsMobile } from "@designpod/ui-web/hooks/use-mobile";
+import { cn } from "@designpod/ui-web/lib/utils";
 import type { KeyboardEventHandler, ReactNode } from "react";
 import { useRef } from "react";
 

@@ -1,7 +1,7 @@
-import { runJobKey } from "@opendesignbot/adapter-kit";
-import type { RunStatus } from "@opendesignbot/contracts";
-import { isActive } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
+import { runJobKey } from "@designpod/adapter-kit";
+import type { RunStatus } from "@designpod/contracts";
+import { isActive } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
 import { asSystem } from "./system-db.js";
 
 type App = { request: (input: string, init?: RequestInit) => Response | Promise<Response> };

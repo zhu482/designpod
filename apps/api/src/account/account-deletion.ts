@@ -1,14 +1,14 @@
-import { cleanupLoomSpaceData } from "@loom/engine/lifecycle-cleanup";
-import type { AdapterContext } from "@opendesignbot/adapter-kit";
+import { cleanupLoomSpaceData } from "@designpod/studio-engine/lifecycle-cleanup";
+import type { AdapterContext } from "@designpod/adapter-kit";
 import {
   destroyBot,
   forgetPageShareSecrets,
   removeAgentHome,
   removeDeletedBotsFromLegacyTeamHome,
   toComputerRef,
-} from "@opendesignbot/adapters";
-import { requestDeadline } from "@opendesignbot/core";
-import type { HeldLease, Prisma, ThreadEvents } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import { requestDeadline } from "@designpod/core";
+import type { HeldLease, Prisma, ThreadEvents } from "@designpod/db";
 import {
   assertLeaseHeld,
   assertNoOwnedOrganizationWithMembers,
@@ -34,8 +34,8 @@ import {
   setOrganizationDeletionLease,
   withLease,
   withTransactionRetry,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import type { BillingService } from "../billing/billing.js";
 import { cleanOrganizationConnections } from "../integrations/organization-connection-deletion.js";
 import type { RouterDeps } from "../router.js";

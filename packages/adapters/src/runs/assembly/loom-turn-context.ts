@@ -1,21 +1,21 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, extname, join, resolve } from "node:path";
-import type { LoomWorkflowDefinition } from "@loom/contracts/workflow-graph";
+import type { LoomWorkflowDefinition } from "@designpod/canvas-contracts/workflow-graph";
 import {
   buildLoomCanvasMapForPrompt,
   extractProjectIdFromPromptText,
   resolveLoomFocusedVisualImages,
-} from "@loom/engine/canvas-context";
-import { LoomDesignSystemStore } from "@loom/engine/design-system";
-import { LoomPersonalAssetStore } from "@loom/engine/personal-assets-store";
+} from "@designpod/studio-engine/canvas-context";
+import { LoomDesignSystemStore } from "@designpod/studio-engine/design-system";
+import { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
 import {
   LOOM_PROJECT_STAGE_LABELS,
   normalizeProjectMeta,
   projectMetaFilePath,
-} from "@loom/engine/project-meta";
-import { matchWorkflowsByIntent } from "@loom/engine/workflows/workflow-match";
-import { LoomWorkflowStore } from "@loom/engine/workflows/workflow-store";
-import type { AgentInputImage } from "@opendesignbot/adapter-kit";
+} from "@designpod/studio-engine/project-meta";
+import { matchWorkflowsByIntent } from "@designpod/studio-engine/workflows/workflow-match";
+import { LoomWorkflowStore } from "@designpod/studio-engine/workflows/workflow-store";
+import type { AgentInputImage } from "@designpod/adapter-kit";
 import { resolveLoomWorkspacePathForRun } from "../tools/run-tools-loom.js";
 import { sanitizeSegment } from "../tools/run-tools-loom-shared.js";
 

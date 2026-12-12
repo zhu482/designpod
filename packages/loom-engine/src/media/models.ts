@@ -7,7 +7,7 @@ import {
   type LoomMediaModelsResult,
   type LoomMediaProviderId,
   type LoomMediaProviderSpec,
-} from "@loom/contracts/ipc";
+} from "@designpod/canvas-contracts/ipc";
 import { isLoomZhLocale, pickLoomText } from "../locale-utils.js";
 
 export const LOOM_MEDIA_ASPECTS = [

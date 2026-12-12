@@ -1,10 +1,10 @@
 import { setImmediate } from "node:timers/promises";
-import type { JobPublisher, NotificationProvider } from "@opendesignbot/adapter-kit";
-import { routineWakeupJob, runContinueJob } from "@opendesignbot/adapter-kit";
-import { BACKGROUND_HELPER_TRIGGER, stuckWorkStatusMessages } from "@opendesignbot/core";
-import type { DatabaseOutage, Pool, PrismaClient, ThreadEvents } from "@opendesignbot/db";
-import { databaseOutage, reconcileComputerRuns, storedMessageBlocks } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+import type { JobPublisher, NotificationProvider } from "@designpod/adapter-kit";
+import { routineWakeupJob, runContinueJob } from "@designpod/adapter-kit";
+import { BACKGROUND_HELPER_TRIGGER, stuckWorkStatusMessages } from "@designpod/core";
+import type { DatabaseOutage, Pool, PrismaClient, ThreadEvents } from "@designpod/db";
+import { databaseOutage, reconcileComputerRuns, storedMessageBlocks } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import type { PoolClient } from "pg";
 import { reconcileCallRequests } from "../../calls/call-request.js";
 import { scheduleComputerControlExpiry } from "../../computers/screens/computer-control.js";

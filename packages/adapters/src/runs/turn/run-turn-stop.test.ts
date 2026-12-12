@@ -1,6 +1,6 @@
-import type { AgentRuntimeEvent } from "@opendesignbot/adapter-kit";
-import { deferred } from "@opendesignbot/core/test-async";
-import { runLeaseTopic } from "@opendesignbot/db";
+import type { AgentRuntimeEvent } from "@designpod/adapter-kit";
+import { deferred } from "@designpod/core/test-async";
+import { runLeaseTopic } from "@designpod/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { InMemoryRealtimeFanout } from "../../notifications/realtime.js";
 import type { RunContext } from "../assembly/run-context.js";

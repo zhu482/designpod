@@ -5,8 +5,8 @@ import type {
   PortableFile,
   StreamedPortableFile,
   WorkspaceExportLimits,
-} from "@opendesignbot/adapter-kit";
-import { WorkspaceTooLargeError } from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
+import { WorkspaceTooLargeError } from "@designpod/adapter-kit";
 import { normalizeWorkspacePath } from "../computers/screens/computer-support.js";
 
 const BLOCK = 512;

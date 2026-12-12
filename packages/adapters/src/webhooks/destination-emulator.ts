@@ -4,7 +4,7 @@ import type {
   ConnectorEvent,
   ConnectorProvider,
   ConnectorTool,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 
 export interface DestinationRecord {
   id: string;

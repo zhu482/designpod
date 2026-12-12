@@ -1,7 +1,7 @@
-import type { AppBootstrap, LabFeature, Me } from "@opendesignbot/contracts";
-import { ATTACHMENT_MAX_BYTES, attachmentMaxBytes, parseLabs } from "@opendesignbot/contracts";
-import { displayIdentityResult } from "@opendesignbot/core";
-import { identityLabels } from "@opendesignbot/i18n/identity-display";
+import type { AppBootstrap, LabFeature, Me } from "@designpod/contracts";
+import { ATTACHMENT_MAX_BYTES, attachmentMaxBytes, parseLabs } from "@designpod/contracts";
+import { displayIdentityResult } from "@designpod/core";
+import { identityLabels } from "@designpod/i18n/identity-display";
 import { initialBootstrapTarget } from "./bootstrap-target";
 import { markOnce } from "./platform/performance";
 import { rpc, selectedSpaceId } from "./query/rpc";

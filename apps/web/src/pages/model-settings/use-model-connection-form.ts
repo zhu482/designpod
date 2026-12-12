@@ -1,25 +1,25 @@
 import { useLingui } from "@lingui/react/macro";
-import { useCompatibleModelDiscovery } from "@opendesignbot/chat-ui/model-discovery";
+import { useCompatibleModelDiscovery } from "@designpod/chat-ui/model-discovery";
 import type {
   ModelApiProtocol,
   ModelCredential,
   ModelHeaderRow,
   ThinkingLevel,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   compatibleEndpointPresets,
   matchCompatibleEndpointPreset,
   modelRoutingForm,
   OPENAI_COMPATIBLE_PROVIDER_ID,
-} from "@opendesignbot/contracts";
-import type { ConnectionFormFields } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import type { ConnectionFormFields } from "@designpod/core";
 import {
   modelConnectionFormSecrets,
   sameCompatibleModelEndpoint,
   sanitizeModelConnectionError,
   savedCompatibleModelIds,
-} from "@opendesignbot/core";
-import { localizeEndpointPreset } from "@opendesignbot/i18n/model-provider";
+} from "@designpod/core";
+import { localizeEndpointPreset } from "@designpod/i18n/model-provider";
 import { useMemo, useRef, useState } from "react";
 import type { ModelCatalogEntry } from "../../lib/models/model-auth";
 import type { RpcClient } from "../../lib/query/rpc";

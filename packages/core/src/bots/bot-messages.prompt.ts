@@ -1,5 +1,5 @@
-import type { BotMessageIntent } from "@opendesignbot/contracts";
-import { BOT_DESCRIPTION_MAX_LENGTH } from "@opendesignbot/contracts";
+import type { BotMessageIntent } from "@designpod/contracts";
+import { BOT_DESCRIPTION_MAX_LENGTH } from "@designpod/contracts";
 import { truncatePlainText } from "../messages/markdown-plain.js";
 import { escapePromptData } from "../primitives/prompt-data.js";
 import type { BotAddress } from "./bot-messages.js";

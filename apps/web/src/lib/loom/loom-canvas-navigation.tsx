@@ -1,4 +1,4 @@
-import type { CanvasCardRef } from "@opendesignbot/chat-ui/web";
+import type { CanvasCardRef } from "@designpod/chat-ui/web";
 import type { ReactNode } from "react";
 import { createContext, useCallback, useContext, useMemo, useRef } from "react";
 import type { ArtifactTarget } from "../pages/artifact-open";

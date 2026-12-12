@@ -1,7 +1,7 @@
-import type { HistoryToolStep, RunTrigger } from "@opendesignbot/contracts";
-import { RUN_TRIGGERS } from "@opendesignbot/contracts";
-import { appendToolCallSegment } from "@opendesignbot/core";
-import { getLogger } from "@opendesignbot/logging";
+import type { HistoryToolStep, RunTrigger } from "@designpod/contracts";
+import { RUN_TRIGGERS } from "@designpod/contracts";
+import { appendToolCallSegment } from "@designpod/core";
+import { getLogger } from "@designpod/logging";
 import { describe, expect, it, vi } from "vitest";
 import type { ReplyState, RunContext } from "../assembly/run-context.js";
 import { redactBlocks } from "../assembly/run-messages.js";

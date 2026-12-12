@@ -1,7 +1,7 @@
-import type { PurchaseStatus } from "@opendesignbot/adapter-kit";
-import { formatMinorAmount, parsePageAmount } from "@opendesignbot/core";
-import type { PaymentInput, PaymentRefusal, PrismaClient } from "@opendesignbot/db";
-import { checkPayment, recordPayment, releasePayment } from "@opendesignbot/db";
+import type { PurchaseStatus } from "@designpod/adapter-kit";
+import { formatMinorAmount, parsePageAmount } from "@designpod/core";
+import type { PaymentInput, PaymentRefusal, PrismaClient } from "@designpod/db";
+import { checkPayment, recordPayment, releasePayment } from "@designpod/db";
 import type { PurchaseApproval } from "../payments/purchase-gate.js";
 
 const PERIOD_TEXT = { day: "a day", week: "a week", month: "a month", none: "in total" } as const;

@@ -1,5 +1,5 @@
-import { isDynamicRecord } from "@loom/contracts/decoding";
-import type { LoomProjectSummary } from "@loom/contracts/ipc";
+import { isDynamicRecord } from "@designpod/canvas-contracts/decoding";
+import type { LoomProjectSummary } from "@designpod/canvas-contracts/ipc";
 import { pickLocaleText } from "../locale-utils";
 import { isPresentationFilePath, presentationDisplayName } from "../presentation";
 import { isWebPageFilePath, webPageDisplayName } from "../webpage";

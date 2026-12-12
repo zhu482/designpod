@@ -1,13 +1,13 @@
-import type { JobPublisher } from "@opendesignbot/adapter-kit";
-import type { ConnectorRegistry } from "@opendesignbot/adapters";
-import type { Actor, ConnectionCatalogItem, MessageBlock } from "@opendesignbot/contracts";
+import type { JobPublisher } from "@designpod/adapter-kit";
+import type { ConnectorRegistry } from "@designpod/adapters";
+import type { Actor, ConnectionCatalogItem, MessageBlock } from "@designpod/contracts";
 import {
   appConnectCard,
   CURATED_CLI_CONNECTOR_ID,
   CURATED_MCP_CONNECTOR_ID,
   matchAppCatalog,
-} from "@opendesignbot/core";
-import type { Prisma, PrismaClient, ThreadEvents } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { Prisma, PrismaClient, ThreadEvents } from "@designpod/db";
 import {
   appendEventInTransaction,
   changeMessageBlocks,
@@ -16,7 +16,7 @@ import {
   organizationItemIn,
   storedMessageBlocks,
   THREAD_LOCK_TRANSACTION_OPTIONS,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { requireBotThread } from "../bots/bot-thread.js";
 import {
   resolveAndNotifyAppConnectCards,

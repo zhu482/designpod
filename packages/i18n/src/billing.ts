@@ -1,6 +1,6 @@
 import { i18n } from "@lingui/core";
-import type { BillingStatus } from "@opendesignbot/contracts";
-import { billingDate, formatMinorAmount } from "@opendesignbot/core";
+import type { BillingStatus } from "@designpod/contracts";
+import { billingDate, formatMinorAmount } from "@designpod/core";
 
 /**
  * Prices and billing dates both apps show, kept here so they read the same on each. Static

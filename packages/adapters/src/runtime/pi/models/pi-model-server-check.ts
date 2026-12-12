@@ -1,7 +1,7 @@
-import type { AgentRunModel } from "@opendesignbot/adapter-kit";
-import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@opendesignbot/contracts";
-import { deadlineSignal, isUnreachableModelServerError, normalizeRunError } from "@opendesignbot/core";
-import { bestEffort } from "@opendesignbot/logging";
+import type { AgentRunModel } from "@designpod/adapter-kit";
+import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@designpod/contracts";
+import { deadlineSignal, isUnreachableModelServerError, normalizeRunError } from "@designpod/core";
+import { bestEffort } from "@designpod/logging";
 import { localBaseUrl, localModelFetch } from "./pi-local-provider.js";
 import { LOCAL_PROVIDER_ID } from "./pi-local-provider-id.js";
 import { createOpenAiCompatibleFetch } from "./pi-openai-compatible-provider.js";

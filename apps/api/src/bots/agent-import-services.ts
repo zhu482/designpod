@@ -1,10 +1,10 @@
-import type { CodexLiveCatalog } from "@opendesignbot/adapters";
-import { mcpStdioRefusal, providerCatalogCache, validateBotModelChange } from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import { canonicalPiProviderId, ModelConnectInputSchema } from "@opendesignbot/contracts";
-import type { createRepos } from "@opendesignbot/db";
-import { findModelCredential, Prisma, withTransactionRetry } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+import type { CodexLiveCatalog } from "@designpod/adapters";
+import { mcpStdioRefusal, providerCatalogCache, validateBotModelChange } from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import { canonicalPiProviderId, ModelConnectInputSchema } from "@designpod/contracts";
+import type { createRepos } from "@designpod/db";
+import { findModelCredential, Prisma, withTransactionRetry } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { isAdmin } from "../auth/admins.js";
 import type { createMcpServers } from "../integrations/mcp-servers.js";
 import { mcpCredentialRecords, mcpStdioPolicy } from "../integrations/mcp-servers.js";

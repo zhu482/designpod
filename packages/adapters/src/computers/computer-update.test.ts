@@ -5,9 +5,9 @@ import {
   SandboxUnavailableError,
   SandboxUnresponsiveError,
   WorkspaceTooLargeError,
-} from "@opendesignbot/adapter-kit";
-import { deferred } from "@opendesignbot/core/test-async";
-import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { deferred } from "@designpod/core/test-async";
+import { createLogger, createTestSink, installLogger } from "@designpod/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type * as ComputerIdleModule from "./computer-idle.js";
 import { announceUnsavedHome } from "./computer-idle.js";

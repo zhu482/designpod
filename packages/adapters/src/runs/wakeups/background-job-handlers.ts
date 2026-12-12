@@ -12,7 +12,7 @@ import type {
   PaymentWalletProvider,
   SandboxProvider,
   SecretStore,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import {
   memoryRetainTurnJob,
   memoryRetainTurnRecoveryJobKey,
@@ -20,10 +20,10 @@ import {
   SandboxRateLimitError,
   SandboxUnavailableError,
   SandboxUnresponsiveError,
-} from "@opendesignbot/adapter-kit";
-import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
-import { runAsSystem, runAsTenant } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
+import { runAsSystem, runAsTenant } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { expireApprovalCard } from "../../approvals/approval-expiry.js";
 import { expireTaughtSkillTeaching } from "../../bots/teaching-session.js";
 import { settleCallRequest } from "../../calls/call-request.js";

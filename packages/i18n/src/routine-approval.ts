@@ -1,5 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
-import type { RoutineApprovalChange, RoutineApprovalField } from "@opendesignbot/contracts";
+import type { RoutineApprovalChange, RoutineApprovalField } from "@designpod/contracts";
 
 function routineApprovalLabel(field: RoutineApprovalField): string {
   switch (field) {

@@ -8,9 +8,9 @@ import type {
   VoiceSynthesizeRequest,
   VoiceTranscribeRequest,
   VoiceVerifyResult,
-} from "@opendesignbot/adapter-kit";
-import { deadlineSignal, ResponseTooLargeError } from "@opendesignbot/core";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { deadlineSignal, ResponseTooLargeError } from "@designpod/core";
+import { getLogger } from "@designpod/logging";
 import {
   isSpeechModelId,
   readVoiceAudio,

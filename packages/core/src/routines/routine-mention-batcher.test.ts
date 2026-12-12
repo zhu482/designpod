@@ -1,4 +1,4 @@
-import type { Routine } from "@opendesignbot/contracts";
+import type { Routine } from "@designpod/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { deferred } from "../primitives/async.test-support.js";
 import { createRoutineMentionBatcher } from "./routine-mention-batcher.js";

@@ -1,6 +1,6 @@
-import type { AdapterContext, SecretStore } from "@opendesignbot/adapter-kit";
-import { withAbort } from "@opendesignbot/core";
-import type { ContentLocation, PrismaClient } from "@opendesignbot/db";
+import type { AdapterContext, SecretStore } from "@designpod/adapter-kit";
+import { withAbort } from "@designpod/core";
+import type { ContentLocation, PrismaClient } from "@designpod/db";
 import {
   CIPHERTEXT_PREFIX,
   ContentDecryptionError,
@@ -9,7 +9,7 @@ import {
   decryptText,
   encryptText,
   VaultKeyOwnerGoneError,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { INFISICAL_REF_PREFIX } from "../../providers/secret-store/infisical/infisical-secret-store.js";
 
 type VaultRow = { id: string; userId: string; spaceId: string | null };

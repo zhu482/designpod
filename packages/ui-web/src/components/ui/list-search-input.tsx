@@ -1,4 +1,4 @@
-import { cn } from "@opendesignbot/ui-web/lib/utils";
+import { cn } from "@designpod/ui-web/lib/utils";
 import { Search, X } from "lucide-react";
 import type { FocusEventHandler, KeyboardEventHandler, ReactNode, Ref } from "react";
 import { CommandInput } from "./command";

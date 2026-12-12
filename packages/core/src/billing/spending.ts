@@ -1,5 +1,5 @@
-import type { SpendingCurrency, SpendingPeriod } from "@opendesignbot/contracts";
-import { MAX_SPENDING_LIMIT } from "@opendesignbot/contracts";
+import type { SpendingCurrency, SpendingPeriod } from "@designpod/contracts";
+import { MAX_SPENDING_LIMIT } from "@designpod/contracts";
 import { wallClock, zonedDateTime } from "../primitives/time.js";
 
 // A symbol another currency shares is read as the one listed. Nearly every other dollar or pound is

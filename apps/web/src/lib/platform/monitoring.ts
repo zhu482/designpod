@@ -3,13 +3,13 @@ import {
   isAbandonedRequest,
   isConnectionFailure,
   isServerUnreachable,
-} from "@opendesignbot/core/user-error";
-import type { ClientOperation, MonitoringConfig } from "@opendesignbot/logging/monitoring";
+} from "@designpod/core/user-error";
+import type { ClientOperation, MonitoringConfig } from "@designpod/logging/monitoring";
 import {
   createClientErrorReporter,
   isMonitoringUserId,
   sanitizeMonitoringEvent,
-} from "@opendesignbot/logging/monitoring";
+} from "@designpod/logging/monitoring";
 import type * as SentryReact from "@sentry/react";
 import type { ErrorInfo } from "react";
 import { desktopBridge } from "./desktop";

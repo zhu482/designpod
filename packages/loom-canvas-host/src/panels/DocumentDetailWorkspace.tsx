@@ -1,4 +1,4 @@
-import { Button } from "@loom/components";
+import { Button } from "@designpod/canvas-components";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Code, Download, ExternalLink, FileCode, FileText, FolderOpen, ListTree, Minus, Plus, Printer, Share, Sparkles } from "lucide-react";
 import React from "react";

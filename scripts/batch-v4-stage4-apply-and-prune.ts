@@ -24,7 +24,7 @@ import type {
   DesignSystemAsset,
   DesignSystemAssetSummary,
   DesignSystemVersionSnapshot,
-} from "@loom/contracts/design-system";
+} from "@designpod/canvas-contracts/design-system";
 import { writeFileAtomicSync } from "../packages/loom-engine/src/atomic-fs.js";
 import {
   auditDesignSystemMarkdown,

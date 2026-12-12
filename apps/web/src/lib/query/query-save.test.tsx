@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { deferred, flush } from "@opendesignbot/core/test-async";
+import { deferred, flush } from "@designpod/core/test-async";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { act } from "react";
 import type { Root } from "react-dom/client";

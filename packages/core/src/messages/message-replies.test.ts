@@ -1,5 +1,5 @@
-import type { MessageBlock } from "@opendesignbot/contracts";
-import { ReplyPreviewSchema } from "@opendesignbot/contracts";
+import type { MessageBlock } from "@designpod/contracts";
+import { ReplyPreviewSchema } from "@designpod/contracts";
 import { describe, expect, it } from "vitest";
 import { deriveMessageQuote, messageReplyPreview } from "./message-quote.js";
 import {

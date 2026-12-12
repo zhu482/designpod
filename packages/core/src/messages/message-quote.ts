@@ -1,5 +1,5 @@
-import type { MessageBlock, ReplyPreview } from "@opendesignbot/contracts";
-import { droppedTableHtmlText, linkLabel, truncateReplyQuote } from "@opendesignbot/contracts";
+import type { MessageBlock, ReplyPreview } from "@designpod/contracts";
+import { droppedTableHtmlText, linkLabel, truncateReplyQuote } from "@designpod/contracts";
 import { toText } from "hast-util-to-text";
 import { toHast } from "mdast-util-to-hast";
 import remarkGfm from "remark-gfm";
@@ -21,8 +21,8 @@ export { MAX_QUOTABLE_SOURCE_LENGTH } from "./message-replies.js";
 type MdastNode = { type?: string; value?: string; url?: string; children?: MdastNode[] };
 
 /* The web renderer salvages <br> and <img alt> text inside table cells
-   (preserveSkippedTableText in @opendesignbot/chat-ui). Both sides share
-   droppedTableHtmlText from @opendesignbot/contracts so a quote of a rendered cell
+   (preserveSkippedTableText in @designpod/chat-ui). Both sides share
+   droppedTableHtmlText from @designpod/contracts so a quote of a rendered cell
    validates against the same canonical text. */
 function salvageSkippedTableHtml(node: MdastNode, insideCell = false): void {
   const inCell = insideCell || node.type === "tableCell";

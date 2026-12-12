@@ -1,6 +1,6 @@
-import type { ProductEvent } from "@opendesignbot/contracts";
-import type { LogoAvatarActivitySnapshot } from "@opendesignbot/core";
-import { createLogoAvatarActivityStore } from "@opendesignbot/core";
+import type { ProductEvent } from "@designpod/contracts";
+import type { LogoAvatarActivitySnapshot } from "@designpod/core";
+import { createLogoAvatarActivityStore } from "@designpod/core";
 
 /** Client-owned projection; clear when the authenticated identity changes. */
 const projection = createLogoAvatarActivityStore();

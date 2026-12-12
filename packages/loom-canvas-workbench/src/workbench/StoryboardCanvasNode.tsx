@@ -24,7 +24,7 @@ import { storyboardFrame, storyboardShotImages, selectedStoryboardShotImage } fr
 import { ImageReferenceResourcePicker } from './ImageReferenceResourcePicker';
 import { relatedStoryboardShots } from './storyboard-relations';
 import { resolveStoryboardAsset, type StoryboardAssetLibrary, type StoryboardShotVideoState } from './storyboard-assets';
-import { Button, RichInlineImageChip, RichInlinePillChip, RichInlineSurface, Select } from '@loom/components';
+import { Button, RichInlineImageChip, RichInlinePillChip, RichInlineSurface, Select } from '@designpod/canvas-components';
 import {
   requireCanvasMenuRenderer,
   useCanvasUiHost,

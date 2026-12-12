@@ -6,12 +6,12 @@ import type {
   MessagingSurface,
   SandboxProvider,
   SecretStore,
-} from "@opendesignbot/adapter-kit";
-import type { MessagingDelivery, MessagingInstallations, TeamChat } from "@opendesignbot/adapters";
-import { applyMessagingOutboundStatus, createMessagingTeamChatHistory } from "@opendesignbot/adapters";
-import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
-import { provisionMessagingIdentity, runAsSystem } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import type { MessagingDelivery, MessagingInstallations, TeamChat } from "@designpod/adapters";
+import { applyMessagingOutboundStatus, createMessagingTeamChatHistory } from "@designpod/adapters";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
+import { provisionMessagingIdentity, runAsSystem } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import type { Hono } from "hono";
 import { transcribeInboundVoice } from "../calls/voice.js";
 import { storeInboundAttachment } from "../content/artifacts.js";

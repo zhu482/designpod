@@ -1,5 +1,5 @@
-import type { ChatAlert } from "@opendesignbot/contracts";
-import { flush } from "@opendesignbot/core/test-async";
+import type { ChatAlert } from "@designpod/contracts";
+import { flush } from "@designpod/core/test-async";
 import { describe, expect, it } from "vitest";
 import { createChatAlerts } from "./chat-alerts.js";
 

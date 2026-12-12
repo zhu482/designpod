@@ -4,15 +4,15 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import type { AdapterContext, ComputerRef, ProcessEvent } from "@opendesignbot/adapter-kit";
+import type { AdapterContext, ComputerRef, ProcessEvent } from "@designpod/adapter-kit";
 import {
   isSandboxProviderOutage,
   SandboxRateLimitError,
   WorkspaceTooLargeError,
-} from "@opendesignbot/adapter-kit";
-import { COMPUTER_RATE_LIMIT_ERROR } from "@opendesignbot/contracts";
-import { screenDisplayArgv, shellQuote } from "@opendesignbot/core/node/desktop-runtime";
-import { deferred, flush } from "@opendesignbot/core/test-async";
+} from "@designpod/adapter-kit";
+import { COMPUTER_RATE_LIMIT_ERROR } from "@designpod/contracts";
+import { screenDisplayArgv, shellQuote } from "@designpod/core/node/desktop-runtime";
+import { deferred, flush } from "@designpod/core/test-async";
 import type { RailwayGraphQLErrorItem, SandboxInfo } from "railway";
 import {
   RailwayGraphQLError,

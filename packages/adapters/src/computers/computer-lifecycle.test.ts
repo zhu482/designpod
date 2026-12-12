@@ -9,19 +9,19 @@ import type {
   JobPublisher,
   JobTransaction,
   SandboxProvider,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import {
   machineCleanupJobKey,
   SandboxAllowanceUsedError,
   SandboxDamagedError,
   SandboxSizeUnavailableError,
   SandboxUnresponsiveError,
-} from "@opendesignbot/adapter-kit";
-import { deferred } from "@opendesignbot/core/test-async";
-import type * as Db from "@opendesignbot/db";
-import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
-import { clearThread, computerLeaseTopic, planComputerSize } from "@opendesignbot/db";
-import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { deferred } from "@designpod/core/test-async";
+import type * as Db from "@designpod/db";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
+import { clearThread, computerLeaseTopic, planComputerSize } from "@designpod/db";
+import { createLogger, createTestSink, installLogger } from "@designpod/logging";
 import { describe, expect, it, vi } from "vitest";
 import { InMemoryRealtimeFanout } from "../notifications/realtime.js";
 import { FakeSandboxProvider } from "../providers/computer/fake/fake-sandbox.js";
@@ -42,7 +42,7 @@ import { checkpointComputerWorkspace } from "./computer-workspace.js";
 import { SandboxUnsafeStopError, sandboxNotFoundError } from "./sandbox/sandbox-errors.js";
 
 // The plan's size is read from billing, which these Prisma doubles do not model.
-vi.mock("@opendesignbot/db", async (importOriginal) => ({
+vi.mock("@designpod/db", async (importOriginal) => ({
   ...(await importOriginal<typeof Db>()),
   planComputerSize: vi.fn(async () => "standard"),
 }));

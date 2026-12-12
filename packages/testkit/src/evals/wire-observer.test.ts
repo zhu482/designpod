@@ -1,5 +1,5 @@
-import type { AgentRunRequest } from "@opendesignbot/adapter-kit";
-import { dispatcherFetch, PiAgentRuntime } from "@opendesignbot/adapters";
+import type { AgentRunRequest } from "@designpod/adapter-kit";
+import { dispatcherFetch, PiAgentRuntime } from "@designpod/adapters";
 import { expect, it, vi } from "vitest";
 import type { ModelEmulatorRequest } from "../model-emulator.js";
 import { startModelEmulator } from "../model-emulator.js";

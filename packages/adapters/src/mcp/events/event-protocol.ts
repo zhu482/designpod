@@ -3,8 +3,8 @@ import {
   ResponseBodyTooLargeError,
   readBoundedJsonResponse,
   withAbort,
-} from "@opendesignbot/core";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/core";
+import { bestEffort } from "@designpod/logging";
 import { EventSourceParserStream, ParseError } from "eventsource-parser/stream";
 import * as z from "zod";
 import { encodeMcpHeader } from "./event-headers.js";

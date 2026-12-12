@@ -1,7 +1,7 @@
-import { DEFAULT_CONTEXT_STRATEGY } from "@opendesignbot/adapter-kit";
-import type { ThreadEvents } from "@opendesignbot/db";
-import { retryWhileDatabaseUnavailable } from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+import { DEFAULT_CONTEXT_STRATEGY } from "@designpod/adapter-kit";
+import type { ThreadEvents } from "@designpod/db";
+import { retryWhileDatabaseUnavailable } from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import { createBrowserProvider } from "../../browser/browser-provider-factory.js";
 import { createMediaGenerationProvider } from "../../media/media-generation-factory.js";
 import { createPaidServiceProvider } from "../../payments/paid-services-factory.js";

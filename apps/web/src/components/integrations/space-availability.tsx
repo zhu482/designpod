@@ -1,5 +1,5 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import type { AvailabilityKind, SpaceAvailability } from "@opendesignbot/contracts";
+import type { AvailabilityKind, SpaceAvailability } from "@designpod/contracts";
 import {
   Button,
   DropdownMenu,
@@ -7,13 +7,13 @@ import {
   DropdownMenuContent,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
 import { errorText } from "../../lib/query/user-error";
 
-export { reachesOtherSpaces } from "@opendesignbot/core";
+export { reachesOtherSpaces } from "@designpod/core";
 
 /** The user's spaces; choosing where something is available only matters with two or more. */
 export function useOwnSpaces(): Array<{ id: string; name: string }> {

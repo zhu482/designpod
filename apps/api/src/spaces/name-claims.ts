@@ -1,12 +1,12 @@
-import { syncLoomSkillRenameOrDelete } from "@loom/engine/lifecycle-cleanup";
+import { syncLoomSkillRenameOrDelete } from "@designpod/studio-engine/lifecycle-cleanup";
 import { ORPCError } from "@orpc/server";
 import type {
   AccountItem,
   Actor,
   AvailabilityKind,
   SpaceAvailability,
-} from "@opendesignbot/contracts";
-import type { Prisma, PrismaClient } from "@opendesignbot/db";
+} from "@designpod/contracts";
+import type { Prisma, PrismaClient } from "@designpod/db";
 import {
   AVAILABILITY_SELECT,
   assertNameFreeWhereAvailable,
@@ -16,7 +16,7 @@ import {
   runAsSystem,
   runAsSystemInTransaction,
   spaceAvailability,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 
 /** What a user adds themselves follows them into every space; see VISION.md. */
 export function userAddedAvailability(actor: Pick<Actor, "spaceId">): SpaceAvailability {

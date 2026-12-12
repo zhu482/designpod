@@ -1,4 +1,4 @@
-import type { LoomWorkflowDefinition, LoomWorkflowRun } from "@loom/contracts/workflow-graph";
+import type { LoomWorkflowDefinition, LoomWorkflowRun } from "@designpod/canvas-contracts/workflow-graph";
 import { describe, expect, it } from "vitest";
 import {
   canvasGraphToLoomWorkflowInput,

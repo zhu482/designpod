@@ -3,8 +3,8 @@ import type {
   ProductEvent,
   ThreadMessage,
   ThreadSnapshot,
-} from "@opendesignbot/contracts";
-import { reconcileRefreshedThread, reduceThreadSnapshot } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import { reconcileRefreshedThread, reduceThreadSnapshot } from "@designpod/core";
 import { describe, expect, it } from "vitest";
 import {
   clearActiveThreadRuns,

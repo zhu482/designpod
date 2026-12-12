@@ -1,4 +1,4 @@
-import { CHART_CATALOG, searchChartCatalog } from "@opendesignbot/core/plot-catalog";
+import { CHART_CATALOG, searchChartCatalog } from "@designpod/core/plot-catalog";
 import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
 import type { PlotSpec } from "./plot-tool.js";

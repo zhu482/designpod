@@ -1,5 +1,5 @@
-import { InMemoryRealtimeFanout } from "@opendesignbot/adapters";
-import type { PrismaClient } from "@opendesignbot/db";
+import { InMemoryRealtimeFanout } from "@designpod/adapters";
+import type { PrismaClient } from "@designpod/db";
 
 /** Capture progress at publication: finalization deletes these transient database rows. */
 export class SilenceObserver extends InMemoryRealtimeFanout {

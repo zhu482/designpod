@@ -1,5 +1,5 @@
-import type { AdapterContext, JobPublisher } from "@opendesignbot/adapter-kit";
-import type { Actor, Group } from "@opendesignbot/contracts";
+import type { AdapterContext, JobPublisher } from "@designpod/adapter-kit";
+import type { Actor, Group } from "@designpod/contracts";
 import {
   BOT_INSTRUCTIONS_MAX_LENGTH,
   BotSectionName,
@@ -13,14 +13,14 @@ import {
   ThinkingLevelSchema,
   TimeZoneSchema,
   UpdateGroupInput,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   CARD_TITLE_ESCAPED_CHARACTERS,
   messagingProviderNamed,
   ONCE_ROUTINE_CRON,
   redactSecrets,
-} from "@opendesignbot/core";
-import type { Prisma, PrismaClient, ThreadEvents } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { Prisma, PrismaClient, ThreadEvents } from "@designpod/db";
 import {
   commitBotUpdate,
   createGroupRepos,
@@ -30,8 +30,8 @@ import {
   isRecordNotFound,
   SpaceDeletionInProgressError,
   storedMessageBlocks,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import type { FleetCardSummary } from "../approvals/approval-ask.js";
 import { approvalDetailLength, MAX_APPROVAL_SUMMARY_LENGTH } from "../approvals/approval-ask.js";
 import { attachedImageArtifactIds, resolveUpdateBotAvatar } from "../bots/bot-avatar.js";

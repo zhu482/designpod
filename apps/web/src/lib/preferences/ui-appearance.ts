@@ -1,10 +1,10 @@
-import type { AppearancePreference, ResolvedAppearance } from "@opendesignbot/ui-tokens";
+import type { AppearancePreference, ResolvedAppearance } from "@designpod/ui-tokens";
 import {
   persistAppearancePreference,
   resolveAppearance,
   resolveAppearancePreference,
   webTokensForAppearance,
-} from "@opendesignbot/ui-tokens";
+} from "@designpod/ui-tokens";
 
 export type { AppearancePreference, ResolvedAppearance };
 

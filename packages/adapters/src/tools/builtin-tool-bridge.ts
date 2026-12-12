@@ -3,8 +3,8 @@ import type {
   ToolSearchHit,
   ToolSearchRequest,
   ToolSearchResult,
-} from "@opendesignbot/adapter-kit";
-import { FLEET_TOOL_NAMES } from "@opendesignbot/contracts";
+} from "@designpod/adapter-kit";
+import { FLEET_TOOL_NAMES } from "@designpod/contracts";
 import { READ_MEETING_TRANSCRIPT } from "../meetings/meeting-chat.tool-definition.js";
 import { BUILTIN_AGENT_TOOL_NAMES } from "../runs/tools/run-tool-selection.js";
 import { bridgeToolDefinitions } from "./builtin.tool-definition.js";

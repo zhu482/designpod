@@ -1,5 +1,5 @@
-import { TAKEOVER_COMPUTER_PENDING_STATE } from "@opendesignbot/core";
-import { deferred } from "@opendesignbot/core/test-async";
+import { TAKEOVER_COMPUTER_PENDING_STATE } from "@designpod/core";
+import { deferred } from "@designpod/core/test-async";
 import type { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PrismaClient } from "../database/client.js";

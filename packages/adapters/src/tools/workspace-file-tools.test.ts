@@ -3,9 +3,9 @@ import type {
   AgentToolExecutionResult,
   ComputerRef,
   SandboxProvider,
-} from "@opendesignbot/adapter-kit";
-import { SandboxFileTooLargeError } from "@opendesignbot/adapter-kit";
-import { redactSecrets } from "@opendesignbot/core";
+} from "@designpod/adapter-kit";
+import { SandboxFileTooLargeError } from "@designpod/adapter-kit";
+import { redactSecrets } from "@designpod/core";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { TOOL_IMAGE_MAX_BYTES } from "../media/tool-result-image.js";

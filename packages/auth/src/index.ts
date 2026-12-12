@@ -4,8 +4,8 @@ import type {
   PartnerProgram,
   ProductAnalytics,
   TransactionalEmailProvider,
-} from "@opendesignbot/adapter-kit";
-import { LAST_SIGN_IN_COOKIE, PartnerClickId, SignupAttribution } from "@opendesignbot/contracts";
+} from "@designpod/adapter-kit";
+import { LAST_SIGN_IN_COOKIE, PartnerClickId, SignupAttribution } from "@designpod/contracts";
 import {
   displayName,
   emailAllowed,
@@ -16,8 +16,8 @@ import {
   partnerClickFromHeaders,
   signupAttributionFromHeaders,
   signupPolicyFromEnv,
-} from "@opendesignbot/core";
-import type { PrismaClient, SecurityEventType } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { PrismaClient, SecurityEventType } from "@designpod/db";
 import {
   bootstrapUserSpace,
   clearAccountIdentity,
@@ -25,8 +25,8 @@ import {
   recordSecurityEvent,
   runAsSystem,
   SpaceDeletionInProgressError,
-} from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import type { BetterAuthOptions, BetterAuthPlugin } from "better-auth";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";

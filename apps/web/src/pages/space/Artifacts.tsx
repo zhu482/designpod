@@ -1,11 +1,11 @@
 import { t } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { ChatMarkdown } from "@opendesignbot/chat-ui/web";
-import { buildSvgImageDataUrl } from "@opendesignbot/chat-ui/svg-preview";
-import type { Artifact, Bot } from "@opendesignbot/contracts";
-import { artifactPreviewKind } from "@opendesignbot/contracts";
-import { artifactTypeLabel } from "@opendesignbot/core";
-import { writeSaved } from "@opendesignbot/core/query";
+import { ChatMarkdown } from "@designpod/chat-ui/web";
+import { buildSvgImageDataUrl } from "@designpod/chat-ui/svg-preview";
+import type { Artifact, Bot } from "@designpod/contracts";
+import { artifactPreviewKind } from "@designpod/contracts";
+import { artifactTypeLabel } from "@designpod/core";
+import { writeSaved } from "@designpod/core/query";
 import {
   BotAvatar,
   Button,
@@ -27,7 +27,7 @@ import {
   Spinner,
   ToggleGroup,
   ToggleGroupItem,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { skipToken, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check,

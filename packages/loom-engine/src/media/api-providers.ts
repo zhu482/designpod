@@ -4,7 +4,7 @@ import {
   isCustomMediaProviderId,
   type LoomMediaProviderId,
   type LoomMediaTestResult,
-} from "@loom/contracts/ipc";
+} from "@designpod/canvas-contracts/ipc";
 import type { DynamicRecord } from "../fs-utils.js";
 import { pickLoomText } from "../locale-utils.js";
 import type { ResolvedProviderCredentials } from "./config-store.js";

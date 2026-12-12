@@ -10,10 +10,10 @@ import type {
   MemorySnapshot,
   MemoryStore,
   PortableFile,
-} from "@opendesignbot/adapter-kit";
-import { MemoryRevisionConflictError } from "@opendesignbot/adapter-kit";
-import type { PrismaClient } from "@opendesignbot/db";
-import { Prisma, withTransactionRetry } from "@opendesignbot/db";
+} from "@designpod/adapter-kit";
+import { MemoryRevisionConflictError } from "@designpod/adapter-kit";
+import type { PrismaClient } from "@designpod/db";
+import { Prisma, withTransactionRetry } from "@designpod/db";
 
 /** Memory is the Space's: every member's runs read and write the same documents. */
 export class MarkdownMemoryStore implements MemoryStore {

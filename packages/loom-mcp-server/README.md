@@ -1,4 +1,4 @@
-# `@loom/mcp-server`
+# `@designpod/mcp-server`
 
 Stdio Model Context Protocol (MCP) server exposing DesignPod (ODB) capabilities to external AI coding agents (Claude Code, Codex, OpenClaw, Cursor):
 

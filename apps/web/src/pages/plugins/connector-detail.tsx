@@ -1,9 +1,9 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { ConnectionCatalogItem } from "@opendesignbot/contracts";
-import { CONNECTION_LABEL_MAX_LENGTH } from "@opendesignbot/contracts";
-import type { ConnectionOwnerChoice } from "@opendesignbot/core";
-import { catalogItemAccounts, catalogItemKey } from "@opendesignbot/core";
-import { Button, FieldGroup, Input, Spinner } from "@opendesignbot/ui-web";
+import type { ConnectionCatalogItem } from "@designpod/contracts";
+import { CONNECTION_LABEL_MAX_LENGTH } from "@designpod/contracts";
+import type { ConnectionOwnerChoice } from "@designpod/core";
+import { catalogItemAccounts, catalogItemKey } from "@designpod/core";
+import { Button, FieldGroup, Input, Spinner } from "@designpod/ui-web";
 import { ChevronLeft, Plus } from "lucide-react";
 import { useState } from "react";
 import { useConfirm } from "../../components/ConfirmDialog";

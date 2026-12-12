@@ -9,7 +9,7 @@ it("lists eval cases without importing a generated database client or runtime ad
     import { registerHooks } from 'node:module';
     registerHooks({
       resolve(specifier, context, nextResolve) {
-        if (specifier === '@opendesignbot/db' || specifier === '@opendesignbot/adapters') {
+        if (specifier === '@designpod/db' || specifier === '@designpod/adapters') {
           throw new Error('Runtime imported before database generation');
         }
         return nextResolve(specifier, context);

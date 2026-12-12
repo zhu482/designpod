@@ -1,5 +1,5 @@
-import { Button } from '@loom/components';
-import type { CanvasResultSnapshot } from '@loom/contracts';
+import { Button } from '@designpod/canvas-components';
+import type { CanvasResultSnapshot } from '@designpod/canvas-contracts';
 import { cr } from '../locales/canvas-remainder';
 
 /** Same-card versions. Switching never creates a node or changes its links. */

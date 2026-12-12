@@ -1,4 +1,4 @@
-import { pageKitPalette } from "@opendesignbot/ui-tokens";
+import { pageKitPalette } from "@designpod/ui-tokens";
 import type { ReactNode } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { openViaHost } from "./inline.js";

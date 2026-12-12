@@ -1,12 +1,12 @@
-import type { MemoryProviderDescriptor, ProviderSettingsField } from "@opendesignbot/contracts";
-import { MemoryProviderDescriptorSchema } from "@opendesignbot/contracts";
+import type { MemoryProviderDescriptor, ProviderSettingsField } from "@designpod/contracts";
+import { MemoryProviderDescriptorSchema } from "@designpod/contracts";
 import {
   initialSettingsValues,
   keepsSavedSecrets,
   settingsFormReady,
   settingsSubmission,
   visibleSettingsFields,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import { describe, expect, it } from "vitest";
 import { isReservedHonchoPeerId } from "../providers/memory/honcho/honcho-memory-provider.js";
 import {

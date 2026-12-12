@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { PrismaClient } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import {
   assertCallbackUrl,

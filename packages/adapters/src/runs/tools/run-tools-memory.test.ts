@@ -1,5 +1,5 @@
-import { MemoryRevisionConflictError } from "@opendesignbot/adapter-kit";
-import { HistoryReadInputSchema, HistorySearchInputSchema } from "@opendesignbot/contracts";
+import { MemoryRevisionConflictError } from "@designpod/adapter-kit";
+import { HistoryReadInputSchema, HistorySearchInputSchema } from "@designpod/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { memoryTools, withoutBlankFields } from "./run-tools-memory.js";
 

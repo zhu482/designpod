@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import type { MessagingReceipt, MessagingSurface } from "@opendesignbot/adapter-kit";
-import { providerOfThreadId } from "@opendesignbot/adapters";
-import { getLogger } from "@opendesignbot/logging";
+import type { MessagingReceipt, MessagingSurface } from "@designpod/adapter-kit";
+import { providerOfThreadId } from "@designpod/adapters";
+import { getLogger } from "@designpod/logging";
 
 // A reaction stays on the message, so it only goes on a late one: a fast reply
 // is its own acknowledgement.

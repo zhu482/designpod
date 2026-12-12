@@ -4,11 +4,11 @@ import type {
   MessagingInstallationStore,
   MessagingInstallProvider,
   SecretStore,
-} from "@opendesignbot/adapter-kit";
-import { MessagingInstallRefusedError } from "@opendesignbot/adapter-kit";
-import type { Actor, MessagingInstallationSummary } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { IsolationError, isUniqueViolation, runAsSystem } from "@opendesignbot/db";
+} from "@designpod/adapter-kit";
+import { MessagingInstallRefusedError } from "@designpod/adapter-kit";
+import type { Actor, MessagingInstallationSummary } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { IsolationError, isUniqueViolation, runAsSystem } from "@designpod/db";
 import { credentialDigest } from "../secrets/credential-digest.js";
 import type { SecretCleanup, SecretCleanupDeps } from "../secrets/secret-cleanup.js";
 import {

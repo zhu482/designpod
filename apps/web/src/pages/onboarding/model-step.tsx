@@ -6,9 +6,9 @@ import type {
   LoomCliJobRecord,
   LoomCliProviderId,
   LoomCliProviderStatus,
-} from "@loom/contracts/ipc";
-import type { ModelCredential, ModelRoleChoice } from "@opendesignbot/contracts";
-import { isUnlistedCompatibleModel, pickCatalogModelId } from "@opendesignbot/core";
+} from "@designpod/canvas-contracts/ipc";
+import type { ModelCredential, ModelRoleChoice } from "@designpod/contracts";
+import { isUnlistedCompatibleModel, pickCatalogModelId } from "@designpod/core";
 import {
   Button,
   Disclosure,
@@ -25,7 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
   Spinner,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { ArrowLeft, Copy, Download, ExternalLink, RefreshCw, Search, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FoundModelPicker } from "../../components/models/FoundModelPicker";

@@ -1,4 +1,4 @@
-import { avatarSharedTimeMs } from "@opendesignbot/core";
+import { avatarSharedTimeMs } from "@designpod/core";
 
 /**
  * Sets every looping CSS animation under `element` to the shared avatar clock, so every

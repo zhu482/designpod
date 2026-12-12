@@ -1,7 +1,7 @@
 /** @jsxRuntime automatic */
-import type { TransactionalEmail } from "@opendesignbot/adapter-kit";
-import { displayName, matchUiLocale, textDirectionForLocale, translate } from "@opendesignbot/core";
-import { webLightTokens as lightTokens, webDarkTokens } from "@opendesignbot/ui-tokens";
+import type { TransactionalEmail } from "@designpod/adapter-kit";
+import { displayName, matchUiLocale, textDirectionForLocale, translate } from "@designpod/core";
+import { webLightTokens as lightTokens, webDarkTokens } from "@designpod/ui-tokens";
 import type { ReactNode } from "react";
 import { Fragment } from "react";
 import {

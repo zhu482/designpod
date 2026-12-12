@@ -1,5 +1,5 @@
 import { replaceBareMentions } from "@chat-adapter/shared";
-import type { MessagingInboundMessage, MessagingOutbound } from "@opendesignbot/adapter-kit";
+import type { MessagingInboundMessage, MessagingOutbound } from "@designpod/adapter-kit";
 import type { Adapter } from "chat";
 import { convertEmojiPlaceholders } from "chat";
 import { boundInboundMarkdown } from "../../../messaging/chat-sdk-surface.js";

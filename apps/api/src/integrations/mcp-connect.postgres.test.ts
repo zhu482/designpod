@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { createRouterClient } from "@orpc/server";
-import { EncryptedSecretStore, McpOAuthBroker, withSecretPersistence } from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { createDb, runAsSystem, runAsTenant } from "@opendesignbot/db";
+import { EncryptedSecretStore, McpOAuthBroker, withSecretPersistence } from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { createDb, runAsSystem, runAsTenant } from "@designpod/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";

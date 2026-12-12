@@ -1,5 +1,5 @@
-import type { PageImageSource, PageImages } from "@opendesignbot/contracts";
-import { PageImagesSchema } from "@opendesignbot/contracts";
+import type { PageImageSource, PageImages } from "@designpod/contracts";
+import { PageImagesSchema } from "@designpod/contracts";
 import { readJsonColumn } from "../database/json-column.js";
 import type { Prisma } from "../generated/prisma/client.js";
 

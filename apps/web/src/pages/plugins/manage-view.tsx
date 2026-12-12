@@ -1,8 +1,8 @@
 import { Plural, Trans } from "@lingui/react/macro";
-import type { CapabilityInstall, ConnectionCatalogItem, McpServer } from "@opendesignbot/contracts";
-import { mcpServerNeedsSignIn } from "@opendesignbot/contracts";
-import { catalogItemKey } from "@opendesignbot/core";
-import { Button } from "@opendesignbot/ui-web";
+import type { CapabilityInstall, ConnectionCatalogItem, McpServer } from "@designpod/contracts";
+import { mcpServerNeedsSignIn } from "@designpod/contracts";
+import { catalogItemKey } from "@designpod/core";
+import { Button } from "@designpod/ui-web";
 import { useId } from "react";
 import type { PluginSelection } from "../../components/integrations/plugin-marketplace";
 import {

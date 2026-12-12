@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { translate } from "@opendesignbot/core";
-import { getLogger } from "@opendesignbot/logging";
+import { translate } from "@designpod/core";
+import { getLogger } from "@designpod/logging";
 import type { EmailCopyId } from "./email-keys.js";
 import { EMAIL_COPY_KEYS, EMAIL_LOCALES } from "./email-keys.js";
 import type { CopyByLocale } from "./validate.js";

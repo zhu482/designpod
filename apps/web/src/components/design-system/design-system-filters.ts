@@ -11,9 +11,9 @@ import {
   DESIGN_SYSTEM_STYLE_SPECS,
   type DesignSystemStyleId,
   type DesignSystemTone,
-} from "@loom/contracts/design-system-filters";
+} from "@designpod/canvas-contracts/design-system-filters";
 
-export * from "@loom/contracts/design-system-filters";
+export * from "@designpod/canvas-contracts/design-system-filters";
 
 export const DESIGN_SYSTEM_TONE_OPTIONS: readonly {
   readonly id: DesignSystemTone;

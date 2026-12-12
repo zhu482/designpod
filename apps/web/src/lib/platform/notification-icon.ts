@@ -1,4 +1,4 @@
-import { notificationAvatarSource } from "@opendesignbot/core";
+import { notificationAvatarSource } from "@designpod/core";
 
 type AvatarBot = { id: string; color: string; avatarSet?: string | null };
 

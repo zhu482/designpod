@@ -1,16 +1,16 @@
-import { pickLoomText } from "@loom/engine";
+import { pickLoomText } from "@designpod/studio-engine";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, statSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import { promisify } from "node:util";
-import type { LoomCanvasRecord, LoomJsonValue } from "@loom/contracts/ipc";
+import type { LoomCanvasRecord, LoomJsonValue } from "@designpod/canvas-contracts/ipc";
 import {
   type ClipTimelineDoc,
   type EditClipTimelineInput,
   editClipTimeline,
-} from "@loom/engine/surgical-edits";
-import { resolveFfmpegBinary } from "@loom/engine/web-design";
+} from "@designpod/studio-engine/surgical-edits";
+import { resolveFfmpegBinary } from "@designpod/studio-engine/web-design";
 import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import {

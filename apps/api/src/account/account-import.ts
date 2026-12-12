@@ -6,19 +6,19 @@ import { chmod, mkdir, mkdtemp, open, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
-import type { AdapterContext } from "@opendesignbot/adapter-kit";
+import type { AdapterContext } from "@designpod/adapter-kit";
 import {
   carriedBotModelPin,
   carriedRoutineModelPin,
   ObjectStorageUnavailableError,
   resolveBotWorkspacePath,
-} from "@opendesignbot/adapters";
+} from "@designpod/adapters";
 import type {
   AccountExportManifest,
   AccountExportRecord,
   AccountImportResult,
   Actor,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   ACCOUNT_EXPORT_FORMAT,
   ACCOUNT_EXPORT_MANIFEST_PATH,
@@ -29,8 +29,8 @@ import {
   AccountExportRecordSchema,
   attachmentSizeLabel,
   resolveBotAvatarSet,
-} from "@opendesignbot/contracts";
-import { organicAvatarFamily, STOPPED_HELPER_RESULT } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import { organicAvatarFamily, STOPPED_HELPER_RESULT } from "@designpod/core";
 import {
   createRepos,
   createSpaceForMember,
@@ -40,12 +40,12 @@ import {
   runAsSystem,
   runAsTenant,
   SpaceLimitError,
-} from "@opendesignbot/db";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
-import { markExpectedFailure } from "@opendesignbot/logging/hono";
-import { pageViewerCode } from "@opendesignbot/page-kit/compile";
-import { isPageIcon } from "@opendesignbot/page-kit/icon-names";
-import { checkPageSource, pageAbilities } from "@opendesignbot/page-kit/validate";
+} from "@designpod/db";
+import { bestEffort, getLogger } from "@designpod/logging";
+import { markExpectedFailure } from "@designpod/logging/hono";
+import { pageViewerCode } from "@designpod/page-kit/compile";
+import { isPageIcon } from "@designpod/page-kit/icon-names";
+import { checkPageSource, pageAbilities } from "@designpod/page-kit/validate";
 import type { Hono } from "hono";
 import { cancelBody } from "../http/http-body.js";
 import type { SpaceDeletionDeps } from "../spaces/space-deletion.js";

@@ -1,4 +1,4 @@
-import { instructionUpdateDiff } from "@opendesignbot/core";
+import { instructionUpdateDiff } from "@designpod/core";
 
 /** A long text field the reviewer sees as its changed lines only, as the owner's card shows it. */
 export type ReviewedChanges = { changes: string };

@@ -1,12 +1,12 @@
-import type { ModelCallObserver } from "@opendesignbot/adapter-kit";
-import { HOSTED_MODEL_CREDITS_REQUIRED_ERROR } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { ModelCallObserver } from "@designpod/adapter-kit";
+import { HOSTED_MODEL_CREDITS_REQUIRED_ERROR } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
 import {
   creditAccount,
   organizationForMember,
   recordModelCreditReceipt,
   reserveModelCredits,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 
 import { modelCreditOfferings, offeringUsage } from "../../model-credits/offerings.js";
 import { maximumModelCallCost } from "../../runtime/pi/usage/pi-usage.js";

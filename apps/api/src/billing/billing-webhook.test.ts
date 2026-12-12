@@ -1,5 +1,5 @@
-import type { BillingProvider } from "@opendesignbot/adapter-kit";
-import type { Actor } from "@opendesignbot/contracts";
+import type { BillingProvider } from "@designpod/adapter-kit";
+import type { Actor } from "@designpod/contracts";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 import type { BillingService } from "./billing.js";

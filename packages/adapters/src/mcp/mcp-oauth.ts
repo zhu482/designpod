@@ -18,25 +18,25 @@ import type {
   OAuthClientMetadata,
   OAuthTokens,
 } from "@modelcontextprotocol/sdk/shared/auth.js";
-import type { SecretStore } from "@opendesignbot/adapter-kit";
-import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
-import type { McpOAuthClientKind } from "@opendesignbot/contracts";
+import type { SecretStore } from "@designpod/adapter-kit";
+import { SecretStoreUnavailableError } from "@designpod/adapter-kit";
+import type { McpOAuthClientKind } from "@designpod/contracts";
 import {
   isLocalhostOrLoopbackIp,
   MCP_OAUTH_CLIENT_REQUIRED,
   MOBILE_MCP_OAUTH_STATE_PREFIX,
   mcpOAuthEnvReferences,
   parseMcpOAuthAuthorizationParams,
-} from "@opendesignbot/contracts";
-import { ClientError, readBoundedResponseBytes } from "@opendesignbot/core";
-import type { Prisma, PrismaClient } from "@opendesignbot/db";
+} from "@designpod/contracts";
+import { ClientError, readBoundedResponseBytes } from "@designpod/core";
+import type { Prisma, PrismaClient } from "@designpod/db";
 import {
   personalOrOrganizationItemIn,
   runAsSystem,
   serverSecretIn,
   serverSecretOwner,
-} from "@opendesignbot/db";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { bestEffort, getLogger } from "@designpod/logging";
 import { sanitizeConnectorError } from "../integrations/connector-safety.js";
 import { isUnreachableHost } from "../integrations/connector-source.js";
 import { advisoryLock } from "../locks/advisory-lock.js";

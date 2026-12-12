@@ -3,9 +3,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { readdir, stat, statfs } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import type { PrismaClient } from "@opendesignbot/db";
-import { runAsTenant } from "@opendesignbot/db";
-import { pickLoomText, resolveLoomLocale } from "@loom/engine";
+import type { PrismaClient } from "@designpod/db";
+import { runAsTenant } from "@designpod/db";
+import { pickLoomText, resolveLoomLocale } from "@designpod/studio-engine";
 
 const execFileAsync = promisify(execFile);
 const STORAGE_SNAPSHOT_TTL_MS = 60_000;

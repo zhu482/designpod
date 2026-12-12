@@ -1,5 +1,5 @@
-import type { PrismaClient } from "@opendesignbot/db";
-import { runAsSystem, withTransactionRetry } from "@opendesignbot/db";
+import type { PrismaClient } from "@designpod/db";
+import { runAsSystem, withTransactionRetry } from "@designpod/db";
 import { advisoryLock } from "../locks/advisory-lock.js";
 import { credentialDigest } from "../secrets/credential-digest.js";
 import { EncryptedSecretStore } from "../secrets/secrets.js";

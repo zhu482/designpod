@@ -1,5 +1,5 @@
-import { BOT_MCP_CONSENT_PATH, COMPUTER_SIGN_IN_CALLBACK_PATH } from "@opendesignbot/contracts";
-import { isBotChatRouteId } from "@opendesignbot/core";
+import { BOT_MCP_CONSENT_PATH, COMPUTER_SIGN_IN_CALLBACK_PATH } from "@designpod/contracts";
+import { isBotChatRouteId } from "@designpod/core";
 
 export const MCP_OAUTH_CALLBACK_PATH = "/mcp/oauth/callback";
 export const SLACK_INSTALL_CALLBACK_PATH = "/messaging/slack/callback";

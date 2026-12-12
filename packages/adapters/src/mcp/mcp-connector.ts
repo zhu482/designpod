@@ -18,19 +18,19 @@ import type {
   ConnectorProvider,
   ConnectorTool,
   SecretStore,
-} from "@opendesignbot/adapter-kit";
-import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
-import type { McpOAuthEnvField } from "@opendesignbot/contracts";
+} from "@designpod/adapter-kit";
+import { SecretStoreUnavailableError } from "@designpod/adapter-kit";
+import type { McpOAuthEnvField } from "@designpod/contracts";
 import {
   isLocalhostOrLoopbackIp,
   mcpOAuthEnvReferences,
   resolveMcpOAuthEnv,
   resolveMcpOAuthFileTemplate,
-} from "@opendesignbot/contracts";
-import type { McpServer, PrismaClient, ThreadEvents } from "@opendesignbot/db";
-import { personalOrOrganizationItemIn, serverSecretIn } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
-import { sanitizedError } from "@opendesignbot/logging/monitoring";
+} from "@designpod/contracts";
+import type { McpServer, PrismaClient, ThreadEvents } from "@designpod/db";
+import { personalOrOrganizationItemIn, serverSecretIn } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
+import { sanitizedError } from "@designpod/logging/monitoring";
 import { catalogToolPrefix } from "../approvals/approval-effect.js";
 import {
   combineSignals,

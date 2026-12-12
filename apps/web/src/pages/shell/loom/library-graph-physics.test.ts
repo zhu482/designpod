@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { KnowledgeGraphEdge, LoomKnowledgeGraphNode } from "@loom/contracts/library";
+import type { KnowledgeGraphEdge, LoomKnowledgeGraphNode } from "@designpod/canvas-contracts/library";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   extractPinnedGraphPositions,

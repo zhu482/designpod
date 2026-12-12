@@ -1,5 +1,5 @@
-import type { AiConsentStatus } from "@opendesignbot/contracts";
-import { AI_DISCLOSURE_VERSION } from "@opendesignbot/contracts";
+import type { AiConsentStatus } from "@designpod/contracts";
+import { AI_DISCLOSURE_VERSION } from "@designpod/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { deferred } from "../primitives/async.test-support.js";
 import {

@@ -1,7 +1,7 @@
-import type { BackgroundJob } from "@opendesignbot/adapter-kit";
-import { SecretNotFoundError } from "@opendesignbot/adapter-kit";
-import type { Prisma } from "@opendesignbot/db";
-import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
+import type { BackgroundJob } from "@designpod/adapter-kit";
+import { SecretNotFoundError } from "@designpod/adapter-kit";
+import type { Prisma } from "@designpod/db";
+import { createLogger, createTestSink, installLogger } from "@designpod/logging";
 import { describe, expect, it, vi } from "vitest";
 import type { SecretCleanup, SecretCleanupDeps } from "./secret-cleanup.js";
 import {

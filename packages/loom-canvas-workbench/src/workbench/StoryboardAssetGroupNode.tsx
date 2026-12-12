@@ -1,9 +1,9 @@
 'use client';
 import React from 'react';
 import { CanvasPreviewImage } from './CanvasPreviewImage';
-import { Button } from '@loom/components';
+import { Button } from '@designpod/canvas-components';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
-import type { StoryboardAsset } from '@loom/contracts';
+import type { StoryboardAsset } from '@designpod/canvas-contracts';
 import { Icon } from '../ui/Icon';
 import { projectFileUrl } from '../platform/api-base';
 import { CanvasHostedDialog } from '../platform/ui-host';

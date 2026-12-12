@@ -9,4 +9,4 @@ export {
   type CanvasTableData,
   type CanvasTableSheet,
   type ImportableCanvasModality,
-} from '@loom/contracts';
+} from '@designpod/canvas-contracts';

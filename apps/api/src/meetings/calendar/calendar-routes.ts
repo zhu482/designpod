@@ -1,5 +1,5 @@
-import type { MeetingCalendarService } from "@opendesignbot/adapters";
-import type { Actor, MeetingCalendarOAuthError } from "@opendesignbot/contracts";
+import type { MeetingCalendarService } from "@designpod/adapters";
+import type { Actor, MeetingCalendarOAuthError } from "@designpod/contracts";
 import {
   DESKTOP_MEETING_CALENDAR_DENIED,
   DESKTOP_MEETING_CALENDAR_FAILED,
@@ -8,8 +8,8 @@ import {
   MEETING_CALENDAR_CALLBACK_PATH,
   MEETING_CALENDAR_RETURN_PARAM,
   MOBILE_MEETING_CALENDAR_CALLBACK_URL,
-} from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
 import type { Hono } from "hono";
 import { clientErrorStatus } from "../../client-error-status.js";
 import { readBoundedBody } from "../../http/http-body.js";

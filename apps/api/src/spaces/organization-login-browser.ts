@@ -1,4 +1,4 @@
-import { configuredProtectedBrowser, EncryptedSecretStore } from "@opendesignbot/adapters";
+import { configuredProtectedBrowser, EncryptedSecretStore } from "@designpod/adapters";
 
 export async function organizationLoginBrowser(encryptionKey: string) {
   const launch = await configuredProtectedBrowser();

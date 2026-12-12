@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import type { JobPublisher, MeetingJoinRequest } from "@opendesignbot/adapter-kit";
-import { deferred } from "@opendesignbot/core/test-async";
-import { createDb, leaveSpace, runAsSystem, runAsTenant } from "@opendesignbot/db";
+import type { JobPublisher, MeetingJoinRequest } from "@designpod/adapter-kit";
+import { deferred } from "@designpod/core/test-async";
+import { createDb, leaveSpace, runAsSystem, runAsTenant } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import { RecallCalendarEmulator } from "../../providers/meeting/recall/calendar-emulator.js";
 import { countSpaceMeetingsForDay, countSpaceMeetingsInPastDay } from "../meeting-service.js";

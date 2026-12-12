@@ -1,8 +1,8 @@
 import { useLingui } from "@lingui/react/macro";
-import type { PlanLimitWindow } from "@opendesignbot/contracts";
-import { modelCreditsUsd, planUsagePercent } from "@opendesignbot/contracts";
-import { formatTimeUntil } from "@opendesignbot/core";
-import { Progress } from "@opendesignbot/ui-web";
+import type { PlanLimitWindow } from "@designpod/contracts";
+import { modelCreditsUsd, planUsagePercent } from "@designpod/contracts";
+import { formatTimeUntil } from "@designpod/core";
+import { Progress } from "@designpod/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { useSpaceQueries } from "../../lib/query/query";
 import { useBilling } from "./SubscriptionGate";

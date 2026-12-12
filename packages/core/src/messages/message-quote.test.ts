@@ -1,5 +1,5 @@
-import type { MessageBlock } from "@opendesignbot/contracts";
-import { REPLY_QUOTE_MAX_LENGTH } from "@opendesignbot/contracts";
+import type { MessageBlock } from "@designpod/contracts";
+import { REPLY_QUOTE_MAX_LENGTH } from "@designpod/contracts";
 import { describe, expect, it } from "vitest";
 import {
   deriveMessageQuote,

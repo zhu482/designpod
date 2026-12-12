@@ -1,4 +1,4 @@
-import { ComputerStatusSchema } from "@opendesignbot/contracts";
+import { ComputerStatusSchema } from "@designpod/contracts";
 import { describe, expect, it } from "vitest";
 import { resolveComputerWork, toComputerStatus } from "./computer-status.js";
 

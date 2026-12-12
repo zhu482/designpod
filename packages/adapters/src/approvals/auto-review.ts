@@ -9,10 +9,10 @@ import type {
   AutoReviewRequest,
   AutoReviewResult,
   CacheCapabilities,
-} from "@opendesignbot/adapter-kit";
-import type { AutoReviewJudgeDecision } from "@opendesignbot/core";
-import { redactSecrets } from "@opendesignbot/core";
-import { sitesInText } from "@opendesignbot/core/egress";
+} from "@designpod/adapter-kit";
+import type { AutoReviewJudgeDecision } from "@designpod/core";
+import { redactSecrets } from "@designpod/core";
+import { sitesInText } from "@designpod/core/egress";
 import { z } from "zod";
 import { resolveDeploymentModel } from "../models/deployment-model.js";
 import { parseModelJson } from "../models/model-json.js";

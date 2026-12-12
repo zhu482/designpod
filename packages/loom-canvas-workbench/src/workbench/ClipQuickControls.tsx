@@ -1,7 +1,7 @@
 import React from 'react';
 import { Gauge, Maximize, Play, Volume2 } from 'lucide-react';
 import { cq } from '../locales/clip-quick-controls';
-import { Button } from '@loom/components';
+import { Button } from '@designpod/canvas-components';
 import { CLIP_MIN_DURATION, type CanvasTimelineClip } from './clip-timeline';
 import styles from './ClipDetailedEditor.styles';
 

@@ -1,10 +1,10 @@
-import { botMessageAllowsSilence, userTurnMessageForRun } from "@opendesignbot/core";
+import { botMessageAllowsSilence, userTurnMessageForRun } from "@designpod/core";
 import {
   isPartialReplyClientNonce,
   loadCurrentRunImageMessages,
   storedMessageBlocks,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { loadAgentMemoryContext } from "../../memory/memory-context.js";
 import { latestEndedDate } from "../../memory/memory-expiry.js";
 import { reportRecallFailure } from "../../memory/memory-failures.js";

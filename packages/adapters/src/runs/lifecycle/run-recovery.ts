@@ -1,6 +1,6 @@
-import { BACKGROUND_HELPER_TRIGGER, isTerminal } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { expireComputerExecutionLeases } from "@opendesignbot/db";
+import { BACKGROUND_HELPER_TRIGGER, isTerminal } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { expireComputerExecutionLeases } from "@designpod/db";
 import { EXECUTION_LEASE_MS } from "../../computers/computer-lifecycle.js";
 
 type RecoveryRun = {

@@ -1,4 +1,4 @@
-import { Button, Textarea, useConfirm } from "@loom/components";
+import { Button, Textarea, useConfirm } from "@designpod/canvas-components";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
   Check,

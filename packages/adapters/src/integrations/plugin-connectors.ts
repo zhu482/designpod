@@ -1,14 +1,14 @@
 /** Portable plugin parsing plus a bounded, public-GitHub acquisition adapter.
  * No repository code is executed and no files are written to the host. */
 import { createHash } from "node:crypto";
-import { McpServerConfigInput, trimEndChars, trimStartChars } from "@opendesignbot/contracts";
+import { McpServerConfigInput, trimEndChars, trimStartChars } from "@designpod/contracts";
 import {
   buildSkillMd,
   deadlineSignal,
   findSkillByName,
   isRecord,
   parseSkillMd,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import { z } from "zod";
 import { BUILTIN_AGENT_SKILLS } from "../tools/builtin-skills.prompt.js";
 import { fetchSafeWebText } from "../web/web-ssrf.js";

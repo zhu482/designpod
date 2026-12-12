@@ -1,10 +1,10 @@
-import { VoiceAccountError } from "@opendesignbot/adapter-kit";
-import * as adapters from "@opendesignbot/adapters";
-import { VoiceProviderRefusedError } from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import * as db from "@opendesignbot/db";
-import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
+import { VoiceAccountError } from "@designpod/adapter-kit";
+import * as adapters from "@designpod/adapters";
+import { VoiceProviderRefusedError } from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import * as db from "@designpod/db";
+import { createLogger, createTestSink, installLogger } from "@designpod/logging";
 import { Hono } from "hono";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { isVoiceProviderFailure } from "../voice/http-errors.js";

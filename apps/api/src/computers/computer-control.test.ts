@@ -1,12 +1,12 @@
-import { clearInactiveUserComputerControl, expireComputerControl } from "@opendesignbot/adapters";
-import type { TestSink } from "@opendesignbot/logging";
-import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
+import { clearInactiveUserComputerControl, expireComputerControl } from "@designpod/adapters";
+import type { TestSink } from "@designpod/logging";
+import { createLogger, createTestSink, installLogger } from "@designpod/logging";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { expireStaleComputerControl } from "./computer-control.js";
 
-vi.mock("@opendesignbot/adapters", async (original) => ({
-  ...(await original<typeof import("@opendesignbot/adapters")>()),
+vi.mock("@designpod/adapters", async (original) => ({
+  ...(await original<typeof import("@designpod/adapters")>()),
   expireComputerControl: vi.fn(),
   clearInactiveUserComputerControl: vi.fn(),
 }));

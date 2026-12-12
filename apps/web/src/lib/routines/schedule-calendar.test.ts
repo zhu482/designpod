@@ -1,6 +1,6 @@
 import { i18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-import type { Routine, RoutineRun } from "@opendesignbot/contracts";
+import type { Routine, RoutineRun } from "@designpod/contracts";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   addDaysToKey,

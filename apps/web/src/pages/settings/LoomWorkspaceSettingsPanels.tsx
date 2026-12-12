@@ -9,7 +9,7 @@ import {
   Switch,
   ToggleGroup,
   ToggleGroupItem,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, HardDrive, LayoutGrid, RefreshCw, Square, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";

@@ -1,7 +1,7 @@
-import type { AgentRunRequest, AgentRuntimeEvent } from "@opendesignbot/adapter-kit";
-import { deferred } from "@opendesignbot/core/test-async";
-import type { AppendEventInput, Prisma } from "@opendesignbot/db";
-import { appendEventInTransaction } from "@opendesignbot/db";
+import type { AgentRunRequest, AgentRuntimeEvent } from "@designpod/adapter-kit";
+import { deferred } from "@designpod/core/test-async";
+import type { AppendEventInput, Prisma } from "@designpod/db";
+import { appendEventInTransaction } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import type * as ComputerLifecycleModule from "../../computers/computer-lifecycle.js";
 import type { RemoteConnectorDependencies } from "../../integrations/installed-connectors.js";

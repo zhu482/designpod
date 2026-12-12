@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useListSearch } from "@opendesignbot/chat-ui/hooks";
-import type { ConnectionModel } from "@opendesignbot/core";
+import { useListSearch } from "@designpod/chat-ui/hooks";
+import type { ConnectionModel } from "@designpod/core";
 import {
   Button,
   cn,
@@ -8,7 +8,7 @@ import {
   SectionHeading,
   Spinner,
   Switch,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { CircleAlert as AlertCircle, Check, Plus, Zap } from "lucide-react";
 import type { ReactNode } from "react";
 import { SettingsPageHeader } from "../../components/settings/SettingsPageHeader";

@@ -6,7 +6,7 @@ import {
   computeAestheticScoreBoost,
   countMatchedTaxonomyAxes,
   taxonomyToSearchTerms,
-} from "@loom/contracts/asset-taxonomy";
+} from "@designpod/canvas-contracts/asset-taxonomy";
 import type {
   PromptGalleryFacetValue,
   WebInspirationItem,
@@ -17,7 +17,7 @@ import type {
   WebInspirationSourceStat,
   WebInspirationTone,
   WebInspirationWebScope,
-} from "@loom/contracts/inspiration";
+} from "@designpod/canvas-contracts/inspiration";
 import { resolveWebInspirationMirrorBase } from "../cloud-mirror.js";
 import {
   diversifyRankedCandidates,

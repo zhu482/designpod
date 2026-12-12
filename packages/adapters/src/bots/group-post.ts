@@ -1,6 +1,6 @@
-import type { MessageBlock } from "@opendesignbot/contracts";
-import { BOT_MESSAGE_MAX_LENGTH, BOT_MESSAGE_TOO_LONG } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { MessageBlock } from "@designpod/contracts";
+import { BOT_MESSAGE_MAX_LENGTH, BOT_MESSAGE_TOO_LONG } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
 import {
   appendEventInTransaction,
   assertRunCanWriteHistory,
@@ -10,7 +10,7 @@ import {
   lockSpaceGroup,
   THREAD_LOCK_TRANSACTION_OPTIONS,
   touchGroupUpdatedAt,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { runLeaseFor } from "../runs/assembly/run-messages.js";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
 

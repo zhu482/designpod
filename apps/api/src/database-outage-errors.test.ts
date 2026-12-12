@@ -1,15 +1,15 @@
 import { ORPCError } from "@orpc/server";
-import { SandboxUnavailableError } from "@opendesignbot/adapter-kit";
-import { DatabaseOutage, databaseOutage } from "@opendesignbot/db";
-import type { TestSink } from "@opendesignbot/logging";
+import { SandboxUnavailableError } from "@designpod/adapter-kit";
+import { DatabaseOutage, databaseOutage } from "@designpod/db";
+import type { TestSink } from "@designpod/logging";
 import {
   createLogger,
   createTestSink,
   getLogger,
   installLogger,
   runWithLogContext,
-} from "@opendesignbot/logging";
-import { requestLogging } from "@opendesignbot/logging/hono";
+} from "@designpod/logging";
+import { requestLogging } from "@designpod/logging/hono";
 import { Hono } from "hono";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { authLibraryLogger, withAuthLibraryFailures } from "./auth/auth-library-failures.js";

@@ -1,13 +1,13 @@
 import { useLingui } from "@lingui/react/macro";
-import type { LoomPersonalAsset, LoomPersonalAssetKind } from "@loom/contracts/ipc";
-import { classifyLibraryModality } from "@loom/contracts/library";
+import type { LoomPersonalAsset, LoomPersonalAssetKind } from "@designpod/canvas-contracts/ipc";
+import { classifyLibraryModality } from "@designpod/canvas-contracts/library";
 import {
   Checkbox,
   humanizeUiError,
   InlineFieldError,
   OptionSelect,
   toast,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import {
   Bookmark as BookmarkPlus,
   FileCode2,

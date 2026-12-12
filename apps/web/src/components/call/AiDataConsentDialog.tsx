@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { pageRevisionDataDisclosure } from "@opendesignbot/i18n/page-review";
+import { pageRevisionDataDisclosure } from "@designpod/i18n/page-review";
 import type { VoiceConsentRequest } from "../../lib/calls/voice-consent";
 import { ConfirmDialog } from "../ConfirmDialog";
 

@@ -7,11 +7,11 @@ import {
   PostgresRealtimeFanout,
   secretStoreOptionsFromEnv,
   unwrapEnvFromKeyManager,
-} from "@opendesignbot/adapters";
-import { loadRootEnv } from "@opendesignbot/core/node/load-root-env";
-import { resolveEncryptionKey } from "@opendesignbot/core/node/secrets-guard";
-import { createDb, runAsSystem } from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/adapters";
+import { loadRootEnv } from "@designpod/core/node/load-root-env";
+import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
+import { createDb, runAsSystem } from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import { createSecretMigrationRepository } from "./secret-migration.js";
 
 loadRootEnv();

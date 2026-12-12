@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { BotAvatarSet } from "@opendesignbot/contracts";
-import type { CroodlesAvatarSpec } from "@opendesignbot/core";
+import type { BotAvatarSet } from "@designpod/contracts";
+import type { CroodlesAvatarSpec } from "@designpod/core";
 import {
   botLookState,
   CROODLES_TOP_COLORS,
@@ -8,7 +8,7 @@ import {
   encodeCroodlesAvatarValue,
   parseCroodlesAvatarValue,
   randomCroodlesSpec,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import {
   BotAvatar,
   Dialog,
@@ -17,8 +17,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@opendesignbot/ui-web";
-import { Button } from "@opendesignbot/ui-web/components/ui/button";
+} from "@designpod/ui-web";
+import { Button } from "@designpod/ui-web/components/ui/button";
 import {
   Check,
   Pencil,

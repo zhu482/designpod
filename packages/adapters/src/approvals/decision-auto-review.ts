@@ -6,8 +6,8 @@ import type {
   AutoReviewRequest,
   AutoReviewResult,
   DecisionProvider,
-} from "@opendesignbot/adapter-kit";
-import { DecisionProviderError } from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
+import { DecisionProviderError } from "@designpod/adapter-kit";
 import {
   autoReviewMinConfidence,
   autoReviewTimeoutMs,

@@ -10,13 +10,13 @@ import type {
   ProductAnalytics,
   RealtimeFanout,
   SandboxProvider,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import {
   BillingCheckoutCompletedError,
   BillingCustomerNotFoundError,
   BillingNoMonthlyCreditsError,
   BillingPaymentNotCompletedError,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import {
   holdsBillingSubscription,
   mediaBalance,
@@ -25,7 +25,7 @@ import {
   sandboxDisplayedHourMicros,
   sandboxHoursLeft,
   sandboxKindCapabilities,
-} from "@opendesignbot/adapters";
+} from "@designpod/adapters";
 import type {
   Actor,
   BillingStatus,
@@ -33,16 +33,16 @@ import type {
   ByokTier,
   CloudComputers,
   ComputerSize,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   BYOK_TIERS,
   byokTierPriceCents,
   INVITED_TRIAL_WEEKS,
   SANDBOX_SIZE_HOURLY_COST_MICROS,
   TRIAL_DAYS,
-} from "@opendesignbot/contracts";
-import { ClientError, retry } from "@opendesignbot/core";
-import type { BillingAccount, PrismaClient } from "@opendesignbot/db";
+} from "@designpod/contracts";
+import { ClientError, retry } from "@designpod/core";
+import type { BillingAccount, PrismaClient } from "@designpod/db";
 import {
   activeFreeByokTier,
   billingAccountForOrganization,
@@ -69,8 +69,8 @@ import {
   syncBillingSnapshot,
   syncCreditPurchases,
   unexpiredCreditAccount,
-} from "@opendesignbot/db";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { bestEffort, getLogger } from "@designpod/logging";
 import { applyAccessGrants, grantCreditCode } from "../auth/access-grants.js";
 import type { ScheduleLifecycleEmail } from "../email/lifecycle-email.js";
 import {

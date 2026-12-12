@@ -5,14 +5,14 @@ import {
   PostgresRealtimeFanout,
   unwrapEnvFromKeyManager,
   withSecretPersistence,
-} from "@opendesignbot/adapters";
-import { ClientError } from "@opendesignbot/core";
+} from "@designpod/adapters";
+import { ClientError } from "@designpod/core";
 import {
   createDb,
   installAuditEventStore,
   installSecurityEventStore,
   runAsSystem,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { loadEnv } from "../env.js";
 import { AdminCommandError } from "./admin/admin-command.js";
 import { ADMIN_USAGE, formatAdminResult, parseAdminArgs } from "./admin/commands.js";

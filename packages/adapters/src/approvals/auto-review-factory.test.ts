@@ -1,4 +1,4 @@
-import type { AutoReviewProvider } from "@opendesignbot/adapter-kit";
+import type { AutoReviewProvider } from "@designpod/adapter-kit";
 import { describe, expect, it } from "vitest";
 import { JevAutoReviewProvider } from "../providers/decision/typesafe/jev-auto-review.js";
 import { LlmAutoReviewProvider } from "./auto-review.js";

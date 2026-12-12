@@ -1,4 +1,4 @@
-import { CRON_FREQ_LABELS, CRON_FREQS } from "@opendesignbot/core";
+import { CRON_FREQ_LABELS, CRON_FREQS } from "@designpod/core";
 import { expect, test } from "vitest";
 import { cronFreqLabel } from "./cron";
 

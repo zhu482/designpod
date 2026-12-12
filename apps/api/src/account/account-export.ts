@@ -1,27 +1,27 @@
-import type { AdapterContext, AgentHomeStore, ArtifactStore } from "@opendesignbot/adapter-kit";
-import { ObjectStorageUnavailableError, resolveBotWorkspacePath } from "@opendesignbot/adapters";
-import type { Auth } from "@opendesignbot/auth";
+import type { AdapterContext, AgentHomeStore, ArtifactStore } from "@designpod/adapter-kit";
+import { ObjectStorageUnavailableError, resolveBotWorkspacePath } from "@designpod/adapters";
+import type { Auth } from "@designpod/auth";
 import type {
   AccountExportExecutables,
   AccountExportManifest,
   AccountExportRecord,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   ACCOUNT_EXPORT_FORMAT,
   ACCOUNT_EXPORT_MANIFEST_PATH,
   ACCOUNT_EXPORT_MAX_HOME_FILE_BYTES,
   ACCOUNT_EXPORT_VERSION,
   accountExportPaths,
-} from "@opendesignbot/contracts";
-import type { AccountExportSource, PrismaClient } from "@opendesignbot/db";
+} from "@designpod/contracts";
+import type { AccountExportSource, PrismaClient } from "@designpod/db";
 import {
   accountDeactivated,
   parseComputerMode,
   readAccountExport,
   runAsTenant,
   runGeneratorAsTenant,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import type { ZipInputFile } from "fflate";
 import { Zip, ZipDeflate } from "fflate";
 import type { Hono } from "hono";

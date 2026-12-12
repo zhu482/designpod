@@ -1,6 +1,6 @@
 import { i18n } from "@lingui/core";
-import type { McpServerConnection } from "@opendesignbot/contracts";
-import type { PluginCategory } from "@opendesignbot/core";
+import type { McpServerConnection } from "@designpod/contracts";
+import type { PluginCategory } from "@designpod/core";
 
 /**
  * Plugin catalog text both apps show, kept here so it can't drift between them. Static

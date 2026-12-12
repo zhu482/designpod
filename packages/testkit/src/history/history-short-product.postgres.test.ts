@@ -34,7 +34,7 @@ describe.skipIf(!enabled)("short original product history", () => {
       });
       const dataDir = await mkdtemp(path.join(tmpdir(), "odb-short-history-"));
       try {
-        const { createApp } = await import("@opendesignbot/api/app");
+        const { createApp } = await import("@designpod/api/app");
         const result = await runTrial(
           {
             id: `synthetic-short-history-${strategy}`,

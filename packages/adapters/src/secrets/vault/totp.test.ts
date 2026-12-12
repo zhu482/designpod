@@ -1,4 +1,4 @@
-import { authenticatorKey } from "@opendesignbot/contracts";
+import { authenticatorKey } from "@designpod/contracts";
 import { describe, expect, it } from "vitest";
 import { totpCode } from "./totp.js";
 

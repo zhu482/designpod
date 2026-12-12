@@ -1,10 +1,10 @@
-import type { ClientOperation, MonitoringConfig } from "@opendesignbot/logging/monitoring";
+import type { ClientOperation, MonitoringConfig } from "@designpod/logging/monitoring";
 import {
   createClientErrorReporter,
   isMonitoringUserId,
   nativeMonitoringDsn,
   sanitizeMonitoringEvent,
-} from "@opendesignbot/logging/monitoring";
+} from "@designpod/logging/monitoring";
 import type * as ElectronSentry from "@sentry/electron/main";
 import { configureNativeCrashReporting, disableNativeCrashReporting } from "./native-crashes.js";
 

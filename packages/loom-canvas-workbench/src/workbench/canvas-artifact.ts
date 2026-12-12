@@ -3,7 +3,7 @@ import type {
   ArtifactDescriptor,
   ProjectFileDragPayload,
   ResultRenderer,
-} from '@loom/contracts';
+} from '@designpod/canvas-contracts';
 
 /** One-shot host request for placing an already-generated output on the canvas. */
 export type CanvasArtifactLaunchRequest = {

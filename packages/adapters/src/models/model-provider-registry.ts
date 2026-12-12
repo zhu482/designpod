@@ -1,11 +1,11 @@
-import type { MediaGenerationProvider, ModelUsageLookup } from "@opendesignbot/adapter-kit";
+import type { MediaGenerationProvider, ModelUsageLookup } from "@designpod/adapter-kit";
 import type {
   ModelCatalogEntry,
   ModelOAuthSignInMode,
   ModelRoutingField,
   ThinkingLevel,
-} from "@opendesignbot/contracts";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/contracts";
+import { bestEffort } from "@designpod/logging";
 import type { MediaModelList } from "../media/media-models.js";
 import {
   ANTIGRAVITY_CLI_CREDENTIAL_SOURCE,

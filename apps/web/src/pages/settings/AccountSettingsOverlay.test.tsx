@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 
-import type { AccountSecurity } from "@opendesignbot/contracts";
-import { localTimezone } from "@opendesignbot/core";
-import type { Deferred } from "@opendesignbot/core/test-async";
-import { deferred } from "@opendesignbot/core/test-async";
-import type * as UiWeb from "@opendesignbot/ui-web";
+import type { AccountSecurity } from "@designpod/contracts";
+import { localTimezone } from "@designpod/core";
+import type { Deferred } from "@designpod/core/test-async";
+import { deferred } from "@designpod/core/test-async";
+import type * as UiWeb from "@designpod/ui-web";
 import type { ReactNode } from "react";
 import { act, useEffect } from "react";
 import { MemoryRouter } from "react-router-dom";
@@ -19,7 +19,7 @@ vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children: ReactNode }) => children,
 }));
 
-vi.mock("@opendesignbot/ui-web", async (importOriginal) => ({
+vi.mock("@designpod/ui-web", async (importOriginal) => ({
   BotAvatar: () => null,
   Button: ({ children, ...props }: React.ComponentProps<"button">) => (
     <button type="button" {...props}>

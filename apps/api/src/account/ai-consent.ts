@@ -8,16 +8,16 @@ import {
   resolveMemberMainModel,
   selectConfiguredModel,
   toStringRecord,
-} from "@opendesignbot/adapters";
+} from "@designpod/adapters";
 import type {
   Actor,
   AiConsentQuery,
   AiConsentStatus,
   AiRecipient,
   SettingsScope,
-} from "@opendesignbot/contracts";
-import { AI_DISCLOSURE_VERSION, AI_PRIVACY_URL } from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import { AI_DISCLOSURE_VERSION, AI_PRIVACY_URL } from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
 import {
   findDefaultVoiceCredential,
   findModelCredential,
@@ -26,7 +26,7 @@ import {
   listVoicePreferences,
   modelRoleTarget,
   voicePreferenceTarget,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { includedVoice, voiceCredentialServer } from "../calls/voice.js";
 import { getPageRevisionRecipient } from "../content/page-revisions.js";
 import type { RouterDeps } from "../router.js";

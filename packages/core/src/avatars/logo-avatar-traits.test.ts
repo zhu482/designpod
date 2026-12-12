@@ -1,4 +1,4 @@
-import { BOT_COLORS } from "@opendesignbot/contracts";
+import { BOT_COLORS } from "@designpod/contracts";
 import { describe, expect, it } from "vitest";
 import { seededLogoAvatarColor } from "./logo-avatar-traits.js";
 

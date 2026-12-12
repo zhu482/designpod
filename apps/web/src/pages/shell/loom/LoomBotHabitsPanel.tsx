@@ -9,9 +9,9 @@ import type {
   LoomHabitStyleRule,
   LoomHabitToolItem,
   LoomHabitVisualBoard,
-} from "@loom/contracts/habits";
-import { LOOM_HABIT_LIMITS, LOOM_HABIT_TYPES } from "@loom/contracts/habits";
-import { Input, Textarea } from "@opendesignbot/ui-web";
+} from "@designpod/canvas-contracts/habits";
+import { LOOM_HABIT_LIMITS, LOOM_HABIT_TYPES } from "@designpod/canvas-contracts/habits";
+import { Input, Textarea } from "@designpod/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check,

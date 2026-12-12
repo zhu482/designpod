@@ -1,5 +1,5 @@
-import type { MessageBlock } from "@opendesignbot/contracts";
-import { newestPageCards, pageCardSuperseded } from "@opendesignbot/core";
+import type { MessageBlock } from "@designpod/contracts";
+import { newestPageCards, pageCardSuperseded } from "@designpod/core";
 
 export type PageBlock = Extract<MessageBlock, { kind: "page" }>;
 

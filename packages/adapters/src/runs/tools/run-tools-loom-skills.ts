@@ -1,12 +1,12 @@
-import { parseSkillMd } from "@opendesignbot/core";
+import { parseSkillMd } from "@designpod/core";
 import {
   readLoomBotDisabledSkillsSync,
   writeLoomBotDisabledSkillsSync,
-} from "@loom/engine/lifecycle-cleanup";
+} from "@designpod/studio-engine/lifecycle-cleanup";
 import {
   createOfficialSkillsMirror,
   type OfficialSkillCatalogItem,
-} from "@loom/engine/official-skills-mirror";
+} from "@designpod/studio-engine/official-skills-mirror";
 import { listAgentSkillRecords, skillCreateFromTool } from "../../tools/skill-tools.js";
 import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";

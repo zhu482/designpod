@@ -11,15 +11,15 @@ import {
   UserDevices,
   unwrapEnvFromKeyManager,
   userDeviceForwardSecret,
-} from "@opendesignbot/adapters";
-import { resolveMeetingSigningKey } from "@opendesignbot/core/node/secrets-guard";
+} from "@designpod/adapters";
+import { resolveMeetingSigningKey } from "@designpod/core/node/secrets-guard";
 import {
   createDb,
   createThreadEvents,
   installAuditEventStore,
   installSecurityEventStore,
   runAsSystem,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { setAccountActive } from "../account/account-status.js";
 import { loadEnv } from "../env.js";
 

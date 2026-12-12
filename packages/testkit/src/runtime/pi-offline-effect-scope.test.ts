@@ -1,4 +1,4 @@
-import { PiAgentRuntime } from "@opendesignbot/adapters";
+import { PiAgentRuntime } from "@designpod/adapters";
 import { expect, it, vi } from "vitest";
 import {
   recordEffect,

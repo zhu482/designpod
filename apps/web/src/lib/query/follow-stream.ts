@@ -1,4 +1,4 @@
-import { isRetryableError, reconnectDelayMs, retryDelayMs } from "@opendesignbot/core";
+import { isRetryableError, reconnectDelayMs, retryDelayMs } from "@designpod/core";
 
 /** The first wait between failed stream opens, doubling per consecutive failure. */
 const OPEN_RETRY_BASE_MS = 1_000;

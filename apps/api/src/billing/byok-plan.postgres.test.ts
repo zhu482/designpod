@@ -1,9 +1,9 @@
-import type { MediaGenerationProvider, SandboxProvider } from "@opendesignbot/adapter-kit";
-import type * as Adapters from "@opendesignbot/adapters";
-import { BillingEmulator, sandboxAllowance } from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import { BYOK_TIERS } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { MediaGenerationProvider, SandboxProvider } from "@designpod/adapter-kit";
+import type * as Adapters from "@designpod/adapters";
+import { BillingEmulator, sandboxAllowance } from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import { BYOK_TIERS } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
 import {
   asSystem,
   billingAccountForOrganization,
@@ -12,12 +12,12 @@ import {
   createDb,
   planComputerSize,
   spaceHasModelAccess,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createBillingService } from "./billing.js";
 
 // Computer use is read from runs and deployment settings that other suites share; tests set it.
-vi.mock("@opendesignbot/adapters", async (importOriginal) => ({
+vi.mock("@designpod/adapters", async (importOriginal) => ({
   ...(await importOriginal<typeof Adapters>()),
   sandboxAllowance: vi.fn(async () => null),
 }));

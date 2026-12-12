@@ -1,5 +1,5 @@
-import type { AgentRunRequest } from "@opendesignbot/adapter-kit";
-import { createLogger, createTestSink, getLogger, installLogger } from "@opendesignbot/logging";
+import type { AgentRunRequest } from "@designpod/adapter-kit";
+import { createLogger, createTestSink, getLogger, installLogger } from "@designpod/logging";
 import { describe, expect, it, vi } from "vitest";
 import * as modelRoles from "../../models/model-roles.js";
 import { mainRole, withModelRoles } from "../../models/model-roles.test-support.js";

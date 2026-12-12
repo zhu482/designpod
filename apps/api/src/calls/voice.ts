@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/server";
-import type { AdapterContext, SecretStore } from "@opendesignbot/adapter-kit";
-import { SecretStoreUnavailableError, VoiceAccountError } from "@opendesignbot/adapter-kit";
+import type { AdapterContext, SecretStore } from "@designpod/adapter-kit";
+import { SecretStoreUnavailableError, VoiceAccountError } from "@designpod/adapter-kit";
 import {
   createVoiceProvider,
   isModelConnectionVoiceSecret,
@@ -16,11 +16,11 @@ import {
   serializeOpenAiCompatibleVoiceSecret,
   VoiceProviderUnavailableError,
   voiceCatalogEntry,
-} from "@opendesignbot/adapters";
-import type { Actor, SettingsScope, VoiceCredential, VoiceStatus } from "@opendesignbot/contracts";
-import { ConnectionSetupError, SettingsScopeSchema } from "@opendesignbot/contracts";
-import { ClientError, speakable, toUtterances } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import type { Actor, SettingsScope, VoiceCredential, VoiceStatus } from "@designpod/contracts";
+import { ConnectionSetupError, SettingsScopeSchema } from "@designpod/contracts";
+import { ClientError, speakable, toUtterances } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
 import {
   deleteUnreferencedCredentialSecret,
   findDefaultVoiceCredential,
@@ -38,9 +38,9 @@ import {
   selectVoicePreference,
   voicePreferenceTarget,
   withTransactionRetry,
-} from "@opendesignbot/db";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
-import { markExpectedFailure } from "@opendesignbot/logging/hono";
+} from "@designpod/db";
+import { bestEffort, getLogger } from "@designpod/logging";
+import { markExpectedFailure } from "@designpod/logging/hono";
 import type { Context, Hono } from "hono";
 import type { isTrustedOrigin } from "../auth/trusted-origins.js";
 import { readBoundedBody } from "../http/http-body.js";

@@ -1,5 +1,5 @@
-import { canonicalPiProviderId } from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
+import { canonicalPiProviderId } from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
 
 /**
  * Catalog provider ids a deployment lets its users connect, read from the environment the

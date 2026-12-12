@@ -1,8 +1,8 @@
-import { skillReadFromTool } from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import { buildSkillMd, parseSkillMd } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { Prisma } from "@opendesignbot/db";
+import { skillReadFromTool } from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import { buildSkillMd, parseSkillMd } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { Prisma } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { appHandler, handle } from "../router-test-support.js";

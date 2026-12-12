@@ -1,14 +1,14 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useTimeout } from "@opendesignbot/chat-ui/hooks";
-import type { MessageBlock } from "@opendesignbot/contracts";
+import { useTimeout } from "@designpod/chat-ui/hooks";
+import type { MessageBlock } from "@designpod/contracts";
 import {
   appConnectedInput,
   customMcpServerInput,
   findCuratedApp,
   normalizeCuratedEndpoint,
-} from "@opendesignbot/core";
-import { bestEffort } from "@opendesignbot/logging/best-effort";
-import { Button, cn, Input } from "@opendesignbot/ui-web";
+} from "@designpod/core";
+import { bestEffort } from "@designpod/logging/best-effort";
+import { Button, cn, Input } from "@designpod/ui-web";
 import { ExternalLink } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { BuiCard } from "../../../components/ai/primitives";

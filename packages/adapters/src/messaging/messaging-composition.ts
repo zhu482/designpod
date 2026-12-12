@@ -1,5 +1,5 @@
-import type { MessagingSurface, SecretStore } from "@opendesignbot/adapter-kit";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { MessagingSurface, SecretStore } from "@designpod/adapter-kit";
+import type { PrismaClient } from "@designpod/db";
 import { SlackInstallProvider } from "../providers/messaging/slack/slack-install-provider.js";
 import type { SecretCleanupDeps } from "../secrets/secret-cleanup.js";
 import { InstalledMessagingSurface } from "./installed-messaging-surface.js";

@@ -7,14 +7,14 @@ import type {
   CreateRoutineInput,
   McpServerConfigInput,
   OdbBotImport,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   AGENT_IMPORT_MAX_FILE_LENGTH,
   isValidTimeZone,
   McpServerConfigInput as McpServerConfigSchema,
   ODB_BOT_EXPORT_PATH,
-} from "@opendesignbot/contracts";
-import type { GrokBot, RoutineTriggersAvailable } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import type { GrokBot, RoutineTriggersAvailable } from "@designpod/core";
 import {
   AGENT_IMPORT_PROVIDER_KEYS,
   grokRoutineTrigger,
@@ -30,7 +30,7 @@ import {
   readAgentImportConfig,
   readGrokBotExportJson,
   readOdbBotImportJson,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import { isCatalogProviderBaseUrl, listPiCatalog } from "../runtime/pi/models/pi-models.js";
 
 /**

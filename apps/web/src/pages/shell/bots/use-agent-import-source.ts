@@ -4,15 +4,15 @@ import type {
   AgentImportMemoryDestination,
   AgentImportPlan,
   Bot,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   AGENT_IMPORT_MAX_BATCH,
   BOT_INSTRUCTIONS_MAX_LENGTH,
   GROK_BOT_EXPORT_MAX_LENGTH,
   GROK_BOT_EXPORT_PATH,
   ODB_BOT_EXPORT_PATH,
-} from "@opendesignbot/contracts";
-import type { AgentImportReader, GrokBot } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import type { AgentImportReader, GrokBot } from "@designpod/core";
 import {
   AGENT_IMPORT_ARCHIVE_LIMITS,
   AGENT_IMPORT_NOT_FOUND,
@@ -31,7 +31,7 @@ import {
   parseGrokBotExport,
   readOdbBotExport,
   textHash,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import { useEffect, useRef, useState } from "react";
 import { readAgentDocument } from "../../../lib/bots/agent-document";
 import {

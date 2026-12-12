@@ -8,8 +8,8 @@ import type {
   CloudAgentReplyRequest,
   CloudAgentSnapshot,
   CloudAgentStatus,
-} from "@opendesignbot/adapter-kit";
-import { CloudAgentRequestRejected, CloudAgentRetryLater } from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
+import { CloudAgentRequestRejected, CloudAgentRetryLater } from "@designpod/adapter-kit";
 import { z } from "zod";
 import type { RemoteMcpOptions } from "../../../mcp/remote-mcp.js";
 import { callRemoteMcpTool } from "../../../mcp/remote-mcp.js";

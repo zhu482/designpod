@@ -1,7 +1,7 @@
 import path from "node:path";
-import type { DesktopReachability, DesktopSetup } from "@opendesignbot/contracts";
-import { parseServerHeaders } from "@opendesignbot/contracts";
-import { bestEffort } from "@opendesignbot/logging";
+import type { DesktopReachability, DesktopSetup } from "@designpod/contracts";
+import { parseServerHeaders } from "@designpod/contracts";
+import { bestEffort } from "@designpod/logging";
 import type { Session } from "electron";
 import { app, BrowserWindow, nativeTheme, screen, shell } from "electron";
 import { desktop } from "../desktop-state.js";

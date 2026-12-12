@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useTimeout } from "@opendesignbot/chat-ui/hooks";
-import type { BotSecretMetadata, SettingsScope, VaultRevealed } from "@opendesignbot/contracts";
+import { useTimeout } from "@designpod/chat-ui/hooks";
+import type { BotSecretMetadata, SettingsScope, VaultRevealed } from "@designpod/contracts";
 import {
   BotSecretName,
   cardExpiry,
@@ -8,10 +8,10 @@ import {
   hasVaultAccess,
   otherSitesText,
   vaultKind,
-} from "@opendesignbot/contracts";
-import { siteHost } from "@opendesignbot/core";
-import { vaultBotsLine } from "@opendesignbot/i18n/vault";
-import { Button } from "@opendesignbot/ui-web";
+} from "@designpod/contracts";
+import { siteHost } from "@designpod/core";
+import { vaultBotsLine } from "@designpod/i18n/vault";
+import { Button } from "@designpod/ui-web";
 import {
   Check,
   Copy,

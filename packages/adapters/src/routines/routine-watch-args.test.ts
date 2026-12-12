@@ -1,4 +1,4 @@
-import { RoutineWatchSchema } from "@opendesignbot/contracts";
+import { RoutineWatchSchema } from "@designpod/contracts";
 import { describe, expect, it, vi } from "vitest";
 import type { RoutineWatchDeps } from "./routine-watch.js";
 import { validateRoutineWatch } from "./routine-watch.js";

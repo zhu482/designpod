@@ -6,9 +6,9 @@ import {
   isCloudMetadataAddress,
   isLocalhostOrLoopbackIp,
   isNonPublicAddress,
-} from "@opendesignbot/contracts";
-import { cancelResponseBody } from "@opendesignbot/core";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/contracts";
+import { cancelResponseBody } from "@designpod/core";
+import { bestEffort } from "@designpod/logging";
 import { Agent } from "undici";
 import {
   combineSignals,

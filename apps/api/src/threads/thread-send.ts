@@ -1,9 +1,9 @@
 import { ORPCError } from "@orpc/server";
-import type { CodexLiveCatalog } from "@opendesignbot/adapters";
-import { nativeCalendarDeviceDigest } from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import { AttachmentValidationError, ClientError, MODEL_REQUIRED_SEND_ERROR } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { CodexLiveCatalog } from "@designpod/adapters";
+import { nativeCalendarDeviceDigest } from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import { AttachmentValidationError, ClientError, MODEL_REQUIRED_SEND_ERROR } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
 import { assertTeachingSendAllowed } from "../bots/taught-skills.js";
 import type { RouterDeps } from "../router.js";
 import { botsRunOwnModels, modelSetup } from "../routes/shared.js";

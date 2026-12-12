@@ -1,4 +1,4 @@
-import type { CalendarOperation, CalendarResponse } from "@opendesignbot/contracts";
+import type { CalendarOperation, CalendarResponse } from "@designpod/contracts";
 import type { AdapterContext, ConnectedConnector } from "./types.js";
 
 export type ConnectedCalendarOperation = Extract<

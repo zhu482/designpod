@@ -1,9 +1,9 @@
-import * as adapters from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import { AI_DISCLOSURE_VERSION } from "@opendesignbot/contracts";
-import type * as Database from "@opendesignbot/db";
-import { admitSpeech, remainingSpeechAllowance, settleSpeech } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+import * as adapters from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import { AI_DISCLOSURE_VERSION } from "@designpod/contracts";
+import type * as Database from "@designpod/db";
+import { admitSpeech, remainingSpeechAllowance, settleSpeech } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VoiceDeps } from "../calls/voice.js";
 import {
@@ -16,7 +16,7 @@ import {
 } from "../calls/voice.js";
 import { deploymentVoiceFromEnv } from "./deployment-config.js";
 
-vi.mock("@opendesignbot/db", async (original) => ({
+vi.mock("@designpod/db", async (original) => ({
   ...(await original<typeof Database>()),
   admitSpeech: vi.fn(async () => "speech-call"),
   settleSpeech: vi.fn(async () => {}),

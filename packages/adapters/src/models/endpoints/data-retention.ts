@@ -1,6 +1,6 @@
 import type { Api, Model, SimpleStreamOptions } from "@earendil-works/pi-ai";
-import type { ModelConnectInput } from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
+import type { ModelConnectInput } from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
 import { modelProviderDefinition } from "../model-provider-registry.js";
 
 /** A request for zero data retention that the chosen provider or checker cannot enforce. */

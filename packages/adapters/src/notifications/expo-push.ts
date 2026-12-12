@@ -6,11 +6,11 @@ import type {
   JobPublisher,
   NotificationMessage,
   NotificationProvider,
-} from "@opendesignbot/adapter-kit";
-import { pushReceiptJob } from "@opendesignbot/adapter-kit";
-import { chatAlertNeedsAttention } from "@opendesignbot/contracts";
-import { ResponseTooLargeError, readResponseWithin } from "@opendesignbot/core";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { pushReceiptJob } from "@designpod/adapter-kit";
+import { chatAlertNeedsAttention } from "@designpod/contracts";
+import { ResponseTooLargeError, readResponseWithin } from "@designpod/core";
+import { bestEffort, getLogger } from "@designpod/logging";
 import type { IncomingCallPush, VoipPushProvider } from "../calls/apns-voip.js";
 import { combineSignals } from "../integrations/connector-safety.js";
 import { credentialDigest } from "../secrets/credential-digest.js";

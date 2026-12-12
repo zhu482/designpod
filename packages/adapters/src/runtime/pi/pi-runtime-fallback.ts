@@ -9,13 +9,13 @@ import type {
 } from "@earendil-works/pi-ai";
 import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
 import { AssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
-import type { AgentRunRequest, ConnectorTool } from "@opendesignbot/adapter-kit";
+import type { AgentRunRequest, ConnectorTool } from "@designpod/adapter-kit";
 import {
   isModelCredentialRejected,
   isRetryableProviderUnavailable,
   isTransientModelError,
-} from "@opendesignbot/adapter-kit";
-import type { ModelBackupOutcome } from "@opendesignbot/core";
+} from "@designpod/adapter-kit";
+import type { ModelBackupOutcome } from "@designpod/core";
 import {
   abortableDelay,
   isMalformedToolCallArguments,
@@ -23,8 +23,8 @@ import {
   MODEL_OUTPUT_CUT_ERROR,
   MODEL_OUTPUT_LIMIT_ERROR,
   MODEL_REQUEST_LIMIT_ERROR,
-} from "@opendesignbot/core";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/core";
+import { getLogger } from "@designpod/logging";
 import { groqRequestContextWindow } from "../../models/endpoints/groq-request-budget.js";
 import { affordableOpenRouterOutput } from "../../models/endpoints/openrouter-output-budget.js";
 import type { PacerSlot } from "../../models/endpoints/token-pacer.js";

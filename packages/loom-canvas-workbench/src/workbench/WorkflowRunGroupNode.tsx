@@ -1,10 +1,10 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useReactFlow, useStore, ViewportPortal, type Node, type NodeProps } from '@xyflow/react';
-import { Button } from '@loom/components';
+import { Button } from '@designpod/canvas-components';
 import { Check, ChevronDown, ChevronUp, CircleAlert, Layers, Package, X } from 'lucide-react';
 import { CanvasNodeActions } from './CanvasNodeActions';
 import { CanvasGroupFrame } from './CanvasGroupFrame';
-import type { WorkflowCanvasRun } from '@loom/contracts';
+import type { WorkflowCanvasRun } from '@designpod/canvas-contracts';
 import { workflowRunSteps, type WorkflowRunGroupLayout } from './workflow-run-group';
 import styles from './WorkflowRunGroupNode.module.css';
 import { wrg } from '../locales/workflow-run-group';

@@ -15,9 +15,9 @@ import type {
   LoomHabitToolItem,
   LoomHabitVisualBoard,
   LoomHabitVisualBoardUpsertInput,
-} from "@loom/contracts/habits";
-import { isLoomHabitRuleType, LOOM_HABIT_LIMITS, LOOM_HABIT_TYPES } from "@loom/contracts/habits";
-import type { LoomPersonalAsset } from "@loom/contracts/ipc";
+} from "@designpod/canvas-contracts/habits";
+import { isLoomHabitRuleType, LOOM_HABIT_LIMITS, LOOM_HABIT_TYPES } from "@designpod/canvas-contracts/habits";
+import type { LoomPersonalAsset } from "@designpod/canvas-contracts/ipc";
 import { writeFileAtomicSync } from "./atomic-fs.js";
 import { readLoomBotDisabledSkillsSync } from "./lifecycle-cleanup.js";
 import { isLoomZhLocale, pickLoomText } from "./locale-utils.js";

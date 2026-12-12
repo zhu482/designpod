@@ -3,9 +3,9 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, rename, rmdir } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { PAGE_APP_TOKEN } from "@opendesignbot/contracts";
-import { deadlineSignal, pollUntil } from "@opendesignbot/core";
-import { bestEffort } from "@opendesignbot/logging";
+import { PAGE_APP_TOKEN } from "@designpod/contracts";
+import { deadlineSignal, pollUntil } from "@designpod/core";
+import { bestEffort } from "@designpod/logging";
 import {
   buildPageAppBundle,
   findBundle,

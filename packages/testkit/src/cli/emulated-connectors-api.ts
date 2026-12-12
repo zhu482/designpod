@@ -7,9 +7,9 @@ import {
   FakeComposioClient,
   PipedreamConnector,
   ThirdPartyConnectorEmulator,
-} from "@opendesignbot/adapters";
-import { createApp } from "@opendesignbot/api/app";
-import { stopOnShutdownSignals } from "@opendesignbot/core/node/shutdown-signals";
+} from "@designpod/adapters";
+import { createApp } from "@designpod/api/app";
+import { stopOnShutdownSignals } from "@designpod/core/node/shutdown-signals";
 
 /**
  * The API with offline app connectors, for developing a client's connect flow with no vendor

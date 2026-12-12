@@ -1,8 +1,8 @@
 import {
   readLoomBotDisabledSkillsSync,
   syncLoomSkillRenameOrDelete,
-} from "@loom/engine/lifecycle-cleanup";
-import { redactSecrets } from "@opendesignbot/core";
+} from "@designpod/studio-engine/lifecycle-cleanup";
+import { redactSecrets } from "@designpod/core";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
 import { approvalDetailLength, MAX_APPROVAL_SUMMARY_LENGTH } from "../../approvals/approval-ask.js";
 import {

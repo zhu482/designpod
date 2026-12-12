@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
-import { COMPUTER_ALLOWANCE_USED_ERROR } from "@opendesignbot/contracts";
-import { SCREEN_RECONNECT_STABLE_MS } from "@opendesignbot/core";
-import { deferred } from "@opendesignbot/core/test-async";
+import { COMPUTER_ALLOWANCE_USED_ERROR } from "@designpod/contracts";
+import { SCREEN_RECONNECT_STABLE_MS } from "@designpod/core";
+import { deferred } from "@designpod/core/test-async";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import type { Root } from "react-dom/client";
@@ -16,7 +16,7 @@ vi.mock("@lingui/react/macro", () => ({
     t: (parts: TemplateStringsArray, ...values: unknown[]) => String.raw(parts, ...values),
   }),
 }));
-vi.mock("@opendesignbot/ui-web", () => ({
+vi.mock("@designpod/ui-web", () => ({
   Button: (props: ComponentProps<"button">) => <button type="button" {...props} />,
   Spinner: () => null,
 }));

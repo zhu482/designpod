@@ -1,12 +1,12 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { BotAvatarSet } from "@opendesignbot/contracts";
-import { BOT_NAME_MAX_LENGTH } from "@opendesignbot/contracts";
+import type { BotAvatarSet } from "@designpod/contracts";
+import { BOT_NAME_MAX_LENGTH } from "@designpod/contracts";
 import {
   newBotLook,
   newBotLookInput,
   newBotPreviewIdentity,
   ORGANIC_PREVIEW_IDENTITIES,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import {
   BotAvatar,
   Button,
@@ -16,7 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
   Input,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { useRef, useState } from "react";
 import { useSave } from "../../../lib/query/query";
 import type { RpcClient } from "../../../lib/query/rpc";

@@ -1,5 +1,5 @@
-import type { SecurityEventInput, SecurityEventType } from "@opendesignbot/db";
-import { recordSecurityEvent } from "@opendesignbot/db";
+import type { SecurityEventInput, SecurityEventType } from "@designpod/db";
+import { recordSecurityEvent } from "@designpod/db";
 
 type AuditedProcedure = {
   type: SecurityEventType;

@@ -1,5 +1,5 @@
-import { ConnectionSetupError } from "@opendesignbot/contracts";
-import { getLogger } from "@opendesignbot/logging";
+import { ConnectionSetupError } from "@designpod/contracts";
+import { getLogger } from "@designpod/logging";
 import { describe, expect, it, vi } from "vitest";
 import {
   executeGraphqlOperation,

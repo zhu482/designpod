@@ -1,4 +1,4 @@
-import { DEFAULT_MODEL_MAX_TOKENS } from "@opendesignbot/contracts";
+import { DEFAULT_MODEL_MAX_TOKENS } from "@designpod/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   billedPromptTokens,

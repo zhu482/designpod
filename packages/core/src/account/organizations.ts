@@ -1,4 +1,4 @@
-import type { OrganizationList, SpaceMembers } from "@opendesignbot/contracts";
+import type { OrganizationList, SpaceMembers } from "@designpod/contracts";
 
 type Organization = OrganizationList["organizations"][number];
 

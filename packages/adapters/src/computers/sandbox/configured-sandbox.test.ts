@@ -1,5 +1,5 @@
-import type { ComputerRef } from "@opendesignbot/adapter-kit";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { ComputerRef } from "@designpod/adapter-kit";
+import type { PrismaClient } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import { FakeSandboxProvider } from "../../providers/computer/fake/fake-sandbox.js";
 import type { ComputerProviderSelection, StoredComputerSettings } from "./configured-sandbox.js";

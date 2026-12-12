@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { CalendarOperation } from "@opendesignbot/contracts";
-import { NATIVE_CALENDAR_WINDOW_MS } from "@opendesignbot/contracts";
+import type { CalendarOperation } from "@designpod/contracts";
+import { NATIVE_CALENDAR_WINDOW_MS } from "@designpod/contracts";
 import {
   asSystem,
   contentEncryptionStatus,
@@ -10,7 +10,7 @@ import {
   LocalKeyProvider,
   provisionMessagingIdentity,
   runAsTenant,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { InMemoryRealtimeFanout } from "../notifications/realtime.js";
 import {

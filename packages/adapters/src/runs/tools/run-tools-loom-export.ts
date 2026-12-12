@@ -1,12 +1,12 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname } from "node:path";
-import type { LoomCanvasRecord } from "@loom/contracts/ipc";
+import type { LoomCanvasRecord } from "@designpod/canvas-contracts/ipc";
 import {
   exportHtmlOrMarkdownToPdf,
   exportPresentationHtmlToPptxBytes,
   exportTableToFormat,
-} from "@loom/engine/artifact-export";
-import type { PresentationAspectRatio } from "@loom/engine/surgical-edits";
+} from "@designpod/studio-engine/artifact-export";
+import type { PresentationAspectRatio } from "@designpod/studio-engine/surgical-edits";
 import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import {

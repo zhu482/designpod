@@ -13,7 +13,7 @@ import type {
   ToolQuestion,
   ToolQuestionAnswer,
   VoiceAccountErrorCode,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 
 export interface AdapterContext {
   operationId: string;

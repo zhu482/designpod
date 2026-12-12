@@ -1,5 +1,5 @@
-import type { ConnectorTool } from "@opendesignbot/adapter-kit";
-import { humanizeToolName } from "@opendesignbot/core";
+import type { ConnectorTool } from "@designpod/adapter-kit";
+import { humanizeToolName } from "@designpod/core";
 import { composioOutgoingDraft, composioSessionToolBatch } from "./composio-batch.js";
 
 export function asConnectorTools(input: unknown): ConnectorTool[] {

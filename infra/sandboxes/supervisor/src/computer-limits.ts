@@ -1,4 +1,4 @@
-import { bestEffort, getLogger, runWithLogContext } from "@opendesignbot/logging";
+import { bestEffort, getLogger, runWithLogContext } from "@designpod/logging";
 import type Docker from "dockerode";
 
 /** A computer whose every command fails costs one reading in this time. */

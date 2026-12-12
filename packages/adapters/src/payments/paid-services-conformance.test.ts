@@ -1,4 +1,4 @@
-import type { AdapterContext, PaidServiceProvider } from "@opendesignbot/adapter-kit";
+import type { AdapterContext, PaidServiceProvider } from "@designpod/adapter-kit";
 import { describe, expect, it } from "vitest";
 import { TregPaidServiceProvider } from "../providers/paid-service/treg/treg-paid-services.js";
 import { FakePaidServiceProvider } from "./paid-services-factory.js";

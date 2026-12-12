@@ -1,5 +1,5 @@
-import type { BillingStatus, ByokInterval } from "@opendesignbot/contracts";
-import { ByokTierSchema } from "@opendesignbot/contracts";
+import type { BillingStatus, ByokInterval } from "@designpod/contracts";
+import { ByokTierSchema } from "@designpod/contracts";
 
 type ByokTierOffer = NonNullable<BillingStatus["byokTiers"]>[number];
 

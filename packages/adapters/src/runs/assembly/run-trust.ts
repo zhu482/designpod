@@ -1,5 +1,5 @@
-import type { MessageBlock } from "@opendesignbot/contracts";
-import type { ActionApprovalRule } from "@opendesignbot/core";
+import type { MessageBlock } from "@designpod/contracts";
+import type { ActionApprovalRule } from "@designpod/core";
 import {
   BACKGROUND_HELPER_TRIGGER,
   connectorKindFromToolName,
@@ -7,15 +7,15 @@ import {
   inboundRoutinePrompts,
   SITE_SENDING_TOOLS,
   siteAlwaysAllowed,
-} from "@opendesignbot/core";
-import { sitesInText, urlSite } from "@opendesignbot/core/egress";
+} from "@designpod/core";
+import { sitesInText, urlSite } from "@designpod/core/egress";
 import {
   findAutoReviewPreference,
   listApprovalRules,
   readMessageBlocks,
   storedBatchActions,
   storedMessageBlocks,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import {
   boundDirectApprovalDetails,
   catalogApprovalDetails,

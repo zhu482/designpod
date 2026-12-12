@@ -1,7 +1,7 @@
 import { ORPCError } from "@orpc/server";
-import type { Auth } from "@opendesignbot/auth";
-import type { Actor } from "@opendesignbot/contracts";
-import { IDENTITY_CONFIRMATION_REQUIRED } from "@opendesignbot/contracts";
+import type { Auth } from "@designpod/auth";
+import type { Actor } from "@designpod/contracts";
+import { IDENTITY_CONFIRMATION_REQUIRED } from "@designpod/contracts";
 
 /**
  * Guards a procedure that reveals sensitive data: the calling session must have confirmed its

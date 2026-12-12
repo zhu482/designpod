@@ -1,9 +1,9 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { LoomPersonalAsset, LoomPersonalAssetListResult } from "@loom/contracts/ipc";
-import type { LibraryGraphLineageData } from "@loom/contracts/library";
-import type { Actor } from "@opendesignbot/contracts";
+import type { LoomPersonalAsset, LoomPersonalAssetListResult } from "@designpod/canvas-contracts/ipc";
+import type { LibraryGraphLineageData } from "@designpod/canvas-contracts/library";
+import type { Actor } from "@designpod/contracts";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mountLoomRoutes } from "./loom-routes.js";

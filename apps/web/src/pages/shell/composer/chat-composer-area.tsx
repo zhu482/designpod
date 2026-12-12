@@ -1,10 +1,10 @@
 import { useLingui } from "@lingui/react/macro";
-import { buildPresentationScopedPrompt } from "@loom/canvas-host/panels/presentation";
-import { buildWebPageScopedPrompt } from "@loom/canvas-host/panels/webpage";
-import { onLoomCanvasEvent } from "@loom/canvas-workbench/events";
-import type { AgentSkillCatalogEntry, Bot, Group, ThreadSnapshot } from "@opendesignbot/contracts";
-import { messageAuthorName } from "@opendesignbot/core";
-import { toast } from "@opendesignbot/ui-web";
+import { buildPresentationScopedPrompt } from "@designpod/canvas-host/panels/presentation";
+import { buildWebPageScopedPrompt } from "@designpod/canvas-host/panels/webpage";
+import { onLoomCanvasEvent } from "@designpod/canvas-workbench/events";
+import type { AgentSkillCatalogEntry, Bot, Group, ThreadSnapshot } from "@designpod/contracts";
+import { messageAuthorName } from "@designpod/core";
+import { toast } from "@designpod/ui-web";
 import { Layers, Sparkles, Waypoints } from "lucide-react";
 import type { ComponentProps } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";

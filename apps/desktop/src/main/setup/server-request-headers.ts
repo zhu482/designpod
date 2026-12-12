@@ -1,4 +1,4 @@
-import type { DesktopSetup } from "@opendesignbot/contracts";
+import type { DesktopSetup } from "@designpod/contracts";
 import type { Session } from "electron";
 import { serverHeadersFor } from "./setup-config.js";
 

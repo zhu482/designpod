@@ -1,5 +1,5 @@
-import type { SemanticMemoryResponse } from "@opendesignbot/adapter-kit";
-import { getLogger } from "@opendesignbot/logging";
+import type { SemanticMemoryResponse } from "@designpod/adapter-kit";
+import { getLogger } from "@designpod/logging";
 
 /**
  * The memory provider refused the operator's account, so memory is off until someone fixes it.

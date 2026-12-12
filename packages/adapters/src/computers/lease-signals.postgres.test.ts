@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { PrismaClient } from "@designpod/db";
 import {
   asSystem,
   computerLeaseTopic,
@@ -7,7 +7,7 @@ import {
   provisionMessagingIdentity,
   runAsSystem,
   runLeaseTopic,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { PostgresRealtimeFanout } from "../notifications/realtime.js";
 import { renewRunLease } from "../runs/lifecycle/run-lifecycle.js";

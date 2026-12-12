@@ -1,5 +1,5 @@
-import type { IntegrationCatalogResult, IntegrationCatalogSurface } from "@opendesignbot/contracts";
-import { ClientError, cancelResponseBody, isRecord } from "@opendesignbot/core";
+import type { IntegrationCatalogResult, IntegrationCatalogSurface } from "@designpod/contracts";
+import { ClientError, cancelResponseBody, isRecord } from "@designpod/core";
 
 const RESPONSE_LIMIT = 1_000_000;
 const SEARCH_LIMIT = 8;

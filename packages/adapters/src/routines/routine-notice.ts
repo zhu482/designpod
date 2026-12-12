@@ -1,11 +1,11 @@
-import type { RoutineEventChange } from "@opendesignbot/contracts";
-import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
+import type { RoutineEventChange } from "@designpod/contracts";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
 import {
   appendEventInTransaction,
   createThreadMessageInTransaction,
   THREAD_LOCK_TRANSACTION_OPTIONS,
-} from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import { stableStringify } from "./routine-watch.js";
 
 export type RoutineNoticeDeps = { prisma: PrismaClient; events: Pick<ThreadEvents, "notify"> };

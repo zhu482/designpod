@@ -1,4 +1,4 @@
-import type { LoomCanvasReadTextResult } from "@loom/contracts/ipc";
+import type { LoomCanvasReadTextResult } from "@designpod/canvas-contracts/ipc";
 import { buildLoomFileUrl } from "../ipc-transport";
 import { pickLocaleText } from "../locale-utils";
 import {

@@ -5,7 +5,7 @@ import {
   type LoomCanvasCollabLocalDragDetail,
   type LoomCanvasCollabPeer,
   onLoomCanvasEvent,
-} from "@loom/canvas-workbench";
+} from "@designpod/canvas-workbench";
 import { memo, useEffect, useRef, useState } from "react";
 import {
   buildLoomCanvasCollabWsUrl,

@@ -1,10 +1,10 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { i18n as coreI18n } from "@lingui/core";
 import { msg, t as coreT } from "@lingui/core/macro";
-import type { LoomPersonalAsset } from "@loom/contracts";
-import type { DesignSystemAssetSummary } from "@loom/contracts/design-system";
-import type { LoomWorkflowSummary } from "@loom/contracts/workflow-graph";
-import type { ComposerMention } from "@opendesignbot/core";
+import type { LoomPersonalAsset } from "@designpod/canvas-contracts";
+import type { DesignSystemAssetSummary } from "@designpod/canvas-contracts/design-system";
+import type { LoomWorkflowSummary } from "@designpod/canvas-contracts/workflow-graph";
+import type { ComposerMention } from "@designpod/core";
 import { encodeLoomAgentFileUrl, loomPersonalAssetsApi } from "../../../lib/loom/loom-api-client";
 
 export type ComposerLoomCommandGroup = "create" | "ecosystem";

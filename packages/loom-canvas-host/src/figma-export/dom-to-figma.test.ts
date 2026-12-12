@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { extractFigmaClipboardPayload } from "@loom/contracts";
+import { extractFigmaClipboardPayload } from "@designpod/canvas-contracts";
 import { inflateSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { convertDocumentToFigmaClipboard } from "./dom-to-figma";

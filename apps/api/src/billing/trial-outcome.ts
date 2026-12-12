@@ -1,7 +1,7 @@
-import type { BillingSubscriptionSnapshot } from "@opendesignbot/adapter-kit";
-import type { AnalyticsTrialOutcome } from "@opendesignbot/contracts";
-import type { BillingAccount } from "@opendesignbot/db";
-import { needsBillingPortal } from "@opendesignbot/db";
+import type { BillingSubscriptionSnapshot } from "@designpod/adapter-kit";
+import type { AnalyticsTrialOutcome } from "@designpod/contracts";
+import type { BillingAccount } from "@designpod/db";
+import { needsBillingPortal } from "@designpod/db";
 
 /**
  * What this sync says about a trial, once that is known: how it ended, or `recovered` when a

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
-import type { Bot, ComputerStatus, Me, ThreadMessage, ThreadSnapshot } from "@opendesignbot/contracts";
-import { THREAD_MESSAGE_TEXT_MAX_LENGTH } from "@opendesignbot/contracts";
-import { deferred, flush as flushTimer } from "@opendesignbot/core/test-async";
+import type { Bot, ComputerStatus, Me, ThreadMessage, ThreadSnapshot } from "@designpod/contracts";
+import { THREAD_MESSAGE_TEXT_MAX_LENGTH } from "@designpod/contracts";
+import { deferred, flush as flushTimer } from "@designpod/core/test-async";
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { composerHoldsUnsavedWork } from "../../../lib/composer/composer-draft";

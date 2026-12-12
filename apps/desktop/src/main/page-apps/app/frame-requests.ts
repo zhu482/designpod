@@ -1,6 +1,6 @@
-import type { PageState } from "@opendesignbot/contracts";
-import { PAGE_NOTIFY_BODY_MAX_LENGTH, PAGE_NOTIFY_TITLE_MAX_LENGTH } from "@opendesignbot/contracts";
-import { pageAskRequest, pageCopyRequest, pageLinkRequest, pageStateRequest } from "@opendesignbot/core";
+import type { PageState } from "@designpod/contracts";
+import { PAGE_NOTIFY_BODY_MAX_LENGTH, PAGE_NOTIFY_TITLE_MAX_LENGTH } from "@designpod/contracts";
+import { pageAskRequest, pageCopyRequest, pageLinkRequest, pageStateRequest } from "@designpod/core";
 
 /** What the page in the frame asked its app for, once it has been checked. */
 export type FrameRequest =

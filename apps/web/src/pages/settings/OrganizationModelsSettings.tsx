@@ -1,10 +1,10 @@
 import { useLingui } from "@lingui/react/macro";
-import type { OrganizationModelConnectInput } from "@opendesignbot/contracts";
+import type { OrganizationModelConnectInput } from "@designpod/contracts";
 import {
   OPENAI_COMPATIBLE_PROVIDER_ID,
   ORGANIZATION_MODEL_API_KEY_MIN_LENGTH,
-} from "@opendesignbot/contracts";
-import { organizationProviderChoices } from "@opendesignbot/i18n/model-provider";
+} from "@designpod/contracts";
+import { organizationProviderChoices } from "@designpod/i18n/model-provider";
 import {
   Button,
   DropdownMenu,
@@ -17,7 +17,7 @@ import {
   Input,
   OptionSelect,
   SectionHeading,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { Ellipsis as MoreHorizontal, Plus } from "lucide-react";
 import { useId, useState } from "react";

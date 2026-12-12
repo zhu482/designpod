@@ -6,7 +6,7 @@ import type {
   OdbDesktopBrowserExtractResult,
   OdbDesktopBrowserFetchedImage,
   OdbDesktopBrowserState,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import type { WebContents } from "electron";
 import { app, BrowserWindow, clipboard, ipcMain, Menu, WebContentsView } from "electron";
 import { desktopLocale } from "../i18n.js";

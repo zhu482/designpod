@@ -1,5 +1,5 @@
-import type { RunStatus } from "@opendesignbot/contracts";
-import { RUN_TRIGGERS, RunStatus as RunStatusSchema } from "@opendesignbot/contracts";
+import type { RunStatus } from "@designpod/contracts";
+import { RUN_TRIGGERS, RunStatus as RunStatusSchema } from "@designpod/contracts";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { isRunTerminalEvent } from "../messages/events.js";

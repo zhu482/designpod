@@ -7,7 +7,7 @@ import {
   type RichInlineInputElement,
   type RichInlineSurfaceChangeMeta,
   type RichInlineToken,
-} from "@loom/components";
+} from "@designpod/canvas-components";
 import { getCanvasActiveLocale } from "../platform/canvas-locale";
 
 export interface InlineCanvasAttachmentItem {

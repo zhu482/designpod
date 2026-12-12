@@ -1,16 +1,16 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import type { AuthInteraction, Credential, OAuthCredential } from "@earendil-works/pi-ai";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
-import type { SecretStore } from "@opendesignbot/adapter-kit";
+import type { SecretStore } from "@designpod/adapter-kit";
 import type {
   ModelOAuthBegin,
   ModelSignInCancelReason,
   SettingsScope,
-} from "@opendesignbot/contracts";
-import { retry } from "@opendesignbot/core";
-import type { Prisma, PrismaClient } from "@opendesignbot/db";
-import { runAsSystem, runAsTenant } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/contracts";
+import { retry } from "@designpod/core";
+import type { Prisma, PrismaClient } from "@designpod/db";
+import { runAsSystem, runAsTenant } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { ModelProviderNotAllowedError } from "../../../models/model-provider-allowlist.js";
 import type { ModelProviderDefinition } from "../../../models/model-provider-registry.js";
 import { modelProviders } from "../../../models/model-provider-registry.js";

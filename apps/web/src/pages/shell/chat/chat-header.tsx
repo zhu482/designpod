@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
-import type { LoomProjectSummary } from "@loom/contracts/ipc";
-import type { Bot, Group, ThreadSnapshot } from "@opendesignbot/contracts";
-import { MEETING_CALENDAR_RETURN_PARAM } from "@opendesignbot/contracts";
+import type { LoomProjectSummary } from "@designpod/canvas-contracts/ipc";
+import type { Bot, Group, ThreadSnapshot } from "@designpod/contracts";
+import { MEETING_CALENDAR_RETURN_PARAM } from "@designpod/contracts";
 import {
   BotAvatar,
   Button,
@@ -9,7 +9,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import {
   Check,
   ChevronDown,

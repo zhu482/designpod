@@ -3,23 +3,23 @@ import type {
   BackgroundJobPayloads,
   JobPublisher,
   ManagedConnectorProvider,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import {
   CONNECTION_CLEANUP_MAX_ATTEMPTS,
   connectionCleanupJob,
   connectionCleanupJobKey,
   RetryJobLaterError,
-} from "@opendesignbot/adapter-kit";
-import { ClientError } from "@opendesignbot/core";
-import type { Prisma, PrismaClient } from "@opendesignbot/db";
+} from "@designpod/adapter-kit";
+import { ClientError } from "@designpod/core";
+import type { Prisma, PrismaClient } from "@designpod/db";
 import {
   JsonColumnMismatchError,
   ProviderTransactionBusyError,
   readJsonColumn,
   reportJsonColumnOnce,
   runProviderTransaction,
-} from "@opendesignbot/db";
-import { getLogger, unwrapJobPayload } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger, unwrapJobPayload } from "@designpod/logging";
 import { z } from "zod";
 import { advisoryLock } from "../locks/advisory-lock.js";
 import { sanitizeIntegrationError } from "../providers/integration/composio/composio-connector.js";

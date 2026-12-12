@@ -1,6 +1,6 @@
-import type { AdapterContext, ComputerRef } from "@opendesignbot/adapter-kit";
-import { SandboxRequestRejectedError } from "@opendesignbot/adapter-kit";
-import * as Logging from "@opendesignbot/logging";
+import type { AdapterContext, ComputerRef } from "@designpod/adapter-kit";
+import { SandboxRequestRejectedError } from "@designpod/adapter-kit";
+import * as Logging from "@designpod/logging";
 import type { JSDOM } from "jsdom";
 import { describe, expect, it, vi } from "vitest";
 import { ComputerBrowserProvider } from "../computers/screens/computer-browser.js";

@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { passkeyOfferDismissedKey, shouldOfferPasskey } from "@opendesignbot/core";
-import { Button } from "@opendesignbot/ui-web";
+import { passkeyOfferDismissedKey, shouldOfferPasskey } from "@designpod/core";
+import { Button } from "@designpod/ui-web";
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { authClient } from "../../lib/auth/auth";

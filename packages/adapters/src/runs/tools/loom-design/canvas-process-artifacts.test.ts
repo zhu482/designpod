@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { LoomCanvasRecord } from "@loom/contracts/ipc";
-import { LoomCanvasStore } from "@loom/engine/canvas-store";
+import type { LoomCanvasRecord } from "@designpod/canvas-contracts/ipc";
+import { LoomCanvasStore } from "@designpod/studio-engine/canvas-store";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   computeUpstreamProcessLayout,

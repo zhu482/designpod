@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { toast } from "@opendesignbot/ui-web";
+import { toast } from "@designpod/ui-web";
 import type { ReactNode } from "react";
 import { act } from "react";
 import type { Root } from "react-dom/client";

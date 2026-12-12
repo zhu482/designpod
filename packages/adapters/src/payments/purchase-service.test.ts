@@ -1,5 +1,5 @@
-import type { AdapterContext } from "@opendesignbot/adapter-kit";
-import { PaymentWalletDisconnected, PaymentWalletRequestRejected } from "@opendesignbot/adapter-kit";
+import type { AdapterContext } from "@designpod/adapter-kit";
+import { PaymentWalletDisconnected, PaymentWalletRequestRejected } from "@designpod/adapter-kit";
 import { Challenge, Credential } from "mppx";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { SecretCleanup } from "../secrets/secret-cleanup.js";

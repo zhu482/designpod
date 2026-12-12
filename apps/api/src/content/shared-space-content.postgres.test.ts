@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { onError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
-import { skillReadFromTool } from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { asSystem, createDb, createGroupRepos, createRepos, runAsTenant } from "@opendesignbot/db";
-import { MarkdownMemoryStore } from "@opendesignbot/memory";
+import { skillReadFromTool } from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { asSystem, createDb, createGroupRepos, createRepos, runAsTenant } from "@designpod/db";
+import { MarkdownMemoryStore } from "@designpod/memory";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";

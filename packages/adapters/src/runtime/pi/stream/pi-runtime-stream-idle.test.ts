@@ -8,9 +8,9 @@ import type {
 } from "@earendil-works/pi-ai";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import { AssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
-import { isTransientModelError } from "@opendesignbot/adapter-kit";
-import { abortableDelay } from "@opendesignbot/core";
-import { deferred } from "@opendesignbot/core/test-async";
+import { isTransientModelError } from "@designpod/adapter-kit";
+import { abortableDelay } from "@designpod/core";
+import { deferred } from "@designpod/core/test-async";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createOpenAiCompatibleFetch } from "../models/pi-openai-compatible-provider.js";
 import { MODEL_STREAM_IDLE_TIMEOUT_MS, MODEL_STREAM_TIMEOUT_MS } from "../pi-runtime-limits.js";

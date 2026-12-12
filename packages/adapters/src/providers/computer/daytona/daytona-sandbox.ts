@@ -14,11 +14,11 @@ import type {
   UnreferencedMachine,
   UnreferencedMachineRecords,
   WorkspaceExportLimits,
-} from "@opendesignbot/adapter-kit";
-import { SandboxFileTooLargeError } from "@opendesignbot/adapter-kit";
-import { abortableDelay } from "@opendesignbot/core";
-import { boundedSandboxCommandTimeoutMs } from "@opendesignbot/core/node/sandbox-command";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { SandboxFileTooLargeError } from "@designpod/adapter-kit";
+import { abortableDelay } from "@designpod/core";
+import { boundedSandboxCommandTimeoutMs } from "@designpod/core/node/sandbox-command";
+import { getLogger } from "@designpod/logging";
 import {
   installPageBrowserCommand,
   privatePageInput,

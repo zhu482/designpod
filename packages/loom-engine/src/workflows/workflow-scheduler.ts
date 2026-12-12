@@ -1,5 +1,5 @@
 import { existsSync, readdirSync } from "node:fs";
-import type { LoomWorkflowDefinition } from "@loom/contracts/workflow-graph";
+import type { LoomWorkflowDefinition } from "@designpod/canvas-contracts/workflow-graph";
 import type { LoomWorkflowRunner } from "./workflow-runner.js";
 import type { LoomWorkflowStore } from "./workflow-store.js";
 

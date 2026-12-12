@@ -1,12 +1,12 @@
-import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
+import { SecretStoreUnavailableError } from "@designpod/adapter-kit";
 import {
   appendRoutineActivity,
   matchesRoutineWebhookFilter,
   readRoutineExtras,
-} from "@opendesignbot/adapters";
-import { hasValidBearerToken } from "@opendesignbot/core/node/secrets-guard";
+} from "@designpod/adapters";
+import { hasValidBearerToken } from "@designpod/core/node/secrets-guard";
 import type { Hono } from "hono";
-import { pickLoomText, resolveRequestLocale } from "@loom/engine";
+import { pickLoomText, resolveRequestLocale } from "@designpod/studio-engine";
 import { readBoundedBytes } from "../http/http-body.js";
 import { formatWebhookPrompt } from "../messaging/inbound-delivery.prompt.js";
 import { mountGithubWebhookRoute } from "./github-webhook.js";

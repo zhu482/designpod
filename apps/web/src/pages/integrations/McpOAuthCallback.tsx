@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { mobileMcpOAuthReturnUrl } from "@opendesignbot/contracts";
-import { Button } from "@opendesignbot/ui-web";
+import { mobileMcpOAuthReturnUrl } from "@designpod/contracts";
+import { Button } from "@designpod/ui-web";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { MCP_OAUTH_CHANNEL } from "../../lib/integrations/mcp-connect";

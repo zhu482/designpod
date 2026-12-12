@@ -1,4 +1,4 @@
-import { pickLoomText } from "@loom/engine";
+import { pickLoomText } from "@designpod/studio-engine";
 
 export interface StreamableLoomCardPreview {
   readonly kind:

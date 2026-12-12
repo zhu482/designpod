@@ -1,4 +1,4 @@
-import type { ThreadSnapshot } from "@opendesignbot/contracts";
+import type { ThreadSnapshot } from "@designpod/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { threadRunError } from "../query/thread-events";
 import {

@@ -1,6 +1,6 @@
-import type { ConnectionCatalogItem } from "@opendesignbot/contracts";
-import { AgentImportCreateInput } from "@opendesignbot/contracts";
-import { findBotTemplate } from "@opendesignbot/core";
+import type { ConnectionCatalogItem } from "@designpod/contracts";
+import { AgentImportCreateInput } from "@designpod/contracts";
+import { findBotTemplate } from "@designpod/core";
 import { describe, expect, it } from "vitest";
 import { managedAppCatalog } from "../account/onboarding.js";
 import { templateAppCards } from "./bot-templates.js";

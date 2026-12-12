@@ -5,9 +5,9 @@ import type {
   InspirationItem,
   PromptGalleryItem,
   PromptGalleryListItem,
-} from "@loom/contracts/inspiration";
-import type { LoomPersonalAssetSpace } from "@loom/contracts/ipc";
-import { humanizeUiError, InlineFieldError, OptionSelect } from "@opendesignbot/ui-web";
+} from "@designpod/canvas-contracts/inspiration";
+import type { LoomPersonalAssetSpace } from "@designpod/canvas-contracts/ipc";
+import { humanizeUiError, InlineFieldError, OptionSelect } from "@designpod/ui-web";
 import {
   ArrowLeft,
   Bookmark as BookmarkCheck,

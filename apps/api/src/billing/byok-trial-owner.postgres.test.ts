@@ -1,11 +1,11 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { ArtifactStore, JobPublisher } from "@opendesignbot/adapter-kit";
-import { BillingEmulator, ConnectorRegistry } from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import { deferred } from "@opendesignbot/core/test-async";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { ArtifactStore, JobPublisher } from "@designpod/adapter-kit";
+import { BillingEmulator, ConnectorRegistry } from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import { deferred } from "@designpod/core/test-async";
+import type { PrismaClient } from "@designpod/db";
 import {
   asSystem,
   billingAccountForOrganization,
@@ -14,7 +14,7 @@ import {
   FREE_MONTH_DAYS,
   keepOrganizationTrialUse,
   ownerHadTrial,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { deleteOrganization } from "../account/account-deletion.js";
 import { createBillingService, TRIAL_DAYS } from "./billing.js";

@@ -1,6 +1,6 @@
 @import "tw-animate-css";
 @import "./shadcn.css";
-@import "@opendesignbot/ui-tokens/css";
+@import "@designpod/ui-tokens/css";
 
 @source "./**/*.{ts,tsx}";
 

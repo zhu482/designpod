@@ -9,7 +9,7 @@ import { mkdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, extname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import type { PersonalAssetTaxonomy } from "@loom/contracts/asset-taxonomy";
+import type { PersonalAssetTaxonomy } from "@designpod/canvas-contracts/asset-taxonomy";
 import type {
   LoomCanvasFileEntry,
   LoomPersonalAsset,
@@ -23,7 +23,7 @@ import type {
   LoomPersonalAssetSource,
   LoomPersonalAssetSpace,
   LoomPersonalAssetVersion,
-} from "@loom/contracts/ipc";
+} from "@designpod/canvas-contracts/ipc";
 import { matchesLoomBotId } from "./atomic-fs.js";
 import type { LoomCanvasStore } from "./canvas-store.js";
 import { pickLoomText } from "./locale-utils.js";

@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@opendesignbot/db";
+import type { PrismaClient } from "@designpod/db";
 import { expect, it, vi } from "vitest";
 import { loadRunOrigin } from "./run-origin.js";
 

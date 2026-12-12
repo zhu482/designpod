@@ -1,9 +1,9 @@
-import type { AgentRunRequest, AgentRuntime, JobPublisher } from "@opendesignbot/adapter-kit";
-import { historyCompactJob } from "@opendesignbot/adapter-kit";
-import { blocksToAgentHistoryText, botMessageContext } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { recordUsage, runAsTenant, storedMessageBlocks } from "@opendesignbot/db";
-import { getLogger, unwrapJobPayload } from "@opendesignbot/logging";
+import type { AgentRunRequest, AgentRuntime, JobPublisher } from "@designpod/adapter-kit";
+import { historyCompactJob } from "@designpod/adapter-kit";
+import { blocksToAgentHistoryText, botMessageContext } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { recordUsage, runAsTenant, storedMessageBlocks } from "@designpod/db";
+import { getLogger, unwrapJobPayload } from "@designpod/logging";
 import type {
   ConfiguredMemoryProvider,
   MemoryProviderResolver,

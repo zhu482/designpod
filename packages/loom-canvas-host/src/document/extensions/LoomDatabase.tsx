@@ -1,4 +1,4 @@
-import { Button, Input, Select } from "@loom/components";
+import { Button, Input, Select } from "@designpod/canvas-components";
 import * as Popover from "@radix-ui/react-popover";
 import { Node } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";

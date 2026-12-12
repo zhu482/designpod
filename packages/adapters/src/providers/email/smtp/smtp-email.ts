@@ -1,6 +1,6 @@
-import type { TransactionalEmail, TransactionalEmailProvider } from "@opendesignbot/adapter-kit";
-import { EmailRecipientRejectedError } from "@opendesignbot/adapter-kit";
-import { retry } from "@opendesignbot/core";
+import type { TransactionalEmail, TransactionalEmailProvider } from "@designpod/adapter-kit";
+import { EmailRecipientRejectedError } from "@designpod/adapter-kit";
+import { retry } from "@designpod/core";
 import type { NodemailerError, Transporter } from "nodemailer";
 import nodemailer from "nodemailer";
 

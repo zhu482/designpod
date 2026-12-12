@@ -4,18 +4,18 @@ import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:f
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
-import type { AgentDesktopHostScreenOptions } from "@opendesignbot/adapters/agent-desktop-host-screen";
+import type { AgentDesktopHostScreenOptions } from "@designpod/adapters/agent-desktop-host-screen";
 import {
   agentDesktopCli,
   createAgentDesktopHostScreen,
-} from "@opendesignbot/adapters/agent-desktop-host-screen";
+} from "@designpod/adapters/agent-desktop-host-screen";
 import {
   createCuaHostScreen,
   createMacVisionOcr,
   cuaDriverConnector,
-} from "@opendesignbot/adapters/cua-host-screen";
-import type { HostScreen } from "@opendesignbot/adapters/host-screen";
-import { HostScreenError } from "@opendesignbot/adapters/host-screen";
+} from "@designpod/adapters/cua-host-screen";
+import type { HostScreen } from "@designpod/adapters/host-screen";
+import { HostScreenError } from "@designpod/adapters/host-screen";
 
 export const SCREEN_LOCKED_MESSAGE =
   "The user's screen is locked, so their apps can't be seen or used. Ask them to unlock it, then try again.";

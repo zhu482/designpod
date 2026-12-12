@@ -1,6 +1,6 @@
 import path from "node:path";
 import { lingui } from "@lingui/vite-plugin";
-import { buildIdAt } from "@opendesignbot/contracts/client-build";
+import { buildIdAt } from "@designpod/contracts/client-build";
 import {
   COMPUTER_SCREEN_PREFIX,
   COMPUTER_SCREEN_RUNTIME_PATH,
@@ -8,7 +8,7 @@ import {
   HTML_VIEWER_PATH,
   MCP_APP_VIEWER_PATH,
   WINDCRAFT_EDITOR_PREFIX,
-} from "@opendesignbot/contracts/content-security-policy";
+} from "@designpod/contracts/content-security-policy";
 import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";

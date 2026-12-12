@@ -62,7 +62,7 @@ One TypeScript file, `packages/ui-tokens/src/index.ts`, defines every palette:
 | `botColors`, `botEyeColor`              | Bot identity, every surface                                                  |
 | `pageKitPalette`                        | Bot-built pages only, never app chrome                                       |
 
-`pnpm --filter @opendesignbot/ui-tokens generate` renders `tokens.css`. `packages/ui-web/src/styles.css`
+`pnpm --filter @designpod/ui-tokens generate` renders `tokens.css`. `packages/ui-web/src/styles.css`
 exposes each token as a Tailwind colour (`bg-card`, `text-muted-foreground`, `border-input`).
 Use those utilities. Opacity modifiers on a token (`bg-input/50`) are fine.
 
@@ -248,7 +248,7 @@ prop only (`control-size.ts`), so controls side by side line up:
 | `destructive`           | The confirming button in a destructive confirmation (solid `bg-destructive-fill` crimson with white text) |
 | `floating`              | Pill over scrolling content (glass)                                                      |
 
-Both `@opendesignbot/ui-web` `Button` and `@loom/components` `Button` share the same height scale (`xs: 24px`, `sm: 28px`, `default: 32px`, `lg: 36px`) and expose an explicit `shape?: "default" | "pill"` prop: use `shape="default"` (`8px`) in dense toolbars, tables, and form rows, and `shape="pill"` (`9999px`) for primary page CTAs, dialog footers, and floating bars.
+Both `@designpod/ui-web` `Button` and `@designpod/canvas-components` `Button` share the same height scale (`xs: 24px`, `sm: 28px`, `default: 32px`, `lg: 36px`) and expose an explicit `shape?: "default" | "pill"` prop: use `shape="default"` (`8px`) in dense toolbars, tables, and form rows, and `shape="pill"` (`9999px`) for primary page CTAs, dialog footers, and floating bars.
 
 ### Unified Component Baselines
 
@@ -259,7 +259,7 @@ Both `@opendesignbot/ui-web` `Button` and `@loom/components` `Button` share the 
 5. **Spinner**: Single-arc `LoaderCircle` (`<Spinner />`) everywhere — never radial `Loader2`.
 6. **EmptyState**: Frameless centered icon badge (`size-10 rounded-xl bg-muted`) + title + description + optional pill CTA. Never dashed borders.
 7. **Error / Failure**: L1 global toast, L2 `InlineFieldError`, L3 `FailureStateCard` (`variant="bar"` or `"card"`). No glaring hand-rolled red boxes.
-8. **Form Controls**: Unified `32px` default height, `8px` radius (`rounded-lg`), `border-input`, and soft 3px focus ring (`focus:border-ring focus:ring-3 focus:ring-ring/30`) across both `@opendesignbot/ui-web` and `@loom/components`.
+8. **Form Controls**: Unified `32px` default height, `8px` radius (`rounded-lg`), `border-input`, and soft 3px focus ring (`focus:border-ring focus:ring-3 focus:ring-ring/30`) across both `@designpod/ui-web` and `@designpod/canvas-components`.
 9. **Menus & Tabs**: Standard action menus use compact `8px` `bg-popover` (`DropdownMenu` style A); complex card/model pickers use `16px` `bg-popover` (style B). Tabs allow only two variants: muted track with card active (`TabsList variant="default"`) for panels/toolbars and Obsidian pill active (`TabsList variant="pill"`) for page filters — no underline tabs.
 10. **Z-Index Ladder**: Strict 6-tier CSS tokens (`--z-sticky: 20` → `--z-drawer: 40` → `--z-popover: 50` → `--z-modal: 60` → `--z-confirm: 80` → `--z-toast: 100`).
 11. **Scrollbars, Skeletons & Badges**: Global 5px thin transparent-track scrollbar everywhere (including `.rk-scroll`); use `<Skeleton />` for loading placeholders and `<Badge variant="status" tone="success|warning|error|neutral" />` for status pills.

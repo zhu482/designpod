@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { AgentRuntimeEvent } from "@opendesignbot/adapter-kit";
+import type { AgentRuntimeEvent } from "@designpod/adapter-kit";
 import {
   EncryptedSecretStore,
   forgetBotSecret,
@@ -14,11 +14,11 @@ import {
   revealBotSecret,
   ScriptedAgentRuntime,
   storeBotSecret,
-} from "@opendesignbot/adapters";
-import type { createApp } from "@opendesignbot/api/app";
-import { resolveEncryptionKey } from "@opendesignbot/core/node/secrets-guard";
-import { deferred } from "@opendesignbot/core/test-async";
-import { answerRunInput, runAsSystem, runAsTenant } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import type { createApp } from "@designpod/api/app";
+import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
+import { deferred } from "@designpod/core/test-async";
+import { answerRunInput, runAsSystem, runAsTenant } from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { discardBotIntroFromCreate } from "../discard-bot-intro.js";
 import { asSystem } from "../system-db.js";
@@ -50,7 +50,7 @@ describeIntegration("reusable credential lifecycle", () => {
   });
 
   beforeAll(async () => {
-    const { createApp } = await import("@opendesignbot/api/app");
+    const { createApp } = await import("@designpod/api/app");
     handles = await createApp({
       databaseUrl: process.env.DATABASE_URL!,
       dataDir,

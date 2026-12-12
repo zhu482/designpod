@@ -14,8 +14,8 @@
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { normalizeFigmaNodeId } from "@loom/contracts/figma-clipboard";
-import type { LoomFigmaImportResult, LoomFigmaInventory } from "@loom/contracts/ipc";
+import { normalizeFigmaNodeId } from "@designpod/canvas-contracts/figma-clipboard";
+import type { LoomFigmaImportResult, LoomFigmaInventory } from "@designpod/canvas-contracts/ipc";
 import type { FigDecodedNode, FigPaintColor } from "./fig-decode.js";
 import { decodeFigFile } from "./fig-decode.js";
 import type { FigDecodeResult } from "./fig-types.js";

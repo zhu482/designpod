@@ -1,4 +1,4 @@
-import type { StoryboardAsset } from '@loom/contracts';
+import type { StoryboardAsset } from '@designpod/canvas-contracts';
 import { getImageDisplaySize, type WorkbenchImage } from './ImageAssetNode';
 import type { StoryboardShot } from './storyboard-card';
 import { assetsForStoryboard } from './storyboard-assets';

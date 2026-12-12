@@ -1,5 +1,5 @@
-import type { Actor } from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
+import type { Actor } from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
 import type { PrismaClient } from "./client.js";
 import { runAsSystem } from "./row-security.js";
 

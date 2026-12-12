@@ -1,4 +1,4 @@
-import type { LoomCanvasFileListResult } from "@loom/contracts/ipc";
+import type { LoomCanvasFileListResult } from "@designpod/canvas-contracts/ipc";
 import type { LoomProjectMediaItem } from "./runtime";
 
 export function inferMimeForPath(filePath: string): string {

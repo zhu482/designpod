@@ -1,4 +1,4 @@
-import { getLogger } from "@opendesignbot/logging";
+import { getLogger } from "@designpod/logging";
 import { isDatabaseUnavailable } from "./client.js";
 
 /** Bounded backoff for reconnecting to a database that is out of connections or unavailable. */

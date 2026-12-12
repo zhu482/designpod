@@ -1,9 +1,9 @@
 import { i18n } from "@lingui/core";
 import { useLingui } from "@lingui/react/macro";
-import { computerHoursOut } from "@opendesignbot/contracts";
-import { isModelRequiredSendError, normalizeRunError } from "@opendesignbot/core";
-import { translateRunError } from "@opendesignbot/i18n/run-error";
-import { Button, FailureStateCard } from "@opendesignbot/ui-web";
+import { computerHoursOut } from "@designpod/contracts";
+import { isModelRequiredSendError, normalizeRunError } from "@designpod/core";
+import { translateRunError } from "@designpod/i18n/run-error";
+import { Button, FailureStateCard } from "@designpod/ui-web";
 import { FileText as FileIcon, RefreshCw as RotateCw } from "lucide-react";
 import type { RefObject } from "react";
 import { useEffect, useId, useRef } from "react";

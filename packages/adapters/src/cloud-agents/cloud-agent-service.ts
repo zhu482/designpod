@@ -1,13 +1,13 @@
-import type { AdapterContext, JobPublisher } from "@opendesignbot/adapter-kit";
-import { cloudAgentPollJob } from "@opendesignbot/adapter-kit";
-import { cloudAgentBlockFromPayload } from "@opendesignbot/core";
-import type { CloudAgent, PrismaClient, ThreadEvents } from "@opendesignbot/db";
+import type { AdapterContext, JobPublisher } from "@designpod/adapter-kit";
+import { cloudAgentPollJob } from "@designpod/adapter-kit";
+import { cloudAgentBlockFromPayload } from "@designpod/core";
+import type { CloudAgent, PrismaClient, ThreadEvents } from "@designpod/db";
 import {
   appendEventInTransaction,
   createThreadMessageInTransaction,
   THREAD_LOCK_TRANSACTION_OPTIONS,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { runLeaseFor } from "../runs/assembly/run-messages.js";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
 import type {

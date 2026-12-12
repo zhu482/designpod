@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { PageVisibility } from "@opendesignbot/contracts";
-import { accountDisplay } from "@opendesignbot/core";
+import type { PageVisibility } from "@designpod/contracts";
+import { accountDisplay } from "@designpod/core";
 import {
   Button,
   Popover,
@@ -9,7 +9,7 @@ import {
   PopoverTrigger,
   RadioGroup,
   RadioGroupItem,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import {
   ArrowUpRight,
   Check,

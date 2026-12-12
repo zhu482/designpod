@@ -3,8 +3,8 @@ import type {
   OrganizationInvitation,
   OrganizationMember,
   OrganizationMembers,
-} from "@opendesignbot/contracts";
-import { accountDisplay } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import { accountDisplay } from "@designpod/core";
 import {
   Badge,
   Button,
@@ -14,7 +14,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Building2,

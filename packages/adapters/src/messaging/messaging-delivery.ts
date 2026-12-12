@@ -7,15 +7,15 @@ import type {
   MessagingOutboundAttachment,
   MessagingOutboundStatus,
   MessagingSurface,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import {
   messagingReplyJobKey,
   messagingSendJob,
   messagingSendJobKey,
   RetryJobLaterError,
-} from "@opendesignbot/adapter-kit";
-import type { MessageBlock } from "@opendesignbot/contracts";
-import { pageWebAppUrl } from "@opendesignbot/contracts";
+} from "@designpod/adapter-kit";
+import type { MessageBlock } from "@designpod/contracts";
+import { pageWebAppUrl } from "@designpod/contracts";
 import {
   BOT_MESSAGE_MAX_HOPS,
   botMessageHopExhausted,
@@ -25,8 +25,8 @@ import {
   pageLink,
   pageLinksAsTitles,
   teamChatResponseText,
-} from "@opendesignbot/core";
-import type { DatabaseOutage, Prisma, PrismaClient, ThreadEvents } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { DatabaseOutage, Prisma, PrismaClient, ThreadEvents } from "@designpod/db";
 import {
   accountDeactivated,
   appendEventInTransaction,
@@ -44,8 +44,8 @@ import {
   SpaceDeletionInProgressError,
   storedMessageBlocks,
   THREAD_LOCK_TRANSACTION_OPTIONS,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { z } from "zod";
 import { loadRunOrigin } from "../runs/lifecycle/run-origin.js";
 import { isUserProgressClientNonce } from "../runs/lifecycle/user-progress.js";

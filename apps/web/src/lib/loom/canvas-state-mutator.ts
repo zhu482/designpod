@@ -1,6 +1,6 @@
-import type { LoomCanvasBackend } from "@loom/canvas-host";
-import type { LoomCanvasJsonValue } from "@loom/canvas-host/canvas";
-import { emitLoomCanvasEvent } from "@loom/canvas-workbench/events";
+import type { LoomCanvasBackend } from "@designpod/canvas-host";
+import type { LoomCanvasJsonValue } from "@designpod/canvas-host/canvas";
+import { emitLoomCanvasEvent } from "@designpod/canvas-workbench/events";
 
 export type CanvasStateMutationPlan<TResult> =
   | {

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { MCP_APP_VIEWER_PATH } from "@opendesignbot/contracts/content-security-policy";
-import { MCP_APP_SHELL_HTML } from "@opendesignbot/core";
+import { MCP_APP_VIEWER_PATH } from "@designpod/contracts/content-security-policy";
+import { MCP_APP_SHELL_HTML } from "@designpod/core";
 import { expect, it } from "vitest";
 
 it("serves the app shell exactly as core defines it", () => {

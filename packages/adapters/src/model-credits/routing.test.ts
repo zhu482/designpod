@@ -1,5 +1,5 @@
-import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
-import { createLogger, createTestSink, getLogger, installLogger } from "@opendesignbot/logging";
+import { SecretStoreUnavailableError } from "@designpod/adapter-kit";
+import { createLogger, createTestSink, getLogger, installLogger } from "@designpod/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   approvedModelCreditCatalogEntry,
@@ -9,7 +9,7 @@ import {
   modelCreditUsageLookup,
 } from "./routing.js";
 
-vi.mock("@opendesignbot/db", () => ({ runAsSystem: (_label: string, work: () => unknown) => work() }));
+vi.mock("@designpod/db", () => ({ runAsSystem: (_label: string, work: () => unknown) => work() }));
 const offering = {
   id: "approved",
   connectionId: "operator-connection",

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
-import type { McpServer } from "@opendesignbot/contracts";
-import { MCP_OAUTH_CLIENT_REQUIRED } from "@opendesignbot/contracts";
-import { deferred } from "@opendesignbot/core/test-async";
+import type { McpServer } from "@designpod/contracts";
+import { MCP_OAUTH_CLIENT_REQUIRED } from "@designpod/contracts";
+import { deferred } from "@designpod/core/test-async";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement, ReactNode } from "react";
 import { act } from "react";
@@ -70,7 +70,7 @@ vi.mock("@lingui/react/macro", () => ({
       parts.reduce((text, part, i) => text + (i ? String(values[i - 1]) : "") + part, ""),
   }),
 }));
-vi.mock("@opendesignbot/ui-web", async () => {
+vi.mock("@designpod/ui-web", async () => {
   const { cloneElement, createElement } = await import("react");
   const container = ({ children }: { children: ReactNode }) => createElement("div", null, children);
   return Object.fromEntries([

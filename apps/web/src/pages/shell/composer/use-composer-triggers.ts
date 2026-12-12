@@ -1,11 +1,11 @@
-import type { AgentSkillCatalogEntry } from "@opendesignbot/contracts";
+import type { AgentSkillCatalogEntry } from "@designpod/contracts";
 import type {
   ComposerMention,
   ComposerMentionBinding,
   ComposerMentionQuery,
   ComposerMentionRange,
   SlashActionId,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import {
   bindComposerMention,
   clampMentionHighlightIndex,
@@ -15,7 +15,7 @@ import {
   filterComposerMentionTargets,
   mentionChipKey,
   removeComposerSlashQuery,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import type { RefObject } from "react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { slashActionLabel } from "./composer-mentions";

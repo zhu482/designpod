@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
-import type { LoomFigmaTokenStatus } from "@loom/contracts/ipc";
-import { bestEffort } from "@opendesignbot/logging/best-effort";
+import type { LoomFigmaTokenStatus } from "@designpod/canvas-contracts/ipc";
+import { bestEffort } from "@designpod/logging/best-effort";
 import { ArrowLeft, Check, Frame, Globe, MessageSquare, Sparkles } from "lucide-react";
 import type { ComponentType } from "react";
 import { useCallback, useEffect, useState } from "react";

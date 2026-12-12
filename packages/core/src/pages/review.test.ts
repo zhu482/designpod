@@ -1,4 +1,4 @@
-import type { PageReview } from "@opendesignbot/contracts";
+import type { PageReview } from "@designpod/contracts";
 import { expect, it } from "vitest";
 import { pageReviewSections } from "../computers/artifact-sandbox.js";
 import { pageCommentSubmission, pageReviewContent, pageSectionChoices } from "./review.js";

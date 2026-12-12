@@ -8,7 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
   Input,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { ArrowRight, Link2 } from "lucide-react";
 import { useState } from "react";
 

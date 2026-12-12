@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { MessageBlock, ToolQuestion } from "@opendesignbot/contracts";
-import { answerToolQuestion, createDb, createThreadEvents, runAsSystem } from "@opendesignbot/db";
+import type { MessageBlock, ToolQuestion } from "@designpod/contracts";
+import { answerToolQuestion, createDb, createThreadEvents, runAsSystem } from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { InMemoryRealtimeFanout } from "../../notifications/realtime.js";
 import type { RunContext } from "../assembly/run-context.js";

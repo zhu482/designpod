@@ -1,6 +1,6 @@
-import type { AdapterContext } from "@opendesignbot/adapter-kit";
-import type { BotSecretDestination } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { AdapterContext } from "@designpod/adapter-kit";
+import type { BotSecretDestination } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildApprovalAskBlock } from "../approvals/approval-ask.js";
 import { redactToolArgsForReview } from "../approvals/auto-review.js";

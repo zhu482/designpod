@@ -1,10 +1,10 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { WebInspirationItem } from "@loom/contracts/inspiration";
-import { auditDesignSystemMarkdown } from "@loom/engine/design-system";
-import type { LoomInspirationService } from "@loom/engine/inspiration/inspiration-service";
-import type { AgentRunModel, AgentRuntime } from "@opendesignbot/adapter-kit";
+import type { WebInspirationItem } from "@designpod/canvas-contracts/inspiration";
+import { auditDesignSystemMarkdown } from "@designpod/studio-engine/design-system";
+import type { LoomInspirationService } from "@designpod/studio-engine/inspiration/inspiration-service";
+import type { AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildFallbackDeckDesignMarkdown,

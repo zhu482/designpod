@@ -2,10 +2,10 @@ import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import type { Readable } from "node:stream";
 import { setTimeout as sleep } from "node:timers/promises";
-import type { AdapterContext, ComputerRef } from "@opendesignbot/adapter-kit";
-import { SandboxUnavailableError } from "@opendesignbot/adapter-kit";
-import { COMPUTER_CACHE_ENV } from "@opendesignbot/core/node/desktop-runtime";
-import { getLogger } from "@opendesignbot/logging";
+import type { AdapterContext, ComputerRef } from "@designpod/adapter-kit";
+import { SandboxUnavailableError } from "@designpod/adapter-kit";
+import { COMPUTER_CACHE_ENV } from "@designpod/core/node/desktop-runtime";
+import { getLogger } from "@designpod/logging";
 import type { RawExecEvent } from "../../../computers/sandbox/exec-computer.js";
 import {
   RawExecChannel,

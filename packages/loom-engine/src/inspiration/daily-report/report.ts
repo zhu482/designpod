@@ -4,7 +4,7 @@ import type {
   DailyReportMeta,
   ReportItem,
   ReportSource,
-} from "@loom/contracts/inspiration";
+} from "@designpod/canvas-contracts/inspiration";
 import { isLoomZhLocale, pickLoomText } from "../../locale-utils.js";
 import { USER_DISABLED_SKIP_REASON } from "./source-config.js";
 import { AI_SELECT_LIMIT, DAILY_REPORT_SCHEDULE_TIME, DAILY_REPORT_TIMEZONE } from "./sources.js";

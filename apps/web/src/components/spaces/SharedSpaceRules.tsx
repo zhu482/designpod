@@ -1,5 +1,5 @@
 import { Trans } from "@lingui/react/macro";
-import { cn } from "@opendesignbot/ui-web";
+import { cn } from "@designpod/ui-web";
 import { KeyRound, Lock, Users } from "lucide-react";
 
 /** What joining a shared space means, shown once: on the invite, when someone agrees to it. */

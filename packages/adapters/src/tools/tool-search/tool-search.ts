@@ -1,5 +1,5 @@
-import type { ToolSearchHit, ToolSearchRequest, ToolSearchResult } from "@opendesignbot/adapter-kit";
-import { bestEffort } from "@opendesignbot/logging";
+import type { ToolSearchHit, ToolSearchRequest, ToolSearchResult } from "@designpod/adapter-kit";
+import { bestEffort } from "@designpod/logging";
 import { catalogEntryScore } from "../lazy-tool-catalog.js";
 
 interface SourceResult {

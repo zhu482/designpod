@@ -8,18 +8,18 @@ import type {
   PurchaseCredentialKind,
   PurchaseSnapshot,
   PurchaseStatus,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import {
   PaymentWalletDisconnected,
   PaymentWalletRequestRejected,
   purchasePollJob,
-} from "@opendesignbot/adapter-kit";
-import type { PurchaseCardField } from "@opendesignbot/contracts";
-import { PurchaseIdInput, PurchaseRequestInput } from "@opendesignbot/contracts";
-import { deadlineSignal, withAbort } from "@opendesignbot/core";
-import type { Purchase } from "@opendesignbot/db";
-import { recordPayment, releasePayment } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import type { PurchaseCardField } from "@designpod/contracts";
+import { PurchaseIdInput, PurchaseRequestInput } from "@designpod/contracts";
+import { deadlineSignal, withAbort } from "@designpod/core";
+import type { Purchase } from "@designpod/db";
+import { recordPayment, releasePayment } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { releaseUnpaidPurchase, spendingRefusalError } from "../billing/spending-gate.js";
 import { cardRedactionForms } from "../secrets/bot-secrets.js";
 import {

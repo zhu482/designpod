@@ -1,4 +1,4 @@
-import type { TransactionalEmail, TransactionalEmailProvider } from "@opendesignbot/adapter-kit";
+import type { TransactionalEmail, TransactionalEmailProvider } from "@designpod/adapter-kit";
 import { describe, expect, it } from "vitest";
 import { ResendEmailProvider } from "../providers/email/resend/resend-email.js";
 import { SmtpEmailProvider } from "../providers/email/smtp/smtp-email.js";

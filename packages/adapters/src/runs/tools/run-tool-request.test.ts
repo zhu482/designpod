@@ -1,5 +1,5 @@
-import { ROUTINE_NAME_MAX_LENGTH } from "@opendesignbot/contracts";
-import { REDACTED_MARKER } from "@opendesignbot/core";
+import { ROUTINE_NAME_MAX_LENGTH } from "@designpod/contracts";
+import { REDACTED_MARKER } from "@designpod/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildApprovalAskBlock } from "../../approvals/approval-ask.js";
 import { relabelVaultItem, resolveLoginFill, storeBotSecret } from "../../secrets/bot-secrets.js";

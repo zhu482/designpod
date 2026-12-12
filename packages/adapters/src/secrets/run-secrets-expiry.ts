@@ -1,6 +1,6 @@
-import type { JobPublisher, JobTransaction } from "@opendesignbot/adapter-kit";
-import { runForgetSecretsJob } from "@opendesignbot/adapter-kit";
-import { waitExpireAfterMs } from "@opendesignbot/core";
+import type { JobPublisher, JobTransaction } from "@designpod/adapter-kit";
+import { runForgetSecretsJob } from "@designpod/adapter-kit";
+import { waitExpireAfterMs } from "@designpod/core";
 import { expireWaitHoldingSecrets } from "../runs/lifecycle/stuck-work.js";
 
 /** A paused run may keep its run-only logins and codes only until the expiry. Commits with the pause. */

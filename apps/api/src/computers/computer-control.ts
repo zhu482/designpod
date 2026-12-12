@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { ORPCError } from "@orpc/server";
-import type { AdapterContext } from "@opendesignbot/adapter-kit";
-import type { ComputerExecutionLease } from "@opendesignbot/adapters";
+import type { AdapterContext } from "@designpod/adapter-kit";
+import type { ComputerExecutionLease } from "@designpod/adapters";
 import {
   acquireComputerExecutionLease,
   anotherPersonHoldsControl,
@@ -20,12 +20,12 @@ import {
   scheduleComputerControlExpiry,
   scheduleComputerSleep,
   screenLeaseIdForRun,
-} from "@opendesignbot/adapters";
-import type { Actor, ComputerStatus } from "@opendesignbot/contracts";
-import { ACTIVE_RUN_STATUSES } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { createRepos, IsolationError, recordComputerRunEnd, spaceIsShared } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapters";
+import type { Actor, ComputerStatus } from "@designpod/contracts";
+import { ACTIVE_RUN_STATUSES } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { createRepos, IsolationError, recordComputerRunEnd, spaceIsShared } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import type { RouterDeps } from "../router.js";
 import { computerContext } from "../routes/shared.js";
 import { resolveComputerWork, toComputerStatus } from "./computer-status.js";

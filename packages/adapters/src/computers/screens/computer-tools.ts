@@ -2,8 +2,8 @@ import type {
   AgentToolExecutionResult,
   ComputerAction,
   ComputerObservation,
-} from "@opendesignbot/adapter-kit";
-import { scrollDirection } from "@opendesignbot/core";
+} from "@designpod/adapter-kit";
+import { scrollDirection } from "@designpod/core";
 import { computerActionCount, MAX_ACTIONS_PER_CALL } from "../../runs/turn/tool-loop.js";
 
 /** Identical visual actions that leave the frame unchanged before computer_act stops repeating them. */

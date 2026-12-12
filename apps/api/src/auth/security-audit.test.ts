@@ -1,10 +1,10 @@
-import { BotSecretPutInput } from "@opendesignbot/contracts";
-import type * as Db from "@opendesignbot/db";
-import { recordSecurityEvent } from "@opendesignbot/db";
+import { BotSecretPutInput } from "@designpod/contracts";
+import type * as Db from "@designpod/db";
+import { recordSecurityEvent } from "@designpod/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createAuthResponseAudit, procedureSecurityEvent } from "./security-audit.js";
 
-vi.mock("@opendesignbot/db", async (original) => ({
+vi.mock("@designpod/db", async (original) => ({
   ...(await original<typeof Db>()),
   recordSecurityEvent: vi.fn(async () => undefined),
 }));

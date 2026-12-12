@@ -1,4 +1,4 @@
-import { GROUP_MEMBER_MAX } from "@opendesignbot/contracts";
+import { GROUP_MEMBER_MAX } from "@designpod/contracts";
 
 type DraggedBot = { id: string; sectionId: string | null; pinned: boolean };
 

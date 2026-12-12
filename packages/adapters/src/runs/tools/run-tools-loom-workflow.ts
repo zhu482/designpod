@@ -8,23 +8,23 @@ import type {
   LoomWorkflowNodeKind,
   LoomWorkflowRun,
   LoomWorkflowStepRun,
-} from "@loom/contracts/workflow-graph";
-import { LOOM_WORKFLOW_NODE_KINDS } from "@loom/contracts/workflow-graph";
-import { getSharedLoomBrowserService } from "@loom/engine/browser/agent-browser-service";
-import { buildLoomCanvasMapForPrompt } from "@loom/engine/canvas-context";
-import { assertOutboundHttpUrl } from "@loom/engine/inspiration/public-fetch";
-import { readLoomBotDisabledSkillsSync } from "@loom/engine/lifecycle-cleanup";
-import { createLoomMcpServer } from "@loom/engine/mcp-server";
+} from "@designpod/canvas-contracts/workflow-graph";
+import { LOOM_WORKFLOW_NODE_KINDS } from "@designpod/canvas-contracts/workflow-graph";
+import { getSharedLoomBrowserService } from "@designpod/studio-engine/browser/agent-browser-service";
+import { buildLoomCanvasMapForPrompt } from "@designpod/studio-engine/canvas-context";
+import { assertOutboundHttpUrl } from "@designpod/studio-engine/inspiration/public-fetch";
+import { readLoomBotDisabledSkillsSync } from "@designpod/studio-engine/lifecycle-cleanup";
+import { createLoomMcpServer } from "@designpod/studio-engine/mcp-server";
 import {
   deliverToNotificationChannel,
   LoomNotificationChannelStore,
-} from "@loom/engine/notification-channels";
-import { convertCanvasStateToWorkflowGraph } from "@loom/engine/workflows/canvas-to-workflow";
-import { matchWorkflowsByIntent } from "@loom/engine/workflows/workflow-match";
-import { createDefaultPresetWorkflows } from "@loom/engine/workflows/workflow-presets";
-import { LoomWorkflowRunner } from "@loom/engine/workflows/workflow-runner";
-import { pickLoomText } from "@loom/engine";
-import { resolveEncryptionKey } from "@opendesignbot/core/node/secrets-guard";
+} from "@designpod/studio-engine/notification-channels";
+import { convertCanvasStateToWorkflowGraph } from "@designpod/studio-engine/workflows/canvas-to-workflow";
+import { matchWorkflowsByIntent } from "@designpod/studio-engine/workflows/workflow-match";
+import { createDefaultPresetWorkflows } from "@designpod/studio-engine/workflows/workflow-presets";
+import { LoomWorkflowRunner } from "@designpod/studio-engine/workflows/workflow-runner";
+import { pickLoomText } from "@designpod/studio-engine";
+import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
 import { runOneShotModelPrompt } from "../../models/model-oneshot.js";
 import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";

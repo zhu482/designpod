@@ -1,4 +1,4 @@
-import { decodeHtmlEntities } from "@opendesignbot/contracts";
+import { decodeHtmlEntities } from "@designpod/contracts";
 
 const PAYLOAD_MARK = "\uE000";
 /**

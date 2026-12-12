@@ -1,7 +1,7 @@
-import type { SkillRecord } from "@opendesignbot/core";
-import { expandSkillReferencesInPrompt } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import * as Logging from "@opendesignbot/logging";
+import type { SkillRecord } from "@designpod/core";
+import { expandSkillReferencesInPrompt } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import * as Logging from "@designpod/logging";
 import { describe, expect, it, vi } from "vitest";
 import {
   routineComputerFingerprint,

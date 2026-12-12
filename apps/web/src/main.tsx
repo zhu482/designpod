@@ -2,16 +2,16 @@ import "./zod-config";
 import "./monitoring-bootstrap";
 // Canonical CSS foundation layer MUST stay before `App` so base + Tailwind + canvas foundation precede CSS modules.
 import "./styles-foundation";
-import type { LoomToastDetail } from "@loom/contracts";
-import { LOOM_TOAST_EVENT } from "@loom/contracts";
-import { rememberSignupAttribution } from "@opendesignbot/core/signup-attribution";
+import type { LoomToastDetail } from "@designpod/canvas-contracts";
+import { LOOM_TOAST_EVENT } from "@designpod/canvas-contracts";
+import { rememberSignupAttribution } from "@designpod/core/signup-attribution";
 import {
   BotAvatarActivityProvider,
   humanizeUiError,
   Toaster,
   TooltipProvider,
   toast,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode, useEffect, useLayoutEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";

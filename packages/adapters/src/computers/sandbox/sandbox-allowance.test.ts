@@ -1,8 +1,8 @@
-import type { SandboxProvider } from "@opendesignbot/adapter-kit";
-import type { ByokTier } from "@opendesignbot/contracts";
-import { SANDBOX_HOURLY_COST_MICROS } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { planComputerSize } from "@opendesignbot/db";
+import type { SandboxProvider } from "@designpod/adapter-kit";
+import type { ByokTier } from "@designpod/contracts";
+import { SANDBOX_HOURLY_COST_MICROS } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { planComputerSize } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import {
   sandboxAllowance,

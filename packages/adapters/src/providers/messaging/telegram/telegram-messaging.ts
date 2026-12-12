@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { TelegramAdapter, TelegramFormatConverter } from "@chat-adapter/telegram";
-import type { MessagingOutbound } from "@opendesignbot/adapter-kit";
-import { deadlineSignal, withAbort } from "@opendesignbot/core";
-import { getLogger } from "@opendesignbot/logging";
+import type { MessagingOutbound } from "@designpod/adapter-kit";
+import { deadlineSignal, withAbort } from "@designpod/core";
+import { getLogger } from "@designpod/logging";
 import type { AdapterPostableMessage, CardElement, Root } from "chat";
 import {
   convertEmojiPlaceholders,

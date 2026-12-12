@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { realpath } from "node:fs/promises";
 import path from "node:path";
-import type { DesktopSetupLink } from "@opendesignbot/contracts";
+import type { DesktopSetupLink } from "@designpod/contracts";
 
 export function isDesktopSetupLink(value: unknown): value is DesktopSetupLink {
   return value === "docker-download";

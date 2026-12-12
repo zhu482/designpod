@@ -3,19 +3,19 @@ import type {
   MeetingCalendarEvent,
   MeetingCalendarProvider,
   MeetingJoinRequest,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import {
   MeetingCalendarConnectRejected,
   MeetingCalendarConnectUnavailable,
   MeetingCalendarScheduleRejected,
   RetryJobLaterError,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import {
   cancelResponseBody,
   parseRetryAfter,
   readBoundedJsonResponse,
   sliceWellFormed,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import { z } from "zod";
 import { buildRecallBotConfig } from "./recall-meeting.js";
 

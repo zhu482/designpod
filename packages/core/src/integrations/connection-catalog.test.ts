@@ -1,5 +1,5 @@
-import type { Connection, ConnectionCatalogItem } from "@opendesignbot/contracts";
-import { CONNECTION_LABEL_MAX_LENGTH, ConnectionLabelSchema } from "@opendesignbot/contracts";
+import type { Connection, ConnectionCatalogItem } from "@designpod/contracts";
+import { CONNECTION_LABEL_MAX_LENGTH, ConnectionLabelSchema } from "@designpod/contracts";
 import { describe, expect, it, vi } from "vitest";
 import {
   catalogItemAccounts,

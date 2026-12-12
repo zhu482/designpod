@@ -1,17 +1,17 @@
-import type { SandboxProvider } from "@opendesignbot/adapter-kit";
+import type { SandboxProvider } from "@designpod/adapter-kit";
 import {
   cancelComputerRunWork,
   returnHelperOutcome,
   screenLeaseIdForRun,
   toComputerRef,
-} from "@opendesignbot/adapters";
-import type { Actor, MessageBlock } from "@opendesignbot/contracts";
+} from "@designpod/adapters";
+import type { Actor, MessageBlock } from "@designpod/contracts";
 import {
   ACTIVE_RUN_STATUSES,
   BACKGROUND_HELPER_TRIGGER,
   parseMessagingCommand,
-} from "@opendesignbot/core";
-import type { Prisma, PrismaClient, ThreadEvents } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { Prisma, PrismaClient, ThreadEvents } from "@designpod/db";
 import {
   appendEventInTransaction,
   clearEndedRunState,
@@ -20,8 +20,8 @@ import {
   expireComputerExecutionLeases,
   THREAD_LOCK_TRANSACTION_OPTIONS,
   transientRunEventsWhere,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import type { ThreadTarget } from "./thread-target.js";
 
 /** A bare "stop" or "stop now" with nothing attached: the owner's Stop, sent as text. */

@@ -1,8 +1,8 @@
-import type { JobPublisher, SandboxProvider } from "@opendesignbot/adapter-kit";
-import type { MeetingCalendarService, MeetingService } from "@opendesignbot/adapters";
-import { expireComputerControl, stopCancelledGroupRuns, wakeRun } from "@opendesignbot/adapters";
-import type { PrismaClient, SpaceDeparture, ThreadEvents } from "@opendesignbot/db";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
+import type { JobPublisher, SandboxProvider } from "@designpod/adapter-kit";
+import type { MeetingCalendarService, MeetingService } from "@designpod/adapters";
+import { expireComputerControl, stopCancelledGroupRuns, wakeRun } from "@designpod/adapters";
+import type { PrismaClient, SpaceDeparture, ThreadEvents } from "@designpod/db";
+import { bestEffort, getLogger } from "@designpod/logging";
 
 /**
  * After someone leaves a Space, is removed, or deletes their account: tell clients their runs

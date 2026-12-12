@@ -10,9 +10,9 @@ import type {
   AgentRunRequest,
   AgentRuntime,
   AgentRuntimeEvent,
-} from "@opendesignbot/adapter-kit";
-import { abortableDelay, pollUntil } from "@opendesignbot/core";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { abortableDelay, pollUntil } from "@designpod/core";
+import { bestEffort, getLogger } from "@designpod/logging";
 import { isTerminatingReplyResult, terminatingReplyText } from "../../approvals/approval-effect.js";
 import { cliEnv, privateFolder } from "../../cli-models/cli-process.js";
 import type { PersonalCliAccessCheck } from "../../cli-models/personal-access.js";

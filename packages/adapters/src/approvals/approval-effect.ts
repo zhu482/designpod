@@ -1,8 +1,8 @@
-import type { AgentToolExecutionResult } from "@opendesignbot/adapter-kit";
-import { ModelOutputError } from "@opendesignbot/adapter-kit";
-import { FLEET_WRITE_TOOL_NAMES } from "@opendesignbot/contracts";
-import { APPROVED_ACTION_NOT_RUN_ERROR } from "@opendesignbot/core";
-import { APPROVAL_EXPIRED_RESULT } from "@opendesignbot/db";
+import type { AgentToolExecutionResult } from "@designpod/adapter-kit";
+import { ModelOutputError } from "@designpod/adapter-kit";
+import { FLEET_WRITE_TOOL_NAMES } from "@designpod/contracts";
+import { APPROVED_ACTION_NOT_RUN_ERROR } from "@designpod/core";
+import { APPROVAL_EXPIRED_RESULT } from "@designpod/db";
 import { argumentGiven } from "../bots/update-bot-patch.js";
 
 export type ApprovalPausedToolResult = AgentToolExecutionResult & { terminate: true };

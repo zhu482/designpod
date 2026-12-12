@@ -1,6 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
-import type { CronLabels, CronUnit } from "@opendesignbot/core";
-import { ENGLISH_CRON_LABELS, localizedClock, polishInterval, russianInterval } from "@opendesignbot/core";
+import type { CronLabels, CronUnit } from "@designpod/core";
+import { ENGLISH_CRON_LABELS, localizedClock, polishInterval, russianInterval } from "@designpod/core";
 
 const SUFFIX_INTERVAL_LOCALES = new Set(["ja", "zh-CN", "zh-TW"]);
 

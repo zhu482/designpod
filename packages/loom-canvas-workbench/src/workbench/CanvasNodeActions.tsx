@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { Button } from '@loom/components';
+import { Button } from '@designpod/canvas-components';
 import { CopyPlus, Download, Trash2 } from 'lucide-react';
 import { canvasNodeActionChrome } from '../locales/chrome';
 import { useCanvasLocale } from '../platform/canvas-locale';

@@ -1,5 +1,5 @@
-import { BACKGROUND_HELPER_TRIGGER, HELPER_RESULT_TRIGGER } from "@opendesignbot/core";
-import { sitesInText, urlSite } from "@opendesignbot/core/egress";
+import { BACKGROUND_HELPER_TRIGGER, HELPER_RESULT_TRIGGER } from "@designpod/core";
+import { sitesInText, urlSite } from "@designpod/core/egress";
 
 /**
  * Where an action's targets came from, worked out by the server rather than asked of the reviewer.

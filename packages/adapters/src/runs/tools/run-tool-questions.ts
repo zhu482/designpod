@@ -1,10 +1,10 @@
-import type { ToolAsk } from "@opendesignbot/adapter-kit";
-import type { ToolQuestion, ToolQuestionAnswer } from "@opendesignbot/contracts";
-import { checkToolQuestionValues } from "@opendesignbot/contracts";
-import { deadlineSignal, displayName } from "@opendesignbot/core";
-import { createSealedBoxKey } from "@opendesignbot/core/node/sealed-box";
-import { takeToolQuestionAnswer } from "@opendesignbot/db";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
+import type { ToolAsk } from "@designpod/adapter-kit";
+import type { ToolQuestion, ToolQuestionAnswer } from "@designpod/contracts";
+import { checkToolQuestionValues } from "@designpod/contracts";
+import { deadlineSignal, displayName } from "@designpod/core";
+import { createSealedBoxKey } from "@designpod/core/node/sealed-box";
+import { takeToolQuestionAnswer } from "@designpod/db";
+import { bestEffort, getLogger } from "@designpod/logging";
 import type { RunContext } from "../assembly/run-context.js";
 import { publishMessage } from "../assembly/run-messages.js";
 import { notifyRun } from "../lifecycle/run-notifications.js";

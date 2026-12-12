@@ -1,5 +1,5 @@
-import type { DeckReadingMode } from "@loom/engine/web-design";
-import { buildDeckSpecBlock, DECK_MODES, DECK_STAGE } from "@loom/engine/web-design";
+import type { DeckReadingMode } from "@designpod/studio-engine/web-design";
+import { buildDeckSpecBlock, DECK_MODES, DECK_STAGE } from "@designpod/studio-engine/web-design";
 
 /** Output-form header for presentation prompts (replaces the old two-sentence description). */
 export function buildDeckPromptHeader(input: {

@@ -1,5 +1,5 @@
-import type { PluginMarketplaceCatalog, PluginMarketplaceEntry } from "@opendesignbot/contracts";
-import { comparePlugins, matchesPluginQuery, pluginCategory } from "@opendesignbot/core";
+import type { PluginMarketplaceCatalog, PluginMarketplaceEntry } from "@designpod/contracts";
+import { comparePlugins, matchesPluginQuery, pluginCategory } from "@designpod/core";
 import { z } from "zod";
 import type { PluginCompleteness, PluginTextReader } from "./plugin-connectors.js";
 import {

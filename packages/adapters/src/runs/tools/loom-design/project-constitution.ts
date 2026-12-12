@@ -6,7 +6,7 @@ import {
   LOOM_PROJECT_STAGE_LABELS,
   normalizeProjectMeta,
   projectMetaFilePath,
-} from "@loom/engine/project-meta";
+} from "@designpod/studio-engine/project-meta";
 
 export interface ProjectConstitutionDeliverable {
   readonly title: string;

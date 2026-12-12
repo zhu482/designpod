@@ -1,7 +1,7 @@
-import type { BillingPlanPayment, PartnerProgram } from "@opendesignbot/adapter-kit";
-import { BillingCustomerNotFoundError } from "@opendesignbot/adapter-kit";
-import type { PrismaClient } from "@opendesignbot/db";
-import { asSystem, createDb } from "@opendesignbot/db";
+import type { BillingPlanPayment, PartnerProgram } from "@designpod/adapter-kit";
+import { BillingCustomerNotFoundError } from "@designpod/adapter-kit";
+import type { PrismaClient } from "@designpod/db";
+import { asSystem, createDb } from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createPartnerSales } from "./partner-sales.js";
 

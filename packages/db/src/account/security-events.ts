@@ -1,12 +1,12 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { SecurityEventMetadata, SecurityEventType } from "@opendesignbot/contracts";
-import { getLogContext, getLogger, redactBindings } from "@opendesignbot/logging";
+import type { SecurityEventMetadata, SecurityEventType } from "@designpod/contracts";
+import { getLogContext, getLogger, redactBindings } from "@designpod/logging";
 import type { PrismaClient } from "../database/client.js";
 import { runAsSystem } from "../database/row-security.js";
 import { parseRetentionDays } from "../history/retention-days.js";
 import { recordAuditEvent } from "./audit-events.js";
 
-export type { SecurityEventType } from "@opendesignbot/contracts";
+export type { SecurityEventType } from "@designpod/contracts";
 
 type SecurityEventDb = Pick<PrismaClient, "securityEvent">;
 

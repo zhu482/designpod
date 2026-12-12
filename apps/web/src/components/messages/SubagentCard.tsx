@@ -1,13 +1,13 @@
 import { Trans } from "@lingui/react/macro";
-import { ChatMarkdown } from "@opendesignbot/chat-ui/web";
-import type { ThreadMessage } from "@opendesignbot/contracts";
-import { helperCardState } from "@opendesignbot/core";
-import { Button } from "@opendesignbot/ui-web/components/ui/button";
+import { ChatMarkdown } from "@designpod/chat-ui/web";
+import type { ThreadMessage } from "@designpod/contracts";
+import { helperCardState } from "@designpod/core";
+import { Button } from "@designpod/ui-web/components/ui/button";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@opendesignbot/ui-web/components/ui/collapsible";
+} from "@designpod/ui-web/components/ui/collapsible";
 import { ChevronDown, Loader2 } from "lucide-react";
 import { useState } from "react";
 

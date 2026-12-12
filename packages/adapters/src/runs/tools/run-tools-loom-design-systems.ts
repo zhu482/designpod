@@ -7,31 +7,31 @@ import {
   computeAestheticScoreBoost,
   countMatchedTaxonomyAxes,
   taxonomyToSearchTerms,
-} from "@loom/contracts/asset-taxonomy";
+} from "@designpod/canvas-contracts/asset-taxonomy";
 import type {
   DesignSystemColorHue,
   DesignSystemFontStyle,
   DesignSystemTone,
-} from "@loom/contracts/design-system-filters";
-import { applyWebFineFiltersWithSoftFallback } from "@loom/engine/inspiration/web-grounding-core";
+} from "@designpod/canvas-contracts/design-system-filters";
+import { applyWebFineFiltersWithSoftFallback } from "@designpod/studio-engine/inspiration/web-grounding-core";
 import {
   classifyDesignSystemFont,
   classifyDesignSystemHue,
   EMPTY_DESIGN_SYSTEM_FILTERS,
   isItemDarkTone,
   matchesDesignSystemFilters,
-} from "@loom/contracts/design-system-filters";
-import { pickLoomText } from "@loom/engine";
+} from "@designpod/canvas-contracts/design-system-filters";
+import { pickLoomText } from "@designpod/studio-engine";
 import {
   getSharedLoomBrowserService,
   sanitizeBrowserSessionId,
-} from "@loom/engine/browser/agent-browser-service";
+} from "@designpod/studio-engine/browser/agent-browser-service";
 import {
   diversifyRankedCandidates,
   scoreDesignCandidate,
   tokenizeAndExpandDesignQuery,
-} from "@loom/engine/design-query-engine";
-import type { WebEvalPayload } from "@loom/engine/design-system";
+} from "@designpod/studio-engine/design-query-engine";
+import type { WebEvalPayload } from "@designpod/studio-engine/design-system";
 import {
   auditDesignSystemMarkdown,
   buildDesignTokensJson,
@@ -42,8 +42,8 @@ import {
   renderDesignSystemV3Markdown,
   renderDesignSystemV4Markdown,
   WEB_EXTRACTION_DOM_SCRIPT,
-} from "@loom/engine/design-system";
-import { resolveFfmpegBinary } from "@loom/engine/web-design";
+} from "@designpod/studio-engine/design-system";
+import { resolveFfmpegBinary } from "@designpod/studio-engine/web-design";
 import type { MultiToolImageInput } from "../../media/tool-result-image.js";
 import { multiImageToolResult } from "../../media/tool-result-image.js";
 import type { RunContext } from "../assembly/run-context.js";

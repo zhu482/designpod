@@ -9,15 +9,15 @@ import type {
   ArtifactStore,
   NotificationMessage,
   NotificationProvider,
-} from "@opendesignbot/adapter-kit";
-import type { ContentKeyRing } from "@opendesignbot/db";
+} from "@designpod/adapter-kit";
+import type { ContentKeyRing } from "@designpod/db";
 import {
   artifactKeyId,
   ContentDecryptionError,
   isSealedArtifact,
   openArtifact,
   sealArtifact,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 
 const O_NOFOLLOW = constants.O_NOFOLLOW ?? 0;
 const CREATE_FLAGS = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | O_NOFOLLOW;

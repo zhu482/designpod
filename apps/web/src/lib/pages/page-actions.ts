@@ -1,4 +1,4 @@
-import type { PageDetail, PageSummary } from "@opendesignbot/contracts";
+import type { PageDetail, PageSummary } from "@designpod/contracts";
 import type { QueryClient } from "@tanstack/react-query";
 import type { SpaceQueries } from "../query/query";
 import { errorCode } from "../query/user-error";

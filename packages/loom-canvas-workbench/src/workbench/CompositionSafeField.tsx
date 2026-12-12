@@ -6,7 +6,7 @@ import {
   Textarea,
   type InputProps,
   type TextareaProps,
-} from '@loom/components';
+} from '@designpod/canvas-components';
 
 type CompositionSafeValueProps = {
   value: string;

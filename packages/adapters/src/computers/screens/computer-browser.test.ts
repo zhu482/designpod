@@ -1,5 +1,5 @@
-import type { AdapterContext, ComputerRef, PageBrowserCommand } from "@opendesignbot/adapter-kit";
-import * as Logging from "@opendesignbot/logging";
+import type { AdapterContext, ComputerRef, PageBrowserCommand } from "@designpod/adapter-kit";
+import * as Logging from "@designpod/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createBrowserProvider,

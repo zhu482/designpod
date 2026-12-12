@@ -1,15 +1,15 @@
-import type { BackgroundJob, BackgroundJobPayloads } from "@opendesignbot/adapter-kit";
+import type { BackgroundJob, BackgroundJobPayloads } from "@designpod/adapter-kit";
 import {
   BillingEmulator,
   createLifecycleEmailSender,
   EmailEmulator,
   LIFECYCLE_EMAIL_GAP_MS,
-} from "@opendesignbot/adapters";
-import { writeEmailCopyDir } from "@opendesignbot/auth/test-email-copy";
-import type { Actor } from "@opendesignbot/contracts";
-import { LIFECYCLE_EMAIL_KINDS } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { asSystem, billingAccountForOrganization, claimProductEmail, createDb } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import { writeEmailCopyDir } from "@designpod/auth/test-email-copy";
+import type { Actor } from "@designpod/contracts";
+import { LIFECYCLE_EMAIL_KINDS } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { asSystem, billingAccountForOrganization, claimProductEmail, createDb } from "@designpod/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createBillingService } from "../billing/billing.js";
 import {

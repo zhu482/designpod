@@ -1,23 +1,23 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { LoomCanvasStore } from "@loom/engine/canvas-store";
+import type { LoomCanvasStore } from "@designpod/studio-engine/canvas-store";
 import {
   scoreDesignCandidate,
   tokenizeAndExpandDesignQuery,
-} from "@loom/engine/design-query-engine";
-import type { LoomInspirationService } from "@loom/engine/inspiration/inspiration-service";
-import { isPersonalAssetAutoEmbeddable } from "@loom/engine/inspiration/web-grounding-core";
-import type { LoomPersonalAssetStore } from "@loom/engine/personal-assets-store";
+} from "@designpod/studio-engine/design-query-engine";
+import type { LoomInspirationService } from "@designpod/studio-engine/inspiration/inspiration-service";
+import { isPersonalAssetAutoEmbeddable } from "@designpod/studio-engine/inspiration/web-grounding-core";
+import type { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
 import type {
   HydratedInspirationReference,
   RetrievedInspirationRef,
-} from "@loom/engine/web-design";
+} from "@designpod/studio-engine/web-design";
 import {
   formatHydratedReferencePromptBlock,
   hydrateInspirationReferences,
-} from "@loom/engine/web-design";
-import type { AgentInputImage } from "@opendesignbot/adapter-kit";
+} from "@designpod/studio-engine/web-design";
+import type { AgentInputImage } from "@designpod/adapter-kit";
 import { detectImageMimeType } from "../../../media/image-mime-type.js";
 import type { ProjectConstitution } from "./project-constitution.js";
 import { loadInspirationItemImageBytes, loadPersonalAssetPreview } from "./visual-tool-results.js";

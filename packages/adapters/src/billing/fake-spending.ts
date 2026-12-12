@@ -1,4 +1,4 @@
-import type { SpendingLimit } from "@opendesignbot/contracts";
+import type { SpendingLimit } from "@designpod/contracts";
 
 type PaymentRow = {
   operationKey: string;

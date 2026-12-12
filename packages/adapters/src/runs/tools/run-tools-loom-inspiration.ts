@@ -3,26 +3,26 @@ import {
   computeAestheticScoreBoost,
   countMatchedTaxonomyAxes,
   taxonomyToSearchTerms,
-} from "@loom/contracts/asset-taxonomy";
+} from "@designpod/canvas-contracts/asset-taxonomy";
 import {
   EMPTY_DESIGN_SYSTEM_FILTERS,
   isItemDarkTone,
   matchesDesignSystemFilters,
-} from "@loom/contracts/design-system-filters";
-import type { DailyReportKind } from "@loom/contracts/inspiration";
-import { isDailyReportKind } from "@loom/contracts/inspiration";
-import type { LoomCanvasRecord } from "@loom/contracts/ipc";
-import { isLoomVisualGalleryEnabled, pickLoomText } from "@loom/engine";
+} from "@designpod/canvas-contracts/design-system-filters";
+import type { DailyReportKind } from "@designpod/canvas-contracts/inspiration";
+import { isDailyReportKind } from "@designpod/canvas-contracts/inspiration";
+import type { LoomCanvasRecord } from "@designpod/canvas-contracts/ipc";
+import { isLoomVisualGalleryEnabled, pickLoomText } from "@designpod/studio-engine";
 import {
   diversifyRankedCandidates,
   scoreDesignCandidate,
   tokenizeAndExpandDesignQuery,
-} from "@loom/engine/design-query-engine";
-import { imageSizeOfBytes } from "@loom/engine/image-size";
+} from "@designpod/studio-engine/design-query-engine";
+import { imageSizeOfBytes } from "@designpod/studio-engine/image-size";
 import {
   applyWebFineFiltersWithSoftFallback,
   formatCompactWebSearchCandidate,
-} from "@loom/engine/inspiration/web-grounding-core";
+} from "@designpod/studio-engine/inspiration/web-grounding-core";
 import type { MultiToolImageInput } from "../../media/tool-result-image.js";
 import { multiImageToolResult } from "../../media/tool-result-image.js";
 import type { RunContext } from "../assembly/run-context.js";

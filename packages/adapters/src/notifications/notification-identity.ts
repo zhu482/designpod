@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { notificationAvatarSource } from "@opendesignbot/core";
-import { getLogger } from "@opendesignbot/logging";
+import { notificationAvatarSource } from "@designpod/core";
+import { getLogger } from "@designpod/logging";
 
 /** Installed apps drop an avatar over 1400 base64 characters, and Android one over 96px. */
 const MAX_AVATAR_BYTES = 1050;

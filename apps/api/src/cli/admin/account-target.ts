@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@opendesignbot/db";
+import type { PrismaClient } from "@designpod/db";
 import { z } from "zod";
 import { AdminCommandError } from "./admin-command.js";
 

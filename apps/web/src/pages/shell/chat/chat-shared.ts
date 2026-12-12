@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
-import type { ThreadMessage } from "@opendesignbot/contracts";
-import { previewMessageText as previewText } from "@opendesignbot/core";
+import type { ThreadMessage } from "@designpod/contracts";
+import { previewMessageText as previewText } from "@designpod/core";
 import { parseUserMessageDisplay } from "../../../lib/loom/chat-message-display";
 
 export type PendingAttachment = {

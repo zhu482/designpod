@@ -3,7 +3,7 @@ import React from 'react';
 import { CanvasPreviewImage } from './CanvasPreviewImage';
 import { CanvasNodeRenderBoundary, useCanvasRenderDetail } from './CanvasRenderPolicy';
 import type { Node, NodeProps } from '@xyflow/react';
-import { Button } from '@loom/components';
+import { Button } from '@designpod/canvas-components';
 import { projectFileUrl } from '../platform/api-base';
 import { ImageAssetNode, type ImageAssetData } from './ImageAssetNode';
 import { CanvasFailedState } from './CanvasFailedState';

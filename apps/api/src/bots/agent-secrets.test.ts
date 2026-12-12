@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/server";
-import { EncryptedSecretStore } from "@opendesignbot/adapters";
-import type { PrismaClient } from "@opendesignbot/db";
+import { EncryptedSecretStore } from "@designpod/adapters";
+import type { PrismaClient } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import { deleteAgentSecret, listAgentSecrets, putAgentSecret } from "./agent-secrets.js";
 

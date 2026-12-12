@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Bot } from "@opendesignbot/contracts";
+import type { Bot } from "@designpod/contracts";
 import {
   BotAvatar,
   Command,
@@ -8,7 +8,7 @@ import {
   CommandItem,
   CommandList,
   CommandSeparator,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import {
   Download as Import,
   Info,

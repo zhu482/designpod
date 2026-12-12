@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
-import type { DesignSystemAsset, DesignSystemAssetSummary } from "@loom/contracts/design-system";
-import type { LoomCanvasRecord, LoomJsonValue } from "@loom/contracts/ipc";
-import type { LoomCanvasStore } from "@loom/engine/canvas-store";
-import { applyQueuedOp } from "@loom/engine/canvas-store";
-import { summarizeAsset } from "@loom/engine/design-system";
-import { getLoomMediaModelsCatalog } from "@loom/engine/media/models";
+import type { DesignSystemAsset, DesignSystemAssetSummary } from "@designpod/canvas-contracts/design-system";
+import type { LoomCanvasRecord, LoomJsonValue } from "@designpod/canvas-contracts/ipc";
+import type { LoomCanvasStore } from "@designpod/studio-engine/canvas-store";
+import { applyQueuedOp } from "@designpod/studio-engine/canvas-store";
+import { summarizeAsset } from "@designpod/studio-engine/design-system";
+import { getLoomMediaModelsCatalog } from "@designpod/studio-engine/media/models";
 import type {
   DeckReadingMode,
   HydratedInspirationReference,
@@ -15,7 +15,7 @@ import type {
   LoomVideoSlotSpec,
   WebDesignReferenceResolution,
   WebpageTrack,
-} from "@loom/engine/web-design";
+} from "@designpod/studio-engine/web-design";
 import {
   buildArtDirectedImagePrompt,
   buildEmergencyGoldenSkeletonHtml,
@@ -29,11 +29,11 @@ import {
   postProcessGeneratedWebpageHtml,
   resolveMotionRecipe,
   retrieveWebDesignReference,
-} from "@loom/engine/web-design";
+} from "@designpod/studio-engine/web-design";
 import type { GeneratedImageSurfaceReport } from "./image-surface-probe.js";
 import { formatImageSurfaceDirective } from "./image-surface-probe.js";
-import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@opendesignbot/adapter-kit";
-import { getLogger } from "@opendesignbot/logging";
+import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
+import { getLogger } from "@designpod/logging";
 import { normalizeReferenceImageForModel } from "../../../media/tool-result-image.js";
 import type { DesignSystemMediaDna } from "./brand-media-director.js";
 import { extractDesignSystemMediaDna } from "./brand-media-director.js";

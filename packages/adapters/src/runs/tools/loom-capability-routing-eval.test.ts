@@ -86,12 +86,12 @@ describe("Module 11: ODB Guide, MCP & Integrations, and Workspace/Provider Diagn
     expect(guide?.content).toContain("设置 → 服务商");
     expect(guide?.content).toContain("loom_list_media_models(include_diagnostics: true)");
     expect(guide?.content).toContain("loom_skill_marketplace");
-    expect(guide?.content).toContain("@loom/mcp-server");
+    expect(guide?.content).toContain("@designpod/mcp-server");
 
     const mcpSkill = byName.get("ODB MCP & Integrations");
     expect(mcpSkill).toBeTruthy();
     expect(mcpSkill?.content).toContain("add_mcp_server");
-    expect(mcpSkill?.content).toContain("@loom/mcp-server");
+    expect(mcpSkill?.content).toContain("@designpod/mcp-server");
 
     const blocks = userTurnInstructions({
       botInstructions: "You help users design products.",

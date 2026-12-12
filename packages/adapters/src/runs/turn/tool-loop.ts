@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import type { ToolCallStreak } from "@opendesignbot/core";
-import { trackToolCallStreak } from "@opendesignbot/core";
-import { stableJsonValue } from "@opendesignbot/core/node/approval-effect-key";
+import type { ToolCallStreak } from "@designpod/core";
+import { trackToolCallStreak } from "@designpod/core";
+import { stableJsonValue } from "@designpod/core/node/approval-effect-key";
 import { toolResultError } from "./tool-result-error.js";
 
 const LOOP_GUARD_STOP_PREFIX = "I got stuck calling ";

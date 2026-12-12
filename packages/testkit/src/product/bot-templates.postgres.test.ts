@@ -1,12 +1,12 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { ComposioConnector, FakeComposioClient } from "@opendesignbot/adapters";
-import type { Bot, BotTemplateListing, MessageBlock } from "@opendesignbot/contracts";
-import { BOT_TEMPLATE_CHANGED } from "@opendesignbot/contracts";
-import { buildSkillMd, findBotTemplate } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { createDb } from "@opendesignbot/db";
+import { ComposioConnector, FakeComposioClient } from "@designpod/adapters";
+import type { Bot, BotTemplateListing, MessageBlock } from "@designpod/contracts";
+import { BOT_TEMPLATE_CHANGED } from "@designpod/contracts";
+import { buildSkillMd, findBotTemplate } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { createDb } from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sessionCookieHeader } from "../index.js";
 import { asSystem } from "../system-db.js";
@@ -29,7 +29,7 @@ describeIntegration("bot templates", () => {
   const dataDir = mkdtempSync(path.join(tmpdir(), "odb-bot-templates-"));
 
   beforeAll(async () => {
-    const { createApp } = await import("@opendesignbot/api/app");
+    const { createApp } = await import("@designpod/api/app");
     const handles = await createApp({
       databaseUrl: process.env.DATABASE_URL!,
       dataDir,

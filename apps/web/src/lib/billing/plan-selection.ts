@@ -1,4 +1,4 @@
-import { ByokIntervalSchema, ByokTierSchema } from "@opendesignbot/contracts";
+import { ByokIntervalSchema, ByokTierSchema } from "@designpod/contracts";
 
 export function readPlanSelection(params: URLSearchParams) {
   return {

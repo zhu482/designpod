@@ -28,9 +28,9 @@ import type {
   ScreenRequest,
   ScreenSession,
   WorkspaceDirectoryRequest,
-} from "@opendesignbot/adapter-kit";
-import { SandboxFileTooLargeError } from "@opendesignbot/adapter-kit";
-import { boundedSandboxCommandTimeoutMs } from "@opendesignbot/core/node/sandbox-command";
+} from "@designpod/adapter-kit";
+import { SandboxFileTooLargeError } from "@designpod/adapter-kit";
+import { boundedSandboxCommandTimeoutMs } from "@designpod/core/node/sandbox-command";
 import { hostCommandEnvironment } from "../../../computers/sandbox/sandbox-command-environment.js";
 import { abortedCommandEvents } from "../../../computers/sandbox/sandbox-command-events.js";
 import {

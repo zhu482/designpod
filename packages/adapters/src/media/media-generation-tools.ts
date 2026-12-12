@@ -3,12 +3,12 @@ import type {
   GeneratedMedia,
   MediaGenerationProvider,
   MediaVideoJob,
-} from "@opendesignbot/adapter-kit";
-import { MediaGenerationError } from "@opendesignbot/adapter-kit";
-import type { MessageBlock } from "@opendesignbot/contracts";
-import { messageBlockForArtifact } from "@opendesignbot/core";
-import type { ExternalEffect, Prisma, PrismaClient } from "@opendesignbot/db";
-import { isUniqueViolation, readJsonColumn } from "@opendesignbot/db";
+} from "@designpod/adapter-kit";
+import { MediaGenerationError } from "@designpod/adapter-kit";
+import type { MessageBlock } from "@designpod/contracts";
+import { messageBlockForArtifact } from "@designpod/core";
+import type { ExternalEffect, Prisma, PrismaClient } from "@designpod/db";
+import { isUniqueViolation, readJsonColumn } from "@designpod/db";
 import { z } from "zod";
 import { mediaPromptSchema, validateGeneratedMedia } from "./media-generation-provider.js";
 import type { MediaSourceRecord } from "./media-sources.js";

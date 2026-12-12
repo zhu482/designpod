@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import type { WebpageTrack } from "@loom/engine/web-design";
-import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@opendesignbot/adapter-kit";
-import { getLogger } from "@opendesignbot/logging";
+import type { WebpageTrack } from "@designpod/studio-engine/web-design";
+import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
+import { getLogger } from "@designpod/logging";
 import type {
   ProcessArtifactRole,
   ProcessMilestonePayload,

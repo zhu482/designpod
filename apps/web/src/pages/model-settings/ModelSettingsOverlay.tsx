@@ -1,28 +1,28 @@
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { emitLoomCanvasEvent } from "@loom/canvas-workbench/events";
+import { emitLoomCanvasEvent } from "@designpod/canvas-workbench/events";
 import {
   getBaseCustomMediaProviderId,
   type LoomCliCatalogSnapshot,
   type LoomCliProviderId,
   type LoomMediaProviderId,
-} from "@loom/contracts/ipc";
-import type { ModelSignInCancelReason, SettingsScope } from "@opendesignbot/contracts";
+} from "@designpod/canvas-contracts/ipc";
+import type { ModelSignInCancelReason, SettingsScope } from "@designpod/contracts";
 import {
   canonicalPiProviderId,
   modelConnectionNames,
   modelRoleChoiceKey,
   OPENAI_COMPATIBLE_PROVIDER_ID,
   savedCompatibleEndpointMatches,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   catalogEntryFor,
   connectionModels,
   connectionServesModel,
   isFirstModelConnection,
   popularModelProvidersFirst,
-} from "@opendesignbot/core";
-import { localizeEndpointPreset, localizeModelEntry } from "@opendesignbot/i18n/model-provider";
+} from "@designpod/core";
+import { localizeEndpointPreset, localizeModelEntry } from "@designpod/i18n/model-provider";
 import {
   Button,
   Dialog,
@@ -32,7 +32,7 @@ import {
   DialogTitle,
   ListSearchInput,
   Spinner,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Search, Unplug, X } from "lucide-react";
 import type { ReactNode } from "react";

@@ -1,5 +1,5 @@
-import { CONNECTOR_AUTH_UNAVAILABLE, MCP_OAUTH_CLIENT_REQUIRED } from "@opendesignbot/contracts";
-import { MODEL_IMAGE_INPUT_ERROR } from "@opendesignbot/core";
+import { CONNECTOR_AUTH_UNAVAILABLE, MCP_OAUTH_CLIENT_REQUIRED } from "@designpod/contracts";
+import { MODEL_IMAGE_INPUT_ERROR } from "@designpod/core";
 import { describe, expect, it } from "vitest";
 import { authErrorText, errorText } from "./user-error.js";
 

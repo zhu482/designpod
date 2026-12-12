@@ -1,5 +1,5 @@
-import type { Actor } from "@opendesignbot/contracts";
-import { asSystem, createDb, runAsTenant } from "@opendesignbot/db";
+import type { Actor } from "@designpod/contracts";
+import { asSystem, createDb, runAsTenant } from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { VoiceDeps } from "../calls/voice.js";
 import { effectiveVoiceStatus, synthesizeVoice, transcribeVoice } from "../calls/voice.js";

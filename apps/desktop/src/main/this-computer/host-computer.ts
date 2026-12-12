@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { rm } from "node:fs/promises";
 import path from "node:path";
-import { startHostComputerServer } from "@opendesignbot/adapters/host-computer-server";
-import type { HostScreen } from "@opendesignbot/adapters/host-screen";
+import { startHostComputerServer } from "@designpod/adapters/host-computer-server";
+import type { HostScreen } from "@designpod/adapters/host-screen";
 import { readPrivateFile, writePrivateFile } from "../setup/setup-store.js";
 import type { StackChoice } from "./docker-move.js";
 

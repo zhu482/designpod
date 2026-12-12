@@ -1,4 +1,4 @@
-import type { AdapterContext, AgentRunRequest, AgentRuntime } from "@opendesignbot/adapter-kit";
+import type { AdapterContext, AgentRunRequest, AgentRuntime } from "@designpod/adapter-kit";
 import { redact } from "./report.js";
 
 export type DiagnosticToolObservation = {

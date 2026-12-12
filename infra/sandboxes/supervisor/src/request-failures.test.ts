@@ -1,12 +1,12 @@
 import { Readable } from "node:stream";
-import { resolveSupervisorToken } from "@opendesignbot/core/node/secrets-guard";
+import { resolveSupervisorToken } from "@designpod/core/node/secrets-guard";
 import {
   createLogger,
   createTestSink,
   getLogger,
   installLogger,
   runWithLogContext,
-} from "@opendesignbot/logging";
+} from "@designpod/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { supervisorApp } from "./index.js";
 import { logRequestFailure } from "./request-failures.js";

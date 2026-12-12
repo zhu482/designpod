@@ -1,5 +1,5 @@
-import { FLEET_WRITE_TOOL_NAMES } from "@opendesignbot/contracts";
-import { runReadsThreadHistory, toolRequiresExplicitApproval } from "@opendesignbot/core";
+import { FLEET_WRITE_TOOL_NAMES } from "@designpod/contracts";
+import { runReadsThreadHistory, toolRequiresExplicitApproval } from "@designpod/core";
 import { MODEL_CANNOT_SEE_MESSAGE } from "../../models/model-vision.prompt.js";
 import { SCHEDULE_TOOL_NAMES } from "../../tools/schedule-tools.js";
 import type { UserComputerState } from "../tools/run-tools-user-computer.js";

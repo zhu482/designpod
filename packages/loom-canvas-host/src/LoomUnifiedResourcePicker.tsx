@@ -5,10 +5,10 @@ import type {
   CanvasTabsRenderProps,
   PresentationTemplateReference,
   ReferenceImageAsset,
-} from "@loom/canvas-workbench";
-import type { ProjectFileCanvasAddOptions, ProjectFileDragPayload } from "@loom/contracts";
-import { PROJECT_FILE_ADD_TO_CANVAS_EVENT } from "@loom/contracts";
-import type { DesignSystemAssetSummary } from "@loom/contracts/design-system";
+} from "@designpod/canvas-workbench";
+import type { ProjectFileCanvasAddOptions, ProjectFileDragPayload } from "@designpod/canvas-contracts";
+import { PROJECT_FILE_ADD_TO_CANVAS_EVENT } from "@designpod/canvas-contracts";
+import type { DesignSystemAssetSummary } from "@designpod/canvas-contracts/design-system";
 import {
   Check,
   FileCode2,

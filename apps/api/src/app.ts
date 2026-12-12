@@ -13,7 +13,7 @@ import type {
   SandboxProvider,
   TransactionalEmailProvider,
   WebProvider,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import type {
   ComposioProvider,
   ConnectorRegistry,
@@ -23,7 +23,7 @@ import type {
   RemoteConnectorDependencies,
   RunRuntimeEnv,
   UserDeviceGateway,
-} from "@opendesignbot/adapters";
+} from "@designpod/adapters";
 import {
   BillingEmulator,
   CodexCatalogCache,
@@ -77,17 +77,17 @@ import {
   userDeviceInternalAddress,
   verifyModelServesAgents,
   withHostComputerScreen,
-} from "@opendesignbot/adapters";
-import { createAuth, emailCopyAvailable, isBlockedAuthPath } from "@opendesignbot/auth";
-import type { ModelCredential } from "@opendesignbot/contracts";
+} from "@designpod/adapters";
+import { createAuth, emailCopyAvailable, isBlockedAuthPath } from "@designpod/auth";
+import type { ModelCredential } from "@designpod/contracts";
 import {
   isLocalhostOrLoopbackIp,
   PLUGIN_SUBMISSIONS_PATH,
   SERVER_BUILD_HEADER,
-} from "@opendesignbot/contracts";
-import { ACTIVE_RUN_STATUSES } from "@opendesignbot/core";
-import { encryptionKeyWarning } from "@opendesignbot/core/node/secrets-guard";
-import type { Pool, PrismaClient } from "@opendesignbot/db";
+} from "@designpod/contracts";
+import { ACTIVE_RUN_STATUSES } from "@designpod/core";
+import { encryptionKeyWarning } from "@designpod/core/node/secrets-guard";
+import type { Pool, PrismaClient } from "@designpod/db";
 import {
   appendEventInTransaction,
   clearEndedRunState,
@@ -100,17 +100,17 @@ import {
   runAsSystem,
   runAsTenant,
   transientRunEventsWhere,
-} from "@opendesignbot/db";
-import type { Logger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import type { Logger } from "@designpod/logging";
 import {
   bestEffort,
   createServiceLogger,
   getLogger,
   installLogger,
   SERVICE_NAMES,
-} from "@opendesignbot/logging";
-import { requestLogging } from "@opendesignbot/logging/hono";
-import { MarkdownMemoryStore } from "@opendesignbot/memory";
+} from "@designpod/logging";
+import { requestLogging } from "@designpod/logging/hono";
+import { MarkdownMemoryStore } from "@designpod/memory";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { finishStalledOrganizationDeletions } from "./account/account-deletion.js";

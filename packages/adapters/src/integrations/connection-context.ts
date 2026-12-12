@@ -1,5 +1,5 @@
-import type { AdapterContext, ManagedConnectorProvider } from "@opendesignbot/adapter-kit";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { AdapterContext, ManagedConnectorProvider } from "@designpod/adapter-kit";
+import type { PrismaClient } from "@designpod/db";
 import type { PluginConnectionRow } from "../providers/integration/composio/composio-connector.js";
 import {
   personalComposioConnections,

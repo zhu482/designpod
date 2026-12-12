@@ -1,5 +1,5 @@
 import { i18n } from "@lingui/core";
-import type { ModelDisconnectPreview } from "@opendesignbot/contracts";
+import type { ModelDisconnectPreview } from "@designpod/contracts";
 
 /** The warning shared by the web and mobile disconnect confirmations. */
 export function modelDisconnectWarning(preview: ModelDisconnectPreview | null): string {

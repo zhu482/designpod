@@ -1,16 +1,16 @@
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import { createLoomMcpServer } from "@loom/engine/mcp-server";
-import { type LoomLocale, pickLoomText, resolveRequestLocale } from "@loom/engine";
-import { API_KEY_PREFIX } from "@opendesignbot/auth";
-import type { McpOAuthAccess } from "@opendesignbot/auth/mcp-oauth";
-import type { PublicTask } from "@opendesignbot/contracts";
+import { createLoomMcpServer } from "@designpod/studio-engine/mcp-server";
+import { type LoomLocale, pickLoomText, resolveRequestLocale } from "@designpod/studio-engine";
+import { API_KEY_PREFIX } from "@designpod/auth";
+import type { McpOAuthAccess } from "@designpod/auth/mcp-oauth";
+import type { PublicTask } from "@designpod/contracts";
 import {
   BOT_MCP_ISSUER_METADATA_PATH,
   BOT_MCP_PATH,
   BOT_MCP_RESOURCE_METADATA_PATH,
-} from "@opendesignbot/contracts";
-import { runAsSystem } from "@opendesignbot/db";
+} from "@designpod/contracts";
+import { runAsSystem } from "@designpod/db";
 import type { Hono } from "hono";
 import * as z from "zod";
 import { withAuthLibraryFailures } from "../auth/auth-library-failures.js";

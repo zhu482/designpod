@@ -1,8 +1,8 @@
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { LoomMediaGenerateInput } from "@loom/contracts/ipc";
-import { LoomBotHabitsStore } from "@loom/engine/bot-habits";
+import type { LoomMediaGenerateInput } from "@designpod/canvas-contracts/ipc";
+import { LoomBotHabitsStore } from "@designpod/studio-engine/bot-habits";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall } from "./run-tool-gate.js";

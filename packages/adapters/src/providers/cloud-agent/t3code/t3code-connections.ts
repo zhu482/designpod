@@ -1,8 +1,8 @@
-import type { AdapterContext, ConnectorTool } from "@opendesignbot/adapter-kit";
-import { CloudAgentRequestRejected } from "@opendesignbot/adapter-kit";
-import type { McpServer, PrismaClient } from "@opendesignbot/db";
-import { personalOrOrganizationItemIn } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+import type { AdapterContext, ConnectorTool } from "@designpod/adapter-kit";
+import { CloudAgentRequestRejected } from "@designpod/adapter-kit";
+import type { McpServer, PrismaClient } from "@designpod/db";
+import { personalOrOrganizationItemIn } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import type {
   CloudAgentActor,
   CloudAgentConnection,

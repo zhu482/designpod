@@ -1,5 +1,5 @@
-import type { AgentRunRequest, AgentRuntime } from "@opendesignbot/adapter-kit";
-import { createRunExecutor, createWebProvider, PiAgentRuntime } from "@opendesignbot/adapters";
+import type { AgentRunRequest, AgentRuntime } from "@designpod/adapter-kit";
+import { createRunExecutor, createWebProvider, PiAgentRuntime } from "@designpod/adapters";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type * as ComputerLifecycle from "../../../adapters/src/computers/computer-lifecycle.js";
 import { parallelMcpFixture } from "../../../adapters/src/providers/web/parallel/parallel-web.test-support.js";

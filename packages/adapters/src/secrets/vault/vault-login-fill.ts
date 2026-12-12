@@ -1,5 +1,5 @@
-import type { SecretStore } from "@opendesignbot/adapter-kit";
-import type { LoginField, LoginSecretValue, PurchaseCardField } from "@opendesignbot/contracts";
+import type { SecretStore } from "@designpod/adapter-kit";
+import type { LoginField, LoginSecretValue, PurchaseCardField } from "@designpod/contracts";
 import {
   authenticatorKey,
   BotSecretAuth,
@@ -9,9 +9,9 @@ import {
   decodeLoginSecret,
   OneTimeCodeTarget,
   sameLoginFieldLabel,
-} from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { runLoginKind } from "@opendesignbot/db";
+} from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { runLoginKind } from "@designpod/db";
 import { z } from "zod";
 import {
   isCommandCredential,

@@ -1,6 +1,6 @@
-import type { AgentRunModel } from "@opendesignbot/adapter-kit";
-import type { ModelRoleChoice } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { AgentRunModel } from "@designpod/adapter-kit";
+import type { ModelRoleChoice } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import { computerCheckpointResolver, resolveComputerRunModel } from "./computer-model-settings.js";
 

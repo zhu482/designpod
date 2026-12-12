@@ -1,5 +1,5 @@
-import type { MessageBlock } from "@opendesignbot/contracts";
-import { isToolActivityBlock, sliceWellFormed } from "@opendesignbot/core";
+import type { MessageBlock } from "@designpod/contracts";
+import { isToolActivityBlock, sliceWellFormed } from "@designpod/core";
 
 /**
  * Keep mid-turn progress beats short; prefer a few high-signal updates. Mid-turn

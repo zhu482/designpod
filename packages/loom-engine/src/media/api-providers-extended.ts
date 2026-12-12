@@ -3,8 +3,8 @@ import type {
   LoomMediaModelSpec,
   LoomMediaReferenceMediaItem,
   LoomMediaVideoMode,
-} from "@loom/contracts/ipc";
-import { getBaseCustomMediaProviderId, isCustomMediaProviderId } from "@loom/contracts/ipc";
+} from "@designpod/canvas-contracts/ipc";
+import { getBaseCustomMediaProviderId, isCustomMediaProviderId } from "@designpod/canvas-contracts/ipc";
 import type { DynamicRecord } from "../fs-utils.js";
 import { isDynamicRecord } from "../fs-utils.js";
 import { pickLoomText } from "../locale-utils.js";

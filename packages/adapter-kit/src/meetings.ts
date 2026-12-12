@@ -1,4 +1,4 @@
-import type { MeetingPlatform, MeetingStatus, MeetingTurn } from "@opendesignbot/contracts";
+import type { MeetingPlatform, MeetingStatus, MeetingTurn } from "@designpod/contracts";
 import type { AdapterDescriptor } from "./types.js";
 
 export interface MeetingJoinRequest {

@@ -1,4 +1,4 @@
-import { PaymentWalletRequestRejected } from "@opendesignbot/adapter-kit";
+import { PaymentWalletRequestRejected } from "@designpod/adapter-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FakePaymentWallet, fakeJobs, fakePurchasePrisma } from "./fake-purchases.js";
 import { PURCHASE_POLL_DEADLINE_MS, pollPurchase, reconcilePurchases } from "./purchase-poll.js";

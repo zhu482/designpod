@@ -1,4 +1,4 @@
-import { Button } from "@loom/components";
+import { Button } from "@designpod/canvas-components";
 import type { Editor } from "@tiptap/core";
 import { X } from "lucide-react";
 import React from "react";

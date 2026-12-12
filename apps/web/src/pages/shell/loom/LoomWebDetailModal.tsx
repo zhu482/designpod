@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import type { WebInspirationItem } from "@loom/contracts/inspiration";
+import type { WebInspirationItem } from "@designpod/canvas-contracts/inspiration";
 import {
   ArrowLeft,
   ArrowRight,

@@ -15,8 +15,8 @@ import type {
   ScreenSession,
   SnapshotRef,
   TerminalRequest,
-} from "@opendesignbot/adapter-kit";
-import type { DesktopEnvironment } from "@opendesignbot/core/node/desktop-runtime";
+} from "@designpod/adapter-kit";
+import type { DesktopEnvironment } from "@designpod/core/node/desktop-runtime";
 import {
   BROWSER_APPLICATIONS,
   BROWSER_STILL_RUNNING_EXIT,
@@ -33,8 +33,8 @@ import {
   screenPorts,
   shellQuote,
   stopAllDesktopBrowsersCommand,
-} from "@opendesignbot/core/node/desktop-runtime";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/core/node/desktop-runtime";
+import { getLogger } from "@designpod/logging";
 import {
   BrowserStillRunningError,
   BrowserStoppedReleaseError,

@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import type { ArtifactStore } from "@opendesignbot/adapter-kit";
-import type { Actor, PageComment, PageImageSource, PageReview, PageState } from "@opendesignbot/contracts";
-import { PageRevisionStatus } from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
-import type { Prisma, PrismaClient, ThreadEvents } from "@opendesignbot/db";
+import type { ArtifactStore } from "@designpod/adapter-kit";
+import type { Actor, PageComment, PageImageSource, PageReview, PageState } from "@designpod/contracts";
+import { PageRevisionStatus } from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
+import type { Prisma, PrismaClient, ThreadEvents } from "@designpod/db";
 import {
   cancelPageGrantRequests,
   canPageRequestRevision,
@@ -20,7 +20,7 @@ import {
   signalPage,
   signalPageUsers,
   verifiedPageAccount,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { readPageImage } from "./pages.js";
 
 const LIST_SIZE = 40;

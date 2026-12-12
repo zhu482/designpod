@@ -1,5 +1,5 @@
-import type { Connection, ConnectionCatalogItem } from "@opendesignbot/contracts";
-import { CONNECTION_LABEL_MAX_LENGTH } from "@opendesignbot/contracts";
+import type { Connection, ConnectionCatalogItem } from "@designpod/contracts";
+import { CONNECTION_LABEL_MAX_LENGTH } from "@designpod/contracts";
 import { abortableDelay } from "../primitives/async.js";
 import { sliceWellFormed } from "../primitives/utf8.js";
 

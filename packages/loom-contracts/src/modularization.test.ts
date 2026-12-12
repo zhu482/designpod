@@ -22,7 +22,7 @@ import {
   resolveInspectorModalityProfile,
 } from "./library/index.js";
 
-describe("@loom/contracts modularization suites", () => {
+describe("@designpod/canvas-contracts modularization suites", () => {
   it("decodes Loom wire boundaries safely", () => {
     const fileList = decodeLoomCanvasFileList({
       files: [{ path: "outputs/pages/index.html", size: 512, mtimeMs: 1700000000000, mimeType: "text/html" }],

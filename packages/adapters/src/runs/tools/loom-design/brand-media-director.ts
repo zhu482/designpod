@@ -1,4 +1,4 @@
-import type { LoomMediaCapabilityTier } from "@loom/engine/web-design";
+import type { LoomMediaCapabilityTier } from "@designpod/studio-engine/web-design";
 import type { StagedExistingAsset } from "./design-packet.js";
 
 export type DesignSystemVisualMedium =

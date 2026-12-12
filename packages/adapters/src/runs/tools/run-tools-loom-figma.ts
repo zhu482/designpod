@@ -1,9 +1,9 @@
-import { pickLoomText } from "@loom/engine";
+import { pickLoomText } from "@designpod/studio-engine";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { basename, extname, isAbsolute } from "node:path";
-import { importFigmaFromBytes } from "@loom/engine/figma/figma-import";
-import { imageSizeOfBytes } from "@loom/engine/image-size";
+import { importFigmaFromBytes } from "@designpod/studio-engine/figma/figma-import";
+import { imageSizeOfBytes } from "@designpod/studio-engine/image-size";
 import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import {

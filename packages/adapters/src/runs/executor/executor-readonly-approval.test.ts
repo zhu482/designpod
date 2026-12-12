@@ -4,15 +4,15 @@ import type {
   BrowserProvider,
   ConnectorCall,
   ConnectorTool,
-} from "@opendesignbot/adapter-kit";
-import { MemoryRevisionConflictError } from "@opendesignbot/adapter-kit";
-import type { ModelRoleSettings, ReplyMode, SpendingLimit } from "@opendesignbot/contracts";
-import { BOT_INSTRUCTIONS_MAX_LENGTH } from "@opendesignbot/contracts";
-import type { ActionApprovalRule } from "@opendesignbot/core";
-import { inboundRoutineBlock } from "@opendesignbot/core";
-import { approvalEffectKey, toolEffectIdempotencyKey } from "@opendesignbot/core/node/approval-effect-key";
-import type { PrismaClient } from "@opendesignbot/db";
-import { createPendingSteeringRun, sendUserMessage } from "@opendesignbot/db";
+} from "@designpod/adapter-kit";
+import { MemoryRevisionConflictError } from "@designpod/adapter-kit";
+import type { ModelRoleSettings, ReplyMode, SpendingLimit } from "@designpod/contracts";
+import { BOT_INSTRUCTIONS_MAX_LENGTH } from "@designpod/contracts";
+import type { ActionApprovalRule } from "@designpod/core";
+import { inboundRoutineBlock } from "@designpod/core";
+import { approvalEffectKey, toolEffectIdempotencyKey } from "@designpod/core/node/approval-effect-key";
+import type { PrismaClient } from "@designpod/db";
+import { createPendingSteeringRun, sendUserMessage } from "@designpod/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DENIED_ACTION_ERROR, isApprovalPausedResult } from "../../approvals/approval-effect.js";
 import { fakeSpendingPrisma } from "../../billing/fake-spending.js";

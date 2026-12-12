@@ -1,7 +1,7 @@
-import type { AdapterContext } from "@opendesignbot/adapter-kit";
-import { ATTACHMENT_MAX_BYTES } from "@opendesignbot/contracts";
-import { toolRequiresApproval } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { AdapterContext } from "@designpod/adapter-kit";
+import { ATTACHMENT_MAX_BYTES } from "@designpod/contracts";
+import { toolRequiresApproval } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import { selectBuiltinToolsForRun } from "../runs/tools/run-tool-selection.js";
 import { FakeMediaGenerationProvider } from "./media-generation-provider.js";

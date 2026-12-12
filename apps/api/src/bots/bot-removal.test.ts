@@ -1,11 +1,11 @@
-import type { createRepos } from "@opendesignbot/db";
+import type { createRepos } from "@designpod/db";
 import { expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createBotRemoval } from "./bot-removal.js";
 
 const { destroyBot } = vi.hoisted(() => ({ destroyBot: vi.fn() }));
-vi.mock("@opendesignbot/adapters", () => ({ destroyBot }));
-vi.mock("@opendesignbot/db", () => ({ requireSpaceOwner: vi.fn() }));
+vi.mock("@designpod/adapters", () => ({ destroyBot }));
+vi.mock("@designpod/db", () => ({ requireSpaceOwner: vi.fn() }));
 
 it("returns the transaction's removed group IDs without consulting a preview", async () => {
   const actor = {

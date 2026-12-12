@@ -1,4 +1,4 @@
-import { expectLinearTime } from "@opendesignbot/contracts/test-timing";
+import { expectLinearTime } from "@designpod/contracts/test-timing";
 import { expect, it } from "vitest";
 import { usageModelKey, usageModelLabels } from "./usage-model-labels";
 

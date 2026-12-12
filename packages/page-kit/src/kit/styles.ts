@@ -1,10 +1,10 @@
-import type { WebColorTokens } from "@opendesignbot/ui-tokens";
+import type { WebColorTokens } from "@designpod/ui-tokens";
 import {
   cssVariableName,
   pageKitPalette,
   renderTokensCss,
   webLightTokens,
-} from "@opendesignbot/ui-tokens";
+} from "@designpod/ui-tokens";
 import { CALENDAR_CSS } from "./calendar.js";
 import { CONTROLS_CSS } from "./controls.js";
 import { DATAVIZ_CSS } from "./dataviz-styles.js";

@@ -1,4 +1,4 @@
-import { bestEffort } from "@opendesignbot/logging/best-effort";
+import { bestEffort } from "@designpod/logging/best-effort";
 import type katex from "katex";
 import { useEffect, useMemo, useState } from "react";
 

@@ -1,9 +1,9 @@
 import { useLingui } from "@lingui/react/macro";
-import type { VaultKind, VaultPolicy } from "@opendesignbot/contracts";
-import { VaultPolicy as Policies } from "@opendesignbot/contracts";
-import { vaultAccessControls, vaultBotChoices } from "@opendesignbot/core";
-import { vaultPolicyLabels } from "@opendesignbot/i18n/vault";
-import { ToggleGroup, ToggleGroupItem } from "@opendesignbot/ui-web";
+import type { VaultKind, VaultPolicy } from "@designpod/contracts";
+import { VaultPolicy as Policies } from "@designpod/contracts";
+import { vaultAccessControls, vaultBotChoices } from "@designpod/core";
+import { vaultPolicyLabels } from "@designpod/i18n/vault";
+import { ToggleGroup, ToggleGroupItem } from "@designpod/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useSpaceQueries } from "../../lib/query/query";

@@ -1,4 +1,4 @@
-import { pageKitPalette } from "@opendesignbot/ui-tokens";
+import { pageKitPalette } from "@designpod/ui-tokens";
 
 export const MEDIA_CSS = `
 :root{--rk-surface:${pageKitPalette.dark.cardSurface};--rk-card-shadow:0 1px 2px ${pageKitPalette.dark.cardShadowNear},0 6px 20px ${pageKitPalette.dark.cardShadowFar}}

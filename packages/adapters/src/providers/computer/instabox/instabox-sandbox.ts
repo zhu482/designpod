@@ -1,9 +1,9 @@
 import { setTimeout as delay } from "node:timers/promises";
-import type { UnreferencedMachine, UnreferencedMachineRecords } from "@opendesignbot/adapter-kit";
-import { SandboxRateLimitError, SandboxSizeUnavailableError } from "@opendesignbot/adapter-kit";
-import type { ComputerSize } from "@opendesignbot/contracts";
-import { COMPUTER_SIZE_SPECS, ComputerSizeSchema } from "@opendesignbot/contracts";
-import { withAbort } from "@opendesignbot/core";
+import type { UnreferencedMachine, UnreferencedMachineRecords } from "@designpod/adapter-kit";
+import { SandboxRateLimitError, SandboxSizeUnavailableError } from "@designpod/adapter-kit";
+import type { ComputerSize } from "@designpod/contracts";
+import { COMPUTER_SIZE_SPECS, ComputerSizeSchema } from "@designpod/contracts";
+import { withAbort } from "@designpod/core";
 import type {
   CommandResult,
   CommandStartOpts,

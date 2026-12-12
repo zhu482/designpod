@@ -1,6 +1,6 @@
 import { join, resolve, sep } from "node:path";
-import type { LoomCanvasRecord } from "@loom/contracts/ipc";
-import { imageSizeOfBytes } from "@loom/engine/image-size";
+import type { LoomCanvasRecord } from "@designpod/canvas-contracts/ipc";
+import { imageSizeOfBytes } from "@designpod/studio-engine/image-size";
 import type {
   WhiteboardArrowShape,
   WhiteboardDiagramType,
@@ -13,7 +13,7 @@ import type {
   WhiteboardMindmapInput,
   WhiteboardStrokeStyle,
   WhiteboardThemeName,
-} from "@loom/engine/whiteboard-engine";
+} from "@designpod/studio-engine/whiteboard-engine";
 import {
   addWhiteboardElements,
   deleteWhiteboardElements,
@@ -21,13 +21,13 @@ import {
   drawWhiteboardMindmap,
   inspectWhiteboard,
   updateWhiteboardElement,
-} from "@loom/engine/whiteboard-engine";
+} from "@designpod/studio-engine/whiteboard-engine";
 import {
   layoutDiagram,
   mergeDiagramIntoWhiteboardJson,
   normalizeDiagramSpec,
   parseDiagramSpec,
-} from "@opendesignbot/core/diagram";
+} from "@designpod/core/diagram";
 import { detectImageMimeType } from "../../media/image-mime-type.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { loadLocalImageFileBytes } from "./loom-design/visual-tool-results.js";

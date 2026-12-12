@@ -1,5 +1,5 @@
 import { i18n } from "@lingui/core";
-import type { BillingStatus } from "@opendesignbot/contracts";
+import type { BillingStatus } from "@designpod/contracts";
 import { beforeAll, expect, it } from "vitest";
 import { messages as zhCN } from "../locales/zh-CN/messages.po";
 import {

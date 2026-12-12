@@ -1,7 +1,7 @@
-import type { VoiceUsage } from "@opendesignbot/adapter-kit";
-import type { Actor } from "@opendesignbot/contracts";
-import { admitSpeech, settleSpeech } from "@opendesignbot/db";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
+import type { VoiceUsage } from "@designpod/adapter-kit";
+import type { Actor } from "@designpod/contracts";
+import { admitSpeech, settleSpeech } from "@designpod/db";
+import { bestEffort, getLogger } from "@designpod/logging";
 import type { VoiceDeps } from "../calls/voice.js";
 import type { DeploymentVoice } from "./deployment-config.js";
 import { requireDeploymentVoiceConsent } from "./deployment-consent.js";

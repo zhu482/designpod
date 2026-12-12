@@ -1,5 +1,5 @@
 import type { Api, Model, MutableModels } from "@earendil-works/pi-ai";
-import { canonicalPiProviderId } from "@opendesignbot/contracts";
+import { canonicalPiProviderId } from "@designpod/contracts";
 import {
   MINIMAX_CN_OAUTH_PROVIDER,
   MINIMAX_OAUTH_PROVIDER,

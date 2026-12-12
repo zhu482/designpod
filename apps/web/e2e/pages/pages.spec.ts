@@ -1,6 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import type { PageComment, PageDetail } from "@opendesignbot/contracts";
+import type { PageComment, PageDetail } from "@designpod/contracts";
 import {
   activeBotId,
   captureScreenshot,

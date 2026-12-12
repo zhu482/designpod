@@ -1,5 +1,5 @@
-import type { ProductAnalytics } from "@opendesignbot/adapter-kit";
-import { matchFeaturedConnectorId } from "@opendesignbot/core";
+import type { ProductAnalytics } from "@designpod/adapter-kit";
+import { matchFeaturedConnectorId } from "@designpod/core";
 
 /**
  * Reports a connection turning connected. Keyed to the row and its creation, so a poll that

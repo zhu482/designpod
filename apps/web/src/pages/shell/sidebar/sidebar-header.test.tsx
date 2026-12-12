@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import type { OdbDesktop } from "@opendesignbot/contracts";
+import type { OdbDesktop } from "@designpod/contracts";
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";

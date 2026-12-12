@@ -1,18 +1,18 @@
-import type { HistoryToolStep, MessageBlock } from "@opendesignbot/contracts";
+import type { HistoryToolStep, MessageBlock } from "@designpod/contracts";
 import {
   callIdFromClientNonce,
   isBackgroundRunTrigger,
   redactSecrets,
   splitToolHistory,
-} from "@opendesignbot/core";
-import type { Prisma, RunLease } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { Prisma, RunLease } from "@designpod/db";
 import {
   appendEventInTransaction,
   createThreadMessageInTransaction,
   THREAD_LOCK_TRANSACTION_OPTIONS,
   withTransactionRetry,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { redactConnectorPayload } from "../../integrations/connector-safety.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
 

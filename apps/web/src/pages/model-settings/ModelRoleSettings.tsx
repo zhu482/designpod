@@ -7,13 +7,13 @@ import type {
   ModelRoleSettings as ModelRoleSettingsValue,
   SettingsScope,
   ThinkingLevel,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   connectedBackupOptions,
   MAX_MODEL_BACKUPS,
   modelConnectionNames,
   modelRoleChoiceKey,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   catalogEntryFor,
   connectionForModelChoice,
@@ -25,9 +25,9 @@ import {
   organizationChoiceKey,
   organizationModelRoleState,
   sameModelRoleChoice,
-} from "@opendesignbot/core";
-import { localizeModelEntry } from "@opendesignbot/i18n/model-provider";
-import { thinkingLevelLabel } from "@opendesignbot/i18n/thinking-level";
+} from "@designpod/core";
+import { localizeModelEntry } from "@designpod/i18n/model-provider";
+import { thinkingLevelLabel } from "@designpod/i18n/thinking-level";
 import {
   Button,
   DropdownMenu,
@@ -41,7 +41,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   SectionHeading,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { GripVertical, Ellipsis as MoreHorizontal, Plus } from "lucide-react";
 import type { ReactNode } from "react";

@@ -1,7 +1,7 @@
 'use client';
 
 import { memo } from 'react';
-import { Button } from '@loom/components';
+import { Button } from '@designpod/canvas-components';
 import type { NodeProps } from '@xyflow/react';
 import { useCanvasLocale } from '../platform/canvas-locale';
 import type { CanvasWorkflowRunStatus } from '../platform/workflow-bridge';

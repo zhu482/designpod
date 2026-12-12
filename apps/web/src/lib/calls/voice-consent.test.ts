@@ -1,5 +1,5 @@
-import { AI_DISCLOSURE_VERSION } from "@opendesignbot/contracts";
-import { flush } from "@opendesignbot/core/test-async";
+import { AI_DISCLOSURE_VERSION } from "@designpod/contracts";
+import { flush } from "@designpod/core/test-async";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   cancelVoiceConsent,

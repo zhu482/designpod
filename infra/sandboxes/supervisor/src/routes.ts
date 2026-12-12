@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import { boundedSandboxCommandTimeoutMs } from "@opendesignbot/core/node/sandbox-command";
-import { getLogger } from "@opendesignbot/logging";
-import { requestLogging } from "@opendesignbot/logging/hono";
+import { boundedSandboxCommandTimeoutMs } from "@designpod/core/node/sandbox-command";
+import { getLogger } from "@designpod/logging";
+import { requestLogging } from "@designpod/logging/hono";
 import type Docker from "dockerode";
 import type { Context } from "hono";
 import { Hono } from "hono";

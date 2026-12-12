@@ -1,4 +1,4 @@
-import { redactSecrets } from "@opendesignbot/core";
+import { redactSecrets } from "@designpod/core";
 
 export function redactShellStreams(
   snapshot: { stdout: string; stderr: string },

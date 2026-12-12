@@ -6,7 +6,7 @@ import type {
   ListedBot,
   MessageBlock,
   SpaceBot,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   canonicalPiProviderId,
   DEFAULT_NEW_BOT_AVATAR_SET,
@@ -15,8 +15,8 @@ import {
   initialBotMemory,
   resolveBotAvatarSet,
   SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX,
-} from "@opendesignbot/contracts";
-import { displayName, phoneCallSettings, ringingCall } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import { displayName, phoneCallSettings, ringingCall } from "@designpod/core";
 import type { ComputerMode } from "../computers/computers.js";
 import {
   ensureComputerRecord,

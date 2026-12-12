@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@opendesignbot/db";
+import type { PrismaClient } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import { AdminCommandError } from "./admin-command.js";
 import { backfillBillingCustomerIds } from "./billing-analytics-backfill.js";

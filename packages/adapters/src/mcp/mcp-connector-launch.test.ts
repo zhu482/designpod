@@ -1,8 +1,8 @@
 import { chmod, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
-import { deferred } from "@opendesignbot/core/test-async";
-import { getLogger } from "@opendesignbot/logging";
+import { deferred } from "@designpod/core/test-async";
+import { getLogger } from "@designpod/logging";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_MCP_STDIO_STARTUP_TIMEOUT_MS,

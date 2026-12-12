@@ -1,5 +1,5 @@
 {
-  "name": "@opendesignbot/worker",
+  "name": "@designpod/worker",
   "version": "0.1.0",
   "license": "Apache-2.0",
   "type": "module",
@@ -11,14 +11,14 @@
     "test": "vitest run --root ../.. apps/worker/src"
   },
   "dependencies": {
-    "@opendesignbot/adapter-kit": "workspace:*",
-    "@opendesignbot/adapters": "workspace:*",
-    "@opendesignbot/auth": "workspace:*",
-    "@opendesignbot/contracts": "workspace:*",
-    "@opendesignbot/core": "workspace:*",
-    "@opendesignbot/db": "workspace:*",
-    "@opendesignbot/logging": "workspace:*",
-    "@opendesignbot/memory": "workspace:*"
+    "@designpod/adapter-kit": "workspace:*",
+    "@designpod/adapters": "workspace:*",
+    "@designpod/auth": "workspace:*",
+    "@designpod/contracts": "workspace:*",
+    "@designpod/core": "workspace:*",
+    "@designpod/db": "workspace:*",
+    "@designpod/logging": "workspace:*",
+    "@designpod/memory": "workspace:*"
   },
   "devDependencies": {
     "typescript": "7.0.2",

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
-import type { WebInspirationResponse } from "@loom/contracts/inspiration";
+import type { WebInspirationResponse } from "@designpod/canvas-contracts/inspiration";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";

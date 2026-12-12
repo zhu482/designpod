@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import type { SecretStore } from "@opendesignbot/adapter-kit";
+import type { SecretStore } from "@designpod/adapter-kit";
 import {
   assertMemoryProviderSettings,
   classifyMemoryProviderSettings,
@@ -11,16 +11,16 @@ import {
   memoryProviderRequiresPrivateEndpoint,
   prepareMemoryProviderConnection,
   toStringRecord,
-} from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
 import {
   findSpaceMemoryConfig,
   Prisma,
   requireSpaceOwner,
   withTransactionRetry,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 
 export interface MemoryProviderConfigDeps {
   prisma: PrismaClient;

@@ -6,14 +6,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX,
   WORKFLOW_COPILOT_SPAWN_KEY,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import { mountLoomRoutes } from "./loom-routes.js";
 
 const mockCreateBot = vi.fn();
 const mockGetBotView = vi.fn();
 
-vi.mock("@opendesignbot/db", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@opendesignbot/db")>();
+vi.mock("@designpod/db", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@designpod/db")>();
   return {
     ...actual,
     runAsTenant: (_actor: unknown, fn: () => unknown) => fn(),

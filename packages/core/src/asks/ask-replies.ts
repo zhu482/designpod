@@ -1,4 +1,4 @@
-import type { MessageBlock } from "@opendesignbot/contracts";
+import type { MessageBlock } from "@designpod/contracts";
 import { isQuestionAskBlock } from "./ask-kind.js";
 
 export { askOptionLetter, isQuestionAskBlock } from "./ask-kind.js";

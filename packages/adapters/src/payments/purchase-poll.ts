@@ -1,7 +1,7 @@
-import type { AdapterContext, PurchaseSnapshot, PurchaseStatus } from "@opendesignbot/adapter-kit";
-import { PaymentWalletDisconnected, PaymentWalletRequestRejected } from "@opendesignbot/adapter-kit";
-import type { Purchase } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+import type { AdapterContext, PurchaseSnapshot, PurchaseStatus } from "@designpod/adapter-kit";
+import { PaymentWalletDisconnected, PaymentWalletRequestRejected } from "@designpod/adapter-kit";
+import type { Purchase } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { releaseUnpaidPurchase } from "../billing/spending-gate.js";
 import { wakeRun } from "../runs/wakeups/wake-run.js";
 import { purchaseWakePrompt } from "../runs/wakeups/wakes.prompt.js";

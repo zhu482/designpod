@@ -1,4 +1,4 @@
-import type { SpaceAvailability } from "@opendesignbot/contracts";
+import type { SpaceAvailability } from "@designpod/contracts";
 
 /** True when removing an item takes it from more than this one space. */
 export function reachesOtherSpaces(

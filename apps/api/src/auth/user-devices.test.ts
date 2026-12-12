@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import type { UserDeviceSocket } from "@opendesignbot/adapters";
+import type { UserDeviceSocket } from "@designpod/adapters";
 import {
   hashUserDeviceToken,
   USER_DEVICE_DISCONNECT_PATH,
@@ -7,9 +7,9 @@ import {
   UserDeviceHub,
   UserDevices,
   userDeviceForwardSecret,
-} from "@opendesignbot/adapters";
-import type { PrismaClient } from "@opendesignbot/db";
-import { installSecurityEventStore } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import type { PrismaClient } from "@designpod/db";
+import { installSecurityEventStore } from "@designpod/db";
 import { Hono } from "hono";
 import { afterEach, describe, expect, it } from "vitest";
 import { endUserDeviceSession, mountUserDeviceRoutes } from "./user-devices.js";

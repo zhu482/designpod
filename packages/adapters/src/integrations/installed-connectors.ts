@@ -6,11 +6,11 @@ import type {
   ConnectorProvider,
   ConnectorTool,
   SecretStore,
-} from "@opendesignbot/adapter-kit";
-import { ConnectionSetupError } from "@opendesignbot/contracts";
-import { cancelResponseBody, MCP_SOURCE_PRESETS } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { availableInSpace, itemSecretIn } from "@opendesignbot/db";
+} from "@designpod/adapter-kit";
+import { ConnectionSetupError } from "@designpod/contracts";
+import { cancelResponseBody, MCP_SOURCE_PRESETS } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { availableInSpace, itemSecretIn } from "@designpod/db";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 import { readMcpApp } from "../mcp/mcp-app.js";

@@ -5,8 +5,8 @@ import type {
   ConnectorRoute,
   ConnectorTool,
   ToolSearchHit,
-} from "@opendesignbot/adapter-kit";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { bestEffort } from "@designpod/logging";
 import type { CatalogSearchHit } from "../lazy-tool-catalog.js";
 import { CATALOG_LOAD, CATALOG_SEARCH, UnknownCatalogToolError } from "../lazy-tool-catalog.js";
 import type { ToolSearchSource } from "./tool-search.js";

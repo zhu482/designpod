@@ -12,8 +12,8 @@ import type {
   VoiceProvider,
   VoiceSynthesizeRequest,
   VoiceVerifyResult,
-} from "@opendesignbot/adapter-kit";
-import { MAX_VOICE_AUDIO_BYTES } from "@opendesignbot/core";
+} from "@designpod/adapter-kit";
+import { MAX_VOICE_AUDIO_BYTES } from "@designpod/core";
 import { MAX_SPEAK_CHARS } from "../../../voice/voice-http.js";
 import type { VoiceProviderDefinition } from "../../../voice/voice-provider-descriptor.js";
 

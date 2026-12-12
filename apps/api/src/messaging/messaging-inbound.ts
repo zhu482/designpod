@@ -3,14 +3,14 @@ import type {
   JobQueueOrder,
   MessagingInboundMessage,
   SandboxProvider,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import {
   MESSAGING_INBOUND_SETTLE_MAX_ATTACHMENTS,
   messagingInboundSettleJobKey,
   messagingInboundSettleQueue,
   teamChatEngageJobKey,
-} from "@opendesignbot/adapter-kit";
-import type { MessagingDelivery, OutboundLane } from "@opendesignbot/adapters";
+} from "@designpod/adapter-kit";
+import type { MessagingDelivery, OutboundLane } from "@designpod/adapters";
 import {
   filesNotReceivedReply,
   inboundArrivalTime,
@@ -22,10 +22,10 @@ import {
   sealSettleText,
   stoppedSince,
   wakeRun,
-} from "@opendesignbot/adapters";
-import type { MessageBlock } from "@opendesignbot/contracts";
-import { ATTACHMENT_MAX_COUNT, isAttachmentAudioMimeType } from "@opendesignbot/contracts";
-import type { MessagingCommand } from "@opendesignbot/core";
+} from "@designpod/adapters";
+import type { MessageBlock } from "@designpod/contracts";
+import { ATTACHMENT_MAX_COUNT, isAttachmentAudioMimeType } from "@designpod/contracts";
+import type { MessagingCommand } from "@designpod/core";
 import {
   abortableDelay,
   displayName,
@@ -34,14 +34,14 @@ import {
   parseMessagingCommand,
   promptTextForAttachments,
   sanitizeMessagingLabel,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import type {
   MessagingIdentityRequest,
   Prisma,
   PrismaClient,
   ProvisionedMessagingIdentity,
   ThreadEvents,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import {
   accountDeactivated,
   createThreadMessage,
@@ -51,8 +51,8 @@ import {
   SendClaimLostError,
   SpaceDeletionInProgressError,
   THREAD_LOCK_TRANSACTION_OPTIONS,
-} from "@opendesignbot/db";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { bestEffort, getLogger } from "@designpod/logging";
 import {
   cancelThreadRuns,
   finishThreadStop,

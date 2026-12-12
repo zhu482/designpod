@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { flush } from "@opendesignbot/core/test-async";
+import { flush } from "@designpod/core/test-async";
 import { act } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { pageViewerCode } from "./compile.js";

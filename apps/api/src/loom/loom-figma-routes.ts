@@ -2,18 +2,18 @@ import { lookup as dnsLookup } from "node:dns/promises";
 import { readFile } from "node:fs/promises";
 import { isIP } from "node:net";
 import { join } from "node:path";
-import { normalizeFigmaNodeId, parseFigmaShareUrl } from "@loom/contracts/figma-clipboard";
-import type { LoomFigmaTokenStatus } from "@loom/contracts/ipc";
-import { importFigmaFromBytes, importFigmaFromUrl } from "@loom/engine/figma/figma-import";
-import type { FigmaFetch } from "@loom/engine/figma/figma-rest-import";
+import { normalizeFigmaNodeId, parseFigmaShareUrl } from "@designpod/canvas-contracts/figma-clipboard";
+import type { LoomFigmaTokenStatus } from "@designpod/canvas-contracts/ipc";
+import { importFigmaFromBytes, importFigmaFromUrl } from "@designpod/studio-engine/figma/figma-import";
+import type { FigmaFetch } from "@designpod/studio-engine/figma/figma-rest-import";
 import {
   FigmaRestError,
   maskFigmaToken,
   verifyFigmaPersonalAccessToken,
-} from "@loom/engine/figma/figma-rest-import";
-import { writeFileAtomically } from "@loom/engine/fs-utils";
-import type { LoomMediaSecretCipher } from "@loom/engine/media/config-store";
-import type { Actor } from "@opendesignbot/contracts";
+} from "@designpod/studio-engine/figma/figma-rest-import";
+import { writeFileAtomically } from "@designpod/studio-engine/fs-utils";
+import type { LoomMediaSecretCipher } from "@designpod/studio-engine/media/config-store";
+import type { Actor } from "@designpod/contracts";
 import type { Context, Hono } from "hono";
 import { scheduleFigmaSnapshotThumbnail } from "./loom-figma-context.js";
 import { bakeFigmaGlyphOutlines } from "./loom-figma-glyphs.js";

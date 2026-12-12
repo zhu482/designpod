@@ -1,4 +1,4 @@
-import type { ByokTier, ComputerSize } from "@opendesignbot/contracts";
+import type { ByokTier, ComputerSize } from "@designpod/contracts";
 import {
   BYOK_TIERS,
   ByokTierSchema,
@@ -8,7 +8,7 @@ import {
   MEDIA_ALLOWANCE_CENTS,
   SPEECH_ALLOWANCE_PERCENT,
   TRIAL_SANDBOX_ALLOWANCE_CENTS,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import type { PrismaClient } from "../database/client.js";
 import { Prisma } from "../database/client.js";
 import { runAsSystem, runAsSystemInTransaction } from "../database/row-security.js";

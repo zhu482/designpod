@@ -1,5 +1,5 @@
-import { BOT_MESSAGE_MAX_LENGTH, BOT_MESSAGE_TOO_LONG } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
+import { BOT_MESSAGE_MAX_LENGTH, BOT_MESSAGE_TOO_LONG } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import { findPostableGroup, postToGroup } from "./group-post.js";
 

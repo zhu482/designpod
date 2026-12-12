@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ClipEditorExportJobStatusResponse, ClipEditorExportOptions } from '@loom/contracts';
+import type { ClipEditorExportJobStatusResponse, ClipEditorExportOptions } from '@designpod/canvas-contracts';
 import { apiErrorMessage, getCanvasHostContext, projectFetch } from '../platform/api-base';
 import { clipCompositionKey, clipSessionKey } from './clip-editor-session';
 import type { CanvasClipTimeline } from './clip-timeline';

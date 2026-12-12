@@ -46,7 +46,7 @@ DesignPod 采用分层 Monorepo 架构，后端承载**业务编排、权限校�
 | 层级                        | 目录 / 包名                                                           | 职责与定位                                                                                                                                                                                                                     |
 | --------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **底层叶子包**              | `packages/contracts` / `packages/loom-contracts` / `packages/logging` | **依赖图最底层**。定义全部 oRPC/HTTP/Loom 共享 DTO、Zod 校验、错误码、实验开关与结构化日志（叶子包**禁止** import 任何其他 workspace 包）                                                                                      |
-| **共享核心基元**            | `packages/core` (`@opendesignbot/core`)                               | 跨端领域逻辑与基础原语：`ClientError`、`retry`、`pollUntil`、`deadlineSignal`、`abortableDelay`、`parseRetryAfter`、产品目录数据（仅可 import `contracts` 与 `ui-tokens`；Node 专属模块必须放在 `@opendesignbot/core/node/*`） |
+| **共享核心基元**            | `packages/core` (`@designpod/core`)                               | 跨端领域逻辑与基础原语：`ClientError`、`retry`、`pollUntil`、`deadlineSignal`、`abortableDelay`、`parseRetryAfter`、产品目录数据（仅可 import `contracts` 与 `ui-tokens`；Node 专属模块必须放在 `@designpod/core/node/*`） |
 | **数据与认证层**            | `packages/db` / `packages/auth` / `packages/memory`                   | PostgreSQL + Prisma 模型与迁移、内容加密 + RLS 扩展、`withLease` 分布式锁、`readJsonColumn` 强校验；身份认证与 OAuth；记忆存储                                                                                                 |
 | **厂商中立与适配层**        | `packages/adapter-kit` / `packages/adapters`                          | `adapter-kit` 定义供应商中立接口；`adapters` 是**全仓唯一允许引入第三方厂商 SDK 的地方**，每个厂商严格独立在 `providers/<family>/<id>/` 下                                                                                     |
 | **Loom 引擎与 MCP**         | `packages/loom-engine` / `packages/loom-mcp-server`                   | 画布状态持久化、媒体生图/视频编排、工作流运行与调度、灵感服务、设计系统提取、浏览器与 CLI 运行时管理、MCP 服务                                                                                                                 |
@@ -57,7 +57,7 @@ DesignPod 采用分层 Monorepo 架构，后端承载**业务编排、权限校�
 ### 分层与代码规模红线（`scripts/checks/import-boundaries.test.mjs` 强拦截）
 
 1. **`packages/*` 永不反向依赖 `apps/*`**（集成测试写进 `packages/testkit`）；跨包一律通过 package name 导入，禁止 `../../` 跨包相对路径。
-2. **禁止使用 `console.*`**：`apps/api`、`apps/worker`、`packages/adapters`、`packages/db`、`packages/logging` 均强制开启 Biome `noConsole: error`，所有日志必须走 `@opendesignbot/logging`。
+2. **禁止使用 `console.*`**：`apps/api`、`apps/worker`、`packages/adapters`、`packages/db`、`packages/logging` 均强制开启 Biome `noConsole: error`，所有日志必须走 `@designpod/logging`。
 3. **严格 TypeScript**：禁止 `any`（`noExplicitAny: error`），强制顶层 `import type`（`useImportType: separatedType`），格式化只用 Biome 对本次改动文件执行 `pnpm exec biome check --write <改动文件>`，严禁运行 Prettier。
 4. **模块体量红线**：单目录不超过 **40** 个源码文件，单文件不超过 **1000** 行；`packages/core/src` 根目录仅保留 `index.ts`，业务按主题分文件夹组织。
 
@@ -77,10 +77,10 @@ DesignPod 采用分层 Monorepo 架构，后端承载**业务编排、权限校�
 
 - **契约先行**：新增或修改接口先在 `packages/contracts` 或 `packages/loom-contracts` 定义清晰的输入输出类型与校验规则，再写路由与实现；所有输入参数与权限必须在服务端强校验。
 - **标准领域错误模型（`no-rpc-error-in-catch` 拦截）**：
-  - 凡属于调用方造成或可处理的拒绝（参数错、无权限、找不到、冲突、限流），一律抛出继承自 `@opendesignbot/core` 的 **`ClientError`**（携带稳定 `kind`、`message` 和客户端可分支的 `code`）；
+  - 凡属于调用方造成或可处理的拒绝（参数错、无权限、找不到、冲突、限流），一律抛出继承自 `@designpod/core` 的 **`ClientError`**（携带稳定 `kind`、`message` 和客户端可分支的 `code`）；
   - 路由直接让错误向上抛出，由 `apps/api/src/rpc-errors.ts` 的 `handleRpcError` 统一翻译；
   - **严禁在 `catch` 块里手造 `ORPCError`**；`catch` 只捕获你明确要处理的具体异常，其余放行记录为服务端错误；
-  - 确实可忽略的旁路失败必须用 `bestEffort(label, promise)`（`@opendesignbot/logging`），**严禁裸写 `.catch(() => undefined)`**（`no-silent-catch` 拦截）。
+  - 确实可忽略的旁路失败必须用 `bestEffort(label, promise)`（`@designpod/logging`），**严禁裸写 `.catch(() => undefined)`**（`no-silent-catch` 拦截）。
 - **实时通知替代轮询**：数据写入提交后，通过 realtime fanout 向最窄主题（user / space / bot）发布**不含业务敏感数据的轻量变更信号**，触发前端通过正常鉴权 RPC 重读。发布遇短暂数据库抖动要重试；订阅异常则断开让客户端重连补齐。
 
 ### 3. 数据库（Prisma + PostgreSQL）与零停机迁移铁律
@@ -93,7 +93,7 @@ DesignPod 采用分层 Monorepo 架构，后端承载**业务编排、权限校�
   2. 在**同一个 PR** 中新增一个第一行写有 `-- deferred` 的迁移文件来执行真正的 `DROP`（部署脚本会延迟一次发布再执行，确保所有旧进程退出后才真正删掉）。
 - **改名必须三步走**：新增新列并回填数据 → 切换读写代码到新列 → 延迟删除旧列。
 - **过渡兼容代码必须标注期限**：只为兼容上一版而留的过渡代码必须加注释 `compat-shim(after vX.Y.Z)`，超过两个版本后 `pnpm checks` 会强制提醒清理。
-- **JSON 列严禁强转（`no-json-column-cast` 拦截）**：读取数据库 JSON 列一律使用 `@opendesignbot/db` 的 `readJsonColumn(schema, value, { table, column, id }, "reject" | { fallback })`：
+- **JSON 列严禁强转（`no-json-column-cast` 拦截）**：读取数据库 JSON 列一律使用 `@designpod/db` 的 `readJsonColumn(schema, value, { table, column, id }, "reject" | { fallback })`：
   - 缺它无法继续工作选 `"reject"`（批量遍历时捕获 `JsonColumnMismatchError` 跳过坏行并用 `reportJsonColumnOnce` 上报）；
   - 旧结构可安全兜底选 `{ fallback }`，但 **fallback 仅用于展示，绝不能写回数据库或用于权限判断**。
 - **消息块读写**：统一使用 `storedMessageBlocks` / `readMessageBlocks` / `changeMessageBlocks` 逐条校验，丢弃异常块时在决策路径取更严格的安全结果。
@@ -108,9 +108,9 @@ DesignPod 采用分层 Monorepo 架构，后端承载**业务编排、权限校�
   - 限流只针对具体瓶颈资源（单个 Bot、单个会话、单个厂商限速），不阻塞无关用户；
   - 投递语义为 **at-least-once**，所有外部副作用尽可能做到**幂等**。
 - **必须复用仓库内置基元（手写副本会被 `pnpm checks` 拦截）**：
-  - 重试 / 轮询等待 / 超时控制：`retry`、`pollUntil`、`deadlineSignal`、`abortableDelay`、`parseRetryAfter`（`@opendesignbot/core`）
-  - 跨进程长任务互斥租约：`withLease(prisma, key, options, work)`（`@opendesignbot/db`，**禁止自建 lease / claim / attempt 字段**）
-  - 唤醒运行：`wakeRun`（`@opendesignbot/adapters`）
+  - 重试 / 轮询等待 / 超时控制：`retry`、`pollUntil`、`deadlineSignal`、`abortableDelay`、`parseRetryAfter`（`@designpod/core`）
+  - 跨进程长任务互斥租约：`withLease(prisma, key, options, work)`（`@designpod/db`，**禁止自建 lease / claim / attempt 字段**）
+  - 唤醒运行：`wakeRun`（`@designpod/adapters`）
   - 周期性扫描只作为 ≥ 30 秒的慢兜底，绝不作为主流程。
 
 ### 5. 安全、密钥、Prompt 与桌面 IPC 规范
@@ -148,8 +148,8 @@ DesignPod 采用分层 Monorepo 架构，后端承载**业务编排、权限校�
 - **默认确定性、纯离线**：单元测试不依赖外网和真实第三方付费账号，外部调用通过适配器接口注入测试替身。
 - **不写重复测试**：先搜索现有测试，只有现有测试拦不住这个回归行为时才补新用例；直接调用纯函数/服务方法，能不启进程就不启进程；超过几秒的进程级慢测试登记到 `vitest.processes.json`。
 - **异步与性能测试基元（`pnpm checks` 拦截手写版本）**：
-  - 挂起调用与推进微任务/定时器：用 `@opendesignbot/core/test-async` 的 `deferred()` 和 `flush()`，等待条件用 `vi.waitFor` / `vi.waitUntil`；**禁止手写 `new Promise(r => setTimeout(r, ...))` 或手工捕获 resolver**；
-  - 防回溯/线性复杂度断言：用 `@opendesignbot/contracts/test-timing` 的 `expectLinearTime`，不拿手工计时对比固定毫秒；
+  - 挂起调用与推进微任务/定时器：用 `@designpod/core/test-async` 的 `deferred()` 和 `flush()`，等待条件用 `vi.waitFor` / `vi.waitUntil`；**禁止手写 `new Promise(r => setTimeout(r, ...))` 或手工捕获 resolver**；
+  - 防回溯/线性复杂度断言：用 `@designpod/contracts/test-timing` 的 `expectLinearTime`，不拿手工计时对比固定毫秒；
   - 自然语言评测（`evals`）必须走校准过的 LLM rubric，严禁用关键词列表或正则硬判（`no-keyword-graded-evals` 拦截）。
 
 ### 3. 交付前强制自检清单（没跑完不准说「做完了」）
@@ -159,7 +159,7 @@ pnpm exec biome check --write <本次改动的文件>                           
 node --test scripts/checks/prisma-extension-order.test.mjs scripts/checks/secret-holder-columns.test.mjs  # 2. 数据库与密文列安全守卫（动过 db/secrets 时必跑）
 node --test scripts/checks/core-node-modules.test.mjs scripts/checks/core-topic-folders.test.mjs          # 3. core 模块边界守卫（动过 core 时必跑）
 pnpm db:generate                                                                                          # 4. 改过 Prisma schema 时必跑
-pnpm --filter <受影响的包名> check                                                                        # 5. TypeScript 类型检查（@loom/* 包跑 typecheck）
+pnpm --filter <受影响的包名> check                                                                        # 5. TypeScript 类型检查（部分包跑 typecheck）
 pnpm --filter <受影响的包名> test                                                                         # 6. 针对性单测 / 回归测试（或 npx vitest run <测试文件>）
 ```
 

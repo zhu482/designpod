@@ -1,7 +1,7 @@
-import type { ProductEvent, ThreadMessage, ThreadSnapshot } from "@opendesignbot/contracts";
-import { foldPeerReplies, reduceThreadSnapshot } from "@opendesignbot/core";
-import type { GroupAvatarMember } from "@opendesignbot/ui-web";
-import { DEFAULT_BOT_AVATAR_COLOR } from "@opendesignbot/ui-web";
+import type { ProductEvent, ThreadMessage, ThreadSnapshot } from "@designpod/contracts";
+import { foldPeerReplies, reduceThreadSnapshot } from "@designpod/core";
+import type { GroupAvatarMember } from "@designpod/ui-web";
+import { DEFAULT_BOT_AVATAR_COLOR } from "@designpod/ui-web";
 import type { ReactNode } from "react";
 import { useMemo, useRef } from "react";
 import { rpc } from "../../src/lib/query/rpc";

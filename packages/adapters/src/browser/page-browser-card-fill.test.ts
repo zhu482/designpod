@@ -1,5 +1,5 @@
-import type { AdapterContext, ComputerRef } from "@opendesignbot/adapter-kit";
-import * as Logging from "@opendesignbot/logging";
+import type { AdapterContext, ComputerRef } from "@designpod/adapter-kit";
+import * as Logging from "@designpod/logging";
 import { JSDOM } from "jsdom";
 import { describe, expect, it, vi } from "vitest";
 import type { CardFillStep } from "./browser-tools.js";

@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { runJobKey } from "@opendesignbot/adapter-kit";
+import { runJobKey } from "@designpod/adapter-kit";
 import {
   ComposioConnector,
   createJobReconciler,
@@ -18,26 +18,26 @@ import {
   returnHelperOutcome,
   startBackgroundHelper,
   toComputerRef,
-} from "@opendesignbot/adapters";
-import type { createApp } from "@opendesignbot/api/app";
-import type { MessageBlock, ThreadSnapshot } from "@opendesignbot/contracts";
+} from "@designpod/adapters";
+import type { createApp } from "@designpod/api/app";
+import type { MessageBlock, ThreadSnapshot } from "@designpod/contracts";
 import {
   ACTIVE_RUN_STATUSES,
   answerableAskMessageIds,
   ONCE_ROUTINE_CRON,
   settleRunSubagents,
   stuckWorkStatusMessages,
-} from "@opendesignbot/core";
-import { openScreenCapability } from "@opendesignbot/core/node/screen-capability";
-import { resolveScreenProxySecret } from "@opendesignbot/core/node/secrets-guard";
-import { deferred } from "@opendesignbot/core/test-async";
+} from "@designpod/core";
+import { openScreenCapability } from "@designpod/core/node/screen-capability";
+import { resolveScreenProxySecret } from "@designpod/core/node/secrets-guard";
+import { deferred } from "@designpod/core/test-async";
 import {
   appendEvent,
   createThreadEvents,
   createThreadMessage,
   RunHistoryWriteError,
   runAsSystem,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { BotIntroHarness } from "../discard-bot-intro.js";
 import { discardBotIntroFromCreate } from "../discard-bot-intro.js";
@@ -150,7 +150,7 @@ describeJourneys("required product journeys", () => {
   }
 
   beforeAll(async () => {
-    const { createApp } = await import("@opendesignbot/api/app");
+    const { createApp } = await import("@designpod/api/app");
     const handles = await createApp({
       modelConnectionFetch: createModelConnectionFixtureFetch(listPiCatalog()),
       databaseUrl: process.env.DATABASE_URL!,

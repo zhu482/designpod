@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { localizeOfficialSkillItem } from "@loom/engine/official-skills-mirror";
+import { localizeOfficialSkillItem } from "@designpod/studio-engine/official-skills-mirror";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createOfficialSkillsMirror } from "./loom-official-skills-mirror.js";
 

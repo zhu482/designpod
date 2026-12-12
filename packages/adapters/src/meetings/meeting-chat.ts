@@ -1,5 +1,5 @@
-import type { Message, Prisma, PrismaClient } from "@opendesignbot/db";
-import { mayBeChannelMessage } from "@opendesignbot/db";
+import type { Message, Prisma, PrismaClient } from "@designpod/db";
+import { mayBeChannelMessage } from "@designpod/db";
 import { meetingTranscriptText, readMeetingTurns } from "./meeting-transcript.js";
 
 type MeetingChat = { spaceId: string; botId: string };

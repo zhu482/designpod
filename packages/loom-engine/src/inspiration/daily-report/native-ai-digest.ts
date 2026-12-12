@@ -5,7 +5,7 @@ import type {
   NativeAiBriefItem,
   NativeAiDailyDigestResponse,
   NativeAiTopicDigest,
-} from "@loom/contracts/inspiration";
+} from "@designpod/canvas-contracts/inspiration";
 import { extractTagBlocks, firstTagRaw, firstTagText } from "../html-xml.js";
 import { isLoomZhLocale } from "../../locale-utils.js";
 import { decodeHtmlEntities } from "./clean.js";

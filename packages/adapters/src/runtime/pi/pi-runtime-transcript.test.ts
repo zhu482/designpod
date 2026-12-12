@@ -1,4 +1,4 @@
-import type { AgentRunRequest } from "@opendesignbot/adapter-kit";
+import type { AgentRunRequest } from "@designpod/adapter-kit";
 import { describe, expect, it } from "vitest";
 import {
   historyReplaysOutsideContent,

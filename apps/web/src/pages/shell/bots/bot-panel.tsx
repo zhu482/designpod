@@ -5,10 +5,10 @@ import type {
   ComputerMode,
   ModelCatalogEntry,
   ThinkingLevel,
-} from "@opendesignbot/contracts";
-import { BOT_NAME_MAX_LENGTH, isBuiltinToolName, resolveBotAvatarSet } from "@opendesignbot/contracts";
-import { botModelState, modelOptionKey } from "@opendesignbot/core";
-import { localizeModelEntry } from "@opendesignbot/i18n/model-provider";
+} from "@designpod/contracts";
+import { BOT_NAME_MAX_LENGTH, isBuiltinToolName, resolveBotAvatarSet } from "@designpod/contracts";
+import { botModelState, modelOptionKey } from "@designpod/core";
+import { localizeModelEntry } from "@designpod/i18n/model-provider";
 import {
   Button,
   DropdownMenu,
@@ -17,7 +17,7 @@ import {
   DropdownMenuTrigger,
   Input,
   SectionHeading,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronLeft, Ellipsis as MoreHorizontal, X } from "lucide-react";
 import type { ReactNode } from "react";

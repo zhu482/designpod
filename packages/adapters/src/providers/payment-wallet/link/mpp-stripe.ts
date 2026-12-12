@@ -1,5 +1,5 @@
-import type { HttpPaymentChallenge } from "@opendesignbot/adapter-kit";
-import { PaymentWalletRequestRejected } from "@opendesignbot/adapter-kit";
+import type { HttpPaymentChallenge } from "@designpod/adapter-kit";
+import { PaymentWalletRequestRejected } from "@designpod/adapter-kit";
 import type * as Mppx from "mppx";
 
 type Challenge = Mppx.Challenge.Challenge;

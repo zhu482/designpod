@@ -1,4 +1,4 @@
-import type { CommandRequest } from "@opendesignbot/adapter-kit";
+import type { CommandRequest } from "@designpod/adapter-kit";
 
 /** Unsets win over both inherited and explicitly supplied values. */
 export function sandboxCommandEnvironment(

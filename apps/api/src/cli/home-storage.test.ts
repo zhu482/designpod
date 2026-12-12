@@ -10,9 +10,9 @@ function run(scenario: string, args = ["migrate"]) {
   const dir = mkdtempSync(path.join(tmpdir(), "home-storage-test-"));
   try {
     const source = readFileSync(new URL("./home-storage.ts", import.meta.url), "utf8")
-      .replace('"@opendesignbot/adapters"', '"./stubs.mjs"')
-      .replace('"@opendesignbot/core/node/load-root-env"', '"./stubs.mjs"')
-      .replace('"@opendesignbot/db"', '"./stubs.mjs"');
+      .replace('"@designpod/adapters"', '"./stubs.mjs"')
+      .replace('"@designpod/core/node/load-root-env"', '"./stubs.mjs"')
+      .replace('"@designpod/db"', '"./stubs.mjs"');
     writeFileSync(path.join(dir, "cli.mts"), source);
     writeFileSync(
       path.join(dir, "stubs.mjs"),

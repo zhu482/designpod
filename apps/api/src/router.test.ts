@@ -9,11 +9,11 @@ import {
   MessagingInstallRefusedError,
   routineWakeupJob,
   SecretStoreUnavailableError,
-} from "@opendesignbot/adapter-kit";
-import * as adapters from "@opendesignbot/adapters";
-import { LocalAgentHomeStore, serializeModelSecret } from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
+} from "@designpod/adapter-kit";
+import * as adapters from "@designpod/adapters";
+import { LocalAgentHomeStore, serializeModelSecret } from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "./router.js";
 import { createRouter as createRouterWith } from "./router.js";

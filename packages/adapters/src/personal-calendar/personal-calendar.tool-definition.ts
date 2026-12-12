@@ -1,5 +1,5 @@
-import type { ConnectorTool } from "@opendesignbot/adapter-kit";
-import { CalendarActions } from "@opendesignbot/contracts";
+import type { ConnectorTool } from "@designpod/adapter-kit";
+import { CalendarActions } from "@designpod/contracts";
 import * as z from "zod";
 
 const descriptions: Record<keyof typeof CalendarActions, string> = {

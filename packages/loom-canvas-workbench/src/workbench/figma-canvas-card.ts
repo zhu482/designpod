@@ -1,4 +1,4 @@
-import type { LoomFigmaImportResult } from "@loom/contracts";
+import type { LoomFigmaImportResult } from "@designpod/canvas-contracts";
 import type { CanvasLinkedAttachment } from "./canvas-linked-attachments";
 
 export type CanvasFigmaSource = {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import type { ProviderSettingsField } from "@opendesignbot/contracts";
+import type { ProviderSettingsField } from "@designpod/contracts";
 import type { ReactNode } from "react";
 import { act } from "react";
 import type { Root } from "react-dom/client";

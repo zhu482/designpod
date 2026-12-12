@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AgentRuntime, AgentRuntimeEvent } from "@opendesignbot/adapter-kit";
+import type { AgentRuntime, AgentRuntimeEvent } from "@designpod/adapter-kit";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { sliceRenderedWebpageScreenshotsForVision } from "./artifact-audit-runner.js";

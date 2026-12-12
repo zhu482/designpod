@@ -1,8 +1,8 @@
 import type { OAuthDiscoveryState } from "@modelcontextprotocol/sdk/client/auth.js";
-import type { McpServerHealth } from "@opendesignbot/contracts";
-import { MCP_OAUTH_CLIENT_REQUIRED } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+import type { McpServerHealth } from "@designpod/contracts";
+import { MCP_OAUTH_CLIENT_REQUIRED } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 
 const HEALTH_MESSAGE_MAX = 2000;
 

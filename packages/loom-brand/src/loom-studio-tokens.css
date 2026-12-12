@@ -2,7 +2,7 @@
  * Loom Official Design System Token Bridge (Apache-2.0, Clean-Room)
  * Spec: Ethereal Mist & Obsidian AI Studio
  *
- * Single source of truth: @opendesignbot/ui-tokens (packages/ui-tokens/src/tokens.css).
+ * Single source of truth: @designpod/ui-tokens (packages/ui-tokens/src/tokens.css).
  * This bridge maps legacy --loom-* and --openbot-* variables directly to the active
  * semantic tokens so light and dark themes stay 100% synchronized with zero duplicate hex palettes.
  */
@@ -30,7 +30,7 @@
   --loom-warning: var(--warning, #c47000);
   --loom-danger: var(--destructive, #ba1a1a);
 
-  /* Typography & Unified Radii (aligned with @opendesignbot/ui-web: 6 / 8 / 12 / 16 / 24 / pill) */
+  /* Typography & Unified Radii (aligned with @designpod/ui-web: 6 / 8 / 12 / 16 / 24 / pill) */
   --openbot-font-sans:
     "Instrument Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
     sans-serif;
@@ -52,7 +52,7 @@
   --openbot-radius-pill: 9999px;
   --openbot-radius-full: 9999px;
 
-  /* Control Heights (aligned with @opendesignbot/ui-tokens layout.ts) */
+  /* Control Heights (aligned with @designpod/ui-tokens layout.ts) */
   --openbot-control-xs: 24px;
   --openbot-control-sm: 28px;
   --openbot-control-md: 32px;
@@ -66,7 +66,7 @@
   --z-confirm: 80;
   --z-toast: 100;
 
-  /* Bridge for @loom/components, @loom/workbench-ui, @loom/canvas-workbench & portaled popovers */
+  /* Bridge for @designpod/canvas-components, @designpod/workbench-ui, @designpod/canvas-workbench & portaled popovers */
   --openbot-bg: var(--background, #f5f5f7);
   --openbot-bg-canvas: var(--background, #f5f5f7);
   --openbot-bg-frame: var(--muted, #efeff2);

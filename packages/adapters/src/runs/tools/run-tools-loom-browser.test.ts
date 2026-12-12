@@ -27,8 +27,8 @@ const mockBrowserState = {
   active: true,
 };
 
-vi.mock("@loom/engine/browser/agent-browser-service", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@loom/engine/browser/agent-browser-service")>();
+vi.mock("@designpod/studio-engine/browser/agent-browser-service", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@designpod/studio-engine/browser/agent-browser-service")>();
   return {
     ...actual,
     getSharedLoomBrowserService: () => ({

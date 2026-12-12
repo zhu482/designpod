@@ -1,4 +1,4 @@
-import type { ThreadMessage } from "@opendesignbot/contracts";
+import type { ThreadMessage } from "@designpod/contracts";
 import { describe, expect, it } from "vitest";
 import type { PendingSend } from "./pending-send";
 import {

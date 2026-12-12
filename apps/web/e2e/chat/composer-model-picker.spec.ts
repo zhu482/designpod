@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { MODEL_REQUIRED_SEND_ERROR } from "@opendesignbot/core";
+import { MODEL_REQUIRED_SEND_ERROR } from "@designpod/core";
 import {
   captureScreenshot,
   completeOnboarding,

@@ -1,6 +1,6 @@
-import type { EffectiveApprovalTarget, SettingsScope } from "@opendesignbot/contracts";
-import { APPROVAL_RULES_CHANGED } from "@opendesignbot/contracts";
-import { ClientError, toolAllowsStandingApproval } from "@opendesignbot/core";
+import type { EffectiveApprovalTarget, SettingsScope } from "@designpod/contracts";
+import { APPROVAL_RULES_CHANGED } from "@designpod/contracts";
+import { ClientError, toolAllowsStandingApproval } from "@designpod/core";
 import type { PrismaClient } from "../database/client.js";
 import { Prisma } from "../database/client.js";
 import { storedText } from "../database/text-sanitization.js";

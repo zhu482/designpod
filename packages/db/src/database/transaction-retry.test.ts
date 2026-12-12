@@ -1,4 +1,4 @@
-import { ClientError } from "@opendesignbot/core";
+import { ClientError } from "@designpod/core";
 import { describe, expect, it, vi } from "vitest";
 import { TransactionConflictError, withTransactionRetry } from "./transaction-retry.js";
 

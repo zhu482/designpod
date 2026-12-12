@@ -1,5 +1,5 @@
-import { UserDevices, userDeviceForwardSecret } from "@opendesignbot/adapters";
-import { createDb } from "@opendesignbot/db";
+import { UserDevices, userDeviceForwardSecret } from "@designpod/adapters";
+import { createDb } from "@designpod/db";
 
 // Standalone caller in the PostgreSQL transport test; this process has no hub or shared JS state.
 const [userId, deviceId] = process.argv.slice(2);

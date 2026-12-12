@@ -1,8 +1,8 @@
-import type { MessageBlock } from "@opendesignbot/contracts";
-import { checkToolQuestionValues, MessageBlock as MessageBlockSchema } from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
-import { sealTo } from "@opendesignbot/core/node/sealed-box";
-import { bestEffort } from "@opendesignbot/logging";
+import type { MessageBlock } from "@designpod/contracts";
+import { checkToolQuestionValues, MessageBlock as MessageBlockSchema } from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
+import { sealTo } from "@designpod/core/node/sealed-box";
+import { bestEffort } from "@designpod/logging";
 import type { Prisma, PrismaClient } from "../database/client.js";
 import { warnJsonColumnOnce } from "../database/json-column.js";
 import { THREAD_LOCK_TRANSACTION_OPTIONS } from "../database/transaction-retry.js";

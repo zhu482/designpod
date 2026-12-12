@@ -6,7 +6,7 @@ import {
   computeCreationZonePlacement,
   estimateCanvasImageDisplaySize,
   extractCanvasViewportHint,
-} from "@loom/contracts/canvas-layout";
+} from "@designpod/canvas-contracts/canvas-layout";
 import type {
   LoomCanvasJsonValue,
   LoomCanvasRecord,
@@ -23,12 +23,12 @@ import type {
   LoomMediaTasksResult,
   LoomMediaTestInput,
   LoomMediaTestResult,
-} from "@loom/contracts/ipc";
+} from "@designpod/canvas-contracts/ipc";
 import {
   getCustomMediaProviderModality,
   isCustomMediaProviderId,
   isDynamicCustomMediaProviderId,
-} from "@loom/contracts/ipc";
+} from "@designpod/canvas-contracts/ipc";
 import { isProcessAlive, withAdvisoryFileLock } from "../atomic-fs.js";
 import type { LoomCanvasStore } from "../canvas-store.js";
 import { sanitizeWorkspaceRelativePath } from "../canvas-store.js";

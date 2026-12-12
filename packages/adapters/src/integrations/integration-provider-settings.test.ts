@@ -1,6 +1,6 @@
-import type { AdapterContext, ManagedConnectorProvider } from "@opendesignbot/adapter-kit";
-import { deferred } from "@opendesignbot/core/test-async";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { AdapterContext, ManagedConnectorProvider } from "@designpod/adapter-kit";
+import { deferred } from "@designpod/core/test-async";
+import type { PrismaClient } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import { InfisicalSecretStore } from "../providers/secret-store/infisical/infisical-secret-store.js";
 import { infisicalFake } from "../secrets/secret-store-fake.js";

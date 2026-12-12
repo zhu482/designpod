@@ -1,7 +1,7 @@
 // Operator-only: bot-email-policy.js status <email> | limit <email> <0..1000> | replies <email> on|off | allow|deny <email> <recipient>
-import { contentKeyProviderFromEnv, unwrapEnvFromKeyManager } from "@opendesignbot/adapters";
-import { BotEmailRecipientSchema } from "@opendesignbot/contracts";
-import { createDb, runAsSystem } from "@opendesignbot/db";
+import { contentKeyProviderFromEnv, unwrapEnvFromKeyManager } from "@designpod/adapters";
+import { BotEmailRecipientSchema } from "@designpod/contracts";
+import { createDb, runAsSystem } from "@designpod/db";
 import { loadEnv } from "../env.js";
 
 const [action, address, value, ...extra] = process.argv.slice(2);

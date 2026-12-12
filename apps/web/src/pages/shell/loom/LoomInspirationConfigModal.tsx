@@ -1,8 +1,8 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import type { DailyReportKind, DailyReportSourceInfo } from "@loom/contracts/inspiration";
-import { ListSearchInput, Switch } from "@opendesignbot/ui-web";
+import type { DailyReportKind, DailyReportSourceInfo } from "@designpod/canvas-contracts/inspiration";
+import { ListSearchInput, Switch } from "@designpod/ui-web";
 import { Check, LoaderCircle, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";

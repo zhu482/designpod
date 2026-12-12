@@ -4,7 +4,7 @@ export const CANVAS_IMAGE_GENERATION_MODELS = [
   'codex-gpt-image-2',
 ] as const;
 
-import { IMAGE_GENERATION_RATIOS } from '@loom/contracts';
+import { IMAGE_GENERATION_RATIOS } from '@designpod/canvas-contracts';
 export const CANVAS_IMAGE_GENERATION_RATIOS = IMAGE_GENERATION_RATIOS;
 
 export type CanvasImageGenerationModel = string;

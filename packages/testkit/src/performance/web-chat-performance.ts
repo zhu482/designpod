@@ -6,11 +6,11 @@ import path from "node:path";
 import { serve } from "@hono/node-server";
 import type { Browser, BrowserContext, CDPSession, Page } from "@playwright/test";
 import { chromium } from "@playwright/test";
-import type { createApp } from "@opendesignbot/api/app";
-import { abortableDelay, RESPONSE_STREAMING_STORAGE_KEY } from "@opendesignbot/core";
-import { loadRootEnv } from "@opendesignbot/core/node/load-root-env";
-import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
-import { createThreadEvents, runAsSystem } from "@opendesignbot/db";
+import type { createApp } from "@designpod/api/app";
+import { abortableDelay, RESPONSE_STREAMING_STORAGE_KEY } from "@designpod/core";
+import { loadRootEnv } from "@designpod/core/node/load-root-env";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
+import { createThreadEvents, runAsSystem } from "@designpod/db";
 import type { NumericSummary } from "./performance-report.js";
 import {
   checkBudgets,
@@ -133,12 +133,12 @@ async function benchmark() {
       dataDir: path.join(temporaryRoot, "data"),
     });
     Object.assign(process.env, env);
-    if (!skipBuild) run("pnpm", ["--filter", "@opendesignbot/web", "build"], env);
+    if (!skipBuild) run("pnpm", ["--filter", "@designpod/web", "build"], env);
     migrateDatabase(env);
 
     const [{ InMemoryRealtimeFanout }, { createApp }] = await Promise.all([
-      import("@opendesignbot/adapters"),
-      import("@opendesignbot/api/app"),
+      import("@designpod/adapters"),
+      import("@designpod/api/app"),
     ]);
     // Shared with the event writer below, so streamed updates reach the app's subscribers.
     const realtime = new InMemoryRealtimeFanout();

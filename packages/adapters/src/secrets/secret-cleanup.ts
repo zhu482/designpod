@@ -8,12 +8,12 @@ import type {
   SecretCleanupKind,
   SecretPutOptions,
   SecretStore,
-} from "@opendesignbot/adapter-kit";
-import { SecretNotFoundError } from "@opendesignbot/adapter-kit";
-import { deadlineSignal } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { Prisma, runAsSystem } from "@opendesignbot/db";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { SecretNotFoundError } from "@designpod/adapter-kit";
+import { deadlineSignal } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { Prisma, runAsSystem } from "@designpod/db";
+import { bestEffort, getLogger } from "@designpod/logging";
 import { credentialDigest } from "./credential-digest.js";
 import holderColumns from "./secret-holder-columns.json" with { type: "json" };
 

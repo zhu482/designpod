@@ -1,4 +1,4 @@
-import { bestEffort } from "@opendesignbot/logging";
+import { bestEffort } from "@designpod/logging";
 import type { LocalServiceConnection } from "../../../network/local-service-endpoint.js";
 import { fetchLocalService } from "../../../network/local-service-endpoint.js";
 import { readBodyCapped } from "../../../web/web-ssrf.js";

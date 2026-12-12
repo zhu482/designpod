@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import type { MeetingCalendarEvent } from "@opendesignbot/adapter-kit";
-import type { Prisma } from "@opendesignbot/db";
+import type { MeetingCalendarEvent } from "@designpod/adapter-kit";
+import type { Prisma } from "@designpod/db";
 
 export type CalendarRule = { scope: string; targetId: string; botId: string | null };
 

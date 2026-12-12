@@ -8,10 +8,10 @@ import type {
   ComputerRef,
   UnreferencedMachine,
   UnreferencedMachineRecords,
-} from "@opendesignbot/adapter-kit";
-import { SandboxUnavailableError } from "@opendesignbot/adapter-kit";
-import { COMPUTER_CACHE_ENV } from "@opendesignbot/core/node/desktop-runtime";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { SandboxUnavailableError } from "@designpod/adapter-kit";
+import { COMPUTER_CACHE_ENV } from "@designpod/core/node/desktop-runtime";
+import { getLogger } from "@designpod/logging";
 import { Agent, request as httpRequest } from "undici";
 import WebSocket from "ws";
 import type { RawExecEvent } from "../../../computers/sandbox/exec-computer.js";

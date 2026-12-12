@@ -1,4 +1,4 @@
-import type { AdapterContext, ProcessEvent } from "@opendesignbot/adapter-kit";
+import type { AdapterContext, ProcessEvent } from "@designpod/adapter-kit";
 import { describe, expect, it } from "vitest";
 import { EvalSandboxProvider } from "./sandbox.js";
 

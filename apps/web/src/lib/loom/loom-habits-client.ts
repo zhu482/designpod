@@ -8,7 +8,7 @@ import type {
   LoomHabitSynthesizeResult,
   LoomHabitToolboxActionInput,
   LoomHabitVisualBoardUpsertInput,
-} from "@loom/contracts/habits";
+} from "@designpod/canvas-contracts/habits";
 import { clearSpaceSelection, selectedSpaceId, withSpaceHeaders } from "../query/rpc";
 
 async function habitsFetch<T>(url: string, init?: RequestInit): Promise<T> {

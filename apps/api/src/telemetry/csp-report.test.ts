@@ -1,6 +1,6 @@
-import { CSP_REPORT_PATH } from "@opendesignbot/contracts/content-security-policy";
-import type { TestSink } from "@opendesignbot/logging";
-import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
+import { CSP_REPORT_PATH } from "@designpod/contracts/content-security-policy";
+import type { TestSink } from "@designpod/logging";
+import { createLogger, createTestSink, installLogger } from "@designpod/logging";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cspReportRoutes, MAX_CSP_REPORT_BYTES, parseCspReports } from "./csp-report.js";
 

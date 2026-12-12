@@ -13,9 +13,9 @@ import type {
   MutableModels,
 } from "@earendil-works/pi-ai";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
-import type { AgentRunRequest, AgentRuntime, AgentRuntimeEvent } from "@opendesignbot/adapter-kit";
-import { normalizeRunError } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { AgentRunRequest, AgentRuntime, AgentRuntimeEvent } from "@designpod/adapter-kit";
+import { normalizeRunError } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   PERSONAL_CLI_BILLING_REFUSAL,

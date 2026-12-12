@@ -2,8 +2,8 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { KMSClient } from "@aws-sdk/client-kms";
-import type { KeyProvider } from "@opendesignbot/adapter-kit";
-import { LocalKeyProvider, withLocalMasterKeys } from "@opendesignbot/db";
+import type { KeyProvider } from "@designpod/adapter-kit";
+import { LocalKeyProvider, withLocalMasterKeys } from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   AwsKmsKeyProvider,

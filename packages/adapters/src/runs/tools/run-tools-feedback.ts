@@ -1,7 +1,7 @@
-import { FEEDBACK_DESCRIPTION_MAX_LENGTH, FEEDBACK_KINDS } from "@opendesignbot/contracts";
-import { isBackgroundRunTrigger, redactSecrets } from "@opendesignbot/core";
-import { THREAD_LOCK_TRANSACTION_OPTIONS, withTransactionRetry } from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+import { FEEDBACK_DESCRIPTION_MAX_LENGTH, FEEDBACK_KINDS } from "@designpod/contracts";
+import { isBackgroundRunTrigger, redactSecrets } from "@designpod/core";
+import { THREAD_LOCK_TRANSACTION_OPTIONS, withTransactionRetry } from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import { z } from "zod";
 import type { RunContext } from "../assembly/run-context.js";
 import { persistMessageInTransaction, runLeaseFor } from "../assembly/run-messages.js";

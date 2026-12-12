@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import type { SemanticMemoryProvider } from "@opendesignbot/adapter-kit";
-import type { MemoryProviderDescriptor, ProviderSettingsField } from "@opendesignbot/contracts";
+import type { SemanticMemoryProvider } from "@designpod/adapter-kit";
+import type { MemoryProviderDescriptor, ProviderSettingsField } from "@designpod/contracts";
 
 /** One memory provider: everything the factory, Settings and tests read about it. */
 export interface MemoryProviderDefinition {

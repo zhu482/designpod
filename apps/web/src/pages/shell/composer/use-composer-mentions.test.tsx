@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import type { Bot, Routine } from "@opendesignbot/contracts";
-import { deferred } from "@opendesignbot/core/test-async";
+import type { Bot, Routine } from "@designpod/contracts";
+import { deferred } from "@designpod/core/test-async";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -10,7 +10,7 @@ import { queryClient } from "../../../lib/query/query";
 import { useComposerMentions } from "./use-composer-mentions";
 
 vi.mock("@lingui/react/macro", () => ({ useLingui: () => ({ i18n: { locale: "en" } }) }));
-vi.mock("@opendesignbot/i18n/cron", () => ({ cronLabels: () => undefined }));
+vi.mock("@designpod/i18n/cron", () => ({ cronLabels: () => undefined }));
 vi.mock("../../../lib/query/query", async () => {
   const { QueryClient } = await import("@tanstack/react-query");
   return {

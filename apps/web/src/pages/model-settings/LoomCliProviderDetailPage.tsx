@@ -6,7 +6,7 @@ import type {
   LoomCliPromptCacheTtl,
   LoomCliProviderId,
   LoomCliProviderStatus,
-} from "@loom/contracts/ipc";
+} from "@designpod/canvas-contracts/ipc";
 import {
   Button,
   Checkbox,
@@ -16,7 +16,7 @@ import {
   Spinner,
   Switch,
   toast,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import {
   CircleAlert as AlertCircle,
   ArrowUpCircle,

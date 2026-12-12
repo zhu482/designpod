@@ -44,19 +44,19 @@ DesignPod 是一套统一的 **Web 与 Electron 桌面端**产品（Electron 直
 
 | 层级              | 目录 / 包名                                                                                                                            | 职责与定位                                                                                                                                                   |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Web 主应用**    | `apps/web` (`@opendesignbot/web`)                                                                                                      | React + Vite + React Router + TanStack Query + oRPC + Lingui；承载外层导航壳（`Shell`）、对话、灵感、画布宿主、资料库、设置页、认证/引导、分享页与 `PageApp` |
+| **Web 主应用**    | `apps/web` (`@designpod/web`)                                                                                                      | React + Vite + React Router + TanStack Query + oRPC + Lingui；承载外层导航壳（`Shell`）、对话、灵感、画布宿主、资料库、设置页、认证/引导、分享页与 `PageApp` |
 | **桌面渲染层**    | `apps/desktop/src/{preload,setup-renderer,page-app-renderer,screenshot-renderer}`                                                      | Electron 预加载桥与专用渲染页（主进程 `apps/desktop/src/main` 属后端/原生边界）                                                                              |
-| **视觉 Token 源** | `packages/ui-tokens` (`@opendesignbot/ui-tokens`)                                                                                      | **全站颜色、字号、控件高度、圆角、图标映射的唯一真相源**（`src/index.ts` 生成 `src/tokens.css`）                                                             |
-| **通用基础组件**  | `packages/ui-web` (`@opendesignbot/ui-web`)                                                                                            | 基于 Base UI 的 shadcn/ui（`base-nova`）标准件库、统一表单/弹窗/错误态/骨架屏                                                                                |
+| **视觉 Token 源** | `packages/ui-tokens` (`@designpod/ui-tokens`)                                                                                      | **全站颜色、字号、控件高度、圆角、图标映射的唯一真相源**（`src/index.ts` 生成 `src/tokens.css`）                                                             |
+| **通用基础组件**  | `packages/ui-web` (`@designpod/ui-web`)                                                                                            | 基于 Base UI 的 shadcn/ui（`base-nova`）标准件库、统一表单/弹窗/错误态/骨架屏                                                                                |
 | **对话与页面件**  | `packages/chat-ui` / `packages/page-kit` / `packages/i18n`                                                                             | 跨端对话消息渲染与 Hooks、Bot 生成页面渲染件、国际化基础工具                                                                                                 |
 | **Loom 工作台**   | `packages/loom-brand` / `loom-components` / `loom-workbench-core` / `loom-workbench-ui` / `loom-canvas-host` / `loom-canvas-workbench` | 画布变量桥、工作台组件、纯画布算法与状态核心、画布宿主与无限画布工作台（ReactFlow + 6 大编辑器）                                                             |
-| **只读消费层**    | `packages/contracts` / `packages/loom-contracts` / `packages/core`                                                                     | 共享 DTO、类型与纯前端工具（**严禁引入 `@opendesignbot/core/node/*`**）                                                                                      |
+| **只读消费层**    | `packages/contracts` / `packages/loom-contracts` / `packages/core`                                                                     | 共享 DTO、类型与纯前端工具（**严禁引入 `@designpod/core/node/*`**）                                                                                      |
 
 ### 模块与边界铁律（`pnpm checks` 机械拦截）
 
-1. **前端不碰服务端包**：浏览器与渲染层代码**严禁** import `packages/db`、`packages/auth`、`packages/adapters`、`packages/adapter-kit`、`packages/memory`、`apps/web/server`、`apps/desktop/src/main` 或 `@opendesignbot/core/node/*`。
+1. **前端不碰服务端包**：浏览器与渲染层代码**严禁** import `packages/db`、`packages/auth`、`packages/adapters`、`packages/adapter-kit`、`packages/memory`、`apps/web/server`、`apps/desktop/src/main` 或 `@designpod/core/node/*`。
 2. **禁止跨包相对路径**：跨包一律按 package name 通过其 `exports` 导入，绝不写 `../../../packages/...`。
-3. **禁止直接引入 `@opendesignbot/logging` 根包**：Web/前端需要忽略非关键错误时，只引入 `@opendesignbot/logging/best-effort` 使用 `bestEffort(label, promise)`。
+3. **禁止直接引入 `@designpod/logging` 根包**：Web/前端需要忽略非关键错误时，只引入 `@designpod/logging/best-effort` 使用 `bestEffort(label, promise)`。
 4. **前端不写重编排与厂商分支**：前端只表达用户意图和渲染服务端状态；权限校验、复杂重试、任务恢复、第三方供应商适配全部归后端。前端**严禁硬编码供应商名称或按 `providerId` 写特判分支**，文案与配置项应由后端下发。
 5. **代码规模上限**：单个源码目录不超过 **40** 个文件，单个源码文件不超过 **1000** 行（不含测试）。不要把新功能继续堆进已经超大的文件，按业务主题拆清晰模块。
 
@@ -69,7 +69,7 @@ DesignPod 是一套统一的 **Web 与 Electron 桌面端**产品（Electron 直
 ### 1. 颜色与主题（Token Only）
 
 - **绝对禁止写死色值**：在 `apps/web/src/**/*.tsx`、`packages/ui-web/src/**/*.tsx`、`packages/chat-ui/**/*.tsx` 中**禁止写 `#RRGGBB` 十六进制色值**，也**禁止 `[var(--...)]` 任意 Tailwind 值**（Biome Grit 规则直接报错）。
-- **改色唯一路径**：必须调整调色板时，只改 `packages/ui-tokens/src/index.ts`，然后跑 `pnpm --filter @opendesignbot/ui-tokens generate` 重新生成 `tokens.css`（绝不手改 `tokens.css`）。
+- **改色唯一路径**：必须调整调色板时，只改 `packages/ui-tokens/src/index.ts`，然后跑 `pnpm --filter @designpod/ui-tokens generate` 重新生成 `tokens.css`（绝不手改 `tokens.css`）。
 - **单色克制原则**：全站主操作色为墨黑（`primary`），彩色仅用于语义状态（`destructive` / `success` / `warning`）与 Bot 头像身份色（`botColors`），不要乱加彩虹渐变或高饱和装饰色块。
 - **双主题必须都检查**：浅色是默认主题，且**浅色与深色的表面明度层级会反转**（如轨道里的选中项在深色下常需要 `dark:aria-pressed:bg-input/50` 覆盖）。每次改 UI 必须切浅色 + 深色各看一眼。
 
@@ -93,7 +93,7 @@ DesignPod 是一套统一的 **Web 与 Electron 桌面端**产品（Electron 直
 
 全站用户可见错误只能走以下四级之一，**严禁自定义红底提示框、严禁 `window.alert`、严禁把原始代码堆栈直接摊在页面上**：
 
-1. **L1 顶中全局 Toast**：保存/复制/删除/瞬时网络失败 → `toast.error(humanizeUiError(...))`（`@opendesignbot/ui-web`）或 `dispatchLoomToast({ tone: "error", message: humanizeErrorMessage(...) })`（`@loom/contracts`）。
+1. **L1 顶中全局 Toast**：保存/复制/删除/瞬时网络失败 → `toast.error(humanizeUiError(...))`（`@designpod/ui-web`）或 `dispatchLoomToast({ tone: "error", message: humanizeErrorMessage(...) })`（`@designpod/canvas-contracts`）。
 2. **L2 表单行内错误**：输入框/弹窗校验失败 → 紧贴控件下方渲染 `<InlineFieldError>`，无红框红底背景。
 3. **L3 容器级失败态**：生成失败、面板加载失败、画布卡片失败 → `<FailureStateCard variant="bar" | "card">` 或 `<CanvasFailedState>`，允许提供低调的「复制详情」按钮，不直接摊开 `<pre>` 堆栈。
 4. **L4 崩溃兜底**：组件树或懒加载崩溃 → `ErrorBoundary` 包裹 `<PageCrashFallback>`。
@@ -119,7 +119,7 @@ DesignPod 是一套统一的 **Web 与 Electron 桌面端**产品（Electron 直
 1. **禁止轮询（No Polling）**：客户端读一次数据，后续依赖后端经由统一实时流 `notifications.subscribe` 推送的轻信号触发重新读取（并在重连与窗口重新聚焦时兜底刷新）。严禁写 `setInterval` 定时拉接口。
 2. **保存操作统一用 `useSave`**：Web 组件保存数据使用 `apps/web/src/lib/query/query.ts` 中的 `useSave`，只通过回调传入的 `client` 写入，并在 `stale` 中声明需要失效的查询键；**禁止在组件里手写 `saving` / `pending` / `error` 三件套 `useState`**（`no-hand-rolled-save-state` 拦截）。
 3. **定时器与事件监听必须用封装 Hook**：严禁在组件 `useEffect` 里裸写 `setTimeout`、`setInterval` 或 `addEventListener`/`removeEventListener`（`no-raw-timers-and-listeners-in-components` 拦截）。统一使用：
-   - `useTimeout` / `useNow`（`@opendesignbot/chat-ui/hooks`）
+   - `useTimeout` / `useNow`（`@designpod/chat-ui/hooks`）
    - `useEventListener`（`apps/web/src/lib/use-event-listener.ts`）
 4. **首屏性能与打包体积**：仓库通过 `scripts/checks/bundle-size.mjs` 严控 Web 首屏 JS/CSS 体积。非首屏页面、重型编辑器和低频弹窗必须用 `lazyComponent` 或动态 `import()` 懒加载；多个独立异步请求用 `Promise.all` 并行，避免请求瀑布流。
 5. **桌面端 IPC 边界**：渲染层只调用 preload 暴露的白名单方法，绝不直接触碰 `ipcMain`；新增跨进程能力必须先在 `apps/desktop/src/main/ipc/ipc-channels.ts` 登记权限边界。
@@ -148,7 +148,7 @@ DesignPod 是一套统一的 **Web 与 Electron 桌面端**产品（Electron 直
 ### 3. 测试规范
 
 - 新增测试前先搜索同类测试是否已覆盖，不写重复用例；每个 `it(...)` 只验证一个清晰行为。
-- 异步测试必须用 `@opendesignbot/core/test-async` 的 `deferred()`、`flush()` 以及 `vi.waitFor` / `vi.waitUntil`（禁止手写 `setTimeout` 假等待和手工捕获 Promise resolver）。
+- 异步测试必须用 `@designpod/core/test-async` 的 `deferred()`、`flush()` 以及 `vi.waitFor` / `vi.waitUntil`（禁止手写 `setTimeout` 假等待和手工捕获 Promise resolver）。
 - **日常开发不要在本地跑完整 Electron/Web E2E 套件**（桌面 E2E 会弹出真实窗口抢焦点），只跑与本次改动相关的单元测试和类型检查；完整 E2E 交给 CI。
 
 ### 4. 交付前强制自检清单（没跑完不准说「做完了」）
@@ -157,7 +157,7 @@ DesignPod 是一套统一的 **Web 与 Electron 桌面端**产品（Electron 直
 pnpm exec biome check --write <本次改动的文件>             # 1. 仅格式化并检查本次改动文件（禁 hex、禁 any、import type）
 node scripts/check-error-ui-guard.mjs                       # 2. 四级错误 UI 守卫（动过提示/报错/弹窗时必跑）
 node --test scripts/checks/i18n-no-hardcoded-cjk.test.mjs   # 3. 确认本次改动未引入硬编码中文 UI 文案
-pnpm --filter <受影响的包名> check                          # 4. TypeScript 类型检查（@loom/* 包跑 typecheck）
+pnpm --filter <受影响的包名> check                          # 4. TypeScript 类型检查（部分包跑 typecheck）
 pnpm --filter <受影响的包名> test                           # 5. 针对性单元测试（或 npx vitest run <测试文件>）
 ```
 

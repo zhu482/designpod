@@ -1,5 +1,5 @@
-import type { ComputerRef } from "@opendesignbot/adapter-kit";
-import { runCodeKind } from "@opendesignbot/db";
+import type { ComputerRef } from "@designpod/adapter-kit";
+import { runCodeKind } from "@designpod/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type * as ComputerLifecycleModule from "../../computers/computer-lifecycle.js";
 import { encodeRunCode } from "../../secrets/bot-secrets.js";

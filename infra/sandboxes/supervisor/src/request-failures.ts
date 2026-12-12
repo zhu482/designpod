@@ -1,4 +1,4 @@
-import { markRequestFailure } from "@opendesignbot/logging/hono";
+import { markRequestFailure } from "@designpod/logging/hono";
 
 /** A command's output can fill an error message, so a log line keeps only this much of it. */
 const MAX_LOGGED_CHARS = 500;

@@ -1,5 +1,5 @@
-import type { AccountExportManifest, AccountExportRecord } from "@opendesignbot/contracts";
-import { accountExportPaths } from "@opendesignbot/contracts";
+import type { AccountExportManifest, AccountExportRecord } from "@designpod/contracts";
+import { accountExportPaths } from "@designpod/contracts";
 import { Zip, ZipDeflate } from "fflate";
 
 export type ArchiveFile = [name: string, content: string | Uint8Array];

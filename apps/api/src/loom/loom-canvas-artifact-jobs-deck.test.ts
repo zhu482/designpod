@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { LoomCanvasRecord } from "@loom/contracts/ipc";
-import { LoomCanvasStore } from "@loom/engine/canvas-store";
-import type { Actor } from "@opendesignbot/contracts";
+import type { LoomCanvasRecord } from "@designpod/canvas-contracts/ipc";
+import { LoomCanvasStore } from "@designpod/studio-engine/canvas-store";
+import type { Actor } from "@designpod/contracts";
 import { Hono } from "hono";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mountLoomCanvasArtifactJobRoutes } from "./loom-canvas-artifact-jobs.js";

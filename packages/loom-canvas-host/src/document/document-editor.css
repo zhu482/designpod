@@ -1563,7 +1563,7 @@
   color: #f4f5f7;
 }
 
-/* Prompt modal layout helpers (@loom/components Dialog owns backdrop/chrome/buttons/inputs) */
+/* Prompt modal layout helpers (@designpod/canvas-components Dialog owns backdrop/chrome/buttons/inputs) */
 .loom-doc-prompt-modal {
   width: 408px;
 }

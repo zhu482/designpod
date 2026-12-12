@@ -1,14 +1,14 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg, t as coreT } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { StaticHtmlThumb } from "@loom/canvas-host/workspace";
-import { onLoomCanvasEvent } from "@loom/canvas-workbench/events";
+import { StaticHtmlThumb } from "@designpod/canvas-host/workspace";
+import { onLoomCanvasEvent } from "@designpod/canvas-workbench/events";
 import type {
   LoomPersonalAsset,
   LoomPersonalAssetAnalysisKind,
   LoomPersonalAssetAnalysisState,
   LoomPersonalAssetKind,
-} from "@loom/contracts/ipc";
+} from "@designpod/canvas-contracts/ipc";
 import {
   classifyLibraryModality,
   classifyLibrarySubkind,
@@ -16,15 +16,15 @@ import {
   type LibraryGraphLineageData,
   type LoomLibraryModalityFilter,
   resolvePersonalAssetBotId as resolvePersonalAssetBotIdFromIds,
-} from "@loom/contracts/library";
-import type { Bot } from "@opendesignbot/contracts";
+} from "@designpod/canvas-contracts/library";
+import type { Bot } from "@designpod/contracts";
 import {
   BotAvatar,
   Checkbox,
   humanizeUiError,
   ListSearchInput,
   toast,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import {
   AudioLines,
   Check,

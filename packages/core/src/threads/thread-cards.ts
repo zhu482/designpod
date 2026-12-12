@@ -14,7 +14,7 @@ export {
   parseCardExpiry,
   toolQuestionInitialDraft,
   toolQuestionSentValues,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 export {
   answerableAskMessageIds,
   dismissableAskMessageIds,

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Launches the desktop Electron shell in one of two clear modes:
-//   - Default (`pnpm --filter @opendesignbot/desktop dev`):
+//   - Default (`pnpm --filter @designpod/desktop dev`):
 //       Uses ODB_WEB_URL if set; otherwise probes the local Vite dev server (http://127.0.0.1:5173)
 //       and connects directly when running so you get instant startup + live code changes.
 //       Falls back to the local offline native bundle if no dev server is listening.
-//   - Standalone (`pnpm --filter @opendesignbot/desktop dev:standalone`):
+//   - Standalone (`pnpm --filter @designpod/desktop dev:standalone`):
 //       Ensures the local offline native bundle (embedded Postgres + odb-server) is staged and
 //       boots the self-contained local stack without connecting to :5173.
 import { execFileSync, spawn } from "node:child_process";

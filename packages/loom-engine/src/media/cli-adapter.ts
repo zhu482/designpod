@@ -1,4 +1,4 @@
-import type { LoomMediaCliStatus, LoomMediaVideoMode } from "@loom/contracts/ipc";
+import type { LoomMediaCliStatus, LoomMediaVideoMode } from "@designpod/canvas-contracts/ipc";
 
 /** What a host must supply so the engine can ask a local CLI to draw or film. */
 export interface LoomMediaCliRenderInput {

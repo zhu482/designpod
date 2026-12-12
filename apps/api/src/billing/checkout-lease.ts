@@ -1,5 +1,5 @@
-import { ClientError, retry } from "@opendesignbot/core";
-import type { HeldLease, Prisma, PrismaClient } from "@opendesignbot/db";
+import { ClientError, retry } from "@designpod/core";
+import type { HeldLease, Prisma, PrismaClient } from "@designpod/db";
 import {
   assertLeaseHeld,
   boundLockWaits,
@@ -7,7 +7,7 @@ import {
   LeaseHeldError,
   LeaseLostError,
   withLease,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 
 const CHECKOUT_LEASE_MS = 120_000;
 const CHECKOUT_LEASE_POLL_MS = 250;

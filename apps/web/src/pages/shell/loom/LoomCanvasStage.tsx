@@ -9,7 +9,7 @@ import type {
   LoomCanvasTextGenerationResult,
   LoomCanvasWorkflowSummary,
   LoomFigmaMcpServerLike,
-} from "@loom/canvas-host/canvas";
+} from "@designpod/canvas-host/canvas";
 import {
   buildLoomFileUrl,
   isReasoningFilePath,
@@ -17,14 +17,14 @@ import {
   LoomCanvasHost,
   LoomFigmaImportModalView,
   LoomTableDetailWorkspace,
-} from "@loom/canvas-host/canvas";
-import type { LoomWebSelectionContext } from "@loom/canvas-host/panels/webpage";
-import { formatWebSelectionChipLabel } from "@loom/canvas-host/panels/webpage";
+} from "@designpod/canvas-host/canvas";
+import type { LoomWebSelectionContext } from "@designpod/canvas-host/panels/webpage";
+import { formatWebSelectionChipLabel } from "@designpod/canvas-host/panels/webpage";
 import type {
   NewWorkspaceArtifactKind,
   PendingCanvasArtifactTask,
   PendingCanvasTextTask,
-} from "@loom/canvas-host/workspace";
+} from "@designpod/canvas-host/workspace";
 import {
   createUniqueWorkspaceArtifactFile,
   pollPendingArtifactTasks,
@@ -34,33 +34,33 @@ import {
   reconcilePendingTextTasks,
   writePersistedPendingArtifacts,
   writePersistedPendingTexts,
-} from "@loom/canvas-host/workspace";
+} from "@designpod/canvas-host/workspace";
 import {
   emitLoomCanvasEvent,
   extractReadableCanvasAttachmentText,
   onLoomCanvasEvent,
-} from "@loom/canvas-workbench";
-import type { CanvasTableData } from "@loom/contracts";
-import { isBinarySpreadsheetFile, isSpreadsheetFile } from "@loom/contracts";
+} from "@designpod/canvas-workbench";
+import type { CanvasTableData } from "@designpod/canvas-contracts";
+import { isBinarySpreadsheetFile, isSpreadsheetFile } from "@designpod/canvas-contracts";
 import type {
   LoomPersonalAsset,
   LoomPersonalAssetAnalysisKind,
   LoomPersonalAssetKind,
-} from "@loom/contracts/ipc";
+} from "@designpod/canvas-contracts/ipc";
 import {
   classifyLibraryModality,
   classifyLibrarySubkind,
   resolvePersonalAssetBotId,
-} from "@loom/contracts/library";
-import type { Bot, ThreadMessage } from "@opendesignbot/contracts";
-import { bestEffort } from "@opendesignbot/logging/best-effort";
+} from "@designpod/canvas-contracts/library";
+import type { Bot, ThreadMessage } from "@designpod/contracts";
+import { bestEffort } from "@designpod/logging/best-effort";
 import {
   humanizeUiError,
   ListSearchInput,
   PageCrashFallback,
   Switch,
   toast,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import {
   Film as Clapperboard,
   Eye,
@@ -127,32 +127,32 @@ import type { LibraryItem } from "./LoomLibraryDetailModal";
 import type { LoomLibrarySaveDraftRequest } from "./LoomLibrarySaveDraftModal";
 
 const LoomDocumentDetailWorkspace = lazy(() =>
-  import("@loom/canvas-host/panels/document").then((m) => ({
+  import("@designpod/canvas-host/panels/document").then((m) => ({
     default: m.LoomDocumentDetailWorkspace,
   })),
 );
 const LoomReasoningDetailWorkspace = lazy(() =>
-  import("@loom/canvas-host/panels/reasoning").then((m) => ({
+  import("@designpod/canvas-host/panels/reasoning").then((m) => ({
     default: m.LoomReasoningDetailWorkspace,
   })),
 );
 const LoomPresentationDetailWorkspace = lazy(() =>
-  import("@loom/canvas-host/panels/presentation").then((m) => ({
+  import("@designpod/canvas-host/panels/presentation").then((m) => ({
     default: m.LoomPresentationDetailWorkspace,
   })),
 );
 const LoomWebDetailWorkspace = lazy(() =>
-  import("@loom/canvas-host/panels/webpage").then((m) => ({
+  import("@designpod/canvas-host/panels/webpage").then((m) => ({
     default: m.LoomWebDetailWorkspace,
   })),
 );
 const LoomStoryboardDetailWorkspace = lazy(() =>
-  import("@loom/canvas-host/panels/storyboard").then((m) => ({
+  import("@designpod/canvas-host/panels/storyboard").then((m) => ({
     default: m.LoomStoryboardDetailWorkspace,
   })),
 );
 const LoomVideoDetailWorkspace = lazy(() =>
-  import("@loom/canvas-host/panels/video").then((m) => ({
+  import("@designpod/canvas-host/panels/video").then((m) => ({
     default: m.LoomVideoDetailWorkspace,
   })),
 );
@@ -2599,15 +2599,15 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
       if (cancelled) return;
       void bestEffort(
         "Preload Excalidraw whiteboard workspace",
-        import("@loom/canvas-host/panels/reasoning"),
+        import("@designpod/canvas-host/panels/reasoning"),
       );
       void bestEffort(
         "Preload webpage detail workspace",
-        import("@loom/canvas-host/panels/webpage"),
+        import("@designpod/canvas-host/panels/webpage"),
       );
       void bestEffort(
         "Preload presentation detail workspace",
-        import("@loom/canvas-host/panels/presentation"),
+        import("@designpod/canvas-host/panels/presentation"),
       );
     };
     const w = window as unknown as {

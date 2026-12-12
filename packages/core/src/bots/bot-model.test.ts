@@ -1,4 +1,4 @@
-import type { ModelCatalogEntry, ModelCredential } from "@opendesignbot/contracts";
+import type { ModelCatalogEntry, ModelCredential } from "@designpod/contracts";
 import { describe, expect, it } from "vitest";
 import { botModelPick, botModelState } from "./bot-model.js";
 

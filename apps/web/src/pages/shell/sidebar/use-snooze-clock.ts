@@ -1,5 +1,5 @@
-import { useTimeout } from "@opendesignbot/chat-ui/hooks";
-import { nextChatWake } from "@opendesignbot/core";
+import { useTimeout } from "@designpod/chat-ui/hooks";
+import { nextChatWake } from "@designpod/core";
 import { useMemo, useState } from "react";
 import { useEventListener } from "../../../lib/use-event-listener";
 

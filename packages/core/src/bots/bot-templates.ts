@@ -1,4 +1,4 @@
-import type { BotTemplate, ConnectionCatalogItem } from "@opendesignbot/contracts";
+import type { BotTemplate, ConnectionCatalogItem } from "@designpod/contracts";
 import { matchConnectedAppCatalog } from "../integrations/app-connect.js";
 
 /**

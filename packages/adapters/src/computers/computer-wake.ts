@@ -1,6 +1,6 @@
-import type { ComputerRef } from "@opendesignbot/adapter-kit";
-import type { PrismaClient } from "@opendesignbot/db";
-import { planComputerSize } from "@opendesignbot/db";
+import type { ComputerRef } from "@designpod/adapter-kit";
+import type { PrismaClient } from "@designpod/db";
+import { planComputerSize } from "@designpod/db";
 import { toComputerRef } from "./screens/computer-support.js";
 
 /**

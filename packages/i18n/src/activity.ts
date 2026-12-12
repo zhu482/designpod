@@ -1,6 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
-import type { RoutineRun, RunActivityRow } from "@opendesignbot/contracts";
-import { formatShortHistoryDate, routineRunLateness } from "@opendesignbot/core";
+import type { RoutineRun, RunActivityRow } from "@designpod/contracts";
+import { formatShortHistoryDate, routineRunLateness } from "@designpod/core";
 
 /** "5m ago" for the last week, then a short date in `locale`. */
 export function formatRelativeTime(iso: string, locale: string, now = new Date()): string {

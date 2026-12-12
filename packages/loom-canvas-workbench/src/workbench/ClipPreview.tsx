@@ -1,5 +1,5 @@
 import React from 'react';
-import { clipAudioGain, clipPlaybackRate, clipSourceTime, clipVisualFrame, compareClipPaintOrder } from '@loom/contracts';
+import { clipAudioGain, clipPlaybackRate, clipSourceTime, clipVisualFrame, compareClipPaintOrder } from '@designpod/canvas-contracts';
 import { projectFileUrl } from '../platform/api-base';
 import { timelineDuration, type CanvasClipTimeline, type CanvasTimelineClip } from './clip-timeline';
 import { cr } from '../locales/canvas-remainder';

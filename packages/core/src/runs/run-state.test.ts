@@ -1,4 +1,4 @@
-import { RunStatus } from "@opendesignbot/contracts";
+import { RunStatus } from "@designpod/contracts";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {

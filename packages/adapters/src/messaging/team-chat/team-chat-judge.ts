@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
-import type { AgentRunModel, AgentRuntime, SecretStore } from "@opendesignbot/adapter-kit";
-import { redactSecrets, savedThinkingLevel } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { findModelCredential, recordUsage } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+import type { AgentRunModel, AgentRuntime, SecretStore } from "@designpod/adapter-kit";
+import { redactSecrets, savedThinkingLevel } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { findModelCredential, recordUsage } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import {
   approvedModelCreditOffering,
   modelCreditOfferings,

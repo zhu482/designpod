@@ -1,4 +1,4 @@
-import { canvasImageModelId, nativeImageModelId } from '@loom/contracts';
+import { canvasImageModelId, nativeImageModelId } from '@designpod/canvas-contracts';
 import type { VisualModel } from './model/canvas-domain';
 import { isCanvasMediaProviderEnabled } from '../platform/media-policy';
 import {

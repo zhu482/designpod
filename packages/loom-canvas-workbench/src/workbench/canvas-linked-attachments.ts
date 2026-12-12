@@ -1,5 +1,5 @@
-import type { CanvasTableData } from "@loom/contracts";
-import { canvasTextPath, PROJECT_LAYOUT, projectLayoutPath } from "@loom/contracts";
+import type { CanvasTableData } from "@designpod/canvas-contracts";
+import { canvasTextPath, PROJECT_LAYOUT, projectLayoutPath } from "@designpod/canvas-contracts";
 import { cr } from "../locales/canvas-remainder";
 import { getCanvasActiveLocale } from "../platform/canvas-locale";
 import { resolveCanvasEdgeKind } from "./canvas-edge-rules";

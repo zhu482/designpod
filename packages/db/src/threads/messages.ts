@@ -1,5 +1,5 @@
-import type { MessageAuthor, MessageBlock, ToolHistory } from "@opendesignbot/contracts";
-import { splitToolHistory } from "@opendesignbot/core";
+import type { MessageAuthor, MessageBlock, ToolHistory } from "@designpod/contracts";
+import { splitToolHistory } from "@designpod/core";
 import type { PrismaClient } from "../database/client.js";
 import { Prisma } from "../database/client.js";
 import {

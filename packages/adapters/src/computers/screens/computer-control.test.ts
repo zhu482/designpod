@@ -3,8 +3,8 @@ import type {
   BackgroundJob,
   JobPublisher,
   SandboxProvider,
-} from "@opendesignbot/adapter-kit";
-import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
+} from "@designpod/adapter-kit";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import {
   clearInactiveUserComputerControl,

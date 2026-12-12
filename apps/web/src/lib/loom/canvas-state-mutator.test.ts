@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import type { LoomCanvasBackend } from "@loom/canvas-host";
-import type { LoomCanvasJsonValue } from "@loom/canvas-host/canvas";
-import { onLoomCanvasEvent } from "@loom/canvas-workbench/events";
+import type { LoomCanvasBackend } from "@designpod/canvas-host";
+import type { LoomCanvasJsonValue } from "@designpod/canvas-host/canvas";
+import { onLoomCanvasEvent } from "@designpod/canvas-workbench/events";
 import { describe, expect, it, vi } from "vitest";
 import { mutateCanvasStateWithRetry } from "./canvas-state-mutator";
 

@@ -4,11 +4,11 @@ import {
   historyCompactJob,
   messagingReplyJob,
   teamChatAmbientJob,
-} from "@opendesignbot/adapter-kit";
-import { deferred } from "@opendesignbot/core/test-async";
-import type { PrismaClient } from "@opendesignbot/db";
-import { DatabaseOutage, databaseCapacityBackoffMs } from "@opendesignbot/db";
-import { createLogger, createTestSink, installLogger, wrapJobPayload } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { deferred } from "@designpod/core/test-async";
+import type { PrismaClient } from "@designpod/db";
+import { DatabaseOutage, databaseCapacityBackoffMs } from "@designpod/db";
+import { createLogger, createTestSink, installLogger, wrapJobPayload } from "@designpod/logging";
 import type * as GraphileWorker from "graphile-worker";
 import type { Runner } from "graphile-worker";
 import { makeWorkerUtils } from "graphile-worker";

@@ -3,8 +3,8 @@ import type {
   ConnectorCatalogItem,
   ManagedConnectorProvider,
   ToolSearchHit,
-} from "@opendesignbot/adapter-kit";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { bestEffort } from "@designpod/logging";
 import type { ToolSearchSource } from "./tool-search.js";
 
 /** Shorter words ("use", "the", "app") would match the start of too many app names. */

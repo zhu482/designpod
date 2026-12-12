@@ -1,4 +1,4 @@
-import { PROJECT_FILE_DRAG_MIME, type ProjectFileDragPayload } from "@loom/contracts";
+import { PROJECT_FILE_DRAG_MIME, type ProjectFileDragPayload } from "@designpod/canvas-contracts";
 import {
   ArrowLeft,
   BookmarkPlus,

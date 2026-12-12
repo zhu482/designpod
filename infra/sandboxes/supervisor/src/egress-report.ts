@@ -1,7 +1,7 @@
 import { validateHeaderValue } from "node:http";
-import { deadlineSignal } from "@opendesignbot/core";
-import { loadRootEnv } from "@opendesignbot/core/node/load-root-env";
-import { resolveSupervisorToken } from "@opendesignbot/core/node/secrets-guard";
+import { deadlineSignal } from "@designpod/core";
+import { loadRootEnv } from "@designpod/core/node/load-root-env";
+import { resolveSupervisorToken } from "@designpod/core/node/secrets-guard";
 
 loadRootEnv();
 

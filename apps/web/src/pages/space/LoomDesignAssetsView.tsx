@@ -1,10 +1,10 @@
 import { useLingui } from "@lingui/react/macro";
-import { emitLoomCanvasEvent, onLoomCanvasEvent } from "@loom/canvas-workbench/events";
+import { emitLoomCanvasEvent, onLoomCanvasEvent } from "@designpod/canvas-workbench/events";
 import type {
   DesignSystemAsset,
   DesignSystemAssetSummary,
   DesignSystemCaptureMode,
-} from "@loom/contracts/design-system";
+} from "@designpod/canvas-contracts/design-system";
 import {
   Button,
   FailureStateCard,
@@ -13,7 +13,7 @@ import {
   ListSearchInput,
   Spinner,
   toast,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import {
   ArrowLeft,
   BookmarkCheck,

@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { canDeleteOrganization, canManageOrganizationMembers } from "@opendesignbot/core";
+import { canDeleteOrganization, canManageOrganizationMembers } from "@designpod/core";
 import {
   Button,
   DropdownMenu,
@@ -9,7 +9,7 @@ import {
   Field,
   FieldLabel,
   Input,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { ChevronRight, Ellipsis as MoreHorizontal } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { AuditLog } from "../../components/audit/AuditLog";

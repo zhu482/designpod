@@ -1,8 +1,8 @@
-import type { MessagingInboundAttachment } from "@opendesignbot/adapter-kit";
-import { unavailableFileLine } from "@opendesignbot/adapters";
-import { isAttachmentAudioMimeType } from "@opendesignbot/contracts";
-import { AttachmentValidationError } from "@opendesignbot/core";
-import { getLogger } from "@opendesignbot/logging";
+import type { MessagingInboundAttachment } from "@designpod/adapter-kit";
+import { unavailableFileLine } from "@designpod/adapters";
+import { isAttachmentAudioMimeType } from "@designpod/contracts";
+import { AttachmentValidationError } from "@designpod/core";
+import { getLogger } from "@designpod/logging";
 
 type InboundArtifact = { id: string; name: string; mimeType: string; size: number };
 

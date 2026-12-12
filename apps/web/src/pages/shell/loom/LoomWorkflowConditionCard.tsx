@@ -1,6 +1,6 @@
-import { Handle, Position, useUpdateNodeInternals } from "@loom/canvas-workbench";
-import type { LoomWorkflowNode, LoomWorkflowStepRun } from "@loom/contracts/workflow-graph";
-import type { ConnectedModelChoice } from "@opendesignbot/core";
+import { Handle, Position, useUpdateNodeInternals } from "@designpod/canvas-workbench";
+import type { LoomWorkflowNode, LoomWorkflowStepRun } from "@designpod/canvas-contracts/workflow-graph";
+import type { ConnectedModelChoice } from "@designpod/core";
 import {
   CircleAlert as AlertCircle,
   Check,

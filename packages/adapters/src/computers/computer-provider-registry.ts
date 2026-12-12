@@ -1,10 +1,10 @@
-import type { ComputerProviderDescriptor, ComputerProviderField } from "@opendesignbot/contracts";
+import type { ComputerProviderDescriptor, ComputerProviderField } from "@designpod/contracts";
 import {
   ipVersion,
   isCloudMetadataHost,
   isInternalHostname,
   isNonPublicAddress,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import type {
   ComputerProviderDefinition,
   SandboxProviderOptions,

@@ -1,4 +1,4 @@
-import type { DesignSystemAsset, DesignSystemAssetSummary } from "@loom/contracts/design-system";
+import type { DesignSystemAsset, DesignSystemAssetSummary } from "@designpod/canvas-contracts/design-system";
 import type {
   LoomInspirationFetchImageInput,
   LoomInspirationImageDataResult,
@@ -8,7 +8,7 @@ import type {
   PromptGallerySearchResponse,
   WebInspirationQueryInput,
   WebInspirationResponse,
-} from "@loom/contracts/inspiration";
+} from "@designpod/canvas-contracts/inspiration";
 
 export type LoomCanvasJsonPrimitive = string | number | boolean | null;
 
@@ -223,7 +223,7 @@ export interface LoomCanvasBackend {
     clipboardMeta?: Record<string, unknown> | undefined;
     fallbackThumbnailBase64?: string | undefined;
     notes?: string | undefined;
-  }) => Promise<import("@loom/contracts").LoomFigmaImportResult>;
+  }) => Promise<import("@designpod/canvas-contracts").LoomFigmaImportResult>;
   /** Imports a Figma share link via the user's Figma token; reports when a token is needed. */
   readonly importFigmaUrl?: (input: {
     agentId: string;
@@ -231,7 +231,7 @@ export interface LoomCanvasBackend {
     notes?: string | undefined;
     bypassCache?: boolean | undefined;
   }) => Promise<
-    | import("@loom/contracts").LoomFigmaImportResult
+    | import("@designpod/canvas-contracts").LoomFigmaImportResult
     | { tokenRequired: true; reason: "missing" | "rejected" }
   >;
   readonly importDesignSystemMarkdown?: (input: {

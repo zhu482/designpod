@@ -1,5 +1,5 @@
-import { expectLinearTime } from "@opendesignbot/contracts/test-timing";
-import { MODEL_CONTEXT_TOO_SMALL_ERROR, VERBATIM_TOOL_RESULT_TOO_LARGE_ERROR } from "@opendesignbot/core";
+import { expectLinearTime } from "@designpod/contracts/test-timing";
+import { MODEL_CONTEXT_TOO_SMALL_ERROR, VERBATIM_TOOL_RESULT_TOO_LARGE_ERROR } from "@designpod/core";
 import { describe, expect, it } from "vitest";
 import {
   ContextBudgetError,

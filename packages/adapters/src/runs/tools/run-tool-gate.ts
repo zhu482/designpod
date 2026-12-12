@@ -1,4 +1,4 @@
-import type { AgentToolExecutionObserver, ConnectorCall } from "@opendesignbot/adapter-kit";
+import type { AgentToolExecutionObserver, ConnectorCall } from "@designpod/adapter-kit";
 import {
   approvalModeFromPreference,
   approvalRuleLabel,
@@ -20,10 +20,10 @@ import {
   savedContextWriteNeedsReview,
   toolRequiresApproval,
   toolRequiresExplicitApproval,
-} from "@opendesignbot/core";
-import { normalizedHttpUrl, urlSite } from "@opendesignbot/core/egress";
-import { approvalEffectKey, toolEffectIdempotencyKey } from "@opendesignbot/core/node/approval-effect-key";
-import { runSecretKind } from "@opendesignbot/db";
+} from "@designpod/core";
+import { normalizedHttpUrl, urlSite } from "@designpod/core/egress";
+import { approvalEffectKey, toolEffectIdempotencyKey } from "@designpod/core/node/approval-effect-key";
+import { runSecretKind } from "@designpod/db";
 import type { ApprovalCardOptions } from "../../approvals/approval-ask.js";
 import {
   approvalActionName,

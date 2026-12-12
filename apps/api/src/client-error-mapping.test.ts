@@ -4,8 +4,8 @@ import {
   ComputerBusyError,
   ComputerSpaceDeletingError,
   WorkspacePathError,
-} from "@opendesignbot/adapters";
-import { ClientError } from "@opendesignbot/core";
+} from "@designpod/adapters";
+import { ClientError } from "@designpod/core";
 import {
   BotSectionNameConflictError,
   CannotDeleteDefaultSpaceError,
@@ -28,8 +28,8 @@ import {
   SpaceNotFoundError,
   SpaceOwnerCannotLeaveError,
   SpaceOwnerRequiredError,
-} from "@opendesignbot/db";
-import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { createLogger, createTestSink, installLogger } from "@designpod/logging";
 import { afterEach, describe, expect, it } from "vitest";
 import { ArtifactListCursorError } from "./content/artifacts.js";
 import { PageListCursorError, PageShareConflictError } from "./content/pages.js";

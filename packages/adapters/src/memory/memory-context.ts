@@ -1,6 +1,6 @@
-import type { AdapterContext, MemorySnapshot, MemoryStore } from "@opendesignbot/adapter-kit";
-import { MEMORY_ARCHIVE_PATH } from "@opendesignbot/contracts";
-import { bestEffort } from "@opendesignbot/logging";
+import type { AdapterContext, MemorySnapshot, MemoryStore } from "@designpod/adapter-kit";
+import { MEMORY_ARCHIVE_PATH } from "@designpod/contracts";
+import { bestEffort } from "@designpod/logging";
 import type { MemoryPromptDocument } from "./memory-context.prompt.js";
 import { AGENT_MEMORY_MAX_BYTES, buildAgentMemoryPrompt } from "./memory-context.prompt.js";
 import { splitEndedEntries } from "./memory-expiry.js";

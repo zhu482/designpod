@@ -1,4 +1,4 @@
-import type { SearchHit } from "@opendesignbot/contracts";
+import type { SearchHit } from "@designpod/contracts";
 import { textBoundary, truncatePlainText } from "../messages/markdown-plain.js";
 
 // A bare link never contains CJK or typographic punctuation, or the quotes and guillemets that wrap

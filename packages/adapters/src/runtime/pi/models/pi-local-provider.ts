@@ -1,7 +1,7 @@
 import type { Model, MutableModels, Provider, ProviderStreams } from "@earendil-works/pi-ai";
 import { createProvider } from "@earendil-works/pi-ai";
 import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
-import { normalizeOpenAiCompatibleBaseUrl } from "@opendesignbot/contracts";
+import { normalizeOpenAiCompatibleBaseUrl } from "@designpod/contracts";
 import type { Dispatcher } from "undici";
 import { Agent, EnvHttpProxyAgent } from "undici";
 import { pacerTokensPerMinute } from "../../../models/endpoints/token-pacer.js";

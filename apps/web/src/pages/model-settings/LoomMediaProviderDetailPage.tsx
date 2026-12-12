@@ -1,6 +1,6 @@
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { formatCleanModelLabel } from "@loom/components";
+import { formatCleanModelLabel } from "@designpod/canvas-components";
 import {
   getCustomMediaProviderModality,
   isCustomMediaProviderId,
@@ -13,8 +13,8 @@ import {
   type LoomMediaProviderId,
   type LoomMediaProviderSpec,
   type LoomMediaTestResult,
-} from "@loom/contracts/ipc";
-import { Button, FailureStateCard, humanizeUiError, Spinner, toast } from "@opendesignbot/ui-web";
+} from "@designpod/canvas-contracts/ipc";
+import { Button, FailureStateCard, humanizeUiError, Spinner, toast } from "@designpod/ui-web";
 import { Check, ExternalLink, RefreshCw, Terminal, Trash2, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useConfirm } from "../../components/ConfirmDialog";

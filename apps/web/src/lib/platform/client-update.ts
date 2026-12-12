@@ -3,8 +3,8 @@ import {
   CLIENT_UPDATE_REQUIRED_STATUS,
   compareBuilds,
   SERVER_BUILD_HEADER,
-} from "@opendesignbot/contracts";
-import { toast } from "@opendesignbot/ui-web";
+} from "@designpod/contracts";
+import { toast } from "@designpod/ui-web";
 import { getSnapshot as activeCall } from "../calls/call-session";
 import {
   composerHoldsUnsavedWork,

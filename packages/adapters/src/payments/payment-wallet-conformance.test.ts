@@ -3,8 +3,8 @@ import type {
   PaymentWalletCredential,
   PaymentWalletProvider,
   PurchaseRequest,
-} from "@opendesignbot/adapter-kit";
-import { PaymentWalletDisconnected, PaymentWalletRequestRejected } from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
+import { PaymentWalletDisconnected, PaymentWalletRequestRejected } from "@designpod/adapter-kit";
 import { Challenge, Credential } from "mppx";
 import { describe, expect, it, vi } from "vitest";
 import { LinkWalletProvider } from "../providers/payment-wallet/link/link-wallet.js";

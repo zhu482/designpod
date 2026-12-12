@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
-import type { Bot, BotSection, Group, Me, Space } from "@opendesignbot/contracts";
-import { chatSnoozed } from "@opendesignbot/core";
+import type { Bot, BotSection, Group, Me, Space } from "@designpod/contracts";
+import { chatSnoozed } from "@designpod/core";
 import { useMemo, useState } from "react";
 import { useDesktopBadge } from "../../../lib/platform/use-desktop-badge";
 import {

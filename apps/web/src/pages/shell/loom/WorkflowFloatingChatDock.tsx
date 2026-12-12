@@ -5,7 +5,7 @@ import type {
   Me,
   ProductEvent,
   ThreadSnapshot,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   chatUserBubbleColors,
   createRefreshCoalescer,
@@ -17,9 +17,9 @@ import {
   reduceThreadSnapshot,
   rememberTerminalRun,
   runThreadSubscription,
-} from "@opendesignbot/core";
-import { bestEffort } from "@opendesignbot/logging/best-effort";
-import { BotAvatar, Spinner, toast } from "@opendesignbot/ui-web";
+} from "@designpod/core";
+import { bestEffort } from "@designpod/logging/best-effort";
+import { BotAvatar, Spinner, toast } from "@designpod/ui-web";
 import { ChevronDown, PanelBottom, PanelRight, Trash2, Workflow } from "lucide-react";
 import type { ComponentProps } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";

@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { toast, writeClipboard } from "@opendesignbot/ui-web";
+import { toast, writeClipboard } from "@designpod/ui-web";
 import { useRef, useState } from "react";
 
 /**

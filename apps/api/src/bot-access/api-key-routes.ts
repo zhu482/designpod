@@ -1,8 +1,8 @@
-import { MCP_SCOPE } from "@opendesignbot/auth/mcp-oauth-config";
-import type { ApiKey } from "@opendesignbot/contracts";
-import { mcpClientLabel } from "@opendesignbot/contracts/mcp-paths";
-import { ClientError } from "@opendesignbot/core";
-import { accountPreferencesChangesScope } from "@opendesignbot/db";
+import { MCP_SCOPE } from "@designpod/auth/mcp-oauth-config";
+import type { ApiKey } from "@designpod/contracts";
+import { mcpClientLabel } from "@designpod/contracts/mcp-paths";
+import { ClientError } from "@designpod/core";
+import { accountPreferencesChangesScope } from "@designpod/db";
 import { requireIdentityConfirmation } from "../auth/identity-confirmation.js";
 import type { RouterContext } from "../routes/context.js";
 
@@ -38,7 +38,7 @@ export function apiKeysRoutes(ctx: RouterContext) {
         throw new ClientError("UNAUTHORIZED", "MCP consent requires a browser sign-in");
       if (!deps.auth.api.oauth2Consent)
         throw new ClientError("NOT_FOUND", "MCP sign-in is unavailable");
-      const { answerMcpConsent } = await import("@opendesignbot/auth/mcp-oauth");
+      const { answerMcpConsent } = await import("@designpod/auth/mcp-oauth");
       const result = await answerMcpConsent(deps.auth, context.browserSessionCookie, input);
       if (input.accept) await notify(context.actor.userId);
       return result;

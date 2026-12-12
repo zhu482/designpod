@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { OdbDesktop, UserDeviceSummary } from "@opendesignbot/contracts";
-import { secureHttpOrigin } from "@opendesignbot/contracts/network-host";
-import { Button, Label, Switch } from "@opendesignbot/ui-web";
+import type { OdbDesktop, UserDeviceSummary } from "@designpod/contracts";
+import { secureHttpOrigin } from "@designpod/contracts/network-host";
+import { Button, Label, Switch } from "@designpod/ui-web";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import { useId } from "react";

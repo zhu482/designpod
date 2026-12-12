@@ -1,4 +1,4 @@
-import type { SecretChangeListener } from "@opendesignbot/adapter-kit";
+import type { SecretChangeListener } from "@designpod/adapter-kit";
 
 /** Store-owned invalidation; listeners never need provider revisions. */
 export class SecretChanges {

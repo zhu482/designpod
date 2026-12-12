@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import type { ThreadMessage } from "@opendesignbot/contracts";
-import { foldPeerReplies } from "@opendesignbot/core";
+import type { ThreadMessage } from "@designpod/contracts";
+import { foldPeerReplies } from "@designpod/core";
 import type { ComponentProps, ReactNode, RefObject } from "react";
 import { act } from "react";
 import type { Root } from "react-dom/client";

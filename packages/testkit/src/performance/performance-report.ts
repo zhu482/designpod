@@ -1,4 +1,4 @@
-import { isRecord } from "@opendesignbot/core";
+import { isRecord } from "@designpod/core";
 export interface NumericSummary {
   count: number;
   min: number;

@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@opendesignbot/db";
+import type { PrismaClient } from "@designpod/db";
 
 /**
  * Whether an API key may still act for its person in a Space: the key is enabled and unexpired,

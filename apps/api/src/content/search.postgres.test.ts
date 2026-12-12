@@ -1,6 +1,6 @@
-import type { Actor } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { createDb, createThreadMessage, runAsSystem, runAsTenant, searchTokens } from "@opendesignbot/db";
+import type { Actor } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { createDb, createThreadMessage, runAsSystem, runAsTenant, searchTokens } from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { querySpaceSearch } from "./search.js";
 

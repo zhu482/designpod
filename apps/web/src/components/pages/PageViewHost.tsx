@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
-import type { PageVisibility } from "@opendesignbot/contracts";
-import { pageReviewPath } from "@opendesignbot/contracts";
-import { Button } from "@opendesignbot/ui-web";
+import type { PageVisibility } from "@designpod/contracts";
+import { pageReviewPath } from "@designpod/contracts";
+import { Button } from "@designpod/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { MessageSquare } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";

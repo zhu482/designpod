@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@loom/components";
+import { Button } from "@designpod/canvas-components";
 import { useReactFlow } from "@xyflow/react";
 import {
   ArrowLeft,
@@ -727,7 +727,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
               if (snapRes.ok) {
                 const snapPayload = (await snapRes.json()) as {
                   ok?: boolean;
-                  asset?: import("@loom/contracts/design-system").DesignSystemAsset;
+                  asset?: import("@designpod/canvas-contracts/design-system").DesignSystemAsset;
                 };
                 if (snapPayload.ok && snapPayload.asset) return snapPayload.asset;
               }
@@ -751,7 +751,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
         if (res.ok) {
           const payload = (await res.json()) as {
             ok?: boolean;
-            asset?: import("@loom/contracts/design-system").DesignSystemAsset;
+            asset?: import("@designpod/canvas-contracts/design-system").DesignSystemAsset;
             error?: string;
           };
           if (payload.ok && payload.asset) return payload.asset;
@@ -791,7 +791,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
         });
         const snapPayload = (await snapRes.json()) as {
           ok?: boolean;
-          asset?: import("@loom/contracts/design-system").DesignSystemAsset;
+          asset?: import("@designpod/canvas-contracts/design-system").DesignSystemAsset;
           error?: string;
         };
         if (!snapRes.ok || !snapPayload.ok || !snapPayload.asset) {

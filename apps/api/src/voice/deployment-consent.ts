@@ -1,8 +1,8 @@
-import { aiRecipient } from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import { AI_DISCLOSURE_VERSION } from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
+import { aiRecipient } from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import { AI_DISCLOSURE_VERSION } from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
 import type { DeploymentVoice } from "./deployment-config.js";
 
 /** Shared disclosure identity for each operation's actual deployment endpoint. */

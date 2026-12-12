@@ -1,5 +1,5 @@
-import { approvalEffectKey } from "@opendesignbot/core/node/approval-effect-key";
-import { APPROVAL_EXPIRED_RESULT } from "@opendesignbot/db";
+import { approvalEffectKey } from "@designpod/core/node/approval-effect-key";
+import { APPROVAL_EXPIRED_RESULT } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import {
   approvalPausedToolResult,

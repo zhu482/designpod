@@ -3,15 +3,15 @@ import {
   buildLoomFileUrl,
   REASONING_PREVIEW_VERSION,
   reasoningPreviewPngPath,
-} from "@loom/canvas-host";
-import type { LoomCanvasJsonValue } from "@loom/canvas-host/canvas";
-import { emitLoomCanvasEvent, getCanvasNodeIdForFile } from "@loom/canvas-workbench";
-import { svgToPngBlob } from "@opendesignbot/chat-ui/svg-preview";
-import type { CanvasCardRef } from "@opendesignbot/chat-ui/web";
-import type { ThreadMessage } from "@opendesignbot/contracts";
-import { isAttachmentImageMimeType } from "@opendesignbot/contracts";
-import { inferAttachmentMimeType } from "@opendesignbot/core";
-import { toast } from "@opendesignbot/ui-web";
+} from "@designpod/canvas-host";
+import type { LoomCanvasJsonValue } from "@designpod/canvas-host/canvas";
+import { emitLoomCanvasEvent, getCanvasNodeIdForFile } from "@designpod/canvas-workbench";
+import { svgToPngBlob } from "@designpod/chat-ui/svg-preview";
+import type { CanvasCardRef } from "@designpod/chat-ui/web";
+import type { ThreadMessage } from "@designpod/contracts";
+import { isAttachmentImageMimeType } from "@designpod/contracts";
+import { inferAttachmentMimeType } from "@designpod/core";
+import { toast } from "@designpod/ui-web";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ArtifactTarget } from "../pages/artifact-open";
 import { fetchArtifactBytes } from "../pages/artifact-open";

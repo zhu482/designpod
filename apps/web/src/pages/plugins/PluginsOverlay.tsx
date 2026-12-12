@@ -5,9 +5,9 @@ import type {
   IntegrationCatalogResult,
   IntegrationCatalogSurface,
   McpSourcePreset,
-} from "@opendesignbot/contracts";
-import { MCP_OAUTH_CLIENT_REQUIRED, mcpServerConnection } from "@opendesignbot/contracts";
-import type { connectedAppMarks } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import { MCP_OAUTH_CLIENT_REQUIRED, mcpServerConnection } from "@designpod/contracts";
+import type { connectedAppMarks } from "@designpod/core";
 import {
   addedMcpEndpoints,
   CONNECTION_CATALOG_PAGE_SIZE,
@@ -18,7 +18,7 @@ import {
   installedPluginSelection,
   managedAppFor,
   organizationOfSpace,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import {
   Button,
   Dialog,
@@ -32,7 +32,7 @@ import {
   DropdownMenuTrigger,
   Input,
   Spinner,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { ChevronDown, ChevronRight, LayoutTemplate, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { IntegrationSetup } from "../../components/integrations/IntegrationSetup";

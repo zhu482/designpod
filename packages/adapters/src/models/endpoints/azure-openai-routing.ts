@@ -1,6 +1,6 @@
 import type { Api, Model } from "@earendil-works/pi-ai";
-import type { ModelConnectInput } from "@opendesignbot/contracts";
-import { azureResourceTarget, canonicalPiProviderId } from "@opendesignbot/contracts";
+import type { ModelConnectInput } from "@designpod/contracts";
+import { azureResourceTarget, canonicalPiProviderId } from "@designpod/contracts";
 
 type AzureRouting = { resourceName?: string };
 

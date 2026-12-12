@@ -1,4 +1,4 @@
-import type { StoryboardAsset, StoryboardAssetRef } from '@loom/contracts';
+import type { StoryboardAsset, StoryboardAssetRef } from '@designpod/canvas-contracts';
 import type { WorkbenchImage } from './ImageAssetNode';
 import type { StoryboardPlan, StoryboardShot } from './storyboard-card';
 import type { StoryboardRelationTarget } from './storyboard-relations';

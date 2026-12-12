@@ -1,4 +1,4 @@
-import { UNATTENDED_APPROVAL_EXPIRE_AFTER_MS } from "@opendesignbot/core";
+import { UNATTENDED_APPROVAL_EXPIRE_AFTER_MS } from "@designpod/core";
 import { describe, expect, it, vi } from "vitest";
 import { expireApprovalCard, scheduleApprovalExpiry } from "./approval-expiry.js";
 

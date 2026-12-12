@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import type { Artifact, ArtifactWithContent } from "@opendesignbot/contracts";
+import type { Artifact, ArtifactWithContent } from "@designpod/contracts";
 import {
   activeBotId,
   captureScreenshot,

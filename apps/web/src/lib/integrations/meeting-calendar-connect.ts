@@ -3,8 +3,8 @@ import {
   DESKTOP_MEETING_CALENDAR_DENIED,
   DESKTOP_MEETING_CALENDAR_FAILED,
   DESKTOP_MEETING_CALENDAR_UNAVAILABLE,
-} from "@opendesignbot/contracts";
-import { deadlineSignal, withAbort } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import { deadlineSignal, withAbort } from "@designpod/core";
 import { desktopBridge } from "../platform/desktop";
 import type { RpcClient } from "../query/rpc";
 

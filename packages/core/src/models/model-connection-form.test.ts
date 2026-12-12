@@ -1,5 +1,5 @@
-import type { ModelCredential } from "@opendesignbot/contracts";
-import { modelRoutingDirty, modelRoutingForm } from "@opendesignbot/contracts";
+import type { ModelCredential } from "@designpod/contracts";
+import { modelRoutingDirty, modelRoutingForm } from "@designpod/contracts";
 import { describe, expect, it } from "vitest";
 import type { ConnectionFormDraft } from "./model-connection-form.js";
 import {

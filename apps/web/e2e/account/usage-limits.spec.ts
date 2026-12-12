@@ -1,6 +1,6 @@
 import type { Route } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import type { BillingStatus, PlanLimits, UsageBreakdownInput } from "@opendesignbot/contracts";
+import type { BillingStatus, PlanLimits, UsageBreakdownInput } from "@designpod/contracts";
 import {
   captureScreenshot,
   chooseOption,

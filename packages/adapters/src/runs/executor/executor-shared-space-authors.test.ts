@@ -1,7 +1,7 @@
-import type { AgentRunRequest } from "@opendesignbot/adapter-kit";
-import type { MessageBlock } from "@opendesignbot/contracts";
-import { APP_CONNECTION_FOLLOW_UP_NONCE_PREFIX } from "@opendesignbot/core";
-import { personalOrOrganizationItemIn } from "@opendesignbot/db";
+import type { AgentRunRequest } from "@designpod/adapter-kit";
+import type { MessageBlock } from "@designpod/contracts";
+import { APP_CONNECTION_FOLLOW_UP_NONCE_PREFIX } from "@designpod/core";
+import { personalOrOrganizationItemIn } from "@designpod/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as ComputerLifecycleModule from "../../computers/computer-lifecycle.js";
 import { toHistory } from "../../runtime/pi/pi-runtime-history.js";

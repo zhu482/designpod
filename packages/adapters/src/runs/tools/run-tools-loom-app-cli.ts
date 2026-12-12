@@ -1,5 +1,5 @@
-import { isExecutableBrowserCliId, LoomAppCliManager } from "@loom/engine/app-cli-manager";
-import { redactSecrets } from "@opendesignbot/core";
+import { isExecutableBrowserCliId, LoomAppCliManager } from "@designpod/studio-engine/app-cli-manager";
+import { redactSecrets } from "@designpod/core";
 import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 

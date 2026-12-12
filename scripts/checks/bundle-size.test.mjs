@@ -96,8 +96,8 @@ test("missing build output says to run the build", (t) => {
   assert.deepEqual(checkBundleSizes(empty, BUDGETS), {
     passed: [],
     failures: [
-      "Cannot measure web-startup: apps/web/dist/index.html is missing. Run the build first: pnpm --filter @opendesignbot/web build",
-      "Cannot measure desktop-main: apps/desktop/dist/launch.js is missing. Run the build first: pnpm --filter @opendesignbot/desktop build",
+      "Cannot measure web-startup: apps/web/dist/index.html is missing. Run the build first: pnpm --filter @designpod/web build",
+      "Cannot measure desktop-main: apps/desktop/dist/launch.js is missing. Run the build first: pnpm --filter @designpod/desktop build",
     ],
   });
 

@@ -6,13 +6,13 @@ import {
   type TextDocumentOpenRequest,
   type TextDocumentOpenResult,
   type TimelineOpenRequest,
-} from "@loom/canvas-workbench";
+} from "@designpod/canvas-workbench";
 import {
   PERSONAL_ASSET_DROP_EVENT,
   PROJECT_FILE_ADD_TO_CANVAS_EVENT,
   type ProjectFileDragPayload,
   type ProjectFileKind,
-} from "@loom/contracts";
+} from "@designpod/canvas-contracts";
 import React from "react";
 import { registerInspirationDropListener } from "./InspirationDrawerTab";
 import { createIpcCanvasTransport } from "./ipc-transport";

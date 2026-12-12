@@ -1,4 +1,4 @@
-import { PROJECT_LAYOUT, projectLayoutPath } from '@loom/contracts';
+import { PROJECT_LAYOUT, projectLayoutPath } from '@designpod/canvas-contracts';
 import { cr } from '../locales/canvas-remainder';
 export const PRESENTATION_LENGTH_OPTIONS = [
   { value: 'concise' as const, slides: 6, get label() { return cr().lengthBrief; }, get detail() { return cr().lengthBriefDetail; } },

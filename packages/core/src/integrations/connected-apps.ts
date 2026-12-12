@@ -1,4 +1,4 @@
-import type { Connection, ConnectionCatalogItem } from "@opendesignbot/contracts";
+import type { Connection, ConnectionCatalogItem } from "@designpod/contracts";
 import { matchFeaturedConnectorId } from "./featured-connectors.js";
 
 function isFamiliarApp(item: ConnectionCatalogItem) {

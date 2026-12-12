@@ -1,5 +1,5 @@
-import type { NotificationMessage } from "@opendesignbot/adapter-kit";
-import type { MessageBlock } from "@opendesignbot/contracts";
+import type { NotificationMessage } from "@designpod/adapter-kit";
+import type { MessageBlock } from "@designpod/contracts";
 import {
   BACKGROUND_HELPER_TRIGGER,
   displayName,
@@ -8,10 +8,10 @@ import {
   redactSecrets,
   truncatedPlainText,
   truncatePlainText,
-} from "@opendesignbot/core";
-import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
-import { countUnreadInboxChats, membersSnoozing } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/core";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
+import { countUnreadInboxChats, membersSnoozing } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { notificationIdentity } from "../../notifications/notification-identity.js";
 import { messageBlocksText } from "../assembly/run-replies.prompt.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";

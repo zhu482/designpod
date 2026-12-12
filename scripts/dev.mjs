@@ -65,7 +65,7 @@ const MANAGED = {
   database: "odb",
 };
 const TAILSCALE_APP_CLI = "/Applications/Tailscale.app/Contents/MacOS/Tailscale";
-const SERVICES = ["@opendesignbot/api", "@opendesignbot/worker", "@opendesignbot/web", "@opendesignbot/sandbox-supervisor"];
+const SERVICES = ["@designpod/api", "@designpod/worker", "@designpod/web", "@designpod/sandbox-supervisor"];
 
 const fileEnv = existsSync(path.join(root, ".env"))
   ? dotenv.parse(readFileSync(path.join(root, ".env")))
@@ -535,7 +535,7 @@ function generateClientIfStale(env) {
   const schema = path.join(dbPackage, "prisma/schema.prisma");
   if (existsSync(client) && statSync(client).mtimeMs >= statSync(schema).mtimeMs) return;
   log("Generating the Prisma client");
-  runPnpm(["--filter", "@opendesignbot/db", "generate"], {
+  runPnpm(["--filter", "@designpod/db", "generate"], {
     cwd: root,
     env,
     stdio: "inherit",

@@ -3,9 +3,9 @@ import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import type { AgentContextStrategy, AgentRunRequest } from "@opendesignbot/adapter-kit";
-import { ModelConnectInputSchema, ReplyModeSchema } from "@opendesignbot/contracts";
-import { loadRootEnv } from "@opendesignbot/core/node/load-root-env";
+import type { AgentContextStrategy, AgentRunRequest } from "@designpod/adapter-kit";
+import { ModelConnectInputSchema, ReplyModeSchema } from "@designpod/contracts";
+import { loadRootEnv } from "@designpod/core/node/load-root-env";
 import { z } from "zod";
 import type { EvalCase } from "../evals/cases.js";
 import {
@@ -450,7 +450,7 @@ async function main() {
         maxTokens: values["max-output-tokens"] ? Number(values["max-output-tokens"]) : undefined,
         label: "Eval model",
       };
-  const { personalCliRuntime } = await import("@opendesignbot/adapters/personal-cli-runtime");
+  const { personalCliRuntime } = await import("@designpod/adapters/personal-cli-runtime");
   /**
    * A connection, and for a model the person runs through their own signed-in CLI, how to route
    * calls to it. That model needs no key. Every account in this run's disposable database is a
@@ -759,18 +759,18 @@ async function main() {
       STRIPE_WEBHOOK_SECRET: "",
       STRIPE_PRICE_ID: "",
     });
-    execFileSync("pnpm", ["--filter", "@opendesignbot/db", "generate"], {
+    execFileSync("pnpm", ["--filter", "@designpod/db", "generate"], {
       stdio: "pipe",
       timeout: 120_000,
     });
-    execFileSync("pnpm", ["--filter", "@opendesignbot/db", "exec", "prisma", "migrate", "deploy"], {
+    execFileSync("pnpm", ["--filter", "@designpod/db", "exec", "prisma", "migrate", "deploy"], {
       stdio: "pipe",
       timeout: 120_000,
     });
     // Import runtime modules only after generation; their barrel exports load Prisma.
-    const { createApp } = await import("@opendesignbot/api/app");
+    const { createApp } = await import("@designpod/api/app");
     const { runTrial } = await import("../evals/runner.js");
-    const { dispatcherFetch, PiAgentRuntime } = await import("@opendesignbot/adapters");
+    const { dispatcherFetch, PiAgentRuntime } = await import("@designpod/adapters");
     const { EvalSandboxProvider } = await import("../evals/sandbox.js");
     const { observeToolCalls } = await import("../evals/tool-calls.js");
     type StoredPlan = Exclude<CasePlan, { kind: "run" }>;

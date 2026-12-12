@@ -1,6 +1,6 @@
-import type { BillingSubscriptionSnapshot } from "@opendesignbot/adapter-kit";
-import { retry } from "@opendesignbot/core";
-import { bestEffort } from "@opendesignbot/logging";
+import type { BillingSubscriptionSnapshot } from "@designpod/adapter-kit";
+import { retry } from "@designpod/core";
+import { bestEffort } from "@designpod/logging";
 import type { ScheduleLifecycleEmail } from "../email/lifecycle-email.js";
 import {
   AGENT_IMPORT_EMAIL_DELAY_MS,

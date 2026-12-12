@@ -1,9 +1,9 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { promisify } from "node:util";
-import { createSecretStore } from "@opendesignbot/adapters";
-import { resolveEncryptionKey } from "@opendesignbot/core/node/secrets-guard";
-import { asSystem, bootstrapUserSpace, createDb } from "@opendesignbot/db";
+import { createSecretStore } from "@designpod/adapters";
+import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
+import { asSystem, bootstrapUserSpace, createDb } from "@designpod/db";
 import { Hono } from "hono";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mountWebhookHttpRoutes } from "../../webhooks/webhook.js";

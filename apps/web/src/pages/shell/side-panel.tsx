@@ -1,5 +1,5 @@
-import type { LoomProjectSummary } from "@loom/contracts/ipc";
-import type { Bot, Group, ThreadSnapshot } from "@opendesignbot/contracts";
+import type { LoomProjectSummary } from "@designpod/canvas-contracts/ipc";
+import type { Bot, Group, ThreadSnapshot } from "@designpod/contracts";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { useEffect, useState } from "react";
 import { PagesList } from "../../components/pages/PagesList";

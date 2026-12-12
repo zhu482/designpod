@@ -1,4 +1,4 @@
-import { escapePromptData, truncatePlainText } from "@opendesignbot/core";
+import { escapePromptData, truncatePlainText } from "@designpod/core";
 
 const MAX_NOTES_CHARS = 220;
 export function initiativePrompt(bot: {

@@ -1,4 +1,4 @@
-import { createDb } from "@opendesignbot/db";
+import { createDb } from "@designpod/db";
 
 /** Keep the shared fixture healthy outside this section, including failed captures. */
 export async function captureIosProviderLimitError(

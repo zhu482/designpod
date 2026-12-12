@@ -1,7 +1,7 @@
 import { getEventListeners } from "node:events";
-import { IDLE_TIMEOUT_MS } from "@opendesignbot/core";
-import type { Deferred } from "@opendesignbot/core/test-async";
-import { deferred } from "@opendesignbot/core/test-async";
+import { IDLE_TIMEOUT_MS } from "@designpod/core";
+import type { Deferred } from "@designpod/core/test-async";
+import { deferred } from "@designpod/core/test-async";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HEARTBEAT, HEARTBEAT_MS, withHeartbeats } from "./shared.js";
 

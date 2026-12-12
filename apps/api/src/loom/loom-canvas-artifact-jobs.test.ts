@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Actor } from "@opendesignbot/contracts";
+import type { Actor } from "@designpod/contracts";
 import { Hono } from "hono";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -386,14 +386,14 @@ describe("mountLoomCanvasArtifactJobRoutes", () => {
     writeFileSync(anchorPath, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
 
     // Seed canvas state with two target cards in a real project
-    const { LoomCanvasStore } = await import("@loom/engine/canvas-store");
+    const { LoomCanvasStore } = await import("@designpod/studio-engine/canvas-store");
     const canvasStore = new LoomCanvasStore(() => workspaceRoot);
     const createdProj = await canvasStore.createProject(`${ACTOR_A.spaceId}::chief`, "品牌项目");
     const projectId = createdProj.id;
 
     // Seed a legacy stale anchorPreview in project-meta.json to verify it is NEVER silently injected!
     const { loadProjectConstitution, persistProjectAnchorPreview } = await import(
-      "@opendesignbot/adapters/loom-design-loop"
+      "@designpod/adapters/loom-design-loop"
     );
     persistProjectAnchorPreview(workspaceRoot, projectId, {
       cardId: "card-hero",
@@ -417,7 +417,7 @@ describe("mountLoomCanvasArtifactJobRoutes", () => {
     });
 
     // Pick a second built-in Design System from the seeded store so we test 2 real Design Systems on one canvas
-    const { LoomDesignSystemStore } = await import("@loom/engine/design-system");
+    const { LoomDesignSystemStore } = await import("@designpod/studio-engine/design-system");
     const dsStore = new LoomDesignSystemStore(
       join(dataDir, "loom-engine", "design-systems", ACTOR_A.spaceId),
     );

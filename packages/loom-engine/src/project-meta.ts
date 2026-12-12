@@ -14,7 +14,7 @@ import type {
   LoomProjectMetaPatchInput,
   LoomProjectStage,
   LoomProjectTodo,
-} from "@loom/contracts/ipc";
+} from "@designpod/canvas-contracts/ipc";
 import { isDynamicRecord, isMissingFileError } from "./fs-utils.js";
 
 export const PROJECT_META_FILE = "project-meta.json";

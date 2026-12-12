@@ -1,4 +1,4 @@
-import type { AgentImportSetupItem, AgentImportSetupState, MessageBlock } from "@opendesignbot/contracts";
+import type { AgentImportSetupItem, AgentImportSetupState, MessageBlock } from "@designpod/contracts";
 
 /**
  * Needs DesignPod cannot check from its own data: what a skill declares, and a program or local

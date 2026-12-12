@@ -1,6 +1,6 @@
-import type { OdbDesktop, OdbDesktopOAuthCallback } from "@opendesignbot/contracts";
+import type { OdbDesktop, OdbDesktopOAuthCallback } from "@designpod/contracts";
 
-export type { OdbDesktop, OdbDesktopOAuthCallback } from "@opendesignbot/contracts";
+export type { OdbDesktop, OdbDesktopOAuthCallback } from "@designpod/contracts";
 
 declare global {
   interface Window {

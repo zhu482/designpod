@@ -1,4 +1,4 @@
-import { cleanupLoomGroupData } from "@loom/engine/lifecycle-cleanup";
+import { cleanupLoomGroupData } from "@designpod/studio-engine/lifecycle-cleanup";
 import {
   archiveBot,
   carriedBotModelPin,
@@ -26,7 +26,7 @@ import {
   VaultRetryError,
   validateBotModelChange,
   wakeRun,
-} from "@opendesignbot/adapters";
+} from "@designpod/adapters";
 import type {
   Actor,
   Bot,
@@ -36,7 +36,7 @@ import type {
   VaultImportReason,
   VaultImportResult,
   VaultPutInput,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   BotSecretAuth,
   botInboundPath,
@@ -46,9 +46,9 @@ import {
   VaultPolicy,
   vaultImportLogin,
   vaultImportOrigin,
-} from "@opendesignbot/contracts";
-import { ClientError, displayName } from "@opendesignbot/core";
-import type { Prisma } from "@opendesignbot/db";
+} from "@designpod/contracts";
+import { ClientError, displayName } from "@designpod/core";
+import type { Prisma } from "@designpod/db";
 import {
   botProfileLabelsChanged,
   commitBotUpdate,
@@ -58,8 +58,8 @@ import {
   restoreBotUnderComputerQuota,
   settingsTarget,
   THREAD_LOCK_TRANSACTION_OPTIONS,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { ORPCError } from "@orpc/server";
 import { managedAppCatalog } from "../account/onboarding.js";
 import { requireIdentityConfirmation } from "../auth/identity-confirmation.js";

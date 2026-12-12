@@ -1,5 +1,5 @@
-import type { Actor } from "@opendesignbot/contracts";
-import type { Prisma } from "@opendesignbot/db";
+import type { Actor } from "@designpod/contracts";
+import type { Prisma } from "@designpod/db";
 
 /** Record a hidden turn in the same transaction that resolves the connection card. */
 export async function queueConnectionFollowUp(

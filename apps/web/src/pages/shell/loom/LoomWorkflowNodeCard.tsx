@@ -1,14 +1,14 @@
-import type { FlowNodeProps } from "@loom/canvas-workbench";
-import type { LoomMediaModelsResult, LoomPersonalAsset } from "@loom/contracts/ipc";
-import type { Bot } from "@opendesignbot/contracts";
-import type { ConnectedModelChoice } from "@opendesignbot/core";
+import type { FlowNodeProps } from "@designpod/canvas-workbench";
+import type { LoomMediaModelsResult, LoomPersonalAsset } from "@designpod/canvas-contracts/ipc";
+import type { Bot } from "@designpod/contracts";
+import type { ConnectedModelChoice } from "@designpod/core";
 import type {
   LoomNotificationChannel,
   LoomWorkflowApprovalSubmitInput,
   LoomWorkflowNode,
   LoomWorkflowNodeKind,
   LoomWorkflowStepRun,
-} from "@loom/contracts/workflow-graph";
+} from "@designpod/canvas-contracts/workflow-graph";
 import {
   CircleCheck as CheckCircle2,
   Clock as Clock3,

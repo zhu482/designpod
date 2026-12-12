@@ -1,4 +1,4 @@
-import { sanitizeMessagingLabel, sliceWellFormed } from "@opendesignbot/core";
+import { sanitizeMessagingLabel, sliceWellFormed } from "@designpod/core";
 import { formatCurrentTimeInstruction } from "../../runs/assembly/current-time.prompt.js";
 import type { TeamChatEngagementMessage } from "./team-chat-judge.js";
 

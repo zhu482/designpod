@@ -1,9 +1,9 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { PageIcon } from "@opendesignbot/chat-ui/web";
-import type { PageSummary, PageVisibility } from "@opendesignbot/contracts";
-import { PAGE_TITLE_MAX_LENGTH } from "@opendesignbot/contracts";
-import { uniquePages } from "@opendesignbot/core";
-import { pageSharingLabel } from "@opendesignbot/i18n/page-review";
+import { PageIcon } from "@designpod/chat-ui/web";
+import type { PageSummary, PageVisibility } from "@designpod/contracts";
+import { PAGE_TITLE_MAX_LENGTH } from "@designpod/contracts";
+import { uniquePages } from "@designpod/core";
+import { pageSharingLabel } from "@designpod/i18n/page-review";
 import {
   Button,
   DropdownMenu,
@@ -13,7 +13,7 @@ import {
   ListSearchInput,
   SectionHeading,
   Spinner,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Globe, Ellipsis as MoreHorizontal, Search, Users } from "lucide-react";
 import { useDeferredValue, useState } from "react";

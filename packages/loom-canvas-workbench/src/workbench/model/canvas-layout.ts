@@ -25,7 +25,7 @@ import {
   TALL_MONOLITH_HEIGHT,
   WIDESCREEN_BLOCK_GAP_X,
   type CanvasArtifactGroup,
-} from '@loom/contracts/canvas-layout';
+} from '@designpod/canvas-contracts/canvas-layout';
 import type { BasicCanvasNodeData } from '../BasicCanvasNode';
 import type { ImageAssetData } from '../ImageAssetNode';
 import { computeFlowTopologyPositions, layoutNodeSize, layoutUnits } from '../canvas-flow-layout';

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { ComputerUpdate } from "@opendesignbot/contracts";
+import type { ComputerUpdate } from "@designpod/contracts";
 import { activeBotId, captureScreenshot, completeOnboarding, signup } from "../helpers/helpers";
 
 test("computer maintenance shows durable background progress and failure recovery", async ({

@@ -1,7 +1,7 @@
-import type { AgentRuntimeEvent } from "@opendesignbot/adapter-kit";
-import { isBackgroundRunTrigger, redactSecrets, redactSecretsAfter } from "@opendesignbot/core";
-import { RunHistoryWriteError, recordUsage, runLeaseTopic } from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+import type { AgentRuntimeEvent } from "@designpod/adapter-kit";
+import { isBackgroundRunTrigger, redactSecrets, redactSecretsAfter } from "@designpod/core";
+import { RunHistoryWriteError, recordUsage, runLeaseTopic } from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import { isStrategicInitiativeRun } from "../../routines/strategic-initiative.js";
 import { withRuntimeCleanup } from "../../runtime/runtime-stream.js";
 import { snapshotReply } from "../assembly/reply-snapshot.js";

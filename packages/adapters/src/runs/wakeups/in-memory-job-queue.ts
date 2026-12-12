@@ -8,10 +8,10 @@ import type {
   JobTransaction,
   JobWorkerHost,
   QueuedAhead,
-} from "@opendesignbot/adapter-kit";
-import { dispatchBackgroundJob } from "@opendesignbot/adapter-kit";
-import { runAsSystem } from "@opendesignbot/db";
-import { runCorrelatedJob, unwrapJobPayload, wrapJobPayload } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { dispatchBackgroundJob } from "@designpod/adapter-kit";
+import { runAsSystem } from "@designpod/db";
+import { runCorrelatedJob, unwrapJobPayload, wrapJobPayload } from "@designpod/logging";
 import type { OrderedJob } from "./named-queue-order.js";
 import { headFollowers, isFollowerPayload, queuedAhead } from "./named-queue-order.js";
 

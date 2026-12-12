@@ -1,5 +1,5 @@
-import type { AgentToolExecutionObserver } from "@opendesignbot/adapter-kit";
-import { BACKGROUND_HELPER_TRIGGER, toolResultTaintsRun } from "@opendesignbot/core";
+import type { AgentToolExecutionObserver } from "@designpod/adapter-kit";
+import { BACKGROUND_HELPER_TRIGGER, toolResultTaintsRun } from "@designpod/core";
 import {
   isInternalTermination,
   isTerminatingReplyResult,

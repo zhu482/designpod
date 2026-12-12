@@ -1,5 +1,5 @@
-import { EmailEmulator } from "@opendesignbot/adapters";
-import { writeEmailCopyDir } from "@opendesignbot/auth/test-email-copy";
+import { EmailEmulator } from "@designpod/adapters";
+import { writeEmailCopyDir } from "@designpod/auth/test-email-copy";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { marketingEmailRoutes, sendWelcomeEmail, unsubscribeUrl } from "./marketing-email.js";
 

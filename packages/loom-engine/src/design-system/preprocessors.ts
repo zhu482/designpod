@@ -12,7 +12,7 @@ import type {
   DesignSystemDensity,
   DesignSystemModality,
   DesignSystemSpecIR,
-} from "@loom/contracts/design-system";
+} from "@designpod/canvas-contracts/design-system";
 import { contrastHex, hexToRgb, mixHex, rgbToHex } from "./compiler.js";
 import { resolveFfmpegBinary } from "../web-design/video-hydrator.js";
 

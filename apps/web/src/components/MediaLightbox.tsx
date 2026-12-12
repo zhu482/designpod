@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { Dialog, DialogClose, DialogContent, DialogTitle } from "@opendesignbot/ui-web";
+import { Dialog, DialogClose, DialogContent, DialogTitle } from "@designpod/ui-web";
 import { Download, X } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 

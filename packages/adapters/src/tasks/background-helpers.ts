@@ -1,5 +1,5 @@
-import type { MessageBlock } from "@opendesignbot/contracts";
-import { canonicalPiProviderId } from "@opendesignbot/contracts";
+import type { MessageBlock } from "@designpod/contracts";
+import { canonicalPiProviderId } from "@designpod/contracts";
 import {
   ACTIVE_RUN_STATUSES,
   BACKGROUND_HELPER_TRIGGER,
@@ -7,7 +7,7 @@ import {
   isApprovalAskBlock,
   isConversationalRun,
   STOPPED_HELPER_RESULT,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import {
   appendEventInTransaction,
   assertRunCanWriteHistory,
@@ -16,7 +16,7 @@ import {
   loadRunSourceAttachmentMessages,
   storedMessageBlocks,
   THREAD_LOCK_TRANSACTION_OPTIONS,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { withoutDeclinedModels } from "../models/model-ai-recipient.js";
 import { resolveModelChoice } from "../models/model-choice.js";
 import {

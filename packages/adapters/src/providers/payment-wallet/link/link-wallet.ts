@@ -14,9 +14,9 @@ import type {
   PurchaseRequest,
   PurchaseSnapshot,
   PurchaseStatus,
-} from "@opendesignbot/adapter-kit";
-import { PaymentWalletDisconnected, PaymentWalletRequestRejected } from "@opendesignbot/adapter-kit";
-import { abortableDelay, readJsonObjectWithin } from "@opendesignbot/core";
+} from "@designpod/adapter-kit";
+import { PaymentWalletDisconnected, PaymentWalletRequestRejected } from "@designpod/adapter-kit";
+import { abortableDelay, readJsonObjectWithin } from "@designpod/core";
 import Link, { getDuplicateSpendRequest, LinkApiError } from "@stripe/link-sdk";
 import {
   readStripeChargeChallenge,

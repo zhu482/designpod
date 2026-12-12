@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { APP_ICONS } from "@opendesignbot/contracts";
+import { APP_ICONS } from "@designpod/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { appIconFile, createAppIconSetHandler, currentAppIcon, loadAppIcon } from "./app-icon.js";
 

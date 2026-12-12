@@ -10,7 +10,7 @@ import type {
   LoomCanvasWorkflowStep,
   LoomCanvasWorkflowStepStatus,
   LoomCanvasWorkflowSummary,
-} from "@loom/canvas-host/canvas";
+} from "@designpod/canvas-host/canvas";
 import type {
   LoomWorkflowCreateInput,
   LoomWorkflowDefinition,
@@ -22,8 +22,8 @@ import type {
   LoomWorkflowStepRun,
   LoomWorkflowStepStatus,
   LoomWorkflowSummary,
-} from "@loom/contracts/workflow-graph";
-import { toast } from "@opendesignbot/ui-web";
+} from "@designpod/canvas-contracts/workflow-graph";
+import { toast } from "@designpod/ui-web";
 import { loomWorkflowsApi } from "./loom-api-client";
 
 export const LOOM_WORKFLOWS_CHANGED_EVENT = "loom:workflows-changed";

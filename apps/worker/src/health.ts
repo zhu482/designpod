@@ -1,5 +1,5 @@
 import { unlink, writeFile } from "node:fs/promises";
-import { getLogger, logSinkHealth } from "@opendesignbot/logging";
+import { getLogger, logSinkHealth } from "@designpod/logging";
 
 export const WORKER_HEALTH_FILE = "/tmp/odb-worker-health.json";
 

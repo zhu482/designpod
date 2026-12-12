@@ -9,7 +9,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Link2, Users, X } from "lucide-react";
 import { useQueryUserId, useSave } from "../../lib/query/query";

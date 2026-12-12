@@ -1,7 +1,7 @@
-import type { SecretStore } from "@opendesignbot/adapter-kit";
-import { commandVariableName, isPrivateNetworkHost, SecretHttpRequest } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+import type { SecretStore } from "@designpod/adapter-kit";
+import { commandVariableName, isPrivateNetworkHost, SecretHttpRequest } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import { combineSignals, redactConnectorPayload } from "../integrations/connector-safety.js";
 import type { RemoteTransportDependencies } from "../mcp/remote-mcp.js";
 import {

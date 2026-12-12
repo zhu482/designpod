@@ -1,5 +1,5 @@
-import { Button, Input, Select } from "@loom/components";
-import type { ClipEditorExportFormat } from "@loom/contracts";
+import { Button, Input, Select } from "@designpod/canvas-components";
+import type { ClipEditorExportFormat } from "@designpod/canvas-contracts";
 import React from "react";
 import { ci } from "../locales/clip-inspector";
 import { Icon } from "../ui/Icon";

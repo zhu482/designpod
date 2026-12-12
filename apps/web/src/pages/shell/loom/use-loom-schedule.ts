@@ -5,15 +5,15 @@ import type {
   RoutineEmailSenders,
   RoutineRun,
   ThinkingLevel,
-} from "@opendesignbot/contracts";
-import { ROUTINE_MENTION_BATCH_MAX } from "@opendesignbot/contracts";
+} from "@designpod/contracts";
+import { ROUTINE_MENTION_BATCH_MAX } from "@designpod/contracts";
 import {
   isOneShotRoutineCrons,
   routineCanEnd,
   routineComputerUpdate,
   routineEventTriggered,
   zonedDateTime,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { parseModelOptionKey } from "../../../lib/models/model-catalog";

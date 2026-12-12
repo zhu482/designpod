@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { normalizeFigmaNodeId, parseFigmaShareUrl } from "@loom/contracts/figma-clipboard";
+import { normalizeFigmaNodeId, parseFigmaShareUrl } from "@designpod/canvas-contracts/figma-clipboard";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { importFigmaFromUrl } from "./figma-import.js";
 import type { FigmaFetch, RestNode } from "./figma-rest-import.js";

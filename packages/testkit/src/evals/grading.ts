@@ -1,4 +1,4 @@
-import { getLogger, serializeError } from "@opendesignbot/logging";
+import { getLogger, serializeError } from "@designpod/logging";
 import type { Criterion, EvalCase, Evidence } from "./cases.js";
 import type { EvalJudge } from "./judge.js";
 import type { FailureCategory, TrialResult } from "./report.js";

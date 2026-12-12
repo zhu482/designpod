@@ -1,6 +1,6 @@
-import type { AdapterContext } from "@opendesignbot/adapter-kit";
-import { CloudAgentRequestRejected } from "@opendesignbot/adapter-kit";
-import type { McpServer, PrismaClient } from "@opendesignbot/db";
+import type { AdapterContext } from "@designpod/adapter-kit";
+import { CloudAgentRequestRejected } from "@designpod/adapter-kit";
+import type { McpServer, PrismaClient } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import type { CloudAgentConnection } from "../../../cloud-agents/cloud-agent-factory.js";
 import {

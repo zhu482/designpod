@@ -1,11 +1,11 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Bot, McpServer, McpTransport } from "@opendesignbot/contracts";
+import type { Bot, McpServer, McpTransport } from "@designpod/contracts";
 import {
   deriveMcpSlug,
   mcpHeaderEditValid,
   mcpOAuthClientInput,
   mcpServerHeaders,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import {
   Button,
   Checkbox,
@@ -22,8 +22,8 @@ import {
   TabsTrigger,
   Textarea,
   Toggle,
-} from "@opendesignbot/ui-web";
-import { Disclosure } from "@opendesignbot/ui-web/components/ui/disclosure";
+} from "@designpod/ui-web";
+import { Disclosure } from "@designpod/ui-web/components/ui/disclosure";
 import { ChevronLeft, X } from "lucide-react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import type { AgentAccess } from "../../components/integrations/agent-access";

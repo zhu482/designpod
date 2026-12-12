@@ -1,13 +1,13 @@
-import type { ThreadSnapshot } from "@opendesignbot/contracts";
+import type { ThreadSnapshot } from "@designpod/contracts";
 import {
   ACTIVE_RUN_STATUSES,
   BACKGROUND_HELPER_TRIGGER,
   BACKGROUND_RUN_TRIGGERS,
   projectMessages,
   runFailureError,
-} from "@opendesignbot/core";
-import type { Prisma, PrismaClient } from "@opendesignbot/db";
-import { botRunStatuses, spaceIsShared } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { Prisma, PrismaClient } from "@designpod/db";
+import { botRunStatuses, spaceIsShared } from "@designpod/db";
 import { resolveComputerWork, toComputerStatus } from "../computers/computer-status.js";
 import { THREAD_MESSAGE_PAGE_SIZE } from "../routes/shared.js";
 import { loadMessagePage } from "./thread-message-pages.js";

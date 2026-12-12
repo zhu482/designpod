@@ -3,7 +3,7 @@ import type {
   InspirationDetail,
   InspirationFeed,
   InspirationFeedQuery,
-} from "@loom/contracts/inspiration";
+} from "@designpod/canvas-contracts/inspiration";
 import { isJimengImageUrl, JimengError, normalizeJimengItem, parseJimengDetail, record, string } from "./jimeng-parser.js";
 import { fetchPublicResource, type PublicResource } from "./public-fetch.js";
 

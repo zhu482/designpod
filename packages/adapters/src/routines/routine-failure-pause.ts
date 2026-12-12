@@ -1,6 +1,6 @@
-import { isServerRunError, normalizeRunError } from "@opendesignbot/core";
-import type { Prisma, PrismaClient, ThreadEvents } from "@opendesignbot/db";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
+import { isServerRunError, normalizeRunError } from "@designpod/core";
+import type { Prisma, PrismaClient, ThreadEvents } from "@designpod/db";
+import { bestEffort, getLogger } from "@designpod/logging";
 import type { RoutineRunRef } from "./routine-backoff.js";
 import { routineGroupThreadId } from "./routine-thread.js";
 import { postRoutineWatchMessage } from "./routine-watch.js";

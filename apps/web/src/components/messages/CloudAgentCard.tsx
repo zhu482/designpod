@@ -1,9 +1,9 @@
 import { Trans } from "@lingui/react/macro";
-import { useExternalLinkOpener } from "@opendesignbot/chat-ui/web";
-import type { MessageBlock } from "@opendesignbot/contracts";
-import { cloudAgentHttpsUrl } from "@opendesignbot/core";
-import { Badge } from "@opendesignbot/ui-web/components/ui/badge";
-import { Card, CardContent } from "@opendesignbot/ui-web/components/ui/card";
+import { useExternalLinkOpener } from "@designpod/chat-ui/web";
+import type { MessageBlock } from "@designpod/contracts";
+import { cloudAgentHttpsUrl } from "@designpod/core";
+import { Badge } from "@designpod/ui-web/components/ui/badge";
+import { Card, CardContent } from "@designpod/ui-web/components/ui/card";
 import type { MouseEvent } from "react";
 
 export function CloudAgentCard({

@@ -1,6 +1,6 @@
-import type { Actor, MessageBlock } from "@opendesignbot/contracts";
-import { ClientError, QUEUE_HOLDING_RUN_STATUSES } from "@opendesignbot/core";
-import type { Prisma, PrismaClient, ThreadEvents } from "@opendesignbot/db";
+import type { Actor, MessageBlock } from "@designpod/contracts";
+import { ClientError, QUEUE_HOLDING_RUN_STATUSES } from "@designpod/core";
+import type { Prisma, PrismaClient, ThreadEvents } from "@designpod/db";
 import {
   appendEventInTransaction,
   changeMessageBlocks,
@@ -11,7 +11,7 @@ import {
   readMessageBlocks,
   storedMessageBlocks,
   withTransactionRetry,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { requireBotThread } from "../bots/bot-thread.js";
 import { mcpConnectedPrompt } from "../bots/hidden-turns.prompt.js";
 import { queueConnectionFollowUp } from "./connection-follow-up.js";

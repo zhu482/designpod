@@ -1,5 +1,5 @@
-import type { ColorTokens } from "@opendesignbot/ui-tokens";
-import { darkTokens, pageIconBars, typeScale } from "@opendesignbot/ui-tokens";
+import type { ColorTokens } from "@designpod/ui-tokens";
+import { darkTokens, pageIconBars, typeScale } from "@designpod/ui-tokens";
 import type { MarkdownStyleMap } from "@ronradtke/react-native-markdown-display";
 import type { ReactNode } from "react";
 import { createContext, useContext } from "react";

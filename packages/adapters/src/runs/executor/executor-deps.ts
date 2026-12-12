@@ -18,9 +18,9 @@ import type {
   SecretStore,
   TransactionalEmailProvider,
   WebProvider,
-} from "@opendesignbot/adapter-kit";
-import type { LabFeature } from "@opendesignbot/contracts";
-import type { PrismaClient, RunLease, ThreadEvents } from "@opendesignbot/db";
+} from "@designpod/adapter-kit";
+import type { LabFeature } from "@designpod/contracts";
+import type { PrismaClient, RunLease, ThreadEvents } from "@designpod/db";
 import type {
   CloudAgentConnection,
   UserCloudAgents,

@@ -1,5 +1,5 @@
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
-import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@opendesignbot/contracts";
+import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@designpod/contracts";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { LOCAL_VISION_MODELS_ENV, localProvider } from "../runtime/pi/models/pi-local-provider.js";
 import {

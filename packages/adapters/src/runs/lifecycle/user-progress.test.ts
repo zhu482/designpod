@@ -1,5 +1,5 @@
-import type { MessageBlock } from "@opendesignbot/contracts";
-import { isToolActivityBlock } from "@opendesignbot/core";
+import type { MessageBlock } from "@designpod/contracts";
+import { isToolActivityBlock } from "@designpod/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { builtinAgentTools } from "../../tools/builtin.tool-definition.js";
 import {

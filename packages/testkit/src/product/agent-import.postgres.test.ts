@@ -1,19 +1,19 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { EncryptedSecretStore, InMemoryRealtimeFanout } from "@opendesignbot/adapters";
-import type { AgentImportPlan, Bot, MemoryDocument } from "@opendesignbot/contracts";
-import { ODB_BOT_EXPORT_PATH } from "@opendesignbot/contracts";
+import { EncryptedSecretStore, InMemoryRealtimeFanout } from "@designpod/adapters";
+import type { AgentImportPlan, Bot, MemoryDocument } from "@designpod/contracts";
+import { ODB_BOT_EXPORT_PATH } from "@designpod/contracts";
 import {
   agentImportSelection,
   agentImportUncheckedByDefault,
   readOdbBotExport,
-} from "@opendesignbot/core";
-import { resolveEncryptionKey } from "@opendesignbot/core/node/secrets-guard";
-import type { Prisma, PrismaClient } from "@opendesignbot/db";
-import { createDb } from "@opendesignbot/db";
+} from "@designpod/core";
+import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
+import type { Prisma, PrismaClient } from "@designpod/db";
+import { createDb } from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-// The app's own logger module (the API resolves `@opendesignbot/logging` to this file).
+// The app's own logger module (the API resolves `@designpod/logging` to this file).
 import { createLogger, createTestSink, installLogger } from "../../../logging/src/index.js";
 import { sessionCookieHeader } from "../index.js";
 import { asSystem } from "../system-db.js";
@@ -121,7 +121,7 @@ describeIntegration("agent import", () => {
   const dataDir = mkdtempSync(path.join(tmpdir(), "odb-agent-import-"));
 
   beforeAll(async () => {
-    const { createApp } = await import("@opendesignbot/api/app");
+    const { createApp } = await import("@designpod/api/app");
     const handles = await createApp({
       databaseUrl: process.env.DATABASE_URL!,
       dataDir,

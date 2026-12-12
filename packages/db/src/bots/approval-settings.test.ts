@@ -1,4 +1,4 @@
-import { APPROVAL_RULES_CHANGED } from "@opendesignbot/contracts";
+import { APPROVAL_RULES_CHANGED } from "@designpod/contracts";
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "../database/client.js";
 import {

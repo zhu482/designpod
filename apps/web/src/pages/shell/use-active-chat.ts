@@ -1,5 +1,5 @@
-import type { Bot, Group } from "@opendesignbot/contracts";
-import { chatSnoozed, chatUserBubbleColors } from "@opendesignbot/core";
+import type { Bot, Group } from "@designpod/contracts";
+import { chatSnoozed, chatUserBubbleColors } from "@designpod/core";
 import { useMemo, useRef } from "react";
 import type { ChatTarget } from "../../lib/query/query";
 

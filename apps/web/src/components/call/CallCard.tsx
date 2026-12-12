@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
-import { useNow } from "@opendesignbot/chat-ui/hooks";
-import { BotAvatar, Button, cn, defaultBotAvatarValue } from "@opendesignbot/ui-web";
+import { useNow } from "@designpod/chat-ui/hooks";
+import { BotAvatar, Button, cn, defaultBotAvatarValue } from "@designpod/ui-web";
 import {
   Captions,
   ChevronDown,

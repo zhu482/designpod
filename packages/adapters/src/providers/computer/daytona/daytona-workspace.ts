@@ -1,5 +1,5 @@
-import type { AdapterContext, PortableFile, WorkspaceExportLimits } from "@opendesignbot/adapter-kit";
-import { WorkspaceTooLargeError } from "@opendesignbot/adapter-kit";
+import type { AdapterContext, PortableFile, WorkspaceExportLimits } from "@designpod/adapter-kit";
+import { WorkspaceTooLargeError } from "@designpod/adapter-kit";
 import { batchesOf } from "../../../computers/computer-workspace.js";
 import {
   normalizeWorkspacePath,

@@ -1,8 +1,8 @@
 import { t } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { ChatMarkdown } from "@opendesignbot/chat-ui/web";
-import type { AskReceipt, LoginFieldInput, ThreadMessage } from "@opendesignbot/contracts";
-import { AGENT_IMPORT_ASK_ACTION_ID, BOT_INSTRUCTIONS_MAX_LENGTH } from "@opendesignbot/contracts";
+import { ChatMarkdown } from "@designpod/chat-ui/web";
+import type { AskReceipt, LoginFieldInput, ThreadMessage } from "@designpod/contracts";
+import { AGENT_IMPORT_ASK_ACTION_ID, BOT_INSTRUCTIONS_MAX_LENGTH } from "@designpod/contracts";
 import {
   askOptionLetter,
   isApprovalAskBlock,
@@ -11,8 +11,8 @@ import {
   receiptItems,
   resolveAskChoice,
   selectedAskActionLabel,
-} from "@opendesignbot/core";
-import { routineApprovalActionLabel } from "@opendesignbot/i18n/routine-approval";
+} from "@designpod/core";
+import { routineApprovalActionLabel } from "@designpod/i18n/routine-approval";
 import {
   Button,
   cn,
@@ -21,7 +21,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   Textarea,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { Check, Ellipsis as MoreHorizontal, Paperclip, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { loomProjectsApi } from "../../lib/loom/loom-api-client";

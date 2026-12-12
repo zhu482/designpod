@@ -1,7 +1,7 @@
-import type { ConnectedCalendarOperation } from "@opendesignbot/adapter-kit";
-import type { CalendarResponse } from "@opendesignbot/contracts";
-import { CalendarOperation, CalendarResults, calendarOperationSource } from "@opendesignbot/contracts";
-import { connectionIn } from "@opendesignbot/db";
+import type { ConnectedCalendarOperation } from "@designpod/adapter-kit";
+import type { CalendarResponse } from "@designpod/contracts";
+import { CalendarOperation, CalendarResults, calendarOperationSource } from "@designpod/contracts";
+import { connectionIn } from "@designpod/db";
 import { connectedContext } from "../integrations/connection-context.js";
 import type { RunContext } from "../runs/assembly/run-context.js";
 import type { ToolHandler } from "../runs/tools/run-tool-gate.js";

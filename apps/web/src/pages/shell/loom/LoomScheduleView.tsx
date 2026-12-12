@@ -1,9 +1,9 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg, t as coreT } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import type { Bot, Group, Routine, RoutineRun } from "@opendesignbot/contracts";
-import { formatRoutineRunAt, normalizeRunError, routineRunAt } from "@opendesignbot/core";
-import { translateRunError } from "@opendesignbot/i18n/run-error";
+import type { Bot, Group, Routine, RoutineRun } from "@designpod/contracts";
+import { formatRoutineRunAt, normalizeRunError, routineRunAt } from "@designpod/core";
+import { translateRunError } from "@designpod/i18n/run-error";
 import {
   BotAvatar,
   Button,
@@ -15,7 +15,7 @@ import {
   PopoverTrigger,
   Spinner,
   toast,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import {
   CalendarClock,
   CalendarPlus,

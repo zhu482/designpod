@@ -1,23 +1,23 @@
-import type * as Adapters from "@opendesignbot/adapters";
-import { destroyBot } from "@opendesignbot/adapters";
-import { deferred } from "@opendesignbot/core/test-async";
-import type * as Db from "@opendesignbot/db";
+import type * as Adapters from "@designpod/adapters";
+import { destroyBot } from "@designpod/adapters";
+import { deferred } from "@designpod/core/test-async";
+import type * as Db from "@designpod/db";
 import {
   claimOrganizationForDeletion,
   deleteClaimedSpace,
   recordAuditEvent,
   releaseOrganizationDeletionClaim,
   setOrganizationDeletionLease,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteOrganization } from "./account-deletion.js";
 
-vi.mock("@opendesignbot/adapters", async (importOriginal) => ({
+vi.mock("@designpod/adapters", async (importOriginal) => ({
   ...(await importOriginal<typeof Adapters>()),
   destroyBot: vi.fn(),
 }));
 
-vi.mock("@opendesignbot/db", async (importOriginal) => ({
+vi.mock("@designpod/db", async (importOriginal) => ({
   ...(await importOriginal<typeof Db>()),
   assertOrganizationOwner: vi.fn(async () => undefined),
   claimOrganizationForDeletion: vi.fn(),

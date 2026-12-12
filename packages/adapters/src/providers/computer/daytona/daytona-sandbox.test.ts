@@ -14,10 +14,10 @@ import {
   DaytonaRateLimitError,
   DaytonaTimeoutError,
 } from "@daytona/sdk";
-import type { PageBrowserCommand } from "@opendesignbot/adapter-kit";
-import { SandboxRateLimitError, WorkspaceTooLargeError } from "@opendesignbot/adapter-kit";
-import { shellQuote } from "@opendesignbot/core/node/desktop-runtime";
-import { deferred } from "@opendesignbot/core/test-async";
+import type { PageBrowserCommand } from "@designpod/adapter-kit";
+import { SandboxRateLimitError, WorkspaceTooLargeError } from "@designpod/adapter-kit";
+import { shellQuote } from "@designpod/core/node/desktop-runtime";
+import { deferred } from "@designpod/core/test-async";
 import { parse } from "shell-quote";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { installPageBrowserCommand } from "../../../browser/page-browser-install.js";

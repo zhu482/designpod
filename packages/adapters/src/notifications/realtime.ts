@@ -1,6 +1,6 @@
-import type { RealtimeFanout } from "@opendesignbot/adapter-kit";
-import { DATABASE_KEEPALIVE } from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+import type { RealtimeFanout } from "@designpod/adapter-kit";
+import { DATABASE_KEEPALIVE } from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import type { Notification } from "pg";
 import { Client } from "pg";
 

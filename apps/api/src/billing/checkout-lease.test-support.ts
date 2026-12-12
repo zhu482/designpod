@@ -1,5 +1,5 @@
-import { deferred } from "@opendesignbot/core/test-async";
-import type { Prisma, PrismaClient } from "@opendesignbot/db";
+import { deferred } from "@designpod/core/test-async";
+import type { Prisma, PrismaClient } from "@designpod/db";
 
 type Queries = Pick<PrismaClient, "$executeRaw">;
 

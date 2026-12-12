@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import type { InspirationCanvasDragPayload } from "@loom/contracts";
-import { INSPIRATION_DRAG_MIME, INSPIRATION_DROP_EVENT } from "@loom/contracts";
-import type { DesignSystemAsset, DesignSystemAssetSummary } from "@loom/contracts/design-system";
-import type { WebInspirationResponse } from "@loom/contracts/inspiration";
+import type { InspirationCanvasDragPayload } from "@designpod/canvas-contracts";
+import { INSPIRATION_DRAG_MIME, INSPIRATION_DROP_EVENT } from "@designpod/canvas-contracts";
+import type { DesignSystemAsset, DesignSystemAssetSummary } from "@designpod/canvas-contracts/design-system";
+import type { WebInspirationResponse } from "@designpod/canvas-contracts/inspiration";
 import { act, StrictMode } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";

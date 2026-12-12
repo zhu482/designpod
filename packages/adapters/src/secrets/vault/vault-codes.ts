@@ -1,9 +1,9 @@
 import { createHmac } from "node:crypto";
-import type { SecretStore } from "@opendesignbot/adapter-kit";
-import { resolveEncryptionKey } from "@opendesignbot/core/node/secrets-guard";
-import type { Prisma, PrismaClient } from "@opendesignbot/db";
-import { runCodeKind, runCodeSpentKind, withTransactionRetry } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+import type { SecretStore } from "@designpod/adapter-kit";
+import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
+import type { Prisma, PrismaClient } from "@designpod/db";
+import { runCodeKind, runCodeSpentKind, withTransactionRetry } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { z } from "zod";
 import { NOT_HTTPS_CODE } from "../bot-secret-destination.js";
 import type { BotSecretScope } from "./vault-access.js";

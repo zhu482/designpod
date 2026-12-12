@@ -4,7 +4,7 @@ import type {
   ComputerRef,
   JobPublisher,
   SandboxProvider,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import {
   computerSleepJob,
   isSandboxProviderOutage,
@@ -15,10 +15,10 @@ import {
   SandboxUnresponsiveError,
   WorkspaceSaveFailedError,
   WorkspaceTooLargeError,
-} from "@opendesignbot/adapter-kit";
-import { COMPUTER_ALLOWANCE_USED_ERROR } from "@opendesignbot/contracts";
-import { withAbort } from "@opendesignbot/core";
-import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
+} from "@designpod/adapter-kit";
+import { COMPUTER_ALLOWANCE_USED_ERROR } from "@designpod/contracts";
+import { withAbort } from "@designpod/core";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
 import {
   appendEventInTransaction,
   createGroupRepos,
@@ -27,8 +27,8 @@ import {
   recordComputerRunEnd,
   recordComputerRunSeen,
   THREAD_LOCK_TRANSACTION_OPTIONS,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { activeCodingAgent } from "../cloud-agents/coding-agent-activity.js";
 import { HomeSaveConflictError } from "../storage/home-object-store.js";
 import { diskUpdate, measureComputerDisk } from "./computer-disk.js";

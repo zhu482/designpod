@@ -1,7 +1,7 @@
 import { Trans } from "@lingui/react/macro";
 import { ORPCError } from "@orpc/client";
-import type { SpaceInvitePreview } from "@opendesignbot/contracts";
-import { Button, cn } from "@opendesignbot/ui-web";
+import type { SpaceInvitePreview } from "@designpod/contracts";
+import { Button, cn } from "@designpod/ui-web";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { SharedSpaceRules } from "../../components/spaces/SharedSpaceRules";

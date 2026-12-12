@@ -1,5 +1,5 @@
-import type { AdapterContext } from "@opendesignbot/adapter-kit";
-import { createSecretStore } from "@opendesignbot/adapters";
+import type { AdapterContext } from "@designpod/adapter-kit";
+import { createSecretStore } from "@designpod/adapters";
 import { describe, expect, it, vi } from "vitest";
 import { pinLocalSecretStore } from "./pin-secret-store.js";
 

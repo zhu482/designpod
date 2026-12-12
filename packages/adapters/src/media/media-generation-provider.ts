@@ -5,10 +5,10 @@ import type {
   MediaGenerationInput,
   MediaGenerationProvider,
   MediaVideoJob,
-} from "@opendesignbot/adapter-kit";
-import { MediaGenerationError } from "@opendesignbot/adapter-kit";
-import { ATTACHMENT_MAX_BYTES } from "@opendesignbot/contracts";
-import { deadlineSignal, ResponseTooLargeError } from "@opendesignbot/core";
+} from "@designpod/adapter-kit";
+import { MediaGenerationError } from "@designpod/adapter-kit";
+import { ATTACHMENT_MAX_BYTES } from "@designpod/contracts";
+import { deadlineSignal, ResponseTooLargeError } from "@designpod/core";
 import { z } from "zod";
 import type { ResolveHostname } from "../web/web-ssrf.js";
 import { fetchSafeWebBytes } from "../web/web-ssrf.js";

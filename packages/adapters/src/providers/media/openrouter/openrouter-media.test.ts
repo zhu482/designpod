@@ -1,5 +1,5 @@
-import type { AdapterContext } from "@opendesignbot/adapter-kit";
-import { ATTACHMENT_MAX_BYTES } from "@opendesignbot/contracts";
+import type { AdapterContext } from "@designpod/adapter-kit";
+import { ATTACHMENT_MAX_BYTES } from "@designpod/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { OpenRouterMediaGenerationProvider } from "./openrouter-media.js";
 

@@ -1,4 +1,4 @@
-import type { MessageBlock } from "@opendesignbot/contracts";
+import type { MessageBlock } from "@designpod/contracts";
 import { feedbackReceiptText } from "../messages/message-text.js";
 import { isToolActivityBlock } from "../runs/tool-activity.js";
 

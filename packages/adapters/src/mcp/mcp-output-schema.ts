@@ -6,8 +6,8 @@ import type {
   JsonSchemaValidatorResult,
   jsonSchemaValidator,
 } from "@modelcontextprotocol/sdk/validation/types.js";
-import { isRecord } from "@opendesignbot/core";
-import { getLogger } from "@opendesignbot/logging";
+import { isRecord } from "@designpod/core";
+import { getLogger } from "@designpod/logging";
 
 const PATTERN_PREVIEW_CHARS = 160;
 const REASON_PREVIEW_CHARS = 300;

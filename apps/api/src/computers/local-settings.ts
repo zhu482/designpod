@@ -1,10 +1,10 @@
 import { timingSafeEqual } from "node:crypto";
-import { sandboxKindCapabilities } from "@opendesignbot/adapters";
-import { LOCAL_COMPUTER_HOST_PATH, LOCAL_SETTINGS_TOKEN_HEADER } from "@opendesignbot/contracts";
-import { LOCAL_SIGNUP_COOKIE, localSignupKey } from "@opendesignbot/core/node/local-signup";
-import type { PrismaClient } from "@opendesignbot/db";
-import { runAsSystem } from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+import { sandboxKindCapabilities } from "@designpod/adapters";
+import { LOCAL_COMPUTER_HOST_PATH, LOCAL_SETTINGS_TOKEN_HEADER } from "@designpod/contracts";
+import { LOCAL_SIGNUP_COOKIE, localSignupKey } from "@designpod/core/node/local-signup";
+import type { PrismaClient } from "@designpod/db";
+import { runAsSystem } from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import type { Hono } from "hono";
 import { parse } from "hono/utils/cookie";
 import { readBoundedBody } from "../http/http-body.js";

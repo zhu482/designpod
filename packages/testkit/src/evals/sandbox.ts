@@ -4,8 +4,8 @@ import type {
   CommandRequest,
   ComputerRef,
   ProcessEvent,
-} from "@opendesignbot/adapter-kit";
-import { computerObservation, FakeSandboxProvider } from "@opendesignbot/adapters";
+} from "@designpod/adapter-kit";
+import { computerObservation, FakeSandboxProvider } from "@designpod/adapters";
 import type { ComputerScript } from "./scripted-shell.js";
 import { scriptedShell } from "./scripted-shell.js";
 

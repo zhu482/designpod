@@ -1,9 +1,9 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import type { AdapterContext } from "@opendesignbot/adapter-kit";
-import type { BotSecretDestination } from "@opendesignbot/contracts";
-import { decodeLoginSecret } from "@opendesignbot/contracts";
-import { redactSecrets } from "@opendesignbot/core";
-import { deferred } from "@opendesignbot/core/test-async";
+import type { AdapterContext } from "@designpod/adapter-kit";
+import type { BotSecretDestination } from "@designpod/contracts";
+import { decodeLoginSecret } from "@designpod/contracts";
+import { redactSecrets } from "@designpod/core";
+import { deferred } from "@designpod/core/test-async";
 import {
   asSystem,
   ciphertextKeyId,
@@ -14,7 +14,7 @@ import {
   provisionMessagingIdentity,
   runAsSystem,
   runAsTenant,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   LOGIN_ALREADY_SAVED,

@@ -1,12 +1,12 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { ChatMarkdown } from "@opendesignbot/chat-ui/web";
-import type { BotAvatarSet } from "@opendesignbot/contracts";
+import { ChatMarkdown } from "@designpod/chat-ui/web";
+import type { BotAvatarSet } from "@designpod/contracts";
 import {
   loadPeerHistory,
   newestPageCards,
   pageCardSuperseded,
   peerConversations,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import {
   BotAvatar,
   Button,
@@ -15,7 +15,7 @@ import {
   DialogContent,
   DialogTitle,
   Spinner,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { X as XIcon } from "lucide-react";
 import { useCallback, useMemo, useRef } from "react";

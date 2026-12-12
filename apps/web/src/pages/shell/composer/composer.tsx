@@ -1,8 +1,8 @@
 import { useLingui } from "@lingui/react/macro";
-import { onLoomCanvasEvent } from "@loom/canvas-workbench/events";
-import { useTimeout } from "@opendesignbot/chat-ui/hooks";
-import type { AgentSkillCatalogEntry, ThreadMessage } from "@opendesignbot/contracts";
-import type { ComposerMention, ComposerMentionRange, SlashActionId } from "@opendesignbot/core";
+import { onLoomCanvasEvent } from "@designpod/canvas-workbench/events";
+import { useTimeout } from "@designpod/chat-ui/hooks";
+import type { AgentSkillCatalogEntry, ThreadMessage } from "@designpod/contracts";
+import type { ComposerMention, ComposerMentionRange, SlashActionId } from "@designpod/core";
 import {
   composerMentionsForPrompt,
   composerSelectedMentions,
@@ -13,8 +13,8 @@ import {
   resolveMentionPickerKey,
   serializeComposerPrompt,
   updateComposerMentionBindings,
-} from "@opendesignbot/core";
-import { Button, Popover, PopoverContent, PopoverTrigger } from "@opendesignbot/ui-web";
+} from "@designpod/core";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@designpod/ui-web";
 import {
   FileText,
   Image as ImageIcon,

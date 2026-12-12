@@ -1,5 +1,5 @@
-import { ChatMarkdown } from "@opendesignbot/chat-ui/web";
-import { Dialog, DialogContent, DialogTitle } from "@opendesignbot/ui-web";
+import { ChatMarkdown } from "@designpod/chat-ui/web";
+import { Dialog, DialogContent, DialogTitle } from "@designpod/ui-web";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../../src/styles.css";

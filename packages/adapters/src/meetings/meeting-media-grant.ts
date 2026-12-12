@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
-import type { MeetingJoinRequest } from "@opendesignbot/adapter-kit";
-import { resolveMeetingSigningKey } from "@opendesignbot/core/node/secrets-guard";
+import type { MeetingJoinRequest } from "@designpod/adapter-kit";
+import { resolveMeetingSigningKey } from "@designpod/core/node/secrets-guard";
 
 export const MEETING_MEDIA_PATH = "/api/meetings/media";
 

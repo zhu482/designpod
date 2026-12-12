@@ -1,6 +1,6 @@
-import type { AutoReviewResult } from "@opendesignbot/adapter-kit";
-import { DecisionProviderError } from "@opendesignbot/adapter-kit";
-import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
+import type { AutoReviewResult } from "@designpod/adapter-kit";
+import { DecisionProviderError } from "@designpod/adapter-kit";
+import { createLogger, createTestSink, installLogger } from "@designpod/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   HostedModelCreditsRequiredError,

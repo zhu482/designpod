@@ -1,5 +1,5 @@
 import type { AuthInteraction } from "@earendil-works/pi-ai";
-import { ResponseTooLargeError } from "@opendesignbot/core";
+import { ResponseTooLargeError } from "@designpod/core";
 import { describe, expect, it, vi } from "vitest";
 import {
   createManualAnthropicOAuthLogin,

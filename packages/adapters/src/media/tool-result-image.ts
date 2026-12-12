@@ -1,7 +1,7 @@
-import type { AgentToolExecutionResult, AgentToolResultContent } from "@opendesignbot/adapter-kit";
-import type { AttachmentImageMimeType } from "@opendesignbot/contracts";
-import { ATTACHMENT_MAX_BYTES } from "@opendesignbot/contracts";
-import { getLogger } from "@opendesignbot/logging";
+import type { AgentToolExecutionResult, AgentToolResultContent } from "@designpod/adapter-kit";
+import type { AttachmentImageMimeType } from "@designpod/contracts";
+import { ATTACHMENT_MAX_BYTES } from "@designpod/contracts";
+import { getLogger } from "@designpod/logging";
 import { detectImageMimeType } from "./image-mime-type.js";
 import { IMAGE_MODEL_CANNOT_SEE, IMAGE_UNREADABLE } from "./tool-result-image.prompt.js";
 

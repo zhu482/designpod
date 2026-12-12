@@ -1,4 +1,4 @@
-import type { ModelCatalogEntry } from "@opendesignbot/contracts";
+import type { ModelCatalogEntry } from "@designpod/contracts";
 import { describe, expect, it } from "vitest";
 import { providerRowHint } from "./localized-provider-hint";
 

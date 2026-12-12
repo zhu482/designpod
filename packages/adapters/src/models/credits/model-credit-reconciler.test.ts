@@ -1,12 +1,12 @@
-import type { AgentUsage, ModelUsageLookup } from "@opendesignbot/adapter-kit";
-import type * as Db from "@opendesignbot/db";
-import type { PrismaClient } from "@opendesignbot/db";
-import { recordModelCreditReceipt, recordUsage } from "@opendesignbot/db";
-import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
+import type { AgentUsage, ModelUsageLookup } from "@designpod/adapter-kit";
+import type * as Db from "@designpod/db";
+import type { PrismaClient } from "@designpod/db";
+import { recordModelCreditReceipt, recordUsage } from "@designpod/db";
+import { createLogger, createTestSink, installLogger } from "@designpod/logging";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createModelCreditReconciler } from "./model-credit-reconciler.js";
 
-vi.mock("@opendesignbot/db", async (importOriginal) => ({
+vi.mock("@designpod/db", async (importOriginal) => ({
   ...(await importOriginal<typeof Db>()),
   recordUsage: vi.fn(),
   recordModelCreditReceipt: vi.fn(),

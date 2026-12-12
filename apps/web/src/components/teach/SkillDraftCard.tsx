@@ -1,8 +1,8 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import type { SkillPlaybook } from "@opendesignbot/contracts";
-import { formatSkillRunPrompt } from "@opendesignbot/core";
-import { bestEffort } from "@opendesignbot/logging/best-effort";
-import { Button, Field, FieldGroup, FieldLabel, Input, Textarea } from "@opendesignbot/ui-web";
+import type { SkillPlaybook } from "@designpod/contracts";
+import { formatSkillRunPrompt } from "@designpod/core";
+import { bestEffort } from "@designpod/logging/best-effort";
+import { Button, Field, FieldGroup, FieldLabel, Input, Textarea } from "@designpod/ui-web";
 import { useEffect, useId, useRef, useState } from "react";
 import { rpc } from "../../lib/query/rpc";
 import { errorText } from "../../lib/query/user-error";

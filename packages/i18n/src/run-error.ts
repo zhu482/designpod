@@ -1,5 +1,5 @@
 import { i18n } from "@lingui/core";
-import type { RunErrorTranslator } from "@opendesignbot/core";
+import type { RunErrorTranslator } from "@designpod/core";
 
 /** Static descriptors keep shared run-error messages in Lingui extraction. */
 export const translateRunError: RunErrorTranslator = (message, values) => {

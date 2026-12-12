@@ -1,8 +1,8 @@
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { dispatcherFetch, PiAgentRuntime } from "@opendesignbot/adapters";
-import type { ModelConnectInput } from "@opendesignbot/contracts";
+import { dispatcherFetch, PiAgentRuntime } from "@designpod/adapters";
+import type { ModelConnectInput } from "@designpod/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startModelEmulator } from "../model-emulator.js";
 import type { EvalCase, Evidence } from "./cases.js";

@@ -5,7 +5,7 @@ import {
   DialogContent,
   DialogTitle,
   useCopyText,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import {
   ChevronDown,
   ChevronLeft,
@@ -15,7 +15,7 @@ import {
   LOOM_ICON_STROKE_WIDTH,
   Maximize2,
   X,
-} from "@opendesignbot/ui-web/icons";
+} from "@designpod/ui-web/icons";
 import type { ComponentPropsWithoutRef, ReactElement, ReactNode } from "react";
 import {
   Children,

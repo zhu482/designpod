@@ -1,4 +1,4 @@
-import type { UserDeviceSummary } from "@opendesignbot/contracts";
+import type { UserDeviceSummary } from "@designpod/contracts";
 import { z } from "zod";
 import type { HostComputerRequest } from "./host-computer-protocol.js";
 import { hostComputerRequest } from "./host-computer-protocol.js";

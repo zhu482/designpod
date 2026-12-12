@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useLinkPrompt } from "@opendesignbot/chat-ui/web";
-import type { MessageBlock } from "@opendesignbot/contracts";
+import { useLinkPrompt } from "@designpod/chat-ui/web";
+import type { MessageBlock } from "@designpod/contracts";
 import {
   appConnectedInput,
   appConnectRequest,
@@ -8,8 +8,8 @@ import {
   CURATED_CLI_CONNECTOR_ID,
   CURATED_MCP_CONNECTOR_ID,
   waitForSignIn,
-} from "@opendesignbot/core";
-import { Button, cn, Dialog, DialogClose, DialogContent, DialogTitle } from "@opendesignbot/ui-web";
+} from "@designpod/core";
+import { Button, cn, Dialog, DialogClose, DialogContent, DialogTitle } from "@designpod/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { LocateFixed, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -355,7 +355,7 @@ function ChartCanvas({
     // Plot loads lazily so threads without charts never pay for the library.
     void (async () => {
       try {
-        const { buildPlotParts } = await importChunk(() => import("@opendesignbot/core/plot"));
+        const { buildPlotParts } = await importChunk(() => import("@designpod/core/plot"));
         if (cancelled || !ref.current) return;
         // Hover inspection by default: give the first mark a tooltip unless
         // the spec already asks for one somewhere.

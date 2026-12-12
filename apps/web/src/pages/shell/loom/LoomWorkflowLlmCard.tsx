@@ -1,8 +1,8 @@
-import { Handle, Position } from "@loom/canvas-workbench";
-import type { LoomPersonalAsset } from "@loom/contracts/ipc";
-import type { LoomWorkflowNode, LoomWorkflowStepRun } from "@loom/contracts/workflow-graph";
-import type { ConnectedModelChoice } from "@opendesignbot/core";
-import { BotAvatar, ListSearchInput, toast } from "@opendesignbot/ui-web";
+import { Handle, Position } from "@designpod/canvas-workbench";
+import type { LoomPersonalAsset } from "@designpod/canvas-contracts/ipc";
+import type { LoomWorkflowNode, LoomWorkflowStepRun } from "@designpod/canvas-contracts/workflow-graph";
+import type { ConnectedModelChoice } from "@designpod/core";
+import { BotAvatar, ListSearchInput, toast } from "@designpod/ui-web";
 import {
   Bot,
   Check,

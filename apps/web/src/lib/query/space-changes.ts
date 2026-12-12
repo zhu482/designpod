@@ -1,6 +1,6 @@
-import type { SpaceChangeKind } from "@opendesignbot/contracts";
-import { CAPABILITY_READ_PATHS } from "@opendesignbot/contracts";
-import { refreshQueriesAfterSignal } from "@opendesignbot/core";
+import type { SpaceChangeKind } from "@designpod/contracts";
+import { CAPABILITY_READ_PATHS } from "@designpod/contracts";
+import { refreshQueriesAfterSignal } from "@designpod/core";
 import type { QueryFilters } from "@tanstack/react-query";
 import { queryClient } from "./query";
 import type { RpcClient } from "./rpc";

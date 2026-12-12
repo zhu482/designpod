@@ -1,5 +1,5 @@
 {
-  "name": "@loom/engine",
+  "name": "@designpod/studio-engine",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -61,7 +61,7 @@
     "typecheck": "tsrs --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@loom/contracts": "workspace:*",
+    "@designpod/canvas-contracts": "workspace:*",
     "agent-browser": "0.45.0",
     "effect": "3.22.4",
     "fflate": "0.8.3"

@@ -1,5 +1,5 @@
-import type { MeetingService } from "@opendesignbot/adapters";
-import { ClientError } from "@opendesignbot/core";
+import type { MeetingService } from "@designpod/adapters";
+import { ClientError } from "@designpod/core";
 import type { Hono } from "hono";
 import { readBoundedBody } from "../http/http-body.js";
 import type { RouterContext } from "../routes/context.js";

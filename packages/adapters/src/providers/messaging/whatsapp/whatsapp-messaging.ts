@@ -1,9 +1,9 @@
 import type { AttachmentTransport } from "@chat-adapter/shared";
 import { downloadAttachment, NetworkError } from "@chat-adapter/shared";
 import { WhatsAppAdapter, WhatsAppApiError } from "@chat-adapter/whatsapp";
-import type { MessagingOutbound, MessagingOutboundStatus } from "@opendesignbot/adapter-kit";
-import { ATTACHMENT_MAX_BYTES } from "@opendesignbot/contracts";
-import { deadlineSignal, uploadSizeFromEnv } from "@opendesignbot/core";
+import type { MessagingOutbound, MessagingOutboundStatus } from "@designpod/adapter-kit";
+import { ATTACHMENT_MAX_BYTES } from "@designpod/contracts";
+import { deadlineSignal, uploadSizeFromEnv } from "@designpod/core";
 import type { Attachment } from "chat";
 import { ConsoleLogger, convertEmojiPlaceholders } from "chat";
 import { splitMarkdown } from "../../../messaging/markdown-split.js";

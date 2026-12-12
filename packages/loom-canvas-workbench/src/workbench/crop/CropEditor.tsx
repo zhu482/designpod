@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { Button, Input } from '@loom/components';
+import { Button, Input } from '@designpod/canvas-components';
 import { Crop, RotateCcw, LockKeyhole, UnlockKeyhole, ChevronDown, Check, X } from 'lucide-react';
 import { useCanvasLocale } from '../../platform/canvas-locale';
 import { CanvasSelectionItem } from '../CanvasSelectionItem';

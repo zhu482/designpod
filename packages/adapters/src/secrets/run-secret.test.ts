@@ -1,6 +1,6 @@
-import { encodeLoginSecret, FULL_VAULT_ANSWER, VAULT_ITEM_LIMIT } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { runLoginKind } from "@opendesignbot/db";
+import { encodeLoginSecret, FULL_VAULT_ANSWER, VAULT_ITEM_LIMIT } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { runLoginKind } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import { storeBotSecret, VaultFullError } from "./bot-secrets.js";
 import { fakeDatabase } from "./bot-secrets.test-support.js";

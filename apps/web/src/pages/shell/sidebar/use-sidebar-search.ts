@@ -1,7 +1,7 @@
-import { useTimeout } from "@opendesignbot/chat-ui/hooks";
-import type { SearchHit } from "@opendesignbot/contracts";
-import { SEARCH_QUERY_MAX_LENGTH } from "@opendesignbot/contracts";
-import { sliceWellFormed } from "@opendesignbot/core";
+import { useTimeout } from "@designpod/chat-ui/hooks";
+import type { SearchHit } from "@designpod/contracts";
+import { SEARCH_QUERY_MAX_LENGTH } from "@designpod/contracts";
+import { sliceWellFormed } from "@designpod/core";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ActivityListFilters } from "../../../lib/activity-list-filters";
 import { emptyActivityFilters } from "../../../lib/activity-list-filters";

@@ -1,5 +1,5 @@
-import type { PrismaClient } from "@opendesignbot/db";
-import { installAuditEventStore } from "@opendesignbot/db";
+import type { PrismaClient } from "@designpod/db";
+import { installAuditEventStore } from "@designpod/db";
 import { vi } from "vitest";
 
 /**

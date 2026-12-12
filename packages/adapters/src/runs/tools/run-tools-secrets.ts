@@ -1,6 +1,6 @@
-import { BotSecretName, botSecretSubmissionSchema } from "@opendesignbot/contracts";
-import { createStreamingRedactor, displayName, redactSecrets } from "@opendesignbot/core";
-import { runCodeKind, runLoginKind, runSecretKind, spaceIsShared } from "@opendesignbot/db";
+import { BotSecretName, botSecretSubmissionSchema } from "@designpod/contracts";
+import { createStreamingRedactor, displayName, redactSecrets } from "@designpod/core";
+import { runCodeKind, runLoginKind, runSecretKind, spaceIsShared } from "@designpod/db";
 import {
   completeExternalEffect,
   replaceCompletedExternalEffectResult,

@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { LoomWorkflowStore } from "@loom/engine/workflows/workflow-store";
+import { LoomWorkflowStore } from "@designpod/studio-engine/workflows/workflow-store";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   buildLoomDelegationContextNote,

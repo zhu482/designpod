@@ -5,7 +5,7 @@ import {
   SandboxProviderAccountError,
   SandboxRateLimitError,
   TransientModelError,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import {
   BACKGROUND_HELPER_TRIGGER,
   containsSecret,
@@ -14,10 +14,10 @@ import {
   normalizeRunError,
   redactSecrets,
   userRunError,
-} from "@opendesignbot/core";
-import { isDatabaseUnavailable, retryWhileDatabaseUnavailable } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
-import { sanitizedError } from "@opendesignbot/logging/monitoring";
+} from "@designpod/core";
+import { isDatabaseUnavailable, retryWhileDatabaseUnavailable } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
+import { sanitizedError } from "@designpod/logging/monitoring";
 import { returnBotMessageOutcome } from "../../messaging/bot-messages.js";
 import {
   backOffRoutineAfterAccountError,

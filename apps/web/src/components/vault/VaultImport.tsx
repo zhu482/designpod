@@ -4,10 +4,10 @@ import type {
   VaultCsv,
   VaultImportResult,
   VaultImportRow,
-} from "@opendesignbot/contracts";
-import { newVaultImportRows, vaultImportCounts, vaultImportProblems } from "@opendesignbot/contracts";
-import { vaultImportProblemLines, vaultImportText } from "@opendesignbot/i18n/vault";
-import { Button } from "@opendesignbot/ui-web";
+} from "@designpod/contracts";
+import { newVaultImportRows, vaultImportCounts, vaultImportProblems } from "@designpod/contracts";
+import { vaultImportProblemLines, vaultImportText } from "@designpod/i18n/vault";
+import { Button } from "@designpod/ui-web";
 import { useState } from "react";
 import { SettingsPageHeader } from "../settings/SettingsPageHeader";
 

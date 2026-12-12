@@ -4,19 +4,19 @@ import type {
   JobTransaction,
   SandboxProvider,
   TeamChatInboundMessage,
-} from "@opendesignbot/adapter-kit";
-import { teamChatEngageJobKey } from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
+import { teamChatEngageJobKey } from "@designpod/adapter-kit";
 import {
   TEAM_CHAT_ENGAGE_BACKUP_MS,
   TEAM_CHAT_ROUTING_MS,
   TeamChat,
   teamChatAttachmentNonce,
-} from "@opendesignbot/adapters";
-import type { MessageBlock } from "@opendesignbot/contracts";
-import { userTurnMessageForRun } from "@opendesignbot/core";
-import { deferred } from "@opendesignbot/core/test-async";
-import type { Prisma, PrismaClient, SendUserMessageInput, SendUserMessageResult } from "@opendesignbot/db";
-import { SendClaimLostError } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import type { MessageBlock } from "@designpod/contracts";
+import { userTurnMessageForRun } from "@designpod/core";
+import { deferred } from "@designpod/core/test-async";
+import type { Prisma, PrismaClient, SendUserMessageInput, SendUserMessageResult } from "@designpod/db";
+import { SendClaimLostError } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import { materializeCurrentTurnFiles } from "../../../../packages/adapters/src/storage/thread-artifacts.js";
 import type { InboundAttachmentStore } from "./inbound-attachments.js";

@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
-import type { ArtifactStore, MessagingInboundAttachment } from "@opendesignbot/adapter-kit";
-import { createAdapterContext } from "@opendesignbot/adapter-kit";
-import { inboundAttachmentMimeType, inboundAttachmentRefusal } from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
+import type { ArtifactStore, MessagingInboundAttachment } from "@designpod/adapter-kit";
+import { createAdapterContext } from "@designpod/adapter-kit";
+import { inboundAttachmentMimeType, inboundAttachmentRefusal } from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
 import {
   ARTIFACT_NAME_MAX_LENGTH,
   ATTACHMENT_MAX_BYTES,
@@ -12,7 +12,7 @@ import {
   isAttachmentAudioMimeType,
   isStepScreenshotMimeType,
   STEP_SCREENSHOT_MIME_TYPES,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   AttachmentValidationError,
   attachmentStoredName,
@@ -25,15 +25,15 @@ import {
   retry,
   validateAttachmentMimeType,
   withAbort,
-} from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
 import {
   HIDDEN_ARTIFACT_MIME_TYPES,
   IsolationError,
   isRecordNotFound,
   Prisma,
   withResolvedArtifactVersion,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { InboundAttachmentUnavailableError } from "../messaging/inbound-attachments.js";
 import type { DownloadBudget } from "../messaging/intake/download-budget.js";
 

@@ -19,11 +19,11 @@ import type {
   ComputerRef,
   SandboxProvider,
   WorkspaceExportLimits,
-} from "@opendesignbot/adapter-kit";
-import { SandboxDamagedError, WorkspaceTooLargeError } from "@opendesignbot/adapter-kit";
-import { flush } from "@opendesignbot/core/test-async";
-import type { PrismaClient } from "@opendesignbot/db";
-import * as Logging from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { SandboxDamagedError, WorkspaceTooLargeError } from "@designpod/adapter-kit";
+import { flush } from "@designpod/core/test-async";
+import type { PrismaClient } from "@designpod/db";
+import * as Logging from "@designpod/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FakeSandboxProvider } from "../providers/computer/fake/fake-sandbox.js";
 import { LocalAgentHomeStore } from "../storage/home.js";

@@ -1,4 +1,4 @@
-import { PAGE_KIT_GUIDE } from "@opendesignbot/page-kit/validate";
+import { PAGE_KIT_GUIDE } from "@designpod/page-kit/validate";
 
 export const PAGE_REVISION_INSTRUCTIONS = `Revise the one supplied DesignPod page.
 The JSON payload contains the page source, reviewed section and a comment from a reviewer.

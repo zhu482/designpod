@@ -1,13 +1,13 @@
-import type { TransactionalEmailProvider } from "@opendesignbot/adapter-kit";
-import { EmailRecipientRejectedError } from "@opendesignbot/adapter-kit";
+import type { TransactionalEmailProvider } from "@designpod/adapter-kit";
+import { EmailRecipientRejectedError } from "@designpod/adapter-kit";
 import {
   configuredBotEmailProvider,
   EmailEmulator,
   configuredEmailProvider as providerFor,
-} from "@opendesignbot/adapters";
-import { emailCopyAvailable } from "@opendesignbot/auth";
-import { isLocalhostOrLoopbackIp, LIFECYCLE_EMAIL_KINDS } from "@opendesignbot/contracts";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapters";
+import { emailCopyAvailable } from "@designpod/auth";
+import { isLocalhostOrLoopbackIp, LIFECYCLE_EMAIL_KINDS } from "@designpod/contracts";
+import { getLogger } from "@designpod/logging";
 import type { AppEnv } from "../env.js";
 
 export function configuredEmailProvider(

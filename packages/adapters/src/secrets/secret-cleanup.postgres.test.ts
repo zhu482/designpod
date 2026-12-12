@@ -1,4 +1,4 @@
-import { asSystem, createDb, Prisma, runAsSystem } from "@opendesignbot/db";
+import { asSystem, createDb, Prisma, runAsSystem } from "@designpod/db";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createBackgroundJobHandlers } from "../runs/wakeups/background-job-handlers.js";

@@ -10,13 +10,13 @@ import type {
   StreamedPortableFile,
   WorkspaceDirectoryRequest,
   WorkspaceExportLimits,
-} from "@opendesignbot/adapter-kit";
-import { WorkspaceTooLargeError } from "@opendesignbot/adapter-kit";
-import type { ComputerMode } from "@opendesignbot/contracts";
-import { browserProfilePathForScreen } from "@opendesignbot/core/node/desktop-runtime";
-import { parseScreenLeaseId } from "@opendesignbot/core/node/screen-lease";
-import type { PrismaClient } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { WorkspaceTooLargeError } from "@designpod/adapter-kit";
+import type { ComputerMode } from "@designpod/contracts";
+import { browserProfilePathForScreen } from "@designpod/core/node/desktop-runtime";
+import { parseScreenLeaseId } from "@designpod/core/node/screen-lease";
+import type { PrismaClient } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { createStagingDirectory, LocalAgentHomeStore } from "../storage/home.js";
 import {
   shouldSkipPortableWorkspaceFile,

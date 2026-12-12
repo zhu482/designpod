@@ -1,4 +1,4 @@
-import { flush } from "@opendesignbot/core/test-async";
+import { flush } from "@designpod/core/test-async";
 import { describe, expect, it, vi } from "vitest";
 import { followOrganizationChanges, publishOrganizationChange } from "./organization-changes.js";
 

@@ -2,16 +2,16 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { RPCHandler } from "@orpc/server/fetch";
-import type { AdapterContext, ComputerRef, JobPublisher, PortableFile } from "@opendesignbot/adapter-kit";
-import { SandboxDamagedError, SandboxRateLimitError } from "@opendesignbot/adapter-kit";
+import type { AdapterContext, ComputerRef, JobPublisher, PortableFile } from "@designpod/adapter-kit";
+import { SandboxDamagedError, SandboxRateLimitError } from "@designpod/adapter-kit";
 import {
   createIdleComputerSweeper,
   FakeSandboxProvider,
   LocalAgentHomeStore,
   provisionComputer,
-} from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
 import {
   asSystem,
   createDb,
@@ -19,7 +19,7 @@ import {
   reconcileComputerRuns,
   runAsSystem,
   runAsTenant,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";

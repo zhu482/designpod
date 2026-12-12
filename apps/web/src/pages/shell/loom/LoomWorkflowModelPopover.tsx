@@ -1,12 +1,12 @@
-import type { ChatModelChoice, ConnectedModelChoice, ModelMark } from "@opendesignbot/core";
+import type { ChatModelChoice, ConnectedModelChoice, ModelMark } from "@designpod/core";
 import {
   chatModelChoices,
   collapseOlderModels,
   groupModelChoices,
   modelChoiceSearchText,
   modelMark,
-} from "@opendesignbot/core";
-import { ListSearchInput } from "@opendesignbot/ui-web";
+} from "@designpod/core";
+import { ListSearchInput } from "@designpod/ui-web";
 import { Check, ChevronDown, Search } from "lucide-react";
 import { useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";

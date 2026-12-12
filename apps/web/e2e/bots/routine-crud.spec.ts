@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import type { Bot, Routine } from "@opendesignbot/contracts";
+import type { Bot, Routine } from "@designpod/contracts";
 import {
   activeBotId,
   captureScreenshot,

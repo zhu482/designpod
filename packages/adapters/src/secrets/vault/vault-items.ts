@@ -1,10 +1,10 @@
-import type { SecretStore } from "@opendesignbot/adapter-kit";
+import type { SecretStore } from "@designpod/adapter-kit";
 import type {
   CardSecretValue,
   LoginSecretValue,
   VaultPolicy,
   VaultPreview,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   BotSecretAuth,
   cardExpiry,
@@ -13,10 +13,10 @@ import {
   decodeCardSecret,
   decodeContactSecret,
   decodeLoginSecret,
-} from "@opendesignbot/contracts";
-import { mapConcurrent } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/contracts";
+import { mapConcurrent } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import {
   botSecretToolView,
   canonicalSecretValue,

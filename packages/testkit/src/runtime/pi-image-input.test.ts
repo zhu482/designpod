@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { AgentRunRequest, AgentRuntimeEvent } from "@opendesignbot/adapter-kit";
-import { PiAgentRuntime } from "@opendesignbot/adapters";
+import type { AgentRunRequest, AgentRuntimeEvent } from "@designpod/adapter-kit";
+import { PiAgentRuntime } from "@designpod/adapters";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startModelEmulator } from "../model-emulator.js";
 

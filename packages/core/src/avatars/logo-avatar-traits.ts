@@ -1,4 +1,4 @@
-import { BOT_COLORS } from "@opendesignbot/contracts";
+import { BOT_COLORS } from "@designpod/contracts";
 import { resolvePersonaColorDef, shippedHash, shippedRandom } from "./bot-avatar-colors.js";
 
 /** Every supported track completes whole cycles in this exact export interval. */

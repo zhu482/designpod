@@ -4,8 +4,8 @@ import type {
   MediaGenerationInput,
   MediaGenerationProvider,
   MediaVideoJob,
-} from "@opendesignbot/adapter-kit";
-import { MediaGenerationError } from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
+import { MediaGenerationError } from "@designpod/adapter-kit";
 import {
   checkMediaModelId,
   mediaBaseUrl,

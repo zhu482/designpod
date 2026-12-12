@@ -1,4 +1,4 @@
-import type { ProjectFileKind } from "@loom/contracts";
+import type { ProjectFileKind } from "@designpod/canvas-contracts";
 import type { LoomLibraryFileItem, LoomPersonalAssetItem } from "./types";
 
 export type UnifiedResourceKind =

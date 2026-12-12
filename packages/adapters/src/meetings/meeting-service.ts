@@ -6,14 +6,14 @@ import type {
   MeetingJoinRequest,
   MeetingObservation,
   MeetingProvider,
-} from "@opendesignbot/adapter-kit";
-import { MeetingJoinRejected } from "@opendesignbot/adapter-kit";
-import type { Actor } from "@opendesignbot/contracts";
-import { MeetingPlatformSchema, MeetingStatusSchema } from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
-import type { Prisma, PrismaClient, ThreadEvents } from "@opendesignbot/db";
-import { LeaseHeldError, runAsSystem, runAsSystemInTransaction, withLease } from "@opendesignbot/db";
-import { bestEffort } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { MeetingJoinRejected } from "@designpod/adapter-kit";
+import type { Actor } from "@designpod/contracts";
+import { MeetingPlatformSchema, MeetingStatusSchema } from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
+import type { Prisma, PrismaClient, ThreadEvents } from "@designpod/db";
+import { LeaseHeldError, runAsSystem, runAsSystemInTransaction, withLease } from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import { parseMeetingUrl } from "./meeting-link.js";
 import { meetingTranscriptArtifact, readMeetingTurns } from "./meeting-transcript.js";
 

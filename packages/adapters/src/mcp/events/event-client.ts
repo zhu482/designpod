@@ -4,17 +4,17 @@ import {
   TemporarilyUnavailableError,
   TooManyRequestsError,
 } from "@modelcontextprotocol/sdk/server/auth/errors.js";
-import type { SecretStore } from "@opendesignbot/adapter-kit";
-import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
-import type { McpRoutineEvent } from "@opendesignbot/contracts";
+import type { SecretStore } from "@designpod/adapter-kit";
+import { SecretStoreUnavailableError } from "@designpod/adapter-kit";
+import type { McpRoutineEvent } from "@designpod/contracts";
 import {
   ConnectionSetupError,
   isLocalhostOrLoopbackIp,
   McpEventArgumentFieldSchema,
-} from "@opendesignbot/contracts";
-import { cancelResponseBody, deadlineSignal, isConnectionFailure, withAbort } from "@opendesignbot/core";
-import type { McpServer, Prisma, PrismaClient } from "@opendesignbot/db";
-import { personalOrOrganizationItemIn, serverSecretIn } from "@opendesignbot/db";
+} from "@designpod/contracts";
+import { cancelResponseBody, deadlineSignal, isConnectionFailure, withAbort } from "@designpod/core";
+import type { McpServer, Prisma, PrismaClient } from "@designpod/db";
+import { personalOrOrganizationItemIn, serverSecretIn } from "@designpod/db";
 import type { z } from "zod";
 import { redactConnectorPayload } from "../../integrations/connector-safety.js";
 import { isEgressRefused } from "../../network/network-address.js";

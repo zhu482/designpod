@@ -1,4 +1,4 @@
-import type { AppBootstrap } from "@opendesignbot/contracts";
+import type { AppBootstrap } from "@designpod/contracts";
 import { describe, expect, it } from "vitest";
 import { initialBootstrapTarget, linkedBotRoute, linkedGroupRoute } from "./bootstrap-target";
 

@@ -1,5 +1,5 @@
-import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
-import { RunHistoryWriteError } from "@opendesignbot/db";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
+import { RunHistoryWriteError } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import {
   callRequestRefusal,

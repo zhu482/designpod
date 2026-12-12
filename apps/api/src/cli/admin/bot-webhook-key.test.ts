@@ -1,11 +1,11 @@
-import type { SecretStore } from "@opendesignbot/adapter-kit";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { SecretStore } from "@designpod/adapter-kit";
+import type { PrismaClient } from "@designpod/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const storeBotWebhookKey = vi.hoisted(() => vi.fn());
 const recordSecurityEvent = vi.hoisted(() => vi.fn());
-vi.mock("@opendesignbot/adapters", () => ({ storeBotWebhookKey }));
-vi.mock("@opendesignbot/db", () => ({ recordSecurityEvent }));
+vi.mock("@designpod/adapters", () => ({ storeBotWebhookKey }));
+vi.mock("@designpod/db", () => ({ recordSecurityEvent }));
 
 const { botWebhookKey } = await import("./bot-webhook-key.js");
 

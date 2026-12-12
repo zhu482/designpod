@@ -4,9 +4,9 @@ import type {
   Me,
   Space,
   SpaceMemoryConfig,
-} from "@opendesignbot/contracts";
-import type { connectedAppMarks } from "@opendesignbot/core";
-import { writeSaved } from "@opendesignbot/core/query";
+} from "@designpod/contracts";
+import type { connectedAppMarks } from "@designpod/core";
+import { writeSaved } from "@designpod/core/query";
 import type { RefObject } from "react";
 import { useEffect, useState } from "react";
 import { lazyOverlay } from "../../components/ErrorBoundary";

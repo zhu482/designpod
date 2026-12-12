@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import type { ComputerUpdate } from "@opendesignbot/contracts";
-import { deferred } from "@opendesignbot/core/test-async";
+import type { ComputerUpdate } from "@designpod/contracts";
+import { deferred } from "@designpod/core/test-async";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -15,7 +15,7 @@ vi.mock("@lingui/react/macro", () => ({
   }),
   Trans: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock("@opendesignbot/ui-web", () => ({
+vi.mock("@designpod/ui-web", () => ({
   Button: (props: ComponentProps<"button">) => <button {...props} />,
   Dialog: ({
     open,

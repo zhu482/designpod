@@ -5,7 +5,7 @@ import {
   pollUntil,
   ResponseBodyTooLargeError,
   readBoundedJsonResponse,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 
 export const MINIMAX_OAUTH_PROVIDER = "minimax";
 export const MINIMAX_CN_OAUTH_PROVIDER = "minimax-cn";

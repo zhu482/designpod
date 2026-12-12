@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import type { ComposerMention, ComposerMentionBinding } from "@opendesignbot/core";
+import type { ComposerMention, ComposerMentionBinding } from "@designpod/core";
 import { Layers, Palette, Sparkles, X, Zap } from "lucide-react";
 import type {
   ClipboardEvent,

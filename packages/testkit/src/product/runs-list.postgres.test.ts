@@ -1,9 +1,9 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { RunActivityRow } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { createThreadMessage } from "@opendesignbot/db";
+import type { RunActivityRow } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { createThreadMessage } from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sessionCookieHeader } from "../index.js";
 import { asSystem } from "../system-db.js";
@@ -25,7 +25,7 @@ describeRunsList("runs.list activity tracker", () => {
   const dataDir = mkdtempSync(path.join(tmpdir(), "odb-runs-list-"));
 
   beforeAll(async () => {
-    const { createApp } = await import("@opendesignbot/api/app");
+    const { createApp } = await import("@designpod/api/app");
     const handles = await createApp({
       databaseUrl: process.env.DATABASE_URL!,
       dataDir,

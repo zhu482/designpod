@@ -1,10 +1,10 @@
-import type { PiOAuthPending } from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
+import type { PiOAuthPending } from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
 import {
   AnalyticsEvent,
   MODEL_KEY_REJECTED_ERROR,
   OPENAI_COMPATIBLE_PROVIDER_ID,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import {

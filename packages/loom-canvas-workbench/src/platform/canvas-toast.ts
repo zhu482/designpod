@@ -1,4 +1,4 @@
-import { dispatchLoomToast } from "@loom/contracts";
+import { dispatchLoomToast } from "@designpod/canvas-contracts";
 
 export type CanvasToastTone = "info" | "success" | "error";
 

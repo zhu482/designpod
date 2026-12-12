@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { transcriptTime } from "@opendesignbot/i18n/meeting";
-import { Button } from "@opendesignbot/ui-web";
+import { transcriptTime } from "@designpod/i18n/meeting";
+import { Button } from "@designpod/ui-web";
 import type { QueryKey } from "@tanstack/react-query";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";

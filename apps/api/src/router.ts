@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import type { LoomCliRuntimeManager } from "@loom/engine/cli-runtime-manager";
+import type { LoomCliRuntimeManager } from "@designpod/studio-engine/cli-runtime-manager";
 import type {
   AgentHomeStore,
   ArtifactStore,
@@ -11,7 +11,7 @@ import type {
   SandboxProvider,
   SecretStore,
   TransactionalEmailProvider,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import type {
   CloudAgentConnection,
   CodexLiveCatalog,
@@ -42,11 +42,11 @@ import type {
   UserDeviceGateway,
   verifyModelServesAgents,
   WorkActivities,
-} from "@opendesignbot/adapters";
-import { computerProviderRegistry, computerSignInClient } from "@opendesignbot/adapters";
-import type { Auth } from "@opendesignbot/auth";
-import type { LabFeature, ModelCredential, NavLink } from "@opendesignbot/contracts";
-import type { BoardEvents, PrismaClient, ThreadEvents } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import { computerProviderRegistry, computerSignInClient } from "@designpod/adapters";
+import type { Auth } from "@designpod/auth";
+import type { LabFeature, ModelCredential, NavLink } from "@designpod/contracts";
+import type { BoardEvents, PrismaClient, ThreadEvents } from "@designpod/db";
 import type { BillingService } from "./billing/billing.js";
 import type { CreditCode } from "./billing/credit-codes.js";
 import { apiKeysRoutes } from "./bot-access/api-key-routes.js";

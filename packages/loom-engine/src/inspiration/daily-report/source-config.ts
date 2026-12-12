@@ -6,7 +6,7 @@ import {
   type DailyReportSourceInfo,
   type DailyReportSourcesResponse,
   isDailyReportKind,
-} from "@loom/contracts/inspiration";
+} from "@designpod/canvas-contracts/inspiration";
 import { dailyReportSources } from "./sources.js";
 import type { DailyReportSourceDef } from "./types.js";
 

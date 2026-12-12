@@ -1,4 +1,4 @@
-import type { IngressProvider } from "@opendesignbot/adapter-kit";
+import type { IngressProvider } from "@designpod/adapter-kit";
 import { describe, expect, it } from "vitest";
 import { webhooksCheck } from "./webhooks-commands.js";
 

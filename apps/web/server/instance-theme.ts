@@ -1,8 +1,8 @@
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
-import type { ResolvedAppearance, WebColorTokens } from "@opendesignbot/ui-tokens";
-import { cssVariableName, webDarkTokens } from "@opendesignbot/ui-tokens";
+import type { ResolvedAppearance, WebColorTokens } from "@designpod/ui-tokens";
+import { cssVariableName, webDarkTokens } from "@designpod/ui-tokens";
 
 export const INSTANCE_THEME_PATH = "/instance-theme.css";
 const FONT_PATH = "/instance-theme/font/";

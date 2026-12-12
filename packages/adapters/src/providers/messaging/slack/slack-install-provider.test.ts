@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { MessagingInstallRefusedError } from "@opendesignbot/adapter-kit";
+import { MessagingInstallRefusedError } from "@designpod/adapter-kit";
 import { expect, it, vi } from "vitest";
 import { SlackInstallProvider } from "./slack-install-provider.js";
 

@@ -1,5 +1,5 @@
-import { createLogger, createTestSink, installLogger, monitoringUserId } from "@opendesignbot/logging";
-import { requestLogging } from "@opendesignbot/logging/hono";
+import { createLogger, createTestSink, installLogger, monitoringUserId } from "@designpod/logging";
+import { requestLogging } from "@designpod/logging/hono";
 import { Hono } from "hono";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadEnv } from "../env.js";

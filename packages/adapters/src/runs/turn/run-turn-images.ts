@@ -1,11 +1,11 @@
-import type { AgentRunRequest, AgentSteeringMessage } from "@opendesignbot/adapter-kit";
-import type { MessageBlock } from "@opendesignbot/contracts";
+import type { AgentRunRequest, AgentSteeringMessage } from "@designpod/adapter-kit";
+import type { MessageBlock } from "@designpod/contracts";
 import {
   ATTACHMENT_MAX_BYTES,
   isAttachmentImageMimeType,
   storedImageMimeType,
-} from "@opendesignbot/contracts";
-import { blocksToAgentHistoryText } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import { blocksToAgentHistoryText } from "@designpod/core";
 import { MODEL_IMAGE_MAX_RAW_BYTES, prepareImageForModel } from "../../media/tool-result-image.js";
 import { listCurrentTurnFiles, loadInlineTurnAttachments } from "../../storage/thread-artifacts.js";
 import {

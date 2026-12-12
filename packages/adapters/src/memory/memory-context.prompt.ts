@@ -1,6 +1,6 @@
-import type { MemoryPromptBudget, MemoryPromptDocumentUse } from "@opendesignbot/contracts";
-import { BOT_MEMORY_MAX_BYTES, MEMORY_INDEX_PATH } from "@opendesignbot/contracts";
-import { byteLength, escapePromptData, truncateUtf8 } from "@opendesignbot/core";
+import type { MemoryPromptBudget, MemoryPromptDocumentUse } from "@designpod/contracts";
+import { BOT_MEMORY_MAX_BYTES, MEMORY_INDEX_PATH } from "@designpod/contracts";
+import { byteLength, escapePromptData, truncateUtf8 } from "@designpod/core";
 
 /** How much durable memory a prompt carries before the rest is left out. */
 export const AGENT_MEMORY_MAX_BYTES = 32 * 1024;

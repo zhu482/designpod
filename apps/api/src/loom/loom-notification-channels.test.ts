@@ -7,8 +7,8 @@ import type {
   LoomNotificationChannelTestResult,
   LoomWorkflowDefinition,
   LoomWorkflowRun,
-} from "@loom/contracts/workflow-graph";
-import type { Actor } from "@opendesignbot/contracts";
+} from "@designpod/canvas-contracts/workflow-graph";
+import type { Actor } from "@designpod/contracts";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mountLoomRoutes } from "./loom-routes.js";

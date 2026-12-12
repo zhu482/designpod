@@ -1,4 +1,4 @@
-import { pageTileBars } from "@opendesignbot/ui-tokens";
+import { pageTileBars } from "@designpod/ui-tokens";
 
 /** The page tile shown in a page card's footer. */
 export function PageTileIcon() {

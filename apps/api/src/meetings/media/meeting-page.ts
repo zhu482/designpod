@@ -1,4 +1,4 @@
-import { MEETING_MEDIA_PATH } from "@opendesignbot/adapters/meeting-media";
+import { MEETING_MEDIA_PATH } from "@designpod/adapters/meeting-media";
 import { MEETING_SAMPLE_RATE } from "./meeting-audio.js";
 
 export const meetingPage = `<!doctype html>

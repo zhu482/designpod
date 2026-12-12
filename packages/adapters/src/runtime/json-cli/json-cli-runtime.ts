@@ -12,8 +12,8 @@ import type {
   AgentRunRequest,
   AgentRuntime,
   AgentRuntimeEvent,
-} from "@opendesignbot/adapter-kit";
-import { bestEffort, getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import { bestEffort, getLogger } from "@designpod/logging";
 import { cliEnv, privateFolder, stopProcessTree } from "../../cli-models/cli-process.js";
 import type { PersonalCliAccessCheck } from "../../cli-models/personal-access.js";
 import {

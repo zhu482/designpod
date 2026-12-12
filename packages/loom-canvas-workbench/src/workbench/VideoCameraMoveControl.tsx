@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Button } from '@loom/components';
+import { Button } from '@designpod/canvas-components';
 import { requireCanvasPopoverRenderer, useCanvasUiHost } from '../platform/ui-host';
 import { Icon } from '../ui/Icon';
 import { CanvasSelectionItem } from './CanvasSelectionItem';

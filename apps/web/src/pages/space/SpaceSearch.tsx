@@ -1,8 +1,8 @@
 import { Trans } from "@lingui/react/macro";
-import type { SearchHit } from "@opendesignbot/contracts";
-import { searchHitListKey } from "@opendesignbot/core";
-import { searchKindLabel } from "@opendesignbot/i18n/search";
-import { Button, ContextMenuTrigger } from "@opendesignbot/ui-web";
+import type { SearchHit } from "@designpod/contracts";
+import { searchHitListKey } from "@designpod/core";
+import { searchKindLabel } from "@designpod/i18n/search";
+import { Button, ContextMenuTrigger } from "@designpod/ui-web";
 import { Fragment } from "react";
 import type { ChatMenuState, ChatMenuTarget } from "../shell/chat/chat-context-menu";
 import { ChatMenu } from "../shell/chat/chat-context-menu";

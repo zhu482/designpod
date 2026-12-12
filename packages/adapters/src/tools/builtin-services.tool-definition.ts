@@ -1,5 +1,5 @@
-import type { ConnectorTool } from "@opendesignbot/adapter-kit";
-import { PAID_REQUEST_METHODS } from "@opendesignbot/contracts";
+import type { ConnectorTool } from "@designpod/adapter-kit";
+import { PAID_REQUEST_METHODS } from "@designpod/contracts";
 import { MAX_WEB_FETCH_OFFSET } from "../web/web-limits.js";
 
 /** Web, paid service, cloud agent and purchase tools. */

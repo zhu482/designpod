@@ -1,11 +1,11 @@
-import type { ConnectorTool, ToolBatch } from "@opendesignbot/adapter-kit";
-import type { AskReceipt, MessageBlock, RoutineUpdateApproval } from "@opendesignbot/contracts";
+import type { ConnectorTool, ToolBatch } from "@designpod/adapter-kit";
+import type { AskReceipt, MessageBlock, RoutineUpdateApproval } from "@designpod/contracts";
 import {
   BOT_INSTRUCTIONS_MAX_LENGTH,
   draftBatchEntry,
   OutgoingDraft,
   TEAM_CHAT_RULES_MAX_LENGTH,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   batchActions,
   CARD_TITLE_ESCAPED_CHARACTERS,
@@ -16,8 +16,8 @@ import {
   sanitizeMessagingLabel,
   sliceWellFormed,
   toolAllowsStandingApproval,
-} from "@opendesignbot/core";
-import { urlSite } from "@opendesignbot/core/egress";
+} from "@designpod/core";
+import { urlSite } from "@designpod/core/egress";
 import {
   USER_COMPUTER_SCREEN_TOOLS,
   userComputerAppName,

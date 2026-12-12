@@ -1,4 +1,4 @@
-import type { Prisma } from "@opendesignbot/db";
+import type { Prisma } from "@designpod/db";
 import { describe, expect, it, vi } from "vitest";
 import { findPendingRoutineTick, routineTimerNonce } from "./routine-coalescing.js";
 

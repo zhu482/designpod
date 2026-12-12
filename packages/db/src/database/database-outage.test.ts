@@ -1,5 +1,5 @@
-import type { LogEvent } from "@opendesignbot/logging";
-import { createLogger, createTestSink, getLogger, installLogger } from "@opendesignbot/logging";
+import type { LogEvent } from "@designpod/logging";
+import { createLogger, createTestSink, getLogger, installLogger } from "@designpod/logging";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isDatabaseUnavailable } from "./client.js";
 import { DatabaseOutage, retryWhileDatabaseUnavailable } from "./database-outage.js";

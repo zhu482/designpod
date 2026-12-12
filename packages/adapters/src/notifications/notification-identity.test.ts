@@ -1,4 +1,4 @@
-import { notificationAvatarSource } from "@opendesignbot/core";
+import { notificationAvatarSource } from "@designpod/core";
 import { expect, it, vi } from "vitest";
 import { notificationIdentity } from "./notification-identity.js";
 

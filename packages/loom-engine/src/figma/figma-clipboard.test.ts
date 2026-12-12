@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as zlib from "node:zlib";
-import { extractFigmaClipboardPayload, parseFigmaShareUrl } from "@loom/contracts";
+import { extractFigmaClipboardPayload, parseFigmaShareUrl } from "@designpod/canvas-contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import { importFigmaFromBytes } from "./figma-import.js";
 import type { KiwiSchema } from "./kiwi-decode.js";

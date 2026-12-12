@@ -6,11 +6,11 @@ import {
   parseReasoningFileEnvelope,
   renderWhiteboardEnvelopeFallbackDataUrl,
   StaticHtmlThumb,
-} from "@loom/canvas-host/html-thumbnail";
-import { onLoomCanvasEvent } from "@loom/canvas-workbench/events";
-import type { CanonicalCanvasCardKind } from "@loom/contracts";
-import { normalizeCanvasCardKind, resolveCanvasCardKindLabel } from "@loom/contracts";
-import type { CanvasCardRef } from "@opendesignbot/chat-ui/web";
+} from "@designpod/canvas-host/html-thumbnail";
+import { onLoomCanvasEvent } from "@designpod/canvas-workbench/events";
+import type { CanonicalCanvasCardKind } from "@designpod/canvas-contracts";
+import { normalizeCanvasCardKind, resolveCanvasCardKindLabel } from "@designpod/canvas-contracts";
+import type { CanvasCardRef } from "@designpod/chat-ui/web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowUpRight as ArrowUpRightIcon,

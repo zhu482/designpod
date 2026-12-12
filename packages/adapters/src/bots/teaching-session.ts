@@ -4,23 +4,23 @@ import type {
   ControlLeaseRef,
   JobPublisher,
   SandboxProvider,
-} from "@opendesignbot/adapter-kit";
-import { skillTeachingExpireJobKey } from "@opendesignbot/adapter-kit";
-import type { Actor, MessageBlock, TaughtSkill } from "@opendesignbot/contracts";
-import type { SkillPlaybook, TeachRecordingEvent, TeachSnapshot } from "@opendesignbot/core";
+} from "@designpod/adapter-kit";
+import { skillTeachingExpireJobKey } from "@designpod/adapter-kit";
+import type { Actor, MessageBlock, TaughtSkill } from "@designpod/contracts";
+import type { SkillPlaybook, TeachRecordingEvent, TeachSnapshot } from "@designpod/core";
 import {
   buildPlaybookFromRecording,
   computerInputForDomKey,
   sanitizeTeachRecordingEvent,
-} from "@opendesignbot/core";
-import type { Prisma, PrismaClient, ThreadEvents } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { Prisma, PrismaClient, ThreadEvents } from "@designpod/db";
 import {
   appendEventInTransaction,
   createThreadMessageInTransaction,
   draftTeachingRecordingInTransaction,
   IsolationError,
   storedMessageBlocks,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { scheduleComputerSleep } from "../computers/computer-idle.js";
 import { wakeableComputerRef } from "../computers/computer-wake.js";
 import { releaseComputerControlLease } from "../computers/screens/computer-control.js";

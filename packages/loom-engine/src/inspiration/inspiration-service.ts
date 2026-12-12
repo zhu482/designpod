@@ -33,8 +33,8 @@ import type {
   UpdatePromptGallerySafetyInput,
   WebInspirationQueryInput,
   WebInspirationResponse,
-} from "@loom/contracts/inspiration";
-import { isDailyReportKind } from "@loom/contracts/inspiration";
+} from "@designpod/canvas-contracts/inspiration";
+import { isDailyReportKind } from "@designpod/canvas-contracts/inspiration";
 import {
   isLoomVisualGalleryEnabled,
   resolveBrandInspirationMirrorBase,

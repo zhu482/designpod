@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BUILT_IN_DESIGN_SYSTEM_PRESETS, LoomDesignSystemStore } from "@loom/engine/design-system";
-import { LoomPersonalAssetStore } from "@loom/engine/personal-assets-store";
+import { BUILT_IN_DESIGN_SYSTEM_PRESETS, LoomDesignSystemStore } from "@designpod/studio-engine/design-system";
+import { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   buildLoomLibrarySummary,

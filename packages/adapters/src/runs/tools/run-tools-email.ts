@@ -3,14 +3,14 @@ import {
   BOT_EMAIL_NAME_TAKEN,
   BotEmailNameSchema,
   BotEmailRecipientSchema,
-} from "@opendesignbot/contracts";
-import { attachmentComputerPath, matchesSearchQuery, redactSecrets } from "@opendesignbot/core";
+} from "@designpod/contracts";
+import { attachmentComputerPath, matchesSearchQuery, redactSecrets } from "@designpod/core";
 import {
   claimBotEmailName,
   contentEncryptionOf,
   reserveBotEmailSend,
   storedEmailAttachments,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { z } from "zod";
 import { redactConnectorPayload } from "../../integrations/connector-safety.js";
 import type { RunContext } from "../assembly/run-context.js";

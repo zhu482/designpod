@@ -6,8 +6,8 @@ import type {
   LoomNotificationChannelCreateInput,
   LoomNotificationChannelProvider,
   LoomNotificationChannelUpdateInput,
-} from "@loom/contracts/workflow-graph";
-import { LOOM_NOTIFICATION_CHANNEL_PROVIDERS } from "@loom/contracts/workflow-graph";
+} from "@designpod/canvas-contracts/workflow-graph";
+import { LOOM_NOTIFICATION_CHANNEL_PROVIDERS } from "@designpod/canvas-contracts/workflow-graph";
 import { writeFileAtomicSync } from "./atomic-fs.js";
 import { assertOutboundHttpUrl } from "./inspiration/public-fetch.js";
 import { isLoomZhLocale, pickLoomText } from "./locale-utils.js";

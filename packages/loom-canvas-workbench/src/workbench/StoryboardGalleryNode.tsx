@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
-import { Button } from '@loom/components';
+import { Button } from '@designpod/canvas-components';
 import type { StoryboardGallery } from './storyboard-gallery';
 import { CanvasGroupFrame } from './CanvasGroupFrame';
 import { Icon } from '../ui/Icon';

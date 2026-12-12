@@ -1,4 +1,4 @@
-import { getLogger } from "@opendesignbot/logging";
+import { getLogger } from "@designpod/logging";
 import type { ComputerEgressMode } from "./computer-spec.js";
 import { COMPUTER_IMAGE } from "./computer-spec.js";
 import {

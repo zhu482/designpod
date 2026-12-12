@@ -14,10 +14,10 @@ import type {
   TerminalRequest,
   WorkspaceDirectoryRequest,
   WorkspaceExportLimits,
-} from "@opendesignbot/adapter-kit";
-import type { PrismaClient } from "@opendesignbot/db";
-import { draftRecordingsOfLease, runAsSystem } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/adapter-kit";
+import type { PrismaClient } from "@designpod/db";
+import { draftRecordingsOfLease, runAsSystem } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import {
   assertHostCommandsAllowed,
   DesktopSandboxProvider,

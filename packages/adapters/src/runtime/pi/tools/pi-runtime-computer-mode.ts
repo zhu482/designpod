@@ -1,6 +1,6 @@
 import type { AgentTool } from "@earendil-works/pi-agent-core";
-import type { AgentRunModel, AgentRunRequest } from "@opendesignbot/adapter-kit";
-import { DEFAULT_THINKING_LEVEL } from "@opendesignbot/contracts";
+import type { AgentRunModel, AgentRunRequest } from "@designpod/adapter-kit";
+import { DEFAULT_THINKING_LEVEL } from "@designpod/contracts";
 import type {
   ComputerModeCheckpoint,
   ComputerModeSelection,

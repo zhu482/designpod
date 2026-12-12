@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { notifyCanvasToast } from '../platform/canvas-toast';
 import { CanvasGroupFrame } from './CanvasGroupFrame';
-import { Button, formatCleanModelLabel } from '@loom/components';
+import { Button, formatCleanModelLabel } from '@designpod/canvas-components';
 import { Handle, NodeResizer, Position, type Node, type NodeProps } from '@xyflow/react';
 import { getImageDisplaySize, type ContinueGenerateParams, type WorkbenchImage } from './ImageAssetNode';
 import { setImageGroupHot, scheduleClearImageGroupHot, subscribeImageGroupHot, getImageGroupHot } from './imageGroupHot';

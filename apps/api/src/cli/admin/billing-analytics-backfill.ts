@@ -1,7 +1,7 @@
-import type { ProductAnalytics } from "@opendesignbot/adapter-kit";
-import { createProductAnalytics } from "@opendesignbot/adapters";
-import type { PrismaClient } from "@opendesignbot/db";
-import { organizationOwnerId } from "@opendesignbot/db";
+import type { ProductAnalytics } from "@designpod/adapter-kit";
+import { createProductAnalytics } from "@designpod/adapters";
+import type { PrismaClient } from "@designpod/db";
+import { organizationOwnerId } from "@designpod/db";
 import type { AdminCommand, AdminResult } from "./admin-command.js";
 import { AdminCommandError } from "./admin-command.js";
 

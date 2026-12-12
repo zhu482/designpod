@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { createAdapterContext, runJobKey } from "@opendesignbot/adapter-kit";
+import { createAdapterContext, runJobKey } from "@designpod/adapter-kit";
 import {
   claimNativeCalendar,
   finishNativeCalendar,
@@ -8,16 +8,16 @@ import {
   pendingNativeCalendar,
   settleCallRequest,
   wakeRun,
-} from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
+} from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
 import {
   CALL_CLIENT_NONCE_PREFIX,
   ClientError,
   callClientNonce,
   expandSkillReferencesInPrompt,
   QUEUE_HOLDING_RUN_STATUSES,
-} from "@opendesignbot/core";
-import type { Prisma } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { Prisma } from "@designpod/db";
 import {
   AnswerTooLongError,
   answerToolQuestion,
@@ -31,7 +31,7 @@ import {
   THREAD_LOCK_TRANSACTION_OPTIONS,
   touchGroupUpdatedAt,
   withTransactionRetry,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { HANG_UP_PROMPT } from "../bots/hidden-turns.prompt.js";
 import { assertTeachingSendAllowed } from "../bots/taught-skills.js";
 import {

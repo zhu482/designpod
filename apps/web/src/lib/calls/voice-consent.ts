@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
-import type { AiRecipient, SettingsScope } from "@opendesignbot/contracts";
-import { ensureAiDataConsent } from "@opendesignbot/core";
+import type { AiRecipient, SettingsScope } from "@designpod/contracts";
+import { ensureAiDataConsent } from "@designpod/core";
 import { createSpaceRpc } from "../query/rpc";
 
 export type VoiceConsentRequest = {

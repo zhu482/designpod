@@ -12,7 +12,7 @@ import {
   type DesignSystemThemeKey,
   type DesignSystemTypographyTier,
   type DesignSystemV3Blueprint,
-} from "@loom/contracts/design-system";
+} from "@designpod/canvas-contracts/design-system";
 
 export interface CompiledDesignSystemResult {
   readonly markdown: string;

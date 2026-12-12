@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import type { Bot, BotTemplateListing } from "@opendesignbot/contracts";
-import { BOT_TEMPLATE_CHANGED } from "@opendesignbot/contracts";
-import { deferred } from "@opendesignbot/core/test-async";
+import type { Bot, BotTemplateListing } from "@designpod/contracts";
+import { BOT_TEMPLATE_CHANGED } from "@designpod/contracts";
+import { deferred } from "@designpod/core/test-async";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
@@ -26,10 +26,10 @@ vi.mock("@lingui/react/macro", () => ({
     i18n: { locale: "en" },
   }),
 }));
-vi.mock("@opendesignbot/chat-ui/web", () => ({
+vi.mock("@designpod/chat-ui/web", () => ({
   ChatMarkdown: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
 }));
-vi.mock("@opendesignbot/ui-web", () => {
+vi.mock("@designpod/ui-web", () => {
   const Box = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
     Button: ({

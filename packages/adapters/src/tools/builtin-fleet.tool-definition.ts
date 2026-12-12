@@ -1,4 +1,4 @@
-import type { ConnectorTool } from "@opendesignbot/adapter-kit";
+import type { ConnectorTool } from "@designpod/adapter-kit";
 import {
   ATTACHMENT_MAX_COUNT,
   BOT_DESCRIPTION_MAX_LENGTH,
@@ -10,7 +10,7 @@ import {
   ReplyModeSchema,
   TEAM_CHAT_RULES_MAX_LENGTH,
   ThinkingLevelSchema,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import { scheduleCreateBranch } from "./builtin-work.tool-definition.js";
 
 const childRoutineTargetProperties = {

@@ -1,20 +1,20 @@
-import type { SandboxProvider } from "@opendesignbot/adapter-kit";
+import type { SandboxProvider } from "@designpod/adapter-kit";
 import {
   sandboxDisplayedHourMicros,
   sandboxHourlyCostMicros,
   sandboxKindsWhere,
-} from "@opendesignbot/adapters";
-import type { CloudComputers, ComputerSize } from "@opendesignbot/contracts";
-import { ComputerSizeSchema } from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import type { CloudComputers, ComputerSize } from "@designpod/contracts";
+import { ComputerSizeSchema } from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
 import {
   allowedComputerSizes,
   COMPUTER_SIZE_PLAN_SELECT,
   effectiveComputerSize,
   sandboxAllowancePlan,
   sandboxRunHoursByComputer,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 
 const sizedKinds = () => sandboxKindsWhere((capabilities) => capabilities.sizedUsage === true);
 

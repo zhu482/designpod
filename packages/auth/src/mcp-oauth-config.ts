@@ -1,4 +1,4 @@
-import { BOT_MCP_CONSENT_PATH, BOT_MCP_PATH } from "@opendesignbot/contracts/mcp-paths";
+import { BOT_MCP_CONSENT_PATH, BOT_MCP_PATH } from "@designpod/contracts/mcp-paths";
 
 export const MCP_SCOPE = "mcp:use";
 

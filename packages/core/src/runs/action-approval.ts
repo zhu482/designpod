@@ -3,8 +3,8 @@ import type {
   RpcInput,
   RpcOutput,
   ActionApprovalRule as StoredActionApprovalRule,
-} from "@opendesignbot/contracts";
-import { BUILTIN_TOOL_NAMES } from "@opendesignbot/contracts";
+} from "@designpod/contracts";
+import { BUILTIN_TOOL_NAMES } from "@designpod/contracts";
 
 export { isSecretAskBlock } from "../asks/ask-kind.js";
 

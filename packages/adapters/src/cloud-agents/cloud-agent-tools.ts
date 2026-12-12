@@ -1,4 +1,4 @@
-import { cloudAgentHttpsUrl } from "@opendesignbot/core";
+import { cloudAgentHttpsUrl } from "@designpod/core";
 import { z } from "zod";
 
 const image = z.union([

@@ -1,4 +1,4 @@
-import { Button, cn } from "@opendesignbot/ui-web";
+import { Button, cn } from "@designpod/ui-web";
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 

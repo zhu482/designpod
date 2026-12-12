@@ -1,4 +1,4 @@
-import type { AgentUsage } from "@opendesignbot/adapter-kit";
+import type { AgentUsage } from "@designpod/adapter-kit";
 import { z } from "zod";
 
 const id = z.string().trim().min(1).max(512);

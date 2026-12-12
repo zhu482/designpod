@@ -16,7 +16,7 @@ import type {
   ScreenSession,
   TerminalRequest,
   WorkspaceExportLimits,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import {
   INVALID_BROWSER_REQUEST,
   SandboxDamagedError,
@@ -24,18 +24,18 @@ import {
   SandboxRequestRejectedError,
   SandboxUnresponsiveError,
   WorkspaceTooLargeError,
-} from "@opendesignbot/adapter-kit";
-import { COMPUTER_UNRESPONSIVE_ERROR } from "@opendesignbot/contracts";
+} from "@designpod/adapter-kit";
+import { COMPUTER_UNRESPONSIVE_ERROR } from "@designpod/contracts";
 import {
   cancelResponseBody,
   deadlineSignal,
   readErrorTextWithin,
   readResponseWithin,
   requestDeadline,
-} from "@opendesignbot/core";
-import { boundedSandboxCommandTimeoutMs } from "@opendesignbot/core/node/sandbox-command";
-import { resolveSupervisorToken } from "@opendesignbot/core/node/secrets-guard";
-import { outgoingCorrelationHeaders } from "@opendesignbot/logging";
+} from "@designpod/core";
+import { boundedSandboxCommandTimeoutMs } from "@designpod/core/node/sandbox-command";
+import { resolveSupervisorToken } from "@designpod/core/node/secrets-guard";
+import { outgoingCorrelationHeaders } from "@designpod/logging";
 import { sandboxCommandArgv } from "../../../computers/sandbox/sandbox-command-environment.js";
 import {
   isSandboxGoneError,

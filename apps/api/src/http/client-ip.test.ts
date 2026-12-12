@@ -1,5 +1,5 @@
-import { CLIENT_IP_HEADER } from "@opendesignbot/auth";
-import { recordSecurityEvent } from "@opendesignbot/db";
+import { CLIENT_IP_HEADER } from "@designpod/auth";
+import { recordSecurityEvent } from "@designpod/db";
 import {
   createLogger,
   createTestSink,
@@ -7,7 +7,7 @@ import {
   getLogger,
   installLogger,
   runWithLogContext,
-} from "@opendesignbot/logging";
+} from "@designpod/logging";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 import {

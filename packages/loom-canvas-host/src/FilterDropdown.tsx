@@ -1,4 +1,4 @@
-import { useAnchoredFloatingPosition } from "@loom/components";
+import { useAnchoredFloatingPosition } from "@designpod/canvas-components";
 import { Check, ChevronDown } from "lucide-react";
 import React from "react";
 import { createPortal } from "react-dom";

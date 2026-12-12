@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import type { AdapterContext } from "@opendesignbot/adapter-kit";
-import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
+import type { AdapterContext } from "@designpod/adapter-kit";
+import { createLogger, createTestSink, installLogger } from "@designpod/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MNEMOVERSE_BASE_URL } from "./mnemoverse-client.js";
 import {

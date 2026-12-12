@@ -1,5 +1,5 @@
-import { deadlineSignal, sliceWellFormed, withAbort } from "@opendesignbot/core";
-import { bestEffort } from "@opendesignbot/logging";
+import { deadlineSignal, sliceWellFormed, withAbort } from "@designpod/core";
+import { bestEffort } from "@designpod/logging";
 import { readBodyCapped } from "../../../web/web-ssrf.js";
 
 export const MNEMOVERSE_BASE_URL = "https://core.mnemoverse.com/api/v1";

@@ -1,4 +1,4 @@
-import { trimEndChars } from "@opendesignbot/contracts";
+import { trimEndChars } from "@designpod/contracts";
 import { parse } from "tldts";
 
 /**

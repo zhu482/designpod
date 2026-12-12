@@ -1,6 +1,6 @@
-import type { MessageBlock, PublicTask, TaskStatus } from "@opendesignbot/contracts";
-import type { Prisma, PrismaClient } from "@opendesignbot/db";
-import { storedMessageBlocks } from "@opendesignbot/db";
+import type { MessageBlock, PublicTask, TaskStatus } from "@designpod/contracts";
+import type { Prisma, PrismaClient } from "@designpod/db";
+import { storedMessageBlocks } from "@designpod/db";
 
 const RUN_TASK_STATUS: Record<string, TaskStatus> = {
   queued: "working",

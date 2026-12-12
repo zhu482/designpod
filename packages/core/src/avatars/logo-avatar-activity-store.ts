@@ -1,4 +1,4 @@
-import type { Run } from "@opendesignbot/contracts";
+import type { Run } from "@designpod/contracts";
 import { isBackgroundRunTrigger, isRunWaitingOnUser, isRunWorking } from "../runs/run-state.js";
 import type {
   LogoAvatarActivity,

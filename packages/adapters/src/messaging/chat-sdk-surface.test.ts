@@ -1,8 +1,8 @@
 import { createHmac } from "node:crypto";
 import { createSlackAdapter } from "@chat-adapter/slack";
 import { createMockAdapter, createTestMessage } from "@chat-adapter/tests";
-import type { AdapterContext, MessagingInboundEvent } from "@opendesignbot/adapter-kit";
-import { MAX_RETRY_AFTER_MS } from "@opendesignbot/core";
+import type { AdapterContext, MessagingInboundEvent } from "@designpod/adapter-kit";
+import { MAX_RETRY_AFTER_MS } from "@designpod/core";
 import type { Adapter, ChatInstance } from "chat";
 import { describe, expect, it, vi } from "vitest";
 import {

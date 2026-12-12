@@ -3,9 +3,9 @@ import {
   EncryptedSecretStore,
   loadAdminDeploymentModelKey,
   matchingAdminDeploymentModel,
-} from "@opendesignbot/adapters";
-import type { Actor } from "@opendesignbot/contracts";
-import { asSystem, createDb } from "@opendesignbot/db";
+} from "@designpod/adapters";
+import type { Actor } from "@designpod/contracts";
+import { asSystem, createDb } from "@designpod/db";
 import { expect, it, vi } from "vitest";
 import type { DeploymentModelSettingsDeps } from "./deployment-model-settings.js";
 import {

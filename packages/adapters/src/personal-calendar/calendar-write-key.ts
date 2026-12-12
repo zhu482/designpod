@@ -1,5 +1,5 @@
-import type { CalendarOperation } from "@opendesignbot/contracts";
-import { approvalEffectKey } from "@opendesignbot/core/node/approval-effect-key";
+import type { CalendarOperation } from "@designpod/contracts";
+import { approvalEffectKey } from "@designpod/core/node/approval-effect-key";
 
 /** Same calendar, run and draft retain their identity across retries and equivalent ISO offsets. */
 export function calendarWriteKey(runId: string, operation: CalendarOperation) {

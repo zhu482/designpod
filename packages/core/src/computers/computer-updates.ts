@@ -1,5 +1,5 @@
-import type { ComputerUpdate } from "@opendesignbot/contracts";
-import { COMPUTER_UPDATE_STAGES } from "@opendesignbot/contracts";
+import type { ComputerUpdate } from "@designpod/contracts";
+import { COMPUTER_UPDATE_STAGES } from "@designpod/contracts";
 import { isRetryableError, retryDelayMs } from "../primitives/retry-policy.js";
 
 /** Failed reads retry on this backoff (or the server's Retry-After); nothing else re-reads on a timer. */

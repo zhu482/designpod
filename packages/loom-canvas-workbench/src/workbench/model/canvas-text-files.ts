@@ -1,4 +1,4 @@
-import { canvasTextPath, isWordDocumentFile } from '@loom/contracts';
+import { canvasTextPath, isWordDocumentFile } from '@designpod/canvas-contracts';
 import type { TextDocumentChange } from '../../platform/artifact-bridge';
 import type { CanvasBasicNode } from '../BasicCanvasNode';
 

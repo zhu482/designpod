@@ -1,4 +1,4 @@
-export type { VideoCameraMoveId, VideoCameraSpeed, VideoCameraShot, VideoCameraMove } from '@loom/contracts';
+export type { VideoCameraMoveId, VideoCameraSpeed, VideoCameraShot, VideoCameraMove } from '@designpod/canvas-contracts';
 export {
   VIDEO_CAMERA_MOVES,
   VIDEO_CAMERA_SPEEDS,

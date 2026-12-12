@@ -1,9 +1,9 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EmailEmulator, FakeSandboxProvider, USER_DEVICE_LIMIT } from "@opendesignbot/adapters";
-import { USER_DEVICE_PAIR_PATH } from "@opendesignbot/contracts";
-import { runAsSystem } from "@opendesignbot/db";
+import { EmailEmulator, FakeSandboxProvider, USER_DEVICE_LIMIT } from "@designpod/adapters";
+import { USER_DEVICE_PAIR_PATH } from "@designpod/contracts";
+import { runAsSystem } from "@designpod/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { sessionCookieHeader } from "../../../../packages/testkit/src/index.js";
 import type { AppHandles } from "../app.js";

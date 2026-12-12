@@ -1,4 +1,4 @@
-import type { LoomPersonalAsset, LoomPersonalAssetKind } from "@loom/contracts/ipc";
+import type { LoomPersonalAsset, LoomPersonalAssetKind } from "@designpod/canvas-contracts/ipc";
 import { Effect } from "effect";
 import {
   collectWorkflowLineage,

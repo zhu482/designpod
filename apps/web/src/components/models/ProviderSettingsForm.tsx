@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { ProviderSettingsField } from "@opendesignbot/contracts";
-import type { SettingsFieldProblem } from "@opendesignbot/core";
+import type { ProviderSettingsField } from "@designpod/contracts";
+import type { SettingsFieldProblem } from "@designpod/core";
 import {
   initialSettingsValues,
   keepsSavedSecrets,
@@ -8,7 +8,7 @@ import {
   settingsFormReady,
   settingsSubmission,
   visibleSettingsFields,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import {
   Button,
   Collapsible,
@@ -22,7 +22,7 @@ import {
   Switch,
   ToggleGroup,
   ToggleGroupItem,
-} from "@opendesignbot/ui-web";
+} from "@designpod/ui-web";
 import { ChevronDown as ChevronDownIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useId, useState } from "react";

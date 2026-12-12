@@ -1,4 +1,4 @@
-import type { AgentRunRequest, AgentRuntime } from "@opendesignbot/adapter-kit";
+import type { AgentRunRequest, AgentRuntime } from "@designpod/adapter-kit";
 import { expect, it, vi } from "vitest";
 import { runCachePrefixProbe } from "./cache-probe.js";
 

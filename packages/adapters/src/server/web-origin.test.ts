@@ -1,4 +1,4 @@
-import { expectLinearTime } from "@opendesignbot/contracts/test-timing";
+import { expectLinearTime } from "@designpod/contracts/test-timing";
 import { describe, expect, it } from "vitest";
 import { absoluteHttpOrigin, webOriginFromEnv } from "./server-foundation.js";
 

@@ -1,4 +1,4 @@
-import type { MessageBlock } from "@opendesignbot/contracts";
+import type { MessageBlock } from "@designpod/contracts";
 import { sliceWellFormed } from "../primitives/utf8.js";
 import { speechFromBlocks } from "./speech-text.js";
 

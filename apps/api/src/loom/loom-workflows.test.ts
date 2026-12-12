@@ -5,9 +5,9 @@ import type {
   LoomWorkflowDefinition,
   LoomWorkflowRun,
   LoomWorkflowSummary,
-} from "@loom/contracts/workflow-graph";
-import { createDefaultPresetWorkflows } from "@loom/engine/workflows/workflow-presets";
-import type { Actor } from "@opendesignbot/contracts";
+} from "@designpod/canvas-contracts/workflow-graph";
+import { createDefaultPresetWorkflows } from "@designpod/studio-engine/workflows/workflow-presets";
+import type { Actor } from "@designpod/contracts";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mountLoomRoutes } from "./loom-routes.js";
@@ -1135,7 +1135,7 @@ describe("Loom Workflows Engine & API (/api/loom/workflows/*)", () => {
   });
 
   it("persists skipCanvasDelivery in SQLite and recovers orphaned running runs on restart", async () => {
-    const { LoomWorkflowStore } = await import("@loom/engine/workflows/workflow-store");
+    const { LoomWorkflowStore } = await import("@designpod/studio-engine/workflows/workflow-store");
     const storeDir = join(tmpDir, "restart-recovery-test");
     const store1 = new LoomWorkflowStore(storeDir);
     const wf = store1.create({

@@ -1,6 +1,6 @@
-import { humanizeToolName } from "@opendesignbot/core";
-import type { AuditEventInput } from "@opendesignbot/db";
-import { recordAuditEvent } from "@opendesignbot/db";
+import { humanizeToolName } from "@designpod/core";
+import type { AuditEventInput } from "@designpod/db";
+import { recordAuditEvent } from "@designpod/db";
 import type { RunContext } from "../assembly/run-context.js";
 
 /** A bot's consequential tool call, recorded in its organization's audit log. */

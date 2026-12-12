@@ -1,4 +1,4 @@
-import type { ParsedFigmaShareUrl } from "@loom/contracts";
+import type { ParsedFigmaShareUrl } from "@designpod/canvas-contracts";
 import { onLoomCanvasEvent } from "../platform/canvas-event-bus";
 
 /** How long a link paste waits for the user to finish connecting Figma before it is dropped. */

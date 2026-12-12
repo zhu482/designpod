@@ -19,15 +19,15 @@ import type {
   ScreenSession,
   WorkspaceDirectoryRequest,
   WorkspaceExportLimits,
-} from "@opendesignbot/adapter-kit";
+} from "@designpod/adapter-kit";
 import {
   SandboxFileTooLargeError,
   SandboxUnavailableError,
   SandboxUnresponsiveError,
   WorkspaceTooLargeError,
-} from "@opendesignbot/adapter-kit";
-import { abortableDelay, isRetryableError } from "@opendesignbot/core";
-import { boundedSandboxCommandTimeoutMs } from "@opendesignbot/core/node/sandbox-command";
+} from "@designpod/adapter-kit";
+import { abortableDelay, isRetryableError } from "@designpod/core";
+import { boundedSandboxCommandTimeoutMs } from "@designpod/core/node/sandbox-command";
 import { sandboxNotFoundError } from "../../../computers/sandbox/sandbox-errors.js";
 import {
   boundedComputerActions,

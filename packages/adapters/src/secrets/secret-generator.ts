@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
-import type { GeneratedSecretRules } from "@opendesignbot/contracts";
-import { GENERATED_SECRET_SYMBOLS } from "@opendesignbot/contracts";
+import type { GeneratedSecretRules } from "@designpod/contracts";
+import { GENERATED_SECRET_SYMBOLS } from "@designpod/contracts";
 
 /** A random password or key with at least one character from every allowed kind. */
 export function generateSecretValue(rules: GeneratedSecretRules): string {

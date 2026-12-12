@@ -1,9 +1,9 @@
-import type { Actor, Bot } from "@opendesignbot/contracts";
+import type { Actor, Bot } from "@designpod/contracts";
 import {
   AgentImportCreateInput,
   GROK_BOT_EXPORT_PATH,
   ODB_BOT_EXPORT_PATH,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import { describe, expect, it, vi } from "vitest";
 import type { AgentImportServices } from "./agent-import.js";
 import {

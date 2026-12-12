@@ -1,8 +1,8 @@
 import { existsSync, statSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { isPathInside } from "@loom/engine/fs-utils";
-import { renderHtmlThumbnailsToBuffers } from "@loom/engine/web-design/render-html-thumbnail";
+import { isPathInside } from "@designpod/studio-engine/fs-utils";
+import { renderHtmlThumbnailsToBuffers } from "@designpod/studio-engine/web-design/render-html-thumbnail";
 
 const FIGMA_SNAPSHOT_HTML_RE = /^figma\/([^/]+)\/preview\.html$/i;
 const OFFICIAL_FIGMA_SVG_MARKER = 'data-figma-render="official-rest-svg"';

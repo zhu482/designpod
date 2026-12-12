@@ -1,7 +1,7 @@
 import { t as coreT } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import type { ComposerMention, SlashActionId } from "@opendesignbot/core";
-import { BotAvatar } from "@opendesignbot/ui-web";
+import type { ComposerMention, SlashActionId } from "@designpod/core";
+import { BotAvatar } from "@designpod/ui-web";
 import {
   AudioLines,
   Film as Clapperboard,

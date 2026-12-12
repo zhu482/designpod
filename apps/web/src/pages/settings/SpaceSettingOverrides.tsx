@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
-import type { SpaceSetting } from "@opendesignbot/contracts";
-import { writeSaved } from "@opendesignbot/core/query";
-import { Button } from "@opendesignbot/ui-web";
+import type { SpaceSetting } from "@designpod/contracts";
+import { writeSaved } from "@designpod/core/query";
+import { Button } from "@designpod/ui-web";
 import type { QueryKey } from "@tanstack/react-query";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";

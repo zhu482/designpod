@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
 import { i18n } from "@lingui/core";
-import type { LoomPersonalAsset } from "@loom/contracts";
-import type { DesignSystemAssetSummary } from "@loom/contracts/design-system";
-import type { LoomWorkflowSummary } from "@loom/contracts/workflow-graph";
+import type { LoomPersonalAsset } from "@designpod/canvas-contracts";
+import type { DesignSystemAssetSummary } from "@designpod/canvas-contracts/design-system";
+import type { LoomWorkflowSummary } from "@designpod/canvas-contracts/workflow-graph";
 import { describe, expect, it } from "vitest";
 import { encodeLoomAgentFileUrl } from "../../../lib/loom/loom-api-client";
 

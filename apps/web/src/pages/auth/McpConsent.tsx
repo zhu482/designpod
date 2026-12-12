@@ -1,6 +1,6 @@
 import { Trans } from "@lingui/react/macro";
-import { mcpClientLabel } from "@opendesignbot/contracts/mcp-paths";
-import { Button } from "@opendesignbot/ui-web";
+import { mcpClientLabel } from "@designpod/contracts/mcp-paths";
+import { Button } from "@designpod/ui-web";
 import { useSearchParams } from "react-router-dom";
 import { useSave } from "../../lib/query/query";
 import { AuthFrame } from "./Auth";

@@ -1,15 +1,15 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useTimeout } from "@opendesignbot/chat-ui/hooks";
-import type { LinkFavicons } from "@opendesignbot/chat-ui/web";
-import { LinkFaviconsContext, RemoteImagesContext } from "@opendesignbot/chat-ui/web";
+import { useTimeout } from "@designpod/chat-ui/hooks";
+import type { LinkFavicons } from "@designpod/chat-ui/web";
+import { LinkFaviconsContext, RemoteImagesContext } from "@designpod/chat-ui/web";
 import {
   BOT_MCP_CONSENT_PATH,
   COMPUTER_SIGN_IN_CALLBACK_PATH,
   mobileMcpOAuthReturnUrl,
   PAGE_WEB_APP_SPACE_PARAM,
-} from "@opendesignbot/contracts";
-import { analyticsScreen } from "@opendesignbot/core";
-import { Button, PageCrashFallback } from "@opendesignbot/ui-web";
+} from "@designpod/contracts";
+import { analyticsScreen } from "@designpod/core";
+import { Button, PageCrashFallback } from "@designpod/ui-web";
 import {
   Suspense,
   useEffect,

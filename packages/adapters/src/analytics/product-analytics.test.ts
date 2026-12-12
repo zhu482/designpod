@@ -1,4 +1,4 @@
-import { AnalyticsEvent, AnalyticsScreenInput } from "@opendesignbot/contracts";
+import { AnalyticsEvent, AnalyticsScreenInput } from "@designpod/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createProductAnalytics } from "./product-analytics.js";
 

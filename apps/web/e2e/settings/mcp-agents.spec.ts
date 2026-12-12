@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { McpServer } from "@opendesignbot/contracts";
+import type { McpServer } from "@designpod/contracts";
 import {
   captureScreenshot,
   completeOnboarding,

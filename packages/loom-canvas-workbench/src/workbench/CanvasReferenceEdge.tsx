@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { BaseEdge, EdgeLabelRenderer, getBezierPath, useInternalNode, type ConnectionLineComponentProps, type EdgeProps } from '@xyflow/react';
-import { Button } from '@loom/components';
+import { Button } from '@designpod/canvas-components';
 import { cr } from '../locales/canvas-remainder';
 import { canvasEdgeAnchor, resolveCanvasEdgeGeometry } from './canvas-edge-geometry';
 import { resolveCanvasEdgeKind } from './canvas-edge-rules';

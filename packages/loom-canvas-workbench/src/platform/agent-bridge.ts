@@ -1,6 +1,6 @@
 'use client';
 
-import type { CanvasArtifactGenerationBinding, CanvasTextGenerationBinding } from '@loom/contracts';
+import type { CanvasArtifactGenerationBinding, CanvasTextGenerationBinding } from '@designpod/canvas-contracts';
 import { cr } from '../locales/canvas-remainder';
 
 /**

@@ -1,4 +1,4 @@
-import type { UserDeviceHub } from "@opendesignbot/adapters";
+import type { UserDeviceHub } from "@designpod/adapters";
 
 export interface AppLifecycle {
   awaitIdle?: () => Promise<void>;

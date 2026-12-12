@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
-import type { HistoryReadInput, HistorySearchInput } from "@opendesignbot/contracts";
-import { HISTORY_ATTACHMENTS_PER_RESPONSE, HistoryQueriesSchema } from "@opendesignbot/contracts";
+import type { HistoryReadInput, HistorySearchInput } from "@designpod/contracts";
+import { HISTORY_ATTACHMENTS_PER_RESPONSE, HistoryQueriesSchema } from "@designpod/contracts";
 import {
   attachmentComputerPath,
   originalLowercaseOffset,
   shortenedTextLength,
   textBoundary,
-} from "@opendesignbot/core";
+} from "@designpod/core";
 import { LISTED_ARTIFACT } from "../artifacts/artifact-versions.js";
 import type { PrismaClient } from "../database/client.js";
 import { Prisma } from "../database/client.js";

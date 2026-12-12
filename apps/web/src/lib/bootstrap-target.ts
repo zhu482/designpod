@@ -1,5 +1,5 @@
-import type { AppBootstrap } from "@opendesignbot/contracts";
-import { isReservedAppSegment } from "@opendesignbot/core";
+import type { AppBootstrap } from "@designpod/contracts";
+import { isReservedAppSegment } from "@designpod/core";
 
 export function initialBootstrapTarget(path: string, desktop: boolean) {
   const pathname = path.split(/[?#]/)[0] ?? "";

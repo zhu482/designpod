@@ -1,4 +1,4 @@
-import type { AdapterContext, ManagedConnectorProvider, SecretStore } from "@opendesignbot/adapter-kit";
+import type { AdapterContext, ManagedConnectorProvider, SecretStore } from "@designpod/adapter-kit";
 import {
   BOT_SECRET_VALUE_MAX_LENGTH,
   encodeLoginSecret,
@@ -6,10 +6,10 @@ import {
   MessageBlock as MessageBlockSchema,
   normalizeOneTimeCode,
   SecretAskPurpose,
-} from "@opendesignbot/contracts";
-import { BACKGROUND_HELPER_TRIGGER, isSecretAskBlock } from "@opendesignbot/core";
-import type { PrismaClient, RunSecretWriter } from "@opendesignbot/db";
-import { runCodeKind, runLoginKind, runSecretKind, withTransactionRetry } from "@opendesignbot/db";
+} from "@designpod/contracts";
+import { BACKGROUND_HELPER_TRIGGER, isSecretAskBlock } from "@designpod/core";
+import type { PrismaClient, RunSecretWriter } from "@designpod/db";
+import { runCodeKind, runLoginKind, runSecretKind, withTransactionRetry } from "@designpod/db";
 import type { ApprovalPausedToolResult } from "../approvals/approval-effect.js";
 import {
   internalTerminatingResult,

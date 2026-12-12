@@ -1,15 +1,15 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useTimeout } from "@opendesignbot/chat-ui/hooks";
-import type { Bot, ComputerReleaseReason, Me, Run, ThreadSnapshot } from "@opendesignbot/contracts";
-import { isComputerAllowanceUsed } from "@opendesignbot/contracts";
+import { useTimeout } from "@designpod/chat-ui/hooks";
+import type { Bot, ComputerReleaseReason, Me, Run, ThreadSnapshot } from "@designpod/contracts";
+import { isComputerAllowanceUsed } from "@designpod/contracts";
 import {
   COMPUTER_CONTROL_HEARTBEAT_MS,
   COMPUTER_HEARTBEAT_MS,
   isRetryableError,
   newClientId,
-} from "@opendesignbot/core";
-import { bestEffort } from "@opendesignbot/logging/best-effort";
-import { Button, Spinner } from "@opendesignbot/ui-web";
+} from "@designpod/core";
+import { bestEffort } from "@designpod/logging/best-effort";
+import { Button, Spinner } from "@designpod/ui-web";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ComputerMaintenanceActions } from "../../../components/computers/ComputerMaintenanceActions";

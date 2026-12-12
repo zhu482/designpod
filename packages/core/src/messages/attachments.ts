@@ -1,4 +1,4 @@
-import type { AttachmentMimeType, HistoryToolStep, MessageBlock } from "@opendesignbot/contracts";
+import type { AttachmentMimeType, HistoryToolStep, MessageBlock } from "@designpod/contracts";
 import {
   AGENT_IMPORT_ASK_ACTION_ID,
   ATTACHMENT_COUNT_CEILING,
@@ -6,7 +6,7 @@ import {
   attachmentSizeLabel,
   isAllowedAttachmentMimeType,
   isAttachmentImageMimeType,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import { askOptionLetter, isQuestionAskBlock } from "../asks/ask-kind.js";
 import { sliceWellFormed } from "../primitives/utf8.js";
 import { isApprovalAskBlock, isSecretAskBlock } from "../runs/action-approval.js";

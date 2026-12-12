@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { stdin, stdout } from "node:process";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
-import type { PublicTask } from "@opendesignbot/contracts";
+import type { PublicTask } from "@designpod/contracts";
 import type { Client } from "./client.js";
 import { ApiError, createClient } from "./client.js";
 import { loadConfig, saveConfig } from "./config.js";

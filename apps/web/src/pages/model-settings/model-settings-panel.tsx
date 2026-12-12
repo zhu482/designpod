@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { ModelCredential, ModelSettings } from "@opendesignbot/contracts";
-import { MAX_MODEL_CONTEXT_WINDOW, MAX_MODEL_MAX_TOKENS } from "@opendesignbot/contracts";
-import type { ModelSettingsFields as Fields } from "@opendesignbot/core";
+import type { ModelCredential, ModelSettings } from "@designpod/contracts";
+import { MAX_MODEL_CONTEXT_WINDOW, MAX_MODEL_MAX_TOKENS } from "@designpod/contracts";
+import type { ModelSettingsFields as Fields } from "@designpod/core";
 import {
   credentialModelSettings,
   modelCapabilitiesConfigurable,
@@ -11,10 +11,10 @@ import {
   modelSettingsFields,
   modelSettingsRequest,
   modelSettingsThinkingLevels,
-} from "@opendesignbot/core";
-import { writeSaved } from "@opendesignbot/core/query";
-import { thinkingLevelLabel } from "@opendesignbot/i18n/thinking-level";
-import { Button, ModelSettingsFields } from "@opendesignbot/ui-web";
+} from "@designpod/core";
+import { writeSaved } from "@designpod/core/query";
+import { thinkingLevelLabel } from "@designpod/i18n/thinking-level";
+import { Button, ModelSettingsFields } from "@designpod/ui-web";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { ModelCatalogEntry } from "../../lib/models/model-auth";

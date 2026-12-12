@@ -1,9 +1,9 @@
-import type { AdapterContext, SecretStore } from "@opendesignbot/adapter-kit";
-import { VoiceAccountError } from "@opendesignbot/adapter-kit";
-import type { Actor, BotSettingsValues, VoiceInfo } from "@opendesignbot/contracts";
-import { ThinkingLevelSchema } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { findDefaultVoiceCredential } from "@opendesignbot/db";
+import type { AdapterContext, SecretStore } from "@designpod/adapter-kit";
+import { VoiceAccountError } from "@designpod/adapter-kit";
+import type { Actor, BotSettingsValues, VoiceInfo } from "@designpod/contracts";
+import { ThinkingLevelSchema } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { findDefaultVoiceCredential } from "@designpod/db";
 import {
   connectedModelChoices,
   echoedQuery,

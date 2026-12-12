@@ -1,14 +1,14 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import type { AgentRuntime, JobPublisher, NotificationProvider } from "@opendesignbot/adapter-kit";
-import { historyCompactJob, runJobKey } from "@opendesignbot/adapter-kit";
+import type { AgentRuntime, JobPublisher, NotificationProvider } from "@designpod/adapter-kit";
+import { historyCompactJob, runJobKey } from "@designpod/adapter-kit";
 import {
   CapturingNotificationProvider,
   handoffToGroupBot,
   MessagingTeamChatEmulator,
   messageBot,
-} from "@opendesignbot/adapters";
-import type { MessageBlock, ModelConnectInput, ReplyMode, RunStatus } from "@opendesignbot/contracts";
-import { encodeLoginSecret } from "@opendesignbot/contracts";
+} from "@designpod/adapters";
+import type { MessageBlock, ModelConnectInput, ReplyMode, RunStatus } from "@designpod/contracts";
+import { encodeLoginSecret } from "@designpod/contracts";
 import {
   ACTIVE_RUN_STATUSES,
   attachmentComputerPath,
@@ -16,14 +16,14 @@ import {
   HELPER_RESULT_TRIGGER,
   isTerminal,
   splitToolHistory,
-} from "@opendesignbot/core";
-import type { createDb } from "@opendesignbot/db";
+} from "@designpod/core";
+import type { createDb } from "@designpod/db";
 import {
   chatPreferencesSelect,
   createThreadEvents,
   readJsonColumn,
   storedMessageBlocks,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { z } from "zod";
 import { MailEmulator, address as mailAddress } from "../apps/mail.js";
 import type { HostedApp } from "../apps/mcp-host.js";

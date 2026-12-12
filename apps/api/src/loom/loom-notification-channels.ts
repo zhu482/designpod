@@ -3,4 +3,4 @@ export {
   deliverToNotificationChannel,
   LoomNotificationChannelStore,
   type NotificationDeliveryPayload,
-} from "@loom/engine/notification-channels";
+} from "@designpod/studio-engine/notification-channels";

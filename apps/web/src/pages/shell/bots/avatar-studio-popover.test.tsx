@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import type { BotAvatarSet } from "@opendesignbot/contracts";
-import { DEFAULT_BOT_AVATAR_COLOR } from "@opendesignbot/ui-web";
+import type { BotAvatarSet } from "@designpod/contracts";
+import { DEFAULT_BOT_AVATAR_COLOR } from "@designpod/ui-web";
 import type { ReactNode } from "react";
 import { act, useState } from "react";
 import type { Root } from "react-dom/client";

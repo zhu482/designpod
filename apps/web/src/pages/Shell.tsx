@@ -3,14 +3,14 @@ import {
   emitLoomCanvasEvent,
   onLoomCanvasEvent,
   tagFileWithCanvasNode,
-} from "@loom/canvas-workbench";
-import type { CanvasCardRef } from "@opendesignbot/chat-ui/web";
-import type { Bot } from "@opendesignbot/contracts";
-import { DEFAULT_NEW_BOT_AVATAR_SET } from "@opendesignbot/contracts";
-import { chatWoke, liveActivityLine } from "@opendesignbot/core";
-import { bestEffort } from "@opendesignbot/logging/best-effort";
-import { BotAvatar, Button, toast } from "@opendesignbot/ui-web";
-import { useIsMobile } from "@opendesignbot/ui-web/hooks/use-mobile";
+} from "@designpod/canvas-workbench";
+import type { CanvasCardRef } from "@designpod/chat-ui/web";
+import type { Bot } from "@designpod/contracts";
+import { DEFAULT_NEW_BOT_AVATAR_SET } from "@designpod/contracts";
+import { chatWoke, liveActivityLine } from "@designpod/core";
+import { bestEffort } from "@designpod/logging/best-effort";
+import { BotAvatar, Button, toast } from "@designpod/ui-web";
+import { useIsMobile } from "@designpod/ui-web/hooks/use-mobile";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, Maximize2, PanelBottom, PanelRight, Plus } from "lucide-react";
 import type { Ref, RefObject } from "react";
@@ -120,7 +120,7 @@ const loadLoomCanvasStage = () =>
   import("./shell/loom/LoomCanvasStage").then((m) => ({ default: m.LoomCanvasStage }));
 const LoomCanvasStage = lazy(loadLoomCanvasStage);
 const LoomFigmaImportModalView = lazy(() =>
-  import("@loom/canvas-host/canvas").then((m) => ({ default: m.LoomFigmaImportModalView })),
+  import("@designpod/canvas-host/canvas").then((m) => ({ default: m.LoomFigmaImportModalView })),
 );
 const LoomInspirationView = lazy(() =>
   import("./shell/loom/LoomInspirationView").then((m) => ({ default: m.LoomInspirationView })),

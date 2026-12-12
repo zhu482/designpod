@@ -1,4 +1,4 @@
-import type { Connection, ConnectionCatalogItem, MessageBlock } from "@opendesignbot/contracts";
+import type { Connection, ConnectionCatalogItem, MessageBlock } from "@designpod/contracts";
 import { sliceWellFormed } from "../primitives/utf8.js";
 import { connectionLabelFrom } from "./connection-catalog.js";
 import { featuredConnectorProvidersMatch } from "./featured-connectors.js";

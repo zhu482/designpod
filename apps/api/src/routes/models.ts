@@ -2,8 +2,8 @@ import {
   isSignInRetryRequest,
   isTransientModelError,
   SecretStoreUnavailableError,
-} from "@opendesignbot/adapter-kit";
-import type { CatalogReads, PiOAuthPersist } from "@opendesignbot/adapters";
+} from "@designpod/adapter-kit";
+import type { CatalogReads, PiOAuthPersist } from "@designpod/adapters";
 import {
   assertModelProviderAllowed,
   catalogProviderProbeBaseUrl,
@@ -27,17 +27,17 @@ import {
   subscriptionSignInChoice,
   UNAVAILABLE_MODEL_FOR_AUTH_MESSAGE,
   verifyCatalogProviderApiKey,
-} from "@opendesignbot/adapters";
-import type { Actor, ModelCredential, ThinkingLevel } from "@opendesignbot/contracts";
+} from "@designpod/adapters";
+import type { Actor, ModelCredential, ThinkingLevel } from "@designpod/contracts";
 import {
   backupChoiceKey,
   ConnectionSetupError,
   canonicalPiProviderId,
   OPENAI_COMPATIBLE_PROVIDER_ID,
   usableModelId,
-} from "@opendesignbot/contracts";
-import { ClientError, clampCatalogThinkingLevel } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
+} from "@designpod/contracts";
+import { ClientError, clampCatalogThinkingLevel } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
 import {
   accountPreferencesChangesScope,
   appliedModelRole,
@@ -54,11 +54,11 @@ import {
   updateModelRole,
   withTransactionRetry,
   writeModelRole,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
-import { markExpectedFailure } from "@opendesignbot/logging/hono";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
+import { markExpectedFailure } from "@designpod/logging/hono";
 import { ORPCError } from "@orpc/server";
-import { pickLoomText } from "@loom/engine";
+import { pickLoomText } from "@designpod/studio-engine";
 import {
   assertCompatibleDefaultChange,
   disconnectedModelChoices,

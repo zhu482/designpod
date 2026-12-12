@@ -1,4 +1,4 @@
-import { EncryptedSecretStore, parseModelSecret } from "@opendesignbot/adapters";
+import { EncryptedSecretStore, parseModelSecret } from "@designpod/adapters";
 import { expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { appHandler, handle } from "../router-test-support.js";

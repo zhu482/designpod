@@ -1,4 +1,4 @@
-import { McpServerConfigInput } from "@opendesignbot/contracts";
+import { McpServerConfigInput } from "@designpod/contracts";
 import { describe, expect, it } from "vitest";
 import { buildMcpUpdateMaterial as buildFromParsed } from "./mcp-material.js";
 

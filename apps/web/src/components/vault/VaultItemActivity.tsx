@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { SettingsScope } from "@opendesignbot/contracts";
-import { siteHost } from "@opendesignbot/core";
-import { Button } from "@opendesignbot/ui-web";
+import type { SettingsScope } from "@designpod/contracts";
+import { siteHost } from "@designpod/core";
+import { Button } from "@designpod/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
 import { formatRelativeTime } from "../../lib/locale/relative-time";

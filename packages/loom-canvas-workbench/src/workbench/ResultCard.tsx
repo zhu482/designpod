@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Play } from 'lucide-react';
-import { Button } from '@loom/components';
+import { Button } from '@designpod/canvas-components';
 import { micromark } from 'micromark';
 import { gfm, gfmHtml } from 'micromark-extension-gfm';
 import { rc } from '../locales/result-card';
@@ -10,7 +10,7 @@ import type {
   ArtifactDescriptor,
   JsonValue,
   ResultRenderer,
-} from '@loom/contracts';
+} from '@designpod/canvas-contracts';
 import { projectFileUrl } from '../platform/api-base';
 import { CanvasGeneratingWave } from './CanvasGeneratingWave';
 

@@ -1,10 +1,10 @@
-import type { ModelOAuthBegin } from "@opendesignbot/contracts";
-import { waitForModelOAuthCompletion } from "@opendesignbot/core";
+import type { ModelOAuthBegin } from "@designpod/contracts";
+import { waitForModelOAuthCompletion } from "@designpod/core";
 import type { RpcClient } from "../query/rpc";
 import { rpc } from "../query/rpc";
 
-export type { ModelCatalogEntry, ModelCredential, ModelOAuthBegin } from "@opendesignbot/contracts";
-export { cancelModelOAuthAttempt, finishModelOAuthAttempt } from "@opendesignbot/core";
+export type { ModelCatalogEntry, ModelCredential, ModelOAuthBegin } from "@designpod/contracts";
+export { cancelModelOAuthAttempt, finishModelOAuthAttempt } from "@designpod/core";
 
 /** `client` must be the one that began the sign-in: the login belongs to its space. */
 export async function waitForModelOAuth(

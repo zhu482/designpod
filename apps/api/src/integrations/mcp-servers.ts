@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import type { McpOAuthBroker, McpOAuthSummary, McpStdioPolicy } from "@opendesignbot/adapters";
+import type { McpOAuthBroker, McpOAuthSummary, McpStdioPolicy } from "@designpod/adapters";
 import {
   assertNoMcpEndpointCredential,
   assertSafeRemoteUrl,
@@ -8,23 +8,23 @@ import {
   mcpStdioRefusal,
   recordMcpServerHealth,
   removeMcpServerInTransaction,
-} from "@opendesignbot/adapters";
-import type { Actor, McpServer, McpServerConfigInput } from "@opendesignbot/contracts";
+} from "@designpod/adapters";
+import type { Actor, McpServer, McpServerConfigInput } from "@designpod/contracts";
 import {
   ConnectionSetupError,
   MCP_SERVER_IN_ORGANIZATION,
   mcpOAuthEnvReferences,
-} from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
-import type { McpServer as McpServerRow, Prisma } from "@opendesignbot/db";
+} from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
+import type { McpServer as McpServerRow, Prisma } from "@designpod/db";
 import {
   assertNameFreeWhereAvailable,
   managedOrganizationId,
   organizationServerAt,
   serverSecretIn,
   spaceAvailability,
-} from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+} from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { isAdmin } from "../auth/admins.js";
 import type { RouterDeps } from "../router.js";
 import { computerContext } from "../routes/shared.js";

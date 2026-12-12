@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import type { TransactionalEmail, TransactionalEmailProvider } from "@opendesignbot/adapter-kit";
-import { EmailRecipientRejectedError } from "@opendesignbot/adapter-kit";
-import { cancelResponseBody, parseRetryAfter, readBoundedJsonResponse, retry } from "@opendesignbot/core";
+import type { TransactionalEmail, TransactionalEmailProvider } from "@designpod/adapter-kit";
+import { EmailRecipientRejectedError } from "@designpod/adapter-kit";
+import { cancelResponseBody, parseRetryAfter, readBoundedJsonResponse, retry } from "@designpod/core";
 
 const MAX_RESPONSE_BYTES = 4_096;
 

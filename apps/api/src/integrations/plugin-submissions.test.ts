@@ -1,14 +1,14 @@
-import { EmailEmulator } from "@opendesignbot/adapters";
+import { EmailEmulator } from "@designpod/adapters";
 import {
   INTEGRATION_CLAIMS_PATH,
   PLUGIN_SUBMISSIONS_PATH,
   PluginSubmissionSchema,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const preview = vi.hoisted(() => vi.fn());
-vi.mock("@opendesignbot/adapters", async (original) => ({
-  ...(await original<typeof import("@opendesignbot/adapters")>()),
+vi.mock("@designpod/adapters", async (original) => ({
+  ...(await original<typeof import("@designpod/adapters")>()),
   previewPluginInstall: preview,
 }));
 

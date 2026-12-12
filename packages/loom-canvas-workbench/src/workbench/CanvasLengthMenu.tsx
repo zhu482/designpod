@@ -1,4 +1,4 @@
-import { Button } from '@loom/components';
+import { Button } from '@designpod/canvas-components';
 import { AlignLeft } from 'lucide-react';
 import { requireCanvasMenuRenderer, useCanvasUiHost } from '../platform/ui-host';
 import { cr } from '../locales/canvas-remainder';

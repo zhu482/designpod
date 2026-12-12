@@ -1,4 +1,4 @@
-import { CONNECTOR_AUTH_UNAVAILABLE } from "@opendesignbot/contracts";
+import { CONNECTOR_AUTH_UNAVAILABLE } from "@designpod/contracts";
 
 /** The connector cannot start a sign-in for this app until the app's own auth is set up there. */
 export class ConnectorAuthUnavailableError extends Error {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type * as UiWeb from "@opendesignbot/ui-web";
+import type * as UiWeb from "@designpod/ui-web";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -59,7 +59,7 @@ vi.mock("@lingui/react/macro", () => ({
   }),
 }));
 
-vi.mock("@opendesignbot/ui-web", async (importOriginal) => ({
+vi.mock("@designpod/ui-web", async (importOriginal) => ({
   ...(await importOriginal<typeof UiWeb>()),
   BotAvatar: ({ identity }: { identity?: string }) => (
     <span data-testid={`bot-avatar-${identity ?? "unknown"}`} />

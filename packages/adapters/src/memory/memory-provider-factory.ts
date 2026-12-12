@@ -1,8 +1,8 @@
-import type { DurableMemoryScope, SecretStore, SemanticMemoryProvider } from "@opendesignbot/adapter-kit";
-import type { MemoryProviderDescriptor } from "@opendesignbot/contracts";
-import { settingsFieldProblem, visibleSettingsFields } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+import type { DurableMemoryScope, SecretStore, SemanticMemoryProvider } from "@designpod/adapter-kit";
+import type { MemoryProviderDescriptor } from "@designpod/contracts";
+import { settingsFieldProblem, visibleSettingsFields } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import type { MemoryProviderDefinition } from "./memory-provider-descriptor.js";
 import { knownMemoryProvider, memoryProviders } from "./memory-providers.js";
 

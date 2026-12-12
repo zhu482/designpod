@@ -4,7 +4,7 @@ import { access, mkdir, mkdtemp, readdir, readFile, rm, stat } from "node:fs/pro
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import type { LoomMediaCliStatus } from "@loom/contracts/ipc";
+import type { LoomMediaCliStatus } from "@designpod/canvas-contracts/ipc";
 import {
   readCliConfigMtimeMs,
   readDisabledCliProvidersFromDisk,

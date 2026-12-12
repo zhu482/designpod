@@ -1,5 +1,5 @@
 {
-  "name": "@loom/workbench-ui",
+  "name": "@designpod/workbench-ui",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -18,9 +18,9 @@
     "react-dom": ">=18.3.1"
   },
   "dependencies": {
-    "@loom/components": "workspace:*",
-    "@loom/contracts": "workspace:*",
-    "@loom/workbench-core": "workspace:*",
+    "@designpod/canvas-components": "workspace:*",
+    "@designpod/canvas-contracts": "workspace:*",
+    "@designpod/workbench-core": "workspace:*",
     "lucide-react": "0.468.0",
     "micromark": "4.0.2",
     "micromark-extension-gfm": "3.0.0"

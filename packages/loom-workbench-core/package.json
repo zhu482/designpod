@@ -1,5 +1,5 @@
 {
-  "name": "@loom/workbench-core",
+  "name": "@designpod/workbench-core",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -11,6 +11,6 @@
     "typecheck": "tsrs --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@loom/contracts": "workspace:*"
+    "@designpod/canvas-contracts": "workspace:*"
   }
 }

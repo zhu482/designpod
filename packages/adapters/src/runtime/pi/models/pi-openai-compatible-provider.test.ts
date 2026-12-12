@@ -13,8 +13,8 @@ import {
   ConnectionSetupError,
   ModelConnectInputSchema,
   OPENAI_COMPATIBLE_PROVIDER_ID,
-} from "@opendesignbot/contracts";
-import { deferred } from "@opendesignbot/core/test-async";
+} from "@designpod/contracts";
+import { deferred } from "@designpod/core/test-async";
 import { fetch as undiciFetch } from "undici";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {

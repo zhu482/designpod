@@ -1,4 +1,4 @@
-import type { MessageBlock } from "@opendesignbot/contracts";
+import type { MessageBlock } from "@designpod/contracts";
 import { isToolActivityBlock } from "../runs/tool-activity.js";
 
 export type ChildBotBlock = Extract<MessageBlock, { kind: "child_bot" }>;

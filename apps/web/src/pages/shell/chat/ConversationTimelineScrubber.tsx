@@ -1,6 +1,6 @@
 import { i18n } from "@lingui/core";
 import { useLingui } from "@lingui/react/macro";
-import type { ThreadMessage } from "@opendesignbot/contracts";
+import type { ThreadMessage } from "@designpod/contracts";
 import type { RefObject } from "react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { TimelineNode } from "./conversation-timeline";

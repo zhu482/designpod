@@ -1,8 +1,8 @@
-import type { AdapterContext, GeneratedMedia } from "@opendesignbot/adapter-kit";
-import { MediaGenerationError } from "@opendesignbot/adapter-kit";
-import { ATTACHMENT_MAX_BASE64_LENGTH, ATTACHMENT_MAX_BYTES } from "@opendesignbot/contracts";
-import { deadlineSignal, ResponseTooLargeError } from "@opendesignbot/core";
-import { bestEffort } from "@opendesignbot/logging";
+import type { AdapterContext, GeneratedMedia } from "@designpod/adapter-kit";
+import { MediaGenerationError } from "@designpod/adapter-kit";
+import { ATTACHMENT_MAX_BASE64_LENGTH, ATTACHMENT_MAX_BYTES } from "@designpod/contracts";
+import { deadlineSignal, ResponseTooLargeError } from "@designpod/core";
+import { bestEffort } from "@designpod/logging";
 import { z } from "zod";
 import type { ResolveHostname } from "../web/web-ssrf.js";
 import { fetchSafeWebBytes, readBodyCapped } from "../web/web-ssrf.js";

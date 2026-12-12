@@ -1,6 +1,6 @@
-import type { ProductEvent } from "@opendesignbot/contracts";
-import { BOT_COLOR_LIST } from "@opendesignbot/contracts";
-import type { LogoAvatarActivity } from "@opendesignbot/core";
+import type { ProductEvent } from "@designpod/contracts";
+import { BOT_COLOR_LIST } from "@designpod/contracts";
+import type { LogoAvatarActivity } from "@designpod/core";
 import {
   createLogoAvatarActivityStore,
   initialLogoAvatarSignals,
@@ -8,8 +8,8 @@ import {
   logoAvatarTraits,
   reduceLogoAvatarSignals,
   seededLogoAvatarColor,
-} from "@opendesignbot/core";
-import { BotAvatar, BotAvatarActivityProvider, Button, LogoAvatar } from "@opendesignbot/ui-web";
+} from "@designpod/core";
+import { BotAvatar, BotAvatarActivityProvider, Button, LogoAvatar } from "@designpod/ui-web";
 import { Fragment, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../../src/styles.css";

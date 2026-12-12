@@ -1,5 +1,5 @@
 'use client';
-import '@loom/workbench-ui/styles.css';
+import '@designpod/workbench-ui/styles.css';
 import './canvas-workbench.css';
 import { ClipEditorHostContext, type ClipEditorHost } from './platform/clip-editor-host';
 
@@ -16,7 +16,7 @@ import { ClipEditorHostContext, type ClipEditorHost } from './platform/clip-edit
  */
 
 import { memo, useMemo } from 'react';
-import type { WorkflowResultArtifact, WorkspaceCollabContext } from '@loom/contracts';
+import type { WorkflowResultArtifact, WorkspaceCollabContext } from '@designpod/canvas-contracts';
 
 import Workbench from './Workbench';
 import { CanvasSurfaceProvider } from './platform/canvas-compat';
@@ -56,7 +56,7 @@ export type CanvasWorkbenchSurfaceProps = {
   /** Active Loom sub-project ID (e.g. 'default' or 'proj-xxx') used for SSE incremental delta routing. */
   canvasProjectId?: string;
   /** Host-owned workflow projection. The canvas must not start a second poll. */
-  workflowRuns?: import("@loom/contracts").WorkflowCanvasRun[];
+  workflowRuns?: import("@designpod/canvas-contracts").WorkflowCanvasRun[];
   workflowRunsError?: string;
   workflowArtifacts?: WorkflowResultArtifact[];
   onWorkflowArtifactsRefresh?: () => Promise<void> | void;

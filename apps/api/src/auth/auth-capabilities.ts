@@ -1,7 +1,7 @@
-import type { TransactionalEmailProvider } from "@opendesignbot/adapter-kit";
-import type { Auth } from "@opendesignbot/auth";
-import { publicSignInProviders } from "@opendesignbot/auth";
-import type { AuthCapabilities } from "@opendesignbot/contracts";
+import type { TransactionalEmailProvider } from "@designpod/adapter-kit";
+import type { Auth } from "@designpod/auth";
+import { publicSignInProviders } from "@designpod/auth";
+import type { AuthCapabilities } from "@designpod/contracts";
 import type { Hono } from "hono";
 import type { BillingService } from "../billing/billing.js";
 import type { AppEnv } from "../env.js";

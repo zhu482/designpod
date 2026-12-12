@@ -1,5 +1,5 @@
 import type { Message } from "@earendil-works/pi-ai";
-import { modelImageLimitError } from "@opendesignbot/core";
+import { modelImageLimitError } from "@designpod/core";
 import {
   SCREENSHOT_REMOVED_NOTE,
   STALE_PAGE_STATE_NOTE,

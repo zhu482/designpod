@@ -1,5 +1,5 @@
 import "../../src/styles.css";
-import { BotAvatar } from "@opendesignbot/ui-web";
+import { BotAvatar } from "@designpod/ui-web";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 

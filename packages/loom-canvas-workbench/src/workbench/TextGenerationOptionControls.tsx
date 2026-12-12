@@ -1,5 +1,5 @@
 import React from 'react';
-import { type ArtifactTextOptions } from '@loom/contracts';
+import { type ArtifactTextOptions } from '@designpod/canvas-contracts';
 import { CanvasLengthMenu } from './CanvasLengthMenu';
 import { cr } from '../locales/canvas-remainder';
 

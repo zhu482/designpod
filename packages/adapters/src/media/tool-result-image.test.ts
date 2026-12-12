@@ -1,5 +1,5 @@
-import type { AgentToolExecutionResult } from "@opendesignbot/adapter-kit";
-import { createLogger, getLogger, installLogger } from "@opendesignbot/logging";
+import type { AgentToolExecutionResult } from "@designpod/adapter-kit";
+import { createLogger, getLogger, installLogger } from "@designpod/logging";
 import sharp from "sharp";
 import { afterEach, describe, expect, it } from "vitest";
 import {

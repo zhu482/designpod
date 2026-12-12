@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@loom/components";
+import { Button } from "@designpod/canvas-components";
 import type {
   LoomFigmaImportResult,
   ParsedFigmaClipboardPayload,
@@ -13,7 +13,7 @@ import type {
   WorkflowResultArtifact,
   WorkflowResultInteractionResponse,
   WorkflowResultSyncDetail,
-} from "@loom/contracts";
+} from "@designpod/canvas-contracts";
 import {
   canvasArtifactProjection,
   dispatchLoomToast,
@@ -26,7 +26,7 @@ import {
   WORKFLOW_RESULT_SYNC_EVENT,
   withCanvasResultHistory,
   workflowResultSupportsSurface,
-} from "@loom/contracts";
+} from "@designpod/canvas-contracts";
 import {
   CREATION_ORIGIN_X,
   CREATION_ORIGIN_Y,
@@ -37,8 +37,8 @@ import {
   inferArtifactGroupFromNodeKind,
   placeBatchCardsInGrid,
   resolveCanvasCardDefaultSize,
-} from "@loom/contracts/canvas-layout";
-import type { WorkflowEditorConfig } from "@loom/workbench-core";
+} from "@designpod/canvas-contracts/canvas-layout";
+import type { WorkflowEditorConfig } from "@designpod/workbench-core";
 import type { Node as FlowNode } from "@xyflow/react";
 import {
   BookOpen,

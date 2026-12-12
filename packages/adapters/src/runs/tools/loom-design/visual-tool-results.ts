@@ -1,9 +1,9 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
-import type { DesignSystemAsset } from "@loom/contracts/design-system";
-import type { LoomDesignSystemStore } from "@loom/engine/design-system";
-import type { LoomInspirationService } from "@loom/engine/inspiration/inspiration-service";
-import type { LoomPersonalAssetStore } from "@loom/engine/personal-assets-store";
-import type { AgentInputImage } from "@opendesignbot/adapter-kit";
+import type { DesignSystemAsset } from "@designpod/canvas-contracts/design-system";
+import type { LoomDesignSystemStore } from "@designpod/studio-engine/design-system";
+import type { LoomInspirationService } from "@designpod/studio-engine/inspiration/inspiration-service";
+import type { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
+import type { AgentInputImage } from "@designpod/adapter-kit";
 import { detectImageMimeType } from "../../../media/image-mime-type.js";
 
 const MAX_PREVIEW_BYTES = 6 * 1024 * 1024;

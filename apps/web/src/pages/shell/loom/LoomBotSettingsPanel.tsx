@@ -7,15 +7,15 @@ import type {
   ComputerMode,
   ModelCatalogEntry,
   ThinkingLevel,
-} from "@opendesignbot/contracts";
+} from "@designpod/contracts";
 import {
   BOT_NAME_MAX_LENGTH,
   BUILTIN_TOOL_NAMES,
   resolveBotAvatarSet,
-} from "@opendesignbot/contracts";
-import { botModelState, modelOptionKey } from "@opendesignbot/core";
-import { localizeModelEntry } from "@opendesignbot/i18n/model-provider";
-import { Button, Input, Switch, Textarea } from "@opendesignbot/ui-web";
+} from "@designpod/contracts";
+import { botModelState, modelOptionKey } from "@designpod/core";
+import { localizeModelEntry } from "@designpod/i18n/model-provider";
+import { Button, Input, Switch, Textarea } from "@designpod/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { LucideIcon } from "lucide-react";
 import {

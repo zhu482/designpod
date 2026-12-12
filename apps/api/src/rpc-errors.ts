@@ -8,13 +8,13 @@ import {
   SandboxUnavailableError,
   SandboxUnresponsiveError,
   VoiceAccountError,
-} from "@opendesignbot/adapter-kit";
-import { ComputerRecoveryRequiredError } from "@opendesignbot/adapters";
-import { ConnectionSetupError } from "@opendesignbot/contracts";
-import { ClientError } from "@opendesignbot/core";
-import { databaseOutage, IsolationError, ProviderTransactionBusyError } from "@opendesignbot/db";
-import { enrichLogContext, getLogContext, getLogger, wasReportedError } from "@opendesignbot/logging";
-import { markExpectedFailure } from "@opendesignbot/logging/hono";
+} from "@designpod/adapter-kit";
+import { ComputerRecoveryRequiredError } from "@designpod/adapters";
+import { ConnectionSetupError } from "@designpod/contracts";
+import { ClientError } from "@designpod/core";
+import { databaseOutage, IsolationError, ProviderTransactionBusyError } from "@designpod/db";
+import { enrichLogContext, getLogContext, getLogger, wasReportedError } from "@designpod/logging";
+import { markExpectedFailure } from "@designpod/logging/hono";
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { clientErrorStatus } from "./client-error-status.js";

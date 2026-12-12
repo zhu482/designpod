@@ -1,12 +1,12 @@
-import type { JobPublisher } from "@opendesignbot/adapter-kit";
-import type { LabFeature } from "@opendesignbot/contracts";
+import type { JobPublisher } from "@designpod/adapter-kit";
+import type { LabFeature } from "@designpod/contracts";
 import {
   hasLab,
   isTicketCompletedStatus,
   resolveLabs,
   TicketStatusSchema,
-} from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
+} from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
 import { wakeRun } from "../runs/wakeups/wake-run.js";
 import { ticketWakePrompt } from "../runs/wakeups/wakes.prompt.js";
 

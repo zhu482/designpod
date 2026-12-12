@@ -1,6 +1,6 @@
-import type { JobPublisher } from "@opendesignbot/adapter-kit";
-import type { LabFeature } from "@opendesignbot/contracts";
-import type { BoardEvents, PrismaClient } from "@opendesignbot/db";
+import type { JobPublisher } from "@designpod/adapter-kit";
+import type { LabFeature } from "@designpod/contracts";
+import type { BoardEvents, PrismaClient } from "@designpod/db";
 import { wakeTicketAssignee } from "./ticket-wake.js";
 
 export type TicketChange = {

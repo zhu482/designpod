@@ -1,10 +1,10 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { ChatMarkdown } from "@opendesignbot/chat-ui/web";
-import type { LoginFieldInput } from "@opendesignbot/contracts";
-import { loginCardFields, normalizeOneTimeCode, vaultKind } from "@opendesignbot/contracts";
-import { siteHost } from "@opendesignbot/core";
-import { secretAnswerErrorText } from "@opendesignbot/i18n/vault";
-import { Button, Input } from "@opendesignbot/ui-web";
+import { ChatMarkdown } from "@designpod/chat-ui/web";
+import type { LoginFieldInput } from "@designpod/contracts";
+import { loginCardFields, normalizeOneTimeCode, vaultKind } from "@designpod/contracts";
+import { siteHost } from "@designpod/core";
+import { secretAnswerErrorText } from "@designpod/i18n/vault";
+import { Button, Input } from "@designpod/ui-web";
 import { Check } from "lucide-react";
 import { useState } from "react";
 import { useEventListener } from "../../lib/use-event-listener";

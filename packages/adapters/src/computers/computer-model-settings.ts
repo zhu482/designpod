@@ -1,9 +1,9 @@
-import type { AgentRunModel } from "@opendesignbot/adapter-kit";
-import { isModelCredentialRejected } from "@opendesignbot/adapter-kit";
-import { modelRoleConnectionId } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
-import { appliedModelRole } from "@opendesignbot/db";
-import { getLogger } from "@opendesignbot/logging";
+import type { AgentRunModel } from "@designpod/adapter-kit";
+import { isModelCredentialRejected } from "@designpod/adapter-kit";
+import { modelRoleConnectionId } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { appliedModelRole } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import {
   PINNED_PROVIDER_NOT_CONNECTED,
   UNKNOWN_PROVIDER_MODEL,

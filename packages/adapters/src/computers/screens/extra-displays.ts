@@ -1,4 +1,4 @@
-import type { ComputerAction, ComputerInput } from "@opendesignbot/adapter-kit";
+import type { ComputerAction, ComputerInput } from "@designpod/adapter-kit";
 import { clampRounded, shellQuote } from "./computer-support.js";
 export interface ExtraDisplayLayout {
   display: string;

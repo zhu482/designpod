@@ -1,4 +1,4 @@
-import type { ThreadMessage } from "@opendesignbot/contracts";
+import type { ThreadMessage } from "@designpod/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadPeerHistory } from "./peer-history.js";
 

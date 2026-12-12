@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
-import type { PortableFile } from "@opendesignbot/adapter-kit";
-import { FakeSandboxProvider } from "@opendesignbot/adapters";
+import type { PortableFile } from "@designpod/adapter-kit";
+import { FakeSandboxProvider } from "@designpod/adapters";
 import { describe, expect, it } from "vitest";
 import { startModelEmulator } from "../model-emulator.js";
 import type { ContactsRecordedStep, ContactsRecording } from "./computer-recording.js";

@@ -1,9 +1,9 @@
 import type { OAuthCredential } from "@earendil-works/pi-ai";
-import type { SecretStore } from "@opendesignbot/adapter-kit";
-import type { ThinkingLevel } from "@opendesignbot/contracts";
-import { ThinkingLevelSchema } from "@opendesignbot/contracts";
-import { readResponseWithin } from "@opendesignbot/core";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { SecretStore } from "@designpod/adapter-kit";
+import type { ThinkingLevel } from "@designpod/contracts";
+import { ThinkingLevelSchema } from "@designpod/contracts";
+import { readResponseWithin } from "@designpod/core";
+import type { PrismaClient } from "@designpod/db";
 import type { StoredModelSecret } from "../../../models/model-secret.js";
 import { parseModelSecret } from "../../../models/model-secret.js";
 import { listAvailablePiCatalog } from "./pi-catalog-availability.js";

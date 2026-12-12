@@ -1,4 +1,4 @@
-import type { ConnectionCatalogItem } from "@opendesignbot/contracts";
+import type { ConnectionCatalogItem } from "@designpod/contracts";
 import { expect, it } from "vitest";
 import { connectedAppMarks } from "./connected-apps.js";
 

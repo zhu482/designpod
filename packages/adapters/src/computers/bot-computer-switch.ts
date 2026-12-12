@@ -1,15 +1,15 @@
-import type { AgentHomeStore, SandboxProvider } from "@opendesignbot/adapter-kit";
-import { createAdapterContext } from "@opendesignbot/adapter-kit";
-import type { Actor, Bot, ComputerMode } from "@opendesignbot/contracts";
-import { ACTIVE_RUN_STATUSES, ClientError, computerUsingRuns } from "@opendesignbot/core";
-import type { createRepos, PrismaClient, ThreadEvents } from "@opendesignbot/db";
+import type { AgentHomeStore, SandboxProvider } from "@designpod/adapter-kit";
+import { createAdapterContext } from "@designpod/adapter-kit";
+import type { Actor, Bot, ComputerMode } from "@designpod/contracts";
+import { ACTIVE_RUN_STATUSES, ClientError, computerUsingRuns } from "@designpod/core";
+import type { createRepos, PrismaClient, ThreadEvents } from "@designpod/db";
 import {
   expireComputerExecutionLeases,
   hasActiveComputerControl,
   IsolationError,
   isRecordNotFound,
   recordComputerRunEnd,
-} from "@opendesignbot/db";
+} from "@designpod/db";
 import { toComputerRef } from "./computer-lifecycle.js";
 import { checkpointAndStopComputer } from "./computer-workspace.js";
 import { endTeachingWithLease } from "./screens/computer-control.js";
