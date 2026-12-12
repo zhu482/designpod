@@ -1,7 +1,7 @@
-# ODB 全品类灵感资产审美筛选与去重规范（v1）
+# DesignPod 全品类灵感资产审美筛选与去重规范（v1）
 
-> **配套关系**：本规范是入库前的「**选品与审美闸门**」，与下游 [unified-asset-taxonomy-v1.zh-CN.md](./unified-asset-taxonomy-v1.zh-CN.md)（统一美学打标）及 Cloudflare R2 发布流水线（`odb-assets-ops`）共同组成 ODB 灵感资产全生命周期闭环：**选品筛图 → 统一打标 → CDN 热更新**。  
-> **全局可执行 Skill 与脚本模板**：`odb-inspiration-curation`（含视觉校准锚点图、去重拼图脚本、Antigravity 内置 Flash 并发工作流模板与本地人工终审台）。
+> **配套关系**：本规范是入库前的「**选品与审美闸门**」，与下游 [unified-asset-taxonomy-v1.zh-CN.md](./unified-asset-taxonomy-v1.zh-CN.md)（统一美学打标）及 Cloudflare R2 发布流水线（`dp-assets-ops`）共同组成 DesignPod 灵感资产全生命周期闭环：**选品筛图 → 统一打标 → CDN 热更新**。  
+> **全局可执行 Skill 与脚本模板**：`dp-inspiration-curation`（含视觉校准锚点图、去重拼图脚本、Antigravity 内置 Flash 并发工作流模板与本地人工终审台）。
 
 ---
 

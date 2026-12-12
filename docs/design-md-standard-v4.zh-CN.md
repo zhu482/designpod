@@ -1,8 +1,8 @@
 # DesignPod `DESIGN.md` v4 统一标准规范（封版定稿）
 
 > **状态**：**正式封版（v4.0 · 唯一标准）**  
-> **适用范围**：DesignPod（ODB）网址提取、图片提取、画布浏览器快照提取、用户导入、以及官方设计规范库（全部统一输出与校验此规范；旧版 v2.4 规范正式废弃）。  
-> **生态定位**：**Google `DESIGN.md`（`version: "alpha"`）兼容超集**——所有标准 Token 键名与 `{path.to.token}` 引用 100% 兼容 `@google/design.md` CLI、Google Stitch、Claude Code、Cursor 等工具，零适配直接读取；在此底座上融合全网头部项目高价值细项与 ODB 4 大高定增量。
+> **适用范围**：DesignPod 网址提取、图片提取、画布浏览器快照提取、用户导入、以及官方设计规范库（全部统一输出与校验此规范；旧版 v2.4 规范正式废弃）。  
+> **生态定位**：**Google `DESIGN.md`（`version: "alpha"`）兼容超集**——所有标准 Token 键名与 `{path.to.token}` 引用 100% 兼容 `@google/design.md` CLI、Google Stitch、Claude Code、Cursor 等工具，零适配直接读取；在此底座上融合全网头部项目高价值细项与 DesignPod 4 大高定增量。
 
 ---
 
@@ -22,11 +22,11 @@
 
 ## 二、顶部 YAML Frontmatter 规范（Google 兼容超集）
 
-顶部 `--- ... ---` 同时承载 **Google 标准 Token 层** 与 **ODB / CJK 静默兼容扩展层**：
+顶部 `--- ... ---` 同时承载 **Google 标准 Token 层** 与 **DesignPod / CJK 静默兼容扩展层**：
 
 ```yaml
 ---
-# 1. Google 标准元信息 + ODB 检索扩展
+# 1. Google 标准元信息 + DesignPod 检索扩展
 version: "alpha"
 schema: "loom.design-system/v4"
 name: "<站点或系统名>"
@@ -182,7 +182,7 @@ components:
 
 ## 五、100 分制审核门禁标准（`compiler.ts` 自动验收）
 
-入库与发布前由 ODB 编译器自动执行门禁，全部通过且总分 `>= 90` 方可入正式库：
+入库与发布前由 DesignPod 编译器自动执行门禁，全部通过且总分 `>= 90` 方可入正式库：
 
 1. **YAML 与 Frontmatter 门禁（20 分）**：YAML 零语法错误；必填 `schema`、`name`、`polarity`、`facets`、核心 Token 树完整；所有 `{category.key}` 组件引用 100% 可解析、零悬空引用。
 2. **对比度门禁（15 分）**：原生极性下 `on-background / background >= 4.5:1` 且 `on-primary / primary >= 4.5:1`。

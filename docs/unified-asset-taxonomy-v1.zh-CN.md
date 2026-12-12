@@ -1,4 +1,4 @@
-# ODB 统一资产标签规范 v1（Unified Asset Taxonomy）
+# DesignPod 统一资产标签规范 v1（Unified Asset Taxonomy）
 
 > **唯一真源（Single Source of Truth）**：`packages/loom-contracts/src/asset-taxonomy.ts`（导出路径 `@designpod/canvas-contracts/asset-taxonomy`）。
 > 本文档用于人工查阅与新资产接入约束；**一切代码枚举、VLM 打标提示词、CDN 发布校验闸门与检索引擎必须直接引用代码模块，严禁另抄一份私有词表。**
@@ -25,7 +25,7 @@
 | `domain` | `ai` / `dev-tech` / `saas` / `fintech` / `creative` / `consumer` / `health` / `media` | 行业与业务场景（多选 1~2 项） |
 | `style` | `minimal` / `editorial` / `precision` / `organic` / `dark-glow` / `swiss-grid` / `glass-3d` / `vibrant` | 美学流派（多选 1~3 项） |
 | `density` | `airy`（高留白） / `comfortable`（均衡） / `compact`（紧凑） | 空间留白密度 |
-| `aestheticScore` | 可选整数 `1..9`（由 `odb-inspiration-curation` 写入） | `8~9` 尖货（检索高加权）、`7` 精选可用、`≤5` 淘汰不进主库 |
+| `aestheticScore` | 可选整数 `1..9`（由 `dp-inspiration-curation` 写入） | `8~9` 尖货（检索高加权）、`7` 精选可用、`≤5` 淘汰不进主库 |
 | `mood` | 2~3 个简洁中文氛围词 | 如 `克制`、`冷静`、`松弛`、`先锋` |
 | `visualKeywords` / `visualKeywordsEn` | 4~8 个中英视觉细词 | 兜住长尾细分审美特征，禁止空洞站点套话 |
 | `visualSummary` / `visualSummaryEn` | 1 句看图实话（20~60 字） | 描述真实配色、首屏骨架、主角内容与材质质感 |
@@ -85,15 +85,15 @@
 
 1. **先筛选打分，再对过线精品增量精标（合体闭环）**：
    ```bash
-   # 0) 先按 odb-inspiration-curation 跑去重 + 联系表 1~9 分审美筛选，产出 scores.json
+   # 0) 先按 dp-inspiration-curation 跑去重 + 联系表 1~9 分审美筛选，产出 scores.json
 
    # 1) 仅拉取 >= 7 分且未打标精品的本地图片与最新规范字典（直接省 60%~70% 算力）
-   npx tsx scripts/enrich-inspiration-taxonomy.ts --kind web --prepare-batch --out-dir /tmp/odb-tax-web --curation-scores /tmp/scores.json --min-score 7
+   npx tsx scripts/enrich-inspiration-taxonomy.ts --kind web --prepare-batch --out-dir /tmp/dp-tax-web --curation-scores /tmp/scores.json --min-score 7
 
    # 2) 由 Antigravity 内置 Flash 多模态工作流并发看图，输出 results.json
 
    # 3) 严格归一化 + 自动写入 aestheticScore + 枚举校验 + 原子回写目录
-   npx tsx scripts/enrich-inspiration-taxonomy.ts --kind web --apply-batch /tmp/odb-tax-web/results.json --curation-scores /tmp/scores.json
+   npx tsx scripts/enrich-inspiration-taxonomy.ts --kind web --apply-batch /tmp/dp-tax-web/results.json --curation-scores /tmp/scores.json
 
    # 仅体检校验覆盖率与合法性（零模型调用）
    npx tsx scripts/enrich-inspiration-taxonomy.ts --kind web --validate-only
