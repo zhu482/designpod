@@ -245,6 +245,36 @@ export function evaluateDeckSlideMetrics(
         ),
       );
     }
+    if (typeof slide.borderedBoxCount === "number" && slide.borderedBoxCount >= 4) {
+      issues.push(
+        issue(
+          "warning",
+          "deck-weak-hierarchy",
+          n,
+          `出现 ${slide.borderedBoxCount} 个带全边框矩形盒子（画面显碎、焦点分散）；请拆除多余外框与框套框，让图表直接落底，改用隐形 12 列栅格与 8px 亲密间距排布。`,
+        ),
+      );
+    }
+    if (typeof slide.hairlineRuleCount === "number" && slide.hairlineRuleCount >= 7) {
+      issues.push(
+        issue(
+          "warning",
+          "deck-weak-hierarchy",
+          n,
+          `出现 ${slide.hairlineRuleCount} 条分割线（线条过碎切乱页面）；请删减至 ≤2 条，改用留白距离与字阶区分层级。`,
+        ),
+      );
+    }
+    if (slide.corruptedMarkup && slide.corruptedMarkup.length > 0) {
+      issues.push(
+        issue(
+          "error",
+          "deck-placeholder-text",
+          n,
+          `检测到补丁结构损坏（${slide.corruptedMarkup.join("、")}），必须回滚或完整恢复 <svg> 外壳并清除补丁标记。`,
+        ),
+      );
+    }
     if (slide.footerOccluded) {
       issues.push(
         issue(
@@ -307,9 +337,9 @@ export function evaluateDeckSlideMetrics(
       );
     }
 
-    if (slide.pills >= 3) {
+    if (slide.pills >= 2) {
       issues.push(
-        issue("warning", "deck-pill-badges", n, `出现 ${slide.pills} 个胶囊标签，改成纯文字眉标。`),
+        issue("warning", "deck-pill-badges", n, `出现 ${slide.pills} 个行内胶囊标签，请改为纯净无框文字排印。`),
       );
     }
 
@@ -335,21 +365,21 @@ export function evaluateDeckSlideMetrics(
       slide.rhythm !== "anchor"
     ) {
       const parts = [
-        ...body.map((t) => ({ y: t.y, h: t.h })),
-        ...slide.media.map((m) => ({ y: m.y, h: m.h })),
-        ...slide.boxes.map((b) => ({ y: b.y, h: b.h })),
-      ].filter((p) => p.h > 0);
+        ...body.map((t) => ({ x: t.x, y: t.y, w: t.w, h: t.h })),
+        ...slide.media.map((m) => ({ x: m.x, y: m.y, w: m.w, h: m.h })),
+        ...slide.boxes.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h })),
+      ].filter((p) => p.h > 0 && p.w > 0);
       if (parts.length > 0) {
         const top = Math.min(...parts.map((p) => p.y));
         const bottom = Math.max(...parts.map((p) => p.y + p.h));
-        const used = (Math.min(bottom, FH) - Math.max(top, 0)) / FH;
-        if (used < 0.5) {
+        const usedY = (Math.min(bottom, FH) - Math.max(top, 0)) / FH;
+        if (usedY < 0.45) {
           issues.push(
             issue(
               "warning",
               "deck-hollow-slide",
               n,
-              `内容只占画面高度的 ${Math.round(used * 100)}%，页面空洞；加内容或改成呼吸页。`,
+              `内容只占画面高度的 ${Math.round(usedY * 100)}%，页面空洞；加内容或改成呼吸页。`,
             ),
           );
         }

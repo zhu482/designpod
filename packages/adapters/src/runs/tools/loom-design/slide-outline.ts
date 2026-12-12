@@ -64,6 +64,7 @@ export interface SlideOutlineSlide {
   readonly items: readonly SlideOutlineItem[];
   readonly image: string;
   readonly imageTreatment?: LoomImageTreatment | undefined;
+  readonly followsHeroSubject?: boolean | undefined;
 }
 
 export interface SlideOutline {
@@ -201,6 +202,7 @@ export function normalizeSlideOutline(
     items: SlideOutlineItem[];
     image: string;
     imageTreatment?: LoomImageTreatment | undefined;
+    followsHeroSubject?: boolean | undefined;
   };
 
   let drafts: Draft[] = [];
@@ -227,6 +229,7 @@ export function normalizeSlideOutline(
       items: sanitizeItems(s.items),
       image: str(s.image, 160),
       ...(isLoomImageTreatment(s.imageTreatment) ? { imageTreatment: s.imageTreatment } : {}),
+      ...(idx > 0 && s.followsHeroSubject === true ? { followsHeroSubject: true } : {}),
     });
   });
   if (drafts.length < 2) return undefined;
@@ -340,6 +343,7 @@ export function normalizeSlideOutline(
       items: d.items,
       image,
       ...(imageTreatment ? { imageTreatment } : {}),
+      ...(image && d.followsHeroSubject === true ? { followsHeroSubject: true } : {}),
     };
   });
 

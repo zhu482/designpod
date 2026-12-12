@@ -214,4 +214,31 @@ describe("surgical-patch", () => {
     expect(res.content).toContain('<svg viewBox="0 0 1152 400"><defs>');
     expect(res.content).not.toContain('</div><pattern id="s4-hatch"');
   });
+
+  it("rejects patches that leak raw === markers or leave orphaned <g>/<text> outside <svg>", () => {
+    const deckHtml = `<!doctype html><html><body>
+      <section class="loom-slide" data-loom-slide="4">
+        <div class="s4-main"><svg viewBox="0 0 800 360"><g id="s4-col-1"><text x="20" y="40">01 清洁配方</text></g></svg></div>
+      </section>
+    </body></html>`;
+
+    const res = applySurgicalPatches(
+      deckHtml,
+      [
+        {
+          search: '<svg viewBox="0 0 800 360">',
+          replace: '<div class="s4-broken">',
+        },
+        {
+          search: "</svg>",
+          replace: "\n===\n</div>",
+        },
+      ],
+      "presentation",
+    );
+
+    expect(res.appliedCount).toBe(0);
+    expect(res.failedCount).toBe(2);
+    expect(res.content).toBe(deckHtml);
+  });
 });

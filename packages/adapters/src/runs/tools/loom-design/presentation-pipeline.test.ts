@@ -159,8 +159,30 @@ describe("presentation-pipeline", () => {
         coreMessage: "中央到郡县",
         items: [{ label: "中央", detail: "委派" }],
         image: "",
-      }).category,
-    ).toBe("架构 / 流程拆解");
+      }),
+    ).toMatchObject({ sourceKind: "dataviz", category: "架构与流程图" });
+    expect(
+      classifySlideLayoutReference({
+        role: "metrics",
+        archetype: "chart-focus",
+        rhythm: "dense",
+        title: "实测吞吐与延迟对比",
+        coreMessage: "42ms vs 680ms",
+        items: [],
+        image: "",
+      }),
+    ).toMatchObject({ sourceKind: "dataviz", category: "柱状 / 条形图" });
+    expect(
+      classifySlideLayoutReference({
+        role: "metrics",
+        archetype: "chart-focus",
+        rhythm: "dense",
+        title: "投放预算结构与 ROI 目标",
+        coreMessage: "小红书 45% / 线下 35% / 联名 20%",
+        items: [],
+        image: "",
+      }),
+    ).toMatchObject({ sourceKind: "dataviz", category: "环形 / 饼图" });
     expect(
       classifySlideLayoutReference({
         role: "breakdown",
@@ -578,5 +600,108 @@ describe("presentation-pipeline", () => {
     );
     expect(block).not.toContain("配图：editorial studio desk");
     expect(block).toContain("严禁插入任何外部 URL");
+  });
+
+  it("chains Slide 1 hero image as I2I reference into followsHeroSubject slides when model supports reference images", async () => {
+    const workspacePath = mkdtempSync(path.join(tmpdir(), "loom-hero-series-"));
+    const inspSvc = makeMockInspirationService();
+    const outlineJson = JSON.stringify({
+      mode: "speaker",
+      storyline: "Hardware launch",
+      titleGrammar: "topic",
+      visualDirection: {
+        deckAesthetic: "科技发布会",
+        tone: "dark",
+        aesthetic: "Obsidian Keynote",
+        iconFamily: "lucide",
+        darkBg: "#0A0A0B",
+        accent: "#D4845A",
+      },
+      slides: [
+        {
+          role: "cover",
+          archetype: "poster-bleed",
+          rhythm: "anchor",
+          title: "MONOLITH",
+          coreMessage: "Desktop AI workstation",
+          visualAnchor: "Hero studio shot",
+          items: [],
+          image: "Matte black CNC anodized aluminum desktop cube with subtle warm copper seam",
+          imageTreatment: "seamless-bleed",
+        },
+        {
+          role: "case",
+          archetype: "split-editorial",
+          rhythm: "dense",
+          title: "无孔风道",
+          coreMessage: "Macro thermal design",
+          visualAnchor: "Macro chamfer detail",
+          items: [{ label: "静音", detail: "18 dB" }],
+          image: "Macro close-up of top edge thermal seam and anodized aluminum chamfer",
+          imageTreatment: "editorial-shape",
+          followsHeroSubject: true,
+        },
+        {
+          role: "closing",
+          archetype: "closing-action",
+          rhythm: "anchor",
+          title: "今日预订",
+          coreMessage: "¥19,999 起",
+          visualAnchor: "Closing silhouette",
+          items: [],
+          image: "",
+        },
+      ],
+    });
+    const runtime = {
+      async *run(req: { instructions: string }) {
+        if (req.instructions.includes("presentation strategist")) {
+          yield { type: "text", text: outlineJson };
+          yield { type: "done", text: outlineJson };
+          return;
+        }
+        yield { type: "done", text: "" };
+      },
+    };
+    const generateCalls: Array<{ prompt?: string; image?: string }> = [];
+    const generateSpy = vi.fn(async (req: { prompt?: string; image?: string }) => {
+      generateCalls.push(req);
+      return { taskId: `task-${generateCalls.length}` };
+    });
+    const waitSpy = vi.fn(async (taskId: string) => ({
+      status: "done",
+      file: {
+        name: taskId === "task-1" ? "outputs/images/hero-monolith.jpg" : "outputs/images/macro-detail.jpg",
+      },
+    }));
+
+    const res = await preparePresentationDeckContext({
+      runtime: runtime as unknown as AgentRuntime,
+      runModel: { provider: "openai", id: "gpt-5", apiKey: "test" } as AgentRunModel,
+      botId: "chief",
+      spaceId: "space-1",
+      userId: "user-1",
+      title: "MONOLITH",
+      prompt: "暗黑极简科技发布会",
+      workspacePath,
+      inspirationService: inspSvc,
+      mediaCapabilities: { hasImage: true, supportsReferenceImages: true, hasVideo: false },
+      mediaHost: {
+        mediaService: { generate: generateSpy, waitForTask: waitSpy } as never,
+        mediaReady: Promise.resolve(),
+        scopedKey: "space-1::chief",
+        agentId: "chief",
+        projectId: "proj-1",
+        writeFile: vi.fn(async () => ({ path: "ok" })),
+      },
+      enableOutlineInTests: true,
+      enablePipelineLlmInTests: true,
+    });
+    await res.earlyImagePromise;
+
+    expect(generateCalls).toHaveLength(2);
+    expect(generateCalls[0]?.image).toBeUndefined();
+    expect(generateCalls[1]?.image).toBe("outputs/images/hero-monolith.jpg");
+    expect(generateCalls[1]?.prompt).toContain("Same exact physical product/architecture");
   });
 });

@@ -67,7 +67,7 @@ Read [references/canvas-and-type.md](references/canvas-and-type.md), [references
 Load [dp-slides-review](../dp-slides-review/SKILL.md).
 
 1. 后端对**每一页**渲染截图并检测：溢出、被裁切、文字重叠、低对比、字号过小、字数超预算、层级塌陷、空洞、占位文字、破图、相邻页版式雷同。
-2. 所有问题合并成**一轮**手术式补丁，最多 **2 轮**；修补不得丢失已有配图和已认可的亮点，出现新的阻断问题就回滚到上一版。
+2. 所有问题合并成**一轮**手术式补丁，最多 **2 轮**；修补不得丢失已有配图和已认可的亮点，**严禁在局部精修 `<svg>` 时误删 `<svg>` 起止标签或漏写 `>>>REPLACE` 导致 `===` 与裸露 `<g>/<text>` 散落进页面**（只改 `<svg>` 内部单节点，或整块替换完整 `<svg>...</svg>`），出现任何结构破坏或新的阻断问题立即回滚到上一版。
 3. 0 个阻断问题、0 个明显视觉伤时直接交付，附 `[卡片标题](canvas:<projectId>/<cardId>)` 和 2–3 行「验了什么、修了什么」。
 4. **单一责任**：`loom_generate_artifact` 返回 `visualQaCompleted: true`、`remainingBlockingErrors: 0`（或 `pending: true`）时，直接交付并停止；同一轮内不再次调用，也不再重复跑 `audit_webpage`。
 5. 后续只改某一页、顺序、画幅时，用 `loom_edit_canvas(action: "update_slide")`，不要整套重生成。

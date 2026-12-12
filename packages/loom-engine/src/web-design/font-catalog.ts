@@ -107,6 +107,30 @@ export const DESIGNPOD_FONT_CATALOG: readonly WebFontEntry[] = [
     localFallback: `Georgia, ${CJK_SERIF_FALLBACK}`,
   },
   {
+    id: "cormorant-garamond",
+    name: "Cormorant Garamond",
+    cssFamily: '"Cormorant Garamond"',
+    language: "latin",
+    category: "serif",
+    license: "SIL OFL 1.1",
+    moods: ["editorial-serif", "humanist-warm"],
+    traits: "纤细高雅的静奢建筑画册衬线，极适合安缦式酒店、建筑空间与高端生活提案",
+    stylesheetUrl: "https://cdn.jsdelivr.net/npm/@fontsource/cormorant-garamond@5/index.min.css",
+    localFallback: `Georgia, ${CJK_SERIF_FALLBACK}`,
+  },
+  {
+    id: "ibm-plex-sans",
+    name: "IBM Plex Sans",
+    cssFamily: '"IBM Plex Sans"',
+    language: "latin",
+    category: "sans",
+    license: "SIL OFL 1.1",
+    moods: ["tech-dark", "swiss-finance"],
+    traits: "冷静克制的工业工程无衬线，适合大厂技术发布会、架构蓝图与精密数据报告",
+    stylesheetUrl: "https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans@5/index.min.css",
+    localFallback: `-apple-system, BlinkMacSystemFont, "SF Pro Text", ${CJK_SANS_FALLBACK}`,
+  },
+  {
     id: "jetbrains-mono",
     name: "JetBrains Mono",
     cssFamily: '"JetBrains Mono"',
@@ -219,12 +243,30 @@ export const DESIGNPOD_FONT_PAIRINGS: readonly FontPairingPreset[] = [
     mono: fontById("jetbrains-mono"),
   },
   {
+    id: "tech-keynote",
+    label: "大厂硬件发布会 / 极简工业",
+    mood: "tech-dark",
+    description: "Space Grotesk + 思源黑体 + JetBrains Mono，几何大标题配纯净无衬线正文（绝不用斜体得意黑当正文）",
+    display: fontById("space-grotesk"),
+    body: fontById("noto-sans-sc"),
+    mono: fontById("jetbrains-mono"),
+  },
+  {
+    id: "quiet-luxury",
+    label: "静奢画册 / 建筑与高端空间",
+    mood: "editorial-serif",
+    description: "Cormorant Garamond + 思源宋体 + JetBrains Mono，纤细温润画册气韵",
+    display: fontById("cormorant-garamond"),
+    body: fontById("noto-serif-sc"),
+    mono: fontById("jetbrains-mono"),
+  },
+  {
     id: "creative-bold",
     label: "创意潮牌 / 视觉冲击专题",
     mood: "creative-brand",
-    description: "Space Grotesk + 得意黑 / 思源黑体 + JetBrains Mono，强烈几何张力",
+    description: "Space Grotesk + 思源黑体 + JetBrains Mono，干净现代几何张力",
     display: fontById("space-grotesk"),
-    body: fontById("smiley-sans"),
+    body: fontById("noto-sans-sc"),
     mono: fontById("jetbrains-mono"),
   },
 ] as const;
@@ -276,6 +318,9 @@ export function pickFontPairing(hint?: {
     .toLowerCase();
   const target = explicitFonts || dsText.toLowerCase();
 
+  if (/cormorant|静奢|quiet\s*luxury/i.test(target)) {
+    return DESIGNPOD_FONT_PAIRINGS.find((p) => p.id === "quiet-luxury")!;
+  }
   if (/wenkai|文楷|kaiti|楷/i.test(target)) {
     return DESIGNPOD_FONT_PAIRINGS.find((p) => p.id === "humanist-warm")!;
   }
@@ -286,7 +331,10 @@ export function pickFontPairing(hint?: {
   ) {
     return DESIGNPOD_FONT_PAIRINGS.find((p) => p.id === "editorial-magazine")!;
   }
-  if (/space grotesk|smiley|得意|brutalist|display\s+bold|syne|unbounded/i.test(target)) {
+  if (/space grotesk|ibm\s*plex/i.test(target)) {
+    return DESIGNPOD_FONT_PAIRINGS.find((p) => p.id === "tech-keynote")!;
+  }
+  if (/smiley|得意|brutalist|display\s+bold|syne|unbounded/i.test(target)) {
     return DESIGNPOD_FONT_PAIRINGS.find((p) => p.id === "creative-bold")!;
   }
   if (/jakarta|plus\s+jakarta|sora|manrope|outfit|mist|obsidian/i.test(target)) {

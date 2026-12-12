@@ -24,11 +24,13 @@ import {
   buildWebpageGeneratorInstructions,
   formatHydratedReferencePromptBlock,
   inferDeckReadingMode,
+  injectAdaptiveDeckMotionIntoHtml,
   loadOptionalWebCraftAddons,
   loadSlidesSvgCraftDirective,
   postProcessGeneratedWebpageHtml,
   resolveMotionRecipe,
   retrieveWebDesignReference,
+  selectDeckMotionProfile,
 } from "@designpod/studio-engine/web-design";
 import type { GeneratedImageSurfaceReport } from "./image-surface-probe.js";
 import { formatImageSurfaceDirective } from "./image-surface-probe.js";
@@ -314,16 +316,17 @@ export function slideNeedsSvgCraft(
 }
 
 const STANDALONE_SVG_INSTRUCTIONS = [
-  "You are an Editorial Data-Visualization & Vector Architecture Illustrator (Pentagram / The Economist / Apple Keynote). You have NO tools.",
-  "Your ONLY job is to output ONE single, publication-grade, self-contained inline `<svg ...>...</svg>` element matching the exact `Deck DESIGN.md` `:root` palette and slide thesis.",
+  "You are a Principal Editorial Data-Visualization & Vector Architecture Illustrator (Pentagram / The Economist / Apple Keynote / Linear). You have NO tools.",
+  "Your ONLY job is to output ONE single, publication-grade, BORDERLESS, self-contained inline `<svg ...>...</svg>` element matching the exact `Deck DESIGN.md` `:root` palette and slide thesis.",
   "HARD RULES:",
   "1. Output ONLY raw `<svg ...>...</svg>` — zero markdown fences, zero `<html>`, zero prose explanation.",
   '2. Include `data-loom-chart="1"` (for numeric data/trend/comparison charts) OR `data-loom-diagram="1"` (for clean 2D architecture/tree/swimlane/timeline/3-layer stack diagrams), plus exact `viewBox="0 0 W H"`.',
   "3. Prefix EVERY `<defs>` ID (`linearGradient`, `radialGradient`, `pattern`, `marker`, `clipPath`, `filter`) with the required `sN-` prefix.",
-  "4. NEVER hand-draw geographic maps, territory outlines, building ruins, portraits, or cartoon doodles. Prefer RAZOR-SHARP, SPACIOUS 2D architectural hierarchy / swimlane / bar / proportional-axis diagrams (especially for branching trees like 1->4->6 where 3D cubes distort text!). Reserve 30° isometric ONLY for simple 3-tier vertical stacks with NO branching children. Strictly use ONLY the locked `Deck DESIGN.md` `:root` palette — NEVER invent random unrequested accent colors (like sky-blue on a bronze/crimson deck)!",
-  "5. Keep all text `>= 12px`, inside an `18px` safe inset from all 4 viewBox edges, with generous padding inside every box so ZERO text touches borders or overlaps any other text.",
-  "6. NEVER draw a slide title, kicker, or subtitle header block inside the `<svg>` — the outer HTML slide already renders the page title & subtitle! Start the diagram visual directly at `y = 24..40` and fill 82–90% of the viewBox cleanly.",
-  "7. For timelines with unevenly clustered dates (e.g. 230, 228, 227, 225, 222, 221), ALWAYS use evenly spaced horizontal ordinal node slots (>= 140px apart) with alternating ABOVE/BELOW stems so zero labels ever collide or overlap.",
+  "4. BORDERLESS TRANSPARENT CANVAS + HIGH-FIDELITY CHART CRAFT: NEVER draw an outer card border/frame `<rect>` around the whole SVG chart — let the pure data geometry float directly on the slide surface like *The Economist* / Apple Keynote! When a dataviz/diagram reference image is attached, FAITHFULLY REPRODUCE its chart craft details (segmented arc ticks, capsule-rounded bars, soft area `<linearGradient>` fills, subtle tick-mark scales, diagonal-hatch benchmark bands, active focal ring + crisp direct value labels) while stripping any outer dashboard widget border/box and mapping 100% of colors into `Deck DESIGN.md`'s `:root` tokens.",
+  "5. NEVER hand-draw geographic maps, territory outlines, building ruins, portraits, or cartoon doodles. Prefer RAZOR-SHARP, SPACIOUS 2D architectural hierarchy / swimlane / bar / dumbbell / proportional-axis diagrams. Reserve 30° isometric ONLY for simple 3-tier vertical stacks with NO branching children.",
+  "6. Keep all text `>= 12px`, inside a `24px` safe inset from all 4 viewBox edges, with generous padding inside every box so ZERO text touches borders or overlaps any other text. On-line labels MUST sit over an opaque background `<rect>` matching the slide canvas so lines never strike through text.",
+  "7. NEVER draw a slide title, kicker, or subtitle header block inside the `<svg>` — the outer HTML slide already renders the page title & subtitle! Start the diagram visual cleanly at `y = 20..36` and fill 84–92% of the viewBox cleanly.",
+  "8. For timelines with unevenly clustered dates (e.g. 230, 228, 227, 225, 222, 221), ALWAYS use evenly spaced horizontal ordinal node slots (>= 140px apart) with alternating ABOVE/BELOW stems so zero labels ever collide or overlap.",
 ].join("\n");
 
 function stripDuplicateTitleTextsFromSvg(svg: string, slideTitle?: string): string {
@@ -735,6 +738,39 @@ function buildDeckSlide1Prompt(basePrompt: string, totalSlides: number): string 
   ].join("\n");
 }
 
+function buildRhythmDensityContract(slide: SlideOutlineSlide): string {
+  const universalAntiClutter = [
+    "- **全页绝对铁律（重点清晰 + 零多余框线 + 隐形 12 列栅格 + 就近原则）**：",
+    "  1. **一页只留 1 个视觉主角（最多 2 个区）**：全页绝不拆成 3 个互相打架的面板！主视觉（60%–68%）+ 极净无框排印区（28%–36%），3 秒内一眼看懂重点。",
+    "  2. **彻底戒掉多余外框、分割线与胶囊标签**：**绝不**给图表/SVG 套外边框盒子（图表直接落在画布底面上）；**严禁**框套框（nested boxes = 0）；全页可见全边框矩形盒子严格 **0–2 个（首选 0 个）**；全页装饰分割线严格 **≤ 2 条**（绝不在页眉下、页脚上、每条要点间到处画细线！）；**严禁**在正文里插行内圆角胶囊标签（pill badges = 0）。",
+    "  3. **隐形 12 列栅格 + 3:1 亲密性**：不用框线而是用**对齐与留白**建立高级秩序——所有文字与图表左缘/右缘隐形卡准 `64px–1216px` 12 列基线；同一语义组内紧贴（`4–10px`，如大数字紧贴 1 行解释），同级要点间 `24–32px`，标题区与主体间 `40–52px`；并列列/卡片必须**顶底齐平（`align-items: stretch`）**，禁止随机高低错位。",
+  ].join("\n");
+
+  if (slide.rhythm === "breathing" || slide.role === "cover" || slide.role === "statement") {
+    return [
+      '<slide-rhythm-and-grid-contract mode="breathing">',
+      "- **本页节奏档位：【简 · 呼吸震撼页】**（留白 50%–65%，总字数 ≤ 55 字，全边框盒子 = 0，分割线 ≤ 1）：只打 1 个绝对视觉主角（巨型数字 / 满幅或悬浮主图 / 一句核心主张），零多余说明与副栏，给观众喘息空间。",
+      universalAntiClutter,
+      "</slide-rhythm-and-grid-contract>",
+    ].join("\n");
+  }
+  if (slide.rhythm === "anchor" || slide.role === "image" || slide.role === "case") {
+    return [
+      '<slide-rhythm-and-grid-contract mode="anchor">',
+      "- **本页节奏档位：【中 · 视觉锚点页】**（留白 40%–50%，总字数 ≤ 95 字，全边框盒子 = 0）：1 张高质感大片/抠图（占 50%–60%）+ 1 列纯粹无框齐整文字（大标题 + 最多 3 条紧致要点，每条仅 `短词 + 1 句 ≤16 字`，靠留白分组不画框线）。",
+      universalAntiClutter,
+      "</slide-rhythm-and-grid-contract>",
+    ].join("\n");
+  }
+  return [
+    '<slide-rhythm-and-grid-contract mode="dense">',
+    "- **本页节奏档位：【繁在图、简在框 · 精工可视化/解析页】**（留白 35%–45%，正文总字数 ≤ 145 字，全边框盒子 0–2 个）：",
+    "  - **把「繁与美」全部倾注到唯一主角可视化图表/架构图上**（高精工无框 SVG 直接落底，细节考究、刻度与直接标注清晰），**外层文字极度克制**：仅保留「左对齐主标题 + 1 句核心洞察（不再右上角塞第二套导语/统计口径小字！）+ 2–3 条无框短要点（每条 `核心数字/词 + 1 句 ≤16 字因果`，不加底栏小标签、不套卡片框、不画行间分割线）」。",
+    universalAntiClutter,
+    "</slide-rhythm-and-grid-contract>",
+  ].join("\n");
+}
+
 function buildSingleDeckSlidePrompt(input: {
   readonly slideNumber: number;
   readonly totalSlides: number;
@@ -814,11 +850,17 @@ function buildSingleDeckSlidePrompt(input: {
   const refLine = input.structureRef
     ? [
         "<slide-structure-reference>",
-        `- 本页专属版式构图参考图（${input.structureRef.sourceKind === "dataviz" ? "数据图表库" : `单页构图库 · ${input.structureRef.item.category ?? "精选"}`}）：「${input.structureRef.item.title}」— ${input.structureRef.item.description ?? ""}`,
-        "- **高保真复刻版式张力 + 100% 剥色换盘（反平庸铁律）**：参考图已附在输入中，请**大胆复刻它的构图比例、满版色块切割、超大字号反差（如 110–180px 巨型数字/年代）、竖排边栏或非对称破版排版**，但所有色彩必须 100% 映射为本套 `Deck DESIGN.md` 的 `:root` 色盘，严禁抄原图文字/品牌。**绝对禁止**无视参考图退化成千篇一律的『暖白底 + 左上角 44px 标题 + 一条灰横线』！",
+        `- 本页专属参考图（${input.structureRef.sourceKind === "dataviz" ? `数据可视化库 · ${input.structureRef.item.category ?? "精选图表"}` : `单页构图库 · ${input.structureRef.item.category ?? "精选"}`}）：「${input.structureRef.item.title}」— ${input.structureRef.item.description ?? ""}`,
+        input.structureRef.item.descriptionEn
+          ? `- **参考图视觉工艺拆解**：${input.structureRef.item.descriptionEn}`
+          : "",
+        "- **高保真还原参考图视觉质感 + 100% 映射本套色盘**：参考图已附在输入中，请**切实还原它的构图切割比例、图表视觉丰富度（精细刻度尺、分段圆弧/胶囊柱条、微梯度面积填充、高光焦点圈、数据引线注释、清晰图例节奏）与版面张力**，同时将所有色彩 100% 映射到本套 `Deck DESIGN.md` 的 `:root` 色盘（保留细腻明度层次），严禁抄原图文字/品牌，严禁退化成光秃秃的简陋线条或千篇一律的卡片墙！",
         "</slide-structure-reference>",
-      ].join("\n")
+      ]
+        .filter(Boolean)
+        .join("\n")
     : "";
+  const rhythmGridContract = buildRhythmDensityContract(input.slide);
 
   const attachedImageManifest =
     input.attachedImageLabels && input.attachedImageLabels.length > 0
@@ -852,6 +894,7 @@ function buildSingleDeckSlidePrompt(input: {
     "</target-slide>",
     "",
     attachedImageManifest,
+    rhythmGridContract,
     imageLine,
     preAuthoredSvgBlock,
     refLine,
@@ -871,7 +914,7 @@ function buildSingleDeckSlidePrompt(input: {
     "<single-slide-output-contract>",
     `1. **只输出第 ${n} 页**：先输出一个 \`<style data-loom-slide-css="${n}">...</style>\`（所有本页专属类名**必须加 \`.s${n}-\` 前缀**或限定在 \`[data-loom-slide="${n}"]\` 作用域内，绝不覆盖共享变量或其他页样式），紧接着输出唯一的 \`<section class="loom-slide" data-loom-slide="${n}" data-slide="${n}" data-slide-title="..." data-slide-role="${input.slide.role}" data-slide-archetype="${input.slide.archetype}" data-slide-rhythm="${input.slide.rhythm}" data-speaker-notes="...">...</section>\`。`,
     '2. **严禁**输出 `<!DOCTYPE html>`、`<html>`、`<head>`、`<body>`、播放器 HUD、`<script>` 或任何 Markdown 解释文字；`<section>` 不要带 `is-active`，内部唯一根容器 `<div data-loom-slide-root="1" style="width:1280px;height:720px;box-sizing:border-box;overflow:hidden;...">`，禁止页内嵌套 `<section>`。',
-    "3. **实体高级材质、精工排版与彻底禁用廉价磨砂/AI 味**：像 Apple / Polestar / Leica / Pentagram 那样设计——每页保留 **45%–55% 纯净留白**，严格遵循 **8px 间距亲密性（组内 8–16px 紧凑、组间拉开 32–48px）** 与 **单一主对齐轴**，中文大标题与超大数字一律用 **`font-weight: 400–500`** 精致字重（**严禁砸成 `700` 笨重粗黑体**），打破“左文右卡”惯性！**五条绝对禁令（一票否决）**：① **绝对禁用廉价磨砂玻璃与半透脏灰暗卡**（禁 `backdrop-filter: blur`、禁 `rgba(255,255,255,0.03–0.08)` 半透圆角框与模糊彩晕，改用 0 边框纯排印+1px 极细结构线，或 100% 实色哑光建筑面块）；② 绝对禁用任何 HTML/SVG 彩色装饰竖条与顶横条；③ 绝对禁用廉价 Tailwind 蓝 `#3B82F6` / 电光青 / 霓虹红与背景方格网；④ 绝对禁用假状态胶囊与中文页里的英文科幻眉标（`BENCHMARK LAB // SPEC`、`01 / ARCHITECTURE` 全清零，每页最多 1 处简短中文页眉 + 1 处页码，右下角留净 ≥200px 避让控制胶囊）；⑤ 配图或图表页只留大标题 + 1 句核心洞察或 2–3 条极短要点，零重叠、零溢出、零双重标题。",
+    "3. **一页一焦点、无框隐形栅格、繁在图简在字与反 AI 味红线**：严格遵守 `<slide-rhythm-and-grid-contract>`——每页最多 2 个清晰分区、1 个绝对视觉主角，**彻底戒掉多余矩形外框、框套框、满屏分割线与行内胶囊标签**（图表/SVG 直接落底绝不套外框；可见全边框盒子严格 0–2 个首选 0 个；分割线 ≤ 2 条；靠 12 列隐形竖轴齐平与 3:1 亲密间距 `6–10px / 28–44px` 排布）；中文大标题与超大数字用 **`font-weight: 400–500`**（禁 `700` 笨重粗黑体）；**五条绝对禁令**：① 绝对禁用廉价磨砂玻璃与半透脏灰暗卡；② 绝对禁用任何 HTML/SVG 彩色装饰竖条与顶横条；③ 绝对禁用廉价 Tailwind 蓝 / 电光青 / 霓虹红与背景方格网；④ 绝对禁用行内胶囊标签、假状态徽章与中文页里的英文科幻眉标（每页最多 1 处简短中文页眉 + 1 处页码，右下角留净 ≥200px 避让控制胶囊）；⑤ 零重叠、零溢出、零双重标题、零三栏打架。",
     "</single-slide-output-contract>",
   ]
     .filter(Boolean)
@@ -1376,10 +1419,17 @@ export async function detectLoomMediaCapabilities(
       hasImage: readyImages.length > 0,
       hasCutout: readyImages.length > 0,
       hasNativeTransparent: Boolean(activeDefaultModel?.imageCapabilities?.transparentBackground),
+      supportsReferenceImages: Boolean(activeDefaultModel?.imageCapabilities?.imageEdit),
       hasVideo: readyVideos.length > 0,
     };
   } catch {
-    return { hasImage: false, hasCutout: false, hasNativeTransparent: false, hasVideo: false };
+    return {
+      hasImage: false,
+      hasCutout: false,
+      hasNativeTransparent: false,
+      supportsReferenceImages: false,
+      hasVideo: false,
+    };
   }
 }
 
@@ -1839,7 +1889,7 @@ export async function runStreamingHtmlArtifactGeneration(
       const singleSlideInstructions = [
         "You are a Principal Presentation Designer authoring ONE single 1280×720 HTML5 slide with NO tools.",
         'OUTPUT FORMAT: Output ONLY `<style data-loom-slide-css="N">...</style>` (all slide-local classes prefixed `.sN-` or scoped to `[data-loom-slide="N"]`) followed immediately by ONE `<section class="loom-slide" data-loom-slide="N" data-slide="N" ...>...</section>`. Do NOT emit `<!DOCTYPE html>`, `<html>`, `<head>`, `<body>`, player HUD, `<script>`, or markdown prose.',
-        'NEVER call any tools. Match the locked Deck DESIGN.md & shared CSS 100%. FLAGSHIP ARCHITECTURAL MATERIALITY & TYPOGRAPHY (Apple / Polestar / Leica / Pentagram): (1) STRICTLY FORBID cheap frosted glass (`backdrop-filter: blur`), muddy translucent dark cards (`rgba(255,255,255,0.03–0.08)` + rounded borders), and blurry colored glow halos — use 0-border pure typography + 1px hairline rules OR 100% opaque solid matte architectural planes with sharp 0–2px corners; (2) STRICTLY FORBID heavy `700` bold CJK headlines/numerals — use refined `400–500` weight with massive 3.5x–5x scale contrast, 8px proximity spacing (8–16px tight inside groups, 32–48px between groups), and a single clean alignment axis; (3) STRICTLY FORBID colored left vertical / top short horizontal accent bars on HTML or SVG cards, background gridlines, neon/Tailwind-blue accents, and ALL-CAPS English HUD eyebrows on Chinese slides; (4) Keep 45%–55% breathing whitespace, clean inline `<svg data-loom-chart="1">` / `<svg data-loom-diagram="1">` with `sN-` `<defs>` prefix and >=36px viewBox padding, zero overlap, zero clipping, and >=200px bottom-right footer clearance.',
+        'NEVER call any tools. Match the locked Deck DESIGN.md & shared CSS 100%. FLAGSHIP BORDERLESS EDITORIAL DISCIPLINE (Apple Keynote / Pentagram / Dieter Rams): (1) ONE SLIDE = ONE UNMISTAKABLE FOCAL POINT & AT MOST 2 ZONES — NEVER split a slide into 3 competing panels or stuff extra top-right subtitles & bottom tag rows; (2) ZERO UNNECESSARY BOXES, LINES & PILLS — NEVER wrap an SVG chart inside an outer border box, NEVER nest boxes inside boxes, keep visible 4-sided bordered rectangles to 0–2 MAX (prefer 0!), keep divider hairlines to <=2 MAX, and ZERO inline pill badges; (3) INVISIBLE 12-COLUMN GRID (`64px–1216px`) & 3:1 PROXIMITY LAW (`4–10px` tight inside semantic pairs, `24–32px` sibling gutters, `40–52px` between header & body; align sibling tops/bottoms cleanly without boxes); (4) TRUE "有繁有简": richness lives inside borderless high-craft SVG charts & hero photography, while chrome & typography stay calm, crisp (`400–500` CJK weight, 35–60% breathing space, zero frosted glass, zero colored left/top accent bars, zero ALL-CAPS English HUD eyebrows, >=200px bottom-right footer clearance).',
       ].join("\n");
 
       let completedCount = 0;
@@ -1937,9 +1987,19 @@ export async function runStreamingHtmlArtifactGeneration(
               : "",
             `<slides-svg-craft-directive>\n${svgCraftDirective}\n</slides-svg-craft-directive>`,
             structureRef
-              ? `附带参考图（${structureRef.item.title}）仅借几何骨架与图表编码，配色 100% 收回本套 Deck DESIGN.md 的 :root 色值。`
+              ? [
+                  `附带可视化参考图（${structureRef.item.category ? `${structureRef.item.category} · ` : ""}${structureRef.item.title}）：`,
+                  structureRef.item.descriptionEn
+                    ? `- 参考工艺细节：${structureRef.item.descriptionEn}`
+                    : structureRef.item.description
+                      ? `- 参考工艺细节：${structureRef.item.description}`
+                      : "",
+                  `- **高保真还原要求**：请直接对照附带参考图，高度还原它的图表视觉质感与细节语言（如精细刻度标尺、分段圆弧/胶囊柱条、柔和梯度面积填充、斜纹基准对比带、双层焦点圆点与数值引线标注卡片、清晰的坐标与图例布局），同时把所有色值 100% 重着色为本套 Deck DESIGN.md 的 \`:root\` 色盘（善用主色 + 2–3 档不透明哑光灰阶拉开立体层次）。`,
+                ]
+                  .filter(Boolean)
+                  .join("\n")
               : "",
-            `现在请直接输出唯一一段完整的 \`<svg ...>...</svg>\`（不要输出任何 Markdown 围栏或解释文字）。大厂实体材质硬约束：① 节点面块一律用 **100% 不透明实色哑光面**（或无框纯排印+1px 结构线），**严禁半透明脏灰磨砂框与模糊发光晕**；② **绝对禁止**在任何节点框左边画 2–5px 彩色竖条或在顶边画彩色短横条；③ 中文节点标题用 \`font-weight="500"\`（禁粗笨 700），85%–90% 保持纯粹中性灰阶，仅 1–2 处用低眩光强调色；④ 任何落在连线/虚线上的标注必须垫实色背景 \`<rect>\` 防止线条穿字，所有 \`<text>\` 严格留在 \`viewBox\` 内边距 ≥36px、零重叠，中文图内全部用极简中文标签（≤10 字，禁英文科幻眉标）。`,
+            `现在请直接输出唯一一段完整的 \`<svg ...>...</svg>\`（不要输出任何 Markdown 围栏或解释文字）。大厂无框出版级工艺硬约束：① **严禁给整幅图表套外边框矩形卡片**——让坐标轴、图形与直接数据标注纯净落在透明画布上；② 图形舒展充盈 viewBox 84%–92%，高保真还原参考图的精细刻度、分段圆弧/胶囊柱条、柔和面积渐变或斜纹基准带；③ 节点面块用 **100% 不透明实色哑光面**（或无框纯排印+极细轴线），**严禁半透明脏灰磨砂框、模糊发光晕与节点左侧/顶部彩色装饰条**；④ 中文节点标题用 \`font-weight="500"\`（禁粗笨 700），85%–90% 保持纯粹中性灰阶，仅 1–2 处用本套强调色点睛；⑤ 任何落在连线/虚线上的标注必须垫与页底同色的实底 \`<rect>\` 防止线条穿字，所有 \`<text>\` 严格留在 \`viewBox\` 内边距 ≥24px、零重叠，中文图内全部用极简中文标签（禁英文科幻眉标）。`,
           ]
             .filter(Boolean)
             .join("\n\n");
@@ -2252,12 +2312,22 @@ export async function runStreamingHtmlArtifactGeneration(
     resolvedImages.size > 0
       ? injectResolvedImageSlotsIntoHtml(finalizedStreamBody, resolvedImages, pendingImageSpecs)
       : finalizedStreamBody;
-  const html = (
+  const postProcessedHtml = (
     await postProcessGeneratedWebpageHtml(withImagesBody, {
       designSystemText: input.designSystemMarkdown,
       track: input.format === "webpage" ? input.webpageTrack : undefined,
     }).catch(() => ({ html: withImagesBody }))
   ).html;
+  const html =
+    input.format === "presentation"
+      ? injectAdaptiveDeckMotionIntoHtml(postProcessedHtml, {
+          profile: selectDeckMotionProfile({
+            prompt: input.prompt,
+            deckAesthetic: input.slideOutline?.visualDirection?.deckAesthetic,
+            deckMode: input.slideOutline?.mode,
+          }),
+        }).html
+      : postProcessedHtml;
 
   return {
     html,

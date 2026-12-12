@@ -1,6 +1,7 @@
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import {
+  extractVerifiedCutoutPng,
   formatImageSurfaceDirective,
   inspectGeneratedImageSurface,
 } from "./image-surface-probe.js";
@@ -66,5 +67,55 @@ describe("image-surface-probe", () => {
     expect(rep.hasRealAlpha).toBe(false);
     expect(rep.hasCheckerboardArtifact).toBe(true);
     expect(rep.recommendedComposition).toBe("full-bleed-edge");
+  });
+
+  it("extracts a clean RGBA transparent PNG from a uniform studio cutout while preserving interior highlights", async () => {
+    // 100x100 pure studio white background with a dark metallic product block in the center
+    // containing a bright white specular highlight INSIDE the product (must NOT be punched through!)
+    const raw = Buffer.alloc(100 * 100 * 3, 250);
+    for (let y = 24; y < 76; y += 1) {
+      for (let x = 24; x < 76; x += 1) {
+        const o = (y * 100 + x) * 3;
+        const isInteriorHighlight = y >= 42 && y <= 52 && x >= 42 && x <= 52;
+        raw[o] = isInteriorHighlight ? 250 : 38;
+        raw[o + 1] = isInteriorHighlight ? 250 : 40;
+        raw[o + 2] = isInteriorHighlight ? 250 : 44;
+      }
+    }
+    const studioPng = await sharp(raw, { raw: { width: 100, height: 100, channels: 3 } })
+      .png()
+      .toBuffer();
+    const before = await inspectGeneratedImageSurface(studioPng, "#0A0A0B");
+    expect(before.hasRealAlpha).toBe(false);
+    expect(before.edgeUniformity).toBeGreaterThanOrEqual(0.95);
+
+    const matted = await extractVerifiedCutoutPng(studioPng, before);
+    expect(matted).not.toBeNull();
+
+    const after = await inspectGeneratedImageSurface(matted!, "#0A0A0B");
+    expect(after.hasRealAlpha).toBe(true);
+    expect(after.recommendedComposition).toBe("floating-cutout");
+    expect(formatImageSurfaceDirective(after, "#0A0A0B")).toContain("Z 轴分层压字");
+
+    // Verify interior specular highlight pixel (47, 47) stayed 100% opaque (alpha = 255)
+    const { data } = await sharp(matted!).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    expect(data[(47 * 100 + 47) * 4 + 3]).toBe(255);
+    // Verify outer corner pixel (2, 2) became transparent (alpha = 0)
+    expect(data[(2 * 100 + 2) * 4 + 3]).toBe(0);
+  });
+
+  it("refuses cutout extraction on textured full-bleed photography", async () => {
+    const scene = Buffer.alloc(64 * 64 * 3);
+    for (let y = 0; y < 64; y += 1) {
+      for (let x = 0; x < 64; x += 1) {
+        const o = (y * 64 + x) * 3;
+        scene[o] = (x * 4) % 256;
+        scene[o + 1] = (y * 4) % 256;
+        scene[o + 2] = ((x + y) * 2) % 256;
+      }
+    }
+    const jpg = await sharp(scene, { raw: { width: 64, height: 64, channels: 3 } }).jpeg().toBuffer();
+    const rep = await inspectGeneratedImageSurface(jpg, "#F5F2EB");
+    expect(await extractVerifiedCutoutPng(jpg, rep)).toBeNull();
   });
 });

@@ -3,6 +3,7 @@ export * from "./deck-audit.js";
 export * from "./deck-audit-codes.js";
 export * from "./deck-audit-eval.js";
 export * from "./deck-audit-script.js";
+export * from "./deck-motion.js";
 export * from "./deck-spec.js";
 export * from "./font-catalog.js";
 export * from "./icon-catalog.js";

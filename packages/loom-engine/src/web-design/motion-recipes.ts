@@ -31,6 +31,7 @@ export interface LoomMediaCapabilities {
   readonly hasImage: boolean;
   readonly hasCutout?: boolean;
   readonly hasNativeTransparent?: boolean;
+  readonly supportsReferenceImages?: boolean;
   readonly hasVideo: boolean;
 }
 

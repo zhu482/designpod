@@ -54,6 +54,18 @@ describe("web-design asset foundation (fonts & 6-family icons)", () => {
         designSystemText: 'typography:\n  display-xl:\n    fontFamily: "Inter, -apple-system, sans-serif"',
       }).id,
     ).toBe("tech-precision");
+    // Space Grotesk keynotes get clean Noto Sans SC body (never slanted Smiley Sans)
+    const keynotePairing = pickFontPairing({
+      designSystemText: 'typography:\n  display-xl:\n    fontFamily: "Space Grotesk"',
+    });
+    expect(keynotePairing.id).toBe("tech-keynote");
+    expect(keynotePairing.body.id).toBe("noto-sans-sc");
+    // Quiet luxury Cormorant Garamond routes to quiet-luxury serif pairing
+    expect(
+      pickFontPairing({
+        designSystemText: 'typography:\n  display-xl:\n    fontFamily: "Cormorant Garamond"',
+      }).id,
+    ).toBe("quiet-luxury");
   });
 
   it("injects online webfont stylesheets & typography craft CSS idempotently", () => {

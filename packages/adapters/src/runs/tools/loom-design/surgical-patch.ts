@@ -67,7 +67,8 @@ export const SURGICAL_PATCH_INSTRUCTIONS = [
   "2. Keep patches minimal and focused strictly on what the user asked to change.",
   "3. Never omit, summarize, or use '...' placeholders inside <<<SEARCH or === blocks.",
   "4. Preserve all existing image URLs, design tokens, and responsive behavior unless explicitly asked to change them.",
-  "5. When editing or replacing any <svg>, <defs>, <section>, or <style> block, ALWAYS include the complete matching opening and closing tags (never leave orphaned </defs>, <g>, <text>, or </svg> fragments).",
+  "5. When editing inside an <svg>, prefer patching ONLY the inner <text>/<rect>/<path> lines without touching the outer <svg ...> or </svg> tags. If you must touch <svg>, <defs>, <section>, or <style> boundaries, ALWAYS include the complete matching opening and closing tags (never leave orphaned </defs>, <g>, <text>, or </svg> fragments).",
+  "6. Strictly close EVERY <<<SEARCH block with ONE === separator and ONE >>>REPLACE terminator — NEVER omit >>>REPLACE between two patch blocks or leak raw === lines into the replacement HTML.",
 ].join("\n");
 
 const LOCAL_IMAGE_EXT_RE = /\.(?:png|jpe?g|webp|gif|avif)(?:[?#][^\s"'`)]*)?$/i;
@@ -260,11 +261,16 @@ function countTagBalance(html: string, tag: string): { open: number; close: numb
 }
 
 function hasOrphanedSvgChildOutsideSvg(html: string): boolean {
-  const withoutSvgs = html.replace(/<svg(?:\s[^>]*)?>[\s\S]*?<\/svg\s*>/gi, "");
-  return /<\/(?:svg|defs)\s*>|<(?:defs|pattern|linearGradient|radialGradient)(?=[\s>])/i.test(
+  const withoutSvgs = html
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, "")
+    .replace(/<svg(?:\s[^>]*)?>[\s\S]*?<\/svg\s*>/gi, "");
+  return /<\/(?:svg|defs|g|text|tspan)\s*>|<(?:defs|pattern|linearGradient|radialGradient|g|text|rect|circle|ellipse|polyline|polygon|path)(?=[\s>])/i.test(
     withoutSvgs,
   );
 }
+
+const LEAKED_PATCH_MARKER_RE = /^[ \t]*(?:<<<SEARCH|===|>>>REPLACE)[ \t]*$/m;
 
 /**
  * Returns a non-null reason if applying a patch introduces structural HTML/SVG corruption
@@ -308,6 +314,11 @@ export function applySurgicalPatches(
   let lastCorruptionReason: string | undefined;
 
   for (const block of blocks) {
+    if (LEAKED_PATCH_MARKER_RE.test(block.search) || LEAKED_PATCH_MARKER_RE.test(block.replace)) {
+      lastCorruptionReason = "Patched block contained leaked <<<SEARCH / === / >>>REPLACE marker.";
+      failedCount += 1;
+      continue;
+    }
     let candidate: string | null = null;
     const exactIdx = current.indexOf(block.search);
     if (exactIdx !== -1) {

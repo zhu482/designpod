@@ -45,6 +45,9 @@ export interface DeckSlideMetrics {
   readonly accentBarCount?: number;
   readonly frostedGlassCount?: number;
   readonly heavyCjkBoldCount?: number;
+  readonly borderedBoxCount?: number;
+  readonly hairlineRuleCount?: number;
+  readonly corruptedMarkup?: readonly string[];
   readonly footerOccluded?: boolean;
   readonly pills: number;
   readonly hasBackgroundImage: boolean;
@@ -58,6 +61,7 @@ export const DECK_METRICS_SCRIPT = `(() => {
   const slides = Array.from(new Set(Array.from(document.querySelectorAll("[data-loom-slide], .loom-slide"))));
   const css = document.createElement("style");
   css.setAttribute("data-loom-audit", "1");
+  document.documentElement.setAttribute("data-loom-audit", "1");
   css.textContent = "*{transition:none!important;animation:none!important}.loom-deck-controls{display:none!important}";
   document.head.appendChild(css);
   const canvas = document.createElement("canvas");
@@ -127,6 +131,10 @@ export const DECK_METRICS_SCRIPT = `(() => {
     let accentBarCount = 0;
     let frostedGlassCount = 0;
     let heavyCjkBoldCount = 0;
+    let borderedBoxCount = 0;
+    let hairlineRuleCount = 0;
+    const corruptedMarkup = [];
+    const ORPHAN_SVG_TAGS = new Set(["g", "text", "tspan", "defs", "pattern", "lineargradient", "radialgradient", "rect", "circle", "path", "line", "polygon", "polyline"]);
     const isSaturatedColor = (c) => {
       if (!c || c[3] < 0.25) return false;
       const mx = Math.max(c[0], c[1], c[2]);
@@ -138,6 +146,10 @@ export const DECK_METRICS_SCRIPT = `(() => {
       const tag = el.tagName.toLowerCase();
       if (tag === "script" || tag === "style" || tag === "noscript" || tag === "svg" || tag === "img") continue;
       if (el.closest("svg")) continue;
+      if (ORPHAN_SVG_TAGS.has(tag) && corruptedMarkup.length < 4) {
+        corruptedMarkup.push("裸露 <" + tag + "> 标签落在了 <svg> 外部");
+        continue;
+      }
       if (!visible(el)) continue;
       const cs = getComputedStyle(el);
       const rect = el.getBoundingClientRect();
@@ -180,6 +192,23 @@ export const DECK_METRICS_SCRIPT = `(() => {
         frostedGlassCount++;
       }
       if (bg && bg[3] > 0.05 && rect.width >= 40 && rect.height >= 24 && boxes.length < 80) boxes.push(rel(rect));
+      // Count visible 4-sided bordered boxes (box-clutter detector; excludes slide root & tiny icons)
+      const allFourBorders =
+        btw >= 0.5 && bbw >= 0.5 && blw >= 0.5 && brw >= 0.5 &&
+        (parseRgba(cs.borderTopColor)?.[3] ?? 0) > 0.06 &&
+        (parseRgba(cs.borderBottomColor)?.[3] ?? 0) > 0.06 &&
+        el !== slide && el !== root &&
+        rect.width >= 96 && rect.height >= 44 && rect.width < FRAME_W - 20;
+      if (allFourBorders) borderedBoxCount++;
+      // Count horizontal/vertical hairline divider rules (>=120px long)
+      const topOrBottomLine =
+        !allFourBorders &&
+        ((btw >= 0.5 && (parseRgba(cs.borderTopColor)?.[3] ?? 0) > 0.06) ||
+          (bbw >= 0.5 && (parseRgba(cs.borderBottomColor)?.[3] ?? 0) > 0.06)) &&
+        rect.width >= 120 && el !== slide && el !== root && !el.closest("[data-slide-footer]");
+      const emptyRuleDiv =
+        (tag === "hr" || (bg && bg[3] > 0.06 && !(el.textContent || "").trim() && ((rect.height <= 2 && rect.width >= 120) || (rect.width <= 2 && rect.height >= 120))));
+      if (topOrBottomLine || emptyRuleDiv) hairlineRuleCount++;
       const radius = parseFloat(cs.borderTopLeftRadius) || 0;
       const own = Array.from(el.childNodes).filter((n) => n.nodeType === 3 && (n.textContent || "").trim());
       const ownText = own.map((n) => n.textContent || "").join(" ").replace(/\\s+/g, " ").trim();
@@ -196,6 +225,9 @@ export const DECK_METRICS_SCRIPT = `(() => {
       const isFooter = !!el.closest("[data-slide-footer]");
       if (!isFooter && fs >= 36 && fw >= 700 && /[\\u4e00-\\u9fff]{2,}/.test(ownText)) {
         heavyCjkBoldCount++;
+      }
+      if (corruptedMarkup.length < 4 && /(?:^|\s)(?:<<<SEARCH|>>>REPLACE|===)(?:\s|$)/.test(ownText)) {
+        corruptedMarkup.push("页面混入原始补丁标记「" + ownText.slice(0, 16) + "」");
       }
       // Measure each direct text node separately so inline child spans ("foo <span>bar</span> baz")
       // never create a hollow parent union bounding box that falsely overlaps the inline child.
@@ -312,6 +344,9 @@ export const DECK_METRICS_SCRIPT = `(() => {
       accentBarCount,
       frostedGlassCount,
       heavyCjkBoldCount,
+      borderedBoxCount,
+      hairlineRuleCount,
+      corruptedMarkup,
       footerOccluded,
       pills,
       hasBackgroundImage: !!rootBg && rootBg !== "none",

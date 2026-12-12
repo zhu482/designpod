@@ -6,7 +6,7 @@ import type { LoomInspirationService } from "@designpod/studio-engine/inspiratio
 import type { LoomMediaCapabilities, LoomMediaTierPreference } from "@designpod/studio-engine/web-design";
 import { buildArtDirectedImagePrompt, inferDeckReadingMode } from "@designpod/studio-engine/web-design";
 import type { GeneratedImageSurfaceReport } from "./image-surface-probe.js";
-import { inspectGeneratedImageSurface } from "./image-surface-probe.js";
+import { extractVerifiedCutoutPng, inspectGeneratedImageSurface } from "./image-surface-probe.js";
 import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import { getLogger } from "@designpod/logging";
 import { detectImageMimeType } from "../../../media/image-mime-type.js";
@@ -432,10 +432,55 @@ export function classifyComplexStructureSlide(slide: SlideOutlineSlide): {
   return null;
 }
 
+export function classifyDatavizCategory(slide: SlideOutlineSlide): string {
+  const hint = `${slide.title} ${slide.coreMessage} ${slide.visualAnchor ?? ""} ${slide.items.map((i) => `${i.label} ${i.detail}`).join(" ")}`;
+  if (/桑基|漏斗|转化|流失|sankey|funnel/i.test(hint)) return "桑基 / 漏斗图";
+  if (/雷达|极坐标|多维能力|radar|polar/i.test(hint)) return "雷达 / 极坐标";
+  if (/环形|饼图|预算结构|营收结构|占比|份额|分配|donut|pie|share/i.test(hint)) {
+    return "环形 / 饼图";
+  }
+  if (/仪表盘|复购|达成|进度|里程碑进度|gauge|progress|roi/i.test(hint)) {
+    return "进度条 / 仪表盘";
+  }
+  if (
+    slide.archetype === "matrix-2x2" ||
+    /象限|二维坐标|风味坐标|定位矩阵|散点|气泡|scatter|quadrant|positioning/i.test(hint)
+  ) {
+    return "散点 / 气泡图";
+  }
+  if (/热力|矩阵对照|风险矩阵|heatmap|matrix/i.test(hint)) return "热力 / 矩阵图";
+  if (
+    slide.archetype === "layered-stack" ||
+    slide.archetype === "hub-spoke" ||
+    /架构|拓扑|零拷贝|内存池|分层|系统链路|泳道|流程图|工作流|architecture|topology|flow/i.test(
+      hint,
+    )
+  ) {
+    return "架构与流程图";
+  }
+  if (
+    slide.role === "trend" ||
+    /折线|趋势|曲线|面积|增长轨迹|七季度|季度变化|line|area|trend/i.test(hint)
+  ) {
+    return "折线 / 面积图";
+  }
+  if (
+    /哑铃|延迟|吞吐|降本|实测对比|柱状|条形|对比图|benchmark|latency|throughput|bar|dumbbell|vs/i.test(
+      hint,
+    )
+  ) {
+    return "柱状 / 条形图";
+  }
+  if (slide.role === "metrics" || slide.archetype === "kpi-band") {
+    return "柱状 / 条形图";
+  }
+  return "柱状 / 条形图";
+}
+
 /**
  * Maps EVERY slide in a deck (including cover, statement, case, breakdown, timeline, architecture,
  * metrics, comparison, and closing) onto the exact matching category of our 1,079-item slides
- * inspiration library or 968-item dataviz library so ZERO slides fall back to generic templates!
+ * inspiration library or 966-item dataviz library so ZERO slides fall back to generic templates!
  */
 export function classifySlideLayoutReference(slide: SlideOutlineSlide): {
   readonly sourceKind: "dataviz" | "slides";
@@ -452,7 +497,7 @@ export function classifySlideLayoutReference(slide: SlideOutlineSlide): {
   }
   if (
     slide.archetype === "timeline-rail" ||
-    /时间轴|路线图|演进|里程碑|十年|灭六国|统一进程|覆亡|崩塌|崩解|前\d{3}|timeline|roadmap/i.test(
+    /时间轴|路线图|演进|里程碑|阶段推进|十年|灭六国|统一进程|覆亡|崩塌|崩解|前\d{3}|timeline|roadmap/i.test(
       hint,
     )
   ) {
@@ -465,10 +510,35 @@ export function classifySlideLayoutReference(slide: SlideOutlineSlide): {
   if (
     slide.role === "trend" ||
     slide.archetype === "chart-focus" ||
-    /折线|柱状|面积|桑基|漏斗|瀑布|分布|占比|图表|实测对比|chart|data/i.test(hint)
+    /折线|柱状|面积|桑基|漏斗|瀑布|雷达|分布|占比|预算结构|营收结构|图表|实测|延迟|吞吐|降本|哑铃|chart|data|benchmark/i.test(
+      hint,
+    )
   ) {
     return {
       sourceKind: "dataviz",
+      category: classifyDatavizCategory(slide),
+      query: `${slide.title} ${slide.visualAnchor ?? ""}`.trim(),
+    };
+  }
+  if (
+    (slide.archetype === "matrix-2x2" || /象限|风味坐标|二维坐标|定位矩阵/i.test(hint)) &&
+    !slide.image?.trim()
+  ) {
+    return {
+      sourceKind: "dataviz",
+      category: "散点 / 气泡图",
+      query: `${slide.title} ${slide.visualAnchor ?? ""}`.trim(),
+    };
+  }
+  if (
+    slide.archetype === "layered-stack" ||
+    slide.archetype === "hub-spoke" ||
+    (slide.role === "process" && !slide.image?.trim()) ||
+    /架构|拓扑|零拷贝|层级|治理|郡县|系统|链路|architecture|topology/i.test(hint)
+  ) {
+    return {
+      sourceKind: "dataviz",
+      category: "架构与流程图",
       query: `${slide.title} ${slide.visualAnchor ?? ""}`.trim(),
     };
   }
@@ -477,21 +547,18 @@ export function classifySlideLayoutReference(slide: SlideOutlineSlide): {
     slide.archetype === "kpi-band" ||
     slide.archetype === "big-number"
   ) {
+    // Breathing single-number hero pages borrow editorial poster scale from slides;
+    // dense/multi-metric KPI & benchmark pages borrow rich chart cards from our 966-item dataviz library!
+    if (slide.rhythm === "breathing" || slide.archetype === "big-number") {
+      return {
+        sourceKind: "slides",
+        category: "核心指标 / KPI",
+        query: `${slide.title} ${slide.visualAnchor ?? ""}`.trim(),
+      };
+    }
     return {
-      sourceKind: "slides",
-      category: "核心指标 / KPI",
-      query: `${slide.title} ${slide.visualAnchor ?? ""}`.trim(),
-    };
-  }
-  if (
-    slide.archetype === "layered-stack" ||
-    slide.archetype === "hub-spoke" ||
-    (slide.role === "process" && !slide.image?.trim()) ||
-    /架构|流程|层级|治理|郡县|系统|链路|工作流|architecture|flow/i.test(hint)
-  ) {
-    return {
-      sourceKind: "slides",
-      category: "架构 / 流程拆解",
+      sourceKind: "dataviz",
+      category: classifyDatavizCategory(slide),
       query: `${slide.title} ${slide.visualAnchor ?? ""}`.trim(),
     };
   }
@@ -1568,71 +1635,123 @@ export async function preparePresentationDeckContext(
   const resolvedImageVisualsBySlide = new Map<number, AgentInputImage>();
   const resolvedImageInspectionsBySlide = new Map<number, GeneratedImageSurfaceReport>();
   const slideNumBySlot = new Map<string, number>();
+  const followsHeroBySlot = new Map<string, boolean>();
   for (const [sNum, sSlot] of imageSlotBySlide) {
     slideNumBySlot.set(sSlot, sNum);
+    const slideItem = slideOutline?.slides[sNum - 1];
+    if (sNum > 1 && slideItem?.followsHeroSubject === true) {
+      followsHeroBySlot.set(sSlot, true);
+    }
   }
   const earlyImagePromise: Promise<void> =
     earlyImageSpecs.length > 0 && input.mediaHost
       ? (async () => {
           try {
             await input.mediaHost!.mediaReady;
-            await Promise.allSettled(
-              earlyImageSpecs.map(async (spec) => {
-                const task = await input.mediaHost!.mediaService.generate({
-                  agentId: input.mediaHost!.scopedKey,
-                  surface: "image",
-                  prompt: buildArtDirectedImagePrompt({
-                    rawPrompt: spec.prompt,
-                    role: spec.role,
-                    treatment: spec.treatment,
-                    cutout: spec.cutout,
-                    nativeTransparent: spec.nativeTransparent,
-                    bgHex: spec.bgHex,
-                    safeZone: spec.safeZone,
-                    designSystemText: deckDesignSystem?.markdown,
-                    styleAnchor: mediaDna.styleAnchor,
-                  }),
-                  aspect: spec.aspectRatio ?? "16:9",
-                  projectId: input.mediaHost!.projectId,
-                });
-                earlyLaunchedTasks.push({ spec, taskId: task.taskId });
-                const done = await input.mediaHost!.mediaService.waitForTask(task.taskId, 0);
-                if (done.status === "done" && done.file?.name) {
-                  const url = encodeWorkspaceFileUrl(input.mediaHost!.agentId, done.file.name);
-                  input.resolvedImages?.set(spec.slot, url);
-                  await input.onImageSlotReady?.({ slot: spec.slot, url });
-                  const slideNum = slideNumBySlot.get(spec.slot);
-                  if (slideNum && input.workspacePath) {
-                    try {
-                      const imgFile = path.join(input.workspacePath, done.file.name);
-                      if (existsSync(imgFile)) {
-                        const rawBytes = readFileSync(imgFile);
-                        const report = await inspectGeneratedImageSurface(rawBytes, spec.bgHex);
-                        resolvedImageInspectionsBySlide.set(slideNum, report);
-                        if (allowVision) {
-                          const detectedMime = detectImageMimeType(rawBytes) ?? "image/png";
-                          const normalized = await normalizeReferenceImageForModel(
-                            rawBytes,
-                            detectedMime,
-                            768,
-                          ).catch(() => null);
-                          if (normalized) {
-                            const ext = normalized.mimeType === "image/png" ? "png" : "jpg";
-                            resolvedImageVisualsBySlide.set(slideNum, {
-                              name: `generated-slide-${slideNum}.${ext}`,
-                              mimeType: normalized.mimeType,
-                              data: normalized.data,
-                            });
-                          }
-                        }
+            const supportsRefImg = Boolean(input.mediaCapabilities?.supportsReferenceImages);
+            const heroSpec = earlyImageSpecs.find((s) => slideNumBySlot.get(s.slot) === 1);
+            const heroAnchorPrompt = heroSpec?.prompt?.trim().slice(0, 140) ?? "";
+            let heroGeneratedRelPath: string | undefined;
+
+            const runEarlyImageSpec = async (spec: ArtifactImageSpec): Promise<void> => {
+              const slideNum = slideNumBySlot.get(spec.slot);
+              const isSeriesFollowup = Boolean(followsHeroBySlot.get(spec.slot));
+              const useHeroI2i = Boolean(isSeriesFollowup && supportsRefImg && heroGeneratedRelPath);
+              const effectiveRawPrompt =
+                isSeriesFollowup && heroAnchorPrompt
+                  ? useHeroI2i
+                    ? `Same exact physical product/architecture from the reference image (matching geometry, material finish, seam accents, and colorway), photographed from a new camera angle: ${spec.prompt}`
+                    : `${spec.prompt} (Must depict the EXACT same physical product/architecture design as Slide 1: ${heroAnchorPrompt} — keep identical geometry, material finish, and accent colorway from this new camera angle.)`
+                  : spec.prompt;
+
+              const task = await input.mediaHost!.mediaService.generate({
+                agentId: input.mediaHost!.scopedKey,
+                surface: "image",
+                prompt: buildArtDirectedImagePrompt({
+                  rawPrompt: effectiveRawPrompt,
+                  role: spec.role,
+                  treatment: spec.treatment,
+                  cutout: spec.cutout,
+                  nativeTransparent: spec.nativeTransparent,
+                  bgHex: spec.bgHex,
+                  safeZone: spec.safeZone,
+                  designSystemText: deckDesignSystem?.markdown,
+                  styleAnchor: mediaDna.styleAnchor,
+                }),
+                ...(useHeroI2i && heroGeneratedRelPath ? { image: heroGeneratedRelPath } : {}),
+                aspect: spec.aspectRatio ?? "16:9",
+                projectId: input.mediaHost!.projectId,
+              });
+              earlyLaunchedTasks.push({ spec, taskId: task.taskId });
+              const done = await input.mediaHost!.mediaService.waitForTask(task.taskId, 0);
+              if (done.status !== "done" || !done.file?.name) return;
+
+              let activeRelPath = done.file.name;
+              let url = encodeWorkspaceFileUrl(input.mediaHost!.agentId, activeRelPath);
+              if (slideNum === 1) {
+                heroGeneratedRelPath = activeRelPath;
+              }
+
+              if (slideNum && input.workspacePath) {
+                try {
+                  const imgFile = path.join(input.workspacePath, activeRelPath);
+                  if (existsSync(imgFile)) {
+                    let activeBytes: Buffer = readFileSync(imgFile);
+                    let report = await inspectGeneratedImageSurface(activeBytes, spec.bgHex);
+
+                    // Adaptive transparent cutout extraction ONLY for isolated studio cutout/layered-depth
+                    // slides with clean uniform backgrounds — never touches full-bleed photography.
+                    const wantsCutout =
+                      spec.treatment === "cutout" || spec.treatment === "layered-depth";
+                    if (wantsCutout && !report.hasRealAlpha && !report.hasCheckerboardArtifact) {
+                      const mattedPng = await extractVerifiedCutoutPng(activeBytes, report).catch(
+                        () => null,
+                      );
+                      if (mattedPng) {
+                        const ext = path.extname(activeRelPath);
+                        const cutoutRelPath = `${activeRelPath.slice(0, activeRelPath.length - ext.length)}-cutout.png`;
+                        const cutoutAbsPath = path.join(input.workspacePath, cutoutRelPath);
+                        writeFileSync(cutoutAbsPath, mattedPng);
+                        activeRelPath = cutoutRelPath;
+                        activeBytes = mattedPng;
+                        url = encodeWorkspaceFileUrl(input.mediaHost!.agentId, activeRelPath);
+                        report = await inspectGeneratedImageSurface(activeBytes, spec.bgHex);
                       }
-                    } catch {
-                      // Non-blocking: proceed even if local pixel probe fails.
+                    }
+
+                    resolvedImageInspectionsBySlide.set(slideNum, report);
+                    if (allowVision) {
+                      const detectedMime = detectImageMimeType(activeBytes) ?? "image/png";
+                      const normalized = await normalizeReferenceImageForModel(
+                        activeBytes,
+                        detectedMime,
+                        768,
+                      ).catch(() => null);
+                      if (normalized) {
+                        const ext = normalized.mimeType === "image/png" ? "png" : "jpg";
+                        resolvedImageVisualsBySlide.set(slideNum, {
+                          name: `generated-slide-${slideNum}.${ext}`,
+                          mimeType: normalized.mimeType,
+                          data: normalized.data,
+                        });
+                      }
                     }
                   }
+                } catch {
+                  // Non-blocking: proceed even if local pixel probe fails.
                 }
-              }),
-            );
+              }
+
+              input.resolvedImages?.set(spec.slot, url);
+              await input.onImageSlotReady?.({ slot: spec.slot, url });
+            };
+
+            const wave1 = earlyImageSpecs.filter((s) => !followsHeroBySlot.get(s.slot));
+            const wave2 = earlyImageSpecs.filter((s) => Boolean(followsHeroBySlot.get(s.slot)));
+            await Promise.allSettled(wave1.map((spec) => runEarlyImageSpec(spec)));
+            if (wave2.length > 0) {
+              await Promise.allSettled(wave2.map((spec) => runEarlyImageSpec(spec)));
+            }
           } catch {
             // Non-blocking: HTML generation proceeds cleanly even if media generation fails.
           }
@@ -1656,16 +1775,37 @@ export async function preparePresentationDeckContext(
       try {
         let picked: WebInspirationItem | undefined;
         if (spec.sourceKind === "dataviz") {
-          const res = input.inspirationService.searchDatavizInspiration({
-            q: spec.query,
-            limit: 12,
+          // 1st priority: exact dataviz category + matching deck polarity (dark/light) + high aesthetic score (NO noisy Chinese topic `q`!)
+          const pickBestUnused = (items: readonly WebInspirationItem[]): WebInspirationItem | undefined => {
+            const unused = items.filter((it) => !usedIds.has(it.id));
+            if (unused.length === 0) return undefined;
+            return [...unused].sort((a, b) => {
+              const scoreA = a.taxonomy?.aestheticScore ?? 0;
+              const scoreB = b.taxonomy?.aestheticScore ?? 0;
+              return scoreB - scoreA;
+            })[0];
+          };
+          const strictRes = input.inspirationService.searchDatavizInspiration({
+            ...(spec.category ? { category: spec.category } : {}),
+            tone: deckTone,
+            minScore: 8,
+            limit: 20,
           });
-          picked =
-            res.items.find((it: WebInspirationItem) => !usedIds.has(it.id)) ??
-            input.inspirationService
-              .searchDatavizInspiration({ limit: 12 })
-              .items.find((it: WebInspirationItem) => !usedIds.has(it.id)) ??
-            res.items[0];
+          picked = pickBestUnused(strictRes.items);
+          if (!picked && spec.category) {
+            const catOnlyRes = input.inspirationService.searchDatavizInspiration({
+              category: spec.category,
+              limit: 20,
+            });
+            picked = pickBestUnused(catOnlyRes.items) ?? catOnlyRes.items[0];
+          }
+          if (!picked) {
+            const fallbackRes = input.inspirationService.searchDatavizInspiration({
+              tone: deckTone,
+              limit: 16,
+            });
+            picked = pickBestUnused(fallbackRes.items) ?? strictRes.items[0] ?? fallbackRes.items[0];
+          }
         } else {
           // 1st priority: SAME aesthetic + exact target slide category (no noisy topic `q`!)
           const sameStyleRes = input.inspirationService.searchSlidesInspiration({
