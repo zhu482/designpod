@@ -423,15 +423,15 @@ describe("Module 1: Infinite Canvas & 8 Detail Editors end-to-end", () => {
     expect(webDesignProps?.check_tablet).toBeDefined();
 
     const byName = new Map(BUILTIN_AGENT_SKILLS.map((s) => [s.name, s]));
-    expect(byName.get("ODB Canvas")?.content).toContain("loom_card_tools");
-    expect(byName.get("ODB Media")?.content).toContain("图像与视频创作");
-    expect(byName.get("ODB Slides")?.content).toContain("set_aspect_ratio");
-    expect(byName.get("ODB Storyboard")?.content).toContain("bind_storyboard_assets");
-    expect(byName.get("ODB Document")?.content).toContain("loom_export_artifact");
-    expect(byName.get("ODB Whiteboard")?.content).toContain("update_reasoning");
-    expect(byName.get("ODB Table")?.content).toContain("patch_table");
-    expect(byName.get("ODB Video Edit")?.content).toContain("loom_edit_clip");
-    expect(byName.get("ODB Music & Sound")?.content).toContain('kind: "music"');
+    expect(byName.get("DesignPod Canvas")?.content).toContain("loom_card_tools");
+    expect(byName.get("DesignPod Media")?.content).toContain("图像与视频创作");
+    expect(byName.get("DesignPod Slides")?.content).toContain("set_aspect_ratio");
+    expect(byName.get("DesignPod Storyboard")?.content).toContain("bind_storyboard_assets");
+    expect(byName.get("DesignPod Document")?.content).toContain("loom_export_artifact");
+    expect(byName.get("DesignPod Whiteboard")?.content).toContain("update_reasoning");
+    expect(byName.get("DesignPod Table")?.content).toContain("patch_table");
+    expect(byName.get("DesignPod Video Edit")?.content).toContain("loom_edit_clip");
+    expect(byName.get("DesignPod Music & Sound")?.content).toContain('kind: "music"');
     expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_card_tools");
     expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_export_artifact");
     expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_edit_clip");

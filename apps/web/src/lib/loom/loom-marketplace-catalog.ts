@@ -126,7 +126,7 @@ const CURATED_APP_DESCRIPTIONS: Readonly<Record<string, MessageDescriptor>> = {
   "figma-desktop": msg`Connect directly to the local Figma Desktop Dev Mode MCP server (127.0.0.1:3845) for live selection sync.`,
   "google-stitch": msg`Connect Google Stitch via its official remote MCP server to read screens, variants, and UI specs.`,
   "google-slides": msg`Sign in once via Google Workspace CLI (gws) to read and structure Google Slides decks for design delivery.`,
-  mastergo: msg`Read MasterGo design layers, component specs, and DSL tokens directly into your ODB canvas.`,
+  mastergo: msg`Read MasterGo design layers, component specs, and DSL tokens directly into your DesignPod canvas.`,
   pixso: msg`Inspect active Pixso design boards, layer trees, and slice assets for rapid UI generation.`,
   lanhu: msg`Extract Lanhu design annotations, slice assets, and Axure product specs directly in chat.`,
   mobbin: msg`Search 600,000+ real shipped mobile and web UI screens to ground prototypes in proven patterns.`,

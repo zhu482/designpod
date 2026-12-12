@@ -605,13 +605,21 @@ describe("skill tools", () => {
     });
   });
 
-  it("resolves legacy Loom built-in skill names and IDs to ODB built-in skills", async () => {
+  it("resolves legacy Loom/ODB and DP short built-in skill names and IDs to DesignPod built-in skills", async () => {
     const legacyGuideRead = await skillReadFromTool(prisma as never, owner, { name: "Loom Guide" });
-    expect(legacyGuideRead).toMatchObject({ name: "ODB Guide", source: "builtin", readOnly: true });
+    expect(legacyGuideRead).toMatchObject({ name: "DesignPod Guide", source: "builtin", readOnly: true });
+    const odbGuideRead = await skillReadFromTool(prisma as never, owner, { name: "ODB Guide" });
+    expect(odbGuideRead).toMatchObject({ name: "DesignPod Guide", source: "builtin", readOnly: true });
+    const dpGuideRead = await skillReadFromTool(prisma as never, owner, { name: "DP Guide" });
+    expect(dpGuideRead).toMatchObject({ name: "DesignPod Guide", source: "builtin", readOnly: true });
     const legacyGuideById = await skillReadFromTool(prisma as never, owner, {
       skillId: "builtin:Loom Guide",
     });
-    expect(legacyGuideById).toMatchObject({ name: "ODB Guide", source: "builtin", readOnly: true });
+    expect(legacyGuideById).toMatchObject({ name: "DesignPod Guide", source: "builtin", readOnly: true });
+    const odbGuideById = await skillReadFromTool(prisma as never, owner, {
+      skillId: "builtin:ODB Guide",
+    });
+    expect(odbGuideById).toMatchObject({ name: "DesignPod Guide", source: "builtin", readOnly: true });
   });
 
   it.each(["interrogate", " Interrogate "])("preserves a saved skill named %j", async (name) => {

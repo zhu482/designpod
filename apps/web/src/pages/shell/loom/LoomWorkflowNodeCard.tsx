@@ -323,7 +323,7 @@ export function LoomWorkflowNodeCard({
           ? {
               label: t`Tool Call`,
               detailKey: "toolName",
-              detailFallback: t`Execute ODB MCP capability tool`,
+              detailFallback: t`Execute DesignPod MCP capability tool`,
             }
           : node.kind === "canvas_op"
             ? {

@@ -1198,7 +1198,7 @@ export function buildTokensCss(parsed: DesignSystemParsedView): string {
 export function buildDesignTokensJson(parsed: DesignSystemParsedView): string {
   const tokenTree = {
     $schema: "https://tr.designtokens.org/format/",
-    name: parsed.frontmatter.name || "ODB Design System",
+    name: parsed.frontmatter.name || "DesignPod Design System",
     color: {
       accents: Object.fromEntries(
         Object.entries(parsed.colors.topLevel).map(([k, v]) => [k, { $type: "color", $value: v }]),

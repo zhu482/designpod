@@ -294,7 +294,7 @@ describe("Project Constitution, Design Packet & Design Director Protocol", () =>
     expect(protocol).toContain('<loom-design-director-protocol category="webpage">');
     expect(protocol).toContain("loom_search_library_assets");
     const visualProtocol = buildDesignDirectorProtocol("visual-media");
-    expect(visualProtocol).toContain("ODB Visual Direction");
+    expect(visualProtocol).toContain("DesignPod Visual Direction");
     expect(visualProtocol).toContain("跳过");
     expect(buildDesignDirectorProtocol(null)).toBeUndefined();
   });

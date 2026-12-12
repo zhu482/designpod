@@ -1269,8 +1269,8 @@ export function DesignSystemVisualizerCard({
               DESIGN.md · {asset.currentVersionId} ·{" "}
               {v3
                 ? v3.schema === "loom.design-system/v4"
-                  ? "ODB v4.0 Standard"
-                  : "ODB v3.0 Standard"
+                  ? "DesignPod v4.0 Standard"
+                  : "DesignPod v3.0 Standard"
                 : "100% Flat-Core Visualizer Standard"}
             </span>
             <button

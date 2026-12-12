@@ -1342,8 +1342,8 @@ msgid "12-column standard grid"
 msgstr "12 栏标准网格"
 
 #: apps/web/src/components/settings/LoomMcpAccessCard.tsx
-msgid "15 ODB canvas & creation tools + 4 bot task tools + Resources + Prompts"
-msgstr "15 个 ODB 画布与创作工具 + 4 个助手任务工具 + Resources + Prompts"
+msgid "15 DesignPod canvas & creation tools + 4 bot task tools + Resources + Prompts"
+msgstr "15 个 DesignPod 画布与创作工具 + 4 个助手任务工具 + Resources + Prompts"
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
 msgid "15s"
@@ -9458,8 +9458,8 @@ msgid "Example · {0}"
 msgstr "示例 · {0}"
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowNodeCard.tsx
-msgid "Execute ODB MCP capability tool"
-msgstr "执行 ODB MCP 能力工具"
+msgid "Execute DesignPod MCP capability tool"
+msgstr "执行 DesignPod MCP 能力工具"
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Execute the next creation step based on upstream content:\n"
@@ -14875,8 +14875,8 @@ msgid "Obsidian"
 msgstr "黑曜石"
 
 #: apps/web/src/components/settings/LoomMcpAccessCard.tsx
-msgid "ODB MCP Access"
-msgstr "ODB MCP 接入"
+msgid "DesignPod MCP Access"
+msgstr "DesignPod MCP 接入"
 
 #: apps/web/src/pages/shell/loom/LoomScheduleTaskModal.tsx
 msgid "of each month"
@@ -16608,8 +16608,8 @@ msgid "Read live Storybook component manifests, props, and variants to keep AI o
 msgstr "连接 Storybook 官方 MCP 读取团队现有组件清单、Props 与变体规范，确保生成界面贴合设计系统。"
 
 #: apps/web/src/lib/loom/loom-marketplace-catalog.ts
-msgid "Read MasterGo design layers, component specs, and DSL tokens directly into your ODB canvas."
-msgstr "读取 MasterGo 莫高设计图层、组件规范与 DSL Token，直接引入 ODB 画布生成网页与组件。"
+msgid "Read MasterGo design layers, component specs, and DSL tokens directly into your DesignPod canvas."
+msgstr "读取 MasterGo 莫高设计图层、组件规范与 DSL Token，直接引入 DesignPod 画布生成网页与组件。"
 
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 msgid "Read replies aloud"

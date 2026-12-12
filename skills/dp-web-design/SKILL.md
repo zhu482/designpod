@@ -1,5 +1,5 @@
 ---
-name: loom-web-design
+name: dp-web-design
 description: Build studio-grade HTML webpages end-to-end on a 4-stage closed loop — Pre-Gen Design Brief planning, living HTML/CSS/media authoring, mandatory rendered DOM + visual screenshot + Anti-AI-Slop review, and 1-pass surgical repair.（网页/落地页/原型四段式设计闭环：先规划→再生成→强制体检看图→定点返修）
 ---
 
@@ -55,9 +55,9 @@ Build the page cleanly in the workspace (`outputs/pages/<name>.html` in Loom Can
    - When real image generation is configured (`image-only` / `full-media`), generate bespoke text-free visuals matched to the mood — **real-world photography keeps authentic spatial depth and natural lighting (never force flat page hex color behind photos)**, and **NEVER hand-draw large decorative/character/scene SVG illustrations when image generation is available**.
    - When image generation is unavailable (`code-only`), prefer bold editorial typography, real interactive UI stages, or structured spec ledgers over crude hand-drawn SVG illustrations — never link external placeholder CDNs (`unsplash.com`, `placehold.co`, `picsum.photos`) or leave `Lorem ipsum` / invented vanity metrics (`99.9%`, `10x`, `10,000+`).
 3. **Load On-Demand Specialist Sub-Skills Only When Needed**:
-   - Load `ODB UI Craft` for visual language, surfaces over borders, CJK typography & icon-family selection.
-   - Load `ODB Motion Craft` for custom exponential easing, scroll narrative & 6 motion engineering pitfall guards.
-   - Load `ODB SVG Craft` **ONLY** when the user explicitly requests custom vector icons, isometric technical diagrams, or precision data SVGs (never for normal webpage scene illustrations).
+   - Load `DesignPod UI Craft` for visual language, surfaces over borders, CJK typography & icon-family selection.
+   - Load `DesignPod Motion Craft` for custom exponential easing, scroll narrative & 6 motion engineering pitfall guards.
+   - Load `DesignPod SVG Craft` **ONLY** when the user explicitly requests custom vector icons, isometric technical diagrams, or precision data SVGs (never for normal webpage scene illustrations).
 4. **Canvas Execution Mode Discipline**:
    - When building directly in the local workspace (default CLI / PI coding-agent flow), write the HTML file cleanly and place/sync it on the canvas so you retain full control over Stage 3 & Stage 4.
    - If you invoke `loom_generate_artifact`, pass `card_id` (or `source_path`) BEFORE `prompt` when revising an existing card, pass `design_system_id` when locked, **avoid blind pre-specifying generic `images[]` for webpages** (let the HTML generator declare 1–4 layout-matched streaming `<img data-loom-image-prompt="..." />` slots with exact `aspect`/`safe-zone`/`bg-hex` matched to the reference site's visual medium), never claim the page is finished while `pending: true`, and if the result returns an auto-selected `matchedDesignSystem` (when no `design_system_id` was passed), naturally mention the referenced v4.0 Design System name in your visual direction note so the user can swap styles anytime.
@@ -69,10 +69,10 @@ Build the page cleanly in the workspace (`outputs/pages/<name>.html` in Loom Can
 
 **Hard rule: Writing HTML directly (`loom_write_file`) is half-done — run real rendered verification before delivering. If `loom_generate_artifact` already completed its built-in visual QA (`visualQaCompleted: true`, `remainingBlockingErrors: 0`), skip duplicating Stage 3/4 and deliver immediately.**
 
-1. Load and execute **[loom-web-review](../loom-web-review/SKILL.md)** (or built-in skill `ODB Design Review`) on the generated HTML file; for live interactive UX testing, load `ODB Web QA`.
+1. Load and execute **[dp-web-review](../dp-web-review/SKILL.md)** (or built-in skill `DesignPod Design Review`) on the generated HTML file; for live interactive UX testing, load `DesignPod Web QA`.
 2. **Fresh-eyes bias prevention**:
    - If your runtime supports spawning a clean-context subagent, delegate Stage 3 review to a subagent passing only the file path, the Stage 1 Design Brief, and the captured screenshots — this prevents self-congratulation ("looks great to me!").
-   - In a single-context run, follow the objective evidence rubric in `loom-web-review` strictly: cite real DOM audit metrics and specific viewport visual observations for every pass/fail call.
+   - In a single-context run, follow the objective evidence rubric in `dp-web-review` strictly: cite real DOM audit metrics and specific viewport visual observations for every pass/fail call.
 3. Stage 3 runs **all three checks in one unified pass** over the same rendered browser session:
    - Deterministic rendered DOM QA (desktop `1440×900`, tablet `768×1024`, mobile `390×844`).
    - Multimodal screenshot aesthetic critique (reading the actual PNGs, capped at **Top 3** P0/P1 visual defects).

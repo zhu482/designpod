@@ -57,8 +57,8 @@ export function LoomMcpAccessCard() {
 
   return (
     <SettingsGroup
-      title={t`ODB MCP Access`}
-      meta={t`15 ODB canvas & creation tools + 4 bot task tools + Resources + Prompts`}
+      title={t`DesignPod MCP Access`}
+      meta={t`15 DesignPod canvas & creation tools + 4 bot task tools + Resources + Prompts`}
       data-testid="loom-mcp-access"
     >
       <SettingsRow

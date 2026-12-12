@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import type { DeckReadingMode } from "./deck-spec.js";
 import { DECK_ARCHETYPE_IDS, DECK_ARCHETYPES, DECK_MODES, DECK_STAGE } from "./deck-spec.js";
 
-const SLIDES_REFS_REL = join("skills", "loom-slides-design", "references");
+const SLIDES_REFS_REL = join("skills", "dp-slides-design", "references");
 const SLIDES_CRAFT_CORE_FILE = "slides-craft-core.md";
 const SLIDES_SVG_CRAFT_FILE = "slides-svg-craft.md";
 
@@ -17,7 +17,7 @@ const fileCache = new Map<string, CachedFileEntry>();
 let resolvedRefsDirCache: string | null | undefined;
 
 /**
- * Resolves `skills/loom-slides-design/references` across local dev workspaces, Vitest runs
+ * Resolves `skills/dp-slides-design/references` across local dev workspaces, Vitest runs
  * and packaged `odb-server/` bundles.
  */
 export function resolveSlidesReferencesDir(explicitStartDir?: string): string | undefined {
@@ -44,7 +44,7 @@ export function resolveSlidesReferencesDir(explicitStartDir?: string): string | 
   return undefined;
 }
 
-/** Reads a handbook from `skills/loom-slides-design/references/` with an mtime-keyed cache. */
+/** Reads a handbook from `skills/dp-slides-design/references/` with an mtime-keyed cache. */
 export function loadSlidesReferenceMarkdown(
   filename: string,
   refsDirOverride?: string,

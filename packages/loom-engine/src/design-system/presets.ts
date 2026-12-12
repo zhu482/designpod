@@ -17,7 +17,7 @@ export const BUILT_IN_DESIGN_SYSTEM_PRESETS: readonly BuiltInDesignSystemPreset[
       name: "Ethereal Mist & Sculpted Obsidian Studio",
       description:
         "Generalizable, museum-grade light-mode studio design system pairing matte #F5F5F5 alabaster mist canvases, floating #FFFFFF silk surfaces, sculpted #0C1218 glossy obsidian lacquer CTAs, frosted #B0B8BF cool-slate anchor cards, and luminous pearlescent peach-lavender accents.",
-      source: "ODB Curated Studio Preset",
+      source: "DesignPod Curated Studio Preset",
       modality: "preset",
       captureMode: "deep",
       density: "airy",
@@ -332,7 +332,7 @@ export const BUILT_IN_DESIGN_SYSTEM_PRESETS: readonly BuiltInDesignSystemPreset[
         "Do not substitute system color emojis for monochrome/solid UI icons.",
       ],
       provenanceNote:
-        "ODB official curated v2.4 preset verified through double-blind R3 craft and cross-PRD generalization benchmarks.",
+        "DesignPod official curated v2.4 preset verified through double-blind R3 craft and cross-PRD generalization benchmarks.",
       preprocessMs: 0,
       colorFidelityScore: 25,
     },
@@ -345,7 +345,7 @@ export const BUILT_IN_DESIGN_SYSTEM_PRESETS: readonly BuiltInDesignSystemPreset[
       name: "Celoxis Architectural Frosted Glass",
       description:
         "Ultra-delicate frosted-glass executive console pairing a physically elevated milky-white glass plane over a cool silver-lilac #DCDCE2 studio backdrop, directional luminous white glass rims, whisper-thin 300-weight figures, and warm gold-to-coral micro data tracks.",
-      source: "ODB Curated Glass Preset",
+      source: "DesignPod Curated Glass Preset",
       modality: "preset",
       captureMode: "deep",
       density: "airy",
@@ -623,7 +623,7 @@ export const BUILT_IN_DESIGN_SYSTEM_PRESETS: readonly BuiltInDesignSystemPreset[
         "Do not repeat identical placeholder thumbnails across 4 stacked preview cards.",
         "Do not cram 5+ competing numbers into one glass card.",
       ],
-      provenanceNote: "ODB official curated v2.4 frosted glass preset.",
+      provenanceNote: "DesignPod official curated v2.4 frosted glass preset.",
       preprocessMs: 0,
       colorFidelityScore: 25,
     },
@@ -636,7 +636,7 @@ export const BUILT_IN_DESIGN_SYSTEM_PRESETS: readonly BuiltInDesignSystemPreset[
       name: "Obsidian Crimson Beam & Matte Dark",
       description:
         "High-drama matte-dark developer product system built on #07080A near-black metal, 128-degree crimson glass light beams (#C4223B), hairline 1px translucent top bevels, subtle film grain, and crisp #FFFFFF primary pills.",
-      source: "ODB Curated Dark Preset",
+      source: "DesignPod Curated Dark Preset",
       modality: "preset",
       captureMode: "deep",
       density: "comfortable",
@@ -915,7 +915,7 @@ export const BUILT_IN_DESIGN_SYSTEM_PRESETS: readonly BuiltInDesignSystemPreset[
         "Do not use system color emojis as hero typography or UI icons.",
       ],
       provenanceNote:
-        "ODB official curated v2.4 dark developer preset verified through R2 blind test (97/100).",
+        "DesignPod official curated v2.4 dark developer preset verified through R2 blind test (97/100).",
       preprocessMs: 0,
       colorFidelityScore: 25,
     },
@@ -928,7 +928,7 @@ export const BUILT_IN_DESIGN_SYSTEM_PRESETS: readonly BuiltInDesignSystemPreset[
       name: "Swiss Architectural Hairline & Mono",
       description:
         "Ultra-clean architectural minimalism built on pure #FFFFFF surfaces, #FAFAFA recessed canvas, razor-thin 1px #EAEAEA grid hairlines, high-contrast #0A0A0A ink, and subtle spectral blue-violet accent micro-highlights.",
-      source: "ODB Curated Editorial Preset",
+      source: "DesignPod Curated Editorial Preset",
       modality: "preset",
       captureMode: "deep",
       density: "comfortable",
@@ -1199,7 +1199,7 @@ export const BUILT_IN_DESIGN_SYSTEM_PRESETS: readonly BuiltInDesignSystemPreset[
         "Do not use low-contrast light gray text on `#FAFAFA` backgrounds.",
         "Do not use system emojis in headings or feature grids.",
       ],
-      provenanceNote: "ODB official curated v2.4 Swiss architectural hairline preset.",
+      provenanceNote: "DesignPod official curated v2.4 Swiss architectural hairline preset.",
       preprocessMs: 0,
       colorFidelityScore: 25,
     },
@@ -1337,7 +1337,7 @@ function makePreset(spec: CompactPresetSpec): BuiltInDesignSystemPreset {
     ir: {
       name: spec.name,
       description: spec.description,
-      source: "ODB Curated v5 Shared Preset",
+      source: "DesignPod Curated v5 Shared Preset",
       modality: "preset",
       captureMode: "deep",
       density: spec.density,

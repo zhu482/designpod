@@ -56,7 +56,7 @@ const CATEGORY_CRAFT_GUIDANCE: Readonly<Record<DesignIntentCategory, string>> = 
   presentation:
     '**演示文稿专项工艺**：先问场合定密度（演讲型少字靠画面，传阅型信息完整；缺场合、受众、页数、气质中两项以上时最多问 3 题并附推荐项，用户说「直接做」就不问）。`loom_generate_artifact(format: "presentation")` 已内置「先写大纲、逐页生成、逐页体检并一轮修补」，你只需一次传全 `slides`、`design_brief`、`design_system_id`、`existing_assets`；要求标题串起来就是故事、每页只讲 1 个观点、相邻页版式不重样、数据只用用户给的；返回 `visualQaCompleted: true` 后直接交付，改单页用 `update_slide`。',
   "visual-media":
-    '**视觉/海报专项工艺**：若个人库已有产品主体/人物表/品牌 Logo，优先通过 `reference_images`（`personal-asset:<id>`）保持主体一致；若用户未给参考图且风格开放，可按 `ODB Visual Direction` 轻查一次 `loom_inspiration(action: "search_gallery")` 看图借鉴构图、材质与光影（已有参考图或简单直出时直接跳过）；提示词写清 `[主体] + [景别构图] + [光线材质] + [标题留白安全区]`。',
+    '**视觉/海报专项工艺**：若个人库已有产品主体/人物表/品牌 Logo，优先通过 `reference_images`（`personal-asset:<id>`）保持主体一致；若用户未给参考图且风格开放，可按 `DesignPod Visual Direction` 轻查一次 `loom_inspiration(action: "search_gallery")` 看图借鉴构图、材质与光影（已有参考图或简单直出时直接跳过）；提示词写清 `[主体] + [景别构图] + [光线材质] + [标题留白安全区]`。',
   storyboard:
     "**分镜专项工艺**：先定角色/场景设定表并绑定参考资产（`personal-asset:<id>`），再按镜头语言（景别、运镜、光影、台词与时长）逐镜生成，确保全片人物服装、产品外观与色调连贯。",
   "brand-campaign":

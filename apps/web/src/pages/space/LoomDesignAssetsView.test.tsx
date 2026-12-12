@@ -28,7 +28,7 @@ const sampleSummary: DesignSystemAssetSummary = {
   id: "preset-ethereal-mist-obsidian",
   name: "Ethereal Mist & Sculpted Obsidian Studio",
   description: "Alabaster mist and sculpted obsidian studio design system.",
-  source: "ODB Curated Studio Preset",
+  source: "DesignPod Curated Studio Preset",
   modality: "preset",
   density: "airy",
   confidence: 0.98,

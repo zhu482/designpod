@@ -108,7 +108,7 @@ export function buildUnconnectedAppHint(
 
   return [
     "<unconnected_app_hint>",
-    `The user asked about or mentioned curated catalog app(s) supported by ODB that are NOT yet connected in this workspace: ${summary}.`,
+    `The user asked about or mentioned curated catalog app(s) supported by DesignPod that are NOT yet connected in this workspace: ${summary}.`,
     `Confirm support briefly AND call connect_app with app="${first.id}" right now in this same turn so an interactive setup/connection card appears inline in chat for the user to configure immediately (do not only tell them in text that it is unconnected).`,
     "</unconnected_app_hint>",
   ].join("\n");

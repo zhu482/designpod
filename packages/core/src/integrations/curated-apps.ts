@@ -111,7 +111,7 @@ export const CURATED_APP_CATALOG: readonly CuratedAppCatalogEntry[] = [
     homepage: "https://mastergo.com",
     logo: "/loom/apps/mastergo.png",
     description:
-      "Read MasterGo design layers, component specs, and DSL tokens directly into your ODB canvas.",
+      "Read MasterGo design layers, component specs, and DSL tokens directly into your DesignPod canvas.",
     descriptionZh:
       "读取 MasterGo 莫高设计图层、组件规范与 DSL Token，直接引入 ODB 画布生成网页与组件。",
   },

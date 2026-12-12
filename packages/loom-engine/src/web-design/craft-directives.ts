@@ -2,7 +2,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const WEB_DESIGN_REFS_REL = join("skills", "loom-web-design", "references");
+const WEB_DESIGN_REFS_REL = join("skills", "dp-web-design", "references");
 const HTML_CRAFT_CORE_FILE = "html-craft-core.md";
 const PLAY_TACTILE_FILE = "play-and-tactile-interaction.md";
 
@@ -18,7 +18,7 @@ const fileCache = new Map<string, CachedFileEntry>();
 let resolvedRefsDirCache: string | null | undefined;
 
 /**
- * Resolves `skills/loom-web-design/references` across local dev workspaces, Vitest runs,
+ * Resolves `skills/dp-web-design/references` across local dev workspaces, Vitest runs,
  * and packaged Electron `odb-server/` bundles.
  */
 export function resolveWebDesignReferencesDir(explicitStartDir?: string): string | undefined {
@@ -46,7 +46,7 @@ export function resolveWebDesignReferencesDir(explicitStartDir?: string): string
 }
 
 /**
- * Loads a Markdown handbook from `skills/loom-web-design/references/` with an `mtimeMs`-keyed
+ * Loads a Markdown handbook from `skills/dp-web-design/references/` with an `mtimeMs`-keyed
  * cache so runtime reads are instant while live edits to the Skill take effect immediately
  * without restarting the server.
  */
@@ -74,7 +74,7 @@ export function loadWebCraftReferenceMarkdown(
 }
 
 /**
- * Loads the single-source-of-truth HTML craft core (`skills/loom-web-design/references/html-craft-core.md`)
+ * Loads the single-source-of-truth HTML craft core (`skills/dp-web-design/references/html-craft-core.md`)
  * shared across main chat skill, `loom_generate_artifact`, and canvas background HTML jobs.
  */
 export function loadHtmlCraftCoreDirective(refsDirOverride?: string): string | undefined {
@@ -101,7 +101,7 @@ export function loadOptionalWebCraftAddons(
   if (!shouldAttachPlayTactileCraft(prompt, title)) return undefined;
   const playDoc = loadWebCraftReferenceMarkdown(PLAY_TACTILE_FILE, refsDirOverride);
   if (!playDoc) return undefined;
-  return `[专项玩法与强手感操控手册（自动按需挂载自 skills/loom-web-design/references/${PLAY_TACTILE_FILE}）]\n${playDoc}`;
+  return `[专项玩法与强手感操控手册（自动按需挂载自 skills/dp-web-design/references/${PLAY_TACTILE_FILE}）]\n${playDoc}`;
 }
 
 /**

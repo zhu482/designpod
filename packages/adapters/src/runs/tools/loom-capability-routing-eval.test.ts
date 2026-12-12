@@ -74,12 +74,12 @@ const definitionBytes = (
     ),
   );
 
-describe("Module 11: ODB Guide, MCP & Integrations, and Workspace/Provider Diagnostics", () => {
-  it("replaces DesignPod with ODB Guide across skills & turn instructions, and provides ODB MCP & Integrations", () => {
+describe("Module 11: DesignPod Guide, MCP & Integrations, and Workspace/Provider Diagnostics", () => {
+  it("replaces DesignPod with DesignPod Guide across skills & turn instructions, and provides DesignPod MCP & Integrations", () => {
     const byName = new Map(BUILTIN_AGENT_SKILLS.map((s) => [s.name, s]));
     expect(byName.has("DesignPod")).toBe(false);
 
-    const guide = byName.get("ODB Guide");
+    const guide = byName.get("DesignPod Guide");
     expect(guide).toBeTruthy();
     expect(guide?.content).not.toContain("opendesignbot.dev");
     expect(guide?.content).toContain("设置 → 默认模型配置");
@@ -88,14 +88,14 @@ describe("Module 11: ODB Guide, MCP & Integrations, and Workspace/Provider Diagn
     expect(guide?.content).toContain("loom_skill_marketplace");
     expect(guide?.content).toContain("@designpod/mcp-server");
 
-    const mcpSkill = byName.get("ODB MCP & Integrations");
+    const mcpSkill = byName.get("DesignPod MCP & Integrations");
     expect(mcpSkill).toBeTruthy();
     expect(mcpSkill?.content).toContain("add_mcp_server");
     expect(mcpSkill?.content).toContain("@designpod/mcp-server");
 
     const blocks = userTurnInstructions({
       botInstructions: "You help users design products.",
-      agentSkillsLine: "Available skills: ODB Guide",
+      agentSkillsLine: "Available skills: DesignPod Guide",
       hasHistoricalContext: false,
       historyRetrievalEnabled: false,
       computerInstruction: undefined,
@@ -115,7 +115,7 @@ describe("Module 11: ODB Guide, MCP & Integrations, and Workspace/Provider Diagn
       .filter((b): b is string => Boolean(b))
       .join("\n");
 
-    expect(blocks).toContain("ODB Guide");
+    expect(blocks).toContain("DesignPod Guide");
     expect(blocks).not.toContain("DesignPod skill");
   });
 
@@ -284,36 +284,36 @@ describe("Module 11 (#64): 50-Case AI Capability Routing & Anti-Regression Evalu
   );
 
   const SKILL_TRIGGER_CASES: Array<[skillName: string, expectedCueRegex: RegExp]> = [
-    ["ODB Guide", /指南|菜单|模型|排错/],
-    ["ODB Canvas", /画布|卡片|连线/],
-    ["ODB Media", /生图|视频|音乐/],
-    ["ODB Visual Direction", /海报|Banner|3D图标|字效|IP/],
-    ["ODB Library", /资料库|血缘|打标/],
-    ["ODB Web Design", /网页|落地页|原型/],
-    ["ODB UI Craft", /质感|去AI味|微交互/],
-    ["ODB Motion Craft", /动效|视差|弹簧/],
-    ["ODB SVG Craft", /SVG|图标|插画/],
-    ["ODB Slides", /演示文稿|PPT|幻灯片/],
-    ["ODB Design Review", /评审|走查|诊断/],
-    ["ODB Storyboard", /分镜|角色绑定|出图/],
-    ["ODB Brief & Compare", /需求拆解|对比|决策/],
-    ["ODB Browser", /浏览器|采集/],
-    ["ODB Web QA", /质检|体验测试/],
-    ["ODB Skill Creator", /本地技能|技能分配/],
-    ["ODB Skill Market", /技能市场|安装/],
-    ["ODB Workflow Creator", /工作流|画布转工作流|重跑/],
-    ["ODB Document", /长文档|PRD|研报/],
-    ["ODB Whiteboard", /白板|关系图|架构/],
-    ["ODB Table", /表格|CSV/],
-    ["ODB Video Edit", /视频剪辑|时间轴/],
-    ["ODB Music & Sound", /AI音乐|配乐|音效/],
-    ["ODB Design System", /设计系统|审计|导出/],
-    ["ODB Inspiration", /灵感广场|品牌灵感/],
-    ["ODB Daily Report", /每日设计日报|AI日报/],
-    ["ODB Figma", /Figma|导入|规范/],
-    ["ODB Team & Delegation", /多助手|子代理|群聊/],
-    ["ODB Automation & Routines", /定时任务|通知渠道|创作习惯/],
-    ["ODB MCP & Integrations", /MCP|接入/],
+    ["DesignPod Guide", /指南|菜单|模型|排错/],
+    ["DesignPod Canvas", /画布|卡片|连线/],
+    ["DesignPod Media", /生图|视频|音乐/],
+    ["DesignPod Visual Direction", /海报|Banner|3D图标|字效|IP/],
+    ["DesignPod Library", /资料库|血缘|打标/],
+    ["DesignPod Web Design", /网页|落地页|原型/],
+    ["DesignPod UI Craft", /质感|去AI味|微交互/],
+    ["DesignPod Motion Craft", /动效|视差|弹簧/],
+    ["DesignPod SVG Craft", /SVG|图标|插画/],
+    ["DesignPod Slides", /演示文稿|PPT|幻灯片/],
+    ["DesignPod Design Review", /评审|走查|诊断/],
+    ["DesignPod Storyboard", /分镜|角色绑定|出图/],
+    ["DesignPod Brief & Compare", /需求拆解|对比|决策/],
+    ["DesignPod Browser", /浏览器|采集/],
+    ["DesignPod Web QA", /质检|体验测试/],
+    ["DesignPod Skill Creator", /本地技能|技能分配/],
+    ["DesignPod Skill Market", /技能市场|安装/],
+    ["DesignPod Workflow Creator", /工作流|画布转工作流|重跑/],
+    ["DesignPod Document", /长文档|PRD|研报/],
+    ["DesignPod Whiteboard", /白板|关系图|架构/],
+    ["DesignPod Table", /表格|CSV/],
+    ["DesignPod Video Edit", /视频剪辑|时间轴/],
+    ["DesignPod Music & Sound", /AI音乐|配乐|音效/],
+    ["DesignPod Design System", /设计系统|审计|导出/],
+    ["DesignPod Inspiration", /灵感广场|品牌灵感/],
+    ["DesignPod Daily Report", /每日设计日报|AI日报/],
+    ["DesignPod Figma", /Figma|导入|规范/],
+    ["DesignPod Team & Delegation", /多助手|子代理|群聊/],
+    ["DesignPod Automation & Routines", /定时任务|通知渠道|创作习惯/],
+    ["DesignPod MCP & Integrations", /MCP|接入/],
   ];
 
   it.each(SKILL_TRIGGER_CASES)(

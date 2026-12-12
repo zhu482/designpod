@@ -235,7 +235,7 @@ describe("Module 2: Design System Center (DESIGN.md)", () => {
       expect.arrayContaining(["extract_image", "extract_video", "rollback", "delete", "audit", "export"]),
     );
 
-    const dsSkill = BUILTIN_AGENT_SKILLS.find((s) => s.name === "ODB Design System");
+    const dsSkill = BUILTIN_AGENT_SKILLS.find((s) => s.name === "DesignPod Design System");
     expect(dsSkill).toBeDefined();
     expect(dsSkill?.content).toContain("extract_image");
     expect(dsSkill?.content).toContain("extract_video");

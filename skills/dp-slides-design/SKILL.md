@@ -1,5 +1,5 @@
 ---
-name: loom-slides-design
+name: dp-slides-design
 description: Build studio-grade 16:9 HTML presentation decks end-to-end on a 5-stage closed loop — occasion & density gate, brand-first design spec, titles-first content outline, per-slide authoring on a fixed 1280×720 stage, and per-slide rendered QA with one merged surgical repair. （演示文稿/PPT/汇报/路演五段式闭环：问场合定密度→品牌与设计规格→先写大纲→逐页生成→逐页体检与一轮修补）
 ---
 
@@ -64,7 +64,7 @@ Read [references/canvas-and-type.md](references/canvas-and-type.md), [references
 
 ## Stage 4 · Per-Slide QA & One Merged Repair（逐页体检，一轮合并修补）
 
-Load [loom-slides-review](../loom-slides-review/SKILL.md).
+Load [dp-slides-review](../dp-slides-review/SKILL.md).
 
 1. 后端对**每一页**渲染截图并检测：溢出、被裁切、文字重叠、低对比、字号过小、字数超预算、层级塌陷、空洞、占位文字、破图、相邻页版式雷同。
 2. 所有问题合并成**一轮**手术式补丁，最多 **2 轮**；修补不得丢失已有配图和已认可的亮点，出现新的阻断问题就回滚到上一版。

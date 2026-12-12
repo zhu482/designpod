@@ -1,5 +1,5 @@
 ---
-name: loom-slides-review
+name: dp-slides-review
 description: Evidence-first review of HTML presentation decks — per-slide rendered DOM QA, screenshot critique and anti-slop gate over every slide, then one merged surgical repair. （演示文稿逐页体检：渲染检测 + 截图评审 + 反 AI 味红线，合并成一轮修补）
 ---
 

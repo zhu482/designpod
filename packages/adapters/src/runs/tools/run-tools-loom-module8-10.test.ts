@@ -193,8 +193,8 @@ describe("Module 8: Browser consolidation & skills", () => {
     expect(String(missingTarget.error)).toContain("target");
     expect(String(missingTarget.error)).not.toContain("Unsupported browser interaction 'act'");
 
-    const loomBrowserSkill = BUILTIN_AGENT_SKILLS.find((s) => s.name === "ODB Browser");
-    const loomQaSkill = BUILTIN_AGENT_SKILLS.find((s) => s.name === "ODB Web QA");
+    const loomBrowserSkill = BUILTIN_AGENT_SKILLS.find((s) => s.name === "DesignPod Browser");
+    const loomQaSkill = BUILTIN_AGENT_SKILLS.find((s) => s.name === "DesignPod Web QA");
     expect(loomBrowserSkill?.content).toContain("loom_browser(");
     expect(loomBrowserSkill?.content).toContain("loom_user_chrome");
     expect(loomQaSkill?.content).toContain("loom_browser(");
@@ -264,7 +264,7 @@ describe("Module 9: Figma offline .fig import tool & Loom Figma skill", () => {
     expect(basicNodes.length).toBeGreaterThanOrEqual(1);
     expect(imgNodes.length).toBeGreaterThanOrEqual(1);
 
-    const figmaSkill = BUILTIN_AGENT_SKILLS.find((s) => s.name === "ODB Figma");
+    const figmaSkill = BUILTIN_AGENT_SKILLS.find((s) => s.name === "DesignPod Figma");
     expect(figmaSkill).toBeTruthy();
     expect(figmaSkill?.content).toContain("loom_import_figma");
     expect(/[\u4e00-\u9fff]/.test(figmaSkill?.description ?? "")).toBe(true);
@@ -401,9 +401,9 @@ describe("Module 10: Notifications, Creative Habits & Collaboration skills", () 
     expect((deleted.styleRules as unknown[]).length).toBe(0);
 
     // 3. Skills & system prompt checks
-    const teamSkill = BUILTIN_AGENT_SKILLS.find((s) => s.name === "ODB Team & Delegation");
-    const autoSkill = BUILTIN_AGENT_SKILLS.find((s) => s.name === "ODB Automation & Routines");
-    const wfSkill = BUILTIN_AGENT_SKILLS.find((s) => s.name === "ODB Workflow Creator");
+    const teamSkill = BUILTIN_AGENT_SKILLS.find((s) => s.name === "DesignPod Team & Delegation");
+    const autoSkill = BUILTIN_AGENT_SKILLS.find((s) => s.name === "DesignPod Automation & Routines");
+    const wfSkill = BUILTIN_AGENT_SKILLS.find((s) => s.name === "DesignPod Workflow Creator");
     expect(teamSkill).toBeTruthy();
     expect(autoSkill).toBeTruthy();
     expect(autoSkill?.content).toContain("loom_notification");

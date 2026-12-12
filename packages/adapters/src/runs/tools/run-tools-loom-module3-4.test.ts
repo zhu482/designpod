@@ -420,13 +420,13 @@ describe("Module 4: Inspiration Discovery Center (Gallery, Web/Brand, Canvas Pin
 
     // 5. Verify skills and prompt instructions for Modules 3 & 4
     const byName = new Map(BUILTIN_AGENT_SKILLS.map((s) => [s.name, s]));
-    expect(byName.get("ODB Media")?.content).toContain("loom_media_tasks");
-    expect(byName.get("ODB Media")?.content).toContain("图像与视频创作");
-    expect(byName.get("ODB Music & Sound")?.content).toContain("Instrumental BGM");
-    expect(byName.get("ODB Web Design")?.content).toContain("loom_inspiration");
-    expect(byName.get("ODB Design System")?.content).toContain("search_brand");
-    expect(byName.get("ODB Inspiration")?.content).toContain("add_to_canvas");
-    expect(byName.get("ODB Daily Report")?.content).toContain("manage_sources");
+    expect(byName.get("DesignPod Media")?.content).toContain("loom_media_tasks");
+    expect(byName.get("DesignPod Media")?.content).toContain("图像与视频创作");
+    expect(byName.get("DesignPod Music & Sound")?.content).toContain("Instrumental BGM");
+    expect(byName.get("DesignPod Web Design")?.content).toContain("loom_inspiration");
+    expect(byName.get("DesignPod Design System")?.content).toContain("search_brand");
+    expect(byName.get("DesignPod Inspiration")?.content).toContain("add_to_canvas");
+    expect(byName.get("DesignPod Daily Report")?.content).toContain("manage_sources");
     expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_media_tasks");
     expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_inspiration");
   });

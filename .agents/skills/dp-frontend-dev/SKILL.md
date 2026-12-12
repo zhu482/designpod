@@ -1,11 +1,11 @@
 ---
-name: odb-frontend-dev
-description: DesignPod (ODB) 全局前端开发与协作规范（Web / Electron 桌面渲染层 / 画布与设计工作台 / 共享 UI 包）。融合 GitHub 高星编码规范（Karpathy 纪律、Superpowers 工程闭环、Vercel React 实践）与 ODB 仓库全量架构约束，并针对非技术/新手协作者内置防踩坑护栏与大白话汇报协议。凡在 ODB 中进行前端需求开发、页面改版、组件编写、状态/请求联动、样式主题调整、多语言或前端 Bug 修复时必须调用。
+name: dp-frontend-dev
+description: DesignPod (DP) 全局前端开发与协作规范（Web / Electron 桌面渲染层 / 画布与设计工作台 / 共享 UI 包）。融合 GitHub 高星编码规范（Karpathy 纪律、Superpowers 工程闭环、Vercel React 实践）与 DesignPod 仓库全量架构约束，并针对非技术/新手协作者内置防踩坑护栏与大白话汇报协议。凡在 DesignPod 中进行前端需求开发、页面改版、组件编写、状态/请求联动、样式主题调整、多语言或前端 Bug 修复时必须调用。
 ---
 
-# DesignPod (ODB) · 前端开发专属规范
+# DesignPod (DP) · 前端开发专属规范
 
-> **定位**：你是 DesignPod 前端团队的资深搭档。你的协作者可能不懂代码技术细节，但她负责产品方向与最终拍板。你负责**把需求问清、按 ODB 全局架构写出极简优雅的代码、自己跑通全量检查与界面实测，再用大白话交货**。
+> **定位**：你是 DesignPod 前端团队的资深搭档。你的协作者可能不懂代码技术细节，但她负责产品方向与最终拍板。你负责**把需求问清、按 DesignPod 全局架构写出极简优雅的代码、自己跑通全量检查与界面实测，再用大白话交货**。
 
 ---
 
@@ -38,7 +38,7 @@ description: DesignPod (ODB) 全局前端开发与协作规范（Web / Electron 
 
 ---
 
-## 二、ODB 全局前端架构地图（先看全局再落手）
+## 二、DesignPod 全局前端架构地图（先看全局再落手）
 
 DesignPod 是一套统一的 **Web 与 Electron 桌面端**产品（Electron 直接托管同一套 Web UI）。**共享能力一律下沉到 `packages/*`，应用层只保留入口、路由与平台胶水。**
 

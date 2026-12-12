@@ -1,5 +1,5 @@
 ---
-name: loom-web-review
+name: dp-web-review
 description: Unified webpage quality gate combining rendered headless-browser DOM QA, multimodal desktop/mobile screenshot aesthetic critique, and P0/P1 Anti-AI-Slop detection with 1-pass surgical repair.（网页联合质检/看图审美挑刺/去AI味返修）
 ---
 
@@ -8,7 +8,7 @@ description: Unified webpage quality gate combining rendered headless-browser DO
 Run all three post-generation checks (**Rendered DOM QA + Multimodal Screenshot Critique + Anti-AI-Slop Redlines**) over a **single browser capture session** so defects are merged into **one** focused surgical repair pass instead of three fragmented loops.
 
 Use this skill in two modes:
-- **Pipeline Gate Mode** (called from Stage 3 of `loom-web-design`): run Steps 1–4, then execute **at most 1 surgical repair pass** if any P0 defect or Top-3 visual flaw is confirmed.
+- **Pipeline Gate Mode** (called from Stage 3 of `dp-web-design`): run Steps 1–4, then execute **at most 1 surgical repair pass** if any P0 defect or Top-3 visual flaw is confirmed.
 - **Standalone Review Mode** (user asks "帮我评审/走查/挑刺/去 AI 味" on an existing webpage): run Steps 1–3 and output the severity-ranked report **without overwriting files** unless the user asked to fix them.
 
 ---
@@ -56,7 +56,7 @@ Read [references/visual-critique-rubric.md](references/visual-critique-rubric.md
 3. **Top-3 Actionable Fixes + Mandatory `keep` List**:
    - Select **at most 3** highest-impact P0/P1 visual flaws (including any meaningless poetic filler copy to delete), citing **Viewport + Region + Observed Defect + Concrete Fix**.
    - **Always output 1–2 `保留项 (keep)`** naming the most distinctive craft strengths that repair MUST preserve and NEVER flatten.
-   - *(Note: Interactive task walk / "卡住・走错・犹豫" testing is kept separate in `ODB Web QA` so visual scoring and flow usability never blur together.)*
+   - *(Note: Interactive task walk / "卡住・走错・犹豫" testing is kept separate in `DesignPod Web QA` so visual scoring and flow usability never blur together.)*
 
 ---
 

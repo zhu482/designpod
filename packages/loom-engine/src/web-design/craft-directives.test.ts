@@ -11,7 +11,7 @@ import {
 } from "./craft-directives.js";
 
 describe("web-design craft-directives (single source of truth)", () => {
-  it("resolves skills/loom-web-design/references and loads html-craft-core.md", () => {
+  it("resolves skills/dp-web-design/references and loads html-craft-core.md", () => {
     const refsDir = resolveWebDesignReferencesDir();
     expect(refsDir).toBeTruthy();
 

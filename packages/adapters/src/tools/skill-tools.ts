@@ -208,13 +208,17 @@ export async function listAgentSkillRecords(prisma: PrismaClient, owner: SkillOw
 type SkillKey = Pick<AgentSkillRow, "id" | "name">;
 type SkillLookup = { skillId?: string; name?: string };
 
-function resolveLegacyLoomSkillAlias(raw: string): string | null {
+function resolveLegacySkillAlias(raw: string): string | null {
   const trimmed = raw.trim();
-  if (/^builtin:Loom\s+/i.test(trimmed)) {
-    return `builtin:ODB ${trimmed.slice("builtin:Loom ".length).trimStart()}`;
-  }
-  if (/^Loom\s+/i.test(trimmed)) {
-    return `ODB ${trimmed.slice("Loom ".length).trimStart()}`;
+  for (const prefix of ["Loom", "ODB", "DP"] as const) {
+    const builtinRe = new RegExp(`^builtin:${prefix}\\s+`, "i");
+    if (builtinRe.test(trimmed)) {
+      return `builtin:DesignPod ${trimmed.replace(builtinRe, "")}`;
+    }
+    const bareRe = new RegExp(`^${prefix}\\s+`, "i");
+    if (bareRe.test(trimmed)) {
+      return `DesignPod ${trimmed.replace(bareRe, "")}`;
+    }
   }
   return null;
 }
@@ -223,13 +227,13 @@ function matchSkill<T extends SkillKey>(skills: readonly T[], input: SkillLookup
   if (input.skillId) {
     const exact = skills.find((skill) => skill.id === input.skillId);
     if (exact) return exact;
-    const aliasId = resolveLegacyLoomSkillAlias(input.skillId);
+    const aliasId = resolveLegacySkillAlias(input.skillId);
     return aliasId ? skills.find((skill) => skill.id === aliasId) : undefined;
   }
   if (!input.name) return undefined;
   const exact = findSkillByName(skills, input.name);
   if (exact) return exact;
-  const aliasName = resolveLegacyLoomSkillAlias(input.name);
+  const aliasName = resolveLegacySkillAlias(input.name);
   return aliasName ? findSkillByName(skills, aliasName) : undefined;
 }
 
@@ -246,13 +250,13 @@ async function findPersonalSkillName(prisma: PrismaClient, owner: SkillOwner, na
 }
 
 const BUILTIN_SKILL_REF_DIRS: Readonly<Record<string, readonly string[]>> = {
-  "ODB Web Design": ["skills/loom-web-design/references"],
-  "ODB UI Craft": ["skills/loom-web-design/references"],
-  "ODB Motion Craft": ["skills/loom-web-design/references"],
-  "ODB SVG Craft": ["skills/loom-web-design/references"],
-  "ODB Design Review": ["skills/loom-web-review/references"],
-  "ODB Web QA": ["skills/loom-web-review/references"],
-  "ODB Slides": ["skills/loom-slides-design/references", "skills/loom-slides-review/references"],
+  "DesignPod Web Design": ["skills/dp-web-design/references"],
+  "DesignPod UI Craft": ["skills/dp-web-design/references"],
+  "DesignPod Motion Craft": ["skills/dp-web-design/references"],
+  "DesignPod SVG Craft": ["skills/dp-web-design/references"],
+  "DesignPod Design Review": ["skills/dp-web-review/references"],
+  "DesignPod Web QA": ["skills/dp-web-review/references"],
+  "DesignPod Slides": ["skills/dp-slides-design/references", "skills/dp-slides-review/references"],
 };
 
 const builtinSkillFilesCache = new Map<string, Record<string, string>>();
@@ -262,7 +266,7 @@ function resolveRepoRootForBuiltinRefs(): string | undefined {
   for (const start of startDirs) {
     let cur = resolve(start);
     for (let i = 0; i < 8; i += 1) {
-      if (existsSync(join(cur, "skills", "loom-web-design", "references"))) {
+      if (existsSync(join(cur, "skills", "dp-web-design", "references"))) {
         return cur;
       }
       const parent = dirname(cur);
@@ -273,7 +277,7 @@ function resolveRepoRootForBuiltinRefs(): string | undefined {
   return undefined;
 }
 
-/** Loads on-demand `references/*.md` files bundled with a built-in ODB skill so `skill_read({ name, file })` works out of the box. */
+/** Loads on-demand `references/*.md` files bundled with a built-in DesignPod skill so `skill_read({ name, file })` works out of the box. */
 export function loadBuiltinSkillReferenceFiles(skillName: string): Record<string, string> {
   const relDirs = BUILTIN_SKILL_REF_DIRS[skillName];
   if (!relDirs) return {};

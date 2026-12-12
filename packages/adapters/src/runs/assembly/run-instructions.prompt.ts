@@ -572,7 +572,7 @@ export function userTurnInstructions(parts: {
       offeredBuiltinClause(
         parts.disabledBuiltinTools,
         "skill_read",
-        "For anything about DesignPod (ODB) itself (how its canvas, workflows, models, inspiration, library, skills, MCP, or settings work), read the ODB Guide skill first.",
+        "For anything about DesignPod itself (how its canvas, workflows, models, inspiration, library, skills, MCP, or settings work), read the DesignPod Guide skill first.",
       ),
     parts.taughtSkillsLine,
     offeredBuiltinClause(

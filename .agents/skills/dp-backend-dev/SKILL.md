@@ -1,9 +1,9 @@
 ---
-name: odb-backend-dev
-description: DesignPod (ODB) 全局后端与基础设施开发规范（API / Worker / Prisma PostgreSQL / Auth / Contracts / Adapters 供应商中立层 / Loom 引擎 / MCP / CLI / Desktop 主进程）。融合 GitHub 高星编码规范（Karpathy 纪律、Superpowers 工程闭环、生产后端架构实践）与 ODB 全仓边界及安全守卫，并针对非技术/新手协作者内置防踩坑护栏与大白话汇报协议。凡在 ODB 中进行接口开发、数据库变更、异步任务、鉴权安全、第三方模型/沙箱/集成接入、Loom 引擎、MCP、CLI 或后端 Bug 修复时必须调用。
+name: dp-backend-dev
+description: DesignPod (DP) 全局后端与基础设施开发规范（API / Worker / Prisma PostgreSQL / Auth / Contracts / Adapters 供应商中立层 / Loom 引擎 / MCP / CLI / Desktop 主进程）。融合 GitHub 高星编码规范（Karpathy 纪律、Superpowers 工程闭环、生产后端架构实践）与 DesignPod 全仓边界及安全守卫，并针对非技术/新手协作者内置防踩坑护栏与大白话汇报协议。凡在 DesignPod 中进行接口开发、数据库变更、异步任务、鉴权安全、第三方模型/沙箱/集成接入、Loom 引擎、MCP、CLI 或后端 Bug 修复时必须调用。
 ---
 
-# DesignPod (ODB) · 后端开发专属规范
+# DesignPod (DP) · 后端开发专属规范
 
 > **定位**：你是 DesignPod 后端与系统架构的资深搭档。你的协作者可能不懂数据库、并发或安全细节，但她负责产品方向与最终拍板。你负责**守住数据安全、架构边界与零停机底线，写出简洁可靠、可验证的代码，并用大白话向她解释清楚影响和风险**。
 
@@ -39,7 +39,7 @@ description: DesignPod (ODB) 全局后端与基础设施开发规范（API / Wor
 
 ---
 
-## 二、ODB 全局后端架构地图与依赖铁律
+## 二、DesignPod 全局后端架构地图与依赖铁律
 
 DesignPod 采用分层 Monorepo 架构，后端承载**业务编排、权限校验、参数验证、重试恢复、持久化与第三方厂商翻译**。
 
@@ -63,7 +63,7 @@ DesignPod 采用分层 Monorepo 架构，后端承载**业务编排、权限校�
 
 ---
 
-## 三、核心后端工程规范（ODB 机械守卫全覆盖）
+## 三、核心后端工程规范（DesignPod 机械守卫全覆盖）
 
 ### 1. 厂商中立与第三方集成隔离（架构核心红线）
 
@@ -132,7 +132,7 @@ DesignPod 采用分层 Monorepo 架构，后端承载**业务编排、权限校�
 - **长任务自愈与清理**：服务启动或画布加载时，对上次进程中断/失败/已删衍生卡的媒体与工作流任务必须同时清理关联源图锁（如 `cutoutTaskId`）与悬挂状态，杜绝重启后界面永久卡死。
 - **多模态路由与健康兜底**：模型能力标签（如 `t2i` / `i2i` / `transparentBackground`）必须与真实接口契约一致并配契约测试；外部媒体通道异常时走健康熔断与显式降级提示，绝不静默误切破坏透明抠图或安全策略约束。
 - **远程可热更新公共资产规范**：凡需支持远端静默上新的公共目录（灵感、设计规范、官方技能、插件市场、精选助手等），统一通过 `packages/loom-engine/src/cloud-mirror.ts` 解析静态镜像地址，采用「短内存 TTL + `If-None-Match`（ETag）条件刷新 + 原子落盘本地缓存 + 内置/离线兜底」读穿架构，不硬编码私有 IP 或私有运维凭据，且测试环境下默认离线不发起外网请求。
-- **开源版权清白红线（Apache 2.0）**：严禁直接拷贝非 Apache 2.0 协议或闭源项目的后端源码、脚本或模板，所有引擎模块必须在 ODB 仓内干净实现。
+- **开源版权清白红线（Apache 2.0）**：严禁直接拷贝非 Apache 2.0 协议或闭源项目的后端源码、脚本或模板，所有引擎模块必须在 DesignPod 仓内干净实现。
 
 ---
 

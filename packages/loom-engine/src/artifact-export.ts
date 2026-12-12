@@ -473,7 +473,7 @@ export async function exportHtmlOrMarkdownToPdf(
 ): Promise<{ ok: true; path: string; bytes: number; engine: string }> {
   const html =
     options.format === "markdown"
-      ? markdownToPrintableHtml(content, options.title?.trim() || "ODB Document")
+      ? markdownToPrintableHtml(content, options.title?.trim() || "DesignPod Document")
       : options.baseDir && !/<base\b/i.test(content)
         ? content.replace(
             /<head\b[^>]*>/i,

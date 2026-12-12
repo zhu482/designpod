@@ -76,7 +76,7 @@ async function loomWebDesignKit(ctx: RunContext, call: ToolCall) {
         return call.finish({
           ok: true,
           imageGenerationReady: false,
-          fallbackSkill: "ODB SVG Craft",
+          fallbackSkill: "DesignPod SVG Craft",
         });
       }
       const { mediaService, mediaReady } = getLoomServices(ctx.deps.dataDir);

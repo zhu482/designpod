@@ -252,7 +252,7 @@ describe("Module 5: skills isolation, loom_bot_skills, loom_skill_marketplace & 
     expect(listedInitial.ok).toBe(true);
     const listedNames = (listedInitial.skills as Array<{ name: string }>).map((s) => s.name);
     expect(listedNames).toContain("品牌日常润色");
-    expect(listedNames).toContain("ODB Canvas");
+    expect(listedNames).toContain("DesignPod Canvas");
     expect(listedNames).not.toContain("杂志级主视觉海报引擎");
 
     // 2. Trying to assign an uninstalled marketplace skill MUST fail with isolation guidance
@@ -265,21 +265,21 @@ describe("Module 5: skills isolation, loom_bot_skills, loom_skill_marketplace & 
     // 3. Unassign & assign existing local skill persists to loom/bot-skills.json
     const unassigned = await runTool("loom_bot_skills", ctx, {
       action: "unassign",
-      skill_names: ["品牌日常润色", "ODB Storyboard"],
+      skill_names: ["品牌日常润色", "DesignPod Storyboard"],
     });
     expect(unassigned.ok).toBe(true);
-    expect(unassigned.disabledSkillNames).toEqual(["ODB Storyboard", "品牌日常润色"]);
+    expect(unassigned.disabledSkillNames).toEqual(["DesignPod Storyboard", "品牌日常润色"]);
     expect(readLoomBotDisabledSkillsSync(dataDir, "space-m57", "bot-m57").has("品牌日常润色")).toBe(true);
 
     const persistedRaw = JSON.parse(readFileSync(join(dataDir, "loom", "bot-skills.json"), "utf8"));
-    expect(persistedRaw.spaces["space-m57"]["bot-m57"]).toEqual(["ODB Storyboard", "品牌日常润色"]);
+    expect(persistedRaw.spaces["space-m57"]["bot-m57"]).toEqual(["DesignPod Storyboard", "品牌日常润色"]);
 
     const reassigned = await runTool("loom_bot_skills", ctx, {
       action: "assign",
       skill_name: "品牌日常润色",
     });
     expect(reassigned.ok).toBe(true);
-    expect(reassigned.disabledSkillNames).toEqual(["ODB Storyboard"]);
+    expect(reassigned.disabledSkillNames).toEqual(["DesignPod Storyboard"]);
 
     // 4. Reject unknown bot_id from another space
     const wrongBot = await runTool("loom_bot_skills", ctx, { action: "list", bot_id: "foreign-bot" });
@@ -332,15 +332,15 @@ describe("Module 5: skills isolation, loom_bot_skills, loom_skill_marketplace & 
     );
   });
 
-  it("includes bilingual trigger descriptions on ODB built-in skills and includes ODB Skill Market", () => {
+  it("includes bilingual trigger descriptions on DesignPod built-in skills and includes DesignPod Skill Market", () => {
     const byName = new Map(BUILTIN_AGENT_SKILLS.map((s) => [s.name, s]));
     expect(byName.has("DesignPod")).toBe(false);
-    expect(byName.has("ODB Guide")).toBe(true);
-    expect(byName.has("ODB MCP & Integrations")).toBe(true);
-    expect(byName.has("ODB Skill Market")).toBe(true);
-    expect(byName.get("ODB Skill Market")?.content).toContain("loom_skill_marketplace");
+    expect(byName.has("DesignPod Guide")).toBe(true);
+    expect(byName.has("DesignPod MCP & Integrations")).toBe(true);
+    expect(byName.has("DesignPod Skill Market")).toBe(true);
+    expect(byName.get("DesignPod Skill Market")?.content).toContain("loom_skill_marketplace");
 
-    const odbSkills = BUILTIN_AGENT_SKILLS.filter((s) => s.name.startsWith("ODB "));
+    const odbSkills = BUILTIN_AGENT_SKILLS.filter((s) => s.name.startsWith("DesignPod "));
     expect(odbSkills.length).toBeGreaterThanOrEqual(24);
     for (const skill of odbSkills) {
       expect(/[\u4e00-\u9fff]/.test(skill.description)).toBe(true);
@@ -687,8 +687,8 @@ describe("Module 7: Workflow intent matching, presets, canvas-to-workflow, and r
     expect((cancelled.run as { status: string }).status).toBe("cancelled");
 
     // 6. Skills reference new Module 7 capabilities
-    const wfSkill = BUILTIN_AGENT_SKILLS.find((s) => s.name === "ODB Workflow Creator");
-    const canvasSkill = BUILTIN_AGENT_SKILLS.find((s) => s.name === "ODB Canvas");
+    const wfSkill = BUILTIN_AGENT_SKILLS.find((s) => s.name === "DesignPod Workflow Creator");
+    const canvasSkill = BUILTIN_AGENT_SKILLS.find((s) => s.name === "DesignPod Canvas");
     expect(wfSkill?.content).toContain("from_canvas_project");
     expect(wfSkill?.content).toContain("approve_step");
     expect(wfSkill?.content).toContain("match_intent");

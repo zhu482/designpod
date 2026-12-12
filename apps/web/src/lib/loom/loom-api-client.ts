@@ -236,7 +236,7 @@ async function loomJsonFetch<T>(
         ? (parsed as { error: string }).error
         : TRANSIENT_GATEWAY_STATUSES.has(status)
           ? t`Service connection temporarily interrupted (${status}). Please try again.`
-          : `ODB API ${status}`;
+          : `DesignPod API ${status}`;
       const code =
         parsed &&
         typeof parsed === "object" &&

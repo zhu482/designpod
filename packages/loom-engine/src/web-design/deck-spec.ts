@@ -1,7 +1,7 @@
 /**
  * Single source of truth for the 1280×720 presentation stage: canvas geometry, density
  * budgets per reading mode, page roles and layout archetypes. The Markdown handbooks in
- * `skills/loom-slides-design` describe the same numbers for the model; the rendered audit,
+ * `skills/dp-slides-design` describe the same numbers for the model; the rendered audit,
  * outline validator and prompt builders read them from here.
  */
 

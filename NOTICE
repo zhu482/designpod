@@ -28,7 +28,7 @@ Nous Research, used under the MIT License:
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 
-The slide deck design skills (skills/loom-slides-design and skills/loom-slides-review)
+The slide deck design skills (skills/dp-slides-design and skills/dp-slides-review)
 rewrite ideas, rules and numeric thresholds, without copying text, templates or code,
 from these projects:
 
@@ -41,4 +41,4 @@ from these projects:
 
 Dashi PPT Skill (AGPL-3.0) and GordenSuperPPTSkills (author credit requested by its README)
 only informed the methods and no material was taken from them. See
-skills/loom-slides-design/CREDITS.md.
+skills/dp-slides-design/CREDITS.md.
