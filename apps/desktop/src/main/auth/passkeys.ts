@@ -1,13 +1,13 @@
 import path from "node:path";
-import { ODB_CLOUD_URL } from "../setup/setup-config.js";
+import { DESIGNPOD_CLOUD_URL } from "../setup/setup-config.js";
 
 /**
  * The only relying party a build is associated with (`webcredentials:` entitlement). The bundler
- * inlines `ODB_PASSKEY_RP_ID`, so the app and its entitlements must be built with the same value.
+ * inlines `DESIGNPOD_PASSKEY_RP_ID`, so the app and its entitlements must be built with the same value.
  */
 export const PASSKEY_RP_ID =
-  process.env.ODB_PASSKEY_RP_ID?.trim().toLowerCase() ||
-  (ODB_CLOUD_URL ? new URL(ODB_CLOUD_URL).hostname : "opendesignbot.dev");
+  process.env.DESIGNPOD_PASSKEY_RP_ID?.trim().toLowerCase() ||
+  (DESIGNPOD_CLOUD_URL ? new URL(DESIGNPOD_CLOUD_URL).hostname : "opendesignbot.dev");
 
 /**
  * Relying parties whose passkeys this build can use through the system passkey sheet. The
@@ -43,7 +43,7 @@ export function passkeyEntitlements(
   if (!TEAM_ID.test(teamId))
     throw new Error("Apple Team ID must be 10 uppercase letters or digits");
   if (!BUNDLE_ID.test(bundleId)) throw new Error("Invalid bundle identifier");
-  if (!DOMAIN.test(PASSKEY_RP_ID)) throw new Error("ODB_PASSKEY_RP_ID must be a domain name");
+  if (!DOMAIN.test(PASSKEY_RP_ID)) throw new Error("DESIGNPOD_PASSKEY_RP_ID must be a domain name");
   const end = base.lastIndexOf("</dict>");
   if (end === -1 || base.includes("com.apple.developer.associated-domains")) {
     throw new Error("Unexpected base entitlements");

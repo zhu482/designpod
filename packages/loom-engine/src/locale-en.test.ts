@@ -27,7 +27,7 @@ import {
   cutoutCapabilityError,
   getLoomMediaModelsCatalog,
   getMediaModelsCatalog,
-  LOOM_IMAGE_MODELS,
+  DESIGNPOD_IMAGE_MODELS,
   localizeMediaModelCatalog,
 } from "./media/models.js";
 import {
@@ -36,7 +36,7 @@ import {
 } from "./personal-asset-analysis.js";
 import {
   getMotionRecipeTitle,
-  LOOM_MOTION_RECIPES,
+  DESIGNPOD_MOTION_RECIPES,
   localizeMotionRecipe,
   resolveMotionRecipe,
 } from "./web-design/motion-recipes.js";
@@ -84,7 +84,7 @@ describe("English localization across @designpod/studio-engine", () => {
       expect(model.hint).not.toMatch(/[\u4e00-\u9fa5]/);
     }
 
-    const seedream = LOOM_IMAGE_MODELS.find((m) => m.id === "doubao-seedream-4-5-251128")!;
+    const seedream = DESIGNPOD_IMAGE_MODELS.find((m) => m.id === "doubao-seedream-4-5-251128")!;
     expect(cutoutCapabilityError(seedream)).toContain("不支持透明底抠图");
     expect(cutoutCapabilityError(seedream, "en")).toContain(
       "does not support transparent background cutout",
@@ -207,7 +207,7 @@ describe("English localization across @designpod/studio-engine", () => {
   });
 
   it("exposes English titles and localized resolution blocks in motion-recipes", () => {
-    const recipe = LOOM_MOTION_RECIPES[0]!;
+    const recipe = DESIGNPOD_MOTION_RECIPES[0]!;
     expect(getMotionRecipeTitle(recipe)).toBe(recipe.zhTitle);
     expect(getMotionRecipeTitle(recipe, "en")).toBe(recipe.title);
     expect(localizeMotionRecipe(recipe, "en").title).toBe(recipe.title);
@@ -240,7 +240,7 @@ describe("English localization across @designpod/studio-engine", () => {
     expect(res.ok).toBe(false);
     expect(res.message).toContain("Access Key and Secret Key");
 
-    const seedream = LOOM_IMAGE_MODELS.find((m) => m.id === "doubao-seedream-4-5-251128")!;
+    const seedream = DESIGNPOD_IMAGE_MODELS.find((m) => m.id === "doubao-seedream-4-5-251128")!;
     await expect(
       renderApiImage({
         model: seedream,

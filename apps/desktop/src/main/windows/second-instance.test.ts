@@ -95,7 +95,7 @@ describe("desktop deep-link events", () => {
     desktop.mainWindow = win;
     desktop.currentTargetUrl = "https://odb.example:8443";
 
-    events.launch("opendesignbot://app/bot-99?m=abc");
+    events.launch("designpod://app/bot-99?m=abc");
 
     expect(win.restore).toHaveBeenCalledOnce();
     expect(win.focus).toHaveBeenCalledOnce();
@@ -105,7 +105,7 @@ describe("desktop deep-link events", () => {
   });
 
   it("opens a cold-start argument once startup finishes", () => {
-    const events = listen(["DesignPod", "opendesignbot://app/cold"]);
+    const events = listen(["DesignPod", "designpod://app/cold"]);
     const win = fakeWindow();
     desktop.mainWindow = win;
     desktop.currentTargetUrl = "https://odb.example";
@@ -128,13 +128,13 @@ describe("desktop deep-link events", () => {
     desktop.setupWindow = setup;
     desktop.currentTargetUrl = "https://previous.example";
 
-    events.launch("opendesignbot://app/first");
+    events.launch("designpod://app/first");
     expect(setup.focus).toHaveBeenCalledOnce();
     expect(win.webContents.loadURL).not.toHaveBeenCalled();
 
     desktop.setupWindow = null;
     events.isOpening.mockReturnValue(true);
-    events.launch("opendesignbot://app/latest");
+    events.launch("designpod://app/latest");
     expect(win.webContents.loadURL).not.toHaveBeenCalled();
 
     desktop.currentTargetUrl = "https://odb.example";
@@ -147,11 +147,11 @@ describe("desktop deep-link events", () => {
 
   it("waits for startup before reopening a closed app for a macOS URL", () => {
     const events = listen();
-    expect(events.openUrl("opendesignbot://app/early")).toHaveBeenCalledOnce();
+    expect(events.openUrl("designpod://app/early")).toHaveBeenCalledOnce();
     expect(events.reopen).not.toHaveBeenCalled();
     events.finishStartup();
 
-    events.openUrl("opendesignbot://app/reopen");
+    events.openUrl("designpod://app/reopen");
     expect(events.reopen).toHaveBeenCalledOnce();
 
     const win = fakeWindow();
@@ -170,7 +170,7 @@ describe("desktop deep-link events", () => {
     desktop.mainWindow = win;
 
     events.launch("--regular-launch");
-    expect(events.openUrl("opendesignbot://billing")).not.toHaveBeenCalled();
+    expect(events.openUrl("designpod://billing")).not.toHaveBeenCalled();
     expect(win.focus).toHaveBeenCalledOnce();
     expect(win.webContents.loadURL).not.toHaveBeenCalled();
   });

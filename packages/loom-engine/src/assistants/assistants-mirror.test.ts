@@ -16,23 +16,23 @@ describe("assistants-mirror", () => {
     }
   });
 
-  it("resolves CDN base from LOOM_ASSISTANTS_CDN_BASE or LOOM_ASSETS_MIRROR_URL", () => {
+  it("resolves CDN base from DESIGNPOD_ASSISTANTS_CDN_BASE or DESIGNPOD_ASSETS_MIRROR_URL", () => {
     expect(
       resolveAssistantsMirrorBase({
         NODE_ENV: "production",
-        LOOM_ASSETS_MIRROR_URL: "https://assets.bezier.top/",
+        DESIGNPOD_ASSETS_MIRROR_URL: "https://assets.bezier.top/",
       }),
     ).toBe("https://assets.bezier.top/assistants");
     expect(
       resolveAssistantsMirrorBase({
         NODE_ENV: "production",
-        LOOM_ASSISTANTS_CDN_BASE: "https://custom.example.test/assistants/",
+        DESIGNPOD_ASSISTANTS_CDN_BASE: "https://custom.example.test/assistants/",
       }),
     ).toBe("https://custom.example.test/assistants");
     expect(
       resolveAssistantsMirrorBase({
         NODE_ENV: "production",
-        LOOM_ASSISTANTS_CDN_BASE: "off",
+        DESIGNPOD_ASSISTANTS_CDN_BASE: "off",
       }),
     ).toBeNull();
   });
@@ -113,7 +113,7 @@ describe("assistants-mirror", () => {
     const mirror = createAssistantsMirror({
       dataDir,
       ttlMs: 0,
-      env: { LOOM_ASSISTANTS_CDN_BASE: "https://assets.example.test/assistants" },
+      env: { DESIGNPOD_ASSISTANTS_CDN_BASE: "https://assets.example.test/assistants" },
     });
 
     // 1. Initial load from CDN + disk write-through
@@ -147,7 +147,7 @@ describe("assistants-mirror", () => {
     const offlineMirror = createAssistantsMirror({
       dataDir,
       ttlMs: 0,
-      env: { LOOM_ASSISTANTS_CDN_BASE: "https://assets.example.test/assistants" },
+      env: { DESIGNPOD_ASSISTANTS_CDN_BASE: "https://assets.example.test/assistants" },
     });
     const offlineSnap = await offlineMirror.loadCatalog();
     expect(offlineSnap?.source).toBe("cache");

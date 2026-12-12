@@ -23,7 +23,7 @@ import {
   SettingsRow,
 } from "../../components/settings/SettingsRows";
 import {
-  LOOM_NOTIFICATION_CHANNELS_QUERY_KEY,
+  DESIGNPOD_NOTIFICATION_CHANNELS_QUERY_KEY,
   loomNotificationChannelsApi,
 } from "../../lib/loom/loom-api-client";
 
@@ -175,8 +175,8 @@ export function LoomNotificationChannelsPanel({ spaceId }: { spaceId?: string | 
     i18n._(NOTIFICATION_PROVIDER_I18N[provider].defaultName);
   const queryClient = useQueryClient();
   const queryKey = spaceId
-    ? [...LOOM_NOTIFICATION_CHANNELS_QUERY_KEY, spaceId]
-    : LOOM_NOTIFICATION_CHANNELS_QUERY_KEY;
+    ? [...DESIGNPOD_NOTIFICATION_CHANNELS_QUERY_KEY, spaceId]
+    : DESIGNPOD_NOTIFICATION_CHANNELS_QUERY_KEY;
 
   const { data: channels = [], isLoading } = useQuery({
     queryKey,

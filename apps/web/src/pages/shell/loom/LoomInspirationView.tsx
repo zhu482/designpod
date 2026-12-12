@@ -549,7 +549,7 @@ export function LoomInspirationView({
   const [channelMenuOpen, setChannelMenuOpen] = useState(false);
   const channelMenuRef = useRef<HTMLDivElement | null>(null);
 
-  // Gallery sub-channel: 视觉图像 (opt-in via LOOM_VISUAL_GALLERY_ENABLED) vs 网页灵感 vs 品牌宣发 vs 设计规范
+  // Gallery sub-channel: 视觉图像 (opt-in via DESIGNPOD_VISUAL_GALLERY_ENABLED) vs 网页灵感 vs 品牌宣发 vs 设计规范
   const [visualGalleryEnabled, setVisualGalleryEnabled] = useState<boolean>(
     () => cachedVisualGalleryEnabled === true,
   );

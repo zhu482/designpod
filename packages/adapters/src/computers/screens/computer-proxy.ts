@@ -1,7 +1,7 @@
 /**
  * Optional outbound proxy for the browser on bot computers.
  *
- * ODB_COMPUTER_PROXY names an upstream proxy, with or without credentials:
+ * DESIGNPOD_COMPUTER_PROXY names an upstream proxy, with or without credentials:
  *   http://user:pass@proxy.example.com:8080
  *   socks5://user:pass@proxy.example.com:1080
  *
@@ -15,9 +15,9 @@
 
 import { shellQuote } from "./computer-support.js";
 
-export const COMPUTER_PROXY_ENV = "ODB_COMPUTER_PROXY";
+export const COMPUTER_PROXY_ENV = "DESIGNPOD_COMPUTER_PROXY";
 /** Name of the variable that carries the generated tinyproxy config into the prepare command. */
-export const COMPUTER_PROXY_CONFIG_ENV = "ODB_COMPUTER_PROXY_CONFIG";
+export const COMPUTER_PROXY_CONFIG_ENV = "DESIGNPOD_COMPUTER_PROXY_CONFIG";
 export const COMPUTER_PROXY_PORT = 18_080;
 
 const UPSTREAM_TYPES: Record<string, "http" | "socks5" | "socks4"> = {
@@ -35,7 +35,7 @@ export interface ComputerProxy {
   password?: string;
 }
 
-/** Parses ODB_COMPUTER_PROXY. Unset or blank means no proxy; anything malformed throws. */
+/** Parses DESIGNPOD_COMPUTER_PROXY. Unset or blank means no proxy; anything malformed throws. */
 export function computerProxyFromEnv(
   env: Record<string, string | undefined> = process.env,
 ): ComputerProxy | undefined {

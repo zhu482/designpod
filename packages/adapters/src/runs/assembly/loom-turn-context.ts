@@ -9,7 +9,7 @@ import {
 import { LoomDesignSystemStore } from "@designpod/studio-engine/design-system";
 import { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
 import {
-  LOOM_PROJECT_STAGE_LABELS,
+  DESIGNPOD_PROJECT_STAGE_LABELS,
   normalizeProjectMeta,
   projectMetaFilePath,
 } from "@designpod/studio-engine/project-meta";
@@ -274,7 +274,7 @@ export function buildLoomProjectMetaNote(
   try {
     const rawObj = JSON.parse(readFileSync(metaPath, "utf8")) as Record<string, unknown>;
     const meta = normalizeProjectMeta(rawObj, projectId);
-    const stageLabel = LOOM_PROJECT_STAGE_LABELS[meta.stage] ?? meta.stage;
+    const stageLabel = DESIGNPOD_PROJECT_STAGE_LABELS[meta.stage] ?? meta.stage;
     const rawDsId =
       typeof rawObj?.designSystemId === "string" && rawObj.designSystemId.trim()
         ? rawObj.designSystemId.trim()

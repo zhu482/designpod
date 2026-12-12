@@ -105,7 +105,7 @@ describe.each([undefined, profile])(
             ((action.kind === "launch" || action.kind === "focus") &&
               action.application === "chromium"))
         ) {
-          expect(argv[2]).toBe(`ODB_BROWSER_PROFILE=${browserProfile}`);
+          expect(argv[2]).toBe(`DESIGNPOD_BROWSER_PROFILE=${browserProfile}`);
         }
         expect(check(argv), JSON.stringify(action)).toEqual({
           allowed: true,
@@ -124,33 +124,33 @@ describe.each([undefined, profile])(
 
 describe("controller argv restrictions", () => {
   const unauthorized = [
-    ["env", `DISPLAY=${display}`, `ODB_BROWSER_PROFILE=${profile}`],
-    ["env", `DISPLAY=${display}`, "ODB_BROWSER_PROFILE=", "odb-browser"],
-    ["env", `DISPLAY=${display}`, `ODB_BROWSER_PROFILE=${profile}a`, "odb-browser"],
+    ["env", `DISPLAY=${display}`, `DESIGNPOD_BROWSER_PROFILE=${profile}`],
+    ["env", `DISPLAY=${display}`, "DESIGNPOD_BROWSER_PROFILE=", "odb-browser"],
+    ["env", `DISPLAY=${display}`, `DESIGNPOD_BROWSER_PROFILE=${profile}a`, "odb-browser"],
     [
       "env",
       `DISPLAY=${display}`,
-      `ODB_BROWSER_PROFILE=${profile.toUpperCase()}`,
+      `DESIGNPOD_BROWSER_PROFILE=${profile.toUpperCase()}`,
       "odb-browser",
     ],
-    ["env", `DISPLAY=${display}`, `ODB_BROWSER_PROFILE=${profile}`, "xterm"],
+    ["env", `DISPLAY=${display}`, `DESIGNPOD_BROWSER_PROFILE=${profile}`, "xterm"],
     [
       "env",
       `DISPLAY=${display}`,
-      `ODB_BROWSER_PROFILE=${profile}`,
+      `DESIGNPOD_BROWSER_PROFILE=${profile}`,
       "/usr/bin/xdg-open",
       "https://example.com",
     ],
-    ["env", `DISPLAY=${display}`, `ODB_BROWSER_PROFILE=${profile}`, "xdg-open"],
+    ["env", `DISPLAY=${display}`, `DESIGNPOD_BROWSER_PROFILE=${profile}`, "xdg-open"],
     [
       "env",
       `DISPLAY=${display}`,
-      `ODB_BROWSER_PROFILE=${profile}`,
+      `DESIGNPOD_BROWSER_PROFILE=${profile}`,
       "odb-browser",
       "one",
       "two",
     ],
-    ["env", "DISPLAY=:8", `ODB_BROWSER_PROFILE=${profile}`, "odb-browser"],
+    ["env", "DISPLAY=:8", `DESIGNPOD_BROWSER_PROFILE=${profile}`, "odb-browser"],
     ["env", "DISPLAY=:8", "xdg-open", "https://example.com"],
     ["env", `DISPLAY=${display}`, "odb-focus-or-launch"],
     ["env", `DISPLAY=${display}`, "odb-focus-or-launch", "sh"],
@@ -160,21 +160,21 @@ describe("controller argv restrictions", () => {
     [
       "env",
       `DISPLAY=${display}`,
-      `ODB_BROWSER_PROFILE=${profile}`,
+      `DESIGNPOD_BROWSER_PROFILE=${profile}`,
       "odb-focus-or-launch",
       "xterm",
     ],
     ["env", "DISPLAY=:8", "odb-focus-or-launch", "xterm"],
     ["env", `DISPLAY=${display}`, "LD_PRELOAD=/tmp/unsafe", "xdg-open", "https://example.com"],
-    ["env", `DISPLAY=${display}`, "ODB_BROWSER_PROFILE=/tmp/unsafe", "odb-browser"],
-    ["env", `DISPLAY=${display}`, `ODB_BROWSER_PROFILE=${profile}/../other`, "odb-browser"],
-    ["env", `DISPLAY=${display}`, `ODB_BROWSER_PROFILE=${profile}`, "sh", "-c", "true"],
-    ["env", `DISPLAY=${display}`, `ODB_BROWSER_PROFILE=${profile}`, "xdotool", "key", "Return"],
+    ["env", `DISPLAY=${display}`, "DESIGNPOD_BROWSER_PROFILE=/tmp/unsafe", "odb-browser"],
+    ["env", `DISPLAY=${display}`, `DESIGNPOD_BROWSER_PROFILE=${profile}/../other`, "odb-browser"],
+    ["env", `DISPLAY=${display}`, `DESIGNPOD_BROWSER_PROFILE=${profile}`, "sh", "-c", "true"],
+    ["env", `DISPLAY=${display}`, `DESIGNPOD_BROWSER_PROFILE=${profile}`, "xdotool", "key", "Return"],
     [
       "env",
       `DISPLAY=${display}`,
-      `ODB_BROWSER_PROFILE=${profile}`,
-      `ODB_BROWSER_PROFILE=${profile}`,
+      `DESIGNPOD_BROWSER_PROFILE=${profile}`,
+      `DESIGNPOD_BROWSER_PROFILE=${profile}`,
       "odb-browser",
     ],
   ].map(register);

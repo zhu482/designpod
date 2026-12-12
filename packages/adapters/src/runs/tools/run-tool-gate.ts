@@ -51,7 +51,7 @@ import { PURCHASE_CHECKED_TOOLS, purchaseApprovalOf } from "../../payments/purch
 import { asksRoutineEvents } from "../../routines/routine-triggers.js";
 import { resolveCompletedSecretLeftover } from "../../secrets/run-secret.js";
 import { scheduleRunSecretsExpiry } from "../../secrets/run-secrets-expiry.js";
-import { ODB_DOCS_URLS } from "../../tools/builtin-skills.prompt.js";
+import { DESIGNPOD_DOCS_URLS } from "../../tools/builtin-skills.prompt.js";
 import { CATALOG_LOAD, CATALOG_SEARCH } from "../../tools/lazy-tool-catalog.js";
 import { watchFromTool } from "../../tools/schedule-tools.js";
 import type { RunContext } from "../assembly/run-context.js";
@@ -202,7 +202,7 @@ export async function gateToolCall(
           site: fetchSite,
           trusted:
             ctx.trust.searchResultUrls.has(fetchUrl) ||
-            (name === "web_fetch" && ODB_DOCS_URLS.includes(fetchUrl)) ||
+            (name === "web_fetch" && DESIGNPOD_DOCS_URLS.includes(fetchUrl)) ||
             (await ctx.trust.loadTrustedSites()).has(fetchSite),
           rules: await ctx.trust.loadApprovalRules(),
         })

@@ -153,7 +153,7 @@ async function start() {
         canOpenInOdb: botId !== null,
         openInOdb: () => {
           if (botId === null) return;
-          const link = `opendesignbot://app/${encodeURIComponent(botId)}?page=${encodeURIComponent(pageId)}`;
+          const link = `designpod://app/${encodeURIComponent(botId)}?page=${encodeURIComponent(pageId)}`;
           void bestEffort("open page in DesignPod", shell.openExternal(link));
         },
         reload: () => controller.refresh(true),

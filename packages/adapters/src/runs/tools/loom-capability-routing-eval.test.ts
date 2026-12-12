@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { LOOM_TOOL_NAMES, loomTools } from "../../tools/builtin-loom.tool-definition.js";
+import { DESIGNPOD_TOOL_NAMES, loomTools } from "../../tools/builtin-loom.tool-definition.js";
 import { BUILTIN_AGENT_SKILLS } from "../../tools/builtin-skills.prompt.js";
 import {
   CORE_BUILTIN_TOOL_NAMES,
@@ -11,7 +11,7 @@ import {
 } from "../../tools/builtin-tool-bridge.js";
 import type { RunContext } from "../assembly/run-context.js";
 import {
-  LOOM_STUDIO_SYSTEM_PROMPT,
+  DESIGNPOD_STUDIO_SYSTEM_PROMPT,
   userTurnInstructions,
 } from "../assembly/run-instructions.prompt.js";
 import type { ToolCall } from "./run-tool-gate.js";
@@ -210,8 +210,8 @@ describe("Module 11 (#64): 50-Case AI Capability Routing & Anti-Regression Evalu
     expect(listedNames.has("generate_image")).toBe(false);
     expect(listedNames.has("generate_video")).toBe(false);
     expect(CORE_BUILTIN_TOOL_NAMES.size).toBeGreaterThan(20);
-    expect(LOOM_TOOL_NAMES.length).toBeGreaterThanOrEqual(30);
-    expect(loomTools.length).toBe(LOOM_TOOL_NAMES.length);
+    expect(DESIGNPOD_TOOL_NAMES.length).toBeGreaterThanOrEqual(30);
+    expect(loomTools.length).toBe(DESIGNPOD_TOOL_NAMES.length);
   });
 
   const TOOL_ROUTING_CASES: Array<[label: string, query: string, expectedTool: string]> = [
@@ -327,13 +327,13 @@ describe("Module 11 (#64): 50-Case AI Capability Routing & Anti-Regression Evalu
     },
   );
 
-  it("ensures every built-in skill name is unique and LOOM_STUDIO_SYSTEM_PROMPT covers core entrypoints", () => {
+  it("ensures every built-in skill name is unique and DESIGNPOD_STUDIO_SYSTEM_PROMPT covers core entrypoints", () => {
     const names = BUILTIN_AGENT_SKILLS.map((s) => s.name);
     expect(new Set(names).size).toBe(names.length);
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("loom_generate_artifact");
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("loom_design_system");
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("loom_skill_marketplace");
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("loom_notification");
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("loom_habits");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_generate_artifact");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_design_system");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_skill_marketplace");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_notification");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_habits");
   });
 });

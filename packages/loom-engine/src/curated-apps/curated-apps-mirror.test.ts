@@ -16,23 +16,23 @@ describe("curated-apps-mirror", () => {
     }
   });
 
-  it("resolves CDN base from LOOM_CURATED_APPS_CDN_BASE or LOOM_ASSETS_MIRROR_URL", () => {
+  it("resolves CDN base from DESIGNPOD_CURATED_APPS_CDN_BASE or DESIGNPOD_ASSETS_MIRROR_URL", () => {
     expect(
       resolveCuratedAppsMirrorBase({
         NODE_ENV: "production",
-        LOOM_ASSETS_MIRROR_URL: "https://assets.bezier.top/",
+        DESIGNPOD_ASSETS_MIRROR_URL: "https://assets.bezier.top/",
       }),
     ).toBe("https://assets.bezier.top/curated-apps");
     expect(
       resolveCuratedAppsMirrorBase({
         NODE_ENV: "production",
-        LOOM_CURATED_APPS_CDN_BASE: "https://custom.example.test/curated-apps/",
+        DESIGNPOD_CURATED_APPS_CDN_BASE: "https://custom.example.test/curated-apps/",
       }),
     ).toBe("https://custom.example.test/curated-apps");
     expect(
       resolveCuratedAppsMirrorBase({
         NODE_ENV: "production",
-        LOOM_CURATED_APPS_CDN_BASE: "off",
+        DESIGNPOD_CURATED_APPS_CDN_BASE: "off",
       }),
     ).toBeNull();
   });
@@ -111,7 +111,7 @@ describe("curated-apps-mirror", () => {
     const mirror = createCuratedAppsMirror({
       dataDir,
       ttlMs: 0,
-      env: { LOOM_CURATED_APPS_CDN_BASE: "https://assets.example.test/curated-apps" },
+      env: { DESIGNPOD_CURATED_APPS_CDN_BASE: "https://assets.example.test/curated-apps" },
     });
 
     const snap1 = await mirror.loadCatalog();
@@ -134,7 +134,7 @@ describe("curated-apps-mirror", () => {
     const mirrorOffline = createCuratedAppsMirror({
       dataDir,
       ttlMs: 0,
-      env: { LOOM_CURATED_APPS_CDN_BASE: "https://assets.example.test/curated-apps" },
+      env: { DESIGNPOD_CURATED_APPS_CDN_BASE: "https://assets.example.test/curated-apps" },
     });
     const snapOffline = await mirrorOffline.loadCatalog();
     expect(snapOffline?.source).toBe("cache");

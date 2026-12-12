@@ -62,8 +62,8 @@ test("launches with a narrow preload bridge and an isolated renderer", async () 
     cwd: path.resolve(import.meta.dirname, ".."),
     env: {
       ...process.env,
-      ODB_PERFORMANCE_USER_DATA: userData,
-      ODB_WEB_URL: `http://127.0.0.1:${address.port}`,
+      DESIGNPOD_PERFORMANCE_USER_DATA: userData,
+      DESIGNPOD_WEB_URL: `http://127.0.0.1:${address.port}`,
     },
   });
 

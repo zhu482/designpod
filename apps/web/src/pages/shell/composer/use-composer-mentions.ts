@@ -22,7 +22,7 @@ import {
   loomProjectsApi,
   loomWorkflowsApi,
 } from "../../../lib/loom/loom-api-client";
-import { LOOM_QUERY_KEYS } from "../../../lib/loom/loom-query-keys";
+import { DESIGNPOD_QUERY_KEYS } from "../../../lib/loom/loom-query-keys";
 import type { SpaceQueries } from "../../../lib/query/query";
 import { queryClient } from "../../../lib/query/query";
 import type { createSpaceRpc } from "../../../lib/query/rpc";
@@ -134,7 +134,7 @@ export function useComposerMentions({
   }, [bots.length, composerConnections.data]);
   const resolvedProjectId = activeLoomProjectId ?? undefined;
   const loomCanvasQuery = useQuery({
-    queryKey: LOOM_QUERY_KEYS.canvasState(loomAgentId ?? "", resolvedProjectId ?? "active"),
+    queryKey: DESIGNPOD_QUERY_KEYS.canvasState(loomAgentId ?? "", resolvedProjectId ?? "active"),
     queryFn: () =>
       loomProjectsApi.getCanvasState(loomAgentId!, resolvedProjectId).catch(() => null),
     enabled: Boolean(loomAgentId),
@@ -153,7 +153,7 @@ export function useComposerMentions({
       timer = setTimeout(() => {
         timer = null;
         void queryClient.invalidateQueries({
-          queryKey: LOOM_QUERY_KEYS.canvasStateForAgent(loomAgentId),
+          queryKey: DESIGNPOD_QUERY_KEYS.canvasStateForAgent(loomAgentId),
         });
       }, 600);
     });
@@ -164,7 +164,7 @@ export function useComposerMentions({
   }, [loomAgentId]);
 
   const loomAssetsQuery = useQuery({
-    queryKey: LOOM_QUERY_KEYS.personalAssetsMentions,
+    queryKey: DESIGNPOD_QUERY_KEYS.personalAssetsMentions,
     queryFn: () => loomPersonalAssetsApi.list().catch(() => null),
     enabled: Boolean(loomAgentId),
     staleTime: 2 * 60_000,
@@ -173,7 +173,7 @@ export function useComposerMentions({
   });
 
   const loomWorkflowsQuery = useQuery({
-    queryKey: LOOM_QUERY_KEYS.workflowsMentions,
+    queryKey: DESIGNPOD_QUERY_KEYS.workflowsMentions,
     queryFn: () => loomWorkflowsApi.list().catch(() => null),
     enabled: Boolean(loomAgentId),
     staleTime: 2 * 60_000,
@@ -182,7 +182,7 @@ export function useComposerMentions({
   });
 
   const loomDesignSystemsQuery = useQuery({
-    queryKey: LOOM_QUERY_KEYS.designSystemsMentions,
+    queryKey: DESIGNPOD_QUERY_KEYS.designSystemsMentions,
     queryFn: () => loomDesignSystemsApi.list().catch(() => null),
     enabled: Boolean(loomAgentId),
     staleTime: 5 * 60_000,

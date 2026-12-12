@@ -59,7 +59,7 @@ describe("createPluginMarketplaceMirror", () => {
 
     const mirror = createPluginMarketplaceMirror({
       dataDir,
-      env: { NODE_ENV: "production", LOOM_GALLERY_MIRROR_URL: "off" },
+      env: { NODE_ENV: "production", DESIGNPOD_GALLERY_MIRROR_URL: "off" },
     });
 
     const entries = await mirror.loadCatalog();
@@ -77,7 +77,7 @@ describe("createPluginMarketplaceMirror", () => {
 
     const mirror = createPluginMarketplaceMirror({
       dataDir,
-      env: { NODE_ENV: "production", LOOM_GALLERY_MIRROR_URL: "off" },
+      env: { NODE_ENV: "production", DESIGNPOD_GALLERY_MIRROR_URL: "off" },
     });
 
     const resolved = await mirror.loadIcon(iconFile);
@@ -115,7 +115,7 @@ describe("createPluginMarketplaceMirror", () => {
     }));
     const mirror = createPluginMarketplaceMirror({
       dataDir,
-      env: { NODE_ENV: "production", LOOM_GALLERY_MIRROR_URL: "off" },
+      env: { NODE_ENV: "production", DESIGNPOD_GALLERY_MIRROR_URL: "off" },
     });
     const fetcher = mirror.createRepoFetcher(fallback);
 

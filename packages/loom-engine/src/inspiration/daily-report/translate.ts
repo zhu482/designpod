@@ -2,7 +2,7 @@ import type { DailyReport, ReportItem } from "@designpod/canvas-contracts/inspir
 
 export const TRANSLATE_ENDPOINT = "https://api.deepseek.com/chat/completions";
 export const TRANSLATE_MODEL = "deepseek-flash";
-export const TRANSLATE_KEY_ENV = "LOOM_DAILY_REPORT_TRANSLATE_KEY";
+export const TRANSLATE_KEY_ENV = "DESIGNPOD_DAILY_REPORT_TRANSLATE_KEY";
 
 export interface TranslateOptions {
   apiKey?: string | null;

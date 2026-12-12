@@ -3281,7 +3281,7 @@ it("filters SlashPicker categories while keeping keyboard selection synchronized
 });
 
 it("supports Loom ecosystem slash commands (prompt chip + action trigger) and categorized @ mentions", async () => {
-  const { LOOM_SLASH_COMMANDS } = await import("./loom-composer-ecosystem");
+  const { DESIGNPOD_SLASH_COMMANDS } = await import("./loom-composer-ecosystem");
   const onSend = vi.fn().mockResolvedValue(true);
   const onLoomCommandAction = vi.fn();
   const mentionTargets = [
@@ -3301,7 +3301,7 @@ it("supports Loom ecosystem slash commands (prompt chip + action trigger) and ca
     },
   ];
   const textarea = renderComposer(onSend, {
-    loomCommands: LOOM_SLASH_COMMANDS,
+    loomCommands: DESIGNPOD_SLASH_COMMANDS,
     onLoomCommandAction,
     mentionTargets,
   });
@@ -3355,7 +3355,7 @@ it("supports Loom ecosystem slash commands (prompt chip + action trigger) and ca
 });
 
 it("inserts canvas commands, skills, and design systems incrementally at the saved cursor position and renders text-hugging selection marks", async () => {
-  const { LOOM_SLASH_COMMANDS } = await import("./loom-composer-ecosystem");
+  const { DESIGNPOD_SLASH_COMMANDS } = await import("./loom-composer-ecosystem");
   const onSend = vi.fn().mockResolvedValue(true);
   const releaseNotes = { ...summarize, id: "skill-2", name: "release-notes" };
   let inlineChips: Array<{
@@ -3368,7 +3368,7 @@ it("inserts canvas commands, skills, and design systems incrementally at the sav
   const textarea = renderComposer(onSend, {
     draftKey: "bot:incremental-cursor",
     agentSkills: [summarize, releaseNotes],
-    loomCommands: LOOM_SLASH_COMMANDS,
+    loomCommands: DESIGNPOD_SLASH_COMMANDS,
     inlineContextChips: inlineChips,
     onPickDesignSystem: () => {
       const idx = inlineChips.length + 1;

@@ -3,8 +3,8 @@ export {
   createLoomLogoSvg,
   createLoomMarkPath,
   getLoomEyeMotion,
-  LOOM_LOGO_PATH,
-  LOOM_LOGO_VIEW_BOX,
+  DESIGNPOD_LOGO_PATH,
+  DESIGNPOD_LOGO_VIEW_BOX,
 } from "./loom-logo";
 export {
   blink,

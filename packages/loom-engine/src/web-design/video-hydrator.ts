@@ -268,8 +268,8 @@ function escapeRegExp(raw: string): string {
  * 1. Replaces `<video data-loom-video-slot="...">` attributes (`src`, `poster`, `data-loom-video-frames`).
  * 2. Replaces container elements `<div|section|figure|aside data-loom-video-slot="...">` by injecting
  *    a full-bleed `<video>` element with `autoplay muted loop playsinline` + `poster`.
- * 3. Replaces template tokens `{{LOOM_VIDEO_URL:<slot>}}`, `{{LOOM_VIDEO_POSTER:<slot>}}`, and
- *    `{{LOOM_VIDEO_FRAMES:<slot>}}` inside inline scripts (for Canvas scroll-scrubbing).
+ * 3. Replaces template tokens `{{DESIGNPOD_VIDEO_URL:<slot>}}`, `{{DESIGNPOD_VIDEO_POSTER:<slot>}}`, and
+ *    `{{DESIGNPOD_VIDEO_FRAMES:<slot>}}` inside inline scripts (for Canvas scroll-scrubbing).
  * 4. Embeds/updates a structured `<script type="application/json" id="loom-video-manifest">` right
  *    before `</body>` so client scripts can read every resolved video/poster/frame list reliably.
  */
@@ -292,9 +292,9 @@ export function injectResolvedVideoSlotsIntoHtml(
 
     // 1. Direct template token substitution (safe for inline JS & attributes).
     output = output
-      .replaceAll(`{{LOOM_VIDEO_URL:${slot}}}`, asset.url)
-      .replaceAll(`{{LOOM_VIDEO_POSTER:${slot}}}`, asset.posterUrl ?? "")
-      .replaceAll(`{{LOOM_VIDEO_FRAMES:${slot}}}`, framesJson);
+      .replaceAll(`{{DESIGNPOD_VIDEO_URL:${slot}}}`, asset.url)
+      .replaceAll(`{{DESIGNPOD_VIDEO_POSTER:${slot}}}`, asset.posterUrl ?? "")
+      .replaceAll(`{{DESIGNPOD_VIDEO_FRAMES:${slot}}}`, framesJson);
 
     // 2. Existing `<video ... data-loom-video-slot="slot" ...>` tags.
     const videoTagRe = new RegExp(

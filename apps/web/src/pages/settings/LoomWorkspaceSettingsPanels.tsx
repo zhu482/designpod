@@ -33,7 +33,7 @@ import type {
   LoomWorkspaceSettings,
 } from "../../lib/loom/loom-api-client";
 import { loomMediaApi, loomWorkspaceSettingsApi } from "../../lib/loom/loom-api-client";
-import { LOOM_QUERY_KEYS } from "../../lib/loom/loom-query-keys";
+import { DESIGNPOD_QUERY_KEYS } from "../../lib/loom/loom-query-keys";
 import { desktopBridge } from "../../lib/platform/desktop";
 import { useQueryUserId, useSave, useSpaceQueries } from "../../lib/query/query";
 import type { RpcClient } from "../../lib/query/rpc";
@@ -242,7 +242,7 @@ export function LoomWorkspaceMediaOverridesCard({ spaceId }: { spaceId?: string 
   const enabled = Boolean(overrides.enabled);
 
   const mediaQuery = useQuery({
-    queryKey: LOOM_QUERY_KEYS.workspaceMediaCatalog,
+    queryKey: DESIGNPOD_QUERY_KEYS.workspaceMediaCatalog,
     queryFn: async () => {
       const [models, config] = await Promise.all([
         loomMediaApi.getModels(),

@@ -29,7 +29,7 @@ const USAGE = `Usage: designpod <command>
   media models                               List DesignPod media models and diagnostics
   inspiration search [--query <q>] [--limit <n>]
 
-<bot> is a bot's id or exact name. LOOM_URL/ODB_URL and LOOM_API_KEY/ODB_API_KEY override saved login.
+<bot> is a bot's id or exact name. DESIGNPOD_URL and DESIGNPOD_API_KEY override saved login.
 `;
 
 async function readTextSource(filePath: string): Promise<string> {
@@ -138,8 +138,7 @@ export async function main(argv: string[], deps: CliRuntimeDeps = {}): Promise<n
   }
 
   const config = await loadCfg();
-  if (!config)
-    throw new Error("Run `designpod login` or set LOOM_URL/ODB_URL and LOOM_API_KEY/ODB_API_KEY");
+  if (!config) throw new Error("Run `designpod login` or set DESIGNPOD_URL and DESIGNPOD_API_KEY");
   const client: Client = makeClient(config);
   const [sub, first, ...words] = rest;
 

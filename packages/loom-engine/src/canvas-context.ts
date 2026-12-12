@@ -7,7 +7,7 @@ import {
   projectMetaFilePath,
 } from "./project-meta.js";
 
-const LOOM_DIR = ".loom";
+const DESIGNPOD_DIR = ".loom";
 const PROJECTS_INDEX_FILE = "projects.json";
 const PROJECTS_DIR = "projects";
 const CANVAS_STATE_FILE = "canvas-state.json";
@@ -406,7 +406,7 @@ function parseFileKind(raw: string): LoomLiveFocusSnapshot["activeFileKind"] {
 
 export function readLiveFocus(workspacePath: string): LoomLiveFocusSnapshot | null {
   const root = resolve(workspacePath);
-  const focusPath = join(root, LOOM_DIR, LIVE_FOCUS_FILE);
+  const focusPath = join(root, DESIGNPOD_DIR, LIVE_FOCUS_FILE);
   const parsed = asRecord(readJsonCachedSync(focusPath));
   if (!parsed) return null;
   const updatedAt = typeof parsed.updatedAt === "number" ? parsed.updatedAt : 0;
@@ -453,7 +453,7 @@ function resolveProjectInfo(
 ): { projectId: string; projectTitle: string; statePath: string } {
   let activeId = DEFAULT_PROJECT_ID;
   const titles = new Map<string, string>([[DEFAULT_PROJECT_ID, "默认项目"]]);
-  const indexPath = join(root, LOOM_DIR, PROJECTS_INDEX_FILE);
+  const indexPath = join(root, DESIGNPOD_DIR, PROJECTS_INDEX_FILE);
   const parsed = asRecord(readJsonCachedSync(indexPath));
   if (parsed) {
     if (str(parsed.activeProjectId)) activeId = str(parsed.activeProjectId);
@@ -472,13 +472,13 @@ function resolveProjectInfo(
     titles.get(projectId) ?? (projectId === DEFAULT_PROJECT_ID ? "默认项目" : projectId);
   const statePath =
     projectId === DEFAULT_PROJECT_ID
-      ? join(root, LOOM_DIR, CANVAS_STATE_FILE)
-      : join(root, LOOM_DIR, PROJECTS_DIR, projectId, CANVAS_STATE_FILE);
+      ? join(root, DESIGNPOD_DIR, CANVAS_STATE_FILE)
+      : join(root, DESIGNPOD_DIR, PROJECTS_DIR, projectId, CANVAS_STATE_FILE);
   return { projectId, projectTitle, statePath };
 }
 
 export function listProjectSummaries(root: string): Array<{ id: string; title: string }> {
-  const indexPath = join(root, LOOM_DIR, PROJECTS_INDEX_FILE);
+  const indexPath = join(root, DESIGNPOD_DIR, PROJECTS_INDEX_FILE);
   const out: Array<{ id: string; title: string }> = [];
   const parsed = asRecord(readJsonCachedSync(indexPath));
   if (parsed) {
@@ -488,7 +488,7 @@ export function listProjectSummaries(root: string): Array<{ id: string; title: s
       if (id) out.push({ id, title });
     }
   }
-  if (out.length === 0 && existsSync(join(root, LOOM_DIR, CANVAS_STATE_FILE))) {
+  if (out.length === 0 && existsSync(join(root, DESIGNPOD_DIR, CANVAS_STATE_FILE))) {
     out.push({ id: DEFAULT_PROJECT_ID, title: "默认项目" });
   }
   return out;
@@ -509,8 +509,8 @@ function readProjectMetaSync(root: string, projectId: string, cardCount = 0) {
 function readCanvasStateSync(root: string, projectId: string): RawRecord {
   const path =
     projectId === DEFAULT_PROJECT_ID
-      ? join(root, LOOM_DIR, CANVAS_STATE_FILE)
-      : join(root, LOOM_DIR, PROJECTS_DIR, projectId, CANVAS_STATE_FILE);
+      ? join(root, DESIGNPOD_DIR, CANVAS_STATE_FILE)
+      : join(root, DESIGNPOD_DIR, PROJECTS_DIR, projectId, CANVAS_STATE_FILE);
   const parsed = asRecord(readJsonCachedSync(path));
   return asRecord(parsed?.state) ?? {};
 }

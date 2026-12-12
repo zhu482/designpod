@@ -5,7 +5,7 @@ import { queryClient } from "../query/query";
  * Every consumer and mutation invalidation goes through these keys so creating, editing,
  * or deleting a resource in one view immediately refreshes `@` mentions and dependent panels.
  */
-export const LOOM_QUERY_KEYS = {
+export const DESIGNPOD_QUERY_KEYS = {
   personalAssetsMentions: ["loom-personal-assets-mentions"] as const,
   workflowsMentions: ["loom-workflows-mentions"] as const,
   designSystemsMentions: ["loom-design-systems-mentions"] as const,
@@ -39,17 +39,17 @@ export type LoomCacheDomain =
   | "scheduleExtras";
 
 const DOMAIN_QUERY_KEYS: Record<LoomCacheDomain, readonly (readonly unknown[])[]> = {
-  personalAssets: [LOOM_QUERY_KEYS.personalAssetsMentions],
-  workflows: [LOOM_QUERY_KEYS.workflowsMentions],
-  designSystems: [LOOM_QUERY_KEYS.designSystemsMentions],
-  mediaCatalog: [LOOM_QUERY_KEYS.workspaceMediaCatalog],
-  notificationChannels: [LOOM_QUERY_KEYS.notificationChannels],
-  botSkills: [LOOM_QUERY_KEYS.botSkills],
-  appClis: [LOOM_QUERY_KEYS.appClis],
-  figmaToken: [LOOM_QUERY_KEYS.figmaToken],
-  curatedApps: [LOOM_QUERY_KEYS.curatedAppsCatalog],
-  botHabits: [LOOM_QUERY_KEYS.botHabitsRoot],
-  scheduleExtras: [LOOM_QUERY_KEYS.scheduleExtrasRoot],
+  personalAssets: [DESIGNPOD_QUERY_KEYS.personalAssetsMentions],
+  workflows: [DESIGNPOD_QUERY_KEYS.workflowsMentions],
+  designSystems: [DESIGNPOD_QUERY_KEYS.designSystemsMentions],
+  mediaCatalog: [DESIGNPOD_QUERY_KEYS.workspaceMediaCatalog],
+  notificationChannels: [DESIGNPOD_QUERY_KEYS.notificationChannels],
+  botSkills: [DESIGNPOD_QUERY_KEYS.botSkills],
+  appClis: [DESIGNPOD_QUERY_KEYS.appClis],
+  figmaToken: [DESIGNPOD_QUERY_KEYS.figmaToken],
+  curatedApps: [DESIGNPOD_QUERY_KEYS.curatedAppsCatalog],
+  botHabits: [DESIGNPOD_QUERY_KEYS.botHabitsRoot],
+  scheduleExtras: [DESIGNPOD_QUERY_KEYS.scheduleExtrasRoot],
 };
 
 /**

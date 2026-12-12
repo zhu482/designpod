@@ -14,7 +14,7 @@ import {
   subscribeComposerQueue,
   updateComposerQueuedMessageText,
 } from "./composer-queue";
-import { LOOM_HIDDEN_CONTEXT_START } from "../loom/chat-message-display";
+import { DESIGNPOD_HIDDEN_CONTEXT_START } from "../loom/chat-message-display";
 
 describe("composer-queue", () => {
   const chatKey = "bot:bot-queue-test";
@@ -113,7 +113,7 @@ describe("composer-queue", () => {
   it("reorders queued messages and updates display text while preserving hidden context", () => {
     const first = enqueueComposerMessage(chatKey, {
       displayText: "原始文本",
-      payloadText: `原始文本\n\n${LOOM_HIDDEN_CONTEXT_START}\n[当前画布项目：A]\n<<<END_LOOM_HIDDEN_CONTEXT>>>`,
+      payloadText: `原始文本\n\n${DESIGNPOD_HIDDEN_CONTEXT_START}\n[当前画布项目：A]\n<<<END_LOOM_HIDDEN_CONTEXT>>>`,
       mentions: [],
       clientNonce: "n-1",
       contextLabels: ["A"],
@@ -137,7 +137,7 @@ describe("composer-queue", () => {
     const updated = getComposerQueue(chatKey).find((item) => item.id === first.id)!;
     expect(updated.displayText).toBe("更新后的文本");
     expect(updated.payloadText).toBe(
-      `更新后的文本\n\n${LOOM_HIDDEN_CONTEXT_START}\n[当前画布项目：A]\n<<<END_LOOM_HIDDEN_CONTEXT>>>`,
+      `更新后的文本\n\n${DESIGNPOD_HIDDEN_CONTEXT_START}\n[当前画布项目：A]\n<<<END_LOOM_HIDDEN_CONTEXT>>>`,
     );
   });
 });

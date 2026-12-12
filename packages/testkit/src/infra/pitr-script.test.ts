@@ -56,7 +56,7 @@ if (args[0] === "compose" && args.includes("exec") && args.at(-1)?.includes("psq
         input: "",
         env: {
           PATH: `${bin}:${path.dirname(process.execPath)}:${process.env.PATH}`,
-          ODB_DEPLOY_DIR: root,
+          DESIGNPOD_DEPLOY_DIR: root,
           PITR_ENV_FILE: envFile,
           COMMANDS_FILE: commandsFile,
           SQL_FILE: sqlFile,

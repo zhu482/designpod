@@ -332,9 +332,9 @@ describe("role-based model settings API", () => {
 
     function clearApprovalEnvironment() {
       for (const key of [
-        "ODB_AUTO_REVIEW_PROVIDER",
-        "ODB_AUTO_REVIEW_MODEL",
-        "ODB_LOCAL_MODELS",
+        "DESIGNPOD_AUTO_REVIEW_PROVIDER",
+        "DESIGNPOD_AUTO_REVIEW_MODEL",
+        "DESIGNPOD_LOCAL_MODELS",
         "PI_DEFAULT_PROVIDER",
         "PI_DEFAULT_MODEL",
         "PI_DEFAULT_CREDENTIALS",
@@ -376,7 +376,7 @@ describe("role-based model settings API", () => {
         if (configuration === "connection") {
           vi.mocked(prisma.userModelCredential.findMany).mockResolvedValue(credentials);
         }
-        if (configuration === "local") vi.stubEnv("ODB_LOCAL_MODELS", "local-judge");
+        if (configuration === "local") vi.stubEnv("DESIGNPOD_LOCAL_MODELS", "local-judge");
         const { response } = await call("models/role", { role: "approval" });
         expect(response.status).toBe(200);
         expect((await response.json()).json.deploymentPrimary).toMatchObject({
@@ -406,7 +406,7 @@ describe("role-based model settings API", () => {
 
     it("marks a verifier the deployment pays for as included", async () => {
       clearApprovalEnvironment();
-      vi.stubEnv("ODB_AUTO_REVIEW_PROVIDER", "jev");
+      vi.stubEnv("DESIGNPOD_AUTO_REVIEW_PROVIDER", "jev");
       vi.stubEnv("TYPESAFE_API_KEY", "fake-key");
       const { call } = setup({ credits: true });
       const { response } = await call("models/role", { role: "approval" });
@@ -430,8 +430,8 @@ describe("role-based model settings API", () => {
 
     it("keeps an approval default served by a connection stored under a provider alias", async () => {
       clearApprovalEnvironment();
-      vi.stubEnv("ODB_AUTO_REVIEW_PROVIDER", "azure");
-      vi.stubEnv("ODB_AUTO_REVIEW_MODEL", "gpt-4o");
+      vi.stubEnv("DESIGNPOD_AUTO_REVIEW_PROVIDER", "azure");
+      vi.stubEnv("DESIGNPOD_AUTO_REVIEW_MODEL", "gpt-4o");
       const { call } = setup({ credentialProvider: "azure-openai-responses" });
       const { response } = await call("models/role", { role: "approval" });
       expect(response.status).toBe(200);
@@ -465,8 +465,8 @@ describe("role-based model settings API", () => {
       "checks whether a compatible connection enables the approval model: %s",
       async (enabled) => {
         clearApprovalEnvironment();
-        vi.stubEnv("ODB_AUTO_REVIEW_PROVIDER", "openai-compatible");
-        vi.stubEnv("ODB_AUTO_REVIEW_MODEL", "judge");
+        vi.stubEnv("DESIGNPOD_AUTO_REVIEW_PROVIDER", "openai-compatible");
+        vi.stubEnv("DESIGNPOD_AUTO_REVIEW_MODEL", "judge");
         const { call } = setup({
           compatible: { enabledModelIds: enabled ? ["judge"] : ["other"], defaultModel: "other" },
         });
@@ -482,8 +482,8 @@ describe("role-based model settings API", () => {
       "checks the current private endpoint policy for an approval default: %s",
       async (allowPrivateEndpoint) => {
         clearApprovalEnvironment();
-        vi.stubEnv("ODB_AUTO_REVIEW_PROVIDER", "openai-compatible");
-        vi.stubEnv("ODB_AUTO_REVIEW_MODEL", "judge");
+        vi.stubEnv("DESIGNPOD_AUTO_REVIEW_PROVIDER", "openai-compatible");
+        vi.stubEnv("DESIGNPOD_AUTO_REVIEW_MODEL", "judge");
         const { call } = setup({
           allowPrivateEndpoint,
           compatible: { enabledModelIds: ["judge"], defaultModel: "judge" },
@@ -500,9 +500,9 @@ describe("role-based model settings API", () => {
       "checks the current public endpoint policy for an approval default: %s",
       async (allowPublic) => {
         clearApprovalEnvironment();
-        vi.stubEnv("ODB_AUTO_REVIEW_PROVIDER", "openai-compatible");
-        vi.stubEnv("ODB_AUTO_REVIEW_MODEL", "judge");
-        vi.stubEnv("ODB_OPENAI_COMPAT_ALLOW_PUBLIC", allowPublic ? "1" : "0");
+        vi.stubEnv("DESIGNPOD_AUTO_REVIEW_PROVIDER", "openai-compatible");
+        vi.stubEnv("DESIGNPOD_AUTO_REVIEW_MODEL", "judge");
+        vi.stubEnv("DESIGNPOD_OPENAI_COMPAT_ALLOW_PUBLIC", allowPublic ? "1" : "0");
         const { call } = setup({
           compatible: {
             enabledModelIds: ["judge"],
@@ -524,9 +524,9 @@ describe("role-based model settings API", () => {
       { name: "custom headers", apiKey: undefined, headers: { "X-Auth": "fake-model-header" } },
     ])("checks public transport security with $name", async ({ apiKey, headers }) => {
       clearApprovalEnvironment();
-      vi.stubEnv("ODB_AUTO_REVIEW_PROVIDER", "openai-compatible");
-      vi.stubEnv("ODB_AUTO_REVIEW_MODEL", "judge");
-      vi.stubEnv("ODB_OPENAI_COMPAT_ALLOW_PUBLIC", "1");
+      vi.stubEnv("DESIGNPOD_AUTO_REVIEW_PROVIDER", "openai-compatible");
+      vi.stubEnv("DESIGNPOD_AUTO_REVIEW_MODEL", "judge");
+      vi.stubEnv("DESIGNPOD_OPENAI_COMPAT_ALLOW_PUBLIC", "1");
       for (const secure of [true, false]) {
         const { call, deps } = setup({
           compatible: { enabledModelIds: ["judge"], defaultModel: "judge" },
@@ -554,8 +554,8 @@ describe("role-based model settings API", () => {
       "checks subscription access to an approval model against the live catalog: %s",
       async (listed) => {
         clearApprovalEnvironment();
-        vi.stubEnv("ODB_AUTO_REVIEW_PROVIDER", "openai-codex");
-        vi.stubEnv("ODB_AUTO_REVIEW_MODEL", "gpt-5.3-codex-spark");
+        vi.stubEnv("DESIGNPOD_AUTO_REVIEW_PROVIDER", "openai-codex");
+        vi.stubEnv("DESIGNPOD_AUTO_REVIEW_MODEL", "gpt-5.3-codex-spark");
         const { call, deps } = setup({
           credentialProvider: "openai-codex",
           codexCatalog: {
@@ -885,7 +885,7 @@ describe("role-based model settings API", () => {
       .mockImplementation(async ({ secretId }) =>
         secretId === "credential-personal-secret" ? bundled : [...bundled, ...liveOnly],
       );
-    vi.stubEnv("ODB_LIVE_MODEL_CATALOG", "on");
+    vi.stubEnv("DESIGNPOD_LIVE_MODEL_CATALOG", "on");
     try {
       const catalog = (await (await call("models/forRole", { role: "main" })).response.json())
         .json as Array<{ id: string; credentialIds?: string[] }>;

@@ -208,7 +208,7 @@ describe("explicit model credit funding", () => {
   });
   it("refuses a saved credit choice once the allowlist leaves its provider out", async () => {
     const { deps, load } = setup();
-    vi.stubEnv("ODB_MODEL_PROVIDER_ALLOWLIST", "openrouter");
+    vi.stubEnv("DESIGNPOD_MODEL_PROVIDER_ALLOWLIST", "openrouter");
     await expect(
       resolveModelKey(
         deps,

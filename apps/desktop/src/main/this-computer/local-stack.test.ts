@@ -103,7 +103,7 @@ describe("resolveImageTag", () => {
     expect(resolveImageTag({ version: "0.2.0-beta.1", packaged: true })).toBe("edge");
   });
 
-  it("lets ODB_IMAGE_TAG override everything", () => {
+  it("lets DESIGNPOD_IMAGE_TAG override everything", () => {
     expect(resolveImageTag({ version: "0.2.0", packaged: true, override: " v9.9.9 " })).toBe(
       "v9.9.9",
     );
@@ -127,10 +127,10 @@ describe("renderStackEnv", () => {
     ]) {
       expect(lines).toContain(`${name}=${"ab".repeat(32)}`);
     }
-    expect(lines.some((line) => line.startsWith("ODB_IMAGE_TAG="))).toBe(false);
-    expect(lines.some((line) => line.startsWith("ODB_COMPUTER_IMAGE_TAG="))).toBe(false);
+    expect(lines.some((line) => line.startsWith("DESIGNPOD_IMAGE_TAG="))).toBe(false);
+    expect(lines.some((line) => line.startsWith("DESIGNPOD_COMPUTER_IMAGE_TAG="))).toBe(false);
     // Everything else, including the image names and empty optional keys, stays verbatim.
-    expect(lines).toContain("ODB_IMAGE=ghcr.io/opendesignbot/app");
+    expect(lines).toContain("DESIGNPOD_IMAGE=ghcr.io/opendesignbot/app");
     expect(lines).toContain("SANDBOX_PROVIDER=docker");
     expect(lines).toContain("OPENROUTER_API_KEY=");
     expect(rendered.endsWith("\n")).toBe(template.endsWith("\n"));
@@ -590,21 +590,21 @@ describe("LocalStackController", () => {
       expect(call.binary).toBe("/usr/bin/docker");
       expect(call.cwd).toBe(stackPath);
       expect(call.env).toMatchObject({
-        ODB_IMAGE_TAG: "v1.2.3",
-        ODB_COMPUTER_IMAGE_TAG: "v1.2.3",
+        DESIGNPOD_IMAGE_TAG: "v1.2.3",
+        DESIGNPOD_COMPUTER_IMAGE_TAG: "v1.2.3",
         COMPOSE_PROGRESS: "plain",
         HOME: "/home/me",
       });
       expect(call.env).not.toHaveProperty("OPENROUTER_API_KEY");
     }
-    expect(calls.at(-1)?.env.ODB_DESKTOP_STACK_TOKEN).toBe("ab".repeat(32));
+    expect(calls.at(-1)?.env.DESIGNPOD_DESKTOP_STACK_TOKEN).toBe("ab".repeat(32));
 
     await expect(readFile(path.join(stackPath, STACK_COMPOSE_FILE), "utf8")).resolves.toBe(
       await readFile(path.join(COMPOSE_DIR, STACK_COMPOSE_FILE), "utf8"),
     );
     const env = await readFile(path.join(stackPath, STACK_ENV_FILE), "utf8");
     expect(env).toContain(`POSTGRES_PASSWORD=${"ab".repeat(16)}`);
-    expect(env).not.toContain("ODB_IMAGE_TAG=");
+    expect(env).not.toContain("DESIGNPOD_IMAGE_TAG=");
     if (process.platform !== "win32") {
       expect((await stat(path.join(stackPath, STACK_ENV_FILE))).mode & 0o777).toBe(0o600);
       expect((await stat(stackPath)).mode & 0o777).toBe(0o700);
@@ -1046,7 +1046,7 @@ describe("LocalStackController", () => {
             ProgramFiles: "C:\\Program Files",
             PATH: "C:\\Windows\\System32;C:\\custom-helpers",
             USERPROFILE: "C:\\Users\\example",
-            ODB_DOCKER_BINARY: binary,
+            DESIGNPOD_DOCKER_BINARY: binary,
           },
           exists: (file) => file === binary,
         },
@@ -1252,10 +1252,10 @@ describe("LocalStackController", () => {
     expect(stack.webUrl()).toBe("http://127.0.0.1:45174");
     expect(calls.filter((call) => call.args[7] === "pull")).toHaveLength(1);
     expect(
-      calls.filter((call) => call.args[7] === "up").map((call) => call.env.ODB_WEB_PORT),
+      calls.filter((call) => call.args[7] === "up").map((call) => call.env.DESIGNPOD_WEB_PORT),
     ).toEqual(["5173", "45174"]);
     expect(calls.at(-1)?.env).toMatchObject({
-      ODB_API_PORT: "0",
+      DESIGNPOD_API_PORT: "0",
       WEB_ORIGIN: stack.webUrl(),
       BETTER_AUTH_URL: stack.webUrl(),
       API_URL: stack.webUrl(),

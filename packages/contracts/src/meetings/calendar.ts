@@ -8,7 +8,7 @@ export const DESKTOP_MEETING_CALENDAR_LAUNCH_PATH = "/api/meetings/calendar/oaut
 export const DESKTOP_MEETING_CALENDAR_DENIED = "odb-calendar-denied";
 export const DESKTOP_MEETING_CALENDAR_UNAVAILABLE = "odb-calendar-unavailable";
 export const DESKTOP_MEETING_CALENDAR_FAILED = "odb-calendar-failed";
-export const MOBILE_MEETING_CALENDAR_CALLBACK_URL = "opendesignbot://meeting-calendar-oauth";
+export const MOBILE_MEETING_CALENDAR_CALLBACK_URL = "designpod://meeting-calendar-oauth";
 
 export const MeetingCalendarOAuthErrorSchema = z.enum(["denied", "unavailable", "failed"]);
 export type MeetingCalendarOAuthError = z.infer<typeof MeetingCalendarOAuthErrorSchema>;

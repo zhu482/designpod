@@ -6,14 +6,14 @@ export type CliConfig = { url: string; key: string };
 
 export function configPath(env: NodeJS.ProcessEnv = process.env): string {
   const base = env.XDG_CONFIG_HOME || path.join(homedir(), ".config");
-  return path.join(base, "odb", "config.json");
+  return path.join(base, "designpod", "config.json");
 }
 
-/** The server and key to use: environment first, then what `odb login` saved. */
+/** The server and key to use: environment first, then what `designpod login` saved. */
 export async function loadConfig(env: NodeJS.ProcessEnv = process.env): Promise<CliConfig | null> {
   const fromEnv = (url: string, key: string) => ({ url: url.replace(/\/+$/, ""), key });
-  const envUrl = env.LOOM_URL || env.ODB_URL;
-  const envKey = env.LOOM_API_KEY || env.ODB_API_KEY;
+  const envUrl = env.DESIGNPOD_URL;
+  const envKey = env.DESIGNPOD_API_KEY;
   // The environment alone is enough; a broken saved file must not stand in its way.
   if (envUrl && envKey) return fromEnv(envUrl, envKey);
   let saved: Partial<CliConfig> = {};

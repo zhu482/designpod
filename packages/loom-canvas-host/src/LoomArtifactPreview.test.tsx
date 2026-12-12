@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./whiteboard", () => ({
   formatReasoningStatsBadge: () => "",
-  LOOM_REASONING_SAVED_EVENT: "loom:reasoning-saved",
+  DESIGNPOD_REASONING_SAVED_EVENT: "loom:reasoning-saved",
   parseReasoningFileEnvelope: () => null,
   REASONING_PREVIEW_VERSION: 1,
   reasoningDisplayName: () => "",
@@ -196,7 +196,7 @@ describe("LoomArtifactPreview single-live static screenshot policy", () => {
     }
   });
 
-  it("double-buffers thumbnail updates on LOOM_WEB_SAVED_EVENT (reloadIframe=false keeps live iframe intact and swaps seamlessly)", () => {
+  it("double-buffers thumbnail updates on DESIGNPOD_WEB_SAVED_EVENT (reloadIframe=false keeps live iframe intact and swaps seamlessly)", () => {
     const uiHost = createLoomCanvasUiHost(STUB_BACKEND, {
       agentId: "bot-1",
       locale: "zh-CN",

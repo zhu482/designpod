@@ -12,7 +12,7 @@ import {
   ChevronRight,
   ChevronUp,
   Download,
-  LOOM_ICON_STROKE_WIDTH,
+  DESIGNPOD_ICON_STROKE_WIDTH,
   Maximize2,
   X,
 } from "@designpod/ui-web/icons";
@@ -570,22 +570,22 @@ function SortIndicator({ direction }: { direction: TableSortDirection | null }) 
 }
 
 function DownloadIcon() {
-  return <Download size={14} strokeWidth={LOOM_ICON_STROKE_WIDTH} aria-hidden="true" />;
+  return <Download size={14} strokeWidth={DESIGNPOD_ICON_STROKE_WIDTH} aria-hidden="true" />;
 }
 
 function ExpandIcon() {
-  return <Maximize2 size={14} strokeWidth={LOOM_ICON_STROKE_WIDTH} aria-hidden="true" />;
+  return <Maximize2 size={14} strokeWidth={DESIGNPOD_ICON_STROKE_WIDTH} aria-hidden="true" />;
 }
 
 function CloseIcon() {
-  return <X size={14} strokeWidth={LOOM_ICON_STROKE_WIDTH} aria-hidden="true" />;
+  return <X size={14} strokeWidth={DESIGNPOD_ICON_STROKE_WIDTH} aria-hidden="true" />;
 }
 
 function ChevronUpIcon({ active = false }: { active?: boolean }) {
   return (
     <ChevronUp
       size={10}
-      strokeWidth={LOOM_ICON_STROKE_WIDTH}
+      strokeWidth={DESIGNPOD_ICON_STROKE_WIDTH}
       aria-hidden="true"
       className={active ? "rk-sort-on" : "rk-sort-off"}
     />
@@ -596,7 +596,7 @@ function ChevronDownIcon({ active = false }: { active?: boolean }) {
   return (
     <ChevronDown
       size={10}
-      strokeWidth={LOOM_ICON_STROKE_WIDTH}
+      strokeWidth={DESIGNPOD_ICON_STROKE_WIDTH}
       aria-hidden="true"
       className={active ? "rk-sort-on" : "rk-sort-off"}
     />
@@ -604,9 +604,9 @@ function ChevronDownIcon({ active = false }: { active?: boolean }) {
 }
 
 function ChevronLeftIcon() {
-  return <ChevronLeft size={14} strokeWidth={LOOM_ICON_STROKE_WIDTH} aria-hidden="true" />;
+  return <ChevronLeft size={14} strokeWidth={DESIGNPOD_ICON_STROKE_WIDTH} aria-hidden="true" />;
 }
 
 function ChevronRightIcon() {
-  return <ChevronRight size={14} strokeWidth={LOOM_ICON_STROKE_WIDTH} aria-hidden="true" />;
+  return <ChevronRight size={14} strokeWidth={DESIGNPOD_ICON_STROKE_WIDTH} aria-hidden="true" />;
 }

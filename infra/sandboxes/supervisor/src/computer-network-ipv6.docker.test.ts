@@ -23,7 +23,7 @@ function demuxLogs(data: Buffer): string {
  * unreachable daemon or a missing computer image fails the suite instead of
  * skipping it: a silent skip reads as a verified check. The reachability half
  * still skips on a host without outbound IPv6, after the subnet allocation is
- * verified. Needs the computer image (ODB_COMPUTER_IMAGE or
+ * verified. Needs the computer image (DESIGNPOD_COMPUTER_IMAGE or
  * odb/computer:local, which ships python3).
  */
 it.skipIf(process.env.VERIFY_DOCKER_COMPUTER_IPV6 !== "1")(
@@ -64,7 +64,7 @@ socket.create_connection(addrs[0][4][:2], timeout=10).close()
 print("V6_OK")`;
       try {
         container = await docker.createContainer({
-          Image: process.env.ODB_COMPUTER_IMAGE ?? "odb/computer:local",
+          Image: process.env.DESIGNPOD_COMPUTER_IMAGE ?? "odb/computer:local",
           Entrypoint: ["python3", "-c", probe],
           Cmd: [],
           Labels: { "odb.ipv6Probe": "true" },
@@ -80,7 +80,7 @@ print("V6_OK")`;
       } catch (error) {
         if (/404|No such image|manifest/i.test(String(error))) {
           throw new Error(
-            `VERIFY_DOCKER_COMPUTER_IPV6=1 but the computer image is not available locally; build it or set ODB_COMPUTER_IMAGE: ${String(error)}`,
+            `VERIFY_DOCKER_COMPUTER_IPV6=1 but the computer image is not available locally; build it or set DESIGNPOD_COMPUTER_IMAGE: ${String(error)}`,
           );
         }
         throw error;

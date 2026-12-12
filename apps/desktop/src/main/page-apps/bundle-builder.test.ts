@@ -7,7 +7,7 @@ describe("pageAppInfo", () => {
       {
         CFBundleExecutable: "DesignPod",
         CFBundleName: "DesignPod",
-        CFBundleIdentifier: "dev.odb.desktop",
+        CFBundleIdentifier: "cc.designpod.desktop",
         CFBundleIconName: "Icon",
         CFBundleIconFile: "icon.icns",
         CFBundleURLTypes: [{ CFBundleURLSchemes: ["odb"] }],
@@ -35,10 +35,10 @@ describe("helperInfo", () => {
       helperInfo(
         {
           CFBundleExecutable: "DesignPod Helper (GPU)",
-          CFBundleIdentifier: "dev.odb.desktop.helper.GPU",
+          CFBundleIdentifier: "cc.designpod.desktop.helper.GPU",
         },
         "Deal Tracker Helper (GPU)",
-        "dev.odb.desktop",
+        "cc.designpod.desktop",
         "dev.odb.page-app.app1",
       ),
     ).toEqual({

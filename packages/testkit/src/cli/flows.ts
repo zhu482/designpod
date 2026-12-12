@@ -75,7 +75,7 @@ async function main() {
       SANDBOX_PROVIDER: sandbox.provider,
       ...(sandbox.provider === "docker"
         ? {
-            ODB_COMPUTER_IMAGE: process.env.ODB_COMPUTER_IMAGE || "odb/computer:local",
+            DESIGNPOD_COMPUTER_IMAGE: process.env.DESIGNPOD_COMPUTER_IMAGE || "odb/computer:local",
             SANDBOX_CONTROL_VIA_LOOPBACK: "true",
             SANDBOX_SCREEN_NETWORK: "published",
             SANDBOX_SCREEN_HOST: "127.0.0.1",

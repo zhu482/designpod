@@ -26,7 +26,7 @@ import {
 import type { UserMessageContextTag } from "../../../lib/loom/chat-message-display";
 import {
   encodeHiddenContextPrompt,
-  LOOM_HIDDEN_CONTEXT_START,
+  DESIGNPOD_HIDDEN_CONTEXT_START,
 } from "../../../lib/loom/chat-message-display";
 import {
   encodeLoomAgentFileUrl,
@@ -51,7 +51,7 @@ import {
   buildLoomMentionContextBlock,
   extractMentionDesignSystemId,
   getLoomSlashCommands,
-  LOOM_SLASH_COMMANDS,
+  DESIGNPOD_SLASH_COMMANDS,
 } from "./loom-composer-ecosystem";
 import type { useComposerActions } from "./use-composer-actions";
 import type { WorkflowComposerScope } from "./workflow-focus-context";
@@ -731,7 +731,7 @@ export function ChatComposerArea({
       return accepted;
     }
 
-    const alreadyWrapped = trimmed.includes(LOOM_HIDDEN_CONTEXT_START);
+    const alreadyWrapped = trimmed.includes(DESIGNPOD_HIDDEN_CONTEXT_START);
     const hasFocusPrefix = trimmed.startsWith("[当前聚焦项目：");
     const focusedCardsCtx =
       !workflowScope && !canvasDetailScope && effectiveFocusedCanvasCards.length > 0

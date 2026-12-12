@@ -10,11 +10,11 @@ import path from "node:path";
  * 5-minute cache header on mutable `index.json` manifests.
  *
  * Still supports legacy SSH/rsync targets (`host:/abs/path`) when passed explicitly
- * via `--target` or `LOOM_ASSETS_R2_TARGET`.
+ * via `--target` or `DESIGNPOD_ASSETS_R2_TARGET`.
  */
 export const DEFAULT_R2_BUCKET_TARGET =
   // biome-ignore lint/suspicious/noUndeclaredEnvVars: operator CLI override, not a turbo build input
-  process.env.LOOM_ASSETS_R2_TARGET?.trim() || "odb-r2:odb-assets";
+  process.env.DESIGNPOD_ASSETS_R2_TARGET?.trim() || "odb-r2:odb-assets";
 
 export function defaultMirrorTarget(subdir) {
   const base = DEFAULT_R2_BUCKET_TARGET.replace(/\/+$/, "");

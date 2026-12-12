@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { extractProjectIdFromPromptText } from "../../../../../packages/loom-engine/src/canvas-context";
 import {
   encodeHiddenContextPrompt,
-  LOOM_HIDDEN_CONTEXT_END,
-  LOOM_HIDDEN_CONTEXT_START,
+  DESIGNPOD_HIDDEN_CONTEXT_END,
+  DESIGNPOD_HIDDEN_CONTEXT_START,
   parseInlineUserMentions,
   parseUserMessageDisplay,
 } from "./chat-message-display";
@@ -28,8 +28,8 @@ describe("chat-message-display", () => {
       ],
     });
 
-    expect(encoded).toContain(LOOM_HIDDEN_CONTEXT_START);
-    expect(encoded).toContain(LOOM_HIDDEN_CONTEXT_END);
+    expect(encoded).toContain(DESIGNPOD_HIDDEN_CONTEXT_START);
+    expect(encoded).toContain(DESIGNPOD_HIDDEN_CONTEXT_END);
     expect(extractProjectIdFromPromptText(encoded)).toBe("proj-123");
 
     expect(parseUserMessageDisplay(encoded)).toEqual({

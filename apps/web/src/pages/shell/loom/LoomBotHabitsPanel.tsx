@@ -10,7 +10,7 @@ import type {
   LoomHabitToolItem,
   LoomHabitVisualBoard,
 } from "@designpod/canvas-contracts/habits";
-import { LOOM_HABIT_LIMITS, LOOM_HABIT_TYPES } from "@designpod/canvas-contracts/habits";
+import { DESIGNPOD_HABIT_LIMITS, DESIGNPOD_HABIT_TYPES } from "@designpod/canvas-contracts/habits";
 import { Input, Textarea } from "@designpod/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -398,8 +398,8 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
       if (exists) {
         return { ...prev, anchorAssetIds: prev.anchorAssetIds.filter((id) => id !== assetId) };
       }
-      if (prev.anchorAssetIds.length >= LOOM_HABIT_LIMITS.maxAnchorsPerBoard) {
-        const maxAnchors = LOOM_HABIT_LIMITS.maxAnchorsPerBoard;
+      if (prev.anchorAssetIds.length >= DESIGNPOD_HABIT_LIMITS.maxAnchorsPerBoard) {
+        const maxAnchors = DESIGNPOD_HABIT_LIMITS.maxAnchorsPerBoard;
         setModalError(t`Up to ${maxAnchors} reference images per style board`);
         return prev;
       }
@@ -1005,7 +1005,7 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
 
         {/* Clean Segmented Tabs — only show count when > 0 */}
         <div className="grid grid-cols-4 gap-1 rounded-xl bg-muted/65 p-1">
-          {LOOM_HABIT_TYPES.map((type) => {
+          {DESIGNPOD_HABIT_TYPES.map((type) => {
             const active = activeType === type;
             const count = typeCounts[type];
             return (
@@ -1319,7 +1319,7 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
                 setBoardDraft({ ...boardDraft, scene: e.target.value });
               }}
               placeholder={t`e.g., Blog cover, product poster, editorial illustration`}
-              maxLength={LOOM_HABIT_LIMITS.maxSceneLength}
+              maxLength={DESIGNPOD_HABIT_LIMITS.maxSceneLength}
               className="h-10 rounded-xl bg-muted/40 text-body-sm"
             />
           </div>
@@ -1334,7 +1334,7 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
               }}
               placeholder={t`Describe the style in 1–2 sentences, e.g., warm paper texture illustration, muted palette, clean composition`}
               rows={3}
-              maxLength={LOOM_HABIT_LIMITS.maxSummaryLength}
+              maxLength={DESIGNPOD_HABIT_LIMITS.maxSummaryLength}
               className="rounded-xl bg-muted/40 text-body-sm"
             />
           </div>
@@ -1345,7 +1345,7 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
               value={boardDraft.avoid}
               onChange={(e) => setBoardDraft({ ...boardDraft, avoid: e.target.value })}
               placeholder={t`e.g., Avoid neon colors, cluttered backgrounds`}
-              maxLength={LOOM_HABIT_LIMITS.maxAvoidLength}
+              maxLength={DESIGNPOD_HABIT_LIMITS.maxAvoidLength}
               className="h-10 rounded-xl bg-muted/40 text-body-sm"
             />
           </div>
@@ -1356,7 +1356,7 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
               <span className="text-muted-foreground tabular-nums">
                 {(() => {
                   const selectedCount = boardDraft.anchorAssetIds.length;
-                  const maxCount = LOOM_HABIT_LIMITS.maxAnchorsPerBoard;
+                  const maxCount = DESIGNPOD_HABIT_LIMITS.maxAnchorsPerBoard;
                   return t`${selectedCount}/${maxCount} selected`;
                 })()}
               </span>
@@ -1421,14 +1421,14 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
           onSave={() => void saveRuleDraft()}
           footerLeft={
             activeTypeChars > 750
-              ? t`${activeTypeChars}/${LOOM_HABIT_LIMITS.maxStyleRuleBudgetChars} chars used in this category`
+              ? t`${activeTypeChars}/${DESIGNPOD_HABIT_LIMITS.maxStyleRuleBudgetChars} chars used in this category`
               : undefined
           }
         >
           <div className="space-y-1.5">
             <label className="text-label font-medium text-foreground">{t`Content Type`}</label>
             <div className="grid grid-cols-4 gap-1 rounded-xl bg-muted/65 p-1">
-              {LOOM_HABIT_TYPES.map((type) => {
+              {DESIGNPOD_HABIT_TYPES.map((type) => {
                 const selected = ruleDraft.type === type;
                 return (
                   <button
@@ -1464,7 +1464,7 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
               }}
               placeholder={i18n._(RULE_PLACEHOLDERS[ruleDraft.type])}
               rows={3}
-              maxLength={LOOM_HABIT_LIMITS.maxStyleRuleLength}
+              maxLength={DESIGNPOD_HABIT_LIMITS.maxStyleRuleLength}
               className="rounded-xl bg-muted/40 text-body-sm"
             />
           </div>
@@ -1475,7 +1475,7 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
               value={ruleDraft.scene}
               onChange={(e) => setRuleDraft({ ...ruleDraft, scene: e.target.value })}
               placeholder={t`Leave empty for general use, or e.g., internal deck, poster cover`}
-              maxLength={LOOM_HABIT_LIMITS.maxSceneLength}
+              maxLength={DESIGNPOD_HABIT_LIMITS.maxSceneLength}
               className="h-10 rounded-xl bg-muted/40 text-body-sm"
             />
           </div>

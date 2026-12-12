@@ -30,7 +30,7 @@
       "cache": false,
       "env": ["PUBLIC_CRISP_WEBSITE_ID", "PUBLIC_POSTHOG_HOST", "PUBLIC_POSTHOG_KEY"],
       "persistent": true,
-      "passThroughEnv": ["ODB_HOST", "ODB_DEV_HOST", "ODB_ALLOWED_HOSTS"]
+      "passThroughEnv": ["DESIGNPOD_HOST", "DESIGNPOD_DEV_HOST", "DESIGNPOD_ALLOWED_HOSTS"]
     }
   }
 }

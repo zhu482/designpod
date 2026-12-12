@@ -60,9 +60,9 @@ function isEphemeralMessage(message: ThreadMessage): boolean {
 
 function stripHiddenContextText(raw: string): string {
   const withoutEnvelope = raw
-    .replace(/<<<LOOM_HIDDEN_CONTEXT>>>[\s\S]*?(?:<<<END_LOOM_HIDDEN_CONTEXT>>>|$)/g, "")
+    .replace(/<<<DESIGNPOD_HIDDEN_CONTEXT>>>[\s\S]*?(?:<<<END_LOOM_HIDDEN_CONTEXT>>>|$)/g, "")
     .replace(/<<<END_LOOM_HIDDEN_CONTEXT>>>/g, "")
-    .replace(/\[\[LOOM_TAG:[^\]]+\]\]/g, "")
+    .replace(/\[\[DESIGNPOD_TAG:[^\]]+\]\]/g, "")
     .trim();
   if (!withoutEnvelope) return "";
   return parseUserMessageDisplay(withoutEnvelope).body.trim();

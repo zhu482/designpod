@@ -25,37 +25,37 @@ describe("cloud-mirror resolution", () => {
     expect(
       resolveLoomAssetsMirrorUrl({
         NODE_ENV: "production",
-        LOOM_ASSETS_MIRROR_URL: "off",
+        DESIGNPOD_ASSETS_MIRROR_URL: "off",
       }),
     ).toBeNull();
     expect(
       resolveLoomAssetsMirrorUrl({
         NODE_ENV: "production",
-        LOOM_ASSETS_MIRROR_URL: "https://assets.loom.design/v2/",
+        DESIGNPOD_ASSETS_MIRROR_URL: "https://assets.loom.design/v2/",
       }),
     ).toBe("https://assets.loom.design/v2");
     expect(
       resolveLoomGalleryMirrorUrl({
         NODE_ENV: "production",
-        LOOM_GALLERY_MIRROR_URL: "https://assets.loom.design/v1/",
+        DESIGNPOD_GALLERY_MIRROR_URL: "https://assets.loom.design/v1/",
       }),
     ).toBe("https://assets.loom.design/v1");
     expect(
       resolveLoomGalleryMirrorUrl({
         NODE_ENV: "production",
-        LOOM_GALLERY_MIRROR_URL: "off",
+        DESIGNPOD_GALLERY_MIRROR_URL: "off",
       }),
     ).toBeNull();
     expect(
       resolveWebInspirationMirrorBase({
         NODE_ENV: "production",
-        LOOM_ASSETS_MIRROR_URL: "https://assets.loom.design",
+        DESIGNPOD_ASSETS_MIRROR_URL: "https://assets.loom.design",
       }),
     ).toBe("https://assets.loom.design/web-inspiration");
     expect(
       resolveDesignSystemsMirrorBase({
         NODE_ENV: "production",
-        LOOM_ASSETS_MIRROR_URL: "https://assets.loom.design",
+        DESIGNPOD_ASSETS_MIRROR_URL: "https://assets.loom.design",
       }),
     ).toBe("https://assets.loom.design/design-systems");
 
@@ -64,15 +64,15 @@ describe("cloud-mirror resolution", () => {
     expect(
       resolvePrivateVisualGalleryMirror({
         NODE_ENV: "production",
-        LOOM_ASSETS_MIRROR_URL: "https://assets.loom.design",
+        DESIGNPOD_ASSETS_MIRROR_URL: "https://assets.loom.design",
       }),
     ).toBeNull();
     expect(
       resolvePrivateVisualGalleryMirror({
         NODE_ENV: "production",
-        LOOM_VISUAL_GALLERY_ENABLED: "1",
-        LOOM_PRIVATE_GALLERY_URL: "https://private.example.test/gallery/",
-        LOOM_PRIVATE_GALLERY_TOKEN: "secret-token-123",
+        DESIGNPOD_VISUAL_GALLERY_ENABLED: "1",
+        DESIGNPOD_PRIVATE_GALLERY_URL: "https://private.example.test/gallery/",
+        DESIGNPOD_PRIVATE_GALLERY_TOKEN: "secret-token-123",
       }),
     ).toEqual({
       baseUrl: "https://private.example.test/gallery",
@@ -82,13 +82,13 @@ describe("cloud-mirror resolution", () => {
 });
 
 describe("WebInspirationService cloud-first + on-demand local cache", () => {
-  const prevMirror = process.env.LOOM_WEB_INSPIRATION_CDN_BASE;
+  const prevMirror = process.env.DESIGNPOD_WEB_INSPIRATION_CDN_BASE;
   const tmpDirs: string[] = [];
 
   afterEach(() => {
     vi.restoreAllMocks();
-    if (prevMirror === undefined) delete process.env.LOOM_WEB_INSPIRATION_CDN_BASE;
-    else process.env.LOOM_WEB_INSPIRATION_CDN_BASE = prevMirror;
+    if (prevMirror === undefined) delete process.env.DESIGNPOD_WEB_INSPIRATION_CDN_BASE;
+    else process.env.DESIGNPOD_WEB_INSPIRATION_CDN_BASE = prevMirror;
     for (const dir of tmpDirs.splice(0)) {
       fs.rmSync(dir, { recursive: true, force: true });
     }
@@ -97,7 +97,7 @@ describe("WebInspirationService cloud-first + on-demand local cache", () => {
   it("bootstraps fresh install from cloud index.json and lazily caches previewed images only", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-web-insp-test-"));
     tmpDirs.push(dir);
-    process.env.LOOM_WEB_INSPIRATION_CDN_BASE = "https://cdn.example.test/web-inspiration";
+    process.env.DESIGNPOD_WEB_INSPIRATION_CDN_BASE = "https://cdn.example.test/web-inspiration";
 
     const fakePng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01]);
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
@@ -255,7 +255,7 @@ describe("WebInspirationService cloud-first + on-demand local cache", () => {
   it("treats freshly synced cloud manifests with older upstream updatedAt as fresh via syncedAt", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-brand-synced-at-"));
     tmpDirs.push(dir);
-    process.env.LOOM_BRAND_INSPIRATION_CDN_BASE = "https://cdn.example.test/brand-inspiration";
+    process.env.DESIGNPOD_BRAND_INSPIRATION_CDN_BASE = "https://cdn.example.test/brand-inspiration";
 
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(
@@ -299,6 +299,6 @@ describe("WebInspirationService cloud-first + on-demand local cache", () => {
     expect(after.refreshing).toBe(false);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
 
-    delete process.env.LOOM_BRAND_INSPIRATION_CDN_BASE;
+    delete process.env.DESIGNPOD_BRAND_INSPIRATION_CDN_BASE;
   });
 });

@@ -10,18 +10,18 @@ import {
 } from "./deep-link.js";
 
 describe("parseDeepLink", () => {
-  it("parses valid opendesignbot://app/<botId> links with optional query and hash", () => {
-    expect(parseDeepLink("opendesignbot://app/c000000000000000000000001")).toEqual({
+  it("parses valid designpod://app/<botId> links with optional query and hash", () => {
+    expect(parseDeepLink("designpod://app/c000000000000000000000001")).toEqual({
       botId: "c000000000000000000000001",
       search: "",
       hash: "",
     });
-    expect(parseDeepLink("opendesignbot://app/bot_1-Alpha?m=msg_42&routine=r1#bottom")).toEqual({
+    expect(parseDeepLink("designpod://app/bot_1-Alpha?m=msg_42&routine=r1#bottom")).toEqual({
       botId: "bot_1-Alpha",
       search: "?m=msg_42&routine=r1",
       hash: "#bottom",
     });
-    expect(parseDeepLink("OPENDESIGNBOT://APP/BotCase123")).toEqual({
+    expect(parseDeepLink("DESIGNPOD://APP/BotCase123")).toEqual({
       botId: "BotCase123",
       search: "",
       hash: "",
@@ -33,33 +33,33 @@ describe("parseDeepLink", () => {
     ["non-odb scheme", "https://example.com/app/bot-1"],
     ["javascript scheme", "javascript:alert(1)"],
     ["opaque odb without slashes", "odb:app/bot-1"],
-    ["unknown host billing", "opendesignbot://billing"],
-    ["unknown host sign-in", "opendesignbot://sign-in"],
-    ["unknown host mcp-oauth", "opendesignbot://mcp-oauth?code=123"],
-    ["arbitrary origin host", "opendesignbot://evil.example/app/bot-1"],
-    ["missing bot id", "opendesignbot://app"],
-    ["empty bot id", "opendesignbot://app/"],
-    ["trailing slash", "opendesignbot://app/bot-1/"],
-    ["extra path segments", "opendesignbot://app/bot-1/settings"],
-    ["protocol-relative path", "opendesignbot://app//evil.example"],
-    ["dot traversal", "opendesignbot://app/.."],
-    ["nested dot traversal", "opendesignbot://app/bot-1/../billing"],
-    ["encoded traversal", "opendesignbot://app/..%2Fbilling"],
-    ["encoded slash", "opendesignbot://app/bot%2Fother"],
-    ["backslash in path", "opendesignbot://app/bot\\other"],
-    ["embedded credentials", "opendesignbot://user:pass@app/bot-1"],
-    ["embedded user only", "opendesignbot://user@app/bot-1"],
-    ["explicit port", "opendesignbot://app:8443/bot-1"],
-    ["reserved route board", "opendesignbot://app/board"],
-    ["reserved route artifacts", "opendesignbot://app/artifacts"],
-    ["reserved route group prefix", "opendesignbot://app/g"],
-    ["reserved route nav link prefix", "opendesignbot://app/x"],
-    ["reserved route case-insensitive", "opendesignbot://app/BOARD"],
-    ["control char newline", "opendesignbot://app/bot-1\n"],
-    ["control char null", "opendesignbot://app/bot-1\u0000"],
-    ["leading whitespace", " opendesignbot://app/bot-1"],
-    ["embedded space", "opendesignbot://app/bot 1"],
-    ["overlong bot id", `opendesignbot://app/${"a".repeat(201)}`],
+    ["unknown host billing", "designpod://billing"],
+    ["unknown host sign-in", "designpod://sign-in"],
+    ["unknown host mcp-oauth", "designpod://mcp-oauth?code=123"],
+    ["arbitrary origin host", "designpod://evil.example/app/bot-1"],
+    ["missing bot id", "designpod://app"],
+    ["empty bot id", "designpod://app/"],
+    ["trailing slash", "designpod://app/bot-1/"],
+    ["extra path segments", "designpod://app/bot-1/settings"],
+    ["protocol-relative path", "designpod://app//evil.example"],
+    ["dot traversal", "designpod://app/.."],
+    ["nested dot traversal", "designpod://app/bot-1/../billing"],
+    ["encoded traversal", "designpod://app/..%2Fbilling"],
+    ["encoded slash", "designpod://app/bot%2Fother"],
+    ["backslash in path", "designpod://app/bot\\other"],
+    ["embedded credentials", "designpod://user:pass@app/bot-1"],
+    ["embedded user only", "designpod://user@app/bot-1"],
+    ["explicit port", "designpod://app:8443/bot-1"],
+    ["reserved route board", "designpod://app/board"],
+    ["reserved route artifacts", "designpod://app/artifacts"],
+    ["reserved route group prefix", "designpod://app/g"],
+    ["reserved route nav link prefix", "designpod://app/x"],
+    ["reserved route case-insensitive", "designpod://app/BOARD"],
+    ["control char newline", "designpod://app/bot-1\n"],
+    ["control char null", "designpod://app/bot-1\u0000"],
+    ["leading whitespace", " designpod://app/bot-1"],
+    ["embedded space", "designpod://app/bot 1"],
+    ["overlong bot id", `designpod://app/${"a".repeat(201)}`],
   ])("rejects %s", (_label, input) => {
     expect(parseDeepLink(input)).toBeNull();
   });
@@ -70,10 +70,10 @@ describe("extractDeepLinkFromArgv", () => {
     expect(
       extractDeepLinkFromArgv([
         "/usr/bin/odb",
-        "opendesignbot://app/bot-first",
-        "opendesignbot://billing",
-        "--flag=opendesignbot://app/ignored",
-        "opendesignbot://app/bot-second",
+        "designpod://app/bot-first",
+        "designpod://billing",
+        "--flag=designpod://app/ignored",
+        "designpod://app/bot-second",
       ]),
     ).toEqual({
       botId: "bot-second",
@@ -84,14 +84,19 @@ describe("extractDeepLinkFromArgv", () => {
 
   it("returns null when no valid deep link is present", () => {
     expect(
-      extractDeepLinkFromArgv(["DesignPod.exe", "--headless", "opendesignbot://billing", "https://x.test"]),
+      extractDeepLinkFromArgv([
+        "DesignPod.exe",
+        "--headless",
+        "designpod://billing",
+        "https://x.test",
+      ]),
     ).toBeNull();
   });
 });
 
 describe("resolveDeepLinkTarget", () => {
   it("resolves against the configured server origin and never lets the link pick an origin", () => {
-    const link = parseDeepLink("opendesignbot://app/bot-123?m=msg-9#top");
+    const link = parseDeepLink("designpod://app/bot-123?m=msg-9#top");
     expect(link).not.toBeNull();
     expect(resolveDeepLinkTarget(link!, "https://odb.example:8443/some/old/path")).toBe(
       "https://odb.example:8443/app/bot-123?m=msg-9#top",
@@ -102,7 +107,7 @@ describe("resolveDeepLinkTarget", () => {
   });
 
   it("returns null when no valid http(s) target server is configured", () => {
-    const link = parseDeepLink("opendesignbot://app/bot-123")!;
+    const link = parseDeepLink("designpod://app/bot-123")!;
     expect(resolveDeepLinkTarget(link, null)).toBeNull();
     expect(resolveDeepLinkTarget(link, "")).toBeNull();
     expect(resolveDeepLinkTarget(link, "not-a-url")).toBeNull();
@@ -131,14 +136,14 @@ describe("navigateWindowToDeepLink", () => {
 
   it("loads the resolved in-app URL on the existing window", () => {
     const win = fakeWindow("https://odb.example/app/other");
-    const link = parseDeepLink("opendesignbot://app/bot-42")!;
+    const link = parseDeepLink("designpod://app/bot-42")!;
     expect(navigateWindowToDeepLink(win, link, "https://odb.example")).toBe(true);
     expect(win.webContents.loadURL).toHaveBeenCalledWith("https://odb.example/app/bot-42");
   });
 
   it("skips reloading when the window is already on the exact target URL", () => {
     const win = fakeWindow("https://odb.example/app/bot-42");
-    const link = parseDeepLink("opendesignbot://app/bot-42")!;
+    const link = parseDeepLink("designpod://app/bot-42")!;
     expect(navigateWindowToDeepLink(win, link, "https://odb.example")).toBe(true);
     expect(win.webContents.loadURL).not.toHaveBeenCalled();
   });
@@ -146,7 +151,7 @@ describe("navigateWindowToDeepLink", () => {
   it("loads the latest target when a navigation is already in progress", () => {
     const win = fakeWindow("https://odb.example/app/bot-42");
     win.webContents.isLoadingMainFrame.mockReturnValue(true);
-    const link = parseDeepLink("opendesignbot://app/bot-42")!;
+    const link = parseDeepLink("designpod://app/bot-42")!;
     expect(navigateWindowToDeepLink(win, link, "https://odb.example")).toBe(true);
     expect(win.webContents.loadURL).toHaveBeenCalledWith("https://odb.example/app/bot-42");
   });
@@ -154,7 +159,7 @@ describe("navigateWindowToDeepLink", () => {
   it("returns false when the window is destroyed or no target server is set", () => {
     const destroyed = fakeWindow();
     (destroyed.isDestroyed as ReturnType<typeof vi.fn>).mockReturnValue(true);
-    const link = parseDeepLink("opendesignbot://app/bot-42")!;
+    const link = parseDeepLink("designpod://app/bot-42")!;
     expect(navigateWindowToDeepLink(destroyed, link, "https://odb.example")).toBe(false);
     expect(destroyed.webContents.loadURL).not.toHaveBeenCalled();
 
@@ -172,7 +177,7 @@ describe("navigateWindowToDeepLink", () => {
     const win = fakeWindow();
     const aborted = Object.assign(new Error("ERR_ABORTED"), { code: "ERR_ABORTED", errno: -3 });
     win.webContents.loadURL.mockRejectedValueOnce(aborted);
-    const link = parseDeepLink("opendesignbot://app/bot-42")!;
+    const link = parseDeepLink("designpod://app/bot-42")!;
     expect(navigateWindowToDeepLink(win, link, "https://odb.example")).toBe(true);
     await flush();
     expect(warn).not.toHaveBeenCalled();
@@ -183,7 +188,7 @@ describe("navigateWindowToDeepLink", () => {
     const win = fakeWindow();
     const failure = new Error("ERR_CONNECTION_REFUSED");
     win.webContents.loadURL.mockRejectedValueOnce(failure);
-    const link = parseDeepLink("opendesignbot://app/bot-42")!;
+    const link = parseDeepLink("designpod://app/bot-42")!;
     expect(navigateWindowToDeepLink(win, link, "https://odb.example")).toBe(true);
     await vi.waitFor(() => {
       expect(warn).toHaveBeenCalledWith("best effort failed: navigate to desktop deep link", {

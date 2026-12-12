@@ -65,7 +65,7 @@ def window_profile(pid):
 
 def browser_profile():
     """Profile odb-browser would use for this display."""
-    explicit = os.environ.get("ODB_BROWSER_PROFILE", "")
+    explicit = os.environ.get("DESIGNPOD_BROWSER_PROFILE", "")
     if explicit:
         return explicit
     display = os.environ.get("DISPLAY", ":1")

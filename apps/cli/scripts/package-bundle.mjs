@@ -13,11 +13,8 @@ const manifest = {
   repository,
   engines,
   publishConfig,
-  bin: {
-    designpod: bin.designpod.replace("./dist/", "./"),
-    odb: bin.odb.replace("./dist/", "./"),
-  },
-  files: ["odb.js"],
+  bin: { designpod: bin.designpod.replace("./dist/", "./") },
+  files: ["designpod.js"],
 };
 writeFileSync(
   new URL("../dist/package.json", import.meta.url),

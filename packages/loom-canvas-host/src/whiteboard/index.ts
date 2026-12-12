@@ -31,7 +31,7 @@ export {
   dispatchReasoningSaved,
   isMarkdownFilePath,
   isReasoningFilePath,
-  LOOM_REASONING_SAVED_EVENT,
+  DESIGNPOD_REASONING_SAVED_EVENT,
   type LoomReasoningSavedDetail,
   type LoomReasoningStats,
   REASONING_PREVIEW_VERSION,

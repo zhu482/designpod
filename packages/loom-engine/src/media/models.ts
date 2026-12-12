@@ -10,7 +10,7 @@ import {
 } from "@designpod/canvas-contracts/ipc";
 import { isLoomZhLocale, pickLoomText } from "../locale-utils.js";
 
-export const LOOM_MEDIA_ASPECTS = [
+export const DESIGNPOD_MEDIA_ASPECTS = [
   "1:1",
   "2:3",
   "3:2",
@@ -23,14 +23,14 @@ export const LOOM_MEDIA_ASPECTS = [
   "21:9",
 ] as const;
 
-export const LOOM_MEDIA_RESOLUTIONS = ["1K", "2K", "4K"] as const;
+export const DESIGNPOD_MEDIA_RESOLUTIONS = ["1K", "2K", "4K"] as const;
 
-export const LOOM_VIDEO_LENGTHS_SEC = [3, 5, 8, 10, 15] as const;
+export const DESIGNPOD_VIDEO_LENGTHS_SEC = [3, 5, 8, 10, 15] as const;
 
-export const LOOM_MUSIC_LENGTHS_SEC = [15, 30, 60, 120, 180] as const;
+export const DESIGNPOD_MUSIC_LENGTHS_SEC = [15, 30, 60, 120, 180] as const;
 
-export type LoomMediaAspect = (typeof LOOM_MEDIA_ASPECTS)[number];
-export type LoomMediaResolution = (typeof LOOM_MEDIA_RESOLUTIONS)[number];
+export type LoomMediaAspect = (typeof DESIGNPOD_MEDIA_ASPECTS)[number];
+export type LoomMediaResolution = (typeof DESIGNPOD_MEDIA_RESOLUTIONS)[number];
 
 const RESOLUTION_TABLE: Readonly<
   Record<string, Readonly<Record<string, readonly [number, number]>>>
@@ -60,7 +60,7 @@ export function resolveImageDimensions(
   return { width: pair[0], height: pair[1] };
 }
 
-export const LOOM_MEDIA_PROVIDERS: readonly LoomMediaProviderSpec[] = [
+export const DESIGNPOD_MEDIA_PROVIDERS: readonly LoomMediaProviderSpec[] = [
   {
     id: "codex",
     label: "Codex CLI",
@@ -383,7 +383,7 @@ const BASIC_IMAGE_EDIT: LoomMediaImageCapabilities = {
   transparentBackground: false,
 };
 
-export const LOOM_IMAGE_MODELS: readonly LoomMediaModelSpec[] = [
+export const DESIGNPOD_IMAGE_MODELS: readonly LoomMediaModelSpec[] = [
   {
     id: "codex-gpt-image-2",
     label: "gpt-image-2 (Codex CLI)",
@@ -755,7 +755,7 @@ export const LOOM_IMAGE_MODELS: readonly LoomMediaModelSpec[] = [
   },
 ];
 
-export const LOOM_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
+export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
   {
     id: "grok-cli-imagine-video",
     label: "Grok Imagine Video (Grok CLI)",
@@ -1071,7 +1071,7 @@ export const LOOM_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
   },
 ];
 
-export const LOOM_MUSIC_MODELS: readonly LoomMediaModelSpec[] = [
+export const DESIGNPOD_MUSIC_MODELS: readonly LoomMediaModelSpec[] = [
   {
     id: "minimax-music-2.0",
     label: "MiniMax Music 2.0",
@@ -1201,19 +1201,19 @@ export function canonicalizeLoomMediaModelId(rawId: string | undefined): string 
 export function findLoomImageModel(rawId: string | undefined): LoomMediaModelSpec | undefined {
   const canonical = canonicalizeLoomMediaModelId(rawId);
   if (!canonical) return undefined;
-  return LOOM_IMAGE_MODELS.find((model) => model.id === canonical);
+  return DESIGNPOD_IMAGE_MODELS.find((model) => model.id === canonical);
 }
 
 export function findLoomVideoModel(rawId: string | undefined): LoomMediaModelSpec | undefined {
   const canonical = canonicalizeLoomMediaModelId(rawId);
   if (!canonical) return undefined;
-  return LOOM_VIDEO_MODELS.find((model) => model.id === canonical);
+  return DESIGNPOD_VIDEO_MODELS.find((model) => model.id === canonical);
 }
 
 export function findLoomMusicModel(rawId: string | undefined): LoomMediaModelSpec | undefined {
   const canonical = canonicalizeLoomMediaModelId(rawId);
   if (!canonical) return undefined;
-  return LOOM_MUSIC_MODELS.find((model) => model.id === canonical);
+  return DESIGNPOD_MUSIC_MODELS.find((model) => model.id === canonical);
 }
 
 export function buildCustomMediaProviderSpec(
@@ -1223,7 +1223,7 @@ export function buildCustomMediaProviderSpec(
 ): LoomMediaProviderSpec | undefined {
   const baseId = getBaseCustomMediaProviderId(id);
   if (!baseId) return undefined;
-  const base = LOOM_MEDIA_PROVIDERS.find((provider) => provider.id === baseId);
+  const base = DESIGNPOD_MEDIA_PROVIDERS.find((provider) => provider.id === baseId);
   if (!base) return undefined;
   const localized = localizeMediaProvider(base, locale);
   const cleanLabel = customLabel?.trim();
@@ -1246,10 +1246,10 @@ export function buildCustomMediaModelSpec(
   if (!baseId) return undefined;
   const baseModel =
     baseId === "custom-image"
-      ? LOOM_IMAGE_MODELS.find((m) => m.id === "custom-image")
+      ? DESIGNPOD_IMAGE_MODELS.find((m) => m.id === "custom-image")
       : baseId === "custom-video"
-        ? LOOM_VIDEO_MODELS.find((m) => m.id === "custom-video")
-        : LOOM_MUSIC_MODELS.find((m) => m.id === "custom-music");
+        ? DESIGNPOD_VIDEO_MODELS.find((m) => m.id === "custom-video")
+        : DESIGNPOD_MUSIC_MODELS.find((m) => m.id === "custom-music");
   if (!baseModel) return undefined;
   const localized = localizeMediaModel(baseModel, options?.locale);
   const cleanModel = options?.modelName?.trim();
@@ -1266,7 +1266,7 @@ export function buildCustomMediaModelSpec(
 export function findLoomMediaProvider(
   id: LoomMediaProviderId | string,
 ): LoomMediaProviderSpec | undefined {
-  const direct = LOOM_MEDIA_PROVIDERS.find((provider) => provider.id === id);
+  const direct = DESIGNPOD_MEDIA_PROVIDERS.find((provider) => provider.id === id);
   if (direct) return direct;
   if (isDynamicCustomMediaProviderId(id)) {
     return buildCustomMediaProviderSpec(id);
@@ -1279,7 +1279,7 @@ interface LocalizedCopy {
   readonly hint: string;
 }
 
-export const LOOM_MEDIA_PROVIDER_EN: Readonly<Record<LoomBuiltInMediaProviderId, LocalizedCopy>> = {
+export const DESIGNPOD_MEDIA_PROVIDER_EN: Readonly<Record<LoomBuiltInMediaProviderId, LocalizedCopy>> = {
   codex: {
     hint: "Generate images via locally signed-in Codex CLI (no extra API key required)",
   },
@@ -1368,7 +1368,7 @@ export const LOOM_MEDIA_PROVIDER_EN: Readonly<Record<LoomBuiltInMediaProviderId,
   },
 };
 
-export const LOOM_MEDIA_MODEL_EN: Readonly<Record<string, LocalizedCopy>> = {
+export const DESIGNPOD_MEDIA_MODEL_EN: Readonly<Record<string, LocalizedCopy>> = {
   // Image models
   "codex-gpt-image-2": {
     hint: "Codex CLI · Local subscription image generation & transparent cutout without API key",
@@ -1705,10 +1705,10 @@ export function localizeMediaProvider(
   if (isLoomZhLocale(locale)) return provider;
   const baseCustom = getBaseCustomMediaProviderId(provider.id);
   const lookupId = (baseCustom ?? provider.id) as LoomBuiltInMediaProviderId;
-  const en = LOOM_MEDIA_PROVIDER_EN[lookupId];
+  const en = DESIGNPOD_MEDIA_PROVIDER_EN[lookupId];
   if (!en) return provider;
   const builtInDefaultLabel = baseCustom
-    ? LOOM_MEDIA_PROVIDERS.find((item) => item.id === baseCustom)?.label
+    ? DESIGNPOD_MEDIA_PROVIDERS.find((item) => item.id === baseCustom)?.label
     : undefined;
   const hasCustomLabel =
     Boolean(baseCustom) && Boolean(builtInDefaultLabel) && provider.label !== builtInDefaultLabel;
@@ -1724,7 +1724,7 @@ export function localizeMediaModel(
   locale?: string | null,
 ): LoomMediaModelSpec {
   if (isLoomZhLocale(locale)) return model;
-  const en = LOOM_MEDIA_MODEL_EN[model.id];
+  const en = DESIGNPOD_MEDIA_MODEL_EN[model.id];
   if (!en) return model;
   return {
     ...model,
@@ -1763,14 +1763,14 @@ export function cutoutCapabilityError(
 
 export function getLoomMediaModelsCatalog(locale?: string | null): LoomMediaModelsResult {
   const base: LoomMediaModelsResult = {
-    aspects: LOOM_MEDIA_ASPECTS,
-    resolutions: LOOM_MEDIA_RESOLUTIONS,
-    videoLengthsSec: LOOM_VIDEO_LENGTHS_SEC,
-    musicLengthsSec: LOOM_MUSIC_LENGTHS_SEC,
-    image: LOOM_IMAGE_MODELS,
-    video: LOOM_VIDEO_MODELS,
-    music: LOOM_MUSIC_MODELS,
-    providers: LOOM_MEDIA_PROVIDERS,
+    aspects: DESIGNPOD_MEDIA_ASPECTS,
+    resolutions: DESIGNPOD_MEDIA_RESOLUTIONS,
+    videoLengthsSec: DESIGNPOD_VIDEO_LENGTHS_SEC,
+    musicLengthsSec: DESIGNPOD_MUSIC_LENGTHS_SEC,
+    image: DESIGNPOD_IMAGE_MODELS,
+    video: DESIGNPOD_VIDEO_MODELS,
+    music: DESIGNPOD_MUSIC_MODELS,
+    providers: DESIGNPOD_MEDIA_PROVIDERS,
   };
   return localizeMediaModelCatalog(base, locale);
 }

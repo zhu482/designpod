@@ -361,8 +361,8 @@ describe("design-system localization", () => {
     writeFileSync(join(itemsDir, "ref-alpha.json"), JSON.stringify({ ...sample, id: "ref-alpha" }), "utf8");
     writeFileSync(join(itemsDir, "ref-beta.json"), JSON.stringify({ ...sample, id: "ref-beta" }), "utf8");
 
-    const prevEnv = process.env.LOOM_DESIGN_SYSTEMS_CDN_BASE;
-    process.env.LOOM_DESIGN_SYSTEMS_CDN_BASE = "https://cdn.example.test/design-systems";
+    const prevEnv = process.env.DESIGNPOD_DESIGN_SYSTEMS_CDN_BASE;
+    process.env.DESIGNPOD_DESIGN_SYSTEMS_CDN_BASE = "https://cdn.example.test/design-systems";
     const originalFetch = globalThis.fetch;
 
     try {
@@ -439,8 +439,8 @@ describe("design-system localization", () => {
       expect(existsSync(cachedMedia!)).toBe(true);
     } finally {
       globalThis.fetch = originalFetch;
-      if (prevEnv === undefined) delete process.env.LOOM_DESIGN_SYSTEMS_CDN_BASE;
-      else process.env.LOOM_DESIGN_SYSTEMS_CDN_BASE = prevEnv;
+      if (prevEnv === undefined) delete process.env.DESIGNPOD_DESIGN_SYSTEMS_CDN_BASE;
+      else process.env.DESIGNPOD_DESIGN_SYSTEMS_CDN_BASE = prevEnv;
       mkdirSync(join(spaceDir, "media"), { recursive: true });
     }
   });

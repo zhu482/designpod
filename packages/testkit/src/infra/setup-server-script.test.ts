@@ -29,8 +29,8 @@ function setup(domain: string) {
     encoding: "utf8",
     env: {
       PATH: `${root}:${process.env.PATH}`,
-      ODB_INSTALL_DIR: path.join(root, "install"),
-      ODB_SETTINGS_FILE: path.join(root, "settings.env"),
+      DESIGNPOD_INSTALL_DIR: path.join(root, "install"),
+      DESIGNPOD_SETTINGS_FILE: path.join(root, "settings.env"),
     },
   });
 }

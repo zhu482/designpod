@@ -3,7 +3,7 @@ export {
   dispatchWebPageSaved,
   getDefaultNewWebpageHtml,
   isWebPageFilePath,
-  LOOM_WEB_SAVED_EVENT,
+  DESIGNPOD_WEB_SAVED_EVENT,
   type LoomWebSavedDetail,
   webPageDisplayName,
 } from "./runtime";

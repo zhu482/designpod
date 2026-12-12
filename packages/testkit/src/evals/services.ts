@@ -9,7 +9,7 @@ import {
   ComposioConnector,
   FakeComposioClient,
   FakeWebProvider,
-  ODB_DOCS_URLS,
+  DESIGNPOD_DOCS_URLS,
 } from "@designpod/adapters";
 import { CUSTOMER_SUPPORT_PROVIDERS, CUSTOMER_SUPPORT_TOOLS } from "./service-contract.js";
 
@@ -41,7 +41,7 @@ export type ServiceCall = {
 export function evalWeb(): FakeWebProvider {
   const web = new FakeWebProvider();
   const docs = new URL("../../../../docs/", import.meta.url);
-  for (const url of ODB_DOCS_URLS) {
+  for (const url of DESIGNPOD_DOCS_URLS) {
     // The site serves its first page, getting-started, at /docs.md.
     const slug =
       new URL(url).pathname.replace(/^\/docs\/?/, "").replace(/\.md$/, "") || "getting-started";

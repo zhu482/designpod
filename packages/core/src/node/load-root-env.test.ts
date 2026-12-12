@@ -7,9 +7,9 @@ import { loadRootEnv } from "./load-root-env.js";
 let root: string;
 beforeEach(() => {
   root = mkdtempSync(path.join(tmpdir(), "odb-env-test-"));
-  writeFileSync(path.join(root, ".env"), "ODB_TEST_ENV_SENTINEL=fixture\nDATA_DIR=./data\n");
+  writeFileSync(path.join(root, ".env"), "DESIGNPOD_TEST_ENV_SENTINEL=fixture\nDATA_DIR=./data\n");
   vi.spyOn(process, "cwd").mockReturnValue(root);
-  vi.stubEnv("ODB_TEST_ENV_SENTINEL", undefined);
+  vi.stubEnv("DESIGNPOD_TEST_ENV_SENTINEL", undefined);
   vi.stubEnv("DATA_DIR", undefined);
   vi.stubEnv("VERIFY_PROVIDERS", undefined);
 });
@@ -23,34 +23,34 @@ describe("root environment loading", () => {
   it("does not import local configuration into test processes", () => {
     vi.stubEnv("NODE_ENV", "test");
     loadRootEnv();
-    expect(process.env.ODB_TEST_ENV_SENTINEL).toBeUndefined();
+    expect(process.env.DESIGNPOD_TEST_ENV_SENTINEL).toBeUndefined();
     expect(process.env.DATA_DIR).toBeUndefined();
   });
 
   it("loads development configuration and anchors relative data paths to its directory", () => {
     vi.stubEnv("NODE_ENV", "development");
     loadRootEnv();
-    expect(process.env.ODB_TEST_ENV_SENTINEL).toBe("fixture");
+    expect(process.env.DESIGNPOD_TEST_ENV_SENTINEL).toBe("fixture");
     expect(process.env.DATA_DIR).toBe(path.join(root, "data"));
   });
 
   it("reads no file when the host supplies the whole environment", () => {
     vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("ODB_ENV_FILE", "none");
+    vi.stubEnv("DESIGNPOD_ENV_FILE", "none");
     loadRootEnv();
-    expect(process.env.ODB_TEST_ENV_SENTINEL).toBeUndefined();
+    expect(process.env.DESIGNPOD_TEST_ENV_SENTINEL).toBeUndefined();
   });
 
   it("preserves configuration supplied by the caller", () => {
     vi.stubEnv("NODE_ENV", "development");
-    vi.stubEnv("ODB_TEST_ENV_SENTINEL", "caller");
+    vi.stubEnv("DESIGNPOD_TEST_ENV_SENTINEL", "caller");
     loadRootEnv();
-    expect(process.env.ODB_TEST_ENV_SENTINEL).toBe("caller");
+    expect(process.env.DESIGNPOD_TEST_ENV_SENTINEL).toBe("caller");
   });
 
   it("loads configuration when a live verification explicitly opts in", () => {
     vi.stubEnv("NODE_ENV", "test");
     loadRootEnv({ allowInTests: true });
-    expect(process.env.ODB_TEST_ENV_SENTINEL).toBe("fixture");
+    expect(process.env.DESIGNPOD_TEST_ENV_SENTINEL).toBe("fixture");
   });
 });

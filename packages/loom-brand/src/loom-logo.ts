@@ -8,11 +8,11 @@ import {
   staticPath,
 } from "./loom-motion";
 
-export const LOOM_LOGO_PATH: string = staticPath;
-export const LOOM_LOGO_VIEW_BOX = "0 0 430 166";
+export const DESIGNPOD_LOGO_PATH: string = staticPath;
+export const DESIGNPOD_LOGO_VIEW_BOX = "0 0 430 166";
 
 const outline = `<path fill="currentColor" fill-rule="evenodd" d="${staticPath}"/>`;
-const staticSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${LOOM_LOGO_VIEW_BOX}" role="img" aria-label="DesignPod">${outline}</svg>`;
+const staticSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${DESIGNPOD_LOGO_VIEW_BOX}" role="img" aria-label="DesignPod">${outline}</svg>`;
 let loadingSvg: string | undefined;
 
 let eyeMotion: { duration: number; keyTimes: string; values: string } | undefined;
@@ -69,6 +69,6 @@ export function createLoomLogoSvg(animated = false): string {
       ...Array.from({ length: 185 }, (_, i) => i / 40).filter((t) => t < 2.42 || t > 3.12),
     ]),
   ].sort((a, b) => a - b);
-  loadingSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${LOOM_LOGO_VIEW_BOX}" role="img" aria-label="DesignPod"><style>.loom-still{display:none}@media(prefers-reduced-motion:reduce){.loom-live{display:none}.loom-still{display:inline}}</style><path class="loom-live" fill="currentColor" fill-rule="evenodd" d="${staticPath}"><animate attributeName="d" dur="${loadingDuration}s" repeatCount="indefinite" calcMode="linear" keyTimes="${times.map((t) => (t / loadingDuration).toFixed(7)).join(";")}" values="${times.map((t) => loadingPath(t)).join(";")}"/></path><path class="loom-still" fill="currentColor" fill-rule="evenodd" d="${staticPath}"/></svg>`;
+  loadingSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${DESIGNPOD_LOGO_VIEW_BOX}" role="img" aria-label="DesignPod"><style>.loom-still{display:none}@media(prefers-reduced-motion:reduce){.loom-live{display:none}.loom-still{display:inline}}</style><path class="loom-live" fill="currentColor" fill-rule="evenodd" d="${staticPath}"><animate attributeName="d" dur="${loadingDuration}s" repeatCount="indefinite" calcMode="linear" keyTimes="${times.map((t) => (t / loadingDuration).toFixed(7)).join(";")}" values="${times.map((t) => loadingPath(t)).join(";")}"/></path><path class="loom-still" fill="currentColor" fill-rule="evenodd" d="${staticPath}"/></svg>`;
   return loadingSvg;
 }

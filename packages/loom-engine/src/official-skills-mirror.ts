@@ -237,8 +237,8 @@ export function createOfficialSkillsMirror(
 
   const isDisabledInTest = (): boolean =>
     (env.VITEST === "true" || env.NODE_ENV === "test") &&
-    !env.LOOM_OFFICIAL_SKILLS_CDN_BASE?.trim() &&
-    !env.LOOM_GALLERY_MIRROR_URL?.trim();
+    !env.DESIGNPOD_OFFICIAL_SKILLS_CDN_BASE?.trim() &&
+    !env.DESIGNPOD_GALLERY_MIRROR_URL?.trim();
 
   function cacheRoot(): string {
     return dataDir

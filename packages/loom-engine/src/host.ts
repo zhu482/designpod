@@ -19,9 +19,9 @@ export interface LoomEngineHostOptions {
   readonly registerSecretValue?: (secret: string) => void;
 }
 
-/** `LOOM_DATA_DIR` when it is set, otherwise `~/Loom`. Relative overrides resolve from the cwd. */
+/** `DESIGNPOD_DATA_DIR` when it is set, otherwise `~/Loom`. Relative overrides resolve from the cwd. */
 export function resolveLoomDataDir(env: NodeJS.ProcessEnv = process.env, home: string = homedir()): string {
-  const override = env.LOOM_DATA_DIR?.trim();
+  const override = env.DESIGNPOD_DATA_DIR?.trim();
   if (override) return isAbsolute(override) ? override : resolve(override);
   return join(home, "Loom");
 }

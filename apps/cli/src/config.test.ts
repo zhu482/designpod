@@ -24,8 +24,8 @@ it("uses the environment alone, whatever the saved file holds", async () => {
   const base = await mkdtemp(path.join(tmpdir(), "odb-cli-"));
   const env = {
     XDG_CONFIG_HOME: base,
-    ODB_URL: "https://odb.example.test/",
-    ODB_API_KEY: "rkz_env",
+    DESIGNPOD_URL: "https://odb.example.test/",
+    DESIGNPOD_API_KEY: "rkz_env",
   };
   try {
     await mkdir(path.dirname(configPath(env)));
@@ -44,10 +44,10 @@ it("never sends a saved key to a server only the environment names", async () =>
       { XDG_CONFIG_HOME: base },
     );
     expect(
-      await loadConfig({ XDG_CONFIG_HOME: base, ODB_URL: "https://other.example.test" }),
+      await loadConfig({ XDG_CONFIG_HOME: base, DESIGNPOD_URL: "https://other.example.test" }),
     ).toBeNull();
     expect(
-      await loadConfig({ XDG_CONFIG_HOME: base, ODB_URL: "https://odb.example.test/" }),
+      await loadConfig({ XDG_CONFIG_HOME: base, DESIGNPOD_URL: "https://odb.example.test/" }),
     ).toEqual({ url: "https://odb.example.test", key: "rkz_saved" });
   } finally {
     await rm(base, { recursive: true, force: true });

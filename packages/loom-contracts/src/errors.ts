@@ -193,7 +193,7 @@ export function createApiErrorResponse(error: ApiError): ApiErrorResponse {
   return { error };
 }
 
-export const LOOM_TOAST_EVENT = 'loom:toast';
+export const DESIGNPOD_TOAST_EVENT = 'loom:toast';
 
 export type LoomToastTone = 'error' | 'success' | 'warning' | 'info';
 
@@ -246,5 +246,5 @@ export function humanizeErrorMessage(
 /** Route transient notifications from canvas/sub-packages to the unified top toast. */
 export function dispatchLoomToast(detail: LoomToastDetail): void {
   if (typeof window === 'undefined') return;
-  window.dispatchEvent(new CustomEvent<LoomToastDetail>(LOOM_TOAST_EVENT, { detail }));
+  window.dispatchEvent(new CustomEvent<LoomToastDetail>(DESIGNPOD_TOAST_EVENT, { detail }));
 }

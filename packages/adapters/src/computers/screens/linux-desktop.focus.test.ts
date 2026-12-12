@@ -87,7 +87,7 @@ async function focusCommand(action: ComputerAction) {
     }),
     run: async (_computer, command) => {
       runs.push(command);
-      if (runs.length === 1) return { code: 0, stdout: "ODB_DESKTOP=0:token\n" };
+      if (runs.length === 1) return { code: 0, stdout: "DESIGNPOD_DESKTOP=0:token\n" };
       return { code: 0, stdout: "" };
     },
     screenUrl: async () => "http://screen.example",

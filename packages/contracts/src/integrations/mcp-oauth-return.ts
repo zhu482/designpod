@@ -9,7 +9,7 @@ export type McpOAuthClientKind = z.infer<typeof McpOAuthClientKindSchema>;
 export const McpCapturesLoopbackSchema = z.boolean().optional();
 
 /** The deep link the web callback hands a mobile app's MCP sign-in back to. */
-export const MOBILE_MCP_OAUTH_CALLBACK_URL = "opendesignbot://mcp-oauth";
+export const MOBILE_MCP_OAUTH_CALLBACK_URL = "designpod://mcp-oauth";
 /** Starts the state of a sign-in the mobile app began, so the web callback hands it back. */
 export const MOBILE_MCP_OAUTH_STATE_PREFIX = "mobile-";
 

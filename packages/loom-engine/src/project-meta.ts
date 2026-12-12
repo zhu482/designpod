@@ -19,7 +19,7 @@ import { isDynamicRecord, isMissingFileError } from "./fs-utils.js";
 
 export const PROJECT_META_FILE = "project-meta.json";
 
-export const LOOM_PROJECT_STAGES: readonly LoomProjectStage[] = [
+export const DESIGNPOD_PROJECT_STAGES: readonly LoomProjectStage[] = [
   "brief",
   "explore",
   "review",
@@ -27,7 +27,7 @@ export const LOOM_PROJECT_STAGES: readonly LoomProjectStage[] = [
   "archived",
 ];
 
-export const LOOM_PROJECT_STAGE_LABELS: Readonly<Record<LoomProjectStage, string>> = {
+export const DESIGNPOD_PROJECT_STAGE_LABELS: Readonly<Record<LoomProjectStage, string>> = {
   brief: "立项对齐",
   explore: "方案探索",
   review: "评审打磨",
@@ -35,7 +35,7 @@ export const LOOM_PROJECT_STAGE_LABELS: Readonly<Record<LoomProjectStage, string
   archived: "复盘归档",
 };
 
-const VALID_STAGES = new Set<string>(LOOM_PROJECT_STAGES);
+const VALID_STAGES = new Set<string>(DESIGNPOD_PROJECT_STAGES);
 const VALID_DELIVERABLE_KINDS = new Set<string>([
   "doc",
   "page",

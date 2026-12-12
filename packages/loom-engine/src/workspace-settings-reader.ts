@@ -5,8 +5,8 @@ import { sanitizeLoomSegment } from "./atomic-fs.js";
 /** Exact markers written by `apps/api/src/loom/loom-workspace-settings.ts` into legacy bot instructions. */
 export const WORKSPACE_PERSONALITY_START_MARKER = "<!-- loom-workspace-personality:start -->";
 export const WORKSPACE_PERSONALITY_END_MARKER = "<!-- loom-workspace-personality:end -->";
-const LEGACY_UPPERCASE_START_MARKER = "<!-- LOOM_WORKSPACE_PERSONALITY:START -->";
-const LEGACY_UPPERCASE_END_MARKER = "<!-- LOOM_WORKSPACE_PERSONALITY:END -->";
+const LEGACY_UPPERCASE_START_MARKER = "<!-- DESIGNPOD_WORKSPACE_PERSONALITY:START -->";
+const LEGACY_UPPERCASE_END_MARKER = "<!-- DESIGNPOD_WORKSPACE_PERSONALITY:END -->";
 
 export interface LoomWorkspaceMediaOverridesView {
   readonly enabled: boolean;

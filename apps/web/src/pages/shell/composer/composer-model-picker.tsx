@@ -13,7 +13,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ProviderBrandIcon } from "../../../components/models/ProviderBrandIcon";
 import { loomCliProvidersApi, loomMediaApi } from "../../../lib/loom/loom-api-client";
-import { LOOM_QUERY_KEYS } from "../../../lib/loom/loom-query-keys";
+import { DESIGNPOD_QUERY_KEYS } from "../../../lib/loom/loom-query-keys";
 import { collectReadyModelsForSurface } from "../../../lib/loom/media-model-options";
 import { useSave, useSpaceQueries } from "../../../lib/query/query";
 import { errorText } from "../../../lib/query/user-error";
@@ -85,7 +85,7 @@ export function ComposerModelPicker({
     staleTime: 60_000,
   }).data;
   const mediaCatalogQuery = useQuery({
-    queryKey: LOOM_QUERY_KEYS.workspaceMediaCatalog,
+    queryKey: DESIGNPOD_QUERY_KEYS.workspaceMediaCatalog,
     enabled: isOpen,
     staleTime: 30_000,
     retry: false,
@@ -185,10 +185,10 @@ export function ComposerModelPicker({
   });
   const saveImageModel = useSave<string | null, LoomMediaConfigSnapshot>({
     save: (nextModelId) => loomMediaApi.saveConfig({ defaultImageModel: nextModelId }),
-    stale: [LOOM_QUERY_KEYS.workspaceMediaCatalog],
+    stale: [DESIGNPOD_QUERY_KEYS.workspaceMediaCatalog],
     onSaved: (updated) => {
       queryClient.setQueryData(
-        LOOM_QUERY_KEYS.workspaceMediaCatalog,
+        DESIGNPOD_QUERY_KEYS.workspaceMediaCatalog,
         (prev: { models: LoomMediaModelsResult; config: LoomMediaConfigSnapshot } | undefined) =>
           prev ? { ...prev, config: updated } : prev,
       );

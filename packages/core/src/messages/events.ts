@@ -422,8 +422,8 @@ type StepCategory = NonNullable<ToolStep["category"]>;
  * Classifies a tool invocation into a high-level user-facing category and optional source label
  * (such as the skill name or MCP connector name) so step rows and receipts need no fragile regexes.
  */
-const LOOM_SKILL_TOOLS = new Set(["loom_bot_skills", "loom_skill_marketplace"]);
-const LOOM_WEB_TOOLS = new Set([
+const DESIGNPOD_SKILL_TOOLS = new Set(["loom_bot_skills", "loom_skill_marketplace"]);
+const DESIGNPOD_WEB_TOOLS = new Set([
   "loom_browser",
   "loom_browser_open",
   "loom_browser_snapshot",
@@ -432,14 +432,14 @@ const LOOM_WEB_TOOLS = new Set([
   "loom_user_chrome",
   "loom_inspiration",
 ]);
-const LOOM_WORKFLOW_TOOLS = new Set([
+const DESIGNPOD_WORKFLOW_TOOLS = new Set([
   "loom_app_cli",
   "loom_list_workflows",
   "loom_save_workflow",
   "loom_run_workflow",
   "loom_notification",
 ]);
-const LOOM_FILE_TOOLS = new Set([
+const DESIGNPOD_FILE_TOOLS = new Set([
   "loom_export_artifact",
   "loom_read_file",
   "loom_write_file",
@@ -448,7 +448,7 @@ const LOOM_FILE_TOOLS = new Set([
   "loom_use_library_asset",
   "loom_save_library_asset",
 ]);
-const LOOM_CANVAS_TOOLS = new Set([
+const DESIGNPOD_CANVAS_TOOLS = new Set([
   "loom_design_system",
   "loom_edit_clip",
   "loom_card_tools",
@@ -479,7 +479,7 @@ function readLoomArgString(
   return undefined;
 }
 
-const LOOM_ACTION_SUFFIX: Readonly<Record<string, Record<string, string>>> = {
+const DESIGNPOD_ACTION_SUFFIX: Readonly<Record<string, Record<string, string>>> = {
   loom_design_system: {
     list: "列表",
     get: "读取",
@@ -614,7 +614,7 @@ const LOOM_ACTION_SUFFIX: Readonly<Record<string, Record<string, string>>> = {
   },
 };
 
-const LOOM_BASE_LABELS: Readonly<Record<string, string>> = {
+const DESIGNPOD_BASE_LABELS: Readonly<Record<string, string>> = {
   loom_list_projects: "项目管理 · 列表",
   loom_manage_project: "项目管理",
   loom_read_canvas: "画布读取",
@@ -665,11 +665,11 @@ export function formatLoomToolStepLabel(
   const lower = toolName.trim().toLowerCase();
   if (!lower.startsWith("loom_")) return null;
 
-  const base = LOOM_BASE_LABELS[lower];
+  const base = DESIGNPOD_BASE_LABELS[lower];
   const action = readLoomArgString(args, "action", "operation", "mode")?.toLowerCase();
   if (base) {
     if (action) {
-      const actionMap = LOOM_ACTION_SUFFIX[lower];
+      const actionMap = DESIGNPOD_ACTION_SUFFIX[lower];
       const suffix = actionMap?.[action];
       if (suffix) return `${base} · ${suffix}`;
     }
@@ -713,21 +713,21 @@ export function classifyToolStep(
     const name = typeof args?.name === "string" && args.name.trim() ? args.name.trim() : undefined;
     return { category: "skill", ...(name ? { source: name } : {}) };
   }
-  if (LOOM_SKILL_TOOLS.has(lower)) {
+  if (DESIGNPOD_SKILL_TOOLS.has(lower)) {
     const source = readLoomArgString(args, "skill_name", "slug", "query");
     return { category: "skill", ...(source ? { source } : {}) };
   }
-  if (LOOM_WORKFLOW_TOOLS.has(lower)) {
+  if (DESIGNPOD_WORKFLOW_TOOLS.has(lower)) {
     const source = readLoomArgString(args, "name", "workflow_name", "channel_id", "intent");
     return { category: "workflow", ...(source ? { source } : {}) };
   }
-  if (LOOM_WEB_TOOLS.has(lower)) {
+  if (DESIGNPOD_WEB_TOOLS.has(lower)) {
     return { category: "web" };
   }
-  if (LOOM_FILE_TOOLS.has(lower)) {
+  if (DESIGNPOD_FILE_TOOLS.has(lower)) {
     return { category: "file" };
   }
-  if (LOOM_CANVAS_TOOLS.has(lower) || lower.startsWith("loom_")) {
+  if (DESIGNPOD_CANVAS_TOOLS.has(lower) || lower.startsWith("loom_")) {
     return { category: "canvas" };
   }
   if (connectorLabel?.trim() || lower.startsWith("mcp__") || lower.startsWith("mcp_")) {

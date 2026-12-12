@@ -107,8 +107,8 @@ describe("conversation-timeline", () => {
         "user",
         [
           "你能看到我们现在的灵感库吗",
-          "<<<LOOM_HIDDEN_CONTEXT>>>",
-          "[[LOOM_TAG:focus|未命名项目 1]]",
+          "<<<DESIGNPOD_HIDDEN_CONTEXT>>>",
+          "[[DESIGNPOD_TAG:focus|未命名项目 1]]",
           "当前打开的是未命名项目 1",
           "<<<END_LOOM_HIDDEN_CONTEXT>>>",
         ].join("\n"),
@@ -118,7 +118,7 @@ describe("conversation-timeline", () => {
       makeMessage(
         "u2",
         "user",
-        "再查一下未闭合上下文\n<<<LOOM_HIDDEN_CONTEXT>>>\n[[LOOM_TAG:scope|全部]]\ninternal prompt detail",
+        "再查一下未闭合上下文\n<<<DESIGNPOD_HIDDEN_CONTEXT>>>\n[[DESIGNPOD_TAG:scope|全部]]\ninternal prompt detail",
         "2026-12-07T10:01:00Z",
       ),
       makeMessage("b2", "bot", "已查询，结果如下。", "2026-12-07T10:01:05Z"),
@@ -130,7 +130,7 @@ describe("conversation-timeline", () => {
         blocks: [
           {
             kind: "text",
-            text: "<<<LOOM_HIDDEN_CONTEXT>>>\n[[LOOM_TAG:focus|图片]]\n<<<END_LOOM_HIDDEN_CONTEXT>>>",
+            text: "<<<DESIGNPOD_HIDDEN_CONTEXT>>>\n[[DESIGNPOD_TAG:focus|图片]]\n<<<END_LOOM_HIDDEN_CONTEXT>>>",
           },
           {
             kind: "image",
@@ -146,8 +146,8 @@ describe("conversation-timeline", () => {
     const turns = buildConversationTurns(messages, LABELS);
     expect(turns).toHaveLength(3);
     expect(turns[0]?.prompt).toBe("你能看到我们现在的灵感库吗");
-    expect(turns[0]?.prompt).not.toContain("LOOM_HIDDEN_CONTEXT");
-    expect(turns[0]?.prompt).not.toContain("LOOM_TAG");
+    expect(turns[0]?.prompt).not.toContain("DESIGNPOD_HIDDEN_CONTEXT");
+    expect(turns[0]?.prompt).not.toContain("DESIGNPOD_TAG");
     expect(turns[1]?.prompt).toBe("再查一下未闭合上下文");
     expect(turns[2]?.prompt).toBe(LABELS.photo);
   });

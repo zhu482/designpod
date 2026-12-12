@@ -28,8 +28,8 @@ export interface ParsedUserMessageDisplay {
   hasHiddenContext: boolean;
 }
 
-export const LOOM_HIDDEN_CONTEXT_START = "<<<LOOM_HIDDEN_CONTEXT>>>";
-export const LOOM_HIDDEN_CONTEXT_END = "<<<END_LOOM_HIDDEN_CONTEXT>>>";
+export const DESIGNPOD_HIDDEN_CONTEXT_START = "<<<DESIGNPOD_HIDDEN_CONTEXT>>>";
+export const DESIGNPOD_HIDDEN_CONTEXT_END = "<<<END_LOOM_HIDDEN_CONTEXT>>>";
 
 const VALID_TAG_KINDS = new Set<UserMessageContextTagKind>([
   "skill",
@@ -165,12 +165,12 @@ export function encodeHiddenContextPrompt(input: {
     return visible;
   }
 
-  const tagLines = cleanTags.map((tag) => `[[LOOM_TAG:${tag.kind}|${tag.label}]]`);
+  const tagLines = cleanTags.map((tag) => `[[DESIGNPOD_TAG:${tag.kind}|${tag.label}]]`);
   const inner = [...tagLines, ...(hidden ? [hidden] : [])].join("\n");
   if (!visible) {
-    return `${LOOM_HIDDEN_CONTEXT_START}\n${inner}\n${LOOM_HIDDEN_CONTEXT_END}`;
+    return `${DESIGNPOD_HIDDEN_CONTEXT_START}\n${inner}\n${DESIGNPOD_HIDDEN_CONTEXT_END}`;
   }
-  return `${visible}\n\n${LOOM_HIDDEN_CONTEXT_START}\n${inner}\n${LOOM_HIDDEN_CONTEXT_END}`;
+  return `${visible}\n\n${DESIGNPOD_HIDDEN_CONTEXT_START}\n${inner}\n${DESIGNPOD_HIDDEN_CONTEXT_END}`;
 }
 
 export interface ParseUserMessageOptions {
@@ -190,15 +190,15 @@ export function parseUserMessageDisplay(
   let hasHiddenContext = false;
 
   // Pass 1: Extract explicit hidden context envelopes (supports trailing or embedded blocks).
-  const startIdx = text.indexOf(LOOM_HIDDEN_CONTEXT_START);
+  const startIdx = text.indexOf(DESIGNPOD_HIDDEN_CONTEXT_START);
   const endIdx =
     startIdx >= 0
-      ? text.indexOf(LOOM_HIDDEN_CONTEXT_END, startIdx + LOOM_HIDDEN_CONTEXT_START.length)
+      ? text.indexOf(DESIGNPOD_HIDDEN_CONTEXT_END, startIdx + DESIGNPOD_HIDDEN_CONTEXT_START.length)
       : -1;
   if (startIdx >= 0 && endIdx > startIdx) {
-    const inside = text.slice(startIdx + LOOM_HIDDEN_CONTEXT_START.length, endIdx);
+    const inside = text.slice(startIdx + DESIGNPOD_HIDDEN_CONTEXT_START.length, endIdx);
     for (const line of inside.split(/\r?\n/)) {
-      const m = /^\[\[LOOM_TAG:([a-z]+)\|(.+)\]\]$/.exec(line.trim());
+      const m = /^\[\[DESIGNPOD_TAG:([a-z]+)\|(.+)\]\]$/.exec(line.trim());
       if (!m) continue;
       const kind = m[1] as UserMessageContextTagKind;
       const label = m[2]?.trim();
@@ -207,7 +207,7 @@ export function parseUserMessageDisplay(
       }
     }
     const before = text.slice(0, startIdx).replace(/\s+$/, "");
-    const after = text.slice(endIdx + LOOM_HIDDEN_CONTEXT_END.length).replace(/^\s+/, "");
+    const after = text.slice(endIdx + DESIGNPOD_HIDDEN_CONTEXT_END.length).replace(/^\s+/, "");
     text = [before, after].filter(Boolean).join("\n\n");
     hasHiddenContext = true;
   }

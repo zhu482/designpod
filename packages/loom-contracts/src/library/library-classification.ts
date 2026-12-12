@@ -13,7 +13,7 @@ export type LoomLibraryModality =
 
 export type LoomLibraryModalityFilter = "all" | LoomLibraryModality | "design-systems";
 
-export const LOOM_LIBRARY_MODALITY_LABELS: Readonly<Record<LoomLibraryModality, string>> = {
+export const DESIGNPOD_LIBRARY_MODALITY_LABELS: Readonly<Record<LoomLibraryModality, string>> = {
   image: "图片",
   video: "视频",
   webpage: "网页",
@@ -25,7 +25,7 @@ export const LOOM_LIBRARY_MODALITY_LABELS: Readonly<Record<LoomLibraryModality, 
   code: "代码",
 };
 
-export const LOOM_LIBRARY_MODALITY_FILTERS: ReadonlyArray<{
+export const DESIGNPOD_LIBRARY_MODALITY_FILTERS: ReadonlyArray<{
   readonly id: LoomLibraryModalityFilter;
   readonly label: string;
 }> = [
@@ -124,7 +124,7 @@ export function formatLibraryModalityLabel(
     if (subkind === "clip") return "剪辑";
     if (subkind === "storyboard") return "分镜";
   }
-  return LOOM_LIBRARY_MODALITY_LABELS[modality];
+  return DESIGNPOD_LIBRARY_MODALITY_LABELS[modality];
 }
 
 /**

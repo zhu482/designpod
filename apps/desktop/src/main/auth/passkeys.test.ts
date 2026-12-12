@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ODB_CLOUD_URL } from "../setup/setup-config.js";
+import { DESIGNPOD_CLOUD_URL } from "../setup/setup-config.js";
 import { associatedPasskeyRpIds, PASSKEY_RP_ID, passkeyEntitlements } from "./passkeys.js";
 
 const root = path.resolve(import.meta.dirname, "../../..");
@@ -41,7 +41,7 @@ describe("passkeyEntitlements", () => {
     const plist = passkeyEntitlements(base, "ABCDE12345", pkg.build.appId);
     expect(plist.startsWith(base.slice(0, base.lastIndexOf("</dict>")).trimEnd())).toBe(true);
     expect(plist).toContain(
-      "<key>com.apple.application-identifier</key>\n    <string>ABCDE12345.dev.opendesignbot.desktop</string>",
+      "<key>com.apple.application-identifier</key>\n    <string>ABCDE12345.cc.designpod.desktop</string>",
     );
     expect(plist).toContain(
       `<key>com.apple.developer.associated-domains</key>\n    <array>\n      <string>webcredentials:${PASSKEY_RP_ID}</string>\n    </array>\n  </dict>\n</plist>`,
@@ -80,7 +80,7 @@ describe("self-hosted passkey domain", () => {
   });
 
   async function load(rpId: string) {
-    vi.stubEnv("ODB_PASSKEY_RP_ID", rpId);
+    vi.stubEnv("DESIGNPOD_PASSKEY_RP_ID", rpId);
     vi.resetModules();
     return import("./passkeys.js");
   }
@@ -88,11 +88,11 @@ describe("self-hosted passkey domain", () => {
   it("defaults to the hosted server's domain", async () => {
     const passkeys = await load("");
     expect(passkeys.PASSKEY_RP_ID).toBe(
-      ODB_CLOUD_URL ? new URL(ODB_CLOUD_URL).hostname : "opendesignbot.dev",
+      DESIGNPOD_CLOUD_URL ? new URL(DESIGNPOD_CLOUD_URL).hostname : "opendesignbot.dev",
     );
   });
 
-  it("associates the build with ODB_PASSKEY_RP_ID", async () => {
+  it("associates the build with DESIGNPOD_PASSKEY_RP_ID", async () => {
     const passkeys = await load(" Odb.Example.org ");
     expect(passkeys.PASSKEY_RP_ID).toBe("odb.example.org");
     expect(passkeys.passkeyEntitlements(base, "ABCDE12345", pkg.build.appId)).toContain(
@@ -105,7 +105,7 @@ describe("self-hosted passkey domain", () => {
     async (rpId) => {
       const passkeys = await load(rpId);
       expect(() => passkeys.passkeyEntitlements(base, "ABCDE12345", pkg.build.appId)).toThrow(
-        "ODB_PASSKEY_RP_ID",
+        "DESIGNPOD_PASSKEY_RP_ID",
       );
     },
   );

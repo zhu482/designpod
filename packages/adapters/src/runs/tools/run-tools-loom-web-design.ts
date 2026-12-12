@@ -4,8 +4,8 @@ import { getLoomMediaModelsCatalog } from "@designpod/studio-engine/media/models
 import type { FontMood, ReferenceFidelityTarget } from "@designpod/studio-engine/web-design";
 import {
   auditRenderedWebpageHtml,
-  LOOM_FONT_PAIRINGS,
-  LOOM_ICON_FAMILIES,
+  DESIGNPOD_FONT_PAIRINGS,
+  DESIGNPOD_ICON_FAMILIES,
   searchFontCatalog,
 } from "@designpod/studio-engine/web-design";
 import type { MultiToolImageInput } from "../../media/tool-result-image.js";
@@ -40,7 +40,7 @@ async function loomWebDesignKit(ctx: RunContext, call: ToolCall) {
       const fonts = searchFontCatalog({ query, mood, language });
       return call.finish({
         ok: true,
-        pairings: LOOM_FONT_PAIRINGS.map((p) => ({
+        pairings: DESIGNPOD_FONT_PAIRINGS.map((p) => ({
           id: p.id,
           label: p.label,
           mood: p.mood,
@@ -67,7 +67,7 @@ async function loomWebDesignKit(ctx: RunContext, call: ToolCall) {
       return call.finish({
         ok: true,
         rule: '单个网页只锁定 1 套图标家族与统一线宽，严禁混搭。在 HTML 中写 <i data-loom-icon="family:name" data-size="18" data-stroke="1.5"></i>，DesignPod 会在保存前自动无损替换为精准内联 SVG。',
-        families: LOOM_ICON_FAMILIES,
+        families: DESIGNPOD_ICON_FAMILIES,
       });
     }
 

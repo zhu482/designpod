@@ -49,9 +49,9 @@ async function startOn(host: string, stackToken?: string): Promise<number | null
   await writeFile(path.join(root, "dist", "build-id"), "test\n");
   const server = createWebServer(root, {
     API_PROXY_TARGET: "http://127.0.0.1:9",
-    ODB_HOST: "app.example.test",
-    ODB_IMAGE_TAG: IMAGE_TAG,
-    ...(stackToken === undefined ? {} : { ODB_DESKTOP_STACK_TOKEN: stackToken }),
+    DESIGNPOD_HOST: "app.example.test",
+    DESIGNPOD_IMAGE_TAG: IMAGE_TAG,
+    ...(stackToken === undefined ? {} : { DESIGNPOD_DESKTOP_STACK_TOKEN: stackToken }),
   });
   const listening = await new Promise<boolean>((resolve) => {
     server.once("error", () => resolve(false));

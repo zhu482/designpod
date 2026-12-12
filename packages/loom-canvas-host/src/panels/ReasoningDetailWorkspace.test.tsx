@@ -180,7 +180,7 @@ vi.mock("@plait/mind", async (importOriginal) => {
   };
 });
 
-import { LOOM_REASONING_SAVED_EVENT } from "../whiteboard";
+import { DESIGNPOD_REASONING_SAVED_EVENT } from "../whiteboard";
 import type { LoomReasoningWritePort } from "./ReasoningDetailWorkspace";
 import { LoomReasoningDetailWorkspace } from "./ReasoningDetailWorkspace";
 
@@ -278,7 +278,7 @@ describe("LoomReasoningDetailWorkspace (Drawnix)", () => {
     const onSaved = vi.fn();
     const savedEvents: unknown[] = [];
     const offEvent = (e: Event) => savedEvents.push((e as CustomEvent).detail);
-    window.addEventListener(LOOM_REASONING_SAVED_EVENT, offEvent);
+    window.addEventListener(DESIGNPOD_REASONING_SAVED_EVENT, offEvent);
 
     host = document.createElement("div");
     document.body.appendChild(host);
@@ -476,7 +476,7 @@ describe("LoomReasoningDetailWorkspace (Drawnix)", () => {
     });
     expect(mockHarness.updateViewportOffsetMock).toHaveBeenCalled();
 
-    window.removeEventListener(LOOM_REASONING_SAVED_EVENT, offEvent);
+    window.removeEventListener(DESIGNPOD_REASONING_SAVED_EVENT, offEvent);
   });
 
   it("attaches selected nested mindmap branch into native bottom composer and registers flushSave", async () => {

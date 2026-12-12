@@ -24,7 +24,7 @@ import type { LoomMediaSecretCipher } from "./media/config-store.js";
 
 const execFileAsync = promisify(execFile);
 
-export const LOOM_CLI_PROVIDER_IDS: readonly LoomCliProviderId[] = [
+export const DESIGNPOD_CLI_PROVIDER_IDS: readonly LoomCliProviderId[] = [
   "claude-code",
   "codex",
   "cursor-agent",
@@ -40,7 +40,7 @@ export const LOOM_CLI_PROVIDER_IDS: readonly LoomCliProviderId[] = [
   "trae-cli",
 ];
 
-const PROVIDER_ID_SET = new Set<string>(LOOM_CLI_PROVIDER_IDS);
+const PROVIDER_ID_SET = new Set<string>(DESIGNPOD_CLI_PROVIDER_IDS);
 
 /** Hidden from UI/catalog (e.g. upstream risk controls or redundant with built-in Pi runtime). */
 export const HIDDEN_CLI_PROVIDER_IDS: ReadonlySet<LoomCliProviderId> = new Set([
@@ -1182,7 +1182,7 @@ export class LoomCliRuntimeManager {
     this.#cipher = options.cipher;
     this.#hasCustomExecFile = Boolean(options.deps?.execFileImpl);
     const envFlag =
-      options.deps?.env?.LOOM_CLI_MANAGEMENT_ENABLED ?? process.env.LOOM_CLI_MANAGEMENT_ENABLED;
+      options.deps?.env?.DESIGNPOD_CLI_MANAGEMENT_ENABLED ?? process.env.DESIGNPOD_CLI_MANAGEMENT_ENABLED;
     this.#managementEnabled =
       options.managementEnabled ?? (envFlag !== "0" && envFlag?.toLowerCase() !== "false");
     this.#deps = {
@@ -1366,7 +1366,7 @@ export class LoomCliRuntimeManager {
 
     if (descriptor.id === "claude-code") {
       if (
-        mergedEnv.ODB_CLAUDE_CODE_SETUP_TOKEN === "1" &&
+        mergedEnv.DESIGNPOD_CLAUDE_CODE_SETUP_TOKEN === "1" &&
         mergedEnv.CLAUDE_CODE_OAUTH_TOKEN?.trim()
       ) {
         return { loggedIn: true, authSummary: "已通过 Claude OAuth Token 就绪" };
@@ -2292,8 +2292,8 @@ export class LoomCliRuntimeManager {
       throw new Error(
         pickLoomText(
           locale,
-          "当前部署已关闭应用内 CLI 管理（LOOM_CLI_MANAGEMENT_ENABLED=0）",
-          "In-app CLI management is disabled in this deployment (LOOM_CLI_MANAGEMENT_ENABLED=0)",
+          "当前部署已关闭应用内 CLI 管理（DESIGNPOD_CLI_MANAGEMENT_ENABLED=0）",
+          "In-app CLI management is disabled in this deployment (DESIGNPOD_CLI_MANAGEMENT_ENABLED=0)",
         ),
       );
     }

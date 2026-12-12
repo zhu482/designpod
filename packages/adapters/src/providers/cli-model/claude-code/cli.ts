@@ -15,7 +15,7 @@ export const CLAUDE_CODE_MIN_VERSION = "2.1.200";
 
 /**
  * The CLI's own headless sign-in. Passed through, unread, only when the operator sets
- * ODB_CLAUDE_CODE_SETUP_TOKEN=1 for a server whose CLI cannot sign in interactively.
+ * DESIGNPOD_CLAUDE_CODE_SETUP_TOKEN=1 for a server whose CLI cannot sign in interactively.
  */
 const OPT_IN_TOKEN_NAME = "CLAUDE_CODE_OAUTH_TOKEN";
 
@@ -44,7 +44,7 @@ export function claudeCodeEnv(
 ): Record<string, string> {
   // Set only by an operator who keeps the CLI's sign-in somewhere other than its default.
   const env = cliEnv(source, ["CLAUDE_CONFIG_DIR"]);
-  const token = source.ODB_CLAUDE_CODE_SETUP_TOKEN === "1" ? source[OPT_IN_TOKEN_NAME] : undefined;
+  const token = source.DESIGNPOD_CLAUDE_CODE_SETUP_TOKEN === "1" ? source[OPT_IN_TOKEN_NAME] : undefined;
   if (!token) return { ...env, ...BRIDGE_ENV, ...extra };
   // The token needs no stored profile, and the CLI tells the model the profile's email, so each
   // turn gets a new config dir with none.

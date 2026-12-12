@@ -1,11 +1,11 @@
 /**
  * Single source of truth for Loom's shared cloud asset mirror:
- * - Public assets channel (`LOOM_ASSETS_MIRROR_URL`, falling back to legacy `LOOM_GALLERY_MIRROR_URL`):
+ * - Public assets channel (`DESIGNPOD_ASSETS_MIRROR_URL`, falling back to legacy `DESIGNPOD_GALLERY_MIRROR_URL`):
  *   serves Design Systems, Web/Brand Inspiration, Official Skills, Plugin Marketplace, and motion previews.
  *   Defaults to the formal HTTPS CDN domain (`https://assets.bezier.top`, backed by Cloudflare R2);
- *   set `LOOM_ASSETS_MIRROR_URL=off` for offline/local-only mode.
- * - Private visual gallery channel (`LOOM_VISUAL_GALLERY_ENABLED=1`, `LOOM_PRIVATE_GALLERY_URL`,
- *   optional `LOOM_PRIVATE_GALLERY_TOKEN` sent as `X-Loom-Mirror-Token`): disabled by default for
+ *   set `DESIGNPOD_ASSETS_MIRROR_URL=off` for offline/local-only mode.
+ * - Private visual gallery channel (`DESIGNPOD_VISUAL_GALLERY_ENABLED=1`, `DESIGNPOD_PRIVATE_GALLERY_URL`,
+ *   optional `DESIGNPOD_PRIVATE_GALLERY_TOKEN` sent as `X-Loom-Mirror-Token`): disabled by default for
  *   clean open-source builds so private gallery feeds & mirrors stay strictly opt-in.
  */
 export const DEFAULT_LOOM_GALLERY_MIRROR_URL = "https://assets.bezier.top";
@@ -41,15 +41,15 @@ function normalizeHttpBase(raw: string): string | null {
  * Defaults to `false` so open-source installations stay clean unless explicitly opted in.
  */
 export function isLoomVisualGalleryEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return isEnabledFlag(env.LOOM_VISUAL_GALLERY_ENABLED);
+  return isEnabledFlag(env.DESIGNPOD_VISUAL_GALLERY_ENABLED);
 }
 
 /**
  * Resolves the public assets mirror base URL (Design Systems, Web/Brand Inspiration, Skills, Plugins).
- * Checks `LOOM_ASSETS_MIRROR_URL` first, then legacy `LOOM_GALLERY_MIRROR_URL`, then the compiled default.
+ * Checks `DESIGNPOD_ASSETS_MIRROR_URL` first, then legacy `DESIGNPOD_GALLERY_MIRROR_URL`, then the compiled default.
  */
 export function resolveLoomAssetsMirrorUrl(env: NodeJS.ProcessEnv = process.env): string | null {
-  const raw = env.LOOM_ASSETS_MIRROR_URL?.trim() || env.LOOM_GALLERY_MIRROR_URL?.trim();
+  const raw = env.DESIGNPOD_ASSETS_MIRROR_URL?.trim() || env.DESIGNPOD_GALLERY_MIRROR_URL?.trim();
   if (raw) {
     if (isDisabledFlag(raw)) return null;
     return normalizeHttpBase(raw);
@@ -65,13 +65,13 @@ export function resolveLoomGalleryMirrorUrl(env: NodeJS.ProcessEnv = process.env
 
 /**
  * Resolves the private visual gallery mirror (jimeng / external visual thumbs) plus optional auth header.
- * Returns `null` whenever `LOOM_VISUAL_GALLERY_ENABLED` is not explicitly enabled.
+ * Returns `null` whenever `DESIGNPOD_VISUAL_GALLERY_ENABLED` is not explicitly enabled.
  */
 export function resolvePrivateVisualGalleryMirror(
   env: NodeJS.ProcessEnv = process.env,
 ): PrivateVisualGalleryMirrorConfig | null {
   if (!isLoomVisualGalleryEnabled(env)) return null;
-  const raw = env.LOOM_PRIVATE_GALLERY_URL?.trim();
+  const raw = env.DESIGNPOD_PRIVATE_GALLERY_URL?.trim();
   let baseUrl: string | null = null;
   if (raw) {
     if (isDisabledFlag(raw)) return null;
@@ -80,7 +80,7 @@ export function resolvePrivateVisualGalleryMirror(
     baseUrl = resolveLoomAssetsMirrorUrl(env);
   }
   if (!baseUrl) return null;
-  const token = env.LOOM_PRIVATE_GALLERY_TOKEN?.trim();
+  const token = env.DESIGNPOD_PRIVATE_GALLERY_TOKEN?.trim();
   return {
     baseUrl,
     headers: token ? { "X-Loom-Mirror-Token": token } : {},
@@ -90,7 +90,7 @@ export function resolvePrivateVisualGalleryMirror(
 export function resolveDesignSystemsMirrorBase(
   env: NodeJS.ProcessEnv = process.env,
 ): string | null {
-  const explicit = env.LOOM_DESIGN_SYSTEMS_CDN_BASE?.trim();
+  const explicit = env.DESIGNPOD_DESIGN_SYSTEMS_CDN_BASE?.trim();
   if (explicit) {
     if (isDisabledFlag(explicit)) return null;
     return normalizeHttpBase(explicit);
@@ -102,7 +102,7 @@ export function resolveDesignSystemsMirrorBase(
 export function resolveWebInspirationMirrorBase(
   env: NodeJS.ProcessEnv = process.env,
 ): string | null {
-  const explicit = env.LOOM_WEB_INSPIRATION_CDN_BASE?.trim();
+  const explicit = env.DESIGNPOD_WEB_INSPIRATION_CDN_BASE?.trim();
   if (explicit) {
     if (isDisabledFlag(explicit)) return null;
     return normalizeHttpBase(explicit);
@@ -114,7 +114,7 @@ export function resolveWebInspirationMirrorBase(
 export function resolveBrandInspirationMirrorBase(
   env: NodeJS.ProcessEnv = process.env,
 ): string | null {
-  const explicit = env.LOOM_BRAND_INSPIRATION_CDN_BASE?.trim();
+  const explicit = env.DESIGNPOD_BRAND_INSPIRATION_CDN_BASE?.trim();
   if (explicit) {
     if (isDisabledFlag(explicit)) return null;
     return normalizeHttpBase(explicit);
@@ -126,7 +126,7 @@ export function resolveBrandInspirationMirrorBase(
 export function resolveDatavizInspirationMirrorBase(
   env: NodeJS.ProcessEnv = process.env,
 ): string | null {
-  const explicit = env.LOOM_DATAVIZ_INSPIRATION_CDN_BASE?.trim();
+  const explicit = env.DESIGNPOD_DATAVIZ_INSPIRATION_CDN_BASE?.trim();
   if (explicit) {
     if (isDisabledFlag(explicit)) return null;
     return normalizeHttpBase(explicit);
@@ -138,7 +138,7 @@ export function resolveDatavizInspirationMirrorBase(
 export function resolveSlidesInspirationMirrorBase(
   env: NodeJS.ProcessEnv = process.env,
 ): string | null {
-  const explicit = env.LOOM_SLIDES_INSPIRATION_CDN_BASE?.trim();
+  const explicit = env.DESIGNPOD_SLIDES_INSPIRATION_CDN_BASE?.trim();
   if (explicit) {
     if (isDisabledFlag(explicit)) return null;
     return normalizeHttpBase(explicit);
@@ -150,7 +150,7 @@ export function resolveSlidesInspirationMirrorBase(
 export function resolvePluginMarketplaceMirrorBase(
   env: NodeJS.ProcessEnv = process.env,
 ): string | null {
-  const explicit = env.LOOM_PLUGIN_MARKETPLACE_CDN_BASE?.trim();
+  const explicit = env.DESIGNPOD_PLUGIN_MARKETPLACE_CDN_BASE?.trim();
   if (explicit) {
     if (isDisabledFlag(explicit)) return null;
     return normalizeHttpBase(explicit);
@@ -162,7 +162,7 @@ export function resolvePluginMarketplaceMirrorBase(
 export function resolveOfficialSkillsMirrorBase(
   env: NodeJS.ProcessEnv = process.env,
 ): string | null {
-  const explicit = env.LOOM_OFFICIAL_SKILLS_CDN_BASE?.trim();
+  const explicit = env.DESIGNPOD_OFFICIAL_SKILLS_CDN_BASE?.trim();
   if (explicit) {
     if (isDisabledFlag(explicit)) return null;
     return normalizeHttpBase(explicit);
@@ -172,7 +172,7 @@ export function resolveOfficialSkillsMirrorBase(
 }
 
 export function resolveAssistantsMirrorBase(env: NodeJS.ProcessEnv = process.env): string | null {
-  const explicit = env.LOOM_ASSISTANTS_CDN_BASE?.trim();
+  const explicit = env.DESIGNPOD_ASSISTANTS_CDN_BASE?.trim();
   if (explicit) {
     if (isDisabledFlag(explicit)) return null;
     return normalizeHttpBase(explicit);
@@ -182,7 +182,7 @@ export function resolveAssistantsMirrorBase(env: NodeJS.ProcessEnv = process.env
 }
 
 export function resolveCuratedAppsMirrorBase(env: NodeJS.ProcessEnv = process.env): string | null {
-  const explicit = env.LOOM_CURATED_APPS_CDN_BASE?.trim();
+  const explicit = env.DESIGNPOD_CURATED_APPS_CDN_BASE?.trim();
   if (explicit) {
     if (isDisabledFlag(explicit)) return null;
     return normalizeHttpBase(explicit);

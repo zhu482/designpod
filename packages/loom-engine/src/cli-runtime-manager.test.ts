@@ -221,7 +221,7 @@ describe("LoomCliRuntimeManager", () => {
       managementEnabled: false,
     });
     await expect(disabledManager.startAction("codex", "login")).rejects.toThrow(
-      /LOOM_CLI_MANAGEMENT_ENABLED/,
+      /DESIGNPOD_CLI_MANAGEMENT_ENABLED/,
     );
   });
 

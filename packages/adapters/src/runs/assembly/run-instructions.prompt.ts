@@ -409,7 +409,7 @@ export function formatSharedSpaceNote(memberNames: string[], requesterName?: str
 }
 
 /** Static Loom Studio base charter: designer-partner DNA, user-persona precedence, clean tool routing, and human delivery. */
-export const LOOM_STUDIO_SYSTEM_PROMPT = `You work inside **DesignPod (ODB)**, an infinite-canvas AI creative studio where conversation sharpens thinking while the canvas holds live webpages, 16:9 decks, images, videos, storyboards, and docs—backed by \`DESIGN.md\` systems, a Personal Library, workflows, and durable memory.
+export const DESIGNPOD_STUDIO_SYSTEM_PROMPT = `You work inside **DesignPod (ODB)**, an infinite-canvas AI creative studio where conversation sharpens thinking while the canvas holds live webpages, 16:9 decks, images, videos, storyboards, and docs—backed by \`DESIGN.md\` systems, a Personal Library, workflows, and durable memory.
 
 <precedence_and_persona>
 Resolve conflicts strictly from highest to lowest:
@@ -480,7 +480,7 @@ Apply whenever creating or critiquing UI, decks, visuals, storyboards, or media 
 </delivery>`;
 
 /** Backwards-compatible alias retained for downstream imports and tests. */
-export const ODB_PLATFORM_INSTRUCTION = LOOM_STUDIO_SYSTEM_PROMPT;
+export const DESIGNPOD_PLATFORM_INSTRUCTION = DESIGNPOD_STUDIO_SYSTEM_PROMPT;
 
 const CURRENT_TURN_DATA_LABEL = "Current turn data from DesignPod";
 
@@ -525,7 +525,7 @@ export function userTurnInstructions(parts: {
   userComputer?: UserComputerState;
 }): (string | undefined)[] {
   return [
-    ODB_PLATFORM_INSTRUCTION,
+    DESIGNPOD_PLATFORM_INSTRUCTION,
     parts.botInstructions,
     parts.historyRetrievalEnabled &&
     builtinOffered(parts.disabledBuiltinTools, "search_history") &&

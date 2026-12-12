@@ -63,7 +63,7 @@ import {
 
 export { cleanDisplayFileName, extractFileTitleAndExcerpt, isGenericOrInternalTitle };
 
-const LOOM_DIR = ".loom";
+const DESIGNPOD_DIR = ".loom";
 const CANVAS_STATE_FILE = "canvas-state.json";
 const CANVAS_OPS_DIR = "ops";
 const CANVAS_TOOL_FILE = "canvas-tool.mjs";
@@ -4307,7 +4307,7 @@ export class LoomCanvasStore {
     const run = previous.then(async () => {
       let lockPath: string | null = null;
       try {
-        lockPath = join(this.workspaceRoot(agentId), LOOM_DIR, ".canvas.lock");
+        lockPath = join(this.workspaceRoot(agentId), DESIGNPOD_DIR, ".canvas.lock");
       } catch {
         lockPath = null;
       }
@@ -4345,7 +4345,7 @@ export class LoomCanvasStore {
     await Promise.all(
       workspacePaths.map(async (workspacePath) => {
         if (!workspacePath.trim()) return;
-        const loomDir = join(resolve(workspacePath), LOOM_DIR);
+        const loomDir = join(resolve(workspacePath), DESIGNPOD_DIR);
         const toolPath = join(loomDir, CANVAS_TOOL_FILE);
         await mkdir(loomDir, { recursive: true });
         let current = "";
@@ -4603,13 +4603,13 @@ export class LoomCanvasStore {
         projects: nextProjects,
       });
       if (cleanId === DEFAULT_PROJECT_ID) {
-        await rm(join(root, LOOM_DIR, CANVAS_STATE_FILE), { force: true }).catch(() => undefined);
-        await rm(join(root, LOOM_DIR, PROJECT_META_FILE), { force: true }).catch(() => undefined);
-        await rm(join(root, LOOM_DIR, CANVAS_OPS_DIR), { recursive: true, force: true }).catch(
+        await rm(join(root, DESIGNPOD_DIR, CANVAS_STATE_FILE), { force: true }).catch(() => undefined);
+        await rm(join(root, DESIGNPOD_DIR, PROJECT_META_FILE), { force: true }).catch(() => undefined);
+        await rm(join(root, DESIGNPOD_DIR, CANVAS_OPS_DIR), { recursive: true, force: true }).catch(
           () => undefined,
         );
       } else {
-        await rm(join(root, LOOM_DIR, PROJECTS_DIR, cleanId), {
+        await rm(join(root, DESIGNPOD_DIR, PROJECTS_DIR, cleanId), {
           recursive: true,
           force: true,
         }).catch(() => undefined);
@@ -4851,7 +4851,7 @@ export class LoomCanvasStore {
   async listThumbnailFileNames(agentId: string): Promise<Set<string>> {
     const root = this.workspaceRoot(agentId);
     const realRoot = await realpath(root).catch(() => root);
-    const thumbsDir = join(realRoot, LOOM_DIR, "thumbs");
+    const thumbsDir = join(realRoot, DESIGNPOD_DIR, "thumbs");
     try {
       const names = await readdir(thumbsDir);
       return new Set(names.filter((name) => /^[a-f0-9]{16}-\d+\.jpg$/.test(name)));
@@ -4871,7 +4871,7 @@ export class LoomCanvasStore {
     if (!cleanRel) throw new LoomPathForbiddenError();
     const root = this.workspaceRoot(agentId);
     const realRoot = await realpath(root).catch(() => root);
-    const thumbsDir = join(realRoot, LOOM_DIR, "thumbs");
+    const thumbsDir = join(realRoot, DESIGNPOD_DIR, "thumbs");
     await mkdir(thumbsDir, { recursive: true });
     const fileName = this.getThumbnailFileName(cleanRel, mtimeMs, variant);
     const hashPrefix = `${fileName.slice(0, 16)}-`;
@@ -4897,7 +4897,7 @@ export class LoomCanvasStore {
     if (!/^[a-f0-9]{16}-\d+\.jpg$/.test(filename)) return null;
     const root = this.workspaceRoot(agentId);
     const realRoot = await realpath(root).catch(() => root);
-    const target = join(realRoot, LOOM_DIR, "thumbs", filename);
+    const target = join(realRoot, DESIGNPOD_DIR, "thumbs", filename);
     if (!isPathInside(realRoot, target)) return null;
     try {
       return await readFile(target);
@@ -5002,8 +5002,8 @@ export class LoomCanvasStore {
   ): { dir: string; stateFile: string; opsDir: string } {
     const dir =
       projectId === DEFAULT_PROJECT_ID
-        ? join(root, LOOM_DIR)
-        : join(root, LOOM_DIR, PROJECTS_DIR, projectId);
+        ? join(root, DESIGNPOD_DIR)
+        : join(root, DESIGNPOD_DIR, PROJECTS_DIR, projectId);
     return {
       dir,
       stateFile: join(dir, CANVAS_STATE_FILE),
@@ -5012,7 +5012,7 @@ export class LoomCanvasStore {
   }
 
   private async ensureProjectsIndexLocked(root: string): Promise<PersistedProjectsIndex> {
-    const indexPath = join(root, LOOM_DIR, PROJECTS_INDEX_FILE);
+    const indexPath = join(root, DESIGNPOD_DIR, PROJECTS_INDEX_FILE);
     try {
       const raw = await readFile(indexPath, "utf8");
       const parsed = JSON.parse(raw);
@@ -5058,7 +5058,7 @@ export class LoomCanvasStore {
     }
 
     let fallbackTime = new Date().toISOString();
-    const legacyStatePath = join(root, LOOM_DIR, CANVAS_STATE_FILE);
+    const legacyStatePath = join(root, DESIGNPOD_DIR, CANVAS_STATE_FILE);
     try {
       const rawLegacy = await readFile(legacyStatePath, "utf8");
       const parsedLegacy = JSON.parse(rawLegacy);
@@ -5098,7 +5098,7 @@ export class LoomCanvasStore {
     root: string,
     index: PersistedProjectsIndex,
   ): Promise<void> {
-    const dir = join(root, LOOM_DIR);
+    const dir = join(root, DESIGNPOD_DIR);
     await mkdir(dir, { recursive: true });
     const file = join(dir, PROJECTS_INDEX_FILE);
     const tmp = join(dir, `.${PROJECTS_INDEX_FILE}.${randomUUID().slice(0, 8)}.tmp`);

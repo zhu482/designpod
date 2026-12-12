@@ -27,7 +27,7 @@ export const docker = dockerSocketPath
   ? new Docker({ socketPath: dockerSocketPath })
   : new Docker();
 const computerContext =
-  process.env.ODB_COMPUTER_CONTEXT ??
+  process.env.DESIGNPOD_COMPUTER_CONTEXT ??
   path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../computer");
 export const ensureComputerImage = computerImageEnsurer(docker, COMPUTER_IMAGE, computerContext);
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");

@@ -17,8 +17,8 @@ import {
 
 export function computerControlEndpoint(info: Docker.ContainerInspectInfo) {
   const token = info.Config.Env?.find((value) =>
-    value.startsWith("ODB_COMPUTER_CONTROL_TOKEN="),
-  )?.slice("ODB_COMPUTER_CONTROL_TOKEN=".length);
+    value.startsWith("DESIGNPOD_COMPUTER_CONTROL_TOKEN="),
+  )?.slice("DESIGNPOD_COMPUTER_CONTROL_TOKEN=".length);
   const publishedHostPort = controlViaLoopback
     ? publishedLoopbackControlHostPort(info.NetworkSettings?.Ports)
     : undefined;

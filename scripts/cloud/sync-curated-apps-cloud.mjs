@@ -18,9 +18,9 @@ const DEFAULT_INPUT = path.join(REPO_ROOT, "data", "loom-engine", "curated-apps"
 const DEFAULT_ICONS_DIR = path.join(REPO_ROOT, "data", "loom-engine", "curated-apps", "icons");
 const DEFAULT_TARGET = defaultMirrorTarget("curated-apps");
 // biome-ignore lint/suspicious/noUndeclaredEnvVars: operator CLI override, not a turbo build input
-const ENV_CURATED_CDN_BASE = process.env.LOOM_CURATED_APPS_CDN_BASE?.trim();
+const ENV_CURATED_CDN_BASE = process.env.DESIGNPOD_CURATED_APPS_CDN_BASE?.trim();
 // biome-ignore lint/suspicious/noUndeclaredEnvVars: operator CLI override, not a turbo build input
-const ENV_ASSETS_MIRROR_URL = process.env.LOOM_ASSETS_MIRROR_URL?.trim();
+const ENV_ASSETS_MIRROR_URL = process.env.DESIGNPOD_ASSETS_MIRROR_URL?.trim();
 const DEFAULT_PUBLIC_BASE = (
   ENV_CURATED_CDN_BASE ||
   `${(ENV_ASSETS_MIRROR_URL || "https://assets.bezier.top").replace(/\/+$/, "")}/curated-apps`

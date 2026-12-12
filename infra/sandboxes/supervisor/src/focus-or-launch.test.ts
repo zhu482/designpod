@@ -29,14 +29,14 @@ describe("focus-or-launch desktop helper", () => {
           path.join(bin, "wmctrl"),
           [
             "#!/bin/sh",
-            'if [ "$1" = "-lxp" ]; then cat "$ODB_TEST_WINDOWS";',
-            'else printf "wmctrl %s\\n" "$*" >> "$ODB_TEST_ARGS"; fi',
+            'if [ "$1" = "-lxp" ]; then cat "$DESIGNPOD_TEST_WINDOWS";',
+            'else printf "wmctrl %s\\n" "$*" >> "$DESIGNPOD_TEST_ARGS"; fi',
           ].join("\n"),
         );
         for (const name of ["xterm", "odb-browser"]) {
           writeFileSync(
             path.join(bin, name),
-            `#!/bin/sh\nprintf '${name} %s\\n' "$*" >> "$ODB_TEST_ARGS"\n`,
+            `#!/bin/sh\nprintf '${name} %s\\n' "$*" >> "$DESIGNPOD_TEST_ARGS"\n`,
           );
         }
         // The listed windows are Chromium's, whatever browser the host has.
@@ -54,8 +54,8 @@ describe("focus-or-launch desktop helper", () => {
               env: {
                 ...process.env,
                 PATH: `${bin}${path.delimiter}${process.env.PATH ?? ""}`,
-                ODB_TEST_WINDOWS: windows,
-                ODB_TEST_ARGS: argvLog,
+                DESIGNPOD_TEST_WINDOWS: windows,
+                DESIGNPOD_TEST_ARGS: argvLog,
               },
               encoding: "utf8",
             },
@@ -98,7 +98,7 @@ describe("focus-or-launch desktop helper", () => {
           path.join(bin, "odb-browser"),
           [
             "#!/bin/sh",
-            'printf \'odb-browser %s\\n\' "$*" >> "$ODB_TEST_ARGS"',
+            'printf \'odb-browser %s\\n\' "$*" >> "$DESIGNPOD_TEST_ARGS"',
             `echo $$ >> ${JSON.stringify(pids)}`,
             "exec sleep 30",
             "",

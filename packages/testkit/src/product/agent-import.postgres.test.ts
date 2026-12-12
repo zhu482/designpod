@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { EncryptedSecretStore, InMemoryRealtimeFanout } from "@designpod/adapters";
 import type { AgentImportPlan, Bot, MemoryDocument } from "@designpod/contracts";
-import { ODB_BOT_EXPORT_PATH } from "@designpod/contracts";
+import { DESIGNPOD_BOT_EXPORT_PATH } from "@designpod/contracts";
 import {
   agentImportSelection,
   agentImportUncheckedByDefault,
@@ -629,8 +629,8 @@ describeIntegration("agent import", () => {
   });
 
   it("honors a deployment model provider allowlist on connect and import", async () => {
-    const savedAllowlist = process.env.ODB_MODEL_PROVIDER_ALLOWLIST;
-    process.env.ODB_MODEL_PROVIDER_ALLOWLIST = "google";
+    const savedAllowlist = process.env.DESIGNPOD_MODEL_PROVIDER_ALLOWLIST;
+    process.env.DESIGNPOD_MODEL_PROVIDER_ALLOWLIST = "google";
     try {
       const cookie = await signup(app, `import-allowlist-${stamp}@odb.test`, "Allowlist User");
       const user = await db.user.findUniqueOrThrow({
@@ -687,8 +687,8 @@ describeIntegration("agent import", () => {
       expect(create.status).toBe(400);
       expect(await db.bot.count()).toBe(botsBefore);
     } finally {
-      if (savedAllowlist === undefined) delete process.env.ODB_MODEL_PROVIDER_ALLOWLIST;
-      else process.env.ODB_MODEL_PROVIDER_ALLOWLIST = savedAllowlist;
+      if (savedAllowlist === undefined) delete process.env.DESIGNPOD_MODEL_PROVIDER_ALLOWLIST;
+      else process.env.DESIGNPOD_MODEL_PROVIDER_ALLOWLIST = savedAllowlist;
     }
   });
 
@@ -990,7 +990,7 @@ describeIntegration("agent import", () => {
     });
     const sent = (name: string) => [
       {
-        path: ODB_BOT_EXPORT_PATH,
+        path: DESIGNPOD_BOT_EXPORT_PATH,
         content: JSON.stringify(readOdbBotExport(JSON.stringify(exported(name)))),
       },
     ];

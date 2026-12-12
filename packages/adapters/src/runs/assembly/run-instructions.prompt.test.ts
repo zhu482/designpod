@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   connectedPluginsInstruction,
-  LOOM_STUDIO_SYSTEM_PROMPT,
-  ODB_PLATFORM_INSTRUCTION,
+  DESIGNPOD_STUDIO_SYSTEM_PROMPT,
+  DESIGNPOD_PLATFORM_INSTRUCTION,
   taughtSkillsInstruction,
   userTurnInstructions,
 } from "./run-instructions.prompt.js";
@@ -41,37 +41,37 @@ describe("taughtSkillsInstruction", () => {
   });
 });
 
-describe("LOOM_STUDIO_SYSTEM_PROMPT", () => {
-  it("aliases ODB_PLATFORM_INSTRUCTION to the unified Loom Studio charter", () => {
-    expect(ODB_PLATFORM_INSTRUCTION).toBe(LOOM_STUDIO_SYSTEM_PROMPT);
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("<precedence_and_persona>");
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("<designer_dna_and_voice>");
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("Designer's thinking order");
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("User-experience (UX) lens first");
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("Have taste and spine");
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("Confirm once before destructive deletes");
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("never dump raw error JSON/stack traces");
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("Keep it short, plain, and human");
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain(
+describe("DESIGNPOD_STUDIO_SYSTEM_PROMPT", () => {
+  it("aliases DESIGNPOD_PLATFORM_INSTRUCTION to the unified Loom Studio charter", () => {
+    expect(DESIGNPOD_PLATFORM_INSTRUCTION).toBe(DESIGNPOD_STUDIO_SYSTEM_PROMPT);
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("<precedence_and_persona>");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("<designer_dna_and_voice>");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("Designer's thinking order");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("User-experience (UX) lens first");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("Have taste and spine");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("Confirm once before destructive deletes");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("never dump raw error JSON/stack traces");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("Keep it short, plain, and human");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain(
       "never use `save_page` for Loom Canvas deliverables",
     );
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).not.toContain(
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).not.toContain(
       "pass 1–3 bespoke new photos inline via `images`",
     );
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("botInstructions");
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("Enhance vague briefs before generating");
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("platform & page type");
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("[Subject] + [Action/State]");
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("[Cinematography/Camera Move]");
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("Vocalize your visual direction");
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("Never echo internal XML markers");
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("DESIGN.md");
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("loom_generate_artifact");
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("loom_search_library_assets");
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("pending: true");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("botInstructions");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("Enhance vague briefs before generating");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("platform & page type");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("[Subject] + [Action/State]");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("[Cinematography/Camera Move]");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("Vocalize your visual direction");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("Never echo internal XML markers");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("DESIGN.md");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_generate_artifact");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_search_library_assets");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("pending: true");
   });
 
-  it("places LOOM_STUDIO_SYSTEM_PROMPT first in userTurnInstructions without duplicating Loom routing blocks", () => {
+  it("places DESIGNPOD_STUDIO_SYSTEM_PROMPT first in userTurnInstructions without duplicating Loom routing blocks", () => {
     const blocks = userTurnInstructions({
       botInstructions: "Custom persona",
       groupContext: undefined,
@@ -90,7 +90,7 @@ describe("LOOM_STUDIO_SYSTEM_PROMPT", () => {
       replyGuidance: "Be concise.",
     }).filter((entry): entry is string => Boolean(entry));
 
-    expect(blocks[0]).toBe(LOOM_STUDIO_SYSTEM_PROMPT);
+    expect(blocks[0]).toBe(DESIGNPOD_STUDIO_SYSTEM_PROMPT);
     expect(blocks[1]).toBe("Custom persona");
     expect(blocks.filter((entry) => entry.includes("<loom-canvas-map>"))).toHaveLength(1);
     expect(blocks.filter((entry) => entry.includes("loom_search_library_assets"))).toHaveLength(1);

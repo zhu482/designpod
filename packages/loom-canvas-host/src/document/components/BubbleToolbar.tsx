@@ -19,7 +19,7 @@ import {
 import React from "react";
 import { useLoomDocumentEditorContext } from "../editor-context";
 import { createDefaultDatabaseAttrs } from "../markdown-codec";
-import { LOOM_BG_COLORS, LOOM_TEXT_COLORS } from "../palette";
+import { DESIGNPOD_BG_COLORS, DESIGNPOD_TEXT_COLORS } from "../palette";
 import { DocTooltip } from "./DocTooltip";
 import type { PromptDialogRequest } from "./PromptDialog";
 
@@ -491,7 +491,7 @@ export const BubbleToolbar: React.FC<BubbleToolbarProps> = ({
               {isZh ? "文字颜色" : "Text color"}
             </div>
             <div className="loom-doc-color-grid">
-              {LOOM_TEXT_COLORS.map((swatch) => {
+              {DESIGNPOD_TEXT_COLORS.map((swatch) => {
                 const selected = (swatch.value === "" && !currentColor) || (swatch.value !== "" && currentColor === swatch.value);
                 return (
                   <button
@@ -525,7 +525,7 @@ export const BubbleToolbar: React.FC<BubbleToolbarProps> = ({
               {isZh ? "背景高亮" : "Background"}
             </div>
             <div className="loom-doc-color-grid">
-              {LOOM_BG_COLORS.map((swatch) => {
+              {DESIGNPOD_BG_COLORS.map((swatch) => {
                 const selected = (swatch.value === "" && !currentBg) || (swatch.value !== "" && currentBg === swatch.value);
                 return (
                   <button

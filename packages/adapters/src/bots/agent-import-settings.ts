@@ -12,7 +12,7 @@ import {
   AGENT_IMPORT_MAX_FILE_LENGTH,
   isValidTimeZone,
   McpServerConfigInput as McpServerConfigSchema,
-  ODB_BOT_EXPORT_PATH,
+  DESIGNPOD_BOT_EXPORT_PATH,
 } from "@designpod/contracts";
 import type { GrokBot, RoutineTriggersAvailable } from "@designpod/core";
 import {
@@ -201,7 +201,7 @@ export function readBotExportImportSettings(
   file: AgentImportFile,
   triggers: RoutineTriggersAvailable,
 ): (AgentImportSettings & { keyValues: Map<string, string> }) | null {
-  if (file.path === ODB_BOT_EXPORT_PATH) {
+  if (file.path === DESIGNPOD_BOT_EXPORT_PATH) {
     const exported = readOdbBotImportJson(file.content);
     return exported ? readOdbBotImportSettings(exported) : null;
   }

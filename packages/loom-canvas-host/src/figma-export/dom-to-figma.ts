@@ -905,7 +905,7 @@ export async function convertDocumentToFigmaClipboard(
     nodeChanges,
     blobs: blobTable.getBlobs(),
     pasteID: Math.floor(Math.random() * 1_000_000_000),
-    pasteFileKey: "ODB_WEB_EXPORT",
+    pasteFileKey: "DESIGNPOD_WEB_EXPORT",
     pasteIsPartiallyOutsideEnclosingFrame: false,
     isCut: false,
     pasteEditorType: "DESIGN",

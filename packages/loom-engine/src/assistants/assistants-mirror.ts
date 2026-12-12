@@ -172,9 +172,9 @@ export function createAssistantsMirror(
 
   const isDisabledInTest = (): boolean =>
     (env.VITEST === "true" || env.NODE_ENV === "test") &&
-    !env.LOOM_ASSISTANTS_CDN_BASE?.trim() &&
-    !env.LOOM_ASSETS_MIRROR_URL?.trim() &&
-    !env.LOOM_GALLERY_MIRROR_URL?.trim();
+    !env.DESIGNPOD_ASSISTANTS_CDN_BASE?.trim() &&
+    !env.DESIGNPOD_ASSETS_MIRROR_URL?.trim() &&
+    !env.DESIGNPOD_GALLERY_MIRROR_URL?.trim();
 
   function cacheRoot(): string {
     return dataDir

@@ -27,7 +27,7 @@ export function presentationDisplayName(filePath: string, locale?: string | null
   return stem;
 }
 
-export const LOOM_PRESENTATION_SAVED_EVENT = "loom:presentation-saved";
+export const DESIGNPOD_PRESENTATION_SAVED_EVENT = "loom:presentation-saved";
 
 export interface LoomPresentationSavedDetail {
   agentId: string;
@@ -40,7 +40,7 @@ export interface LoomPresentationSavedDetail {
 export function dispatchPresentationSaved(detail: LoomPresentationSavedDetail): void {
   if (typeof window === "undefined") return;
   window.dispatchEvent(
-    new CustomEvent<LoomPresentationSavedDetail>(LOOM_PRESENTATION_SAVED_EVENT, { detail }),
+    new CustomEvent<LoomPresentationSavedDetail>(DESIGNPOD_PRESENTATION_SAVED_EVENT, { detail }),
   );
 }
 

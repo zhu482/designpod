@@ -118,7 +118,7 @@ describe("computer render node", () => {
       spaceId: "s",
       homePath: "/data/x",
     };
-    const intent = "ODB_BROWSER_GPU=1";
+    const intent = "DESIGNPOD_BROWSER_GPU=1";
     expect(containerCreateOptions(base).Env).not.toContain(intent);
     // Compute GPUs are for programs; the browser keeps software rendering with them alone.
     expect(containerCreateOptions({ ...base, computeGpus: -1 }).Env).not.toContain(intent);

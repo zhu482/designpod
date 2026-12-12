@@ -4,14 +4,14 @@ import { join } from "node:path";
 import { readLoomBotDisabledSkillsSync } from "@designpod/studio-engine/lifecycle-cleanup";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runOneShotModelPrompt } from "../../models/model-oneshot.js";
-import { LOOM_TOOL_NAMES, loomTools } from "../../tools/builtin-loom.tool-definition.js";
+import { DESIGNPOD_TOOL_NAMES, loomTools } from "../../tools/builtin-loom.tool-definition.js";
 import { BUILTIN_AGENT_SKILLS } from "../../tools/builtin-skills.prompt.js";
 import {
   CORE_BUILTIN_TOOL_NAMES,
   findBuiltinTools,
   partitionTools,
 } from "../../tools/builtin-tool-bridge.js";
-import { LOOM_STUDIO_SYSTEM_PROMPT } from "../assembly/run-instructions.prompt.js";
+import { DESIGNPOD_STUDIO_SYSTEM_PROMPT } from "../assembly/run-instructions.prompt.js";
 import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall } from "./run-tool-gate.js";
 import { loomToolHandlers } from "./run-tools-loom.js";
@@ -169,8 +169,8 @@ async function runTool(
 
 describe("Module 5: skills isolation, loom_bot_skills, loom_skill_marketplace & bilingual triggers", () => {
   it("registers loom_bot_skills & loom_skill_marketplace as Tier-2 deferred tools discoverable via find_tool", async () => {
-    expect(LOOM_TOOL_NAMES).toContain("loom_bot_skills");
-    expect(LOOM_TOOL_NAMES).toContain("loom_skill_marketplace");
+    expect(DESIGNPOD_TOOL_NAMES).toContain("loom_bot_skills");
+    expect(DESIGNPOD_TOOL_NAMES).toContain("loom_skill_marketplace");
     expect(CORE_BUILTIN_TOOL_NAMES.has("loom_bot_skills")).toBe(false);
     expect(CORE_BUILTIN_TOOL_NAMES.has("loom_skill_marketplace")).toBe(false);
 
@@ -346,8 +346,8 @@ describe("Module 5: skills isolation, loom_bot_skills, loom_skill_marketplace & 
       expect(/[\u4e00-\u9fff]/.test(skill.description)).toBe(true);
       expect(/[A-Za-z]/.test(skill.description)).toBe(true);
     }
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("loom_bot_skills");
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("loom_skill_marketplace");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_bot_skills");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_skill_marketplace");
   });
 });
 

@@ -132,7 +132,7 @@ export interface LoomReasoningSavedDetail {
   stats: LoomReasoningStats;
 }
 
-export declare const LOOM_REASONING_SAVED_EVENT: string;
+export declare const DESIGNPOD_REASONING_SAVED_EVENT: string;
 export declare function isReasoningFilePath(filePath: string): boolean;
 export declare function isMarkdownFilePath(filePath: string): boolean;
 export declare function reasoningDisplayName(filePath: string): string;
@@ -232,7 +232,7 @@ export interface LoomWebEditorHandle {
   unmount: () => void;
 }
 
-export declare const LOOM_WEB_SAVED_EVENT: string;
+export declare const DESIGNPOD_WEB_SAVED_EVENT: string;
 export declare const DEFAULT_NEW_WEBPAGE_HTML: string;
 export declare function isWebPageFilePath(filePath: string): boolean;
 export declare function webPageDisplayName(filePath: string): string;
@@ -321,7 +321,7 @@ export interface LoomPresentationEditorHandle {
   unmount: () => void;
 }
 
-export declare const LOOM_PRESENTATION_SAVED_EVENT: string;
+export declare const DESIGNPOD_PRESENTATION_SAVED_EVENT: string;
 export declare const DEFAULT_BLANK_SLIDE_BODY: string;
 export declare const DEFAULT_NEW_PRESENTATION_HTML: string;
 export declare const PRESENTATION_ASPECT_RATIOS: readonly LoomPresentationAspectRatioOption[];
@@ -438,7 +438,7 @@ export interface LoomVideoExportJobStatus {
   error?: string | undefined;
 }
 
-export declare const LOOM_VIDEO_EXPORTED_EVENT: string;
+export declare const DESIGNPOD_VIDEO_EXPORTED_EVENT: string;
 export declare function isVideoFilePath(filePath: string): boolean;
 export declare function isTimelineManifestPath(filePath: string): boolean;
 export declare function videoDisplayName(filePath: string, locale?: string | null): string;
@@ -620,7 +620,7 @@ export interface LoomCanvasCardSummary {
   kindLabel: string;
 }
 
-export declare const LOOM_LOCAL_SERVER_ID: string;
+export declare const DESIGNPOD_LOCAL_SERVER_ID: string;
 export declare function readStoredOpenProjectIds(
   serverId: string,
   agentId: string,

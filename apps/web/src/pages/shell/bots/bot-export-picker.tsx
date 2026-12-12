@@ -4,7 +4,7 @@ import {
   AGENT_IMPORT_MAX_BATCH,
   AGENT_IMPORT_MAX_TOTAL_LENGTH,
   GROK_BOT_EXPORT_MAX_LENGTH,
-  ODB_BOT_EXPORT_PATH,
+  DESIGNPOD_BOT_EXPORT_PATH,
 } from "@designpod/contracts";
 import { AGENT_IMPORT_NOT_FOUND, newClientId } from "@designpod/core";
 import { Button, Checkbox, Label } from "@designpod/ui-web";
@@ -37,7 +37,7 @@ export function BotExportPicker({
   onError,
 }: {
   bots: readonly ExportedBot[];
-  path: typeof GROK_BOT_EXPORT_PATH | typeof ODB_BOT_EXPORT_PATH;
+  path: typeof GROK_BOT_EXPORT_PATH | typeof DESIGNPOD_BOT_EXPORT_PATH;
   batch: ExportBatch;
   setBatch: Dispatch<SetStateAction<ExportBatch>>;
   /** One import key per Bot, so a retried import returns the bot it made. */
@@ -50,7 +50,7 @@ export function BotExportPicker({
   onError: (err: unknown) => void;
 }) {
   const { t } = useLingui();
-  const odb = path === ODB_BOT_EXPORT_PATH;
+  const odb = path === DESIGNPOD_BOT_EXPORT_PATH;
   const importable = bots.filter((bot) => bot.refusal === undefined);
   const picked = importable.filter(({ id }) => !batch.unpicked.has(id) && !batch.created.has(id));
   const first = bots.map(({ id }) => batch.created.get(id)).find(Boolean);

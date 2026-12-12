@@ -746,8 +746,8 @@ describe("IncusSandboxProvider", () => {
     ["fd42::8", "http://[fd42::8]:6100/embed.html", ":::6100"],
   ])("serves screens from the instance address %s", async (address, url, bind) => {
     const fake = new FakeIncus((command) =>
-      command.some((arg) => arg.includes("ODB_DESKTOP="))
-        ? { stdout: "ODB_DESKTOP=0:token\n" }
+      command.some((arg) => arg.includes("DESIGNPOD_DESKTOP="))
+        ? { stdout: "DESIGNPOD_DESKTOP=0:token\n" }
         : {},
     );
     fake.instances.set("box", running("bot-a", address));
@@ -769,7 +769,7 @@ describe("IncusSandboxProvider", () => {
   });
 
   it("attaches the controlled terminal without replacing the bot run screen fence", async () => {
-    const fake = new FakeIncus(() => ({ stdout: "ODB_DESKTOP=0:view-token\n" }));
+    const fake = new FakeIncus(() => ({ stdout: "DESIGNPOD_DESKTOP=0:view-token\n" }));
     fake.instances.set("box", running());
     await providerFor(fake).connectTerminal(
       computer,

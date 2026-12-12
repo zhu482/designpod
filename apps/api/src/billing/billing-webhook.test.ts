@@ -134,7 +134,7 @@ describe("billing checkout return", () => {
     const { app, syncForActor } = mount(() => null, { actor: null });
     const res = await app.request(`${BILLING_RETURN_PATH}?client=mobile`);
     expect(res.status).toBe(303);
-    expect(res.headers.get("location")).toBe("opendesignbot://billing");
+    expect(res.headers.get("location")).toBe("designpod://billing");
     expect(syncForActor).not.toHaveBeenCalled();
   });
 

@@ -28,7 +28,7 @@ shutdown() {
 }
 trap shutdown TERM INT
 
-if [[ -n "${ODB_COMPUTER_CONTROL_TOKEN:-}" ]]; then
+if [[ -n "${DESIGNPOD_COMPUTER_CONTROL_TOKEN:-}" ]]; then
   while true; do
     /usr/local/bin/odb-computer-control
     sleep 1

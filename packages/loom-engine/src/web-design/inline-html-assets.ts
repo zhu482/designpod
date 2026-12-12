@@ -12,7 +12,7 @@ const INLINEABLE_IMAGE_MIMES: Record<string, string> = {
   ".ico": "image/x-icon",
 };
 
-const LOOM_AGENT_FILE_PATH_RE = /^\/api\/loom\/files\/agent\/([^/]+)\/(.+)$/;
+const DESIGNPOD_AGENT_FILE_PATH_RE = /^\/api\/loom\/files\/agent\/([^/]+)\/(.+)$/;
 
 const HTML_ASSET_ATTR_RE = /(\b(?:src|poster|href)\s*=\s*)(["'])([^"']+)\2/gi;
 
@@ -81,7 +81,7 @@ function parseLocalImageRef(
   const clean = stripQueryAndHash(trimmed);
   if (!clean) return null;
 
-  const loomMatch = LOOM_AGENT_FILE_PATH_RE.exec(clean);
+  const loomMatch = DESIGNPOD_AGENT_FILE_PATH_RE.exec(clean);
   if (loomMatch) {
     const rawAgentId = loomMatch[1];
     const rawRel = loomMatch[2];

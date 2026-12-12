@@ -13,7 +13,7 @@ import {
 } from "@designpod/canvas-contracts/ipc";
 import { isDynamicRecord, isMissingFileError, writeFileAtomically } from "../fs-utils.js";
 import type { LoomEngineHost } from "../host.js";
-import { findLoomMediaProvider, LOOM_MEDIA_PROVIDERS } from "./models.js";
+import { findLoomMediaProvider, DESIGNPOD_MEDIA_PROVIDERS } from "./models.js";
 import { loomMediaRuntimeDefaults } from "./runtime.js";
 
 export interface LoomMediaSecretCipher {
@@ -79,42 +79,42 @@ export interface ResolvedProviderCredentials {
 }
 
 const ENV_KEY_CANDIDATES: Readonly<Partial<Record<LoomMediaProviderId, readonly string[]>>> = {
-  fal: ["LOOM_FAL_API_KEY", "FAL_KEY"],
-  replicate: ["LOOM_REPLICATE_API_TOKEN", "REPLICATE_API_TOKEN"],
-  openrouter: ["LOOM_OPENROUTER_API_KEY", "OPENROUTER_API_KEY"],
-  volcengine: ["LOOM_VOLCENGINE_API_KEY", "ARK_API_KEY", "VOLCENGINE_API_KEY"],
-  nanobanana: ["LOOM_NANOBANANA_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"],
-  openai: ["LOOM_OPENAI_API_KEY", "OPENAI_API_KEY", "AZURE_API_KEY", "AZURE_OPENAI_API_KEY"],
-  grok: ["LOOM_GROK_API_KEY", "XAI_API_KEY"],
-  minimax: ["LOOM_MINIMAX_API_KEY", "MINIMAX_API_KEY"],
-  kling: ["LOOM_KLING_ACCESS_KEY", "KLING_ACCESS_KEY"],
-  dashscope: ["LOOM_DASHSCOPE_API_KEY", "DASHSCOPE_API_KEY"],
-  siliconflow: ["LOOM_SILICONFLOW_API_KEY", "SILICONFLOW_API_KEY"],
-  bfl: ["LOOM_BFL_API_KEY", "BFL_API_KEY"],
-  ideogram: ["LOOM_IDEOGRAM_API_KEY", "IDEOGRAM_API_KEY"],
-  recraft: ["LOOM_RECRAFT_API_KEY", "RECRAFT_API_KEY"],
-  runway: ["LOOM_RUNWAY_API_KEY", "RUNWAYML_API_SECRET", "RUNWAY_API_KEY"],
-  luma: ["LOOM_LUMA_API_KEY", "LUMAAI_API_KEY", "LUMA_API_KEY"],
-  vidu: ["LOOM_VIDU_API_KEY", "VIDU_API_KEY"],
-  elevenlabs: ["LOOM_ELEVENLABS_API_KEY", "ELEVENLABS_API_KEY"],
-  midjourney: ["LOOM_MIDJOURNEY_API_KEY", "MIDJOURNEY_API_KEY"],
-  suno: ["LOOM_SUNO_API_KEY", "SUNO_API_KEY"],
-  "custom-image": ["LOOM_CUSTOM_IMAGE_API_KEY", "CUSTOM_IMAGE_API_KEY"],
-  "custom-video": ["LOOM_CUSTOM_VIDEO_API_KEY", "CUSTOM_VIDEO_API_KEY"],
-  "custom-music": ["LOOM_CUSTOM_MUSIC_API_KEY", "CUSTOM_MUSIC_API_KEY"],
+  fal: ["DESIGNPOD_FAL_API_KEY", "FAL_KEY"],
+  replicate: ["DESIGNPOD_REPLICATE_API_TOKEN", "REPLICATE_API_TOKEN"],
+  openrouter: ["DESIGNPOD_OPENROUTER_API_KEY", "OPENROUTER_API_KEY"],
+  volcengine: ["DESIGNPOD_VOLCENGINE_API_KEY", "ARK_API_KEY", "VOLCENGINE_API_KEY"],
+  nanobanana: ["DESIGNPOD_NANOBANANA_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"],
+  openai: ["DESIGNPOD_OPENAI_API_KEY", "OPENAI_API_KEY", "AZURE_API_KEY", "AZURE_OPENAI_API_KEY"],
+  grok: ["DESIGNPOD_GROK_API_KEY", "XAI_API_KEY"],
+  minimax: ["DESIGNPOD_MINIMAX_API_KEY", "MINIMAX_API_KEY"],
+  kling: ["DESIGNPOD_KLING_ACCESS_KEY", "KLING_ACCESS_KEY"],
+  dashscope: ["DESIGNPOD_DASHSCOPE_API_KEY", "DASHSCOPE_API_KEY"],
+  siliconflow: ["DESIGNPOD_SILICONFLOW_API_KEY", "SILICONFLOW_API_KEY"],
+  bfl: ["DESIGNPOD_BFL_API_KEY", "BFL_API_KEY"],
+  ideogram: ["DESIGNPOD_IDEOGRAM_API_KEY", "IDEOGRAM_API_KEY"],
+  recraft: ["DESIGNPOD_RECRAFT_API_KEY", "RECRAFT_API_KEY"],
+  runway: ["DESIGNPOD_RUNWAY_API_KEY", "RUNWAYML_API_SECRET", "RUNWAY_API_KEY"],
+  luma: ["DESIGNPOD_LUMA_API_KEY", "LUMAAI_API_KEY", "LUMA_API_KEY"],
+  vidu: ["DESIGNPOD_VIDU_API_KEY", "VIDU_API_KEY"],
+  elevenlabs: ["DESIGNPOD_ELEVENLABS_API_KEY", "ELEVENLABS_API_KEY"],
+  midjourney: ["DESIGNPOD_MIDJOURNEY_API_KEY", "MIDJOURNEY_API_KEY"],
+  suno: ["DESIGNPOD_SUNO_API_KEY", "SUNO_API_KEY"],
+  "custom-image": ["DESIGNPOD_CUSTOM_IMAGE_API_KEY", "CUSTOM_IMAGE_API_KEY"],
+  "custom-video": ["DESIGNPOD_CUSTOM_VIDEO_API_KEY", "CUSTOM_VIDEO_API_KEY"],
+  "custom-music": ["DESIGNPOD_CUSTOM_MUSIC_API_KEY", "CUSTOM_MUSIC_API_KEY"],
 };
 
 const ENV_SECRET_KEY_CANDIDATES: Readonly<Partial<Record<LoomMediaProviderId, readonly string[]>>> =
   {
-    kling: ["LOOM_KLING_SECRET_KEY", "KLING_SECRET_KEY"],
+    kling: ["DESIGNPOD_KLING_SECRET_KEY", "KLING_SECRET_KEY"],
   };
 
 const ENV_BASE_URL_CANDIDATES: Readonly<Partial<Record<LoomMediaProviderId, readonly string[]>>> = {
-  nanobanana: ["LOOM_NANOBANANA_BASE_URL", "GOOGLE_GEMINI_BASE_URL", "GEMINI_BASE_URL"],
-  openai: ["LOOM_OPENAI_BASE_URL", "OPENAI_BASE_URL"],
-  volcengine: ["LOOM_VOLCENGINE_BASE_URL", "ARK_BASE_URL"],
-  openrouter: ["LOOM_OPENROUTER_BASE_URL", "OPENROUTER_BASE_URL"],
-  grok: ["LOOM_GROK_BASE_URL", "XAI_BASE_URL"],
+  nanobanana: ["DESIGNPOD_NANOBANANA_BASE_URL", "GOOGLE_GEMINI_BASE_URL", "GEMINI_BASE_URL"],
+  openai: ["DESIGNPOD_OPENAI_BASE_URL", "OPENAI_BASE_URL"],
+  volcengine: ["DESIGNPOD_VOLCENGINE_BASE_URL", "ARK_BASE_URL"],
+  openrouter: ["DESIGNPOD_OPENROUTER_BASE_URL", "OPENROUTER_BASE_URL"],
+  grok: ["DESIGNPOD_GROK_BASE_URL", "XAI_BASE_URL"],
 };
 
 function resolveEnvBaseUrl(
@@ -450,7 +450,7 @@ export class LoomMediaConfigStore {
       };
     };
 
-    for (const spec of LOOM_MEDIA_PROVIDERS) {
+    for (const spec of DESIGNPOD_MEDIA_PROVIDERS) {
       const health = getProviderHealth?.(spec.id);
       if (spec.id === "codex") {
         providers[spec.id] = {

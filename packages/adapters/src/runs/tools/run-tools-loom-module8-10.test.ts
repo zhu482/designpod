@@ -8,14 +8,14 @@ import {
 import { LoomNotificationChannelStore } from "@designpod/studio-engine/notification-channels";
 import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LOOM_TOOL_NAMES, loomTools } from "../../tools/builtin-loom.tool-definition.js";
+import { DESIGNPOD_TOOL_NAMES, loomTools } from "../../tools/builtin-loom.tool-definition.js";
 import { BUILTIN_AGENT_SKILLS } from "../../tools/builtin-skills.prompt.js";
 import {
   CORE_BUILTIN_TOOL_NAMES,
   findBuiltinTools,
   partitionTools,
 } from "../../tools/builtin-tool-bridge.js";
-import { LOOM_STUDIO_SYSTEM_PROMPT } from "../assembly/run-instructions.prompt.js";
+import { DESIGNPOD_STUDIO_SYSTEM_PROMPT } from "../assembly/run-instructions.prompt.js";
 import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall } from "./run-tool-gate.js";
 import { loomToolHandlers } from "./run-tools-loom.js";
@@ -203,7 +203,7 @@ describe("Module 8: Browser consolidation & skills", () => {
 
 describe("Module 9: Figma offline .fig import tool & Loom Figma skill", () => {
   it("registers loom_import_figma as Tier-2, unpacks .fig archive into workspace, places cards on canvas, and provides Loom Figma skill", async () => {
-    expect(LOOM_TOOL_NAMES).toContain("loom_import_figma");
+    expect(DESIGNPOD_TOOL_NAMES).toContain("loom_import_figma");
     expect(CORE_BUILTIN_TOOL_NAMES.has("loom_import_figma")).toBe(false);
     expect(loomTools.some((t) => t.name === "loom_import_figma")).toBe(true);
 
@@ -273,8 +273,8 @@ describe("Module 9: Figma offline .fig import tool & Loom Figma skill", () => {
 
 describe("Module 10: Notifications, Creative Habits & Collaboration skills", () => {
   it("lists/tests/sends notifications with confirmation guard and manages Creative Habits lifecycle", async () => {
-    expect(LOOM_TOOL_NAMES).toContain("loom_notification");
-    expect(LOOM_TOOL_NAMES).toContain("loom_habits");
+    expect(DESIGNPOD_TOOL_NAMES).toContain("loom_notification");
+    expect(DESIGNPOD_TOOL_NAMES).toContain("loom_habits");
     expect(CORE_BUILTIN_TOOL_NAMES.has("loom_notification")).toBe(false);
     expect(CORE_BUILTIN_TOOL_NAMES.has("loom_habits")).toBe(false);
 
@@ -409,8 +409,8 @@ describe("Module 10: Notifications, Creative Habits & Collaboration skills", () 
     expect(autoSkill?.content).toContain("loom_notification");
     expect(autoSkill?.content).toContain("loom_habits");
     expect(wfSkill?.content).toContain("loom_notification");
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("loom_import_figma");
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("loom_notification");
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("loom_habits");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_import_figma");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_notification");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_habits");
   });
 });

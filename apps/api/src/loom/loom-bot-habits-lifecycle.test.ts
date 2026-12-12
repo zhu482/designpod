@@ -609,7 +609,7 @@ describe("Creative Habits full-lifecycle stress & quality suite", () => {
       messages: [
         {
           id: "sys-1",
-          text: "帮我打开百度搜图\n\n<<<LOOM_HIDDEN_CONTEXT>>>\n不要绕开浏览器改用 web_search/web_fetch，也不要另开第二张浏览器卡片\n<<<END_LOOM_HIDDEN_CONTEXT>>>",
+          text: "帮我打开百度搜图\n\n<<<DESIGNPOD_HIDDEN_CONTEXT>>>\n不要绕开浏览器改用 web_search/web_fetch，也不要另开第二张浏览器卡片\n<<<END_LOOM_HIDDEN_CONTEXT>>>",
         },
         {
           id: "sys-2",
@@ -621,7 +621,7 @@ describe("Creative Habits full-lifecycle stress & quality suite", () => {
         },
         {
           id: "real-user-1",
-          text: "以后写产品文案直接先说结论，不要绕弯子 <<<LOOM_HIDDEN_CONTEXT>>> [当前画布项目：未命名项目 1] <<<END_LOOM_HIDDEN_CONTEXT>>>",
+          text: "以后写产品文案直接先说结论，不要绕弯子 <<<DESIGNPOD_HIDDEN_CONTEXT>>> [当前画布项目：未命名项目 1] <<<END_LOOM_HIDDEN_CONTEXT>>>",
         },
       ],
     });
@@ -657,7 +657,7 @@ describe("Creative Habits full-lifecycle stress & quality suite", () => {
     // System prompts & one-off task prompt MUST NOT become rules; ONLY real-user-1 should!
     expect(body.createdRules).toBe(1);
     expect(body.overview.styleRules[0]?.text).toContain("直接先说结论");
-    expect(body.overview.styleRules[0]?.evidence?.quote).not.toContain("LOOM_HIDDEN_CONTEXT");
+    expect(body.overview.styleRules[0]?.evidence?.quote).not.toContain("DESIGNPOD_HIDDEN_CONTEXT");
 
     // East Asian Graphic Posters MUST stay separate from photorealistic singer and never steal singer's subject text!
     const easternBoard = body.overview.visualBoards.find((b) => b.scene.includes("国风·东方"));

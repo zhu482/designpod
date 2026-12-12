@@ -1,7 +1,7 @@
 import * as z from "zod";
 
 /**
- * Operator-configured menu links (ODB_NAV_LINKS) that open a same-origin page inside the app.
+ * Operator-configured menu links (DESIGNPOD_NAV_LINKS) that open a same-origin page inside the app.
  * The operator's reverse proxy serves the path; DesignPod only frames it.
  */
 
@@ -57,12 +57,12 @@ export function parseNavLinks(value: string | undefined): NavLink[] {
   try {
     json = JSON.parse(value);
   } catch {
-    throw new Error("ODB_NAV_LINKS must be a JSON array");
+    throw new Error("DESIGNPOD_NAV_LINKS must be a JSON array");
   }
   const parsed = NavLinksSchema.safeParse(json);
   if (!parsed.success) {
     throw new Error(
-      `Invalid ODB_NAV_LINKS: ${parsed.error.issues.map((issue) => `${issue.path.join(".") || "value"}: ${issue.message}`).join("; ")}`,
+      `Invalid DESIGNPOD_NAV_LINKS: ${parsed.error.issues.map((issue) => `${issue.path.join(".") || "value"}: ${issue.message}`).join("; ")}`,
     );
   }
   return parsed.data;

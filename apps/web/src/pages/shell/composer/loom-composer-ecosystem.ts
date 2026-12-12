@@ -56,7 +56,7 @@ interface LoomSlashCommandDef {
   readonly buildPrompt?: ((draft: string) => string) | undefined;
 }
 
-const LOOM_SLASH_COMMAND_DEFS: readonly LoomSlashCommandDef[] = [
+const DESIGNPOD_SLASH_COMMAND_DEFS: readonly LoomSlashCommandDef[] = [
   {
     id: "create-image",
     group: "create",
@@ -271,7 +271,7 @@ const LOOM_SLASH_COMMAND_DEFS: readonly LoomSlashCommandDef[] = [
 export function getLoomSlashCommands(
   translate: (descriptor: MessageDescriptor) => string = (descriptor) => coreI18n._(descriptor),
 ): ComposerLoomCommand[] {
-  return LOOM_SLASH_COMMAND_DEFS.map((def) => ({
+  return DESIGNPOD_SLASH_COMMAND_DEFS.map((def) => ({
     id: def.id,
     group: def.group,
     command: def.command,
@@ -286,7 +286,7 @@ export function getLoomSlashCommands(
   }));
 }
 
-export const LOOM_SLASH_COMMANDS: readonly ComposerLoomCommand[] = LOOM_SLASH_COMMAND_DEFS.map(
+export const DESIGNPOD_SLASH_COMMANDS: readonly ComposerLoomCommand[] = DESIGNPOD_SLASH_COMMAND_DEFS.map(
   (def) => ({
     id: def.id,
     group: def.group,

@@ -1,5 +1,5 @@
-export const LOOM_DOC_LINK_BASE_URL = "loom-doc://doc";
-const LOOM_DOC_PAGE_ID_PREFIX = "loom-doc-";
+export const DESIGNPOD_DOC_LINK_BASE_URL = "loom-doc://doc";
+const DESIGNPOD_DOC_PAGE_ID_PREFIX = "loom-doc-";
 
 export function normalizeDocRelPath(filePath: string): string {
   return filePath.replace(/\\/g, "/").replace(/^\/+/, "");
@@ -31,12 +31,12 @@ function base64UrlToBytes(encoded: string): Uint8Array | null {
 export function encodeLinkedDocPageId(filePath: string): string {
   const normalized = normalizeDocRelPath(filePath);
   const bytes = new TextEncoder().encode(normalized);
-  return `${LOOM_DOC_PAGE_ID_PREFIX}${bytesToBase64Url(bytes)}`;
+  return `${DESIGNPOD_DOC_PAGE_ID_PREFIX}${bytesToBase64Url(bytes)}`;
 }
 
 export function decodeLinkedDocPageId(pageId: string): string | null {
-  if (!pageId.startsWith(LOOM_DOC_PAGE_ID_PREFIX)) return null;
-  const raw = pageId.slice(LOOM_DOC_PAGE_ID_PREFIX.length);
+  if (!pageId.startsWith(DESIGNPOD_DOC_PAGE_ID_PREFIX)) return null;
+  const raw = pageId.slice(DESIGNPOD_DOC_PAGE_ID_PREFIX.length);
   if (!raw) return null;
   const bytes = base64UrlToBytes(raw);
   if (!bytes) return null;
@@ -56,7 +56,7 @@ export function buildLoomDocUrl(
       ? options.pageId.trim()
       : encodeLinkedDocPageId(filePath);
   const suffix = options?.embed ? "?embed=1" : "";
-  return `${LOOM_DOC_LINK_BASE_URL}/${pageId}${suffix}`;
+  return `${DESIGNPOD_DOC_LINK_BASE_URL}/${pageId}${suffix}`;
 }
 
 export interface ParsedLoomDocUrl {
@@ -69,8 +69,8 @@ export interface ParsedLoomDocUrl {
 export function parseLoomDocUrl(rawUrl: string | undefined | null): ParsedLoomDocUrl | null {
   if (!rawUrl || typeof rawUrl !== "string") return null;
   let pathAndQuery = "";
-  if (rawUrl.startsWith(`${LOOM_DOC_LINK_BASE_URL}/`)) {
-    pathAndQuery = rawUrl.slice(`${LOOM_DOC_LINK_BASE_URL}/`.length);
+  if (rawUrl.startsWith(`${DESIGNPOD_DOC_LINK_BASE_URL}/`)) {
+    pathAndQuery = rawUrl.slice(`${DESIGNPOD_DOC_LINK_BASE_URL}/`.length);
   } else if (rawUrl.startsWith("loom-doc:///")) {
     pathAndQuery = rawUrl.slice("loom-doc:///".length);
   } else if (rawUrl.startsWith("loom-doc://")) {

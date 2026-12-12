@@ -17,9 +17,9 @@ import {
   hydrateLoomIconsInHtml,
   injectResolvedVideoSlotsIntoHtml,
   injectWebFontsIntoHtml,
-  LOOM_FONT_CATALOG,
-  LOOM_ICON_FAMILIES,
-  LOOM_MOTION_RECIPES,
+  DESIGNPOD_FONT_CATALOG,
+  DESIGNPOD_ICON_FAMILIES,
+  DESIGNPOD_MOTION_RECIPES,
   pickFontPairing,
   pickMatchingV4DesignSystem,
   postProcessGeneratedWebpageHtml,
@@ -34,8 +34,8 @@ const execFileAsync = promisify(execFile);
 
 describe("web-design asset foundation (fonts & 6-family icons)", () => {
   it("exposes curated Chinese/Latin/Mono fonts and 6 distinct icon families", () => {
-    expect(LOOM_FONT_CATALOG.length).toBeGreaterThanOrEqual(8);
-    expect(LOOM_ICON_FAMILIES.map((f) => f.id)).toEqual([
+    expect(DESIGNPOD_FONT_CATALOG.length).toBeGreaterThanOrEqual(8);
+    expect(DESIGNPOD_ICON_FAMILIES.map((f) => f.id)).toEqual([
       "lucide",
       "phosphor",
       "tabler",
@@ -201,7 +201,7 @@ describe("web-design asset foundation (fonts & 6-family icons)", () => {
   });
 
   it("routes signature motion recipes across capability tiers and webpage/presentation surfaces", () => {
-    expect(LOOM_MOTION_RECIPES.length).toBeGreaterThanOrEqual(5);
+    expect(DESIGNPOD_MOTION_RECIPES.length).toBeGreaterThanOrEqual(5);
     expect(detectMediaCapabilityTier({ hasImage: false, hasVideo: false })).toBe("code-only");
     expect(detectMediaCapabilityTier({ hasImage: true, hasVideo: false })).toBe("image-only");
     expect(detectMediaCapabilityTier({ hasImage: true, hasVideo: true })).toBe("full-media");
@@ -368,9 +368,9 @@ describe("web-design asset foundation (fonts & 6-family icons)", () => {
       <video data-loom-video-slot="hero" autoplay muted loop playsinline></video>
       <div data-loom-video-slot="ambient" style="aspect-ratio:16/9;"></div>
       <script>
-        const HERO_URL = "{{LOOM_VIDEO_URL:hero}}";
-        const HERO_POSTER = "{{LOOM_VIDEO_POSTER:hero}}";
-        const HERO_FRAMES = {{LOOM_VIDEO_FRAMES:hero}};
+        const HERO_URL = "{{DESIGNPOD_VIDEO_URL:hero}}";
+        const HERO_POSTER = "{{DESIGNPOD_VIDEO_POSTER:hero}}";
+        const HERO_FRAMES = {{DESIGNPOD_VIDEO_FRAMES:hero}};
       </script>
     </body></html>`;
 

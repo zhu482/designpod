@@ -210,18 +210,18 @@ describe("Loom MCP Server (@designpod/mcp-server core)", () => {
     const dsGet = await callParsed(51, "loom_design_system_get", { asset_id: dsCreated.id });
     expect((dsGet.data.asset as { name: string }).name).toBe("Warm Ceramic Studio");
 
-    const prevVisualFlag = process.env.LOOM_VISUAL_GALLERY_ENABLED;
-    delete process.env.LOOM_VISUAL_GALLERY_ENABLED;
+    const prevVisualFlag = process.env.DESIGNPOD_VISUAL_GALLERY_ENABLED;
+    delete process.env.DESIGNPOD_VISUAL_GALLERY_ENABLED;
     const inspDisabledRes = await callParsed(52, "loom_inspiration_search", { limit: 5 });
     expect(inspDisabledRes.isError).toBe(true);
 
-    process.env.LOOM_VISUAL_GALLERY_ENABLED = "1";
+    process.env.DESIGNPOD_VISUAL_GALLERY_ENABLED = "1";
     try {
       const inspRes = await callParsed(57, "loom_inspiration_search", { limit: 5 });
       expect(inspRes.data.ok).toBe(true);
     } finally {
-      if (prevVisualFlag === undefined) delete process.env.LOOM_VISUAL_GALLERY_ENABLED;
-      else process.env.LOOM_VISUAL_GALLERY_ENABLED = prevVisualFlag;
+      if (prevVisualFlag === undefined) delete process.env.DESIGNPOD_VISUAL_GALLERY_ENABLED;
+      else process.env.DESIGNPOD_VISUAL_GALLERY_ENABLED = prevVisualFlag;
     }
 
     const inspWebRes = await callParsed(55, "loom_inspiration_web_search", {

@@ -8,12 +8,12 @@ import {
 } from "./pi-local-provider.js";
 
 const ENV_KEYS = [
-  "ODB_LOCAL_MODELS",
-  "ODB_LOCAL_MODELS_URL",
-  "ODB_LOCAL_CONTEXT_WINDOW",
-  "ODB_LOCAL_MAX_TOKENS",
-  "ODB_LOCAL_TOKENS_PER_MINUTE",
-  "ODB_LOCAL_REASONING_MODELS",
+  "DESIGNPOD_LOCAL_MODELS",
+  "DESIGNPOD_LOCAL_MODELS_URL",
+  "DESIGNPOD_LOCAL_CONTEXT_WINDOW",
+  "DESIGNPOD_LOCAL_MAX_TOKENS",
+  "DESIGNPOD_LOCAL_TOKENS_PER_MINUTE",
+  "DESIGNPOD_LOCAL_REASONING_MODELS",
 ] as const;
 
 const saved = new Map<string, string | undefined>();
@@ -28,8 +28,8 @@ afterEach(() => {
 });
 
 function setModels(value: string | undefined) {
-  if (value === undefined) delete process.env.ODB_LOCAL_MODELS;
-  else process.env.ODB_LOCAL_MODELS = value;
+  if (value === undefined) delete process.env.DESIGNPOD_LOCAL_MODELS;
+  else process.env.DESIGNPOD_LOCAL_MODELS = value;
 }
 
 describe("local model provider", () => {
@@ -58,10 +58,10 @@ describe("local model provider", () => {
   });
 
   it("defaults to the Ollama endpoint and honours an override", () => {
-    delete process.env.ODB_LOCAL_MODELS_URL;
+    delete process.env.DESIGNPOD_LOCAL_MODELS_URL;
     expect(localBaseUrl()).toBe("http://127.0.0.1:11434/v1");
 
-    process.env.ODB_LOCAL_MODELS_URL = "http://127.0.0.1:1234/v1";
+    process.env.DESIGNPOD_LOCAL_MODELS_URL = "http://127.0.0.1:1234/v1";
     setModels("some-local-model");
     expect(localBaseUrl()).toBe("http://127.0.0.1:1234/v1");
     expect(localProvider()?.getModels()[0]?.baseUrl).toBe("http://127.0.0.1:1234/v1");
@@ -76,37 +76,37 @@ describe("local model provider", () => {
       "http://host:11434/v1/",
       " http://host:11434/v1 ",
     ]) {
-      process.env.ODB_LOCAL_MODELS_URL = value;
+      process.env.DESIGNPOD_LOCAL_MODELS_URL = value;
       expect(localBaseUrl(), `endpoint "${value}"`).toBe(expected);
     }
   });
 
   it("keeps a versioned path and names the variable when the URL holds credentials", () => {
-    process.env.ODB_LOCAL_MODELS_URL = "http://host:1234/api/v1/";
+    process.env.DESIGNPOD_LOCAL_MODELS_URL = "http://host:1234/api/v1/";
     expect(localBaseUrl()).toBe("http://host:1234/api/v1");
-    process.env.ODB_LOCAL_MODELS_URL = "http://user:pass@host:11434/v1";
-    expect(() => localBaseUrl()).toThrow(/ODB_LOCAL_MODELS_URL must not contain credentials/);
+    process.env.DESIGNPOD_LOCAL_MODELS_URL = "http://user:pass@host:11434/v1";
+    expect(() => localBaseUrl()).toThrow(/DESIGNPOD_LOCAL_MODELS_URL must not contain credentials/);
   });
 
   it("rejects an invalid or non-HTTP endpoint", () => {
     for (const bad of ["not-a-url", "file:///tmp/model.sock", "ftp://127.0.0.1/models"]) {
-      process.env.ODB_LOCAL_MODELS_URL = bad;
+      process.env.DESIGNPOD_LOCAL_MODELS_URL = bad;
       expect(() => localBaseUrl(), `endpoint "${bad}"`).toThrow(
-        /ODB_LOCAL_MODELS_URL must be an absolute HTTP\(S\) URL/,
+        /DESIGNPOD_LOCAL_MODELS_URL must be an absolute HTTP\(S\) URL/,
       );
     }
   });
 
   it("defaults token limits when unset, and honours valid overrides", () => {
     setModels("qwen3:4b");
-    delete process.env.ODB_LOCAL_CONTEXT_WINDOW;
-    delete process.env.ODB_LOCAL_MAX_TOKENS;
+    delete process.env.DESIGNPOD_LOCAL_CONTEXT_WINDOW;
+    delete process.env.DESIGNPOD_LOCAL_MAX_TOKENS;
     let model = localProvider()?.getModels()[0];
     expect(model?.contextWindow).toBe(32_768);
     expect(model?.maxTokens).toBe(4_096);
 
-    process.env.ODB_LOCAL_CONTEXT_WINDOW = "8192";
-    process.env.ODB_LOCAL_MAX_TOKENS = "512";
+    process.env.DESIGNPOD_LOCAL_CONTEXT_WINDOW = "8192";
+    process.env.DESIGNPOD_LOCAL_MAX_TOKENS = "512";
     model = localProvider()?.getModels()[0];
     expect(model?.contextWindow).toBe(8192);
     expect(model?.maxTokens).toBe(512);
@@ -117,28 +117,28 @@ describe("local model provider", () => {
     // A typo must not masquerade as the default, and a negative or fractional
     // window must not reach the model definition.
     for (const bad of ["abc", "-5", "0", "3.7", "Infinity", "1e400"]) {
-      process.env.ODB_LOCAL_CONTEXT_WINDOW = bad;
+      process.env.DESIGNPOD_LOCAL_CONTEXT_WINDOW = bad;
       expect(() => localProvider(), `context window "${bad}"`).toThrow(
-        /ODB_LOCAL_CONTEXT_WINDOW must be a positive integer/,
+        /DESIGNPOD_LOCAL_CONTEXT_WINDOW must be a positive integer/,
       );
     }
-    delete process.env.ODB_LOCAL_CONTEXT_WINDOW;
+    delete process.env.DESIGNPOD_LOCAL_CONTEXT_WINDOW;
 
-    process.env.ODB_LOCAL_MAX_TOKENS = "-1";
-    expect(() => localProvider()).toThrow(/ODB_LOCAL_MAX_TOKENS must be a positive integer/);
-    delete process.env.ODB_LOCAL_MAX_TOKENS;
+    process.env.DESIGNPOD_LOCAL_MAX_TOKENS = "-1";
+    expect(() => localProvider()).toThrow(/DESIGNPOD_LOCAL_MAX_TOKENS must be a positive integer/);
+    delete process.env.DESIGNPOD_LOCAL_MAX_TOKENS;
 
     for (const bad of ["abc", "-5", "0", "3.7"]) {
-      process.env.ODB_LOCAL_TOKENS_PER_MINUTE = bad;
+      process.env.DESIGNPOD_LOCAL_TOKENS_PER_MINUTE = bad;
       expect(() => localProvider(), `tokens per minute "${bad}"`).toThrow(
-        /ODB_LOCAL_TOKENS_PER_MINUTE must be a positive integer/,
+        /DESIGNPOD_LOCAL_TOKENS_PER_MINUTE must be a positive integer/,
       );
     }
   });
 
   it("marks only the exact model ids the operator declares as reasoning", () => {
     setModels("qwen3:4b, llama3.1:8b, qwen3");
-    process.env.ODB_LOCAL_REASONING_MODELS = " qwen3:4b , ,unknown-model";
+    process.env.DESIGNPOD_LOCAL_REASONING_MODELS = " qwen3:4b , ,unknown-model";
     const [listed, plain, prefix] = localProvider()?.getModels() ?? [];
     expect(listed).toMatchObject({
       reasoning: true,

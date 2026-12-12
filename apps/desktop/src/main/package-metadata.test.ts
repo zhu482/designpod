@@ -22,10 +22,10 @@ describe("desktop package metadata", () => {
     expect(packageJson.build?.productName).toBeUndefined();
   });
 
-  it("registers the opendesignbot:// protocol scheme for packaged installers", () => {
+  it("registers the designpod:// protocol scheme for packaged installers", () => {
     expect(packageJson.build?.protocols).toContainEqual({
       name: "DesignPod",
-      schemes: ["opendesignbot"],
+      schemes: ["designpod"],
     });
   });
 

@@ -1,6 +1,6 @@
 import type { ConnectorTool } from "@designpod/adapter-kit";
 
-export const LOOM_TOOL_NAMES = [
+export const DESIGNPOD_TOOL_NAMES = [
   "loom_list_projects",
   "loom_read_canvas",
   "loom_read_file",

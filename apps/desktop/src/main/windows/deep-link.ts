@@ -2,9 +2,9 @@ import { isBotChatRouteId, isReservedAppSegment } from "@designpod/core";
 import { bestEffort } from "@designpod/logging";
 import type { BrowserWindow } from "electron";
 
-export const DEEP_LINK_SCHEME = "opendesignbot";
+export const DEEP_LINK_SCHEME = "designpod";
 
-const BOT_LINK = /^opendesignbot:\/\/app\/([^/?#]+)(?:[?#].*)?$/i;
+const BOT_LINK = /^designpod:\/\/app\/([^/?#]+)(?:[?#].*)?$/i;
 // biome-ignore lint/suspicious/noControlCharactersInRegex: reject raw controls before URL normalization.
 const CONTROL_OR_WHITESPACE = /[\u0000-\u0020\u007f\s]/u;
 
@@ -24,7 +24,7 @@ export function parseDeepLink(raw: string): ParsedDeepLink | null {
   return { botId, search, hash };
 }
 
-/** Extracts the last valid `opendesignbot://` deep link from process/second-instance arguments. */
+/** Extracts the last valid `designpod://` deep link from process/second-instance arguments. */
 export function extractDeepLinkFromArgv(argv: readonly string[]): ParsedDeepLink | null {
   for (let i = argv.length - 1; i >= 0; i--) {
     const arg = argv[i];

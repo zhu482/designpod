@@ -77,11 +77,11 @@ it("resolves the owned display and refuses an older fence before running the hel
   expect(mock.exec.mock.calls.at(-1)?.[0]).toMatchObject({
     Env: [
       "DISPLAY=:2",
-      "ODB_CDP_PORT=9223",
+      "DESIGNPOD_CDP_PORT=9223",
       "HOME=/home/odb",
       "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-      "ODB_BROWSER_WATCH_STDIN=1",
-      "ODB_BROWSER_ARGS_STDIN=1",
+      "DESIGNPOD_BROWSER_WATCH_STDIN=1",
+      "DESIGNPOD_BROWSER_ARGS_STDIN=1",
     ],
   });
   mock.exec.mockClear();
@@ -283,7 +283,7 @@ it.each([
     options.Cmd.includes("/usr/local/bin/odb-page-browser"),
   )!;
   expect(JSON.stringify(helperCall[0].Cmd)).not.toContain(fill.text);
-  expect(helperCall[0].Env).toContain("ODB_BROWSER_ARGS_STDIN=1");
+  expect(helperCall[0].Env).toContain("DESIGNPOD_BROWSER_ARGS_STDIN=1");
   expect(mock.stdin.join("")).toBe(`${JSON.stringify({ command: "act", actions })}\n`);
 });
 
@@ -501,23 +501,23 @@ it.each([
 });
 
 it.each([undefined, "5"])("forwards the upload size override only when set: %j", async (limit) => {
-  const original = process.env.ODB_BROWSER_UPLOAD_MAX_BYTES;
+  const original = process.env.DESIGNPOD_BROWSER_UPLOAD_MAX_BYTES;
   try {
-    if (limit === undefined) delete process.env.ODB_BROWSER_UPLOAD_MAX_BYTES;
-    else process.env.ODB_BROWSER_UPLOAD_MAX_BYTES = limit;
+    if (limit === undefined) delete process.env.DESIGNPOD_BROWSER_UPLOAD_MAX_BYTES;
+    else process.env.DESIGNPOD_BROWSER_UPLOAD_MAX_BYTES = limit;
     expect(await (await uploadRequest()).json()).toMatchObject({ ok: true });
     const helper = mock.exec.mock.calls.find(([options]) =>
       options.Cmd.includes("/usr/local/bin/odb-page-browser"),
     )!;
     const overrides = helper[0].Env.filter((value: string) =>
-      value.startsWith("ODB_BROWSER_UPLOAD_MAX_BYTES="),
+      value.startsWith("DESIGNPOD_BROWSER_UPLOAD_MAX_BYTES="),
     );
     expect(overrides).toEqual(
-      limit === undefined ? [] : [`ODB_BROWSER_UPLOAD_MAX_BYTES=${limit}`],
+      limit === undefined ? [] : [`DESIGNPOD_BROWSER_UPLOAD_MAX_BYTES=${limit}`],
     );
   } finally {
-    if (original === undefined) delete process.env.ODB_BROWSER_UPLOAD_MAX_BYTES;
-    else process.env.ODB_BROWSER_UPLOAD_MAX_BYTES = original;
+    if (original === undefined) delete process.env.DESIGNPOD_BROWSER_UPLOAD_MAX_BYTES;
+    else process.env.DESIGNPOD_BROWSER_UPLOAD_MAX_BYTES = original;
   }
 });
 

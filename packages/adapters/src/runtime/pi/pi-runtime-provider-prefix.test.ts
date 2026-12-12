@@ -5,7 +5,7 @@ import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
 import {
   currentTurnDataPrompt,
-  ODB_PLATFORM_INSTRUCTION,
+  DESIGNPOD_PLATFORM_INSTRUCTION,
   userTurnInstructions,
 } from "../../runs/assembly/run-instructions.prompt.js";
 import { PiAgentRuntime } from "./pi-runtime.js";
@@ -350,7 +350,7 @@ describe("Pi outgoing provider prefixes", () => {
         expect(request.messages[0]?.role).toBe("system");
         expect(
           String(request.messages[0]?.content).startsWith(
-            `${ODB_PLATFORM_INSTRUCTION}\n\nStable guidance.\nStable constraints.`,
+            `${DESIGNPOD_PLATFORM_INSTRUCTION}\n\nStable guidance.\nStable constraints.`,
           ),
         ).toBe(true);
       }

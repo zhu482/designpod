@@ -16,7 +16,7 @@ import type {
   LoomHabitVisualBoard,
   LoomHabitVisualBoardUpsertInput,
 } from "@designpod/canvas-contracts/habits";
-import { isLoomHabitRuleType, LOOM_HABIT_LIMITS, LOOM_HABIT_TYPES } from "@designpod/canvas-contracts/habits";
+import { isLoomHabitRuleType, DESIGNPOD_HABIT_LIMITS, DESIGNPOD_HABIT_TYPES } from "@designpod/canvas-contracts/habits";
 import type { LoomPersonalAsset } from "@designpod/canvas-contracts/ipc";
 import { writeFileAtomicSync } from "./atomic-fs.js";
 import { readLoomBotDisabledSkillsSync } from "./lifecycle-cleanup.js";
@@ -221,7 +221,7 @@ function extractImplicitPreferenceRule(
 }
 
 const INTERNAL_SYSTEM_NOISE_RE =
-  /(?:<<<LOOM_HIDDEN_CONTEXT>>>|\[\[LOOM_TAG:|loom_[a-z_]+|web_search|web_fetch|add_to_canvas|outputs\/(?:pages|presentations)\/|\[当前演示文稿编辑指令|\[后台静默产物生成指令|作用域要求：请仅针对当前|请读取附件中的\s*brief|只返回完整的最终正文|不要调用工具|description\s*必须是单镜头)/i;
+  /(?:<<<DESIGNPOD_HIDDEN_CONTEXT>>>|\[\[DESIGNPOD_TAG:|loom_[a-z_]+|web_search|web_fetch|add_to_canvas|outputs\/(?:pages|presentations)\/|\[当前演示文稿编辑指令|\[后台静默产物生成指令|作用域要求：请仅针对当前|请读取附件中的\s*brief|只返回完整的最终正文|不要调用工具|description\s*必须是单镜头)/i;
 
 /**
  * Strips Loom internal hidden context, system prompt wrappers, and canvas focus markers
@@ -231,8 +231,8 @@ export function sanitizeUserMessageForHabits(raw: string): string {
   if (!raw || typeof raw !== "string") return "";
   let text = raw
     // Strip hidden context blocks injected by Loom frontend
-    .replace(/<<<LOOM_HIDDEN_CONTEXT>>>[\s\S]*?(?:<<<END_LOOM_HIDDEN_CONTEXT>>>|$)/g, " ")
-    .replace(/\[\[LOOM_TAG:[^\]]*\]\]/g, " ")
+    .replace(/<<<DESIGNPOD_HIDDEN_CONTEXT>>>[\s\S]*?(?:<<<END_LOOM_HIDDEN_CONTEXT>>>|$)/g, " ")
+    .replace(/\[\[DESIGNPOD_TAG:[^\]]*\]\]/g, " ")
     .replace(/^\[当前(?:画布项目|聚焦项目|聚焦画布卡片)[^\]]*\]\s*/gm, "")
     .trim();
 
@@ -554,7 +554,7 @@ function extractCompactRuleClause(raw: string): string {
     .map((s) => s.trim())
     .filter((s) => s.length >= 6);
   const hit = sentences.find((s) => PREFERENCE_SIGNAL_RE.test(s)) ?? sentences[0] ?? normalized;
-  return hit.slice(0, LOOM_HABIT_LIMITS.maxStyleRuleLength);
+  return hit.slice(0, DESIGNPOD_HABIT_LIMITS.maxStyleRuleLength);
 }
 
 export function habitsFilePathForBot(
@@ -630,7 +630,7 @@ export class LoomBotHabitsStore {
                       typeof item.useCount === "number",
                   ),
                 )
-                .slice(0, LOOM_HABIT_LIMITS.maxToolboxSkills)
+                .slice(0, DESIGNPOD_HABIT_LIMITS.maxToolboxSkills)
             : [],
           observedDefaults: {
             imageRatio:
@@ -814,12 +814,12 @@ export class LoomBotHabitsStore {
     const allTemplates = [...templateMap.values()];
     const skills = sortTools(allSkills.filter((i) => !i.muted)).slice(
       0,
-      LOOM_HABIT_LIMITS.maxToolboxSkills,
+      DESIGNPOD_HABIT_LIMITS.maxToolboxSkills,
     );
     const mutedSkills = sortTools(allSkills.filter((i) => i.muted));
     const templates = sortTools(allTemplates.filter((i) => !i.muted)).slice(
       0,
-      LOOM_HABIT_LIMITS.maxToolboxTemplates,
+      DESIGNPOD_HABIT_LIMITS.maxToolboxTemplates,
     );
     const mutedTemplates = sortTools(allTemplates.filter((i) => i.muted));
 
@@ -855,7 +855,7 @@ export class LoomBotHabitsStore {
             tags: live.tags.slice(0, 4),
           };
         })
-        .slice(0, LOOM_HABIT_LIMITS.maxAnchorsPerBoard),
+        .slice(0, DESIGNPOD_HABIT_LIMITS.maxAnchorsPerBoard),
     }));
 
     const localizedRules: LoomHabitStyleRule[] = isLoomZhLocale(locale)
@@ -878,23 +878,23 @@ export class LoomBotHabitsStore {
       : recentMessages.length;
 
     const refreshSuggested =
-      newImagesSinceSync >= LOOM_HABIT_LIMITS.minNewCertifiedImagesToSuggest ||
-      newMessagesSinceSync >= LOOM_HABIT_LIMITS.minNewMessagesToSuggest;
+      newImagesSinceSync >= DESIGNPOD_HABIT_LIMITS.minNewCertifiedImagesToSuggest ||
+      newMessagesSinceSync >= DESIGNPOD_HABIT_LIMITS.minNewMessagesToSuggest;
 
     const previewThumbnails: string[] = [];
     for (const board of confirmedBoards) {
       for (const anchor of board.anchorAssets) {
         if (!previewThumbnails.includes(anchor.contentUrl))
           previewThumbnails.push(anchor.contentUrl);
-        if (previewThumbnails.length >= LOOM_HABIT_LIMITS.maxPreviewThumbnails) break;
+        if (previewThumbnails.length >= DESIGNPOD_HABIT_LIMITS.maxPreviewThumbnails) break;
       }
-      if (previewThumbnails.length >= LOOM_HABIT_LIMITS.maxPreviewThumbnails) break;
+      if (previewThumbnails.length >= DESIGNPOD_HABIT_LIMITS.maxPreviewThumbnails) break;
     }
-    if (previewThumbnails.length < LOOM_HABIT_LIMITS.maxPreviewThumbnails) {
+    if (previewThumbnails.length < DESIGNPOD_HABIT_LIMITS.maxPreviewThumbnails) {
       for (const img of certifiedImages) {
         const url = personalAssetContentUrl(img);
         if (!previewThumbnails.includes(url)) previewThumbnails.push(url);
-        if (previewThumbnails.length >= LOOM_HABIT_LIMITS.maxPreviewThumbnails) break;
+        if (previewThumbnails.length >= DESIGNPOD_HABIT_LIMITS.maxPreviewThumbnails) break;
       }
     }
 
@@ -1043,7 +1043,7 @@ export class LoomBotHabitsStore {
     const byId = new Map(this.certifiedImagesOf(assets).map((img) => [img.id, img]));
     const unique = [...new Set(ids.map((id) => String(id).trim()).filter(Boolean))].slice(
       0,
-      LOOM_HABIT_LIMITS.maxAnchorsPerBoard,
+      DESIGNPOD_HABIT_LIMITS.maxAnchorsPerBoard,
     );
     const out: LoomHabitAnchorAsset[] = [];
     for (const id of unique) {
@@ -1080,7 +1080,7 @@ export class LoomBotHabitsStore {
     const state = this.readFile(spaceId, botId);
     const scene = cleanText(
       input.scene,
-      LOOM_HABIT_LIMITS.maxSceneLength,
+      DESIGNPOD_HABIT_LIMITS.maxSceneLength,
       "场景名称",
       "Scene name",
       true,
@@ -1088,7 +1088,7 @@ export class LoomBotHabitsStore {
     );
     const summary = cleanText(
       input.summary,
-      LOOM_HABIT_LIMITS.maxSummaryLength,
+      DESIGNPOD_HABIT_LIMITS.maxSummaryLength,
       "风格特点",
       "Style summary",
       true,
@@ -1096,7 +1096,7 @@ export class LoomBotHabitsStore {
     );
     const avoid = cleanText(
       input.avoid ?? "",
-      LOOM_HABIT_LIMITS.maxAvoidLength,
+      DESIGNPOD_HABIT_LIMITS.maxAvoidLength,
       "明确忌口",
       "Avoid notes",
       false,
@@ -1128,14 +1128,14 @@ export class LoomBotHabitsStore {
       };
     } else {
       const confirmedCount = state.visualBoards.filter((b) => b.status === "confirmed").length;
-      if (confirmedCount >= LOOM_HABIT_LIMITS.maxVisualBoards) {
+      if (confirmedCount >= DESIGNPOD_HABIT_LIMITS.maxVisualBoards) {
         throw new LoomBotHabitsError(
           400,
           "VISUAL_BOARD_LIMIT",
           pickLoomText(
             locale,
-            `最多保留 ${LOOM_HABIT_LIMITS.maxVisualBoards} 组视觉样板`,
-            `At most ${LOOM_HABIT_LIMITS.maxVisualBoards} visual boards can be saved`,
+            `最多保留 ${DESIGNPOD_HABIT_LIMITS.maxVisualBoards} 组视觉样板`,
+            `At most ${DESIGNPOD_HABIT_LIMITS.maxVisualBoards} visual boards can be saved`,
           ),
         );
       }
@@ -1181,7 +1181,7 @@ export class LoomBotHabitsStore {
         input.scene !== undefined
           ? cleanText(
               input.scene,
-              LOOM_HABIT_LIMITS.maxSceneLength,
+              DESIGNPOD_HABIT_LIMITS.maxSceneLength,
               "场景名称",
               "Scene name",
               true,
@@ -1192,7 +1192,7 @@ export class LoomBotHabitsStore {
         input.summary !== undefined
           ? cleanText(
               input.summary,
-              LOOM_HABIT_LIMITS.maxSummaryLength,
+              DESIGNPOD_HABIT_LIMITS.maxSummaryLength,
               "风格特点",
               "Style summary",
               true,
@@ -1203,7 +1203,7 @@ export class LoomBotHabitsStore {
         input.avoid !== undefined
           ? cleanText(
               input.avoid,
-              LOOM_HABIT_LIMITS.maxAvoidLength,
+              DESIGNPOD_HABIT_LIMITS.maxAvoidLength,
               "明确忌口",
               "Avoid notes",
               false,
@@ -1273,26 +1273,26 @@ export class LoomBotHabitsStore {
     const confirmed = rules.filter(
       (r) => r.type === type && r.status === "confirmed" && r.id !== excludeId,
     );
-    if (confirmed.length >= LOOM_HABIT_LIMITS.maxStyleRulesPerType) {
+    if (confirmed.length >= DESIGNPOD_HABIT_LIMITS.maxStyleRulesPerType) {
       throw new LoomBotHabitsError(
         400,
         "STYLE_RULE_LIMIT",
         pickLoomText(
           locale,
-          `每个品类最多保留 ${LOOM_HABIT_LIMITS.maxStyleRulesPerType} 条创作规则`,
-          `At most ${LOOM_HABIT_LIMITS.maxStyleRulesPerType} style rules per category`,
+          `每个品类最多保留 ${DESIGNPOD_HABIT_LIMITS.maxStyleRulesPerType} 条创作规则`,
+          `At most ${DESIGNPOD_HABIT_LIMITS.maxStyleRulesPerType} style rules per category`,
         ),
       );
     }
     const chars = confirmed.reduce((sum, r) => sum + r.text.length, 0);
-    if (chars + textLen > LOOM_HABIT_LIMITS.maxStyleRuleBudgetChars) {
+    if (chars + textLen > DESIGNPOD_HABIT_LIMITS.maxStyleRuleBudgetChars) {
       throw new LoomBotHabitsError(
         400,
         "STYLE_RULE_BUDGET",
         pickLoomText(
           locale,
-          `单品类规则总字数不能超过 ${LOOM_HABIT_LIMITS.maxStyleRuleBudgetChars} 字`,
-          `Total characters for rules in a category cannot exceed ${LOOM_HABIT_LIMITS.maxStyleRuleBudgetChars}`,
+          `单品类规则总字数不能超过 ${DESIGNPOD_HABIT_LIMITS.maxStyleRuleBudgetChars} 字`,
+          `Total characters for rules in a category cannot exceed ${DESIGNPOD_HABIT_LIMITS.maxStyleRuleBudgetChars}`,
         ),
       );
     }
@@ -1319,7 +1319,7 @@ export class LoomBotHabitsStore {
     const state = this.readFile(spaceId, botId);
     const text = cleanText(
       input.text,
-      LOOM_HABIT_LIMITS.maxStyleRuleLength,
+      DESIGNPOD_HABIT_LIMITS.maxStyleRuleLength,
       "规则内容",
       "Rule text",
       true,
@@ -1328,7 +1328,7 @@ export class LoomBotHabitsStore {
     const scene =
       cleanText(
         input.scene ?? defaultSceneForType(input.type, locale),
-        LOOM_HABIT_LIMITS.maxSceneLength,
+        DESIGNPOD_HABIT_LIMITS.maxSceneLength,
         "适用场景",
         "Scene",
         false,
@@ -1400,7 +1400,7 @@ export class LoomBotHabitsStore {
         input.text !== undefined
           ? cleanText(
               input.text,
-              LOOM_HABIT_LIMITS.maxStyleRuleLength,
+              DESIGNPOD_HABIT_LIMITS.maxStyleRuleLength,
               "规则内容",
               "Rule text",
               true,
@@ -1411,7 +1411,7 @@ export class LoomBotHabitsStore {
         input.scene !== undefined
           ? cleanText(
               input.scene,
-              LOOM_HABIT_LIMITS.maxSceneLength,
+              DESIGNPOD_HABIT_LIMITS.maxSceneLength,
               "适用场景",
               "Scene",
               false,
@@ -1527,12 +1527,12 @@ export class LoomBotHabitsStore {
           const validImgs = proposal.anchorAssetIds
             .map((id) => byId.get(id))
             .filter((img): img is LoomPersonalAsset => Boolean(img))
-            .slice(0, LOOM_HABIT_LIMITS.maxAnchorsPerBoard);
+            .slice(0, DESIGNPOD_HABIT_LIMITS.maxAnchorsPerBoard);
           if (validImgs.length === 0) continue;
           candidates.push({
-            scene: proposal.scene.slice(0, LOOM_HABIT_LIMITS.maxSceneLength),
-            summary: proposal.summary.slice(0, LOOM_HABIT_LIMITS.maxSummaryLength),
-            avoid: (proposal.avoid ?? "").slice(0, LOOM_HABIT_LIMITS.maxAvoidLength),
+            scene: proposal.scene.slice(0, DESIGNPOD_HABIT_LIMITS.maxSceneLength),
+            summary: proposal.summary.slice(0, DESIGNPOD_HABIT_LIMITS.maxSummaryLength),
+            avoid: (proposal.avoid ?? "").slice(0, DESIGNPOD_HABIT_LIMITS.maxAvoidLength),
             anchors: validImgs.map((img) => ({
               assetId: img.id,
               versionId: img.versions.at(-1)?.id ?? null,
@@ -1615,10 +1615,10 @@ export class LoomBotHabitsStore {
             );
           }
           candidates.push({
-            scene: sceneKey.slice(0, LOOM_HABIT_LIMITS.maxSceneLength),
+            scene: sceneKey.slice(0, DESIGNPOD_HABIT_LIMITS.maxSceneLength),
             summary: summaryParts
               .join(pickLoomText(locale, "；", "; "))
-              .slice(0, LOOM_HABIT_LIMITS.maxSummaryLength),
+              .slice(0, DESIGNPOD_HABIT_LIMITS.maxSummaryLength),
             avoid: "",
             anchors: imgs.slice(0, 3).map((img) => ({
               assetId: img.id,
@@ -1632,7 +1632,7 @@ export class LoomBotHabitsStore {
       }
 
       for (const candidate of candidates) {
-        if (state.visualBoards.length >= LOOM_HABIT_LIMITS.maxVisualBoards + 3) break;
+        if (state.visualBoards.length >= DESIGNPOD_HABIT_LIMITS.maxVisualBoards + 3) break;
         const scene = candidate.scene.trim();
         if (!scene || !candidate.summary.trim()) continue;
         if (protectedScenes.has(scene.toLowerCase())) continue;
@@ -1716,7 +1716,7 @@ export class LoomBotHabitsStore {
           ruleCandidates.push({
             type: proposal.type,
             scene: proposal.scene || defaultSceneForType(proposal.type, locale),
-            text: proposal.text.slice(0, LOOM_HABIT_LIMITS.maxStyleRuleLength),
+            text: proposal.text.slice(0, DESIGNPOD_HABIT_LIMITS.maxStyleRuleLength),
             messageId: matchedMsg?.id ?? proposal.messageId ?? null,
             quote: cleanQuote.slice(0, 180) || null,
             at: matchedMsg?.createdAt ?? proposal.at ?? t,
@@ -1751,10 +1751,10 @@ export class LoomBotHabitsStore {
 
       for (const candidate of ruleCandidates) {
         if (!isLoomHabitRuleType(candidate.type)) continue;
-        if ((perTypeCount.get(candidate.type) ?? 0) >= LOOM_HABIT_LIMITS.maxStyleRulesPerType + 2) {
+        if ((perTypeCount.get(candidate.type) ?? 0) >= DESIGNPOD_HABIT_LIMITS.maxStyleRulesPerType + 2) {
           continue;
         }
-        const text = candidate.text.trim().slice(0, LOOM_HABIT_LIMITS.maxStyleRuleLength);
+        const text = candidate.text.trim().slice(0, DESIGNPOD_HABIT_LIMITS.maxStyleRuleLength);
         if (text.length < 5) continue;
 
         const fp = fingerprint(`rule:${candidate.type}`, text);
@@ -1779,7 +1779,7 @@ export class LoomBotHabitsStore {
           type: candidate.type,
           scene: (candidate.scene?.trim() || defaultSceneForType(candidate.type, locale)).slice(
             0,
-            LOOM_HABIT_LIMITS.maxSceneLength,
+            DESIGNPOD_HABIT_LIMITS.maxSceneLength,
           ),
           text,
           status: "pending",
@@ -2010,11 +2010,11 @@ export function readConfirmedLoomBotHabitsPrompt(
       webpage: "网页与界面",
       text: "文案与表达",
     };
-    for (const type of LOOM_HABIT_TYPES) {
+    for (const type of DESIGNPOD_HABIT_TYPES) {
       const typed = confirmedRules.filter((r) => r.type === type);
       if (!typed.length) continue;
       lines.push(`- ${labels[type]}：`);
-      for (const rule of typed.slice(0, LOOM_HABIT_LIMITS.maxStyleRulesPerType)) {
+      for (const rule of typed.slice(0, DESIGNPOD_HABIT_LIMITS.maxStyleRulesPerType)) {
         lines.push(`  - ${rule.text}`);
       }
     }

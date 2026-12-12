@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderApiImage } from "./api-providers.js";
-import { LOOM_IMAGE_MODELS } from "./models.js";
+import { DESIGNPOD_IMAGE_MODELS } from "./models.js";
 
 const TINY_PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7+8l8AAAAASUVORK5CYII=",
@@ -30,15 +30,15 @@ async function serializeRequestBody(body: RequestInit["body"]): Promise<string> 
   return String(body);
 }
 
-describe("LOOM_IMAGE_MODELS capability contract", () => {
-  const apiModelsClaimingImageEdit = LOOM_IMAGE_MODELS.filter(
+describe("DESIGNPOD_IMAGE_MODELS capability contract", () => {
+  const apiModelsClaimingImageEdit = DESIGNPOD_IMAGE_MODELS.filter(
     (model) =>
       model.transport === "api" &&
       (model.caps.includes("i2i") || model.imageCapabilities?.imageEdit === true),
   );
 
   it("keeps caps.includes('i2i') and imageCapabilities.imageEdit consistent across all image models", () => {
-    for (const model of LOOM_IMAGE_MODELS) {
+    for (const model of DESIGNPOD_IMAGE_MODELS) {
       const hasI2iCap = model.caps.includes("i2i");
       const hasImageEditFlag = model.imageCapabilities?.imageEdit === true;
       expect(

@@ -21,7 +21,7 @@ export interface IconFamilySpec {
   readonly sampleIcons: readonly string[];
 }
 
-export const LOOM_ICON_FAMILIES: readonly IconFamilySpec[] = [
+export const DESIGNPOD_ICON_FAMILIES: readonly IconFamilySpec[] = [
   {
     id: "lucide",
     iconifyPrefix: "lucide",

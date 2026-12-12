@@ -109,12 +109,12 @@ describe("loadEnv", () => {
     expect(
       loadEnv({
         ...base,
-        ODB_NAV_LINKS: '[{"id":"clients","label":"Clients","path":"/ext/clients/"}]',
+        DESIGNPOD_NAV_LINKS: '[{"id":"clients","label":"Clients","path":"/ext/clients/"}]',
       }).navLinks,
     ).toEqual([{ id: "clients", label: "Clients", path: "/ext/clients/", trusted: false }]);
     expect(() =>
-      loadEnv({ ...base, ODB_NAV_LINKS: '[{"id":"x","label":"X","path":"/api/me"}]' }),
-    ).toThrow("ODB_NAV_LINKS");
+      loadEnv({ ...base, DESIGNPOD_NAV_LINKS: '[{"id":"x","label":"X","path":"/api/me"}]' }),
+    ).toThrow("DESIGNPOD_NAV_LINKS");
   });
   it("keeps Crisp chat off unless a valid website ID is set", () => {
     expect(loadEnv(base).crispWebsiteId).toBeNull();
@@ -297,16 +297,16 @@ describe("loadEnv", () => {
   it("exposes a deployed git revision when GIT_SHA is set", () => {
     expect(loadEnv(base).gitSha).toBeUndefined();
     expect(loadEnv({ ...base, GIT_SHA: "  3c6e209  " }).gitSha).toBe("3c6e209");
-    expect(loadEnv({ ...base, ODB_GIT_SHA: "abc1234" }).gitSha).toBe("abc1234");
+    expect(loadEnv({ ...base, DESIGNPOD_GIT_SHA: "abc1234" }).gitSha).toBe("abc1234");
   });
 
   it("loads per-client minimum builds and refuses a malformed one", () => {
     expect(loadEnv(base).minimumClientBuilds).toEqual({});
     expect(
-      loadEnv({ ...base, ODB_MIN_CLIENT_BUILD: "web=20261022093015" }).minimumClientBuilds,
+      loadEnv({ ...base, DESIGNPOD_MIN_CLIENT_BUILD: "web=20261022093015" }).minimumClientBuilds,
     ).toEqual({ web: "20261022093015" });
-    expect(() => loadEnv({ ...base, ODB_MIN_CLIENT_BUILD: "latest" })).toThrow(
-      /ODB_MIN_CLIENT_BUILD/,
+    expect(() => loadEnv({ ...base, DESIGNPOD_MIN_CLIENT_BUILD: "latest" })).toThrow(
+      /DESIGNPOD_MIN_CLIENT_BUILD/,
     );
   });
 
@@ -423,11 +423,11 @@ describe("OIDC environment", () => {
     );
   });
   it("refuses an Auto Review confidence floor it can't read at startup", () => {
-    expect(() => loadEnv({ ...base, ODB_AUTO_REVIEW_MIN_CONFIDENCE: "90" })).toThrow(
-      "ODB_AUTO_REVIEW_MIN_CONFIDENCE must be a number from 0 to 1",
+    expect(() => loadEnv({ ...base, DESIGNPOD_AUTO_REVIEW_MIN_CONFIDENCE: "90" })).toThrow(
+      "DESIGNPOD_AUTO_REVIEW_MIN_CONFIDENCE must be a number from 0 to 1",
     );
-    expect(() => loadEnv({ ...base, ODB_AUTO_REVIEW_MIN_CONFIDENCE: "0.9" })).not.toThrow();
-    expect(() => loadEnv({ ...base, ODB_AUTO_REVIEW_MIN_CONFIDENCE: "" })).not.toThrow();
+    expect(() => loadEnv({ ...base, DESIGNPOD_AUTO_REVIEW_MIN_CONFIDENCE: "0.9" })).not.toThrow();
+    expect(() => loadEnv({ ...base, DESIGNPOD_AUTO_REVIEW_MIN_CONFIDENCE: "" })).not.toThrow();
   });
   it("refuses a SIGNUPS_ENABLED value it can't read", () => {
     for (const value of ["false", "FALSE", " true ", "0", "1", ""]) {
@@ -439,12 +439,12 @@ describe("OIDC environment", () => {
       );
     }
   });
-  it("refuses a ODB_LIVE_MODEL_CATALOG value it can't read at startup", () => {
+  it("refuses a DESIGNPOD_LIVE_MODEL_CATALOG value it can't read at startup", () => {
     for (const value of ["off", "false", "0", "no", "on", ""]) {
-      expect(() => loadEnv({ ...base, ODB_LIVE_MODEL_CATALOG: value })).not.toThrow();
+      expect(() => loadEnv({ ...base, DESIGNPOD_LIVE_MODEL_CATALOG: value })).not.toThrow();
     }
-    expect(() => loadEnv({ ...base, ODB_LIVE_MODEL_CATALOG: "disabled" })).toThrow(
-      "ODB_LIVE_MODEL_CATALOG must be on or off",
+    expect(() => loadEnv({ ...base, DESIGNPOD_LIVE_MODEL_CATALOG: "disabled" })).toThrow(
+      "DESIGNPOD_LIVE_MODEL_CATALOG must be on or off",
     );
   });
   it("reads USER_DEVICES_ENABLED strictly and refuses a value it can't read", () => {
@@ -461,12 +461,12 @@ describe("OIDC environment", () => {
       );
     }
   });
-  it("refuses a ODB_OPENAI_COMPAT_ALLOW_PUBLIC value it can't read", () => {
+  it("refuses a DESIGNPOD_OPENAI_COMPAT_ALLOW_PUBLIC value it can't read", () => {
     for (const value of ["", "0", "false", "1", "TRUE"]) {
-      expect(() => loadEnv({ ...base, ODB_OPENAI_COMPAT_ALLOW_PUBLIC: value })).not.toThrow();
+      expect(() => loadEnv({ ...base, DESIGNPOD_OPENAI_COMPAT_ALLOW_PUBLIC: value })).not.toThrow();
     }
-    expect(() => loadEnv({ ...base, ODB_OPENAI_COMPAT_ALLOW_PUBLIC: "no" })).toThrow(
-      "ODB_OPENAI_COMPAT_ALLOW_PUBLIC must be true or false",
+    expect(() => loadEnv({ ...base, DESIGNPOD_OPENAI_COMPAT_ALLOW_PUBLIC: "no" })).toThrow(
+      "DESIGNPOD_OPENAI_COMPAT_ALLOW_PUBLIC must be true or false",
     );
   });
   it("defaults to SSO with no policy bypass", () => {
@@ -635,7 +635,7 @@ describe("directory provisioning environment", () => {
   );
 });
 
-describe("ODB_EXTRA_AUTH_ORIGINS", () => {
+describe("DESIGNPOD_EXTRA_AUTH_ORIGINS", () => {
   it("is empty when unset or blank", () => {
     expect(loadEnv(base).extraAuthOrigins).toEqual([]);
     expect(parseExtraAuthOrigins(" , ")).toEqual([]);
@@ -657,7 +657,7 @@ describe("ODB_EXTRA_AUTH_ORIGINS", () => {
   it("drops invalid entries", () => {
     expect(
       parseExtraAuthOrigins(
-        "http://example.com,ftp://host,opendesignbot://,not a url,https://host/path,https://u:p@host,*",
+        "http://example.com,ftp://host,designpod://,not a url,https://host/path,https://u:p@host,*",
       ),
     ).toEqual([]);
   });

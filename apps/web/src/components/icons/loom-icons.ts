@@ -41,12 +41,12 @@ import {
  * Single source of truth for Loom Web UI icons (`lucide-react`, unified `1.75` stroke weight).
  * Enforces "1 semantic concept = 1 exact Lucide icon" across chat, inspiration, library, canvas, and settings.
  */
-export const LOOM_ICON_STROKE_WIDTH = 1.75;
+export const DESIGNPOD_ICON_STROKE_WIDTH = 1.75;
 
 export type LoomIconComponent = LucideIcon;
 export type LoomIconProps = LucideProps;
 
-export const LOOM_SEMANTIC_ICONS = {
+export const DESIGNPOD_SEMANTIC_ICONS = {
   // Core actions
   edit: Pencil,
   delete: Trash2,
@@ -90,4 +90,4 @@ export const LOOM_SEMANTIC_ICONS = {
   info: Info,
 } as const satisfies Record<string, LucideIcon>;
 
-export type LoomSemanticIconKey = keyof typeof LOOM_SEMANTIC_ICONS;
+export type LoomSemanticIconKey = keyof typeof DESIGNPOD_SEMANTIC_ICONS;

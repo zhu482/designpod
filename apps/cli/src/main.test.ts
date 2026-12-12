@@ -15,12 +15,12 @@ afterEach(() => {
 });
 
 describe("loom CLI", () => {
-  it("loads LOOM_URL and LOOM_API_KEY from environment", async () => {
+  it("loads DESIGNPOD_URL and DESIGNPOD_API_KEY from environment", async () => {
     const cfg = await loadConfig({
-      LOOM_URL: "https://loom.example.test/",
-      LOOM_API_KEY: "loom_env_key",
+      DESIGNPOD_URL: "https://designpod.example.test/",
+      DESIGNPOD_API_KEY: "dp_env_key",
     });
-    expect(cfg).toEqual({ url: "https://loom.example.test", key: "loom_env_key" });
+    expect(cfg).toEqual({ url: "https://designpod.example.test", key: "dp_env_key" });
   });
 
   it("supports --prompt-file and MCP/Loom capability subcommands", async () => {
@@ -66,8 +66,14 @@ describe("loom CLI", () => {
       out: { write: (s: string) => outputs.push(s) },
     };
 
-    expect(await main(["task", "create", "Loom", "--prompt-file", promptFile, "--json"], deps)).toBe(0);
-    expect(createdTasks[0]).toEqual({ bot: "Loom", input: "从文件读取的多行创作需求", callback_url: undefined });
+    expect(
+      await main(["task", "create", "Loom", "--prompt-file", promptFile, "--json"], deps),
+    ).toBe(0);
+    expect(createdTasks[0]).toEqual({
+      bot: "Loom",
+      input: "从文件读取的多行创作需求",
+      callback_url: undefined,
+    });
 
     expect(await main(["mcp", "tools", "--json"], deps)).toBe(0);
     expect(await main(["canvas", "read", "--project", "proj-2", "--json"], deps)).toBe(0);

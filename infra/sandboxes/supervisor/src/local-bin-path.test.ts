@@ -19,7 +19,7 @@ const LOGIN_SHELL_STARTUP = [
   '  PATH="/usr/local/bin:/usr/bin:/bin:/usr/local/games:/usr/games"',
   "fi",
   "export PATH",
-  '. "$ODB_LOCAL_BIN_SNIPPET"',
+  '. "$DESIGNPOD_LOCAL_BIN_SNIPPET"',
   'if [ -f "$HOME/.bash_profile" ]; then',
   '  . "$HOME/.bash_profile"',
   'elif [ -f "$HOME/.bash_login" ]; then',
@@ -145,7 +145,7 @@ function loginShell(
       LOGNAME: "odb",
       PATH: `${home}/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`,
       USER: "odb",
-      ODB_LOCAL_BIN_SNIPPET: localBinSnippet,
+      DESIGNPOD_LOCAL_BIN_SNIPPET: localBinSnippet,
     },
   });
   return { stdout: stdout.trim() };

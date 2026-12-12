@@ -400,20 +400,20 @@ describe.skipIf(process.platform === "win32")("Claude Code CLI provider", () => 
   });
 
   it("passes only the CLI's own token through when the operator opts in", async () => {
-    vi.stubEnv("ODB_CLAUDE_CODE_SETUP_TOKEN", "1");
+    vi.stubEnv("DESIGNPOD_CLAUDE_CODE_SETUP_TOKEN", "1");
     try {
       const cli = fakeClaude("reply");
       await run(hello);
       const { env } = cli.read();
 
       expect(env.CLAUDE_CODE_OAUTH_TOKEN).toBe(SERVER_SECRETS.CLAUDE_CODE_OAUTH_TOKEN);
-      expect(env).not.toHaveProperty("ODB_CLAUDE_CODE_SETUP_TOKEN");
+      expect(env).not.toHaveProperty("DESIGNPOD_CLAUDE_CODE_SETUP_TOKEN");
       const { CLAUDE_CODE_OAUTH_TOKEN: _token, ...others } = SERVER_SECRETS;
       for (const name of Object.keys(others)) expect(env).not.toHaveProperty(name);
       const values = Object.values(env).join("\n");
       for (const secret of Object.values(others)) expect(values).not.toContain(secret);
     } finally {
-      vi.stubEnv("ODB_CLAUDE_CODE_SETUP_TOKEN", "");
+      vi.stubEnv("DESIGNPOD_CLAUDE_CODE_SETUP_TOKEN", "");
     }
   });
 
@@ -424,12 +424,12 @@ describe.skipIf(process.platform === "win32")("Claude Code CLI provider", () => 
       await run(hello);
       expect(cli.read().env.CLAUDE_CONFIG_DIR).toBe("/operator/claude");
 
-      vi.stubEnv("ODB_CLAUDE_CODE_SETUP_TOKEN", "1");
+      vi.stubEnv("DESIGNPOD_CLAUDE_CODE_SETUP_TOKEN", "1");
       await run(hello);
       const { env } = cli.read();
       expect(env.CLAUDE_CONFIG_DIR).toMatch(/odb-claude-code-request-[^/\\]+[/\\]config$/);
     } finally {
-      vi.stubEnv("ODB_CLAUDE_CODE_SETUP_TOKEN", "");
+      vi.stubEnv("DESIGNPOD_CLAUDE_CODE_SETUP_TOKEN", "");
       vi.stubEnv("CLAUDE_CONFIG_DIR", undefined);
     }
   });
@@ -907,20 +907,20 @@ describe("personalCliAccessCheck", () => {
 describe("claudeCodeEnv", () => {
   const server = { PATH: "/usr/bin", HOME: "/home/operator", ...SERVER_SECRETS };
 
-  it("adds exactly the CLI's own token, and only for ODB_CLAUDE_CODE_SETUP_TOKEN=1", () => {
+  it("adds exactly the CLI's own token, and only for DESIGNPOD_CLAUDE_CODE_SETUP_TOKEN=1", () => {
     const off = claudeCodeEnv(server);
     expect(off).not.toHaveProperty("CLAUDE_CODE_OAUTH_TOKEN");
     for (const value of ["", "0", "true", "yes"]) {
-      expect(claudeCodeEnv({ ...server, ODB_CLAUDE_CODE_SETUP_TOKEN: value })).toEqual(off);
+      expect(claudeCodeEnv({ ...server, DESIGNPOD_CLAUDE_CODE_SETUP_TOKEN: value })).toEqual(off);
     }
 
-    const on = claudeCodeEnv({ ...server, ODB_CLAUDE_CODE_SETUP_TOKEN: "1" });
+    const on = claudeCodeEnv({ ...server, DESIGNPOD_CLAUDE_CODE_SETUP_TOKEN: "1" });
     expect(on).toEqual({ ...off, CLAUDE_CODE_OAUTH_TOKEN: SERVER_SECRETS.CLAUDE_CODE_OAUTH_TOKEN });
   });
 
   it("adds nothing when the operator opts in without a token", () => {
     const { CLAUDE_CODE_OAUTH_TOKEN: _token, ...noToken } = server;
-    expect(claudeCodeEnv({ ...noToken, ODB_CLAUDE_CODE_SETUP_TOKEN: "1" })).toEqual(
+    expect(claudeCodeEnv({ ...noToken, DESIGNPOD_CLAUDE_CODE_SETUP_TOKEN: "1" })).toEqual(
       claudeCodeEnv(noToken),
     );
   });

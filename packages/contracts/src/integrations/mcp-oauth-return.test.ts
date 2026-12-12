@@ -6,7 +6,7 @@ describe("mobileMcpOAuthReturnUrl", () => {
     const state = `${MOBILE_MCP_OAUTH_STATE_PREFIX}session-1`;
     const url = new URL(mobileMcpOAuthReturnUrl(new URLSearchParams({ code: "code-1", state }))!);
 
-    expect(`${url.protocol}//${url.host}`).toBe("opendesignbot://mcp-oauth");
+    expect(`${url.protocol}//${url.host}`).toBe("designpod://mcp-oauth");
     expect(url.searchParams.get("code")).toBe("code-1");
     expect(url.searchParams.get("state")).toBe(state);
   });

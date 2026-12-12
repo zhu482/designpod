@@ -45,7 +45,7 @@ describe("parseNavLinks", () => {
     "/ext/%E0%A4%A",
   ])("rejects the path %s", (path) => {
     expect(() => parseNavLinks(JSON.stringify([{ id: "x", label: "X", path }]))).toThrow(
-      "ODB_NAV_LINKS",
+      "DESIGNPOD_NAV_LINKS",
     );
   });
 
@@ -63,7 +63,7 @@ describe("parseNavLinks", () => {
       ]),
     ],
   ])("rejects %s", (_name, value) => {
-    expect(() => parseNavLinks(value)).toThrow("ODB_NAV_LINKS");
+    expect(() => parseNavLinks(value)).toThrow("DESIGNPOD_NAV_LINKS");
   });
 });
 

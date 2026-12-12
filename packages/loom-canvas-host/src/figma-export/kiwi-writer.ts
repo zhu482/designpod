@@ -330,7 +330,7 @@ export function composeFigmaClipboardHtml(
   figBytes: Uint8Array,
   meta: FigmaClipboardMeta = {
     dataType: "scene",
-    fileKey: "ODB_EXPORT",
+    fileKey: "DESIGNPOD_EXPORT",
     pasteID: Math.floor(Math.random() * 1_000_000_000),
   },
 ): string {

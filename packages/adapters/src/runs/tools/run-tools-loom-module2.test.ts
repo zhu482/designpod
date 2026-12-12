@@ -6,7 +6,7 @@ import { resolveFfmpegBinary } from "@designpod/studio-engine/web-design";
 import { afterEach, describe, expect, it } from "vitest";
 import { loomTools } from "../../tools/builtin-loom.tool-definition.js";
 import { BUILTIN_AGENT_SKILLS } from "../../tools/builtin-skills.prompt.js";
-import { LOOM_STUDIO_SYSTEM_PROMPT } from "../assembly/run-instructions.prompt.js";
+import { DESIGNPOD_STUDIO_SYSTEM_PROMPT } from "../assembly/run-instructions.prompt.js";
 import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall } from "./run-tool-gate.js";
 import { loomToolHandlers } from "./run-tools-loom.js";
@@ -242,7 +242,7 @@ describe("Module 2: Design System Center (DESIGN.md)", () => {
     expect(dsSkill?.content).toContain("rollback");
     expect(dsSkill?.content).toContain("audit");
     expect(dsSkill?.content).toContain("export");
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("WCAG audit");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("WCAG audit");
   });
 
   it("extracts DESIGN.md from workspace image, personal-asset:<id>, and synthetic video", async () => {

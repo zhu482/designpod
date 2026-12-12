@@ -65,7 +65,7 @@ import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useConfirm } from "../../../components/ConfirmDialog";
 import {
-  LOOM_NOTIFICATION_CHANNELS_QUERY_KEY,
+  DESIGNPOD_NOTIFICATION_CHANNELS_QUERY_KEY,
   loomMediaApi,
   loomNotificationChannelsApi,
   loomPersonalAssetsApi,
@@ -73,7 +73,7 @@ import {
 } from "../../../lib/loom/loom-api-client";
 import {
   emitLoomWorkflowsChanged,
-  LOOM_WORKFLOWS_CHANGED_EVENT,
+  DESIGNPOD_WORKFLOWS_CHANGED_EVENT,
 } from "../../../lib/loom/loom-workflow-bridge";
 import { connectedModelOptions } from "../../../lib/models/model-catalog";
 import { useSpaceQueries } from "../../../lib/query/query";
@@ -507,7 +507,7 @@ export function LoomWorkflowsView({
   const rpc = useSpaceRpc();
   const agentSkillsQuery = useQuery(queries.agentSkills.list.queryOptions());
   const notificationChannelsQuery = useQuery({
-    queryKey: LOOM_NOTIFICATION_CHANNELS_QUERY_KEY,
+    queryKey: DESIGNPOD_NOTIFICATION_CHANNELS_QUERY_KEY,
     queryFn: () => loomNotificationChannelsApi.list(),
     refetchOnWindowFocus: true,
   });
@@ -682,9 +682,9 @@ export function LoomWorkflowsView({
         }
       })();
     };
-    window.addEventListener(LOOM_WORKFLOWS_CHANGED_EVENT, onExternalWorkflowsChanged);
+    window.addEventListener(DESIGNPOD_WORKFLOWS_CHANGED_EVENT, onExternalWorkflowsChanged);
     return () => {
-      window.removeEventListener(LOOM_WORKFLOWS_CHANGED_EVENT, onExternalWorkflowsChanged);
+      window.removeEventListener(DESIGNPOD_WORKFLOWS_CHANGED_EVENT, onExternalWorkflowsChanged);
     };
   }, [loadWorkflowDetail]);
 

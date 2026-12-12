@@ -1,7 +1,7 @@
 import { buildSkillMd } from "@designpod/core";
 
 /** Legacy empty docs list preserved for downstream type compatibility after replacing DesignPod with Loom Guide. */
-export const ODB_DOCS_URLS: readonly string[] = [];
+export const DESIGNPOD_DOCS_URLS: readonly string[] = [];
 
 /**
  * Built-in Agent Skills (SKILL.md recipes) available to every user.
@@ -662,7 +662,7 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
    - Never ask the user to paste raw API tokens or OAuth secrets in plain chat text; use OAuth approval flows or \`request_secret\`, and end with a concise sentence asking the user to approve if an approval card is shown.
    - If an external MCP tool fails with 401/403 or timeout, report the exact failure reason clearly and guide the user to re-authorize or check **设置 → MCP 集成**.
 3. Expose ODB to External Coding Agents (\`@designpod/mcp-server\`):
-   - When the user wants Claude Code, Codex, OpenClaw, or Cursor to read/write ODB canvases, search & stage Personal Library assets (\`loom_library_search\` with \`folder_id\`/\`space_id\` + \`loom_library_use_asset\`), inspect media models/tasks, match workflows, 6-axis filter \`DESIGN.md\` systems (\`loom_design_system_list\` / \`get\`), or search Visual/Web/Brand Inspiration galleries (\`loom_inspiration_search\` / \`web_search\` / \`brand_search\`), guide them to configure the stdio server \`@designpod/mcp-server\` (\`loom-mcp-server --data-dir <LOOM_DATA_DIR>\`).`,
+   - When the user wants Claude Code, Codex, OpenClaw, or Cursor to read/write ODB canvases, search & stage Personal Library assets (\`loom_library_search\` with \`folder_id\`/\`space_id\` + \`loom_library_use_asset\`), inspect media models/tasks, match workflows, 6-axis filter \`DESIGN.md\` systems (\`loom_design_system_list\` / \`get\`), or search Visual/Web/Brand Inspiration galleries (\`loom_inspiration_search\` / \`web_search\` / \`brand_search\`), guide them to configure the stdio server \`@designpod/mcp-server\` (\`loom-mcp-server --data-dir <DESIGNPOD_DATA_DIR>\`).`,
   },
 ];
 

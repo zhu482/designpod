@@ -17,7 +17,7 @@ import {
   extractCanvasCardMentions,
   extractMentionDesignSystemId,
   filterLoomSlashCommands,
-  LOOM_SLASH_COMMANDS,
+  DESIGNPOD_SLASH_COMMANDS,
 } from "./loom-composer-ecosystem";
 
 describe("loom-composer-ecosystem", () => {
@@ -181,19 +181,19 @@ describe("loom-composer-ecosystem", () => {
 
   it("filters Loom slash commands by command, label, aliases, and start-only descriptions", () => {
     expect(
-      filterLoomSlashCommands({ start: 0, query: "ppt" }, LOOM_SLASH_COMMANDS).map((c) => c.id),
+      filterLoomSlashCommands({ start: 0, query: "ppt" }, DESIGNPOD_SLASH_COMMANDS).map((c) => c.id),
     ).toContain("create-presentation");
     expect(
-      filterLoomSlashCommands({ start: 0, query: "生图" }, LOOM_SLASH_COMMANDS).map((c) => c.id),
+      filterLoomSlashCommands({ start: 0, query: "生图" }, DESIGNPOD_SLASH_COMMANDS).map((c) => c.id),
     ).toEqual(["create-image"]);
     // Mid-message ignores description-only matches
-    const mid = filterLoomSlashCommands({ start: 5, query: "幻灯片" }, LOOM_SLASH_COMMANDS);
+    const mid = filterLoomSlashCommands({ start: 5, query: "幻灯片" }, DESIGNPOD_SLASH_COMMANDS);
     expect(mid.map((c) => c.id)).toContain("create-presentation"); // matched alias
-    expect(filterLoomSlashCommands({ start: 5, query: "沉淀保存" }, LOOM_SLASH_COMMANDS)).toEqual(
+    expect(filterLoomSlashCommands({ start: 5, query: "沉淀保存" }, DESIGNPOD_SLASH_COMMANDS)).toEqual(
       [],
     );
     expect(
-      filterLoomSlashCommands({ start: 0, query: "设计规范" }, LOOM_SLASH_COMMANDS).map((c) => c.id),
+      filterLoomSlashCommands({ start: 0, query: "设计规范" }, DESIGNPOD_SLASH_COMMANDS).map((c) => c.id),
     ).toContain("pick-design-system");
   });
 
@@ -255,7 +255,7 @@ describe("loom-composer-ecosystem", () => {
   });
 
   it("includes P0 slash commands for Figma, clip editing, export, browser collect, and diagnostics", () => {
-    const ids = LOOM_SLASH_COMMANDS.map((c) => c.id);
+    const ids = DESIGNPOD_SLASH_COMMANDS.map((c) => c.id);
     expect(ids).toEqual(
       expect.arrayContaining([
         "import-figma",
@@ -265,7 +265,7 @@ describe("loom-composer-ecosystem", () => {
         "workspace-diagnostics",
       ]),
     );
-    const diag = filterLoomSlashCommands({ start: 0, query: "/诊断" }, LOOM_SLASH_COMMANDS);
+    const diag = filterLoomSlashCommands({ start: 0, query: "/诊断" }, DESIGNPOD_SLASH_COMMANDS);
     expect(diag[0]?.id).toBe("workspace-diagnostics");
     expect(diag[0]?.buildPrompt?.("")).toContain("loom_list_media_models");
   });

@@ -33,7 +33,7 @@ import "./markdown.web.css";
 import "./markdown-table.css";
 import { droppedTableHtmlText, linkLabel } from "@designpod/contracts";
 import { cssVariableName, pageIconBars } from "@designpod/ui-tokens";
-import { LayoutGrid, LOOM_ICON_STROKE_WIDTH } from "@designpod/ui-web/icons";
+import { LayoutGrid, DESIGNPOD_ICON_STROKE_WIDTH } from "@designpod/ui-web/icons";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -1473,7 +1473,7 @@ function CanvasGridIcon({ className }: { className?: string }) {
   return (
     <LayoutGrid
       aria-hidden="true"
-      strokeWidth={LOOM_ICON_STROKE_WIDTH}
+      strokeWidth={DESIGNPOD_ICON_STROKE_WIDTH}
       className={className}
       style={{ width: "0.95em", height: "0.95em" }}
     />

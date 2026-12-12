@@ -71,7 +71,7 @@ export default defineConfig(({ command, mode }) => {
         },
       },
     },
-    define: { "import.meta.env.ODB_BUILD": JSON.stringify(buildId) },
+    define: { "import.meta.env.DESIGNPOD_BUILD": JSON.stringify(buildId) },
     plugins: [
       // Rolldown pastes tldts's suffix trie into every charCodeAt call.
       dedupeTldtsTrie(),
@@ -144,14 +144,14 @@ export default defineConfig(({ command, mode }) => {
         },
       },
       {
-        // Without ODB_THEME the page never links the theme, so the default deploy is unchanged.
+        // Without DESIGNPOD_THEME the page never links the theme, so the default deploy is unchanged.
         name: "odb-instance-theme",
         transformIndexHtml: (html) =>
           command === "serve" && instanceTheme ? withInstanceThemeLink(html) : html,
       },
     ],
     server: {
-      host: process.env.ODB_DEV_HOST ?? rootEnv.ODB_DEV_HOST ?? "127.0.0.1",
+      host: process.env.DESIGNPOD_DEV_HOST ?? rootEnv.DESIGNPOD_DEV_HOST ?? "127.0.0.1",
       port: webPort,
       strictPort: true,
       allowedHosts,

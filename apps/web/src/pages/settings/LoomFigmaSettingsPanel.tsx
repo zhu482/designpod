@@ -13,13 +13,13 @@ import {
 import type { FigmaSetupReason } from "../../lib/loom/figma-setup-request";
 import { useFigmaSetupRequests } from "../../lib/loom/figma-setup-request";
 import { loomFigmaApi } from "../../lib/loom/loom-api-client";
-import { LOOM_QUERY_KEYS } from "../../lib/loom/loom-query-keys";
+import { DESIGNPOD_QUERY_KEYS } from "../../lib/loom/loom-query-keys";
 import { useSave } from "../../lib/query/query";
 
 export function LoomFigmaSettingsPanel() {
   const { t } = useLingui();
   const status = useQuery({
-    queryKey: LOOM_QUERY_KEYS.figmaToken,
+    queryKey: DESIGNPOD_QUERY_KEYS.figmaToken,
     queryFn: () => loomFigmaApi.tokenStatus(),
     staleTime: 15_000,
   });
@@ -28,7 +28,7 @@ export function LoomFigmaSettingsPanel() {
   useFigmaSetupRequests((reason) => setSetup({ reason }));
   const disconnect = useSave({
     save: () => loomFigmaApi.clearToken(),
-    stale: [LOOM_QUERY_KEYS.figmaToken, LOOM_QUERY_KEYS.appClis],
+    stale: [DESIGNPOD_QUERY_KEYS.figmaToken, DESIGNPOD_QUERY_KEYS.appClis],
     onSaved: () => setConfirmDisconnect(false),
   });
 

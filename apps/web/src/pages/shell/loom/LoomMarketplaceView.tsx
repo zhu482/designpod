@@ -68,7 +68,7 @@ import {
   fetchCuratedAppsCatalog,
   fetchOfficialSkillsCatalog,
   getLoomBotSkills,
-  LOOM_APP_CLIS_QUERY_KEY,
+  DESIGNPOD_APP_CLIS_QUERY_KEY,
   loomAppClisApi,
 } from "../../../lib/loom/loom-api-client";
 import type {
@@ -80,12 +80,12 @@ import type {
   LoomCuratedSkillCategory,
 } from "../../../lib/loom/loom-marketplace-catalog";
 import {
-  LOOM_CURATED_APP_CATEGORIES,
-  LOOM_CURATED_APPS,
-  LOOM_CURATED_ASSISTANT_ROLES,
-  LOOM_CURATED_ASSISTANTS,
-  LOOM_CURATED_SKILL_CATEGORIES,
-  LOOM_CURATED_SKILLS,
+  DESIGNPOD_CURATED_APP_CATEGORIES,
+  DESIGNPOD_CURATED_APPS,
+  DESIGNPOD_CURATED_ASSISTANT_ROLES,
+  DESIGNPOD_CURATED_ASSISTANTS,
+  DESIGNPOD_CURATED_SKILL_CATEGORIES,
+  DESIGNPOD_CURATED_SKILLS,
   mapCuratedAppEntriesToLoomApps,
 } from "../../../lib/loom/loom-marketplace-catalog";
 import { useSave, useSpaceQueries } from "../../../lib/query/query";
@@ -408,7 +408,7 @@ export function LoomMarketplaceView({
   const disabledByBot = botSkillsQuery.data ?? {};
 
   const appClisQuery = useQuery({
-    queryKey: LOOM_APP_CLIS_QUERY_KEY,
+    queryKey: DESIGNPOD_APP_CLIS_QUERY_KEY,
     queryFn: () => loomAppClisApi.listStatus(),
     staleTime: 15_000,
   });
@@ -423,7 +423,7 @@ export function LoomMarketplaceView({
   useEventListener(window, "focus", () => {
     if (!waitingCliAppId) return;
     void loomAppClisApi.listStatus({ refresh: true }).then((items) => {
-      queryClient.setQueryData(LOOM_APP_CLIS_QUERY_KEY, items);
+      queryClient.setQueryData(DESIGNPOD_APP_CLIS_QUERY_KEY, items);
       const matched = items.find((item) => item.id === waitingCliAppId);
       if (matched?.authenticated) {
         setWaitingCliAppId(null);
@@ -446,7 +446,7 @@ export function LoomMarketplaceView({
   const officialSkills =
     officialSkillsQuery.data && officialSkillsQuery.data.items.length > 0
       ? officialSkillsQuery.data.items
-      : LOOM_CURATED_SKILLS;
+      : DESIGNPOD_CURATED_SKILLS;
 
   const curatedAppsQuery = useQuery({
     queryKey: ["loom", "curated-apps", "catalog", i18n.locale],
@@ -459,7 +459,7 @@ export function LoomMarketplaceView({
     () =>
       curatedAppsQuery.data && curatedAppsQuery.data.items.length > 0
         ? mapCuratedAppEntriesToLoomApps(curatedAppsQuery.data.items, { useEntryText: true })
-        : LOOM_CURATED_APPS,
+        : DESIGNPOD_CURATED_APPS,
     [curatedAppsQuery.data, i18n.locale],
   );
 
@@ -473,7 +473,7 @@ export function LoomMarketplaceView({
   const curatedAssistants =
     assistantsQuery.data && assistantsQuery.data.items.length > 0
       ? assistantsQuery.data.items
-      : LOOM_CURATED_ASSISTANTS;
+      : DESIGNPOD_CURATED_ASSISTANTS;
 
   const curatedColorById = useMemo(() => {
     const map = new Map<string, string>();
@@ -864,7 +864,7 @@ export function LoomMarketplaceView({
             });
           }
         }
-        await queryClient.invalidateQueries({ queryKey: LOOM_APP_CLIS_QUERY_KEY });
+        await queryClient.invalidateQueries({ queryKey: DESIGNPOD_APP_CLIS_QUERY_KEY });
       } catch (err) {
         setAppActionMessage({
           kind: "error",
@@ -1549,7 +1549,7 @@ export function LoomMarketplaceView({
                     >
                       {t`All ${totalAppsCount}`}
                     </button>
-                    {LOOM_CURATED_APP_CATEGORIES.map((cat) => {
+                    {DESIGNPOD_CURATED_APP_CATEGORIES.map((cat) => {
                       const count = curatedApps.filter((a) => a.category === cat.id).length;
                       const active = appCategory === cat.id;
                       return (
@@ -1988,7 +1988,7 @@ export function LoomMarketplaceView({
                     >
                       {t`All Roles`}
                     </button>
-                    {LOOM_CURATED_ASSISTANT_ROLES.map((roleOpt) => {
+                    {DESIGNPOD_CURATED_ASSISTANT_ROLES.map((roleOpt) => {
                       const active = assistantRole === roleOpt.id;
                       return (
                         <button
@@ -2345,7 +2345,7 @@ export function LoomMarketplaceView({
                       >
                         {t`All Skills`}
                       </button>
-                      {LOOM_CURATED_SKILL_CATEGORIES.map((cat) => {
+                      {DESIGNPOD_CURATED_SKILL_CATEGORIES.map((cat) => {
                         const active = skillCategory === cat.id;
                         return (
                           <button
@@ -3049,7 +3049,7 @@ export function LoomMarketplaceView({
           void Promise.all([
             refresh(),
             queryClient.invalidateQueries({ queryKey: queries.mcp.servers.list.key() }),
-            queryClient.invalidateQueries({ queryKey: LOOM_APP_CLIS_QUERY_KEY }),
+            queryClient.invalidateQueries({ queryKey: DESIGNPOD_APP_CLIS_QUERY_KEY }),
           ]);
         }}
       />

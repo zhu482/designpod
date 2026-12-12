@@ -1,17 +1,17 @@
-import { Check, Copy, Globe, Image, LOOM_ICON_STROKE_WIDTH } from "@designpod/ui-web/icons";
+import { Check, Copy, Globe, Image, DESIGNPOD_ICON_STROKE_WIDTH } from "@designpod/ui-web/icons";
 
 export function CopyIcon() {
-  return <Copy size={14} strokeWidth={LOOM_ICON_STROKE_WIDTH} aria-hidden="true" />;
+  return <Copy size={14} strokeWidth={DESIGNPOD_ICON_STROKE_WIDTH} aria-hidden="true" />;
 }
 
 export function CheckIcon() {
-  return <Check size={14} strokeWidth={LOOM_ICON_STROKE_WIDTH} aria-hidden="true" />;
+  return <Check size={14} strokeWidth={DESIGNPOD_ICON_STROKE_WIDTH} aria-hidden="true" />;
 }
 
 export function ImageIcon() {
-  return <Image size={14} strokeWidth={LOOM_ICON_STROKE_WIDTH} aria-hidden="true" />;
+  return <Image size={14} strokeWidth={DESIGNPOD_ICON_STROKE_WIDTH} aria-hidden="true" />;
 }
 
 export function GlobeIcon() {
-  return <Globe size={16} strokeWidth={LOOM_ICON_STROKE_WIDTH} aria-hidden="true" />;
+  return <Globe size={16} strokeWidth={DESIGNPOD_ICON_STROKE_WIDTH} aria-hidden="true" />;
 }

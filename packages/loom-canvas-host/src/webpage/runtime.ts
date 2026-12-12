@@ -20,7 +20,7 @@ export function webPageDisplayName(filePath: string, locale?: string | null): st
   return stem;
 }
 
-export const LOOM_WEB_SAVED_EVENT = "loom:webpage-saved";
+export const DESIGNPOD_WEB_SAVED_EVENT = "loom:webpage-saved";
 
 export interface LoomWebSavedDetail {
   agentId: string;
@@ -33,7 +33,7 @@ export interface LoomWebSavedDetail {
 
 export function dispatchWebPageSaved(detail: LoomWebSavedDetail): void {
   if (typeof window === "undefined") return;
-  window.dispatchEvent(new CustomEvent<LoomWebSavedDetail>(LOOM_WEB_SAVED_EVENT, { detail }));
+  window.dispatchEvent(new CustomEvent<LoomWebSavedDetail>(DESIGNPOD_WEB_SAVED_EVENT, { detail }));
 }
 
 const HERO_ARTWORK_DATA_URL =

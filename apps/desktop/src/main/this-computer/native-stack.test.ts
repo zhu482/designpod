@@ -345,7 +345,7 @@ describe("NativeStackController", () => {
       `postgres://odb:${"cd".repeat(16)}@127.0.0.1:40000/odb`,
     );
     expect(migrate?.env.DATABASE_URL).toMatch(/^postgres:\/\/odb_app:/);
-    expect(migrate?.env.ODB_ENV_FILE).toBe("none");
+    expect(migrate?.env.DESIGNPOD_ENV_FILE).toBe("none");
 
     const [api] = byName("apps/api/dist/index.js");
     expect(api?.env).toMatchObject({
@@ -899,7 +899,7 @@ describe("NativeStackController", () => {
   it("backfills missing mirror defaults from template into an existing stack/.env without clobbering overrides", async () => {
     await writeFile(
       path.join(resourceDir, STACK_ENV_TEMPLATE),
-      `${TEMPLATE}LOOM_ASSETS_MIRROR_URL=https://assets.example.test/gallery\nLOOM_VISUAL_GALLERY_ENABLED=1\n`,
+      `${TEMPLATE}DESIGNPOD_ASSETS_MIRROR_URL=https://assets.example.test/gallery\nLOOM_VISUAL_GALLERY_ENABLED=1\n`,
     );
     await mkdir(stackDir, { recursive: true });
     await writeFile(
@@ -911,10 +911,10 @@ describe("NativeStackController", () => {
     expect((await controller.start()).phase).toBe("ready");
 
     const envText = await readFile(path.join(stackDir, ".env"), "utf8");
-    expect(envText).toContain("LOOM_ASSETS_MIRROR_URL=https://assets.example.test/gallery");
+    expect(envText).toContain("DESIGNPOD_ASSETS_MIRROR_URL=https://assets.example.test/gallery");
     // Explicit override stays untouched (never duplicated or overwritten).
-    expect(envText.match(/^LOOM_VISUAL_GALLERY_ENABLED=.*$/gm)).toEqual([
-      "LOOM_VISUAL_GALLERY_ENABLED=0",
+    expect(envText.match(/^DESIGNPOD_VISUAL_GALLERY_ENABLED=.*$/gm)).toEqual([
+      "DESIGNPOD_VISUAL_GALLERY_ENABLED=0",
     ]);
 
     await controller.stop();

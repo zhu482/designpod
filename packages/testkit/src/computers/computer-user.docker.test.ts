@@ -42,7 +42,7 @@ describe.skipIf(process.env.RUN_COMPUTER_REPLAY_DOCKER !== "1")(
               "/tmp:mode=1777,exec",
               "--tmpfs",
               `/home/odb:uid=${uid},gid=${gid},mode=700`,
-              process.env.ODB_COMPUTER_IMAGE ?? "odb/computer:local",
+              process.env.DESIGNPOD_COMPUTER_IMAGE ?? "odb/computer:local",
             ],
             { stdio: "pipe", timeout: 30_000 },
           );

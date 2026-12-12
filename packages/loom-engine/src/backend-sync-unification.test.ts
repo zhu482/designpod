@@ -786,11 +786,11 @@ describe("Full-backend audit v3 regressions (SSRF, media isolation, FTS5 facets,
       }),
     ).toBe(false);
     expect(shouldAllowPrivateOutboundUrls({ NODE_ENV: "development" })).toBe(true);
-    expect(shouldAllowPrivateOutboundUrls({ NODE_ENV: "production", LOOM_DESKTOP: "1" })).toBe(
+    expect(shouldAllowPrivateOutboundUrls({ NODE_ENV: "production", DESIGNPOD_IS_DESKTOP: "1" })).toBe(
       true,
     );
     expect(
-      shouldAllowPrivateOutboundUrls({ NODE_ENV: "development", LOOM_BLOCK_PRIVATE_OUTBOUND: "1" }),
+      shouldAllowPrivateOutboundUrls({ NODE_ENV: "development", DESIGNPOD_BLOCK_PRIVATE_OUTBOUND: "1" }),
     ).toBe(false);
   });
 

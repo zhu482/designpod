@@ -497,7 +497,7 @@ it("renders user context tags outside the bubble while hiding internal prompt me
 
   const bubble = container.querySelector('[data-testid="message-user-bubble"]');
   expect(bubble?.textContent).toBe("把首屏标题改得更克制一点");
-  expect(bubble?.textContent).not.toContain("LOOM_HIDDEN_CONTEXT");
+  expect(bubble?.textContent).not.toContain("DESIGNPOD_HIDDEN_CONTEXT");
   expect(bubble?.textContent).not.toContain("project_id");
 });
 

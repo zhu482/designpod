@@ -17,7 +17,7 @@ import React from "react";
 import { DocTooltip } from "../components/DocTooltip";
 import { useLoomDocumentEditorContext } from "../editor-context";
 import { createDefaultDatabaseAttrs } from "../markdown-codec";
-import { LOOM_TAG_COLORS, resolveTagColorDef } from "../palette";
+import { DESIGNPOD_TAG_COLORS, resolveTagColorDef } from "../palette";
 import type {
   LoomDatabaseAttrs,
   LoomDatabaseColumn,
@@ -49,9 +49,9 @@ function cloneAttrs(attrs: Record<string, unknown>, isZh: boolean): LoomDatabase
 
 function defaultSelectOptions(isZh: boolean): LoomDatabaseSelectOption[] {
   return [
-    { id: `opt_${Date.now()}_1`, value: isZh ? "待办" : "Todo", color: LOOM_TAG_COLORS[0]!.id },
-    { id: `opt_${Date.now()}_2`, value: isZh ? "进行中" : "In Progress", color: LOOM_TAG_COLORS[5]!.id },
-    { id: `opt_${Date.now()}_3`, value: isZh ? "已完成" : "Done", color: LOOM_TAG_COLORS[3]!.id },
+    { id: `opt_${Date.now()}_1`, value: isZh ? "待办" : "Todo", color: DESIGNPOD_TAG_COLORS[0]!.id },
+    { id: `opt_${Date.now()}_2`, value: isZh ? "进行中" : "In Progress", color: DESIGNPOD_TAG_COLORS[5]!.id },
+    { id: `opt_${Date.now()}_3`, value: isZh ? "已完成" : "Done", color: DESIGNPOD_TAG_COLORS[3]!.id },
   ];
 }
 
@@ -749,7 +749,7 @@ function LoomDatabaseView({ node, updateAttributes, deleteNode, selected }: Node
                     {
                       key: "",
                       label: isZh ? "未分类" : "Uncategorized",
-                      color: LOOM_TAG_COLORS[8]!,
+                      color: DESIGNPOD_TAG_COLORS[8]!,
                     },
                   ]
                 : []),

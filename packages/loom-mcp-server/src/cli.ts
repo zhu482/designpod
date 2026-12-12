@@ -13,9 +13,9 @@ function readFlag(args: readonly string[], name: string): string | undefined {
 const argv = process.argv.slice(2);
 const dataDir =
   readFlag(argv, "--data-dir") ??
-  process.env.LOOM_DATA_DIR ??
+  process.env.DESIGNPOD_DATA_DIR ??
   resolve(process.cwd(), "data");
-const spaceId = readFlag(argv, "--space-id") ?? process.env.LOOM_SPACE_ID;
-const agentId = readFlag(argv, "--agent-id") ?? process.env.LOOM_AGENT_ID;
+const spaceId = readFlag(argv, "--space-id") ?? process.env.DESIGNPOD_SPACE_ID;
+const agentId = readFlag(argv, "--agent-id") ?? process.env.DESIGNPOD_AGENT_ID;
 
 startLoomMcpStdioServer({ dataDir, spaceId, agentId });

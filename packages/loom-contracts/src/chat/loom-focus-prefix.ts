@@ -6,7 +6,7 @@ export interface ParsedLoomFocus {
   label: string;
 }
 
-const LOOM_FOCUS_PREFIX_RE =
+const DESIGNPOD_FOCUS_PREFIX_RE =
   /^\[聚焦项目：([^\]]+?)\s*\(projectId:\s*([a-zA-Z0-9_-]{1,64})\)(?:\s*\/\s*作品：([^\]]+?))?\]\s*(?:\r?\n)?/;
 
 export function formatLoomFocusFileLabel(filePath: string): string {
@@ -30,7 +30,7 @@ export function formatLoomFocusFileLabel(filePath: string): string {
 }
 
 export function parseLoomFocusPrefix(text: string): { focus: ParsedLoomFocus | null; body: string } {
-  const match = LOOM_FOCUS_PREFIX_RE.exec(text);
+  const match = DESIGNPOD_FOCUS_PREFIX_RE.exec(text);
   if (!match) {
     return { focus: null, body: text };
   }

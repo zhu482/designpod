@@ -83,7 +83,7 @@ describe("DaytonaSandboxProvider", () => {
         "const fs = require('node:fs');",
         "const request = JSON.parse(fs.readFileSync(0, 'utf8'));",
         `if (fs.existsSync(${JSON.stringify(inputFile)}) || fs.existsSync(${JSON.stringify(inputFile.slice(0, inputFile.lastIndexOf("/")))})) process.exit(1);`,
-        "console.log(JSON.stringify({ok:true,completed:request.actions.length,display:process.env.DISPLAY,port:process.env.ODB_CDP_PORT}));",
+        "console.log(JSON.stringify({ok:true,completed:request.actions.length,display:process.env.DISPLAY,port:process.env.DESIGNPOD_CDP_PORT}));",
       ].join("\n");
       const script = parse(command).at(-1);
       let actual =
@@ -93,7 +93,7 @@ describe("DaytonaSandboxProvider", () => {
               `node -e ${shellQuote(helper)}`,
             )
           : command;
-      if (actual.includes("ODB_BROWSER_ARGS_STDIN")) {
+      if (actual.includes("DESIGNPOD_BROWSER_ARGS_STDIN")) {
         const slot = actual.match(/slot="\$dir\/([^"/]+)"/)?.[1];
         if (!slot) throw new Error("Expected a fenced desktop command");
         await writeFile(

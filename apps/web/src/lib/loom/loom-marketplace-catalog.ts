@@ -7,7 +7,7 @@ import type {
   CuratedAppConnectMode,
 } from "@designpod/core";
 import { CURATED_APP_CATALOG, CURATED_APP_CATEGORIES } from "@designpod/core";
-import { LOOM_OFFICIAL_VISUAL_SKILLS } from "./loom-official-visual-skills";
+import { DESIGNPOD_OFFICIAL_VISUAL_SKILLS } from "./loom-official-visual-skills";
 
 export type LoomCuratedAppCategory = CuratedAppCategory;
 
@@ -101,7 +101,7 @@ const SKILL_CATEGORY_LABELS: Record<
   slides: msg`Presentations`,
 };
 
-export const LOOM_CURATED_SKILL_CATEGORIES: ReadonlyArray<{
+export const DESIGNPOD_CURATED_SKILL_CATEGORIES: ReadonlyArray<{
   readonly id: LoomCuratedSkillCategory;
   readonly label: string;
 }> = (["image", "web", "video", "brand", "slides"] as const).map((id) => ({
@@ -111,7 +111,7 @@ export const LOOM_CURATED_SKILL_CATEGORIES: ReadonlyArray<{
   },
 }));
 
-export const LOOM_CURATED_APP_CATEGORIES: ReadonlyArray<{
+export const DESIGNPOD_CURATED_APP_CATEGORIES: ReadonlyArray<{
   id: LoomCuratedAppCategory;
   label: string;
 }> = CURATED_APP_CATEGORIES.map((id) => ({
@@ -240,7 +240,7 @@ export function mapCuratedAppEntriesToLoomApps(
   return entries.map((entry) => toCuratedApp(entry, options));
 }
 
-export const LOOM_CURATED_APPS: readonly LoomCuratedApp[] = CURATED_APP_CATALOG.map((entry) =>
+export const DESIGNPOD_CURATED_APPS: readonly LoomCuratedApp[] = CURATED_APP_CATALOG.map((entry) =>
   toCuratedApp(entry),
 );
 
@@ -252,7 +252,7 @@ const ASSISTANT_ROLE_LABELS: Record<LoomCuratedAssistantRole, MessageDescriptor>
   research: msg`Trend Research`,
 };
 
-export const LOOM_CURATED_ASSISTANT_ROLES: ReadonlyArray<{
+export const DESIGNPOD_CURATED_ASSISTANT_ROLES: ReadonlyArray<{
   readonly id: LoomCuratedAssistantRole;
   readonly label: string;
 }> = (["planning", "brand", "ux", "motion", "research"] as const).map((id) => ({
@@ -300,7 +300,7 @@ function defineCuratedAssistant(assistant: {
   };
 }
 
-export const LOOM_CURATED_ASSISTANTS: readonly LoomCuratedAssistant[] = [
+export const DESIGNPOD_CURATED_ASSISTANTS: readonly LoomCuratedAssistant[] = [
   defineCuratedAssistant({
     id: "chief",
     handle: "@studio/chief",
@@ -439,10 +439,10 @@ export const LOOM_CURATED_ASSISTANTS: readonly LoomCuratedAssistant[] = [
   }),
 ];
 
-export const LOOM_CURATED_SKILLS: readonly LoomCuratedSkill[] = LOOM_OFFICIAL_VISUAL_SKILLS;
+export const DESIGNPOD_CURATED_SKILLS: readonly LoomCuratedSkill[] = DESIGNPOD_OFFICIAL_VISUAL_SKILLS;
 
 const OFFICIAL_SKILL_BY_SLUG = new Map<string, LoomCuratedSkill>(
-  LOOM_OFFICIAL_VISUAL_SKILLS.map((skill) => [skill.slug, skill]),
+  DESIGNPOD_OFFICIAL_VISUAL_SKILLS.map((skill) => [skill.slug, skill]),
 );
 
 /**

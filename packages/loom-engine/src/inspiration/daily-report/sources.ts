@@ -29,11 +29,11 @@ export function dailyReportSources(
   env: NodeJS.ProcessEnv = process.env,
   _now: number = Date.now(),
 ): DailyReportSourceDef[] {
-  const learnpromptUrl = env.LOOM_DAILY_REPORT_LEARNPROMPT_FILE?.trim()
-    ? `file://${env.LOOM_DAILY_REPORT_LEARNPROMPT_FILE.trim()}`
+  const learnpromptUrl = env.DESIGNPOD_DAILY_REPORT_LEARNPROMPT_FILE?.trim()
+    ? `file://${env.DESIGNPOD_DAILY_REPORT_LEARNPROMPT_FILE.trim()}`
     : LEARNPROMPT_URLS.latest24h;
-  const agentsRadarUrl = env.LOOM_DAILY_REPORT_AGENTS_RADAR_FILE?.trim()
-    ? `file://${env.LOOM_DAILY_REPORT_AGENTS_RADAR_FILE.trim()}`
+  const agentsRadarUrl = env.DESIGNPOD_DAILY_REPORT_AGENTS_RADAR_FILE?.trim()
+    ? `file://${env.DESIGNPOD_DAILY_REPORT_AGENTS_RADAR_FILE.trim()}`
     : AGENTS_RADAR_URLS.feed;
   return [
     {

@@ -11,7 +11,7 @@ DESIGNHINT_FROZEN = 0  # 0 = no freeze; crawl until sitemap exhausted (resume vi
 
 def now(): return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 def data_root():
-    d = os.environ.get("LOOM_INSPIRATION_DIR")
+    d = os.environ.get("DESIGNPOD_INSPIRATION_DIR")
     if d:
         return d
     return os.path.join(HERE, "data")

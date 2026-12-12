@@ -23,14 +23,14 @@ import { LoomInlineTextEditor } from "./LoomInlineTextEditor";
 import { renderLoomAssetPicker } from "./LoomUnifiedResourcePicker";
 import { isZhLocale, pickLocaleText } from "./locale-utils";
 import { OPENBOT_COLOR_SCHEME_ATTRIBUTE, readOpenbotColorScheme } from "./openbot-color-scheme";
-import { getDefaultNewPresentationHtml, LOOM_PRESENTATION_SAVED_EVENT } from "./presentation";
+import { getDefaultNewPresentationHtml, DESIGNPOD_PRESENTATION_SAVED_EVENT } from "./presentation";
 import type { LoomArtifactResource, LoomCanvasBackend, LoomPersonalAssetKind } from "./types";
 import { formatTemplateCategoryLabel } from "./unified-resource-picker-helpers";
-import { dispatchWebPageSaved, getDefaultNewWebpageHtml, LOOM_WEB_SAVED_EVENT } from "./webpage";
+import { dispatchWebPageSaved, getDefaultNewWebpageHtml, DESIGNPOD_WEB_SAVED_EVENT } from "./webpage";
 import type { LoomReasoningSavedDetail, LoomReasoningStats } from "./whiteboard";
 import {
   formatReasoningStatsBadge,
-  LOOM_REASONING_SAVED_EVENT,
+  DESIGNPOD_REASONING_SAVED_EVENT,
   parseReasoningFileEnvelope,
   REASONING_PREVIEW_VERSION,
   reasoningDisplayName,
@@ -948,11 +948,11 @@ function LoomArtifactPreview({
         setIframeRevision((prev) => prev + 1);
       }
     };
-    window.addEventListener(LOOM_WEB_SAVED_EVENT, handleSaved);
-    window.addEventListener(LOOM_PRESENTATION_SAVED_EVENT, handleSaved);
+    window.addEventListener(DESIGNPOD_WEB_SAVED_EVENT, handleSaved);
+    window.addEventListener(DESIGNPOD_PRESENTATION_SAVED_EVENT, handleSaved);
     return () => {
-      window.removeEventListener(LOOM_WEB_SAVED_EVENT, handleSaved);
-      window.removeEventListener(LOOM_PRESENTATION_SAVED_EVENT, handleSaved);
+      window.removeEventListener(DESIGNPOD_WEB_SAVED_EVENT, handleSaved);
+      window.removeEventListener(DESIGNPOD_PRESENTATION_SAVED_EVENT, handleSaved);
     };
   }, [serverId, baseSrc]);
 
@@ -1545,8 +1545,8 @@ function LoomReasoningCardCover({
         setRevision((prev) => prev + 1);
       }
     };
-    window.addEventListener(LOOM_REASONING_SAVED_EVENT, handleSaved);
-    return () => window.removeEventListener(LOOM_REASONING_SAVED_EVENT, handleSaved);
+    window.addEventListener(DESIGNPOD_REASONING_SAVED_EVENT, handleSaved);
+    return () => window.removeEventListener(DESIGNPOD_REASONING_SAVED_EVENT, handleSaved);
   }, [agentId, path]);
 
   const openReasoningBoard = React.useCallback(async () => {

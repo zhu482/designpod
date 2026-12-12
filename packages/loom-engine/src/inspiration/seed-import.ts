@@ -164,7 +164,7 @@ export function resolveInspirationResourceDir(resourcesDir?: string | null): str
     if (fs.existsSync(direct)) return direct;
     if (fs.existsSync(path.join(resourcesDir, "seed", SEED_FILE_NAME))) return resourcesDir;
   }
-  const envDir = process.env.LOOM_INSPIRATION_RESOURCES_DIR?.trim();
+  const envDir = process.env.DESIGNPOD_INSPIRATION_RESOURCES_DIR?.trim();
   if (envDir && fs.existsSync(envDir)) return path.resolve(envDir);
 
   let dir = process.cwd();
@@ -184,7 +184,7 @@ export function resolveInspirationResourceDir(resourcesDir?: string | null): str
 }
 
 export function resolveSeedFile(resourcesDir?: string | null): string | null {
-  const override = process.env.LOOM_PROMPT_GALLERY_SEED?.trim();
+  const override = process.env.DESIGNPOD_PROMPT_GALLERY_SEED?.trim();
   if (override === "off") return null;
   if (override) return fs.existsSync(override) ? path.resolve(override) : null;
   const base = resolveInspirationResourceDir(resourcesDir);

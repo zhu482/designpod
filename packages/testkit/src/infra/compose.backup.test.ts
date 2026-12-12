@@ -65,7 +65,7 @@ describeBackup("compose backup and restore", () => {
       execSync(`${path.join(repoRoot, "scripts/backup.sh")} ${stamp}`, {
         stdio: "pipe",
         timeout: 60_000,
-        env: { ...process.env, ODB_BACKUP_SKIP_HOMES: "1" },
+        env: { ...process.env, DESIGNPOD_BACKUP_SKIP_HOMES: "1" },
       });
       const dump = path.join(repoRoot, "backups", stamp, "odb.sql");
       expect(existsSync(dump)).toBe(true);

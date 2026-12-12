@@ -244,8 +244,8 @@ function normalizeModality(raw: unknown): DesignSystemModality {
  * Split-storage Design System Store (v2):
  * - `index.json`: lightweight summary list (~1.4MB for 1,196 assets, loads in <15ms)
  * - `items/<id>.json`: full DESIGN.md / tokens.css / versions loaded lazily on `get(id)`
- * - Read-through cloud mirror via `LOOM_GALLERY_MIRROR_URL` (shared with Inspiration)
- *   or `LOOM_DESIGN_SYSTEMS_CDN_BASE`: reads local disk first, fetches from cloud mirror on miss,
+ * - Read-through cloud mirror via `DESIGNPOD_GALLERY_MIRROR_URL` (shared with Inspiration)
+ *   or `DESIGNPOD_DESIGN_SYSTEMS_CDN_BASE`: reads local disk first, fetches from cloud mirror on miss,
  *   and writes through to local disk for offline / instant repeat access.
  */
 export class LoomDesignSystemStore {

@@ -1,7 +1,7 @@
 import type { ComposerMention } from "@designpod/core";
 import { newClientId } from "@designpod/core";
 import { useSyncExternalStore } from "react";
-import { LOOM_HIDDEN_CONTEXT_START } from "../loom/chat-message-display";
+import { DESIGNPOD_HIDDEN_CONTEXT_START } from "../loom/chat-message-display";
 
 const COMPOSER_QUEUE_STORAGE_PREFIX = "loom.composerQueue.";
 
@@ -250,7 +250,7 @@ export function updateComposerQueuedMessageText(
   const index = queue.findIndex((item) => item.id === id);
   if (index < 0) return;
   const item = queue[index]!;
-  const hiddenIdx = item.payloadText.indexOf(LOOM_HIDDEN_CONTEXT_START);
+  const hiddenIdx = item.payloadText.indexOf(DESIGNPOD_HIDDEN_CONTEXT_START);
   const nextPayloadText =
     hiddenIdx >= 0 ? `${trimmed}\n\n${item.payloadText.slice(hiddenIdx)}` : trimmed;
   const next = queue.map((entry, idx) =>

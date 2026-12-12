@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { LOOM_ICON_STROKE_WIDTH, LOOM_SEMANTIC_ICONS } from "./loom-icons";
+import { DESIGNPOD_ICON_STROKE_WIDTH, DESIGNPOD_SEMANTIC_ICONS } from "./loom-icons";
 
 function walkSourceFiles(dir: string, out: string[] = []): string[] {
   if (!fs.existsSync(dir)) return out;
@@ -52,8 +52,8 @@ describe("Loom product-wide unified Lucide icon system guard", () => {
   const repoRoot = path.resolve(import.meta.dirname, "../../../../..");
 
   it("locks canonical stroke width to 1.75 and exports valid semantic icons", () => {
-    expect(LOOM_ICON_STROKE_WIDTH).toBe(1.75);
-    for (const [key, icon] of Object.entries(LOOM_SEMANTIC_ICONS)) {
+    expect(DESIGNPOD_ICON_STROKE_WIDTH).toBe(1.75);
+    for (const [key, icon] of Object.entries(DESIGNPOD_SEMANTIC_ICONS)) {
       expect(icon, `semantic icon '${key}' should be defined`).toBeDefined();
     }
   });

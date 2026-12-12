@@ -2,7 +2,7 @@ import type { Actor, Bot } from "@designpod/contracts";
 import {
   AgentImportCreateInput,
   GROK_BOT_EXPORT_PATH,
-  ODB_BOT_EXPORT_PATH,
+  DESIGNPOD_BOT_EXPORT_PATH,
 } from "@designpod/contracts";
 import { describe, expect, it, vi } from "vitest";
 import type { AgentImportServices } from "./agent-import.js";
@@ -322,7 +322,7 @@ describe("a DesignPod bot's export", () => {
       }),
       actor,
       {
-        agents: [{ importKey: "import-key-1", files: [{ path: ODB_BOT_EXPORT_PATH, content }] }],
+        agents: [{ importKey: "import-key-1", files: [{ path: DESIGNPOD_BOT_EXPORT_PATH, content }] }],
       },
     );
     expect(result).toEqual({ bot });
@@ -346,7 +346,7 @@ describe("a batch of DesignPod exports", () => {
   it("refuses a bot with no name, as a single create would, and creates the others", async () => {
     const exported = (name: string) => [
       {
-        path: ODB_BOT_EXPORT_PATH,
+        path: DESIGNPOD_BOT_EXPORT_PATH,
         content: JSON.stringify({
           version: 1,
           bot: { name, description: "", instructions: "Check the forecast first." },

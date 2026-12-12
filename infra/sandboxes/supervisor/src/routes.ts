@@ -692,13 +692,13 @@ app.post("/computers/:id/browser", async (c) => {
       {
         env: [
           `DISPLAY=${layout.display}`,
-          `ODB_CDP_PORT=${layout.debugPort}`,
+          `DESIGNPOD_CDP_PORT=${layout.debugPort}`,
           "HOME=/home/odb",
           "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-          "ODB_BROWSER_WATCH_STDIN=1",
-          "ODB_BROWSER_ARGS_STDIN=1",
-          ...(process.env.ODB_BROWSER_UPLOAD_MAX_BYTES !== undefined
-            ? [`ODB_BROWSER_UPLOAD_MAX_BYTES=${process.env.ODB_BROWSER_UPLOAD_MAX_BYTES}`]
+          "DESIGNPOD_BROWSER_WATCH_STDIN=1",
+          "DESIGNPOD_BROWSER_ARGS_STDIN=1",
+          ...(process.env.DESIGNPOD_BROWSER_UPLOAD_MAX_BYTES !== undefined
+            ? [`DESIGNPOD_BROWSER_UPLOAD_MAX_BYTES=${process.env.DESIGNPOD_BROWSER_UPLOAD_MAX_BYTES}`]
             : []),
         ],
         timeoutMs: 25_000,

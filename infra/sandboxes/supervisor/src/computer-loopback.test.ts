@@ -404,7 +404,7 @@ describe("computer loopback provision lifecycle", () => {
       );
       expect(options.HostConfig.Binds).toEqual([`${homePath}:/home/odb`]);
       expect(options.Env).toContainEqual(
-        expect.stringMatching(/^ODB_COMPUTER_CONTROL_TOKEN=.+/),
+        expect.stringMatching(/^DESIGNPOD_COMPUTER_CONTROL_TOKEN=.+/),
       );
     }
   });

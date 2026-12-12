@@ -335,5 +335,5 @@ export async function setInteractiveScreen(
     interactiveScreenCommand(interactive, controlToken, layout),
   ]);
   if (result.code !== 0) throw new Error(result.stderr || "control screen failed to start");
-  return interactive || !controlToken || result.stdout.includes("ODB_CONTROL_RELEASED\n");
+  return interactive || !controlToken || result.stdout.includes("DESIGNPOD_CONTROL_RELEASED\n");
 }

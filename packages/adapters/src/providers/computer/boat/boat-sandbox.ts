@@ -315,8 +315,8 @@ export class BoatSandboxProvider extends LinuxDesktopSandbox implements SandboxP
             ttlSeconds: BOAT_TTL_SECONDS,
             noEnv: true,
             env: {
-              ODB_BOT_ID: request.botId,
-              ODB_SANDBOX: "computer",
+              DESIGNPOD_BOT_ID: request.botId,
+              DESIGNPOD_SANDBOX: "computer",
             },
             ...(from ? { from } : {}),
             ...(type ? { type } : {}),

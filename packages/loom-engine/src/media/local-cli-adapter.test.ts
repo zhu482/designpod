@@ -100,7 +100,7 @@ describe("createLocalCliMediaAdapter", () => {
     );
   });
 
-  it("reports missing credentials, missing binaries, and LOOM_GROK_CLI_ENABLED=0 disable toggle", async () => {
+  it("reports missing credentials, missing binaries, and DESIGNPOD_GROK_CLI_ENABLED=0 disable toggle", async () => {
     const home = await makeHome();
     const execFileImpl = vi.fn(async (file: string) => {
       if (file === "codex") return { stdout: "codex-cli 0.99.0", stderr: "" };
@@ -126,7 +126,7 @@ describe("createLocalCliMediaAdapter", () => {
       deps: {
         execFileImpl: disabledExec,
         homedir: () => home,
-        env: { PATH: "/usr/bin", LOOM_GROK_CLI_ENABLED: "0" },
+        env: { PATH: "/usr/bin", DESIGNPOD_GROK_CLI_ENABLED: "0" },
       },
     });
 
@@ -209,7 +209,7 @@ describe("createLocalCliMediaAdapter", () => {
       deps: {
         spawnImpl,
         homedir: () => home,
-        env: { PATH: "/usr/bin", LOOM_GROK_CLI_ENABLED: "false" },
+        env: { PATH: "/usr/bin", DESIGNPOD_GROK_CLI_ENABLED: "false" },
       },
     });
     await expect(disabledAdapter.renderGrokImage({ prompt: "test" })).rejects.toThrow(

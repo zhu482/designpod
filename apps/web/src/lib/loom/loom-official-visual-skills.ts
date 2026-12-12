@@ -5251,5 +5251,5 @@ function withLocalizedSkillMeta(skill: LoomCuratedSkill): LoomCuratedSkill {
   };
 }
 
-export const LOOM_OFFICIAL_VISUAL_SKILLS: readonly LoomCuratedSkill[] =
+export const DESIGNPOD_OFFICIAL_VISUAL_SKILLS: readonly LoomCuratedSkill[] =
   RAW_OFFICIAL_VISUAL_SKILLS.map(withLocalizedSkillMeta);

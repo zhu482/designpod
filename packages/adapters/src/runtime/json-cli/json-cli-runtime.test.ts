@@ -335,7 +335,7 @@ const fs = require("node:fs");
 const args = process.argv.slice(2);
 const urlArg = args.find((a) => a.startsWith("mcp_servers.odb.url="));
 const url = JSON.parse(urlArg.slice("mcp_servers.odb.url=".length));
-const auth = process.env.ODB_MCP_AUTH;
+const auth = process.env.DESIGNPOD_MCP_AUTH;
 (async () => {
   const res = await fetch(url, {
     method: "POST",

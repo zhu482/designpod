@@ -78,7 +78,7 @@ async function prepareComputer(exec: Exec) {
      && (pkill -f '^python3 site/server.py' || true) \
      && (setsid nohup python3 site/server.py cert.pem key.pem >server.log 2>&1 &) \
      && (pkill -f 'remote-debugging-port=922[2]' || true) && sleep 1 \
-     && (DISPLAY=:1 ODB_BROWSER_PROFILE=${WORK}/profile setsid nohup odb-browser \
+     && (DISPLAY=:1 DESIGNPOD_BROWSER_PROFILE=${WORK}/profile setsid nohup odb-browser \
            --ignore-certificate-errors ${SITE}/index.html >browser.log 2>&1 &) \
      && for i in $(seq 1 60); do curl -sf http://127.0.0.1:9222/json/version >/dev/null \
            && curl -skf ${SITE}/index.html >/dev/null && exit 0; sleep 0.5; done; exit 1`,
@@ -125,10 +125,10 @@ function driverRunner(exec: Exec, driverPath: string) {
     // The same environment and stdin arguments the supervisor gives the helper.
     const env = [
       "DISPLAY=:1",
-      "ODB_CDP_PORT=9222",
+      "DESIGNPOD_CDP_PORT=9222",
       "HOME=/home/odb",
       "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-      "ODB_BROWSER_ARGS_STDIN=1",
+      "DESIGNPOD_BROWSER_ARGS_STDIN=1",
     ];
     try {
       const out = await exec(

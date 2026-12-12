@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Launches the desktop Electron shell in one of two clear modes:
 //   - Default (`pnpm --filter @designpod/desktop dev`):
-//       Uses ODB_WEB_URL if set; otherwise probes the local Vite dev server (http://127.0.0.1:5173)
+//       Uses DESIGNPOD_WEB_URL if set; otherwise probes the local Vite dev server (http://127.0.0.1:5173)
 //       and connects directly when running so you get instant startup + live code changes.
 //       Falls back to the local offline native bundle if no dev server is listening.
 //   - Standalone (`pnpm --filter @designpod/desktop dev:standalone`):
@@ -32,11 +32,11 @@ execFileSync("pnpm", ["build"], { cwd: desktopRoot, stdio: "inherit" });
 
 const env = { ...process.env };
 if (standalone) {
-  delete env.ODB_WEB_URL;
+  delete env.DESIGNPOD_WEB_URL;
   execFileSync("pnpm", ["prepare:local"], { cwd: desktopRoot, stdio: "inherit" });
-} else if (!env.ODB_WEB_URL?.trim()) {
+} else if (!env.DESIGNPOD_WEB_URL?.trim()) {
   if (await isReachable(defaultDevWebUrl)) {
-    env.ODB_WEB_URL = defaultDevWebUrl;
+    env.DESIGNPOD_WEB_URL = defaultDevWebUrl;
     process.stdout.write(`[desktop dev] Connecting to running local dev server: ${defaultDevWebUrl}\n`);
   } else {
     execFileSync("pnpm", ["prepare:local"], { cwd: desktopRoot, stdio: "inherit" });

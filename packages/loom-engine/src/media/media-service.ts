@@ -76,10 +76,10 @@ import {
   findLoomMusicModel,
   findLoomVideoModel,
   getLoomMediaModelsCatalog,
-  LOOM_MEDIA_PROVIDERS,
-  LOOM_MUSIC_LENGTHS_SEC,
-  LOOM_MUSIC_MODELS,
-  LOOM_VIDEO_MODELS,
+  DESIGNPOD_MEDIA_PROVIDERS,
+  DESIGNPOD_MUSIC_LENGTHS_SEC,
+  DESIGNPOD_MUSIC_MODELS,
+  DESIGNPOD_VIDEO_MODELS,
   localizeMediaModel,
   localizeMediaProvider,
 } from "./models.js";
@@ -1321,7 +1321,7 @@ export class LoomMediaService {
           ? ["t2v", "i2v"]
           : ["t2i", "i2i"];
     const allProviderSpecs: LoomMediaProviderSpec[] = [
-      ...LOOM_MEDIA_PROVIDERS,
+      ...DESIGNPOD_MEDIA_PROVIDERS,
       ...this.#configStore
         .listDynamicCustomProviders()
         .map((entry) => buildCustomMediaProviderSpec(entry.id, entry.label))
@@ -1539,7 +1539,7 @@ export class LoomMediaService {
 
     if (surface === "music") {
       let degradedCandidate: LoomMediaModelSpec | null = null;
-      const musicCatalog = this.getModels(locale).music ?? LOOM_MUSIC_MODELS;
+      const musicCatalog = this.getModels(locale).music ?? DESIGNPOD_MUSIC_MODELS;
       for (const candidate of musicCatalog) {
         if (!(await this.#isModelReady(candidate))) continue;
         if (!this.#health.isDegraded(candidate.provider)) return candidate;
@@ -1558,7 +1558,7 @@ export class LoomMediaService {
     if (surface === "video") {
       const cliStatus = await this.#deps.probeCli(false);
       let degradedCandidate: LoomMediaModelSpec | null = null;
-      const videoCatalog = this.getModels(locale).video ?? LOOM_VIDEO_MODELS;
+      const videoCatalog = this.getModels(locale).video ?? DESIGNPOD_VIDEO_MODELS;
       for (const candidate of videoCatalog) {
         const ready =
           (candidate.provider === "grok-cli" && cliStatus.grok.available) ||
@@ -2773,7 +2773,7 @@ export class LoomMediaService {
           fallbackMusicModels: config.fallbackMusicModels ?? [],
           availableMusicModels,
           videoLengthsSec: catalog.videoLengthsSec ?? [3, 5, 8, 10, 15],
-          musicLengthsSec: catalog.musicLengthsSec ?? [...LOOM_MUSIC_LENGTHS_SEC],
+          musicLengthsSec: catalog.musicLengthsSec ?? [...DESIGNPOD_MUSIC_LENGTHS_SEC],
           cliStatus: config.cliStatus,
           aspects: catalog.aspects,
           resolutions: catalog.resolutions,

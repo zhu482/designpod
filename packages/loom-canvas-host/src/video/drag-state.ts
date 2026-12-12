@@ -1,8 +1,8 @@
 import type { LoomProjectMediaItem } from "./runtime";
 import type { TextStylePresetMeta } from "./types";
 
-export const LOOM_VIDEO_DRAG_MIME = "application/x-loom-video-drag";
-export const LOOM_VIDEO_MEDIA_LEGACY_MIME = "application/x-loom-media";
+export const DESIGNPOD_VIDEO_DRAG_MIME = "application/x-loom-video-drag";
+export const DESIGNPOD_VIDEO_MEDIA_LEGACY_MIME = "application/x-loom-media";
 
 export type LoomVideoDragPayload =
   | {
@@ -26,9 +26,9 @@ export function startVideoDrag(ev: React.DragEvent, payload: LoomVideoDragPayloa
   ev.dataTransfer.effectAllowed = "copy";
   try {
     const serialized = JSON.stringify(payload);
-    ev.dataTransfer.setData(LOOM_VIDEO_DRAG_MIME, serialized);
+    ev.dataTransfer.setData(DESIGNPOD_VIDEO_DRAG_MIME, serialized);
     if (payload.type === "media") {
-      ev.dataTransfer.setData(LOOM_VIDEO_MEDIA_LEGACY_MIME, JSON.stringify(payload.item));
+      ev.dataTransfer.setData(DESIGNPOD_VIDEO_MEDIA_LEGACY_MIME, JSON.stringify(payload.item));
     }
     ev.dataTransfer.setData(
       "text/plain",
@@ -56,22 +56,22 @@ export function hasVideoOrFileDrag(ev: React.DragEvent): boolean {
   if (activeDragPayload) return true;
   const types = Array.from(ev.dataTransfer?.types ?? []);
   return (
-    types.includes(LOOM_VIDEO_DRAG_MIME) ||
-    types.includes(LOOM_VIDEO_MEDIA_LEGACY_MIME) ||
+    types.includes(DESIGNPOD_VIDEO_DRAG_MIME) ||
+    types.includes(DESIGNPOD_VIDEO_MEDIA_LEGACY_MIME) ||
     types.includes("Files")
   );
 }
 
 export function readVideoDragPayload(ev: React.DragEvent): LoomVideoDragPayload | null {
   try {
-    const raw = ev.dataTransfer.getData(LOOM_VIDEO_DRAG_MIME);
+    const raw = ev.dataTransfer.getData(DESIGNPOD_VIDEO_DRAG_MIME);
     if (raw) {
       const parsed = JSON.parse(raw) as LoomVideoDragPayload;
       if (parsed && (parsed.type === "media" || parsed.type === "text-preset")) {
         return parsed;
       }
     }
-    const legacy = ev.dataTransfer.getData(LOOM_VIDEO_MEDIA_LEGACY_MIME);
+    const legacy = ev.dataTransfer.getData(DESIGNPOD_VIDEO_MEDIA_LEGACY_MIME);
     if (legacy) {
       const item = JSON.parse(legacy) as LoomProjectMediaItem;
       if (item && typeof item.path === "string") {

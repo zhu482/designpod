@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { dirname } from "node:path";
 import {
   createDefaultProjectMeta,
-  LOOM_PROJECT_STAGE_LABELS,
+  DESIGNPOD_PROJECT_STAGE_LABELS,
   normalizeProjectMeta,
   projectMetaFilePath,
 } from "@designpod/studio-engine/project-meta";
@@ -91,7 +91,7 @@ export function loadProjectConstitution(
     if (!hasMeaningfulContent) return undefined;
     return {
       projectId,
-      stage: LOOM_PROJECT_STAGE_LABELS[meta.stage] ?? meta.stage,
+      stage: DESIGNPOD_PROJECT_STAGE_LABELS[meta.stage] ?? meta.stage,
       ...(designSystemId ? { designSystemId } : {}),
       ...(designSystemName ? { designSystemName } : {}),
       ...(briefBits.length > 0 ? { briefSummary: briefBits.join("；") } : {}),

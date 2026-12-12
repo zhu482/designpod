@@ -14,7 +14,7 @@ import {
   formatLibraryModalityLabel,
   isBinarySpreadsheetFile,
   isWordDocumentFile,
-  LOOM_LIBRARY_MODALITY_FILTERS,
+  DESIGNPOD_LIBRARY_MODALITY_FILTERS,
   matchesPersonalAssetBotId,
   parseSpreadsheetBytes,
   resolvePersonalAssetBotId,
@@ -87,7 +87,7 @@ const MODALITY_LABELS_EN: Readonly<Record<string, string>> = {
 
 function getKindOptions(locale?: string | null): readonly { id: KindTab; label: string }[] {
   const zh = isZhLocale(locale);
-  return LOOM_LIBRARY_MODALITY_FILTERS.map((entry) => ({
+  return DESIGNPOD_LIBRARY_MODALITY_FILTERS.map((entry) => ({
     id: entry.id,
     label: zh
       ? entry.id === "all"

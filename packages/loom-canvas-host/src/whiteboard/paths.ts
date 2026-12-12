@@ -13,7 +13,7 @@ export interface LoomReasoningStats {
 
 export const REASONING_PREVIEW_VERSION = 2;
 
-export const LOOM_REASONING_SAVED_EVENT = "loom:reasoning-saved";
+export const DESIGNPOD_REASONING_SAVED_EVENT = "loom:reasoning-saved";
 
 export interface LoomReasoningSavedDetail {
   agentId: string;
@@ -28,7 +28,7 @@ export interface LoomReasoningSavedDetail {
 export function dispatchReasoningSaved(detail: LoomReasoningSavedDetail): void {
   if (typeof window === "undefined") return;
   window.dispatchEvent(
-    new CustomEvent<LoomReasoningSavedDetail>(LOOM_REASONING_SAVED_EVENT, { detail }),
+    new CustomEvent<LoomReasoningSavedDetail>(DESIGNPOD_REASONING_SAVED_EVENT, { detail }),
   );
 }
 

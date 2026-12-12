@@ -12,7 +12,7 @@ import type {
 import {
   classifyLibraryModality,
   classifyLibrarySubkind,
-  LOOM_LIBRARY_MODALITY_FILTERS,
+  DESIGNPOD_LIBRARY_MODALITY_FILTERS,
   type LibraryGraphLineageData,
   type LoomLibraryModalityFilter,
   resolvePersonalAssetBotId as resolvePersonalAssetBotIdFromIds,
@@ -182,7 +182,7 @@ function resolvePersonalAssetBotId(asset: LoomPersonalAsset, bots: readonly Bot[
 
 type LibraryModalityFilter = LoomLibraryModalityFilter;
 
-const MODALITY_FILTERS = LOOM_LIBRARY_MODALITY_FILTERS;
+const MODALITY_FILTERS = DESIGNPOD_LIBRARY_MODALITY_FILTERS;
 
 export function LoomLibraryView({
   active = true,

@@ -32,7 +32,7 @@ export interface LoomCanvasCardSummary {
   kindLabel: string;
 }
 
-export const LOOM_LOCAL_SERVER_ID = "local";
+export const DESIGNPOD_LOCAL_SERVER_ID = "local";
 const OPEN_PROJECTS_KEY_PREFIX = "loom:open-projects:";
 const ACTIVE_PROJECT_KEY_PREFIX = "loom:active-project:";
 
@@ -43,7 +43,7 @@ function scopedStorageKey(prefix: string, serverId: string, agentId: string): st
 export function readStoredOpenProjectIds(
   serverId: string,
   agentId: string,
-  localServerId: string = LOOM_LOCAL_SERVER_ID,
+  localServerId: string = DESIGNPOD_LOCAL_SERVER_ID,
 ): string[] | null {
   try {
     let raw = window.localStorage.getItem(

@@ -97,7 +97,7 @@ export interface LoomProjectMediaItem {
   thumbUrl?: string;
 }
 
-export const LOOM_VIDEO_EXPORTED_EVENT = "loom:video-exported-to-canvas";
+export const DESIGNPOD_VIDEO_EXPORTED_EVENT = "loom:video-exported-to-canvas";
 
 export interface LoomVideoExportedDetail {
   agentId: string;
@@ -115,6 +115,6 @@ export interface LoomVideoExportedDetail {
 export function dispatchVideoExportedToCanvas(detail: LoomVideoExportedDetail): void {
   if (typeof window === "undefined") return;
   window.dispatchEvent(
-    new CustomEvent<LoomVideoExportedDetail>(LOOM_VIDEO_EXPORTED_EVENT, { detail }),
+    new CustomEvent<LoomVideoExportedDetail>(DESIGNPOD_VIDEO_EXPORTED_EVENT, { detail }),
   );
 }

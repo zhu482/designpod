@@ -13,9 +13,9 @@ type OriginEnv = Pick<AppEnv, "webOrigin" | "apiUrl" | "authUrl"> & {
  * The loopback entries are the Expo web dev server, trusted only outside production.
  */
 export function mobileAuthOrigins(nodeEnv: string | undefined) {
-  if (nodeEnv === "production") return ["opendesignbot://"];
+  if (nodeEnv === "production") return ["designpod://"];
   return [
-    "opendesignbot://",
+    "designpod://",
     "http://localhost:8081",
     "http://127.0.0.1:8081",
     "http://localhost:19006",
@@ -25,7 +25,7 @@ export function mobileAuthOrigins(nodeEnv: string | undefined) {
 
 export function isTrustedOrigin(origin: string, env: OriginEnv) {
   if (!origin) return true;
-  if (origin.startsWith("opendesignbot://")) return true;
+  if (origin.startsWith("designpod://")) return true;
   return new Set(trustedRequestOrigins(env)).has(origin);
 }
 

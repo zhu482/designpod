@@ -18,7 +18,7 @@ const SINGLE_USER_TIMEOUT_MS = 30_000;
 
 /**
  * Resolves a bundled relocatable PostgreSQL binary tree from (in order):
- * 1. Explicit override directory (e.g. `ODB_POSTGRES_DIR`)
+ * 1. Explicit override directory (e.g. `DESIGNPOD_POSTGRES_DIR`)
  * 2. Packaged app resources (`<resourcesPath>/postgres`)
  * 3. Local development build staging (`<appPath>/build/postgres`)
  */

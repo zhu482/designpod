@@ -534,13 +534,13 @@ export function attachNovncProxy(server: WebServerHost, settings: WebServerSetti
 
 /** The web server's environment, read once. Invalid CSP origins throw, so it refuses to start. */
 export function webServerSettings(read: (name: string) => string | undefined, log: Logger) {
-  const themeFile = read("ODB_THEME");
+  const themeFile = read("DESIGNPOD_THEME");
   return {
     log,
     api: read("API_PROXY_TARGET") ?? "http://127.0.0.1:3100",
     allowedHosts: [
-      read("ODB_HOST") ?? "localhost",
-      ...(read("ODB_ALLOWED_HOSTS") ?? "")
+      read("DESIGNPOD_HOST") ?? "localhost",
+      ...(read("DESIGNPOD_ALLOWED_HOSTS") ?? "")
         .split(",")
         .map((entry) => entry.trim())
         .filter(Boolean),
@@ -552,22 +552,22 @@ export function webServerSettings(read: (name: string) => string | undefined, lo
         SANDBOX_SUPERVISOR_TOKEN: read("SANDBOX_SUPERVISOR_TOKEN"),
         BETTER_AUTH_SECRET: read("BETTER_AUTH_SECRET"),
       }),
-    performanceAssetDelayMs: Number(read("ODB_PERFORMANCE_ASSET_DELAY_MS") ?? 0),
-    desktopStackToken: read("ODB_DESKTOP_STACK_TOKEN") ?? "",
+    performanceAssetDelayMs: Number(read("DESIGNPOD_PERFORMANCE_ASSET_DELAY_MS") ?? 0),
+    desktopStackToken: read("DESIGNPOD_DESKTOP_STACK_TOKEN") ?? "",
     instanceTheme:
       themeFile &&
       instanceThemeMiddleware(themeFile, (reason) =>
         log.warn("web.instance_theme_ignored", { reason }),
       ),
-    imageTag: read("ODB_IMAGE_TAG") ?? "edge",
+    imageTag: read("DESIGNPOD_IMAGE_TAG") ?? "edge",
     appPolicy: appContentSecurityPolicy({
       scriptSrc: parseContentSecuritySources(
-        "ODB_CSP_SCRIPT_SRC",
-        read("ODB_CSP_SCRIPT_SRC"),
+        "DESIGNPOD_CSP_SCRIPT_SRC",
+        read("DESIGNPOD_CSP_SCRIPT_SRC"),
       ),
       connectSrc: parseContentSecuritySources(
-        "ODB_CSP_CONNECT_SRC",
-        read("ODB_CSP_CONNECT_SRC"),
+        "DESIGNPOD_CSP_CONNECT_SRC",
+        read("DESIGNPOD_CSP_CONNECT_SRC"),
       ),
       crisp: parseCrispWebsiteId(read("CRISP_WEBSITE_ID")) !== null,
     }),
@@ -610,7 +610,7 @@ export function attachPreviewMiddleware(
     settings.log.warn("web.asset_archive_failed", { "error.code": socketErrorCode(error) });
   }
   middlewares.use(missingAssetMiddleware(site.assetsDir, site.assetsUrl, archive));
-  // Without ODB_THEME the page never links the theme, so the default deploy is unchanged.
+  // Without DESIGNPOD_THEME the page never links the theme, so the default deploy is unchanged.
   if (settings.instanceTheme) middlewares.use(settings.instanceTheme);
   attachDesktopStackProbe(server, settings);
   const delayMs = settings.performanceAssetDelayMs;

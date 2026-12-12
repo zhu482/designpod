@@ -1,4 +1,4 @@
-export const LOOM_WORKFLOW_NODE_KINDS = [
+export const DESIGNPOD_WORKFLOW_NODE_KINDS = [
   "trigger",
   "asset",
   "llm",
@@ -14,7 +14,7 @@ export const LOOM_WORKFLOW_NODE_KINDS = [
   "note",
 ] as const;
 
-export type LoomWorkflowNodeKind = (typeof LOOM_WORKFLOW_NODE_KINDS)[number];
+export type LoomWorkflowNodeKind = (typeof DESIGNPOD_WORKFLOW_NODE_KINDS)[number];
 
 export type LoomWorkflowBranch = "yes" | "no" | "default" | (string & {});
 
@@ -137,7 +137,7 @@ export interface LoomWorkflowApprovalSubmitInput {
   readonly customNote?: string | undefined;
 }
 
-export const LOOM_NOTIFICATION_CHANNEL_PROVIDERS = [
+export const DESIGNPOD_NOTIFICATION_CHANNEL_PROVIDERS = [
   "feishu",
   "dingtalk",
   "wecom",
@@ -146,7 +146,7 @@ export const LOOM_NOTIFICATION_CHANNEL_PROVIDERS = [
   "webhook",
 ] as const;
 
-export type LoomNotificationChannelProvider = (typeof LOOM_NOTIFICATION_CHANNEL_PROVIDERS)[number];
+export type LoomNotificationChannelProvider = (typeof DESIGNPOD_NOTIFICATION_CHANNEL_PROVIDERS)[number];
 
 export interface LoomNotificationChannel {
   readonly id: string;

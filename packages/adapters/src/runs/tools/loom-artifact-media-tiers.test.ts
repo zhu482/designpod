@@ -115,7 +115,7 @@ describe("loom_generate_artifact three-tier routing & video hydration closure", 
     });
     expect(videoPrompt).toContain("满配多媒体档");
     expect(videoPrompt).toContain('data-loom-video-slot="hero"');
-    expect(videoPrompt).toContain("{{LOOM_VIDEO_FRAMES:hero}}");
+    expect(videoPrompt).toContain("{{DESIGNPOD_VIDEO_FRAMES:hero}}");
   });
 
   it("executes code-only, image-only, and full-media (with real ffmpeg poster + scroll-scrub frames) end-to-end", async () => {
@@ -249,7 +249,7 @@ describe("loom_generate_artifact three-tier routing & video hydration closure", 
 
     const htmlVideo = `<!DOCTYPE html><html><head><style>body{background:#0A0A0B;color:#F4F1EA;}</style></head><body>
       <video data-loom-video-slot="hero" autoplay muted loop playsinline></video>
-      <script>const FRAMES = {{LOOM_VIDEO_FRAMES:hero}};</script>
+      <script>const FRAMES = {{DESIGNPOD_VIDEO_FRAMES:hero}};</script>
     </body></html>`;
     const ctxVideo = makeStubRunContext(tmpDir, htmlVideo);
     const tcVideo = makeToolCall({

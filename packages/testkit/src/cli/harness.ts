@@ -87,7 +87,7 @@ async function main() {
     process.env.WAKEUP_DRIVER = "memory";
     process.env.SANDBOX_PROVIDER = sandboxProvider;
     process.env.AGENT_RUNTIME = agentRuntime;
-    process.env.ODB_LIVE_MODEL_CATALOG = "off";
+    process.env.DESIGNPOD_LIVE_MODEL_CATALOG = "off";
     if (!integration) {
       process.env.PHONE_CALLS_ENABLED = "true";
       process.env.INBOUND_EMAIL_DOMAIN = "bots.odb.test";
@@ -97,7 +97,7 @@ async function main() {
       process.env.MEETING_PROVIDER = "emulator";
       process.env.MEETING_SIGNING_KEY = "test-meeting-signing-key-test-32chars";
       process.env.MEETING_PUBLIC_ORIGIN = "";
-      process.env.ODB_NAV_LINKS = JSON.stringify([
+      process.env.DESIGNPOD_NAV_LINKS = JSON.stringify([
         { id: "clients", label: "Clients", path: "/ext/clients/" },
       ]);
     }

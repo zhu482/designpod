@@ -61,7 +61,7 @@ describe("createOfficialSkillsMirror", () => {
 
     const mirror = createOfficialSkillsMirror({
       dataDir,
-      env: { LOOM_OFFICIAL_SKILLS_CDN_BASE: "https://mirror.example.com/official-skills" },
+      env: { DESIGNPOD_OFFICIAL_SKILLS_CDN_BASE: "https://mirror.example.com/official-skills" },
     });
 
     const snapshot = await mirror.loadCatalog();
@@ -91,7 +91,7 @@ describe("createOfficialSkillsMirror", () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
     const offlineMirror = createOfficialSkillsMirror({
       dataDir,
-      env: { LOOM_OFFICIAL_SKILLS_CDN_BASE: "https://mirror.example.com/official-skills" },
+      env: { DESIGNPOD_OFFICIAL_SKILLS_CDN_BASE: "https://mirror.example.com/official-skills" },
     });
     const offlineSnapshot = await offlineMirror.loadCatalog();
     expect(offlineSnapshot?.source).toBe("cache");
@@ -107,7 +107,7 @@ describe("createOfficialSkillsMirror", () => {
 
     const mirror = createOfficialSkillsMirror({
       dataDir,
-      env: { LOOM_OFFICIAL_SKILLS_CDN_BASE: "https://mirror.example.com/official-skills" },
+      env: { DESIGNPOD_OFFICIAL_SKILLS_CDN_BASE: "https://mirror.example.com/official-skills" },
     });
 
     expect(await mirror.loadPreview("../etc/passwd.jpg")).toBeNull();
@@ -132,7 +132,7 @@ describe("createOfficialSkillsMirror", () => {
 
     const mirror = createOfficialSkillsMirror({
       dataDir,
-      env: { LOOM_OFFICIAL_SKILLS_CDN_BASE: "https://mirror.example.com/official-skills" },
+      env: { DESIGNPOD_OFFICIAL_SKILLS_CDN_BASE: "https://mirror.example.com/official-skills" },
     });
 
     expect(await mirror.loadMarkdown("../escape")).toBeNull();
@@ -157,7 +157,7 @@ describe("createOfficialSkillsMirror", () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     const mirror = createOfficialSkillsMirror({
       dataDir,
-      env: { LOOM_OFFICIAL_SKILLS_CDN_BASE: "https://mirror.example.com/official-skills" },
+      env: { DESIGNPOD_OFFICIAL_SKILLS_CDN_BASE: "https://mirror.example.com/official-skills" },
     });
 
     const loaded = await mirror.loadPreview("local-only.jpg");

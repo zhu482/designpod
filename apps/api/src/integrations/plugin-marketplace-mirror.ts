@@ -137,8 +137,8 @@ export function createPluginMarketplaceMirror(
 
   const isDisabledInTest = (): boolean =>
     (env.VITEST === "true" || env.NODE_ENV === "test") &&
-    !env.LOOM_PLUGIN_MARKETPLACE_CDN_BASE?.trim() &&
-    !env.LOOM_GALLERY_MIRROR_URL?.trim();
+    !env.DESIGNPOD_PLUGIN_MARKETPLACE_CDN_BASE?.trim() &&
+    !env.DESIGNPOD_GALLERY_MIRROR_URL?.trim();
 
   async function fetchRemoteCatalog(): Promise<PluginMarketplaceEntry[] | null> {
     const mirrorBase = resolvePluginMarketplaceMirrorBase(env);

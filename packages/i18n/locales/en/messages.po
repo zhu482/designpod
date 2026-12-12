@@ -555,7 +555,7 @@ msgstr "{0}h ago"
 msgid "{0}m ago"
 msgstr "{0}m ago"
 
-#. placeholder {0}: LOOM_HABIT_LIMITS.maxStyleRuleBudgetChars
+#. placeholder {0}: DESIGNPOD_HABIT_LIMITS.maxStyleRuleBudgetChars
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
 msgid "{activeTypeChars}/{0} chars used in this category"
 msgstr "{activeTypeChars}/{0} chars used in this category"

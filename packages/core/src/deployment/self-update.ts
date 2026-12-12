@@ -164,7 +164,7 @@ export type RestartSupervisor =
   | { kind: "systemd" | "pm2" | "declared"; label: string }
   | { kind: "none"; label: null };
 
-export const RESTART_SUPERVISOR_ENV = "ODB_UPDATE_RESTART_SUPERVISOR";
+export const RESTART_SUPERVISOR_ENV = "DESIGNPOD_UPDATE_RESTART_SUPERVISOR";
 
 /**
  * Whether something outside this process will start it again after it exits. Docker restart

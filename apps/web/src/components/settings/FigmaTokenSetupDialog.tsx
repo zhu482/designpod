@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { loomFigmaApi } from "../../lib/loom/loom-api-client";
-import { LOOM_QUERY_KEYS } from "../../lib/loom/loom-query-keys";
+import { DESIGNPOD_QUERY_KEYS } from "../../lib/loom/loom-query-keys";
 import { useSave } from "../../lib/query/query";
 import { errorText } from "../../lib/query/user-error";
 
@@ -180,7 +180,7 @@ export function FigmaTokenSetupDialog({
   const inputRef = useRef<HTMLInputElement>(null);
   const save = useSave({
     save: (value: string) => loomFigmaApi.saveToken(value),
-    stale: [LOOM_QUERY_KEYS.figmaToken, LOOM_QUERY_KEYS.appClis],
+    stale: [DESIGNPOD_QUERY_KEYS.figmaToken, DESIGNPOD_QUERY_KEYS.appClis],
     onSaved: (status) => {
       setToken("");
       setStep(1);

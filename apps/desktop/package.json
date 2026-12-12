@@ -40,13 +40,13 @@
     "yaml": "2.9.1"
   },
   "build": {
-    "appId": "dev.opendesignbot.desktop",
+    "appId": "cc.designpod.desktop",
     "afterPack": "scripts/after-pack.mjs",
     "protocols": [
       {
         "name": "DesignPod",
         "schemes": [
-          "opendesignbot"
+          "designpod"
         ]
       }
     ],

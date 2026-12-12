@@ -3,7 +3,7 @@ import {
   classifyLibraryModality,
   classifyLibrarySubkind,
   formatLibraryModalityLabel,
-  LOOM_LIBRARY_MODALITY_FILTERS,
+  DESIGNPOD_LIBRARY_MODALITY_FILTERS,
   matchesPersonalAssetBotId,
   resolvePersonalAssetBotId,
 } from "./library-classification.js";
@@ -33,7 +33,7 @@ describe("library-classification", () => {
     expect(formatLibraryModalityLabel("video", "clip")).toBe("剪辑");
     expect(formatLibraryModalityLabel("video", "storyboard")).toBe("分镜");
     expect(formatLibraryModalityLabel("whiteboard")).toBe("白板");
-    expect(LOOM_LIBRARY_MODALITY_FILTERS.map((item) => item.id)).toContain("design-systems");
+    expect(DESIGNPOD_LIBRARY_MODALITY_FILTERS.map((item) => item.id)).toContain("design-systems");
   });
 
   it("matches both raw and space-scoped projectIds to bot ids", () => {

@@ -152,7 +152,7 @@ async function verifyHeadlessRuntime() {
   const webServer = createWebServer(WEB_ROOT, {
     ...process.env,
     API_PROXY_TARGET: `http://127.0.0.1:${apiPort}`,
-    ODB_HOST: "127.0.0.1",
+    DESIGNPOD_HOST: "127.0.0.1",
     SCREEN_PROXY_SECRET: "parity-gate-screen-proxy-secret-0123456789abcdef",
   });
   const webPort = await listen(webServer);

@@ -438,7 +438,7 @@ describe("sandbox supervisor input containment", () => {
           argv: [
             "env",
             "DISPLAY=:2",
-            ...(profile ? [`ODB_BROWSER_PROFILE=${profile}`] : []),
+            ...(profile ? [`DESIGNPOD_BROWSER_PROFILE=${profile}`] : []),
             "odb-browser",
             url,
           ],
@@ -486,7 +486,7 @@ describe("sandbox supervisor input containment", () => {
       argv: [
         "env",
         "DISPLAY=:2",
-        `ODB_BROWSER_PROFILE=${profile}`,
+        `DESIGNPOD_BROWSER_PROFILE=${profile}`,
         "odb-focus-or-launch",
         "odb-browser",
       ],
@@ -518,7 +518,7 @@ describe("sandbox supervisor input containment", () => {
         argv: [
           "env",
           "DISPLAY=:2",
-          `ODB_BROWSER_PROFILE=${profile}`,
+          `DESIGNPOD_BROWSER_PROFILE=${profile}`,
           "odb-browser",
           "https://example.com",
         ],
@@ -531,7 +531,7 @@ describe("sandbox supervisor input containment", () => {
         argv: [
           "env",
           "DISPLAY=:2",
-          `ODB_BROWSER_PROFILE=${profile}`,
+          `DESIGNPOD_BROWSER_PROFILE=${profile}`,
           "xdg-open",
           "https://example.com",
         ],
@@ -709,7 +709,7 @@ describe("sandbox supervisor input containment", () => {
     expect(terminalCommand("control", "terminal", "/work")).toContain("0.0.0.0:6080 8>&-");
     expect(interactiveScreenCommand(true, "lease-new")).not.toContain("sockets/view-1-");
     expect(interactiveScreenCommand(false, "lease-old")).toContain("= 'lease-old'");
-    expect(interactiveScreenCommand(false, "lease-old")).toContain("ODB_CONTROL_RELEASED");
+    expect(interactiveScreenCommand(false, "lease-old")).toContain("DESIGNPOD_CONTROL_RELEASED");
   });
 
   it("assigns distinct screen indexes per Team bot and starts extra displays", () => {
@@ -1303,7 +1303,7 @@ describe("computer command identity", () => {
   it("gives commands the workspace user's home, PATH and package prefixes on the screen's display", () => {
     expect(computerCommandEnv({ display: ":2", debugPort: 9223 })).toEqual([
       "DISPLAY=:2",
-      "ODB_CDP_PORT=9223",
+      "DESIGNPOD_CDP_PORT=9223",
       "HOME=/home/odb",
       "PATH=/home/odb/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
       "NPM_CONFIG_PREFIX=/home/odb/.local",

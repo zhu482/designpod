@@ -143,7 +143,7 @@ describe("shared Linux desktop lifecycle", () => {
     expect(f.ensure("a").status).toBe(0);
     const work = desktopWorkCommand("a", "run:1", 0, 'printf touched >"$dir/touched"');
     expect(f.release("a").status).toBe(0);
-    expect(f.ensure("b").stdout).toContain("ODB_DESKTOP=0:view-b");
+    expect(f.ensure("b").stdout).toContain("DESIGNPOD_DESKTOP=0:view-b");
     expect(f.run(work).status).toBe(75);
     expect(readdirSync(f.root)).not.toContain("touched");
   });
@@ -154,7 +154,7 @@ describe("shared Linux desktop lifecycle", () => {
     const work = desktopWorkCommand("a", "run:1", 0, 'printf touched >"$dir/touched"');
     expect(f.release("a").status).toBe(0);
     expect(f.ensure("b").status).toBe(0);
-    expect(f.ensure("a").stdout).toContain("ODB_DESKTOP=1:view-a");
+    expect(f.ensure("a").stdout).toContain("DESIGNPOD_DESKTOP=1:view-a");
     expect(f.run(work).status).toBe(75);
     expect(readdirSync(f.root)).not.toContain("touched");
   });
@@ -209,11 +209,11 @@ describe("shared Linux desktop lifecycle", () => {
         ]);
         const releaseExited = once(release, "exit");
         waitForReady(releasing);
-        expect(f.ensure("b").stdout).toContain("ODB_DESKTOP=1:view-b");
+        expect(f.ensure("b").stdout).toContain("DESIGNPOD_DESKTOP=1:view-b");
         helper.stdin.end("done\n");
         expect((await helperExited)[0]).toBe(0);
         expect((await releaseExited)[0]).toBe(0);
-        expect(f.ensure("c").stdout).toContain("ODB_DESKTOP=0:view-c");
+        expect(f.ensure("c").stdout).toContain("DESIGNPOD_DESKTOP=0:view-c");
       } finally {
         helper.kill("SIGKILL");
         release?.kill("SIGKILL");
@@ -337,18 +337,18 @@ describe("shared Linux desktop lifecycle", () => {
     "allocates live slots past 1000 bots, keeps assignments across callers, and rejects stale leases",
     () => {
       const f = fixture();
-      expect(f.ensure("a").stdout).toContain("ODB_DESKTOP=0:view-a");
-      expect(f.ensure("b").stdout).toContain("ODB_DESKTOP=1:view-b");
-      expect(f.ensure("a", "new:2").stdout).toContain("ODB_DESKTOP=0:view-a");
+      expect(f.ensure("a").stdout).toContain("DESIGNPOD_DESKTOP=0:view-a");
+      expect(f.ensure("b").stdout).toContain("DESIGNPOD_DESKTOP=1:view-b");
+      expect(f.ensure("a", "new:2").stdout).toContain("DESIGNPOD_DESKTOP=0:view-a");
       expect(f.ensure("a", "run:1").status).toBe(75);
       expect(f.release("a", "run:3").status).toBe(75);
       expect(f.release("a", "new:1").status).toBe(75);
       for (let i = 2; i < 1000; i++)
         writeFileSync(path.join(f.root, `seed-${i}.slot`), `${i}\nseed:1\nunused\n`);
-      expect(f.ensure("bot-1000").stdout).toContain("ODB_DESKTOP=1000:view-bot-1000");
+      expect(f.ensure("bot-1000").stdout).toContain("DESIGNPOD_DESKTOP=1000:view-bot-1000");
       expect(f.release("a", "new:2").status).toBe(0);
-      expect(f.ensure("c").stdout).toContain("ODB_DESKTOP=0:view-c");
-      expect(f.ensure("b").stdout).toContain("ODB_DESKTOP=1:view-b");
+      expect(f.ensure("c").stdout).toContain("DESIGNPOD_DESKTOP=0:view-c");
+      expect(f.ensure("b").stdout).toContain("DESIGNPOD_DESKTOP=1:view-b");
     },
   );
 
@@ -381,7 +381,7 @@ describe("shared Linux desktop lifecycle", () => {
         { encoding: "utf8", timeout: 5000 },
       );
       expect(result.status).not.toBe(0);
-      expect(result.stdout).toContain("ODB_DESKTOP_RELEASED=");
+      expect(result.stdout).toContain("DESIGNPOD_DESKTOP_RELEASED=");
       expect(readdirSync(f.root).some((name) => name.endsWith(".slot"))).toBe(true);
     },
   );
@@ -409,7 +409,7 @@ describe("shared Linux desktop lifecycle", () => {
         { encoding: "utf8", timeout: 5000 },
       );
       expect(result.status).not.toBe(0);
-      expect(result.stdout).toContain("ODB_DESKTOP_RELEASED=");
+      expect(result.stdout).toContain("DESIGNPOD_DESKTOP_RELEASED=");
       expect(readdirSync(f.root).some((name) => name.endsWith(".slot"))).toBe(true);
     },
   );
@@ -419,14 +419,14 @@ describe("shared Linux desktop lifecycle", () => {
     () => {
       const f = fixture();
       expect(f.ensure("a", "run:1", true).status).toBe(1);
-      expect(f.ensure("b").stdout).toContain("ODB_DESKTOP=1:view-b");
-      expect(f.ensure("a").stdout).toContain("ODB_DESKTOP=0:view-a");
+      expect(f.ensure("b").stdout).toContain("DESIGNPOD_DESKTOP=1:view-b");
+      expect(f.ensure("a").stdout).toContain("DESIGNPOD_DESKTOP=0:view-a");
       const failedRelease = f.release("a", "run:1", true);
       expect(failedRelease.status).toBe(1);
-      expect(failedRelease.stdout).not.toContain("ODB_DESKTOP_RELEASED=");
-      expect(f.ensure("c").stdout).toContain("ODB_DESKTOP=2:view-c");
+      expect(failedRelease.stdout).not.toContain("DESIGNPOD_DESKTOP_RELEASED=");
+      expect(f.ensure("c").stdout).toContain("DESIGNPOD_DESKTOP=2:view-c");
       expect(f.release("a").status).toBe(0);
-      expect(f.ensure("d").stdout).toContain("ODB_DESKTOP=0:view-d");
+      expect(f.ensure("d").stdout).toContain("DESIGNPOD_DESKTOP=0:view-d");
     },
   );
 
@@ -447,12 +447,12 @@ describe("shared Linux desktop lifecycle", () => {
     "keeps a completed run's display for that bot's next run and rejects its stale fence",
     () => {
       const f = fixture();
-      expect(f.ensure("a", "run:1").stdout).toContain("ODB_DESKTOP=0:view-a");
+      expect(f.ensure("a", "run:1").stdout).toContain("DESIGNPOD_DESKTOP=0:view-a");
       expect(f.run(desktopControlCommand("a", "run:1", env, false)).status).toBe(0);
       const slot = readdirSync(f.root).find((name) => name.endsWith(".slot"))!;
       expect(readFileSync(path.join(f.root, slot), "utf8")).toBe("0\nrun:1\nview-a\n");
-      expect(f.ensure("b").stdout).toContain("ODB_DESKTOP=1:view-b");
-      expect(f.ensure("a", "next:2").stdout).toContain("ODB_DESKTOP=0:view-a");
+      expect(f.ensure("b").stdout).toContain("DESIGNPOD_DESKTOP=1:view-b");
+      expect(f.ensure("a", "next:2").stdout).toContain("DESIGNPOD_DESKTOP=0:view-a");
       expect(f.run(desktopControlCommand("a", "run:1", env, false)).status).toBe(75);
       expect(f.release("a", "run:1").status).toBe(75);
     },
@@ -733,12 +733,12 @@ describe("shared Linux desktop lifecycle", () => {
         process.kill(browserPid(), "SIGSTOP");
         const restarted = ensure();
         expect(restarted.status, restarted.stderr).toBe(0);
-        expect(restarted.stdout).toContain("ODB_BROWSER_RESTARTED=unresponsive");
+        expect(restarted.stdout).toContain("DESIGNPOD_BROWSER_RESTARTED=unresponsive");
 
         process.kill(browserPid(), "SIGSTOP");
         const again = ensure();
         expect(again.status).toBe(77);
-        expect(again.stdout).not.toContain("ODB_BROWSER_RESTARTED");
+        expect(again.stdout).not.toContain("DESIGNPOD_BROWSER_RESTARTED");
         expect(again.stderr).toContain("computer browser CDP not ready");
       } finally {
         spawnSync("pkill", ["-KILL", "-f", fake]);
@@ -859,9 +859,9 @@ describe("shared Linux desktop lifecycle", () => {
         path.join(f.root, "browser-profile-20"),
         "/home/user/work/.browser-profiles/live",
       );
-      expect(f.ensure("a").stdout).toContain("ODB_DESKTOP=1:view-a");
-      expect(f.ensure("b").stdout).toContain("ODB_DESKTOP=2:view-b");
-      expect(f.ensure("a").stdout).toContain("ODB_DESKTOP=1:view-a");
+      expect(f.ensure("a").stdout).toContain("DESIGNPOD_DESKTOP=1:view-a");
+      expect(f.ensure("b").stdout).toContain("DESIGNPOD_DESKTOP=2:view-b");
+      expect(f.ensure("a").stdout).toContain("DESIGNPOD_DESKTOP=1:view-a");
     },
   );
 

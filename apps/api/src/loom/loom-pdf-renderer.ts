@@ -45,7 +45,7 @@ function pdfCacheDir(engineDataRoot: string, key: string): string {
 const INFO_SCRIPT = `
 ObjC.import("PDFKit");
 const env = $.NSProcessInfo.processInfo.environment;
-const pdfPath = ObjC.unwrap(env.objectForKey("LOOM_PDF_PATH"));
+const pdfPath = ObjC.unwrap(env.objectForKey("DESIGNPOD_PDF_PATH"));
 const doc = $.PDFDocument.alloc.initWithURL($.NSURL.fileURLWithPath(pdfPath));
 if (!doc || doc.isNil()) {
   JSON.stringify({ error: "open_failed" });
@@ -69,11 +69,11 @@ const RENDER_BATCH_SCRIPT = `
 ObjC.import("PDFKit");
 ObjC.import("AppKit");
 const env = $.NSProcessInfo.processInfo.environment;
-const pdfPath = ObjC.unwrap(env.objectForKey("LOOM_PDF_PATH"));
-const outDir = ObjC.unwrap(env.objectForKey("LOOM_PDF_OUT_DIR"));
-const startPage = Math.max(1, parseInt(ObjC.unwrap(env.objectForKey("LOOM_PDF_START_PAGE")), 10) || 1);
-const endPageReq = Math.max(startPage, parseInt(ObjC.unwrap(env.objectForKey("LOOM_PDF_END_PAGE")), 10) || startPage);
-const pixelW = Math.max(200, parseInt(ObjC.unwrap(env.objectForKey("LOOM_PDF_WIDTH")), 10) || 900);
+const pdfPath = ObjC.unwrap(env.objectForKey("DESIGNPOD_PDF_PATH"));
+const outDir = ObjC.unwrap(env.objectForKey("DESIGNPOD_PDF_OUT_DIR"));
+const startPage = Math.max(1, parseInt(ObjC.unwrap(env.objectForKey("DESIGNPOD_PDF_START_PAGE")), 10) || 1);
+const endPageReq = Math.max(startPage, parseInt(ObjC.unwrap(env.objectForKey("DESIGNPOD_PDF_END_PAGE")), 10) || startPage);
+const pixelW = Math.max(200, parseInt(ObjC.unwrap(env.objectForKey("DESIGNPOD_PDF_WIDTH")), 10) || 900);
 const fm = $.NSFileManager.defaultManager;
 const doc = $.PDFDocument.alloc.initWithURL($.NSURL.fileURLWithPath(pdfPath));
 if (!doc || doc.isNil()) {
@@ -174,7 +174,7 @@ export async function getPdfInfo(
         "/usr/bin/osascript",
         ["-l", "JavaScript", "-e", INFO_SCRIPT],
         {
-          env: { ...process.env, LOOM_PDF_PATH: absPath },
+          env: { ...process.env, DESIGNPOD_PDF_PATH: absPath },
           timeout: 15_000,
           maxBuffer: 4 * 1024 * 1024,
         },
@@ -246,11 +246,11 @@ export async function renderPdfPage(
         await execFileAsync("/usr/bin/osascript", ["-l", "JavaScript", "-e", RENDER_BATCH_SCRIPT], {
           env: {
             ...process.env,
-            LOOM_PDF_PATH: absPath,
-            LOOM_PDF_OUT_DIR: dir,
-            LOOM_PDF_START_PAGE: String(batchStart),
-            LOOM_PDF_END_PAGE: String(batchEnd),
-            LOOM_PDF_WIDTH: String(width),
+            DESIGNPOD_PDF_PATH: absPath,
+            DESIGNPOD_PDF_OUT_DIR: dir,
+            DESIGNPOD_PDF_START_PAGE: String(batchStart),
+            DESIGNPOD_PDF_END_PAGE: String(batchEnd),
+            DESIGNPOD_PDF_WIDTH: String(width),
           },
           timeout: 30_000,
           maxBuffer: 2 * 1024 * 1024,

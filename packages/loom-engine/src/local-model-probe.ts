@@ -21,7 +21,7 @@ const DEFAULT_TIMEOUT_MS = 1200;
 const MAX_MODELS_PER_SERVER = 50;
 
 function resolveProbeHost(): string {
-  const override = process.env.ODB_LOOPBACK_HOST?.trim();
+  const override = process.env.DESIGNPOD_LOOPBACK_HOST?.trim();
   if (override && /^[a-zA-Z0-9._:-]+$/.test(override)) {
     return override;
   }

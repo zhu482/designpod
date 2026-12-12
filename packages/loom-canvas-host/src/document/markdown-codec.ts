@@ -6,7 +6,7 @@ import {
   parseLoomDocUrl,
 } from "./linked-doc-url";
 import {
-  LOOM_TAG_COLORS,
+  DESIGNPOD_TAG_COLORS,
   normalizeIncomingColor,
   resolveTagColorDef,
 } from "./palette";
@@ -23,11 +23,11 @@ import type {
   TiptapToMarkdownOptions,
 } from "./types";
 
-const LOOM_BOOKMARK_MARKER = "loom-bookmark";
-const LOOM_ATTACHMENT_MARKER = "loom-attachment";
-const LOOM_DB_META_PREFIX = "<!-- loom-db:";
-const LOOM_DB_META_SUFFIX = "-->";
-const LOOM_IMG_META_PREFIX = "<!-- loom-img:";
+const DESIGNPOD_BOOKMARK_MARKER = "loom-bookmark";
+const DESIGNPOD_ATTACHMENT_MARKER = "loom-attachment";
+const DESIGNPOD_DB_META_PREFIX = "<!-- loom-db:";
+const DESIGNPOD_DB_META_SUFFIX = "-->";
+const DESIGNPOD_IMG_META_PREFIX = "<!-- loom-img:";
 
 function fallbackTitleFromFileName(fileName: string | undefined): string {
   if (!fileName) return "";
@@ -44,9 +44,9 @@ export function createDefaultDatabaseAttrs(
   isZh = true,
 ): LoomDatabaseAttrs {
   const statusColId = "col_status";
-  const optTodo: LoomDatabaseSelectOption = { id: "opt_todo", value: isZh ? "待办" : "Todo", color: LOOM_TAG_COLORS[0]!.id };
-  const optDoing: LoomDatabaseSelectOption = { id: "opt_doing", value: isZh ? "进行中" : "In Progress", color: LOOM_TAG_COLORS[5]!.id };
-  const optDone: LoomDatabaseSelectOption = { id: "opt_done", value: isZh ? "已完成" : "Done", color: LOOM_TAG_COLORS[3]!.id };
+  const optTodo: LoomDatabaseSelectOption = { id: "opt_todo", value: isZh ? "待办" : "Todo", color: DESIGNPOD_TAG_COLORS[0]!.id };
+  const optDoing: LoomDatabaseSelectOption = { id: "opt_doing", value: isZh ? "进行中" : "In Progress", color: DESIGNPOD_TAG_COLORS[5]!.id };
+  const optDone: LoomDatabaseSelectOption = { id: "opt_done", value: isZh ? "已完成" : "Done", color: DESIGNPOD_TAG_COLORS[3]!.id };
 
   const columns: LoomDatabaseColumn[] = [
     { id: "col_title", name: isZh ? "名称" : "Name", type: "text" },
@@ -429,9 +429,9 @@ export function parseInlineMarkdown(
 
 function parseImageMetaComment(line: string): { caption?: string; width?: string } | null {
   const trimmed = line.trim();
-  if (!trimmed.startsWith(LOOM_IMG_META_PREFIX) || !trimmed.endsWith(LOOM_DB_META_SUFFIX)) return null;
+  if (!trimmed.startsWith(DESIGNPOD_IMG_META_PREFIX) || !trimmed.endsWith(DESIGNPOD_DB_META_SUFFIX)) return null;
   const payload = trimmed
-    .slice(LOOM_IMG_META_PREFIX.length, trimmed.length - LOOM_DB_META_SUFFIX.length)
+    .slice(DESIGNPOD_IMG_META_PREFIX.length, trimmed.length - DESIGNPOD_DB_META_SUFFIX.length)
     .trim();
   try {
     const parsed = JSON.parse(payload) as { caption?: string; width?: string };
@@ -443,9 +443,9 @@ function parseImageMetaComment(line: string): { caption?: string; width?: string
 
 function parseDbMetaComment(line: string): LoomDatabaseMetaV1 | null {
   const trimmed = line.trim();
-  if (!trimmed.startsWith(LOOM_DB_META_PREFIX) || !trimmed.endsWith(LOOM_DB_META_SUFFIX)) return null;
+  if (!trimmed.startsWith(DESIGNPOD_DB_META_PREFIX) || !trimmed.endsWith(DESIGNPOD_DB_META_SUFFIX)) return null;
   const payload = trimmed
-    .slice(LOOM_DB_META_PREFIX.length, trimmed.length - LOOM_DB_META_SUFFIX.length)
+    .slice(DESIGNPOD_DB_META_PREFIX.length, trimmed.length - DESIGNPOD_DB_META_SUFFIX.length)
     .trim()
     .replace(/--\\>/g, "-->");
   try {
@@ -836,7 +836,7 @@ export function markdownToTiptapJson(
         i += 1;
         continue;
       }
-      if (singleLink.title === LOOM_BOOKMARK_MARKER) {
+      if (singleLink.title === DESIGNPOD_BOOKMARK_MARKER) {
         blocks.push({
           type: "loomBookmark",
           attrs: {
@@ -847,7 +847,7 @@ export function markdownToTiptapJson(
         i += 1;
         continue;
       }
-      if (singleLink.title === LOOM_ATTACHMENT_MARKER) {
+      if (singleLink.title === DESIGNPOD_ATTACHMENT_MARKER) {
         blocks.push({
           type: "loomAttachment",
           attrs: {
@@ -1152,7 +1152,7 @@ function serializeDatabaseBlock(rawAttrs: Record<string, unknown> | undefined): 
     headerLine,
     sepLine,
     ...rowLines,
-    `${LOOM_DB_META_PREFIX} ${metaJson} ${LOOM_DB_META_SUFFIX}`,
+    `${DESIGNPOD_DB_META_PREFIX} ${metaJson} ${DESIGNPOD_DB_META_SUFFIX}`,
   ].join("\n");
 }
 
@@ -1262,7 +1262,7 @@ function serializeBlockNodes(nodes: JSONContent[] | undefined, listIndent = ""):
         const capPart = caption ? ` "${caption.replace(/"/g, '\\"')}"` : "";
         const lines = [`![${alt.replace(/\]/g, "\\]")}](${formattedSrc}${capPart})`];
         if (width && width !== "normal") {
-          lines.push(`${LOOM_IMG_META_PREFIX} ${JSON.stringify({ width })} ${LOOM_DB_META_SUFFIX}`);
+          lines.push(`${DESIGNPOD_IMG_META_PREFIX} ${JSON.stringify({ width })} ${DESIGNPOD_DB_META_SUFFIX}`);
         }
         chunks.push(lines.join("\n"));
         break;
@@ -1287,7 +1287,7 @@ function serializeBlockNodes(nodes: JSONContent[] | undefined, listIndent = ""):
         const url = typeof node.attrs?.url === "string" ? node.attrs.url.trim() : "";
         if (!url) break;
         const title = typeof node.attrs?.title === "string" && node.attrs.title ? node.attrs.title : url;
-        chunks.push(`[${title.replace(/\]/g, "\\]")}](${url} "${LOOM_BOOKMARK_MARKER}")`);
+        chunks.push(`[${title.replace(/\]/g, "\\]")}](${url} "${DESIGNPOD_BOOKMARK_MARKER}")`);
         break;
       }
       case "loomAttachment": {
@@ -1295,7 +1295,7 @@ function serializeBlockNodes(nodes: JSONContent[] | undefined, listIndent = ""):
         if (!src) break;
         const name = typeof node.attrs?.name === "string" && node.attrs.name ? node.attrs.name : src;
         const formattedSrc = /\s/.test(src) ? `<${src}>` : src;
-        chunks.push(`[${name.replace(/\]/g, "\\]")}](${formattedSrc} "${LOOM_ATTACHMENT_MARKER}")`);
+        chunks.push(`[${name.replace(/\]/g, "\\]")}](${formattedSrc} "${DESIGNPOD_ATTACHMENT_MARKER}")`);
         break;
       }
       default: {

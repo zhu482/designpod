@@ -13,7 +13,7 @@ import {
   formatSkillsCatalogInstruction,
 } from "../packages/core/src/skills/agent-skill.prompt.js";
 import {
-  ODB_PLATFORM_INSTRUCTION,
+  DESIGNPOD_PLATFORM_INSTRUCTION,
   userTurnInstructions,
 } from "../packages/adapters/src/runs/assembly/run-instructions.prompt.js";
 import { selectBuiltinToolsForRun } from "../packages/adapters/src/runs/tools/run-tool-selection.js";
@@ -106,7 +106,7 @@ function buildRealisticFullInstructions(tools: readonly ConnectorTool[]): string
     backgroundHelpersAllowed: true,
   });
   return [
-    `[Platform base] ${ODB_PLATFORM_INSTRUCTION.slice(0, 600)}`,
+    `[Platform base] ${DESIGNPOD_PLATFORM_INSTRUCTION.slice(0, 600)}`,
     ...clauses,
   ]
     .filter(Boolean)

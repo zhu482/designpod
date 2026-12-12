@@ -199,7 +199,7 @@ export async function deployMigrations(input: {
           env: {
             ...process.env,
             DATABASE_MIGRATION_URL: deployUrl,
-            ODB_MIGRATIONS_PATH: migrationsPath,
+            DESIGNPOD_MIGRATIONS_PATH: migrationsPath,
           },
         });
         break;

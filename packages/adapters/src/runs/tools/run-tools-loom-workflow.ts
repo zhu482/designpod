@@ -9,7 +9,7 @@ import type {
   LoomWorkflowRun,
   LoomWorkflowStepRun,
 } from "@designpod/canvas-contracts/workflow-graph";
-import { LOOM_WORKFLOW_NODE_KINDS } from "@designpod/canvas-contracts/workflow-graph";
+import { DESIGNPOD_WORKFLOW_NODE_KINDS } from "@designpod/canvas-contracts/workflow-graph";
 import { getSharedLoomBrowserService } from "@designpod/studio-engine/browser/agent-browser-service";
 import { buildLoomCanvasMapForPrompt } from "@designpod/studio-engine/canvas-context";
 import { assertOutboundHttpUrl } from "@designpod/studio-engine/inspiration/public-fetch";
@@ -1028,7 +1028,7 @@ async function loomRunWorkflow(ctx: RunContext, call: ToolCall) {
   }
 }
 
-const VALID_NODE_KINDS = new Set<string>(LOOM_WORKFLOW_NODE_KINDS);
+const VALID_NODE_KINDS = new Set<string>(DESIGNPOD_WORKFLOW_NODE_KINDS);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -1172,7 +1172,7 @@ function normalizeAndValidateGraph(
     const kindRaw = typeof item.kind === "string" ? item.kind.trim() : "";
     if (!VALID_NODE_KINDS.has(kindRaw)) {
       return {
-        error: `nodes[${i}].kind "${kindRaw}" is invalid. Allowed kinds: ${LOOM_WORKFLOW_NODE_KINDS.join(", ")}.`,
+        error: `nodes[${i}].kind "${kindRaw}" is invalid. Allowed kinds: ${DESIGNPOD_WORKFLOW_NODE_KINDS.join(", ")}.`,
       };
     }
     const kind = kindRaw as LoomWorkflowNodeKind;
@@ -1463,7 +1463,7 @@ async function loomSaveWorkflow(ctx: RunContext, call: ToolCall) {
         }
         const nextKind =
           typeof patch.kind === "string" &&
-          (LOOM_WORKFLOW_NODE_KINDS as readonly string[]).includes(patch.kind)
+          (DESIGNPOD_WORKFLOW_NODE_KINDS as readonly string[]).includes(patch.kind)
             ? (patch.kind as LoomWorkflowNodeKind)
             : node.kind;
         const nextTitle =

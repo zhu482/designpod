@@ -36,7 +36,7 @@ export {
   getDefaultBlankSlideBody,
   getDefaultNewPresentationHtml,
   isPresentationFilePath,
-  LOOM_PRESENTATION_SAVED_EVENT,
+  DESIGNPOD_PRESENTATION_SAVED_EVENT,
   type LoomPresentationSavedDetail,
   presentationDisplayName,
 } from "./runtime";

@@ -11,14 +11,14 @@ import {
 
 const OWNER = { allowPrivate: true };
 
-const savedAllowPublic = process.env.ODB_OPENAI_COMPAT_ALLOW_PUBLIC;
-const savedPrivateHosts = process.env.ODB_OPENAI_COMPAT_PRIVATE_HOSTS;
+const savedAllowPublic = process.env.DESIGNPOD_OPENAI_COMPAT_ALLOW_PUBLIC;
+const savedPrivateHosts = process.env.DESIGNPOD_OPENAI_COMPAT_PRIVATE_HOSTS;
 
 afterEach(() => {
-  if (savedAllowPublic === undefined) delete process.env.ODB_OPENAI_COMPAT_ALLOW_PUBLIC;
-  else process.env.ODB_OPENAI_COMPAT_ALLOW_PUBLIC = savedAllowPublic;
-  if (savedPrivateHosts === undefined) delete process.env.ODB_OPENAI_COMPAT_PRIVATE_HOSTS;
-  else process.env.ODB_OPENAI_COMPAT_PRIVATE_HOSTS = savedPrivateHosts;
+  if (savedAllowPublic === undefined) delete process.env.DESIGNPOD_OPENAI_COMPAT_ALLOW_PUBLIC;
+  else process.env.DESIGNPOD_OPENAI_COMPAT_ALLOW_PUBLIC = savedAllowPublic;
+  if (savedPrivateHosts === undefined) delete process.env.DESIGNPOD_OPENAI_COMPAT_PRIVATE_HOSTS;
+  else process.env.DESIGNPOD_OPENAI_COMPAT_PRIVATE_HOSTS = savedPrivateHosts;
 });
 
 describe("openai-compatible URL policy", () => {
@@ -50,7 +50,7 @@ describe("openai-compatible URL policy", () => {
   ];
 
   it("allows loopback, RFC1918, ULA and Docker host endpoints when private endpoints are allowed", () => {
-    process.env.ODB_OPENAI_COMPAT_ALLOW_PUBLIC = "0";
+    process.env.DESIGNPOD_OPENAI_COMPAT_ALLOW_PUBLIC = "0";
     for (const raw of privateUrls) {
       expect(assertAllowedOpenAiCompatibleUrl(raw, OWNER).href).toBe(raw);
     }
@@ -64,7 +64,7 @@ describe("openai-compatible URL policy", () => {
   });
 
   it("refuses private endpoints unless they are allowed, even with public hosts open", () => {
-    process.env.ODB_OPENAI_COMPAT_ALLOW_PUBLIC = "1";
+    process.env.DESIGNPOD_OPENAI_COMPAT_ALLOW_PUBLIC = "1";
     for (const raw of privateUrls) {
       for (const policy of [undefined, {}, { allowPrivate: false }]) {
         expect(() => assertAllowedOpenAiCompatibleUrl(raw, policy)).toThrow(
@@ -124,8 +124,8 @@ describe("openai-compatible URL policy", () => {
   });
 
   it("allows only exact configured private hostnames without opening the public gate", () => {
-    process.env.ODB_OPENAI_COMPAT_ALLOW_PUBLIC = "0";
-    process.env.ODB_OPENAI_COMPAT_PRIVATE_HOSTS =
+    process.env.DESIGNPOD_OPENAI_COMPAT_ALLOW_PUBLIC = "0";
+    process.env.DESIGNPOD_OPENAI_COMPAT_PRIVATE_HOSTS =
       " Models.Example.Test. , other.example.test, , *.wild.example.test";
     for (const hostname of ["models.example.test", "MODELS.EXAMPLE.TEST.", "other.example.test"]) {
       expect(assertAllowedOpenAiCompatibleUrl(`https://${hostname}/v1`, OWNER).hostname).toBe(
@@ -145,14 +145,14 @@ describe("openai-compatible URL policy", () => {
   });
 
   it("requires private endpoint permission for allowlisted hostnames", () => {
-    process.env.ODB_OPENAI_COMPAT_PRIVATE_HOSTS = "models.example.test";
+    process.env.DESIGNPOD_OPENAI_COMPAT_PRIVATE_HOSTS = "models.example.test";
     expect(() => assertAllowedOpenAiCompatibleUrl("http://models.example.test/v1")).toThrow(
       PRIVATE_MODEL_ENDPOINT_MESSAGE,
     );
   });
 
   it("does not let the private hostname allowlist override blocked destinations", () => {
-    process.env.ODB_OPENAI_COMPAT_PRIVATE_HOSTS =
+    process.env.DESIGNPOD_OPENAI_COMPAT_PRIVATE_HOSTS =
       "metadata.google.internal, metadata.goog, 169.254.169.254, 169.254.1.1";
     for (const hostname of [
       "metadata.google.internal",
@@ -168,27 +168,27 @@ describe("openai-compatible URL policy", () => {
 
   it("reads the public hosts switch strictly", () => {
     for (const value of ["0", "false", "FALSE", " false "]) {
-      process.env.ODB_OPENAI_COMPAT_ALLOW_PUBLIC = value;
+      process.env.DESIGNPOD_OPENAI_COMPAT_ALLOW_PUBLIC = value;
       expect(openAiCompatAllowPublicHosts()).toBe(false);
     }
     for (const value of ["", "1", "true", "TRUE"]) {
-      process.env.ODB_OPENAI_COMPAT_ALLOW_PUBLIC = value;
+      process.env.DESIGNPOD_OPENAI_COMPAT_ALLOW_PUBLIC = value;
       expect(openAiCompatAllowPublicHosts()).toBe(true);
     }
-    process.env.ODB_OPENAI_COMPAT_ALLOW_PUBLIC = "no";
+    process.env.DESIGNPOD_OPENAI_COMPAT_ALLOW_PUBLIC = "no";
     expect(() => openAiCompatAllowPublicHosts()).toThrow(
-      "ODB_OPENAI_COMPAT_ALLOW_PUBLIC must be true or false",
+      "DESIGNPOD_OPENAI_COMPAT_ALLOW_PUBLIC must be true or false",
     );
   });
 
   it("allows public hosts unless the operator sets 0", () => {
-    delete process.env.ODB_OPENAI_COMPAT_ALLOW_PUBLIC;
+    delete process.env.DESIGNPOD_OPENAI_COMPAT_ALLOW_PUBLIC;
     expect(openAiCompatAllowPublicHosts()).toBe(true);
     expect(assertAllowedOpenAiCompatibleUrl("https://api.example.com/v1").href).toBe(
       "https://api.example.com/v1",
     );
 
-    process.env.ODB_OPENAI_COMPAT_ALLOW_PUBLIC = "0";
+    process.env.DESIGNPOD_OPENAI_COMPAT_ALLOW_PUBLIC = "0";
     expect(openAiCompatAllowPublicHosts()).toBe(false);
     expect(() => assertAllowedOpenAiCompatibleUrl("https://api.example.com/v1")).toThrow(
       /Public model endpoints are disabled/,
@@ -198,7 +198,7 @@ describe("openai-compatible URL policy", () => {
 
 describe("assertHttpsForKeyedOpenAiCompatibleUrl", () => {
   it("rejects public http when an API key is set", () => {
-    process.env.ODB_OPENAI_COMPAT_ALLOW_PUBLIC = "1";
+    process.env.DESIGNPOD_OPENAI_COMPAT_ALLOW_PUBLIC = "1";
     const url = assertAllowedOpenAiCompatibleUrl("http://api.example.com/v1");
     expect(() => assertHttpsForKeyedOpenAiCompatibleUrl(url, "secret-key")).toThrow(
       /must use HTTPS/,
@@ -206,7 +206,7 @@ describe("assertHttpsForKeyedOpenAiCompatibleUrl", () => {
   });
 
   it("allows public https when an API key is set", () => {
-    process.env.ODB_OPENAI_COMPAT_ALLOW_PUBLIC = "1";
+    process.env.DESIGNPOD_OPENAI_COMPAT_ALLOW_PUBLIC = "1";
     const url = assertAllowedOpenAiCompatibleUrl("https://api.example.com/v1");
     expect(() => assertHttpsForKeyedOpenAiCompatibleUrl(url, "secret-key")).not.toThrow();
   });
@@ -219,7 +219,7 @@ describe("assertHttpsForKeyedOpenAiCompatibleUrl", () => {
   });
 
   it("treats explicitly trusted private hostnames like private IP endpoints", () => {
-    process.env.ODB_OPENAI_COMPAT_PRIVATE_HOSTS = "models.example.test";
+    process.env.DESIGNPOD_OPENAI_COMPAT_PRIVATE_HOSTS = "models.example.test";
     const url = assertAllowedOpenAiCompatibleUrl("http://models.example.test/v1", OWNER);
     expect(() => assertHttpsForKeyedOpenAiCompatibleUrl(url, "fake-local-key")).not.toThrow();
   });
@@ -234,7 +234,7 @@ describe("assertHttpsForKeyedOpenAiCompatibleUrl", () => {
   });
 
   it("skips the HTTPS check when no API key is set", () => {
-    process.env.ODB_OPENAI_COMPAT_ALLOW_PUBLIC = "1";
+    process.env.DESIGNPOD_OPENAI_COMPAT_ALLOW_PUBLIC = "1";
     const url = assertAllowedOpenAiCompatibleUrl("http://api.example.com/v1");
     expect(() => assertHttpsForKeyedOpenAiCompatibleUrl(url, undefined)).not.toThrow();
     expect(() => assertHttpsForKeyedOpenAiCompatibleUrl(url, "  ")).not.toThrow();
@@ -252,31 +252,31 @@ it("keeps API-key-only HTTPS copy separate from header-aware copy", () => {
 });
 
 describe("model provider allowlist and built-in public hosts", () => {
-  const savedAllowPublic = process.env.ODB_OPENAI_COMPAT_ALLOW_PUBLIC;
-  const savedProviderAllowlist = process.env.ODB_MODEL_PROVIDER_ALLOWLIST;
+  const savedAllowPublic = process.env.DESIGNPOD_OPENAI_COMPAT_ALLOW_PUBLIC;
+  const savedProviderAllowlist = process.env.DESIGNPOD_MODEL_PROVIDER_ALLOWLIST;
 
   afterEach(() => {
-    if (savedAllowPublic === undefined) delete process.env.ODB_OPENAI_COMPAT_ALLOW_PUBLIC;
-    else process.env.ODB_OPENAI_COMPAT_ALLOW_PUBLIC = savedAllowPublic;
-    if (savedProviderAllowlist === undefined) delete process.env.ODB_MODEL_PROVIDER_ALLOWLIST;
-    else process.env.ODB_MODEL_PROVIDER_ALLOWLIST = savedProviderAllowlist;
+    if (savedAllowPublic === undefined) delete process.env.DESIGNPOD_OPENAI_COMPAT_ALLOW_PUBLIC;
+    else process.env.DESIGNPOD_OPENAI_COMPAT_ALLOW_PUBLIC = savedAllowPublic;
+    if (savedProviderAllowlist === undefined) delete process.env.DESIGNPOD_MODEL_PROVIDER_ALLOWLIST;
+    else process.env.DESIGNPOD_MODEL_PROVIDER_ALLOWLIST = savedProviderAllowlist;
   });
 
   it("keeps the built-in public host when the allowlist is unset or names its preset", () => {
-    process.env.ODB_OPENAI_COMPAT_ALLOW_PUBLIC = "0";
-    delete process.env.ODB_MODEL_PROVIDER_ALLOWLIST;
+    process.env.DESIGNPOD_OPENAI_COMPAT_ALLOW_PUBLIC = "0";
+    delete process.env.DESIGNPOD_MODEL_PROVIDER_ALLOWLIST;
     expect(assertAllowedOpenAiCompatibleUrl("https://ollama.com/v1", OWNER).href).toBe(
       "https://ollama.com/v1",
     );
-    process.env.ODB_MODEL_PROVIDER_ALLOWLIST = "ollama-cloud";
+    process.env.DESIGNPOD_MODEL_PROVIDER_ALLOWLIST = "ollama-cloud";
     expect(assertAllowedOpenAiCompatibleUrl("https://ollama.com/v1", OWNER).href).toBe(
       "https://ollama.com/v1",
     );
   });
 
   it("drops the built-in public host when the allowlist leaves its preset out", () => {
-    process.env.ODB_OPENAI_COMPAT_ALLOW_PUBLIC = "0";
-    process.env.ODB_MODEL_PROVIDER_ALLOWLIST = "openai-compatible";
+    process.env.DESIGNPOD_OPENAI_COMPAT_ALLOW_PUBLIC = "0";
+    process.env.DESIGNPOD_MODEL_PROVIDER_ALLOWLIST = "openai-compatible";
     expect(() => assertAllowedOpenAiCompatibleUrl("https://ollama.com/v1", OWNER)).toThrow(
       /Public model endpoints are disabled/,
     );

@@ -102,14 +102,14 @@ import { desktopBridge } from "../platform/desktop";
 import { clearSpaceSelection, selectedSpaceId, withSpaceHeaders } from "../query/rpc";
 import type { LoomCuratedAssistant, LoomCuratedSkill } from "./loom-marketplace-catalog";
 import { localizeLoomCuratedSkill } from "./loom-marketplace-catalog";
-import { invalidateLoomCache, LOOM_QUERY_KEYS } from "./loom-query-keys";
+import { invalidateLoomCache, DESIGNPOD_QUERY_KEYS } from "./loom-query-keys";
 
-export const LOOM_PERSONAL_ASSETS_CHANGED_EVENT = "loom:personal-assets-changed";
+export const DESIGNPOD_PERSONAL_ASSETS_CHANGED_EVENT = "loom:personal-assets-changed";
 
 export function emitPersonalAssetsChanged(): void {
   invalidateLoomCache("personalAssets");
   if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent(LOOM_PERSONAL_ASSETS_CHANGED_EVENT));
+    window.dispatchEvent(new CustomEvent(DESIGNPOD_PERSONAL_ASSETS_CHANGED_EVENT));
   }
 }
 
@@ -1968,8 +1968,8 @@ export function createOdbLoomBackend(options: {
       ),
     subscribePersonalAssetsChanged: (listener) => {
       if (typeof window === "undefined") return () => undefined;
-      window.addEventListener(LOOM_PERSONAL_ASSETS_CHANGED_EVENT, listener);
-      return () => window.removeEventListener(LOOM_PERSONAL_ASSETS_CHANGED_EVENT, listener);
+      window.addEventListener(DESIGNPOD_PERSONAL_ASSETS_CHANGED_EVENT, listener);
+      return () => window.removeEventListener(DESIGNPOD_PERSONAL_ASSETS_CHANGED_EVENT, listener);
     },
     ...collectorBridge,
   };
@@ -2184,7 +2184,7 @@ export async function assignLoomSkillToBots(input: {
   return res.disabledByBot ?? {};
 }
 
-export const LOOM_NOTIFICATION_CHANNELS_QUERY_KEY = LOOM_QUERY_KEYS.notificationChannels;
+export const DESIGNPOD_NOTIFICATION_CHANNELS_QUERY_KEY = DESIGNPOD_QUERY_KEYS.notificationChannels;
 
 export const loomNotificationChannelsApi = {
   async list(spaceId?: string | null): Promise<LoomNotificationChannel[]> {
@@ -2463,7 +2463,7 @@ export interface LoomAppCliStatus {
   readonly lastError: string | null;
 }
 
-export const LOOM_APP_CLIS_QUERY_KEY = LOOM_QUERY_KEYS.appClis;
+export const DESIGNPOD_APP_CLIS_QUERY_KEY = DESIGNPOD_QUERY_KEYS.appClis;
 
 export const loomAppClisApi = {
   async listStatus(options?: { refresh?: boolean }): Promise<LoomAppCliStatus[]> {

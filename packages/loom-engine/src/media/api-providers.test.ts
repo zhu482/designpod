@@ -18,10 +18,10 @@ import {
   findLoomMediaProvider,
   findLoomMusicModel,
   findLoomVideoModel,
-  LOOM_IMAGE_MODELS,
-  LOOM_MEDIA_PROVIDERS,
-  LOOM_MUSIC_MODELS,
-  LOOM_VIDEO_MODELS,
+  DESIGNPOD_IMAGE_MODELS,
+  DESIGNPOD_MEDIA_PROVIDERS,
+  DESIGNPOD_MUSIC_MODELS,
+  DESIGNPOD_VIDEO_MODELS,
 } from "./models.js";
 
 const testCipher: LoomMediaSecretCipher = {
@@ -47,16 +47,16 @@ describe("loom media catalog & providers", () => {
   });
 
   it("ensures every provider declares models matching every listed capability", () => {
-    for (const provider of LOOM_MEDIA_PROVIDERS) {
+    for (const provider of DESIGNPOD_MEDIA_PROVIDERS) {
       expect(provider.capabilities.length).toBeGreaterThan(0);
       if (provider.capabilities.includes("image")) {
-        expect(LOOM_IMAGE_MODELS.some((m) => m.provider === provider.id)).toBe(true);
+        expect(DESIGNPOD_IMAGE_MODELS.some((m) => m.provider === provider.id)).toBe(true);
       }
       if (provider.capabilities.includes("video")) {
-        expect(LOOM_VIDEO_MODELS.some((m) => m.provider === provider.id)).toBe(true);
+        expect(DESIGNPOD_VIDEO_MODELS.some((m) => m.provider === provider.id)).toBe(true);
       }
       if (provider.capabilities.includes("music")) {
-        expect(LOOM_MUSIC_MODELS.some((m) => m.provider === provider.id)).toBe(true);
+        expect(DESIGNPOD_MUSIC_MODELS.some((m) => m.provider === provider.id)).toBe(true);
       }
     }
   });

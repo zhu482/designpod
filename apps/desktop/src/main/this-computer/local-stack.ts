@@ -113,7 +113,7 @@ const GENERATED_SECRETS: Record<string, number> = {
   SCREEN_PROXY_SECRET: 32,
   SANDBOX_SUPERVISOR_TOKEN: 32,
 };
-const LAUNCH_SUPPLIED = ["ODB_IMAGE_TAG", "ODB_COMPUTER_IMAGE_TAG"];
+const LAUNCH_SUPPLIED = ["DESIGNPOD_IMAGE_TAG", "DESIGNPOD_COMPUTER_IMAGE_TAG"];
 
 /**
  * Port of install-images.sh `create_env`: fills the empty secret lines with random
@@ -165,20 +165,20 @@ export function missingStackSecrets(env: string, randomHex: (bytes: number) => s
 }
 
 const SYNCED_TEMPLATE_DEFAULTS = [
-  "LOOM_ASSETS_MIRROR_URL",
-  "LOOM_GALLERY_MIRROR_URL",
-  "LOOM_VISUAL_GALLERY_ENABLED",
-  "LOOM_PRIVATE_GALLERY_URL",
-  "LOOM_PRIVATE_GALLERY_TOKEN",
-  "LOOM_DESIGN_SYSTEMS_CDN_BASE",
-  "LOOM_WEB_INSPIRATION_CDN_BASE",
-  "LOOM_BRAND_INSPIRATION_CDN_BASE",
-  "LOOM_DATAVIZ_INSPIRATION_CDN_BASE",
-  "LOOM_SLIDES_INSPIRATION_CDN_BASE",
-  "LOOM_OFFICIAL_SKILLS_CDN_BASE",
-  "LOOM_ASSISTANTS_CDN_BASE",
-  "LOOM_CURATED_APPS_CDN_BASE",
-  "LOOM_PLUGIN_MARKETPLACE_CDN_BASE",
+  "DESIGNPOD_ASSETS_MIRROR_URL",
+  "DESIGNPOD_GALLERY_MIRROR_URL",
+  "DESIGNPOD_VISUAL_GALLERY_ENABLED",
+  "DESIGNPOD_PRIVATE_GALLERY_URL",
+  "DESIGNPOD_PRIVATE_GALLERY_TOKEN",
+  "DESIGNPOD_DESIGN_SYSTEMS_CDN_BASE",
+  "DESIGNPOD_WEB_INSPIRATION_CDN_BASE",
+  "DESIGNPOD_BRAND_INSPIRATION_CDN_BASE",
+  "DESIGNPOD_DATAVIZ_INSPIRATION_CDN_BASE",
+  "DESIGNPOD_SLIDES_INSPIRATION_CDN_BASE",
+  "DESIGNPOD_OFFICIAL_SKILLS_CDN_BASE",
+  "DESIGNPOD_ASSISTANTS_CDN_BASE",
+  "DESIGNPOD_CURATED_APPS_CDN_BASE",
+  "DESIGNPOD_PLUGIN_MARKETPLACE_CDN_BASE",
 ];
 
 function missingTemplateDefaults(env: string, template: string): string {
@@ -206,7 +206,7 @@ export const DEFAULT_STACK_ENV_TEMPLATE = [
   "SANDBOX_SUPERVISOR_TOKEN=",
   "SIGNUPS_ENABLED=true",
   "MAX_UPLOAD_SIZE_MB=10",
-  "ODB_HOST=localhost",
+  "DESIGNPOD_HOST=localhost",
   "",
 ].join("\n");
 
@@ -898,8 +898,8 @@ export class LocalStackController extends StackLifecycle {
       env: dockerSpawnEnv(this.deps.platform, this.deps.env, binary, {
         SANDBOX_HOST_URL: this.deps.hostComputer?.url ?? "",
         SANDBOX_HOST_TOKEN: this.deps.hostComputer?.token ?? "",
-        ODB_IMAGE_TAG: this.deps.imageTag,
-        ODB_COMPUTER_IMAGE_TAG: this.deps.imageTag,
+        DESIGNPOD_IMAGE_TAG: this.deps.imageTag,
+        DESIGNPOD_COMPUTER_IMAGE_TAG: this.deps.imageTag,
         // Restricted egress needs host iptables rules. Docker Desktop keeps its
         // bridges inside its VM where the host cannot add them, and the app cannot
         // install root firewall rules on Linux either, so the stack would refuse
@@ -912,10 +912,10 @@ export class LocalStackController extends StackLifecycle {
         MCP_ALLOW_PRIVATE_ENDPOINT: "true",
         ...(this.currentStackToken === null
           ? {}
-          : { ODB_DESKTOP_STACK_TOKEN: this.currentStackToken }),
-        ODB_WEB_PORT: new URL(this.currentWebUrl).port || "80",
+          : { DESIGNPOD_DESKTOP_STACK_TOKEN: this.currentStackToken }),
+        DESIGNPOD_WEB_PORT: new URL(this.currentWebUrl).port || "80",
         // Only web needs a stable host address. Docker allocates the API host port.
-        ODB_API_PORT: "0",
+        DESIGNPOD_API_PORT: "0",
         BETTER_AUTH_URL: this.currentWebUrl,
         WEB_ORIGIN: this.currentWebUrl,
         API_URL: this.currentWebUrl,

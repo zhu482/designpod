@@ -30,7 +30,7 @@ export function isCollectSource(v: unknown): v is PromptGalleryCollectSource {
 }
 
 export function resolveNsfwScript(resourcesDir?: string | null): string | null {
-  const override = process.env.LOOM_PROMPT_GALLERY_NSFW?.trim();
+  const override = process.env.DESIGNPOD_PROMPT_GALLERY_NSFW?.trim();
   if (override) return fs.existsSync(override) ? path.resolve(override) : null;
   const base = resolveInspirationResourceDir(resourcesDir);
   if (!base) return null;
@@ -39,7 +39,7 @@ export function resolveNsfwScript(resourcesDir?: string | null): string | null {
 }
 
 export function resolveCollectScript(resourcesDir?: string | null): string | null {
-  const override = process.env.LOOM_PROMPT_GALLERY_COLLECTOR?.trim();
+  const override = process.env.DESIGNPOD_PROMPT_GALLERY_COLLECTOR?.trim();
   if (override) return fs.existsSync(override) ? path.resolve(override) : null;
   const base = resolveInspirationResourceDir(resourcesDir);
   if (!base) return null;
@@ -198,7 +198,7 @@ export class PromptGalleryCollector {
         "找不到采集脚本 resources/inspiration/collect.py",
       );
     }
-    const python = this.deps.python ?? process.env.LOOM_PYTHON ?? "python3";
+    const python = this.deps.python ?? process.env.DESIGNPOD_PYTHON ?? "python3";
     if (!this.deps.spawner && !pythonAvailable(python)) {
       throw new PromptGalleryCollectorError(
         "COLLECTOR_UNAVAILABLE",
@@ -327,14 +327,14 @@ export class PromptGalleryCollector {
   private kickNsfwScan(): void {
     const script = resolveNsfwScript(this.deps.resourcesDir);
     if (!script) return;
-    const python = this.deps.python ?? process.env.LOOM_PYTHON ?? "python3";
+    const python = this.deps.python ?? process.env.DESIGNPOD_PYTHON ?? "python3";
     const models = path.join(this.deps.inspirationDir, "models");
     const db = promptGalleryDbPath(this.deps.inspirationDir);
     try {
       const child = spawn(python, [script, "--db", db, "--models", models, "--limit", "200"], {
         env: {
           ...process.env,
-          LOOM_INSPIRATION_DIR: this.deps.inspirationDir,
+          DESIGNPOD_INSPIRATION_DIR: this.deps.inspirationDir,
           PYTHONUNBUFFERED: "1",
         },
         stdio: ["ignore", "ignore", "ignore"],
@@ -364,10 +364,10 @@ export class PromptGalleryCollector {
     const args = ["--source", source, "--delay", "1", ...(cap ? ["--cap", String(cap)] : [])];
     const env = {
       ...process.env,
-      LOOM_INSPIRATION_DIR: this.deps.inspirationDir,
+      DESIGNPOD_INSPIRATION_DIR: this.deps.inspirationDir,
       PYTHONUNBUFFERED: "1",
     };
-    const python = this.deps.python ?? process.env.LOOM_PYTHON ?? "python3";
+    const python = this.deps.python ?? process.env.DESIGNPOD_PYTHON ?? "python3";
     return new Promise((resolve) => {
       let child: ChildProcess;
       try {

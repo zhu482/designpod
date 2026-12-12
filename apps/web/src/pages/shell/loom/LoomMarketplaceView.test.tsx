@@ -92,7 +92,7 @@ vi.mock("../../../lib/loom/loom-api-client", () => ({
     updatedAt: null,
     source: "cache" as const,
   })),
-  LOOM_APP_CLIS_QUERY_KEY: ["loom", "app-clis", "status"] as const,
+  DESIGNPOD_APP_CLIS_QUERY_KEY: ["loom", "app-clis", "status"] as const,
   loomAppClisApi: {
     listStatus: listAppClisStatusMock,
     install: installAppCliMock,

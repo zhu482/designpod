@@ -153,14 +153,20 @@ export function isNonPublicHost(rawHost: string): boolean {
  * deployments while remaining permissive in local desktop / localhost dev environments.
  */
 export function shouldAllowPrivateOutboundUrls(env: NodeJS.ProcessEnv = process.env): boolean {
-  if (env.LOOM_BLOCK_PRIVATE_OUTBOUND === "1" || env.LOOM_BLOCK_PRIVATE_OUTBOUND === "true") {
+  if (
+    env.DESIGNPOD_BLOCK_PRIVATE_OUTBOUND === "1" ||
+    env.DESIGNPOD_BLOCK_PRIVATE_OUTBOUND === "true"
+  ) {
     return false;
   }
-  if (env.LOOM_ALLOW_PRIVATE_OUTBOUND === "1" || env.LOOM_ALLOW_PRIVATE_OUTBOUND === "true") {
+  if (
+    env.DESIGNPOD_ALLOW_PRIVATE_OUTBOUND === "1" ||
+    env.DESIGNPOD_ALLOW_PRIVATE_OUTBOUND === "true"
+  ) {
     return true;
   }
   if (env.NODE_ENV !== "production") return true;
-  if (env.LOOM_DESKTOP === "1" || env.ODB_LOCAL_MODE === "1") return true;
+  if (env.DESIGNPOD_IS_DESKTOP === "1" || env.DESIGNPOD_LOCAL_MODE === "1") return true;
   const originHint = env.WEB_ORIGIN || env.AUTH_URL || "";
   try {
     if (originHint) {

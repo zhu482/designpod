@@ -12,12 +12,10 @@
     "access": "public"
   },
   "bin": {
-    "designpod": "./dist/odb.js",
-    "odb": "./dist/odb.js",
-    "loom": "./dist/odb.js"
+    "designpod": "./dist/designpod.js"
   },
   "scripts": {
-    "build": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node24 --banner:js='#!/usr/bin/env node' --outfile=dist/odb.js && node scripts/package-bundle.mjs",
+    "build": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node24 --banner:js='#!/usr/bin/env node' --outfile=dist/designpod.js && node scripts/package-bundle.mjs",
     "check": "tsrs --noEmit -p tsconfig.json",
     "test": "vitest run --root ../.. apps/cli/src"
   },

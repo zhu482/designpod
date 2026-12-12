@@ -3,7 +3,7 @@ import "./monitoring-bootstrap";
 // Canonical CSS foundation layer MUST stay before `App` so base + Tailwind + canvas foundation precede CSS modules.
 import "./styles-foundation";
 import type { LoomToastDetail } from "@designpod/canvas-contracts";
-import { LOOM_TOAST_EVENT } from "@designpod/canvas-contracts";
+import { DESIGNPOD_TOAST_EVENT } from "@designpod/canvas-contracts";
 import { rememberSignupAttribution } from "@designpod/core/signup-attribution";
 import {
   BotAvatarActivityProvider,
@@ -90,8 +90,8 @@ function LoomToastBridge() {
         toast.success(detail.message);
       }
     };
-    window.addEventListener(LOOM_TOAST_EVENT, handler);
-    return () => window.removeEventListener(LOOM_TOAST_EVENT, handler);
+    window.addEventListener(DESIGNPOD_TOAST_EVENT, handler);
+    return () => window.removeEventListener(DESIGNPOD_TOAST_EVENT, handler);
   }, []);
   return null;
 }

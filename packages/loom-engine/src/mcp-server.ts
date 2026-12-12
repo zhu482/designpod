@@ -144,7 +144,7 @@ function cleanStr(value: unknown, fallback = ""): string {
   return typeof value === "string" && value.trim() ? value.trim() : fallback;
 }
 
-const LOOM_MCP_TOOLS: LoomMcpToolDefinition[] = [
+const DESIGNPOD_MCP_TOOLS: LoomMcpToolDefinition[] = [
   // Group 1: Canvas
   {
     name: "loom_canvas_list_projects",
@@ -624,7 +624,7 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
   });
 
   const cipher = createCipher(
-    process.env.OPENDESIGNBOT_ENCRYPTION_KEY ?? process.env.LOOM_ENCRYPTION_KEY ?? "",
+    process.env.OPENDESIGNBOT_ENCRYPTION_KEY ?? process.env.DESIGNPOD_ENCRYPTION_KEY ?? "",
   );
   const mediaService = new LoomMediaService(engineDataRoot, cipher, canvasStore);
   let mediaInitPromise: Promise<void> | null = null;
@@ -1131,7 +1131,7 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
     }
   }
 
-  const LOOM_MCP_PROMPTS: ReadonlyArray<
+  const DESIGNPOD_MCP_PROMPTS: ReadonlyArray<
     LoomMcpPromptDescriptor & {
       readonly build: (args: Record<string, string>) => LoomMcpPromptGetResult;
     }
@@ -1547,11 +1547,11 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
   }
 
   function listPrompts(): LoomMcpPromptDescriptor[] {
-    return LOOM_MCP_PROMPTS.map(({ build: _build, ...descriptor }) => descriptor);
+    return DESIGNPOD_MCP_PROMPTS.map(({ build: _build, ...descriptor }) => descriptor);
   }
 
   function getPrompt(name: string, args: Record<string, string> = {}): LoomMcpPromptGetResult {
-    const prompt = LOOM_MCP_PROMPTS.find((p) => p.name === name);
+    const prompt = DESIGNPOD_MCP_PROMPTS.find((p) => p.name === name);
     if (!prompt) {
       throw new Error(`Prompt not found: ${name}`);
     }
@@ -1601,7 +1601,7 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
     }
 
     if (method === "tools/list") {
-      return { jsonrpc: "2.0", id, result: { tools: LOOM_MCP_TOOLS } };
+      return { jsonrpc: "2.0", id, result: { tools: DESIGNPOD_MCP_TOOLS } };
     }
 
     if (method === "tools/call") {
@@ -1685,7 +1685,7 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
   }
 
   return {
-    listTools: () => [...LOOM_MCP_TOOLS],
+    listTools: () => [...DESIGNPOD_MCP_TOOLS],
     callTool,
     listResources,
     readResource,

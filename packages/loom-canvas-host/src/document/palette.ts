@@ -8,7 +8,7 @@ export interface LoomColorSwatch {
   preview: string;
 }
 
-export const LOOM_TEXT_COLORS: readonly LoomColorSwatch[] = [
+export const DESIGNPOD_TEXT_COLORS: readonly LoomColorSwatch[] = [
   { id: "default", labelZh: "默认", labelEn: "Default", value: "", preview: "currentColor" },
   { id: "red", labelZh: "红色", labelEn: "Red", value: "#c62222", preview: "#c62222" },
   { id: "orange", labelZh: "橙色", labelEn: "Orange", value: "#d34f0b", preview: "#d34f0b" },
@@ -20,7 +20,7 @@ export const LOOM_TEXT_COLORS: readonly LoomColorSwatch[] = [
   { id: "grey", labelZh: "灰色", labelEn: "Gray", value: "#6b7280", preview: "#6b7280" },
 ];
 
-export const LOOM_BG_COLORS: readonly LoomColorSwatch[] = [
+export const DESIGNPOD_BG_COLORS: readonly LoomColorSwatch[] = [
   { id: "default", labelZh: "无背景", labelEn: "None", value: "", preview: "transparent" },
   { id: "red", labelZh: "浅红", labelEn: "Red", value: "#fee2e2", preview: "#fecaca" },
   { id: "orange", labelZh: "浅橙", labelEn: "Orange", value: "#ffedd5", preview: "#fed7aa" },
@@ -40,7 +40,7 @@ export interface LoomTagColorDef {
   legacyVar: string;
 }
 
-export const LOOM_TAG_COLORS: readonly LoomTagColorDef[] = [
+export const DESIGNPOD_TAG_COLORS: readonly LoomTagColorDef[] = [
   { id: "red", bg: "rgba(239, 68, 68, 0.14)", fg: "#b91c1c", dot: "#ef4444", legacyVar: "var(--affine-tag-red)" },
   { id: "orange", bg: "rgba(249, 115, 22, 0.14)", fg: "#c2410c", dot: "#f97316", legacyVar: "var(--affine-tag-orange)" },
   { id: "yellow", bg: "rgba(234, 179, 8, 0.16)", fg: "#a16207", dot: "#eab308", legacyVar: "var(--affine-tag-yellow)" },
@@ -119,7 +119,7 @@ export function normalizeIncomingColor(raw: string | null | undefined, kind: "co
 export function resolveTagColorDef(rawColor: string | null | undefined, fallbackIndex = 0): LoomTagColorDef {
   const trimmed = (rawColor ?? "").trim().toLowerCase();
   if (trimmed) {
-    const hit = LOOM_TAG_COLORS.find(
+    const hit = DESIGNPOD_TAG_COLORS.find(
       (c) =>
         c.id === trimmed ||
         c.legacyVar.toLowerCase() === trimmed ||
@@ -129,5 +129,5 @@ export function resolveTagColorDef(rawColor: string | null | undefined, fallback
     );
     if (hit) return hit;
   }
-  return LOOM_TAG_COLORS[Math.abs(fallbackIndex) % LOOM_TAG_COLORS.length] ?? LOOM_TAG_COLORS[5]!;
+  return DESIGNPOD_TAG_COLORS[Math.abs(fallbackIndex) % DESIGNPOD_TAG_COLORS.length] ?? DESIGNPOD_TAG_COLORS[5]!;
 }

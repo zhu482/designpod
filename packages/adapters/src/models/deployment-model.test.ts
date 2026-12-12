@@ -136,7 +136,7 @@ describe("resolveDeploymentModel", () => {
         PI_DEFAULT_PROVIDER: " local ",
         PI_DEFAULT_MODEL: " example-model ",
         PI_DEFAULT_CREDENTIALS: " host ",
-        ODB_LOCAL_MODELS: "other-model, , example-model ,",
+        DESIGNPOD_LOCAL_MODELS: "other-model, , example-model ,",
         OPENROUTER_API_KEY: "or-key",
       }),
     ).toEqual({
@@ -149,10 +149,10 @@ describe("resolveDeploymentModel", () => {
   });
 
   it.each([
-    { ODB_LOCAL_MODELS: undefined },
-    { ODB_LOCAL_MODELS: " , , " },
-    { ODB_LOCAL_MODELS: "example-model-extra,other-example-model" },
-    { ODB_LOCAL_MODELS: "EXAMPLE-MODEL" },
+    { DESIGNPOD_LOCAL_MODELS: undefined },
+    { DESIGNPOD_LOCAL_MODELS: " , , " },
+    { DESIGNPOD_LOCAL_MODELS: "example-model-extra,other-example-model" },
+    { DESIGNPOD_LOCAL_MODELS: "EXAMPLE-MODEL" },
     { PI_DEFAULT_MODEL: undefined },
     { PI_DEFAULT_MODEL: " " },
     { PI_DEFAULT_CREDENTIALS: undefined },
@@ -164,7 +164,7 @@ describe("resolveDeploymentModel", () => {
         PI_DEFAULT_PROVIDER: "local",
         PI_DEFAULT_MODEL: "example-model",
         PI_DEFAULT_CREDENTIALS: "host",
-        ODB_LOCAL_MODELS: "example-model",
+        DESIGNPOD_LOCAL_MODELS: "example-model",
         ...overrides,
       }),
     ).toMatchObject({ key: undefined, configured: false, hostCredentials: false });
@@ -178,7 +178,7 @@ describe("an admin's default for everyone", () => {
     deploymentModelCredentialCipher: "sealed-admin-key",
     modelCreditsEnabled: false,
   };
-  beforeEach(() => vi.stubEnv("ODB_LOCAL_MODELS", "example-local-model"));
+  beforeEach(() => vi.stubEnv("DESIGNPOD_LOCAL_MODELS", "example-local-model"));
   afterEach(() => vi.unstubAllEnvs());
 
   it("applies only with its key, without credits and while the allowlist offers it", () => {
@@ -195,7 +195,7 @@ describe("an admin's default for everyone", () => {
         MODEL_CREDIT_OFFERINGS: JSON.stringify({ defaultOfferingId: null, offerings: [] }),
       }),
     ).toBeNull();
-    vi.stubEnv("ODB_MODEL_PROVIDER_ALLOWLIST", "openrouter");
+    vi.stubEnv("DESIGNPOD_MODEL_PROVIDER_ALLOWLIST", "openrouter");
     expect(adminDeploymentModel(saved)).toBeNull();
   });
 

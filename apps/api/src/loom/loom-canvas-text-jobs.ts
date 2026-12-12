@@ -5,7 +5,7 @@ import type { LoomLocale } from "@designpod/studio-engine";
 import { pickLoomText, resolveRequestLocale } from "@designpod/studio-engine";
 import { readConfirmedLoomBotHabitsPrompt } from "@designpod/studio-engine/bot-habits";
 import {
-  LOOM_PROJECT_STAGE_LABELS,
+  DESIGNPOD_PROJECT_STAGE_LABELS,
   normalizeProjectMeta,
   projectMetaFilePath,
 } from "@designpod/studio-engine/project-meta";
@@ -243,7 +243,7 @@ function buildTextJobContextPrefix(req: CanvasTextGenerationRequest): string {
     if (existsSync(metaPath)) {
       const raw = JSON.parse(readFileSync(metaPath, "utf8")) as unknown;
       const meta = normalizeProjectMeta(raw, projectId);
-      const stageLabel = LOOM_PROJECT_STAGE_LABELS[meta.stage] ?? meta.stage;
+      const stageLabel = DESIGNPOD_PROJECT_STAGE_LABELS[meta.stage] ?? meta.stage;
       const metaLines: string[] = [];
       if (
         meta.stage !== "brief" ||

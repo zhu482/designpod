@@ -7,7 +7,7 @@ import type {
   LoomNotificationChannelProvider,
   LoomNotificationChannelUpdateInput,
 } from "@designpod/canvas-contracts/workflow-graph";
-import { LOOM_NOTIFICATION_CHANNEL_PROVIDERS } from "@designpod/canvas-contracts/workflow-graph";
+import { DESIGNPOD_NOTIFICATION_CHANNEL_PROVIDERS } from "@designpod/canvas-contracts/workflow-graph";
 import { writeFileAtomicSync } from "./atomic-fs.js";
 import { assertOutboundHttpUrl } from "./inspiration/public-fetch.js";
 import { isLoomZhLocale, pickLoomText } from "./locale-utils.js";
@@ -84,7 +84,7 @@ export function getChannelProviderLabel(
 function isProvider(value: unknown): value is LoomNotificationChannelProvider {
   return (
     typeof value === "string" &&
-    (LOOM_NOTIFICATION_CHANNEL_PROVIDERS as readonly string[]).includes(value)
+    (DESIGNPOD_NOTIFICATION_CHANNEL_PROVIDERS as readonly string[]).includes(value)
   );
 }
 

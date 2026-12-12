@@ -1,11 +1,11 @@
-export const LOOM_HABIT_TYPES = ["image", "slides", "webpage", "text"] as const;
-export type LoomHabitRuleType = (typeof LOOM_HABIT_TYPES)[number];
+export const DESIGNPOD_HABIT_TYPES = ["image", "slides", "webpage", "text"] as const;
+export type LoomHabitRuleType = (typeof DESIGNPOD_HABIT_TYPES)[number];
 
 export function isLoomHabitRuleType(value: unknown): value is LoomHabitRuleType {
-  return typeof value === "string" && (LOOM_HABIT_TYPES as readonly string[]).includes(value);
+  return typeof value === "string" && (DESIGNPOD_HABIT_TYPES as readonly string[]).includes(value);
 }
 
-export const LOOM_HABIT_LIMITS = {
+export const DESIGNPOD_HABIT_LIMITS = {
   maxVisualBoards: 6,
   maxAnchorsPerBoard: 5,
   maxSceneLength: 40,

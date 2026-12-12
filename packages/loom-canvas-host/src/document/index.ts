@@ -13,7 +13,7 @@ export {
   encodeLinkedDocPageId,
   extractAttachmentAssetPathsFromMarkdown,
   extractLinkedDocPathsFromMarkdown,
-  LOOM_DOC_LINK_BASE_URL,
+  DESIGNPOD_DOC_LINK_BASE_URL,
   normalizeDocRelPath,
   parseLoomDocUrl,
   type ParsedLoomDocUrl,
@@ -32,9 +32,9 @@ export {
   tiptapJsonToMarkdown,
 } from "./markdown-codec";
 export {
-  LOOM_BG_COLORS,
-  LOOM_TAG_COLORS,
-  LOOM_TEXT_COLORS,
+  DESIGNPOD_BG_COLORS,
+  DESIGNPOD_TAG_COLORS,
+  DESIGNPOD_TEXT_COLORS,
   type LoomColorSwatch,
   normalizeIncomingColor,
   resolveTagColorDef,

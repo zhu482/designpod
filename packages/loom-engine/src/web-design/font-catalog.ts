@@ -45,7 +45,7 @@ const CJK_SERIF_FALLBACK =
 const MONO_SAFE_FALLBACK =
   '"JetBrains Mono", "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace';
 
-export const LOOM_FONT_CATALOG: readonly WebFontEntry[] = [
+export const DESIGNPOD_FONT_CATALOG: readonly WebFontEntry[] = [
   {
     id: "inter",
     name: "Inter",
@@ -169,10 +169,10 @@ export const LOOM_FONT_CATALOG: readonly WebFontEntry[] = [
 ] as const;
 
 function fontById(id: string): WebFontEntry {
-  return LOOM_FONT_CATALOG.find((f) => f.id === id) ?? LOOM_FONT_CATALOG[0]!;
+  return DESIGNPOD_FONT_CATALOG.find((f) => f.id === id) ?? DESIGNPOD_FONT_CATALOG[0]!;
 }
 
-export const LOOM_FONT_PAIRINGS: readonly FontPairingPreset[] = [
+export const DESIGNPOD_FONT_PAIRINGS: readonly FontPairingPreset[] = [
   {
     id: "tech-precision",
     label: "极客精工暗黑 / 现代 SaaS",
@@ -235,7 +235,7 @@ export function searchFontCatalog(options?: {
   language?: "zh-CN" | "latin" | "mono";
 }): readonly WebFontEntry[] {
   const q = (options?.query ?? "").trim().toLowerCase();
-  return LOOM_FONT_CATALOG.filter((entry) => {
+  return DESIGNPOD_FONT_CATALOG.filter((entry) => {
     if (options?.mood && !entry.moods.includes(options.mood)) return false;
     if (options?.language && entry.language !== options.language) return false;
     if (!q) return true;
@@ -255,15 +255,15 @@ export function pickFontPairing(hint?: {
   track?: WebpageTrack;
 }): FontPairingPreset {
   if (hint?.mood) {
-    const direct = LOOM_FONT_PAIRINGS.find((p) => p.mood === hint.mood);
+    const direct = DESIGNPOD_FONT_PAIRINGS.find((p) => p.mood === hint.mood);
     if (direct) return direct;
   }
   // B-side admin consoles & dashboards ALWAYS lock crisp sans-serif + tabular mono (never editorial serif!)
   if (hint?.track === "b-side-admin") {
-    return LOOM_FONT_PAIRINGS.find((p) => p.id === "swiss-finance")!;
+    return DESIGNPOD_FONT_PAIRINGS.find((p) => p.id === "swiss-finance")!;
   }
   if (hint?.track === "b-side-dashboard") {
-    return LOOM_FONT_PAIRINGS.find((p) => p.id === "tech-precision")!;
+    return DESIGNPOD_FONT_PAIRINGS.find((p) => p.id === "tech-precision")!;
   }
   // Extract explicit fontFamily values from DESIGN.md YAML first so generic prose words
   // like "balanced-editorial" or "editorial photography" do not misclassify sans-serif brands.
@@ -277,25 +277,25 @@ export function pickFontPairing(hint?: {
   const target = explicitFonts || dsText.toLowerCase();
 
   if (/wenkai|文楷|kaiti|楷/i.test(target)) {
-    return LOOM_FONT_PAIRINGS.find((p) => p.id === "humanist-warm")!;
+    return DESIGNPOD_FONT_PAIRINGS.find((p) => p.id === "humanist-warm")!;
   }
   if (
     /(?<!sans-)serif\b|playfair|instrument|georgia|garamond|times|song|宋|明朝|slab|domaine|antique|editorial\s+magazine/i.test(
       target,
     )
   ) {
-    return LOOM_FONT_PAIRINGS.find((p) => p.id === "editorial-magazine")!;
+    return DESIGNPOD_FONT_PAIRINGS.find((p) => p.id === "editorial-magazine")!;
   }
   if (/space grotesk|smiley|得意|brutalist|display\s+bold|syne|unbounded/i.test(target)) {
-    return LOOM_FONT_PAIRINGS.find((p) => p.id === "creative-bold")!;
+    return DESIGNPOD_FONT_PAIRINGS.find((p) => p.id === "creative-bold")!;
   }
   if (/jakarta|plus\s+jakarta|sora|manrope|outfit|mist|obsidian/i.test(target)) {
-    return LOOM_FONT_PAIRINGS.find((p) => p.id === "modern-studio")!;
+    return DESIGNPOD_FONT_PAIRINGS.find((p) => p.id === "modern-studio")!;
   }
   if (/stripe|sohne|inter|geist|sf\s+pro|helvetica|neue|cursor/i.test(target)) {
-    return LOOM_FONT_PAIRINGS.find((p) => p.id === "tech-precision")!;
+    return DESIGNPOD_FONT_PAIRINGS.find((p) => p.id === "tech-precision")!;
   }
-  return LOOM_FONT_PAIRINGS[0]!;
+  return DESIGNPOD_FONT_PAIRINGS[0]!;
 }
 
 const GENERIC_SYSTEM_FONT_TOKEN_RE =

@@ -937,7 +937,7 @@ export async function ensureUser(apiUrl: string, email: string, password: string
     headers: {
       authorization: `Bearer ${session.token}`,
       cookie: session.cookie,
-      origin: "opendesignbot://",
+      origin: "designpod://",
     },
   };
 }
@@ -949,7 +949,7 @@ async function postAuth(
 ) {
   const response = await fetch(`${apiUrl}/api/auth/${action}/email`, {
     method: "POST",
-    headers: { "content-type": "application/json", origin: "opendesignbot://" },
+    headers: { "content-type": "application/json", origin: "designpod://" },
     body: JSON.stringify(body),
   });
   const text = await response.text();

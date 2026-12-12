@@ -412,8 +412,8 @@ describe("Pi model catalog", () => {
     expect(routing("cloudflare-ai-gateway")).toEqual(["accountId", "gatewayId"]);
     expect(routing("anthropic")).toBeUndefined();
 
-    const previous = process.env.ODB_OPENAI_COMPAT_ALLOW_PUBLIC;
-    process.env.ODB_OPENAI_COMPAT_ALLOW_PUBLIC = "0";
+    const previous = process.env.DESIGNPOD_OPENAI_COMPAT_ALLOW_PUBLIC;
+    process.env.DESIGNPOD_OPENAI_COMPAT_ALLOW_PUBLIC = "0";
     try {
       await expect(
         probeOpenAiCompatibleModels(
@@ -438,8 +438,8 @@ describe("Pi model catalog", () => {
         expect(requestedUrl).toContain(baseUrl);
       }
     } finally {
-      if (previous === undefined) delete process.env.ODB_OPENAI_COMPAT_ALLOW_PUBLIC;
-      else process.env.ODB_OPENAI_COMPAT_ALLOW_PUBLIC = previous;
+      if (previous === undefined) delete process.env.DESIGNPOD_OPENAI_COMPAT_ALLOW_PUBLIC;
+      else process.env.DESIGNPOD_OPENAI_COMPAT_ALLOW_PUBLIC = previous;
     }
   });
 

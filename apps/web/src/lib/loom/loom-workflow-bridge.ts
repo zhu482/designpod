@@ -26,12 +26,12 @@ import type {
 import { toast } from "@designpod/ui-web";
 import { loomWorkflowsApi } from "./loom-api-client";
 
-export const LOOM_WORKFLOWS_CHANGED_EVENT = "loom:workflows-changed";
+export const DESIGNPOD_WORKFLOWS_CHANGED_EVENT = "loom:workflows-changed";
 
 export function emitLoomWorkflowsChanged(workflowId?: string | null): void {
   if (typeof window === "undefined") return;
   window.dispatchEvent(
-    new CustomEvent<{ workflowId: string | null }>(LOOM_WORKFLOWS_CHANGED_EVENT, {
+    new CustomEvent<{ workflowId: string | null }>(DESIGNPOD_WORKFLOWS_CHANGED_EVENT, {
       detail: { workflowId: workflowId ?? null },
     }),
   );
@@ -577,8 +577,8 @@ export function createLoomWorkflowBridge(options: {
         else workflowDefCache.clear();
         listener(wfId);
       };
-      window.addEventListener(LOOM_WORKFLOWS_CHANGED_EVENT, handler);
-      return () => window.removeEventListener(LOOM_WORKFLOWS_CHANGED_EVENT, handler);
+      window.addEventListener(DESIGNPOD_WORKFLOWS_CHANGED_EVENT, handler);
+      return () => window.removeEventListener(DESIGNPOD_WORKFLOWS_CHANGED_EVENT, handler);
     },
 
     notifySavedAsWorkflow(workflowId, title) {

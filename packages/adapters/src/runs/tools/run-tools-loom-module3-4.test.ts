@@ -6,7 +6,7 @@ import { promptGalleryDbPath } from "@designpod/studio-engine/inspiration/store"
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BUILTIN_AGENT_SKILLS } from "../../tools/builtin-skills.prompt.js";
 import { findTools, partitionTools } from "../../tools/builtin-tool-bridge.js";
-import { LOOM_STUDIO_SYSTEM_PROMPT } from "../assembly/run-instructions.prompt.js";
+import { DESIGNPOD_STUDIO_SYSTEM_PROMPT } from "../assembly/run-instructions.prompt.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { selectBuiltinToolsForRun } from "./run-tool-selection.js";
 import type { ToolCall } from "./run-tool-gate.js";
@@ -427,7 +427,7 @@ describe("Module 4: Inspiration Discovery Center (Gallery, Web/Brand, Canvas Pin
     expect(byName.get("ODB Design System")?.content).toContain("search_brand");
     expect(byName.get("ODB Inspiration")?.content).toContain("add_to_canvas");
     expect(byName.get("ODB Daily Report")?.content).toContain("manage_sources");
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("loom_media_tasks");
-    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("loom_inspiration");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_media_tasks");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_inspiration");
   });
 });

@@ -192,14 +192,14 @@ const INHERITED_ENV = [
 ];
 /** `.env` lines only Compose reads; the database owner login never reaches the API or worker. */
 const COMPOSE_ONLY =
-  /^(?:POSTGRES_\w+|DATABASE_MIGRATION_URL|SANDBOX_SUPERVISOR_TOKEN|ODB_(?:COMPUTER_)?IMAGE(?:_TAG)?|BUSYBOX_IMAGE|ODB_WEB_BIND)$/;
+  /^(?:POSTGRES_\w+|DATABASE_MIGRATION_URL|SANDBOX_SUPERVISOR_TOKEN|ODB_(?:COMPUTER_)?IMAGE(?:_TAG)?|BUSYBOX_IMAGE|DESIGNPOD_WEB_BIND)$/;
 /** What Compose hands the web service from `.env`. */
 const WEB_ENV = [
-  "ODB_HOST",
-  "ODB_ALLOWED_HOSTS",
-  "ODB_CSP_SCRIPT_SRC",
-  "ODB_CSP_CONNECT_SRC",
-  "ODB_THEME",
+  "DESIGNPOD_HOST",
+  "DESIGNPOD_ALLOWED_HOSTS",
+  "DESIGNPOD_CSP_SCRIPT_SRC",
+  "DESIGNPOD_CSP_CONNECT_SRC",
+  "DESIGNPOD_THEME",
   "CRISP_WEBSITE_ID",
   "LOG_LEVEL",
   "LOG_FORMAT",
@@ -581,7 +581,7 @@ export class NativeStackController extends StackLifecycle {
           ...this.nodeEnv(),
           DATABASE_URL: databaseUrl,
           DATABASE_MIGRATION_URL: at(user, password),
-          ODB_DB_PACKAGE_DIR: path.join(server.dir, "packages", "db"),
+          DESIGNPOD_DB_PACKAGE_DIR: path.join(server.dir, "packages", "db"),
         },
         timeoutMs: MIGRATE_TIMEOUT_MS,
         signal,
@@ -597,7 +597,7 @@ export class NativeStackController extends StackLifecycle {
     if (chosenWeb !== webPort) this.currentWebUrl = `http://127.0.0.1:${chosenWeb}`;
     await writePrivateFile(this.dir(STACK_WEB_URL_FILE), this.currentWebUrl);
 
-    const computerImage = `${stackEnv.get("ODB_COMPUTER_IMAGE") || COMPUTER_IMAGE}:${this.deps.imageTag}`;
+    const computerImage = `${stackEnv.get("DESIGNPOD_COMPUTER_IMAGE") || COMPUTER_IMAGE}:${this.deps.imageTag}`;
     const appEnv = this.appEnv(stackEnv, {
       DATABASE_URL: databaseUrl,
       ...(runtime !== null
@@ -609,7 +609,7 @@ export class NativeStackController extends StackLifecycle {
         : {
             SANDBOX_PROVIDER: "none",
           }),
-      ODB_DESKTOP_STACK_TOKEN: stackToken,
+      DESIGNPOD_DESKTOP_STACK_TOKEN: stackToken,
     });
     const entry = (name: keyof ServerManifest["entrypoints"]) =>
       path.join(server.dir, server.manifest.entrypoints[name]);
@@ -644,11 +644,11 @@ export class NativeStackController extends StackLifecycle {
       SCREEN_PROXY_SECRET: stackEnv.get("SCREEN_PROXY_SECRET") ?? "",
       WEB_HOST: stackEnv.get("WEB_HOST") || "0.0.0.0",
       WEB_PORT: String(chosenWeb),
-      ODB_ALLOWED_HOSTS: [stackEnv.get("ODB_ALLOWED_HOSTS"), ".trycloudflare.com"]
+      DESIGNPOD_ALLOWED_HOSTS: [stackEnv.get("DESIGNPOD_ALLOWED_HOSTS"), ".trycloudflare.com"]
         .filter(Boolean)
         .join(","),
-      ODB_DESKTOP_STACK_TOKEN: stackToken,
-      ODB_IMAGE_TAG: this.deps.imageTag,
+      DESIGNPOD_DESKTOP_STACK_TOKEN: stackToken,
+      DESIGNPOD_IMAGE_TAG: this.deps.imageTag,
     });
     for (const service of [api, worker, web]) service.start();
 
@@ -1069,7 +1069,7 @@ export class NativeStackController extends StackLifecycle {
         ? { NODE_USE_ENV_PROXY: "1" }
         : {}),
       ELECTRON_RUN_AS_NODE: "1",
-      ODB_ENV_FILE: "none",
+      DESIGNPOD_ENV_FILE: "none",
       NODE_ENV: "production",
     };
   }

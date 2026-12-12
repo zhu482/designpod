@@ -77,7 +77,7 @@ function resolveCodexBin(env: NodeJS.ProcessEnv): string {
 }
 
 function isGrokCliDisabled(env: NodeJS.ProcessEnv): boolean {
-  const raw = env.LOOM_GROK_CLI_ENABLED?.trim().toLowerCase();
+  const raw = env.DESIGNPOD_GROK_CLI_ENABLED?.trim().toLowerCase();
   return raw === "0" || raw === "false";
 }
 
@@ -229,7 +229,7 @@ async function probeGrokCli(
   if (isGrokCliDisabled(env)) {
     return {
       available: false,
-      message: "当前工作区已通过环境变量禁用 Grok CLI（LOOM_GROK_CLI_ENABLED=0）。",
+      message: "当前工作区已通过环境变量禁用 Grok CLI（DESIGNPOD_GROK_CLI_ENABLED=0）。",
     };
   }
 
@@ -456,7 +456,7 @@ async function resolveCodexCandidateModels(
   home: string,
   state: CodexAdapterState,
 ): Promise<Array<string | undefined>> {
-  const override = env.LOOM_CODEX_IMAGEGEN_MODEL?.trim();
+  const override = env.DESIGNPOD_CODEX_IMAGEGEN_MODEL?.trim();
   if (override) return [override];
 
   const candidates: string[] = [];
@@ -796,7 +796,7 @@ async function runCodexImageGeneration(
     }
 
     const timeoutMs = (() => {
-      const parsed = Number(env.LOOM_CODEX_IMAGEGEN_TIMEOUT_MS);
+      const parsed = Number(env.DESIGNPOD_CODEX_IMAGEGEN_TIMEOUT_MS);
       return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_CODEX_TIMEOUT_MS;
     })();
 
@@ -946,7 +946,7 @@ async function runGrokMediaGeneration(
     const defaultTimeout =
       kind === "video" ? DEFAULT_GROK_VIDEO_TIMEOUT_MS : DEFAULT_GROK_IMAGE_TIMEOUT_MS;
     const timeoutMs = (() => {
-      const parsed = Number(env.LOOM_GROK_MEDIA_TIMEOUT_MS);
+      const parsed = Number(env.DESIGNPOD_GROK_MEDIA_TIMEOUT_MS);
       return Number.isFinite(parsed) && parsed > 0 ? parsed : defaultTimeout;
     })();
 
@@ -960,8 +960,8 @@ async function runGrokMediaGeneration(
           ? "read_file,image_edit"
           : "image_gen";
     const maxTurns = kind === "video" ? "6" : hasRefs ? "4" : "3";
-    const reasoningEffort = env.LOOM_GROK_MEDIA_EFFORT?.trim() || "low";
-    const preferredModel = env.LOOM_GROK_MEDIA_MODEL?.trim() || DEFAULT_GROK_FAST_MODEL;
+    const reasoningEffort = env.DESIGNPOD_GROK_MEDIA_EFFORT?.trim() || "low";
+    const preferredModel = env.DESIGNPOD_GROK_MEDIA_MODEL?.trim() || DEFAULT_GROK_FAST_MODEL;
     const modelCandidates: Array<string | undefined> =
       preferredModel && !grokState.rejectedModels.has(preferredModel)
         ? [preferredModel, undefined]

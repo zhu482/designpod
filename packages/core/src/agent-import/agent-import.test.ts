@@ -2,7 +2,7 @@ import type { AgentImportFile } from "@designpod/contracts";
 import {
   AGENT_IMPORT_MAX_FILES,
   BOT_INSTRUCTIONS_MAX_LENGTH,
-  ODB_BOT_EXPORT_PATH,
+  DESIGNPOD_BOT_EXPORT_PATH,
   ROUTINE_NAME_MAX_LENGTH,
 } from "@designpod/contracts";
 import { expectLinearTime } from "@designpod/contracts/test-timing";
@@ -1263,7 +1263,7 @@ describe("a DesignPod bot's export", () => {
   it("imports the instructions verbatim and hands schedules a save refuses to the chat", () => {
     const parsed = plan([
       {
-        path: ODB_BOT_EXPORT_PATH,
+        path: DESIGNPOD_BOT_EXPORT_PATH,
         content: JSON.stringify(readOdbBotExport(JSON.stringify(exported))),
       },
     ]);
@@ -1285,7 +1285,7 @@ describe("a DesignPod bot's export", () => {
     const memory = [{ path: "Plans.MD", content: "Sow in March.\n" }];
     const parsed = plan([
       {
-        path: ODB_BOT_EXPORT_PATH,
+        path: DESIGNPOD_BOT_EXPORT_PATH,
         content: JSON.stringify(readOdbBotExport(JSON.stringify({ ...exported, memory }))),
       },
     ]);
@@ -1296,7 +1296,7 @@ describe("a DesignPod bot's export", () => {
     const memory = [{ path: "notes.md", content: " \n" }];
     const parsed = plan([
       {
-        path: ODB_BOT_EXPORT_PATH,
+        path: DESIGNPOD_BOT_EXPORT_PATH,
         content: JSON.stringify(readOdbBotExport(JSON.stringify({ ...exported, memory }))),
       },
     ]);
@@ -1310,7 +1310,7 @@ describe("a DesignPod bot's export", () => {
     ];
     const parsed = plan([
       {
-        path: ODB_BOT_EXPORT_PATH,
+        path: DESIGNPOD_BOT_EXPORT_PATH,
         content: JSON.stringify(readOdbBotExport(JSON.stringify({ ...exported, memory }))),
       },
     ]);
@@ -1326,7 +1326,7 @@ describe("a DesignPod bot's export", () => {
     ];
     const parsed = plan([
       {
-        path: ODB_BOT_EXPORT_PATH,
+        path: DESIGNPOD_BOT_EXPORT_PATH,
         content: JSON.stringify(readOdbBotExport(JSON.stringify({ ...exported, routines }))),
       },
     ]);

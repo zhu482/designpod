@@ -4,7 +4,7 @@ import type { Bot } from "@designpod/contracts";
 import {
   BOT_DESCRIPTION_MAX_LENGTH,
   GROK_BOT_EXPORT_PATH,
-  ODB_BOT_EXPORT_PATH,
+  DESIGNPOD_BOT_EXPORT_PATH,
 } from "@designpod/contracts";
 import type { AgentImportAssistant } from "@designpod/core";
 import {
@@ -486,14 +486,14 @@ export function AgentImportForm({
           {odbBots.length > 0 ? (
             <BotExportPicker
               bots={odbBots}
-              path={ODB_BOT_EXPORT_PATH}
+              path={DESIGNPOD_BOT_EXPORT_PATH}
               batch={exportBatch}
               setBatch={setExportBatch}
               keys={exportKeys}
               busy={busy}
               onReview={(bot) => {
                 setReviewed(bot.id);
-                void previewExport(bot, ODB_BOT_EXPORT_PATH);
+                void previewExport(bot, DESIGNPOD_BOT_EXPORT_PATH);
               }}
               onCreatingChange={setCreating}
               onImported={onCreated}

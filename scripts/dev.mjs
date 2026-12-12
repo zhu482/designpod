@@ -16,7 +16,7 @@
 // DATA_DIR resolves in the main checkout, so checkouts sharing the database share its files.
 // Branch databases, and their copied files, are dropped once the branch is deleted or merged.
 //
-// ODB_DEV_TAILNET=1 also serves the web app over HTTPS to your other Tailscale devices, at
+// DESIGNPOD_DEV_TAILNET=1 also serves the web app over HTTPS to your other Tailscale devices, at
 // https://<this machine>.<tailnet>.ts.net:<web port>. Everything still listens on loopback; the
 // Tailscale daemon forwards to it, so only devices signed in to your tailnet can reach it.
 import { execFileSync, spawn } from "node:child_process";
@@ -75,18 +75,18 @@ const log = (message) => process.stdout.write(`[dev] ${message}\n`);
 
 // A command that runs another with secrets added to its environment, such as a secrets manager's
 // `run --`. Values it adds win over `.env`.
-const runWith = setting("ODB_DEV_RUN_WITH")?.trim();
-if (runWith && !setting("ODB_DEV_RUNNING_WITH")) {
+const runWith = setting("DESIGNPOD_DEV_RUN_WITH")?.trim();
+if (runWith && !setting("DESIGNPOD_DEV_RUNNING_WITH")) {
   const [command, ...args] = runWith.split(/\s+/);
   const self = [process.execPath, fileURLToPath(import.meta.url), ...process.argv.slice(2)];
   const wrapper = spawn(command, [...args, ...self], {
     stdio: "inherit",
-    env: { ...process.env, ODB_DEV_RUNNING_WITH: "1" },
+    env: { ...process.env, DESIGNPOD_DEV_RUNNING_WITH: "1" },
   });
   for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => wrapper.kill(signal));
   const [code, signal] = await new Promise((resolve, reject) => {
     wrapper.once("error", (error) =>
-      reject(new Error(`ODB_DEV_RUN_WITH could not start ${command}`, { cause: error })),
+      reject(new Error(`DESIGNPOD_DEV_RUN_WITH could not start ${command}`, { cause: error })),
     );
     wrapper.once("exit", (...outcome) => resolve(outcome));
   });
@@ -505,7 +505,7 @@ function tailscaleCli() {
       return cli;
     } catch {}
   }
-  throw new Error("ODB_DEV_TAILNET is set, but the tailscale CLI was not found.");
+  throw new Error("DESIGNPOD_DEV_TAILNET is set, but the tailscale CLI was not found.");
 }
 
 /** Serve the loopback web port to the tailnet over HTTPS on the same port number. */
@@ -583,11 +583,11 @@ try {
 }
 
 let tailnet = null;
-if (/^(1|true)$/i.test(setting("ODB_DEV_TAILNET") ?? "")) {
+if (/^(1|true)$/i.test(setting("DESIGNPOD_DEV_TAILNET") ?? "")) {
   // The emulator's inbox has no sign-in check; it is safe only while nothing but this machine
   // can reach the web server.
   if (setting("EMAIL_EMULATOR") === "true") {
-    throw new Error("ODB_DEV_TAILNET cannot be used with EMAIL_EMULATOR=true.");
+    throw new Error("DESIGNPOD_DEV_TAILNET cannot be used with EMAIL_EMULATOR=true.");
   }
   tailnet = shareOnTailnet(Number(env.WEB_PORT ?? setting("WEB_PORT") ?? 5173));
   // Every way this process ends, including a failed launch, turns sharing off.
@@ -595,7 +595,7 @@ if (/^(1|true)$/i.test(setting("ODB_DEV_TAILNET") ?? "")) {
   // Sign-in cookies and links follow this origin, so use the tailnet URL on this machine too.
   env.WEB_ORIGIN = tailnet.origin;
   env.BETTER_AUTH_URL = tailnet.origin;
-  env.ODB_ALLOWED_HOSTS = [setting("ODB_ALLOWED_HOSTS"), tailnet.host]
+  env.DESIGNPOD_ALLOWED_HOSTS = [setting("DESIGNPOD_ALLOWED_HOSTS"), tailnet.host]
     .filter(Boolean)
     .join(",");
 }

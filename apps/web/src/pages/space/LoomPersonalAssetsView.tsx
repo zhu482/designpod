@@ -11,7 +11,7 @@ import { FileText, Image as ImageIcon, Search, Trash2, Upload, Video } from "luc
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useConfirm } from "../../components/ConfirmDialog";
 import {
-  LOOM_PERSONAL_ASSETS_CHANGED_EVENT,
+  DESIGNPOD_PERSONAL_ASSETS_CHANGED_EVENT,
   loomPersonalAssetsApi,
 } from "../../lib/loom/loom-api-client";
 
@@ -67,8 +67,8 @@ export function LoomPersonalAssetsView() {
     const onChanged = () => {
       void load();
     };
-    window.addEventListener(LOOM_PERSONAL_ASSETS_CHANGED_EVENT, onChanged);
-    return () => window.removeEventListener(LOOM_PERSONAL_ASSETS_CHANGED_EVENT, onChanged);
+    window.addEventListener(DESIGNPOD_PERSONAL_ASSETS_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(DESIGNPOD_PERSONAL_ASSETS_CHANGED_EVENT, onChanged);
   }, [load]);
 
   const filtered = useMemo(() => {

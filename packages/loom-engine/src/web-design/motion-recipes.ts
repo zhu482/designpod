@@ -54,7 +54,7 @@ export interface ResolvedMotionRecipe {
   readonly promptBlock: string;
 }
 
-export const LOOM_MOTION_RECIPES: readonly LoomMotionRecipe[] = [
+export const DESIGNPOD_MOTION_RECIPES: readonly LoomMotionRecipe[] = [
   {
     id: "webgl-fluid-shader",
     title: "Real-Time WebGL2 Monochrome Optical & Material Shader",
@@ -260,7 +260,7 @@ export function localizeMotionRecipe(
 }
 
 export function getMotionRecipeById(id: LoomMotionRecipeId): LoomMotionRecipe {
-  return LOOM_MOTION_RECIPES.find((r) => r.id === id) ?? LOOM_MOTION_RECIPES[0]!;
+  return DESIGNPOD_MOTION_RECIPES.find((r) => r.id === id) ?? DESIGNPOD_MOTION_RECIPES[0]!;
 }
 
 function extractBrandPaletteHint(designSystemText?: string): {

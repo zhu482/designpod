@@ -344,9 +344,9 @@ export const codexCliAgent: JsonCliDescriptor = {
         "-c",
         `mcp_servers.${mcpServer.name}.url=${JSON.stringify(mcpServer.url)}`,
         "-c",
-        `mcp_servers.${mcpServer.name}.env_http_headers.Authorization="ODB_MCP_AUTH"`,
+        `mcp_servers.${mcpServer.name}.env_http_headers.Authorization="DESIGNPOD_MCP_AUTH"`,
       );
-      nextEnv = { ...env, ODB_MCP_AUTH: mcpServer.authHeader };
+      nextEnv = { ...env, DESIGNPOD_MCP_AUTH: mcpServer.authHeader };
     }
     if (sessionId) {
       return {

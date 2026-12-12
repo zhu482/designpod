@@ -771,17 +771,17 @@ class PurchaseTest(unittest.TestCase):
                 helper.validate_actions([step])
 
     def test_a_purchase_check_with_no_browser_finds_nothing_and_one_that_cannot_list_tabs_fails(self):
-        with patch.dict(os.environ, {"ODB_CDP_PORT": "1"}), patch.object(helper, "browser_closed", return_value=True), \
+        with patch.dict(os.environ, {"DESIGNPOD_CDP_PORT": "1"}), patch.object(helper, "browser_closed", return_value=True), \
                 patch("builtins.print") as printed:
             helper.run(["odb-page-browser", "purchase_check", '{"desktop": true}'])
         self.assertEqual(json.loads(printed.call_args.args[0])["purchase"], None)
         # A browser that is running but slow to answer is a failed check, which asks.
-        with patch.dict(os.environ, {"ODB_CDP_PORT": "1"}), patch.object(helper, "browser_closed", return_value=False), \
+        with patch.dict(os.environ, {"DESIGNPOD_CDP_PORT": "1"}), patch.object(helper, "browser_closed", return_value=False), \
                 patch.object(helper, "wait_for_cdp", side_effect=RuntimeError("CDP not ready on port 1: timed out")), \
                 patch("builtins.print") as printed:
             helper.run(["odb-page-browser", "purchase_check", '{"desktop": true}'])
         self.assertEqual(json.loads(printed.call_args.args[0])["ok"], False)
-        with patch.dict(os.environ, {"ODB_CDP_PORT": "1"}), patch.object(helper, "wait_for_cdp"), \
+        with patch.dict(os.environ, {"DESIGNPOD_CDP_PORT": "1"}), patch.object(helper, "wait_for_cdp"), \
                 patch.object(helper, "page_tabs", side_effect=RuntimeError("tab list too large")), \
                 patch("builtins.print") as printed:
             helper.run(["odb-page-browser", "purchase_check", '{"desktop": true}'])
@@ -790,7 +790,7 @@ class PurchaseTest(unittest.TestCase):
     def test_a_purchase_check_leaves_the_tabs_alone(self):
         listing = [{"type": "page", "id": "tab-1", "url": "https://shop.example.test/pay"}]
         browser = FakeAgentBrowser()
-        with patch.dict(os.environ, {"ODB_CDP_PORT": "1"}), patch.object(helper, "wait_for_cdp"), \
+        with patch.dict(os.environ, {"DESIGNPOD_CDP_PORT": "1"}), patch.object(helper, "wait_for_cdp"), \
                 patch.object(helper, "http_get_json", return_value=listing), \
                 patch.object(helper, "AgentBrowser", return_value=browser), \
                 patch.object(browser, "use_tab", create=True), \
@@ -804,7 +804,7 @@ class PurchaseTest(unittest.TestCase):
         for args, used in (('{"desktop": true, "enter": true}', False),
                            ('{"actions": [{"kind": "click", "ref": "e7"}]}', True)):
             browser = FakeAgentBrowser()
-            with self.subTest(args=args), patch.dict(os.environ, {"ODB_CDP_PORT": "1"}), \
+            with self.subTest(args=args), patch.dict(os.environ, {"DESIGNPOD_CDP_PORT": "1"}), \
                     patch.object(helper, "wait_for_cdp"), patch.object(helper, "http_get_json", return_value=listing), \
                     patch.object(helper, "AgentBrowser", return_value=browser), \
                     patch.object(browser, "use_tab", create=True, side_effect=RuntimeError(helper.NO_ANSWER)) as use_tab, \
@@ -818,7 +818,7 @@ class PurchaseTest(unittest.TestCase):
         listing = [{"type": "page", "id": "tab-1", "url": "https://shop.example.test/pay"}]
         browser = FakeAgentBrowser()
         browser.dialog = dialog
-        with patch.dict(os.environ, {"ODB_CDP_PORT": "1"}), patch.object(helper, "wait_for_cdp"), \
+        with patch.dict(os.environ, {"DESIGNPOD_CDP_PORT": "1"}), patch.object(helper, "wait_for_cdp"), \
                 patch.object(helper, "http_get_json", return_value=listing), \
                 patch.object(helper, "AgentBrowser", return_value=browser), \
                 patch.object(browser, "use_tab", create=True) as use_tab, \
@@ -866,7 +866,7 @@ class PurchaseTest(unittest.TestCase):
 
     def test_a_purchase_check_with_no_page_or_a_browser_page_showing_finds_nothing_to_buy(self):
         for listing in ([], [{"type": "page", "id": "newtab", "url": "chrome://newtab/"}]):
-            with self.subTest(listing=listing), patch.dict(os.environ, {"ODB_CDP_PORT": "1"}), \
+            with self.subTest(listing=listing), patch.dict(os.environ, {"DESIGNPOD_CDP_PORT": "1"}), \
                     patch.object(helper, "wait_for_cdp"), patch.object(helper, "http_get_json", return_value=listing), \
                     patch("builtins.print") as printed:
                 self.assertEqual(helper.run(["odb-page-browser", "purchase_check", '{"desktop": true}']), 0)
@@ -1214,7 +1214,7 @@ class ActTest(unittest.TestCase):
     def test_a_dialog_open_when_the_page_is_read_is_reported_in_place_of_the_failure(self):
         browser = FakeAgentBrowser()
         browser.dialog = {"type": "confirm", "message": "Delete this?"}
-        with patch.dict(os.environ, {"ODB_CDP_PORT": "1"}), patch.object(helper, "wait_for_cdp"), \
+        with patch.dict(os.environ, {"DESIGNPOD_CDP_PORT": "1"}), patch.object(helper, "wait_for_cdp"), \
                 patch.object(helper, "http_get_json", return_value=[{"type": "page", "id": "tab-1",
                                                                       "url": "https://portal.example.test/"}]), \
                 patch.object(helper, "AgentBrowser", return_value=browser), \
@@ -1226,7 +1226,7 @@ class ActTest(unittest.TestCase):
             "fallback": "computer_act"})
 
     def test_the_snapshot_command_passes_its_query_on(self):
-        with patch.dict(os.environ, {"ODB_CDP_PORT": "1", "ODB_BROWSER_ARGS_STDIN": "1"}), \
+        with patch.dict(os.environ, {"DESIGNPOD_CDP_PORT": "1", "DESIGNPOD_BROWSER_ARGS_STDIN": "1"}), \
                 patch.object(helper, "wait_for_cdp"), \
                 patch.object(helper, "read_stdin_line", return_value='{"command": "snapshot", "query": " zip "}'), \
                 patch.object(helper, "http_get_json", return_value=[{"type": "page", "id": "tab-1",
@@ -1659,7 +1659,7 @@ class NewTabTest(unittest.TestCase):
             return {**result, "url": f"https://portal.example.test/{chromium.ids[0]}",
                     **({"note": note} if note and first else {})}
 
-        with patch.dict(os.environ, {"ODB_CDP_PORT": "9222"}), \
+        with patch.dict(os.environ, {"DESIGNPOD_CDP_PORT": "9222"}), \
                 patch.object(helper, "wait_for_cdp", return_value={"webSocketDebuggerUrl": "ws://b/1"}), \
                 patch.object(helper, "page_tabs", chromium.list), \
                 patch.object(helper.urllib.request, "urlopen", chromium.urlopen), \
@@ -1691,14 +1691,14 @@ class NewTabTest(unittest.TestCase):
         return patch.object(helper, "open", create=True, side_effect=read)
 
     def test_browser_health_counts_tabs_after_the_call_and_reads_guest_memory(self):
-        with patch.dict(os.environ, {"ODB_BROWSER_VM_MEMORY": "1"}), self.guest_memory():
+        with patch.dict(os.environ, {"DESIGNPOD_BROWSER_VM_MEMORY": "1"}), self.guest_memory():
             result, _, _ = self.run_call(FakeTabs("original"), {"ok": True}, opens=["new"])
         self.assertEqual(result["browserHealth"], {
             "tabCount": 2, "memoryAvailableBytes": 2048 * 1024, "memoryTotalBytes": 8192 * 1024,
         })
 
     def test_browser_health_reports_only_memory_if_the_final_tab_list_fails(self):
-        with patch.dict(os.environ, {"ODB_BROWSER_VM_MEMORY": "1"}), self.guest_memory(), \
+        with patch.dict(os.environ, {"DESIGNPOD_BROWSER_VM_MEMORY": "1"}), self.guest_memory(), \
                 patch.object(helper.Tabs, "end", side_effect=RuntimeError("tab list unavailable")):
             result, _, _ = self.run_call(FakeTabs("original"), {"ok": False}, opens=["new"])
         self.assertEqual(result["browserHealth"], {
@@ -1773,7 +1773,7 @@ class NewTabTest(unittest.TestCase):
 
 class RunTest(unittest.TestCase):
     def test_without_a_browser_falls_back_to_the_desktop_without_doubt(self):
-        with patch.dict(os.environ, {"ODB_CDP_PORT": "1"}), patch.object(helper, "wait_for_cdp",
+        with patch.dict(os.environ, {"DESIGNPOD_CDP_PORT": "1"}), patch.object(helper, "wait_for_cdp",
                                                                               side_effect=RuntimeError("CDP not ready on port 1: refused")), \
                 patch("builtins.print") as printed:
             self.assertEqual(helper.run(["odb-page-browser", "act", '{"actions": []}']), 0)
@@ -1793,7 +1793,7 @@ class RunTest(unittest.TestCase):
             os.close(read)
 
     def test_closed_stdin_cancels_helper_without_a_browser(self):
-        env = {**os.environ, "ODB_BROWSER_WATCH_STDIN": "1", "ODB_CDP_PORT": "1"}
+        env = {**os.environ, "DESIGNPOD_BROWSER_WATCH_STDIN": "1", "DESIGNPOD_CDP_PORT": "1"}
         with subprocess.Popen([sys.executable, str(HERE / "odb-page-browser"), "snapshot", "{}"], env=env,
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE) as process:
             process.stdin.close()
@@ -1828,7 +1828,7 @@ class RunTest(unittest.TestCase):
         opened = [{"type": "page", "id": "site", "url": "https://portal.example.test/"}]
         browser = FakeAgentBrowser(requests=[])
         browser.stuck = True
-        with patch.dict(os.environ, {"ODB_CDP_PORT": "1"}), patch.object(helper, "wait_for_cdp"), \
+        with patch.dict(os.environ, {"DESIGNPOD_CDP_PORT": "1"}), patch.object(helper, "wait_for_cdp"), \
                 patch.object(helper, "http_get_json", side_effect=[listing, opened]), \
                 patch.object(helper.urllib.request, "urlopen"), \
                 patch.object(helper, "AgentBrowser", return_value=browser), \
@@ -1846,7 +1846,7 @@ class RunTest(unittest.TestCase):
         browser.stuck = True
         original = browser.answer
         browser.answer = lambda command: {"targetId": "site"} if command[:2] == ["tab", "new"] else original(command)
-        with patch.dict(os.environ, {"ODB_CDP_PORT": "1"}), patch.object(helper, "wait_for_cdp"), \
+        with patch.dict(os.environ, {"DESIGNPOD_CDP_PORT": "1"}), patch.object(helper, "wait_for_cdp"), \
                 patch.object(helper, "http_get_json", side_effect=[listing, listing]), \
                 patch.object(helper, "front_tab", side_effect=[("newtab", "chrome://newtab/"), ("pop-up", "x")]), \
                 patch.object(helper.urllib.request, "urlopen"), \
@@ -2665,8 +2665,8 @@ class DownloadTest(unittest.TestCase):
         self.assertTrue(options["start_new_session"] and options["close_fds"])
         for stream in ("stdin", "stdout", "stderr"):
             self.assertEqual(options[stream], helper.subprocess.DEVNULL)
-        self.assertNotIn("ODB_BROWSER_ARGS_STDIN", options["env"])
-        self.assertNotIn("ODB_BROWSER_WATCH_STDIN", options["env"])
+        self.assertNotIn("DESIGNPOD_BROWSER_ARGS_STDIN", options["env"])
+        self.assertNotIn("DESIGNPOD_BROWSER_WATCH_STDIN", options["env"])
         self.assertFalse(Path(self.folder, "slow.pdf").exists())
 
     def test_the_finisher_names_a_download_only_once_it_is_complete_and_cancels_one_over_the_limit(self):
