@@ -1,5 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import type { LoomFigmaTokenStatus } from "@designpod/canvas-contracts/ipc";
+import { useTimeout } from "@designpod/chat-ui/hooks";
+import { InlineFieldError } from "@designpod/ui-web";
 import { bestEffort } from "@designpod/logging/best-effort";
 import { ArrowLeft, Check, Frame, Globe, MessageSquare, Sparkles } from "lucide-react";
 import type { ComponentType } from "react";
@@ -7,7 +9,6 @@ import { useCallback, useEffect, useState } from "react";
 import { FigmaTokenSetupDialog } from "../../components/settings/FigmaTokenSetupDialog";
 import type { LoomAppCliStatus } from "../../lib/loom/loom-api-client";
 import { loomAppClisApi, loomFigmaApi } from "../../lib/loom/loom-api-client";
-import { errorText } from "../../lib/query/user-error";
 import { useEventListener } from "../../lib/use-event-listener";
 import { OnboardingSplitCard } from "./OnboardingSplitCard";
 
@@ -50,9 +51,11 @@ export function AppsStep({
   onSkip: () => void;
   onComplete: () => void;
 }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
+  const chinese = i18n.locale.startsWith("zh");
   const [statuses, setStatuses] = useState<Record<string, LoomAppCliStatus>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [failedId, setFailedId] = useState<string | null>(null);
   const [waitingId, setWaitingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [figmaStatus, setFigmaStatus] = useState<LoomFigmaTokenStatus | null>(null);
@@ -72,18 +75,31 @@ export function AppsStep({
   }, []);
 
   useEffect(() => {
-    void refreshStatuses(false);
+    void refreshStatuses(true);
     void bestEffort("load onboarding figma status", loomFigmaApi.tokenStatus()).then((status) => {
       if (status) setFigmaStatus(status);
     });
   }, [refreshStatuses]);
 
   useEventListener(window, "focus", () => {
-    if (!waitingId) return;
-    void refreshStatuses(true).then(() => {
-      setWaitingId((current) => current);
-    });
+    void refreshStatuses(true);
   });
+
+  useTimeout(() => {
+    if (waitingId) {
+      setFailedId(waitingId);
+      setWaitingId(null);
+      setNotice(null);
+    }
+  }, waitingId ? 600_000 : null, waitingId);
+
+  const waitingStatus = waitingId ? statuses[waitingId] : null;
+  useTimeout(() => void refreshStatuses(false), waitingId ? 2500 : null, statuses);
+  useEffect(() => {
+    if (!waitingStatus?.authenticated && !waitingStatus?.lastError) return;
+    setWaitingId(null);
+    setNotice(null);
+  }, [waitingStatus]);
 
   async function handleConnect(appId: OnboardingAppId) {
     if (appId === "figma") {
@@ -98,6 +114,8 @@ export function AppsStep({
     if (busyId) return;
     const popup = window.open("about:blank", "_blank", "popup,width=560,height=720");
     if (popup) popup.opener = null;
+    setFailedId(null);
+    setWaitingId(null);
     setBusyId(appId);
     setNotice(null);
     try {
@@ -118,14 +136,20 @@ export function AppsStep({
         } else {
           popup?.close();
         }
+        if (!res.pending && !res.authUrl) {
+          setFailedId(appId);
+          setNotice(null);
+          return;
+        }
         setWaitingId(appId);
         setNotice(
           t`Complete ${res.status.name} sign-in in your browser, then return here to continue.`,
         );
       }
-    } catch (err) {
+    } catch {
       popup?.close();
-      setNotice(errorText(err, t`Could not connect app`));
+      setFailedId(appId);
+      setNotice(null);
     } finally {
       setBusyId(null);
     }
@@ -174,6 +198,7 @@ export function AppsStep({
       status: {
         authenticated: figmaConnected,
         accountLabel: figmaStatus?.accountLabel ?? null,
+        lastError: null,
       },
       logo: "/loom/apps/figma.png",
       icon: Frame,
@@ -238,6 +263,17 @@ export function AppsStep({
                     <p className="mt-1 text-label leading-[18px] text-muted-foreground">
                       {card.summary}
                     </p>
+                    {!connected && (failedId === card.id || card.status?.lastError) ? (
+                      <InlineFieldError message={
+                        card.status?.lastError === "user_login_required"
+                          ? (chinese ? "应用已配置。请再点一次登录，授权你的个人账号。" : t`App configured. Sign in again to authorize your user account.`)
+                          : card.status?.lastError === "authorization_denied"
+                          ? (chinese ? "授权被拒绝。请检查账号或组织权限后重新登录。" : t`Authorization denied. Check account or organization permissions and try again.`)
+                          : card.status?.lastError === "authorization_network_error"
+                            ? (chinese ? "授权服务连接失败。请检查网络或代理后重新登录。" : t`Cannot reach the authorization service. Check your network or proxy and try again.`)
+                            : (chinese ? "未取得有效登录凭据。请重新登录并完成浏览器授权。" : t`No valid credentials received. Sign in again and complete authorization in your browser.`)
+                      } />
+                    ) : null}
                   </div>
                 </div>
                 <button

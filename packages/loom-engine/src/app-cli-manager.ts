@@ -601,6 +601,7 @@ export class LoomAppCliManager {
   private readonly homeDir: string;
   private readonly execFile: ExecFileRunner;
   private readonly spawn: SpawnRunner;
+  private stateWrites: Promise<void> = Promise.resolve();
   private readonly busyApps = new Set<AppCliId>();
 
   constructor(options: {
@@ -636,19 +637,23 @@ export class LoomAppCliManager {
     appId: AppCliId,
     patch: Partial<PersistedAppCliEntry>,
   ): Promise<PersistedAppCliEntry> {
-    const state = await this.readState();
-    const nextEntry: PersistedAppCliEntry = {
-      ...state.apps[appId],
-      ...patch,
-    };
-    state.apps[appId] = nextEntry;
-    await writeFileAtomically(stateFilePath(this.dataDir), JSON.stringify(state, null, 2), {
-      createDirectory: true,
+    const write = this.stateWrites.then(async () => {
+      const state = await this.readState();
+      const nextEntry: PersistedAppCliEntry = {
+        ...state.apps[appId],
+        ...patch,
+      };
+      state.apps[appId] = nextEntry;
+      await writeFileAtomically(stateFilePath(this.dataDir), JSON.stringify(state, null, 2), {
+        createDirectory: true,
+      });
+      return nextEntry;
     });
-    return nextEntry;
+    this.stateWrites = write.then(() => undefined, () => undefined);
+    return write;
   }
 
-  private envWithManagedBins(): NodeJS.ProcessEnv {
+  private envWithManagedBins(appId?: AppCliId): NodeJS.ProcessEnv {
     const npmBin = path.join(managedNpmPrefix(this.dataDir), "node_modules", ".bin");
     const customBin = managedBinDir(this.dataDir);
     const localBin = path.join(this.homeDir, ".local", "bin");
@@ -658,8 +663,10 @@ export class LoomAppCliManager {
     const merged = [
       ...new Set([npmBin, customBin, localBin, ...extraSystemBins, ...existingEntries]),
     ];
+    const proxy = appId && process.env[`DESIGNPOD_APP_CLI_HTTPS_PROXY_${appId.toUpperCase().replaceAll("-", "_")}`];
     return {
       ...process.env,
+      ...(proxy ? { HTTPS_PROXY: proxy, https_proxy: proxy } : {}),
       PATH: merged.join(path.delimiter),
     };
   }
@@ -688,7 +695,7 @@ export class LoomAppCliManager {
       const locator = process.platform === "win32" ? "where" : "which";
       const { stdout } = await this.execFile(locator, [descriptor.binary], {
         timeout: 3_000,
-        env: this.envWithManagedBins(),
+        env: this.envWithManagedBins(appId),
       });
       const resolved = stdout.split(/\r?\n/)[0]?.trim();
       if (resolved) return resolved;
@@ -706,7 +713,7 @@ export class LoomAppCliManager {
     try {
       const ver = await this.execFile(binaryPath, ["--version"], {
         timeout: 4_000,
-        env: this.envWithManagedBins(),
+        env: this.envWithManagedBins(appId),
       });
       version = ver.stdout.trim().split(/\r?\n/)[0]?.slice(0, 40) || null;
     } catch {
@@ -717,7 +724,7 @@ export class LoomAppCliManager {
       const args = appId === "feishu" ? ["auth", "status"] : ["auth", "status"];
       const res = await this.execFile(binaryPath, args, {
         timeout: 5_000,
-        env: this.envWithManagedBins(),
+        env: this.envWithManagedBins(appId),
       });
       const combined = `${res.stdout}\n${res.stderr}`.trim();
       const jsonStatus = parseJsonRecord(res.stdout);
@@ -781,7 +788,7 @@ export class LoomAppCliManager {
         ...(probed.authenticated && !entry.configuredAt
           ? { configuredAt: new Date().toISOString() }
           : {}),
-        lastError: null,
+        ...(probed.authenticated ? { lastError: null } : {}),
       });
     }
 
@@ -821,7 +828,7 @@ export class LoomAppCliManager {
         await this.execFile(
           "npm",
           ["install", "--prefix", prefix, descriptor.npmPackage, "--no-audit", "--no-fund"],
-          { timeout: 120_000, env: this.envWithManagedBins() },
+          { timeout: 120_000, env: this.envWithManagedBins(appId) },
         );
       } else if (appId === "dingtalk") {
         const binDir = managedBinDir(this.dataDir);
@@ -834,7 +841,7 @@ export class LoomAppCliManager {
               "-Command",
               "irm https://raw.githubusercontent.com/DingTalk-Real-AI/dingtalk-workspace-cli/main/scripts/install.ps1 | iex",
             ],
-            { timeout: 120_000, env: this.envWithManagedBins() },
+            { timeout: 120_000, env: this.envWithManagedBins(appId) },
           );
         } else {
           await this.execFile(
@@ -845,7 +852,7 @@ export class LoomAppCliManager {
             ],
             {
               timeout: 120_000,
-              env: { ...this.envWithManagedBins(), DWS_INSTALL_DIR: binDir, DWS_NO_SKILLS: "1" },
+              env: { ...this.envWithManagedBins(appId), DWS_INSTALL_DIR: binDir, DWS_NO_SKILLS: "1" },
             },
           );
         }
@@ -899,7 +906,7 @@ export class LoomAppCliManager {
         args.push("--recommend");
         // An unconfigured CLI exits nonzero and reports its structured status on stderr.
         const probe = await this.execFile(binaryPath, ["auth", "status"], {
-          timeout: 5_000, env: this.envWithManagedBins(),
+          timeout: 5_000, env: this.envWithManagedBins(appId),
         }).catch((err: { stdout?: string; stderr?: string }) => ({
           stdout: err.stdout ?? "", stderr: err.stderr ?? "",
         }));
@@ -909,8 +916,9 @@ export class LoomAppCliManager {
           args = ["config", "init", "--new"];
         }
       }
+      await this.updateAppState(appId, { lastError: null });
       const child = this.spawn(binaryPath, args, {
-        env: this.envWithManagedBins(),
+        env: this.envWithManagedBins(appId),
         stdio: ["ignore", "pipe", "pipe"],
       });
 
@@ -939,12 +947,16 @@ export class LoomAppCliManager {
                 authenticated: probed.authenticated,
                 accountLabel: probed.accountLabel,
                 version: probed.version,
-                configuredAt: new Date().toISOString(),
-                lastError: null,
+                ...(probed.authenticated ? { configuredAt: new Date().toISOString() } : {}),
+                lastError: probed.authenticated ? null : args[0] === "config" ? "user_login_required" : "authorization_incomplete",
               });
             } else {
               await this.updateAppState(appId, {
-                lastError: "Login exited before completing",
+                lastError: /access_denied|access denied|21001/i.test(buffer)
+                  ? "authorization_denied"
+                  : /timed? ?out|network|connection refused|error sending request/i.test(buffer)
+                    ? "authorization_network_error"
+                    : "authorization_incomplete",
               });
             }
           })();
@@ -995,7 +1007,7 @@ export class LoomAppCliManager {
         try {
           await this.execFile(binaryPath, ["auth", "logout"], {
             timeout: 8_000,
-            env: this.envWithManagedBins(),
+            env: this.envWithManagedBins(appId),
           });
         } catch {
           // Best-effort CLI logout; local state is still cleared below.
@@ -1103,7 +1115,7 @@ export class LoomAppCliManager {
     try {
       const res = await this.execFile(binaryPath, args, {
         timeout,
-        env: this.envWithManagedBins(),
+        env: this.envWithManagedBins(appId),
       });
       const out = clampOutput(res.stdout ?? "");
       const err = clampOutput(res.stderr ?? "");
