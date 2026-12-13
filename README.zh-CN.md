@@ -26,9 +26,9 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v34/hero-multibot-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v34/hero-multibot-light.png" />
-    <img src="https://assets.bezier.top/readme/v34/hero-multibot-light.png" width="100%" alt="DesignPod 多 BOT 工作空间：按业务线创建与隔离多个设计 BOT、群聊协同与助手主页" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v35/hero-multibot-v35-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v35/hero-multibot-v35-light.png" />
+    <img src="https://assets.bezier.top/readme/v35/hero-multibot-v35-light.png" width="100%" alt="DesignPod 多 BOT 工作空间：按业务线创建与隔离多个设计 BOT、群聊协同与助手主页" />
   </picture>
 </p>
 
