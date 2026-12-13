@@ -1,5 +1,5 @@
 <p align="right">
-  <sub><strong>English</strong> &nbsp;·&nbsp; <a href="./README.zh-CN.md">简体中文</a> &nbsp;·&nbsp; <a href="https://designpod.cc">designpod.cc</a></sub>
+  <sub><strong>English</strong> &nbsp;·&nbsp; <a href="./README.zh-CN.md">简体中文</a> &nbsp;·&nbsp; <a href="./docs/i18n/README.ja.md">日本語</a> &nbsp;·&nbsp; <a href="./docs/i18n/README.ko.md">한국어</a> &nbsp;·&nbsp; <a href="./docs/i18n/README.es.md">Español</a> &nbsp;·&nbsp; <a href="https://designpod.cc">designpod.cc</a></sub>
 </p>
 
 <p align="center">
@@ -12,7 +12,8 @@
 
 <p align="center">
   <strong>Multi-BOT project management, a full design asset loop, and shippable studio-grade AI design.</strong><br />
-  <sub>From 25,000+ structured inspirations and 1,000+ full-site design systems to asset lineage graphs, full-media delivery, and taste compounding.</sub>
+  <sub>From 25,000+ structured inspirations and 1,000+ full-site design systems to asset lineage graphs, full-media delivery, and taste compounding.</sub><br /><br />
+  <a href="#the-four-stage-design-loop">4-Stage Loop</a> &nbsp;·&nbsp; <a href="#made-with-designpod">Showcase</a> &nbsp;·&nbsp; <a href="#open-ecosystem--byok">Open Ecosystem</a> &nbsp;·&nbsp; <a href="#3-minute-quickstart">Quickstart</a> &nbsp;·&nbsp; <a href="#contributing">Contributing</a>
 </p>
 
 <p align="center">
@@ -69,9 +70,11 @@
   </picture>
 </p>
 
-- **25,000+ AI-Ready Structured Inspiration Library (incl. 1,000+ Full-Site `DESIGN.md` Systems)**: Continuously updated visual gallery, web and mobile UI, brand launches, decks, and data visualizations indexed across domain, visual style, layout skeleton, color palette, and typography so AI retrieves grounded references semantically instead of guessing prompts.
-- **Logged-In Chrome Capture & `DESIGN.md` Extraction**: Drive the built-in browser or attach to your local logged-in Chrome (even behind auth walls) to capture full-page assets and reverse-engineer any live site into a `DESIGN.md` spec with WCAG contrast audits and exportable `CSS / JSON Tokens`.
-- **Daily Design Feed & Installable Skill Ecosystem**: Curated AI and design news paired with 150+ official design skills (web design, slides, visual QA), 150+ plugins, and 48 curated app integrations ready to install in one click.
+| Capability | How It Works & What Ships |
+| :--- | :--- |
+| **25,000+ Structured Library** | Includes `1,000+` full-site `DESIGN.md` systems across visual gallery, web/mobile UI, brand, decks, and charts—indexed by domain, style, layout, palette, and typography for semantic AI retrieval. |
+| **Chrome Capture & `DESIGN.md`** | Drive the built-in browser or attach to local logged-in Chrome (behind auth walls) to capture full-page assets and extract live `DESIGN.md` specs with WCAG contrast audits and `CSS / JSON Tokens`. |
+| **Daily Feed & Skill Market** | Curated daily AI & design news alongside `150+` official design skills (web, slides, visual QA), `150+` plugins, and `48` curated app integrations ready to install in one click. |
 
 <details>
 <summary>Inspect a real <code>DESIGN.md</code> v4.0 spec consumed by AI agents (400+ lines · 9 YAML token groups + 11 anatomy chapters)</summary>
@@ -127,88 +130,197 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 
 > Isolate projects by business line so every reference and deliverable becomes structured, traceable, and reusable.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v14/stage02-asset-dark.png" />
-  <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v14/stage02-asset-light.png" />
-  <img src="https://assets.bezier.top/readme/v14/stage02-asset-light.png" align="right" width="56%" alt="DesignPod Asset Detail & AI Reverse Prompt: Structured Prompt Extraction, Semantic Summary, and One-Click Reuse" />
-</picture>
-
-**Multi-BOT Workspace Isolation**  
-Create dedicated design BOTs per brand, client, or product line, each owning its canvases, design specs, and references without cross-project context bleed.
-
-**All-Media Save & AI Reverse Prompt**  
-Archive images, HTML pages, Markdown/DOCX briefs, and design systems in one click with automatic semantic summaries, style tags, and one-click structured prompt extraction.
-
-**Lineage Graph & Cross-Project Auto-Recall**  
-Browse via masonry, list, or relationship graph views tracking full `reference -> spec -> deliverable` lineage, with one-click reuse in chat or automatic semantic recall.
-
-<br clear="both" />
-<br />
-
-### <img src="https://assets.bezier.top/readme/v6/icons/stage-03.png" width="18" height="18" align="absmiddle" /> &nbsp;03 · Create &amp; Ship
-
-> Author, refine, and deliver across every medium on one collaborative canvas with live spec visibility.
-
 <p>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v8/feature-deliverables-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v7/feature-deliverables.png" />
-    <img src="https://assets.bezier.top/readme/v7/feature-deliverables.png" width="100%" alt="DesignPod Real Deliverables Showcase: Interactive Web, 16:9 Decks, Live DESIGN.md Card" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v27b/stage02-left-en-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v27b/stage02-left-en-light.png" />
+    <img src="https://assets.bezier.top/readme/v27b/stage02-left-en-light.png" width="49%" alt="DesignPod Multi-BOT Workspace & Assistant Home: Isolated Projects, Canvas Cards, and Learned Taste Rules" />
+  </picture>&nbsp;
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v27b/stage02-right-en-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v27b/stage02-right-en-light.png" />
+    <img src="https://assets.bezier.top/readme/v27b/stage02-right-en-light.png" width="49%" alt="DesignPod Asset Detail & AI Reverse Prompt: Structured Prompt Extraction, Semantic Summary, and One-Click Reuse" />
   </picture>
 </p>
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
+| Capability | How It Works & What Ships |
+| :--- | :--- |
+| **Multi-BOT Workspace Isolation** | Create dedicated design BOTs per brand, client, or product line, each owning its canvases, design specs, and references without cross-project context bleed. |
+| **All-Media Save & AI Reverse Prompt** | Archive images, HTML pages, Markdown/DOCX briefs, and design systems in one click with automatic semantic summaries, style tags, and one-click structured prompt extraction. |
+| **Lineage Graph & Auto-Recall** | Browse via masonry, list, or relationship graph views tracking full `reference -> spec -> deliverable` lineage, with one-click reuse in chat or automatic semantic recall. |
 
-**Full-Media Canvas & AI-Native Control**  
-Chain web pages, 16:9 decks, docs, whiteboards, storyboards, 2K/4K images, and multitrack video as AI creates and links cards directly.
+<br /><br />
 
-<br />
+### <img src="https://assets.bezier.top/readme/v6/icons/stage-03.png" width="18" height="18" align="absmiddle" /> &nbsp;03 · Create &amp; Ship
 
-**Figma Import & Two-Way Native Paste**  
-Import structured Figma files for AI iteration, and paste generated web pages straight back into Figma as native editable layers.
+> Author, refine, and ship across every medium on one collaborative canvas with visible AI lineage and native Figma handoff.
 
-</td>
-    <td width="50%" valign="top">
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v17/stage03-v17-en-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v17/stage03-v17-en-light.png" />
+    <img src="https://assets.bezier.top/readme/v17/stage03-v17-en-light.png" width="100%" alt="DesignPod Create & Ship: 16:9 Slide Deck Editor, Live DESIGN.md Spec Cards, Expanded Native Figma Layer Tree, and Skill-to-Canvas Execution" />
+  </picture>
+</p>
 
-**Visible AI Artifacts & Asset Linkage**  
-Moodboards, interactive `DESIGN.md` cards, and blueprints land directly on the canvas with live library retrieval and visual self-audits.
-
-<br />
-
-**Real-Time Multiplayer Collaboration**  
-Collaborate with live cursors, dragging, and synchronized edits on one shared canvas, then share links for review.
-
-</td>
-  </tr>
-</table>
+| Capability | How It Works & What Ships |
+| :--- | :--- |
+| **Full-Media Canvas & AI Control** | Chain web pages, 16:9 decks (native `.pptx` / `.pdf` export), docs, whiteboards, storyboards, 2K/4K images, and multitrack video as AI creates and links cards directly. |
+| **Visible AI Lineage & Visual QA** | Moodboards, blueprints, and interactive `DESIGN.md` cards land on the canvas with lineage edges, running headless DOM + screenshot visual audits before delivery. |
+| **Figma Two-Way Native Paste** | Import structured Figma designs for AI iteration, and paste generated web pages straight back into Figma as native editable layers with Auto Layout structure. |
+| **Real-Time Multiplayer Collab** | Synchronize live cursors, dragging, and edits across teammates on one shared canvas, with one-click review links. |
 
 <br /><br />
 
 ### <img src="https://assets.bezier.top/readme/v6/icons/stage-04.png" width="18" height="18" align="absmiddle" /> &nbsp;04 · Compound &amp; Automate
 
-> Turn approved visual taste and proven canvas flows into repeatable team pipelines.
+> Turn approved visual taste and proven canvas flows into repeatable team pipelines that compound over time.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v10/workflow-dark.png" />
-  <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v10/workflow-light.png" />
-  <img src="https://assets.bezier.top/readme/v10/workflow-light.png" align="left" width="56%" alt="DesignPod Visual Workflow with Human Approval and Conditional Branching" />
-</picture>
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v16/stage04-workflow-en-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v16/stage04-workflow-en-light.png" />
+    <img src="https://assets.bezier.top/readme/v16/stage04-workflow-en-light.png" width="100%" alt="DesignPod Deterministic Visual Workflow: Human Approval Form, Conditional Branching, Notifications, and Auto Canvas Sync" />
+  </picture>
+</p>
+
+| Capability | How It Works & What Ships |
+| :--- | :--- |
+| **BOT Taste Profiling** | Distill visual moodboards and style rules from past projects and approved works, applying them persistently once you confirm instead of re-teaching taste every chat. |
+| **Canvas-to-Workflow** | Freeze proven canvas pipelines into deterministic reusable visual workflows with human approval forms and conditional branching. |
+| **Scheduled Runs & IM Sync** | Run recurring design pipelines on schedule and deliver results to Lark, DingTalk, WeCom, or Slack while syncing outputs straight back to the canvas and asset library. |
+
+<br /><br />
+
+## Made with DesignPod
+
+(First-pass outputs generated with Gemini 4 Hydrogen + GPT Image 2)
+
+### Interactive Web
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v21/gallery-web-v21-en-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v21/gallery-web-v21-en-light.png" />
+    <img src="https://assets.bezier.top/readme/v21/gallery-web-v21-en-light.png" width="100%" alt="DesignPod Interactive Web Showcase: Icelandic Cliff Hotel, Pop-Brutalist Craft Soda, 3D Spatial Audio Hardware, Dark Industrial Horology, and Haute Couture Lookbook" />
+  </picture>
+</p>
 
 <br />
 
-**BOT Taste Profiling & Feedback Loop**  
-Distill visual moodboards and style rules from past projects and approved works, applying them across future generations.
+### 16:9 Slide Decks
 
-**Canvas-to-Workflow Conversion**  
-Convert proven canvas pipelines into deterministic reusable workflows with human approval gates and conditional branches.
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v24b/gallery-slides-v24-en-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v24b/gallery-slides-v24-en-light.png" />
+    <img src="https://assets.bezier.top/readme/v24b/gallery-slides-v24-en-light.png" width="100%" alt="DesignPod 16:9 Slide Decks Showcase: Keynote Cover, Editorial Print Infographic, Apple-Style Bento Summary, Luxury Packaging Spec, and Architectural Gantt Roadmap" />
+  </picture>
+</p>
 
-**Scheduled Runs & Team Notifications**  
-Run pipelines on schedule and deliver results to Lark, DingTalk, WeCom, or Slack while syncing outputs back to the canvas.
-
-<br clear="both" />
 <br />
 
-> [!TIP]
-> Every finished deliverable, approved taste rule, and archived reference flows automatically into future project context so your studio compounds over time.
+### Posters &amp; Commercial Visuals
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v26/gallery-posters-v26-en-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v26/gallery-posters-v26-en-light.png" />
+    <img src="https://assets.bezier.top/readme/v26/gallery-posters-v26-en-light.png" width="100%" alt="DesignPod 10-Poster Commercial Visual Wall: Luxury Fragrance, Eastern Yancai Art, Tokyo Music Festival, Architecture Biennale, Industrial Design, Specialty Coffee, Film Festival, Alpine Techwear, Swiss Symphony, and High Jewelry" />
+  </picture>
+</p>
+
+<br />
+
+### Apps
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v33/gallery-app-v33-en-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v33/gallery-app-v33-en-light.png" />
+    <img src="https://assets.bezier.top/readme/v33/gallery-app-v33-en-light.png" width="100%" alt="DesignPod Desktop Apps Showcase: Smoked-Glass Deal Kanban Board, Soft-Aurora Wellness & Habits Hub, Architectural Smart Home Control, Minimalist Modular Document Editor, and Pure-White Bento Weather Dashboard" />
+  </picture>
+</p>
+
+<br /><br />
+
+## Open Ecosystem &amp; BYOK
+
+> No credit lock-in and no closed black box. Models, skills, CLI, and MCP are fully open—use DesignPod as a standalone AI design studio or wire it directly into your existing engineering and agent stack.
+
+| Extension Surface | Details |
+| :--- | :--- |
+| **Bring Your Own Key (BYOK)** | Native support for OpenAI, Anthropic, Google Gemini, OpenRouter, and any OpenAI-compatible custom endpoint across text, image, and video models—zero platform credits. |
+| **Two-Way MCP Server (`@designpod/mcp-server`)** | Built-in Stdio MCP server (`packages/loom-mcp-server`) exposing Canvas, Asset Library, Design Systems, Media Generation, and Inspiration Search to external coding agents such as Claude Code, Cursor, and Codex. |
+| **Command-Line Interface (`designpod` CLI)** | Workspace CLI (`apps/cli`, `@designpod/cli`) for dispatching tasks to DesignPod BOTs, running workflows, and pulling outputs from terminals or scripts. |
+| **Skills &amp; Plugin System** | Ships with `150+` structured design skills and `150+` plugins (including end-to-end pipelines for interactive web, 16:9 decks, posters, and runnable app UIs), extensible with custom Markdown skills. |
+
+<br /><br />
+
+## 3-Minute Quickstart
+
+> Requires Docker Desktop / Engine and Node.js (to generate local encryption keys).
+
+```bash
+git clone https://github.com/designpod-ai/designpod.git
+cd designpod
+node scripts/init-env.mjs
+docker compose up -d --build
+```
+
+Open `http://localhost:5173`, add your preferred model API key (BYOK) in Model Settings, and start creating. Try these prompts right after launch:
+
+- "Extract a `DESIGN.md` spec from `https://linear.app` and apply its visual system to our new product launch page."
+- "Build a 16:9 quarterly keynote slide deck following our active brand system and export native `.pptx`."
+- "Design a dark smoked-glass desktop deal-pipeline Kanban app with live search, filters, and a slide-over detail drawer."
+- "Freeze this verified canvas flow into a scheduled workflow that delivers a Monday morning brief to Slack."
+
+<details>
+<summary>Local source development & production self-hosting</summary>
+
+- **Local Development** (Node `>= 22` + `pnpm`):
+  ```bash
+  pnpm install
+  pnpm dev
+  ```
+- **Production HTTPS, Reverse Proxy, Backups & Upgrades**: see [Self-Hosting Guide](./docs/self-hosting.md).
+- **Architecture & Contributing**: see [CONTRIBUTING.md](./CONTRIBUTING.md).
+
+</details>
+
+<details>
+<summary>Frequently Asked Questions (FAQ)</summary>
+
+- **Do I need a local GPU?** No. All LLM, image, and video models run via BYOK APIs, so a standard laptop or lightweight cloud VM is enough.
+- **Does it support custom gateways or OpenAI-compatible models?** Yes. Alongside native OpenAI, Anthropic, Google Gemini, and OpenRouter support, any OpenAI-compatible endpoint works out of the box.
+- **Where are my canvases and brand assets stored?** Everything stays in your own self-hosted storage and database—nothing is uploaded to third-party clouds.
+- **Can I self-host DesignPod commercially for free?** Yes. Released under [Apache 2.0](./LICENSE), free for both personal and commercial self-hosted use.
+
+</details>
+
+<br /><br />
+
+## Contributing
+
+> DesignPod is built and maintained independently. Because the product evolves quickly, canvas polish, edge cases, and model integrations always benefit from fresh eyes—whether you write code or craft design systems, every issue and pull request directly shapes the studio.
+
+| Ways to Contribute | Where to Start |
+| :--- | :--- |
+| **Code &amp; Bug Fixes** | Browse [Issues](https://github.com/designpod-ai/designpod/issues) or [good first issues](https://github.com/designpod-ai/designpod/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) and submit a PR following [CONTRIBUTING.md](./CONTRIBUTING.md) |
+| **Bug Reports &amp; Feature Ideas** | Found an error, layout glitch, or missing workflow? Open an [Issue](https://github.com/designpod-ai/designpod/issues) with screenshots and repro steps |
+| **Design Skills &amp; `DESIGN.md` (No Code)** | Contribute new vertical skills under `skills/` or full-site `DESIGN.md` specifications—no backend code required |
+| **Docs, Localization &amp; Showcase** | Improve documentation and translations, or share web pages, decks, posters, and apps built with DesignPod |
+
+<br /><br />
+
+## Enterprise &amp; Private Deployment
+
+For teams requiring strict data isolation and organization-wide rollout, we offer single-tenant VPC deployment, enterprise OIDC / SSO integration, custom brand `DESIGN.md` &amp; design asset governance, tailored production workflows, and annual support at [designpod.cc](https://designpod.cc).
+
+## License
+
+Released under the [Apache 2.0](./LICENSE) license—free for both personal and commercial self-hosted use.
+
+<p align="center">
+  <sub>Built and maintained solo by <a href="https://designpod.cc">Bezier</a> · Stars, issues, and PRs are always welcome</sub>
+</p>

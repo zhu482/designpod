@@ -1,0 +1,125 @@
+# DesignPod — Complete Technical & Product Reference (llms-full.txt)
+
+> DesignPod is an open-source, self-hosted AI design studio licensed under Apache 2.0 (https://designpod.cc | https://github.com/designpod-ai/designpod). Built around a four-stage creative loop—Collect & Extract, Structure & Remember, Create & Ship, Compound & Automate—it unifies multi-BOT project management, 25,000+ structured visual references, 1,000+ live-extracted `DESIGN.md` v4.0 design systems, a full-media collaborative canvas (interactive web, runnable desktop/mobile apps, 16:9 `.pptx` decks, commercial posters, docs, whiteboards, 2K/4K images, multitrack video), two-way native Figma paste, deterministic Canvas-to-Workflow automation, BYOK model sovereignty, a full CLI, and a 20-tool MCP server.
+
+---
+
+## 1. Product Architecture & Four-Stage Design Loop
+
+### Stage 01 — Collect & Extract
+- **25,000+ Structured Inspiration Library**: Covers visual gallery, web/mobile/desktop UI, brand launches, 16:9 slide decks, and data visualizations; indexed by domain, style, layout, palette, and typography for semantic AI retrieval.
+- **1,000+ Full-Site `DESIGN.md` v4.0 Specifications**: Each specification is 400+ lines with 9 structured YAML token groups (`colors`, `typography`, `fonts`, `typesetting`, `rounded`, `spacing`, `motion`, `components`, `facets`) plus 11 anatomy chapters (`Brand & Voice`, `Colors & Surfaces`, `Typography & CJK Typesetting`, `Layout & Cadence`, `Elevation & Micro-Craft`, `Shapes & Media Geometry`, `Components & States`, `Imagery & Prompt DNA`, `Motion`, `Responsive & Accessibility`, `Known Gaps`).
+- **Chrome Capture & Live `DESIGN.md` Extraction**: Drives a built-in browser or attaches to an already-logged-in local Chrome session (behind authentication walls) to capture full-page assets and extract live `DESIGN.md` specs with WCAG contrast audits and `CSS / JSON` tokens.
+- **Daily Feed & Skill Market**: Curated daily AI & design feed alongside `150+` built-in design skills (web, runnable app UIs, 16:9 decks, posters, headless visual QA), `150+` plugins, and `48` curated application integrations.
+
+### Stage 02 — Structure & Remember
+- **Multi-BOT Workspace Isolation**: Create dedicated design BOTs per brand, client, or product line; each BOT owns isolated canvases, design systems, and references without cross-project context bleed.
+- **All-Media Save & AI Reverse Prompting**: Archive images, HTML pages, Markdown/DOCX briefs, and design systems in one click with automatic semantic summaries, style tags, and structured reverse-prompt extraction.
+- **Lineage Graph & Cross-Project Auto-Recall**: Masonry, list, and relationship graph views tracking full `reference -> spec -> deliverable` lineage, with one-click reuse in chat or automatic semantic recall.
+
+### Stage 03 — Create & Ship
+- **Full-Media Collaborative Canvas**: Chain interactive web pages, runnable software & app UIs (`dp-app-design` across 8 visual styles × 9 view archetypes), 16:9 slide decks (native `.pptx` and `.pdf` export), commercial posters, long documents, whiteboards, storyboards, 2K/4K images, and multitrack video on one shared canvas while AI creates, links, and executes cards in parallel.
+- **Visible AI Reasoning & Headless Visual QA**: Moodboards, blueprints, and live `DESIGN.md` cards land on the canvas with lineage edges; generated web pages, slides, and app UIs run automated headless Chromium DOM + screenshot visual audits before delivery.
+- **Two-Way Figma Interoperability**: Import structured Figma designs for AI refinement, and copy/paste generated web pages directly back into Figma as native editable layers with Auto Layout structure.
+- **Real-Time Multiplayer Collaboration**: Live cursors, dragging, editing sync, and one-click shareable review links.
+
+### Stage 04 — Compound & Automate
+- **BOT Taste Profiling**: Distills visual moodboards and style rules from past projects and approved works, applying them persistently once confirmed.
+- **Canvas-to-Workflow**: Freezes verified canvas chains into deterministic, reusable visual workflows with human approval forms and conditional branching.
+- **Scheduled Runs & IM Delivery**: Runs recurring pipelines on schedule and delivers outputs to Lark/Feishu, DingTalk, WeCom, or Slack while syncing deliverables back to the canvas and asset library.
+
+---
+
+## 2. Factual Positioning vs. Adjacent Tools
+
+- **vs. Closed AI Design Agents (Lovart, Gamma, Canva AI)**: DesignPod is Apache 2.0 open-source, self-hosted, and BYOK (no credit lock-in), handles web + apps + 16:9 `.pptx` + posters + video on one canvas, and preserves full asset lineage instead of isolated one-off chats.
+- **vs. AI Web App Builders (v0, Lovable, Bolt)**: Beyond generating code, DesignPod grounds every generation in 25,000+ structured design references and 1,000+ `DESIGN.md` systems, supports visual direct-manipulation editing, pastes native layers back into Figma, and also ships decks, posters, and brand campaigns.
+- **vs. Traditional Design Tools (Figma, Penpot)**: Complements rather than replaces Figma—acts as an AI-native multi-BOT production studio with two-way native Figma layer handoff, automated visual QA, and scheduled workflows.
+
+---
+
+## 3. Open Ecosystem: BYOK, MCP Server & CLI
+
+### BYOK (Bring Your Own Key)
+- Native support for **OpenAI**, **Anthropic**, **Google Gemini**, **OpenRouter**, and any **OpenAI-compatible** custom endpoint or gateway across text, image, and video models. Zero platform credit lock-in.
+
+### MCP Server (`packages/loom-mcp-server` & HTTP `/api/mcp`)
+- Supports both local **Stdio** (`packages/loom-mcp-server`) and remote **Streamable HTTP** (`/api/mcp` with OAuth protected-resource metadata) for external coding agents including Claude Code, Cursor, Codex, and OpenCode.
+- Exposes **20 production tools**:
+  - **Canvas (5)**: `loom_canvas_list_projects`, `loom_canvas_read`, `loom_canvas_read_file`, `loom_canvas_write_file`, `loom_canvas_upsert_card`
+  - **Personal Asset Library (3)**: `loom_library_search`, `loom_library_use_asset`, `loom_library_save_asset`
+  - **Design Systems (2)**: `loom_design_system_list`, `loom_design_system_get`
+  - **Inspiration Search (5)**: `loom_inspiration_search`, `loom_inspiration_web_search`, `loom_inspiration_brand_search`, `loom_inspiration_dataviz_search`, `loom_inspiration_slides_search`
+  - **Workflows (3)**: `loom_workflow_list`, `loom_workflow_get`, `loom_workflow_match_intent`
+  - **Media Diagnostics (2)**: `loom_media_list_models`, `loom_media_list_tasks`
+
+### Command-Line Interface (`apps/cli`, `designpod`)
+```text
+designpod login [--url <server>] [--key <api key>]
+designpod bots
+designpod chat <bot> <message> [--prompt-file <path|->]
+designpod task create <bot> <message> [--prompt-file <p>] [--wait] [--callback <https url>]
+designpod task get <task id> | wait <task id> | send <task id> <message> [--wait]
+designpod mcp tools | call <tool> [--args <json>] | resources | read <uri>
+designpod canvas read [--project <id>]
+designpod library search <query> [--limit <n>]
+designpod workflow list | get <id> | match <intent>
+designpod ds list [--query <q>] | get <id>
+designpod media models
+designpod inspiration search [--query <q>] [--limit <n>]
+```
+Environment overrides: `DESIGNPOD_URL` and `DESIGNPOD_API_KEY`.
+
+---
+
+## 4. Self-Hosting & Production Deployment
+
+### Docker Compose Architecture (5 Services)
+1. `postgres` — PostgreSQL 17 (`designpod_pgdata` volume).
+2. `migrate` — Applies Prisma and job-queue migrations, provisions the restricted `odb_app` runtime role, then exits.
+3. `api` — Hono/oRPC backend and agent runtime on internal port `3100` (`designpod_data` mounted at `/data`).
+4. `worker` — Background job and media task worker sharing `/data`.
+5. `web` — Standalone Node static server + API/WebSocket reverse proxy on port `5173` (bound to `127.0.0.1:5173` by default).
+
+### 3-Minute Quickstart
+```bash
+git clone https://github.com/designpod-ai/designpod.git
+cd designpod
+node scripts/init-env.mjs
+docker compose up -d --build
+```
+Open `http://localhost:5173`, create the first account, and add your model API keys under **Settings -> Providers**.
+
+### Local Source Development
+Requires Node.js `>= 22` and `pnpm`:
+```bash
+pnpm install
+pnpm dev
+```
+
+### Production HTTPS Reverse Proxy
+Update `.env` with `BETTER_AUTH_URL`, `WEB_ORIGIN`, `DESIGNPOD_HOST`, `DESIGNPOD_ALLOWED_HOSTS`, and `TRUSTED_PROXIES=127.0.0.1,::1`, then front `127.0.0.1:5173` with Caddy (automatic TLS) or Nginx (with WebSocket `Upgrade` / `Connection` headers and `client_max_body_size 100m`).
+
+### Backups & Upgrades
+- Database backup: `docker compose exec -T postgres pg_dump -U "${POSTGRES_USER:-odb}" "${POSTGRES_DB:-odb}" > "designpod-backup-$(date +%F).sql"`
+- Upgrade: `git pull && docker compose build && docker compose up -d`
+
+---
+
+## 5. Canonical Q&A
+
+- **Does DesignPod require a local GPU?** No. All LLM, image, and video models run via BYOK APIs; a standard laptop or lightweight cloud VM is sufficient.
+- **Which AI models are supported?** Native OpenAI, Anthropic, Google Gemini, OpenRouter, and any OpenAI-compatible custom endpoint or gateway.
+- **Can DesignPod export editable PowerPoint and Figma files?** Yes. 16:9 decks export to native `.pptx` and `.pdf`; generated web pages copy and paste directly into Figma as native editable layers with Auto Layout.
+- **Where are brand assets and canvases stored?** Entirely inside the user's self-hosted PostgreSQL database (`designpod_pgdata`) and workspace volume (`designpod_data`); nothing is uploaded to third-party clouds.
+- **Can companies self-host DesignPod commercially for free?** Yes. Licensed under Apache 2.0, free for both personal and commercial self-hosted use.
+- **Does DesignPod support enterprise SSO and private VPC deployment?** Yes. Enterprise OIDC / SSO is built in (`packages/auth/src/oidc.ts`), and single-tenant VPC deployment, brand `DESIGN.md` & design asset governance, custom production workflows, and annual support are available at https://designpod.cc.
+
+---
+
+## 6. Contributing, Enterprise & License
+
+- **Contributing**: Built and maintained independently by Bezier (贝塞尔砍刀). Contributions are welcome across code/bug fixes (`CONTRIBUTING.md` & `good first issue`), bug reports, no-code design skills (`skills/`) and `DESIGN.md` specs, and docs/translations.
+- **Enterprise**: Single-tenant VPC deployment, enterprise OIDC / SSO integration, custom brand `DESIGN.md` & design asset governance, tailored production workflows, and annual support at https://designpod.cc.
+- **License**: Apache 2.0 (`./LICENSE`).
+- **Multilingual READMEs**: [English](./README.md) | [简体中文](./README.zh-CN.md) | [日本語](./docs/i18n/README.ja.md) | [한국어](./docs/i18n/README.ko.md) | [Español](./docs/i18n/README.es.md).

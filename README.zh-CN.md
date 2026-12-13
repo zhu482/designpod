@@ -1,5 +1,5 @@
 <p align="right">
-  <sub><a href="./README.md">English</a> &nbsp;·&nbsp; <strong>简体中文</strong> &nbsp;·&nbsp; <a href="https://designpod.cc">designpod.cc</a></sub>
+  <sub><a href="./README.md">English</a> &nbsp;·&nbsp; <strong>简体中文</strong> &nbsp;·&nbsp; <a href="./docs/i18n/README.ja.md">日本語</a> &nbsp;·&nbsp; <a href="./docs/i18n/README.ko.md">한국어</a> &nbsp;·&nbsp; <a href="./docs/i18n/README.es.md">Español</a> &nbsp;·&nbsp; <a href="https://designpod.cc">designpod.cc</a></sub>
 </p>
 
 <p align="center">
@@ -12,7 +12,8 @@
 
 <p align="center">
   <strong>多 BOT 项目管理、设计资产全闭环，加上真正能交付的高水准 AI 设计。</strong><br />
-  <sub>从 25,000+ 结构化灵感与 1,000+ 整站设计规范采集、资产关系图谱沉淀，到全媒体创作交付与审美偏好回流，让团队的设计能力越用越厚。</sub>
+  <sub>从 25,000+ 结构化灵感与 1,000+ 整站设计规范采集、资产关系图谱沉淀，到全媒体创作交付与审美偏好回流，让团队的设计能力越用越厚。</sub><br /><br />
+  <a href="#四步设计闭环">四步闭环</a> &nbsp;·&nbsp; <a href="#真实作品墙">真实作品墙</a> &nbsp;·&nbsp; <a href="#开放生态与模型接入">开放生态</a> &nbsp;·&nbsp; <a href="#3-分钟快速开始">3 分钟部署</a> &nbsp;·&nbsp; <a href="#参与共建">参与共建</a>
 </p>
 
 <p align="center">
@@ -69,9 +70,11 @@
   </picture>
 </p>
 
-- **25,000+ AI 可消费结构化灵感库（含 1,000+ 整站 `DESIGN.md`）**：覆盖视觉画廊、网页与 App 界面、品牌发布、演示文稿与数据图表，按行业、视觉风格、版式结构、品牌色系与字体气质完成多维结构化标注并持续更新，AI 在创作时按语义直接检索召回，告别盲抽提示词。
-- **直连已登录 Chrome，一键提取 `DESIGN.md` 与整页资产**：内置可视化浏览器并支持直连本机已登录 Chrome（突破登录墙），一键抓取整页视觉素材，并将任意网站反推为包含配色、字阶、间距、WCAG 对比度审计且可导出 `CSS / JSON Tokens` 的 `DESIGN.md` 活规范。
-- **每日设计资讯与即装即用技能市场**：聚合每日 AI 与设计前沿动态，内置 150+ 设计域专业技能（网页设计、演示文稿、视觉审查等）、150+ 插件与 48 款精选应用集成，按需一键安装生效。
+| 核心能力 | 机制与真实交付 |
+| :--- | :--- |
+| **25,000+ 结构化灵感库** | 含 `1,000+` 整站 `DESIGN.md`；覆盖视觉画廊、网页/App 界面、品牌、演示文稿与图表，按行业、风格、版式、色系与字体多维标注，AI 创作时按语义直接召回。 |
+| **浏览器采集与规范提取** | 内置可视化浏览器并支持直连本机已登录 Chrome（突破登录墙），一键抓取整页素材，将任意网站反推为带 WCAG 对比度审计与 `CSS / JSON Tokens` 的 `DESIGN.md`。 |
+| **每日资讯与技能市场** | 聚合每日 AI 与设计前沿动态，内置 `150+` 设计域专业技能（网页、演示文稿、视觉审查等）、`150+` 插件与 `48` 款精选应用集成，按需一键安装。 |
 
 <details>
 <summary>查看 AI 实际读取的真实 <code>DESIGN.md</code> v4.0 规范结构（单站 400+ 行 · 含 9 组 YAML Token 与 11 章设计解剖）</summary>
@@ -127,88 +130,197 @@ components:    # 组件级 Token 绑定（navbar / button / card / input 等）
 
 > 按业务隔离项目与知识，让每一份参考素材与历史成品自动结构化、可追溯、可复用。
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v14/stage02-asset-dark.png" />
-  <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v14/stage02-asset-light.png" />
-  <img src="https://assets.bezier.top/readme/v14/stage02-asset-light.png" align="right" width="56%" alt="DesignPod 资产详情与 AI 一键反推提示词：自动生成结构化提示词、语义摘要、风格标签并支持一键送回对话或画布" />
-</picture>
-
-**多 BOT 按业务线隔离管理**  
-按品牌、客户或产品线创建独立设计 BOT，各自隔离承载名下全部画布、设计规范与参考资料，多线并行不串上下文。
-
-**全模态一键入库与 AI 结构化反推**  
-支持图片、网页 HTML、品牌简报（Markdown / DOCX）与设计规范统一入库，自动生成语义摘要与风格场景标签，并一键反推可二创的结构化提示词。
-
-**血缘关系图谱与跨项目自动召回**  
-提供瀑布流、列表与关系图三视图，自动记录「参考 → 规范 → 画布成品」衍生血缘，新项目创作时可直接送回对话或由 AI 按语义自动召回。
-
-<br clear="both" />
-<br />
-
-### <img src="https://assets.bezier.top/readme/v6/icons/stage-03.png" width="18" height="18" align="absmiddle" /> &nbsp;03 · 资产消费
-
-> 全模态内容在同一协同画布串联创作、精修与实时交付，设计规范与协作过程全程可见。
-
 <p>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v8/feature-deliverables-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v7/feature-deliverables.png" />
-    <img src="https://assets.bezier.top/readme/v7/feature-deliverables.png" width="100%" alt="DesignPod 真实交付成品展板：可交互产品网页、16:9 演示文稿、Ferio 活设计规范卡与视觉展板" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v27b/stage02-left-zh-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v27b/stage02-left-zh-light.png" />
+    <img src="https://assets.bezier.top/readme/v27b/stage02-left-zh-light.png" width="49%" alt="DesignPod 多 BOT 项目隔离与助手主页：独立承载名下项目、画布卡片、创作习惯与风格规则" />
+  </picture>&nbsp;
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v27b/stage02-right-zh-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v27b/stage02-right-zh-light.png" />
+    <img src="https://assets.bezier.top/readme/v27b/stage02-right-zh-light.png" width="49%" alt="DesignPod 资产详情与 AI 一键反推提示词：自动生成结构化提示词、语义摘要、风格标签并支持一键送回对话或画布" />
   </picture>
 </p>
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
+| 核心能力 | 机制与真实交付 |
+| :--- | :--- |
+| **多 BOT 按业务线隔离管理** | 按品牌、客户或产品线创建独立设计 BOT，各自隔离承载名下全部画布、设计规范与参考资料，多线并行不串上下文。 |
+| **全模态一键入库与 AI 反推** | 支持图片、网页 HTML、品牌简报（Markdown / DOCX）与设计规范统一入库，自动生成语义摘要与风格场景标签，并一键反推可二创的结构化提示词。 |
+| **血缘关系图谱与跨项目召回** | 提供瀑布流、列表与关系图三视图，自动记录「参考 → 规范 → 画布成品」衍生血缘，新项目创作时可直接送回对话或由 AI 按语义自动召回。 |
 
-**全媒体画布与 AI 原生操作**  
-网页、16:9 演示文稿、文档、白板、分镜、2K/4K 图像与多轨视频在同一画布串联编辑，AI 直接建卡、连线并自动执行。
+<br /><br />
 
-<br />
+### <img src="https://assets.bezier.top/readme/v6/icons/stage-03.png" width="18" height="18" align="absmiddle" /> &nbsp;03 · 资产消费
 
-**Figma 文件导入与双向原生粘贴**  
-支持带结构导入 Figma 设计稿继续修改，生成的网页一键粘贴回 Figma 成为原生可编辑图层。
+> 全模态内容在同一协同画布串联创作、精修与实时交付，AI 思维过程、设计规范与 Figma 交付链路全程打通。
 
-</td>
-    <td width="50%" valign="top">
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v17/stage03-v17-zh-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v17/stage03-v17-zh-light.png" />
+    <img src="https://assets.bezier.top/readme/v17/stage03-v17-zh-light.png" width="100%" alt="DesignPod 资产消费四项核心能力：16:9 演示文稿编辑器、多套活设计规范卡片、粘贴回 Figma 完整原生图层树与对话触发技能直落画布" />
+  </picture>
+</p>
 
-**AI 思维产物可视化与资产联动**  
-情绪板、可交互 `DESIGN.md` 活规范卡与蓝图直落画布，实时打通灵感库与资产库并在交付前自动视觉审查。
-
-<br />
-
-**多人同屏实时协作**  
-团队成员在同一画布实时同步光标、拖拽与编辑状态，成品可直接分享链接在线评审。
-
-</td>
-  </tr>
-</table>
+| 核心能力 | 机制与真实交付 |
+| :--- | :--- |
+| **全媒体画布与 AI 原生操控** | 网页、16:9 演示文稿（原生导出 `.pptx` / `.pdf`）、文档、白板、分镜、2K/4K 图像与多轨视频同画布串联，AI 直接建卡、连线并并行执行。 |
+| **AI 思维产物与视觉自检** | 情绪板、架构蓝图与可交互 `DESIGN.md` 活规范卡带连线直落画布，实时召回灵感与资产，交付前自动跑无头浏览器 DOM + 截图视觉审查。 |
+| **Figma 导入与双向原生粘贴** | 支持带结构导入 Figma 设计稿继续精修；生成的网页一键复制并粘贴回 Figma，直接还原为原生可编辑图层与 Auto Layout 结构。 |
+| **多人同屏实时协作** | 团队成员在同一画布实时同步光标、拖拽与编辑状态，成品一键分享评审链接在线协作。 |
 
 <br /><br />
 
 ### <img src="https://assets.bezier.top/readme/v6/icons/stage-04.png" width="18" height="18" align="absmiddle" /> &nbsp;04 · 资产回流
 
-> 将隐性审美偏好与验证有效的创作路径沉淀下来，自动转化为可持续复用的团队流水线。
+> 将隐性审美偏好与验证有效的创作路径沉淀下来，自动转化为可持续复用的团队流水线，越用越准。
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v10/workflow-dark.png" />
-  <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v10/workflow-light.png" />
-  <img src="https://assets.bezier.top/readme/v10/workflow-light.png" align="left" width="56%" alt="DesignPod 可视化工作流界面：支持人工审批表单、条件分支与自动落回画布输出" />
-</picture>
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v16/stage04-workflow-zh-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v16/stage04-workflow-zh-light.png" />
+    <img src="https://assets.bezier.top/readme/v16/stage04-workflow-zh-light.png" width="100%" alt="DesignPod 确定性可视化工作流：支持人工审批表单、条件分支路由、消息通知与成品自动落回画布" />
+  </picture>
+</p>
+
+| 核心能力 | 机制与真实交付 |
+| :--- | :--- |
+| **BOT 审美偏好反哺** | 从历史项目与认可作品中自动提炼「视觉情绪板」与「风格规则」，经人工确认采纳后持久注入后续创作上下文，不再每次对话反复教 AI 审美。 |
+| **画布一键转工作流** | 把画布里验证通过的链路一键固化为可复用可视化流水线（`Canvas-to-Workflow`），支持插入人工审批表单与条件分支路由，稳定复现交付质量。 |
+| **定时运行与消息触达** | 按计划定时执行周期性设计流水线，结果自动推送至飞书、钉钉、企业微信或 Slack，成品同步落回画布与资产库。 |
+
+<br /><br />
+
+## 真实作品墙
+
+（基于 Gemini 4 Hydrogen + GPT Image 2 首轮生成效果）
+
+### 交互式网页
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v21/gallery-web-v21-zh-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v21/gallery-web-v21-zh-light.png" />
+    <img src="https://assets.bezier.top/readme/v21/gallery-web-v21-zh-light.png" width="100%" alt="DesignPod 交互式网页作品墙：冰岛悬崖酒店官网、东京精酿汽水波普风、3D 声学硬件官网、暗黑工业机械腕表与高定时装数字刊" />
+  </picture>
+</p>
 
 <br />
 
-**BOT 审美偏好总结与持续反哺**  
-基于历史项目与认可作品自动提炼视觉情绪板与风格规则，经人工采纳后持续作用于后续创作。
+### 16:9 演示文稿
 
-**画布一键转化为确定性工作流**  
-将验证通过的画布链路一键固化为可复用工作流，支持人工审批节点与条件分支路由。
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v24b/gallery-slides-v24-zh-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v24b/gallery-slides-v24-zh-light.png" />
+    <img src="https://assets.bezier.top/readme/v24b/gallery-slides-v24-zh-light.png" width="100%" alt="DesignPod 16:9 演示文稿作品墙：大片封面页、纸媒数据可视化信息图、Apple 风格 Bento 矩阵页、包装材质规范页与建筑感甘特路线图" />
+  </picture>
+</p>
 
-**定时自动化运行与消息触达**  
-支持按计划定时执行流水线，结果自动推送至飞书、钉钉、企业微信或 Slack，成品同步落回画布。
-
-<br clear="both" />
 <br />
 
-> [!TIP]
-> 每一次在画布中完成的交付、确认过的审美规则与沉淀入库的参考资产，都会自动进入下一轮项目上下文，形成越用越准的团队设计复利。
+### 海报与商业视觉
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v26/gallery-posters-v26-zh-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v26/gallery-posters-v26-zh-light.png" />
+    <img src="https://assets.bezier.top/readme/v26/gallery-posters-v26-zh-light.png" width="100%" alt="DesignPod 海报与商业视觉 10 连墙：高定香氛、东方岩彩特展、东京音乐节、建筑摄影双年展、工业设计展、精品咖啡、独立电影节、极境户外、瑞士交响版画与高级珠宝" />
+  </picture>
+</p>
+
+<br />
+
+### 应用
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v33/gallery-app-v33-zh-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v33/gallery-app-v33-zh-light.png" />
+    <img src="https://assets.bezier.top/readme/v33/gallery-app-v33-zh-light.png" width="100%" alt="DesignPod 桌面端应用作品墙：暗调毛玻璃投决看板、柔光虹彩习惯工作台、灰绿全屋智能中控、极简模块化文档编辑器与纯白 Bento 气象仪表盘" />
+  </picture>
+</p>
+
+<br /><br />
+
+## 开放生态与模型接入
+
+> 无平台点数锁定、无黑盒绑定。模型、技能、CLI 与 MCP 全部开放，既可作为独立设计工作台运行，也能无缝嵌入现有研发与 Agent 体系。
+
+| 扩展能力 | 说明 |
+| :--- | :--- |
+| **BYOK 自带模型 Key** | 原生支持 OpenAI、Anthropic、Google Gemini、OpenRouter 及任意 OpenAI-Compatible 自定义端点，图像与视频模型同样按需自由切换，零点数限制。 |
+| **双向 MCP 服务（`@designpod/mcp-server`）** | 内置 Stdio MCP Server（`packages/loom-mcp-server`），可将画布、资产库、设计规范、媒体生成与灵感检索直接暴露给 Claude Code、Cursor、Codex 等外部 Agent 调用。 |
+| **命令行工具（`designpod` CLI）** | 提供 `@designpod/cli`（`apps/cli`），支持在终端或脚本中向 DesignPod 下的设计 BOT 派发任务、编排工作流与拉取产物。 |
+| **技能与插件体系** | 内置 `150+` 专业设计技能与 `150+` 插件（含网页、16:9 演示文稿、海报、软件应用 UI 等端到端管线），支持按 Markdown 规范扩展团队自有技能。 |
+
+<br /><br />
+
+## 3 分钟快速开始
+
+> 依赖 Docker Desktop / Docker Engine 与 Node.js（用于生成随机密钥）。
+
+```bash
+git clone https://github.com/designpod-ai/designpod.git
+cd designpod
+node scripts/init-env.mjs
+docker compose up -d --build
+```
+
+启动完成后打开 `http://localhost:5173`，在右上角模型设置中填入你的任意模型 API Key（BYOK）即可开始使用。装完后可以直接试试这几句：
+
+- 「抓取 `https://linear.app` 的视觉与排版规则，生成一份 `DESIGN.md` 并套用到我们的新产品官网」
+- 「基于当前品牌规范，做一套 16:9 季度战略发布会演示文稿并导出 `.pptx`」
+- 「帮我设计一个暗调毛玻璃风格的桌面端项目投决看板应用，支持筛选与点击展开详情抽屉」
+- 「把刚才画布里跑通的链路固化成工作流，每周一早上自动生成简报并推送到飞书」
+
+<details>
+<summary>本地源码开发与生产自托管文档</summary>
+
+- **本地研发启动**（Node `>= 22` + `pnpm`）：
+  ```bash
+  pnpm install
+  pnpm dev
+  ```
+- **生产环境 HTTPS / 反向代理 / 数据备份与升级**：见 [自托管部署指南](./docs/self-hosting.md)。
+- **架构边界与贡献流程**：见 [贡献指南](./CONTRIBUTING.md)。
+
+</details>
+
+<details>
+<summary>常见问题（FAQ）</summary>
+
+- **需要本地显卡（GPU）吗？** 不需要。所有大语言模型、生图与视频模型均通过 BYOK API 调用，普通笔记本或轻量云服务器即可流畅运行。
+- **支持国产模型或第三方 API 中转站吗？** 支持。除原生接入 OpenAI、Anthropic、Google Gemini、OpenRouter 外，支持任意 OpenAI-Compatible 自定义端点。
+- **画布产物和品牌资产存在哪里？** 全部保存在你自己的本地自托管目录与数据库中，不上传任何第三方云端。
+- **开源版可以免费商用吗？** 可以。本项目采用 [Apache 2.0](./LICENSE) 协议，个人与企业均可免费自托管用于商业项目。
+
+</details>
+
+<br /><br />
+
+## 参与共建
+
+> DesignPod 目前由我独立开发与维护。产品演进较快，画布细节、边界问题与各类模型适配仍有不少待打磨之处——无论你是工程师还是设计师，每一条反馈与每一次提交，都在直接塑造这个项目。
+
+| 参与方式 | 说明与入口 |
+| :--- | :--- |
+| **代码贡献与问题修复** | 浏览 [Issues](https://github.com/designpod-ai/designpod/issues) 或 [good first issue](https://github.com/designpod-ai/designpod/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)，参考 [CONTRIBUTING.md](./CONTRIBUTING.md) 提交 PR |
+| **缺陷反馈与场景建议** | 遇到异常、交互瑕疵或缺失的工作流，欢迎在 [Issues](https://github.com/designpod-ai/designpod/issues) 附上截图与复现步骤 |
+| **设计技能与规范（零代码）** | 向 `skills/` 贡献新的垂直设计技能，或提交高质量整站 `DESIGN.md` 规范，设计师亦可直接参与共建 |
+| **文档、翻译与作品分享** | 协助完善中英文文档，或在社区分享你用 DesignPod 创作的网页、演示文稿、海报与应用 |
+
+<br /><br />
+
+## 企业服务与私有化
+
+面向需要数据隔离与团队级落地的组织，提供单租户 VPC 私有化部署、企业 OIDC / SSO 集成、品牌专属 `DESIGN.md` 与设计资产治理、垂直业务工作流定制及年度技术支持，详情见 [designpod.cc](https://designpod.cc)。
+
+## 开源协议
+
+本项目基于 [Apache 2.0](./LICENSE) 协议开源，个人与企业均可免费自托管并用于商业项目。
+
+<p align="center">
+  <sub>由 <a href="https://designpod.cc">贝塞尔砍刀 (Bezier)</a> 独立开发与维护 · 欢迎 Star、Issue 与 PR</sub>
+</p>
