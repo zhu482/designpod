@@ -668,6 +668,7 @@ export class LoomAppCliManager {
     const descriptor = APP_CLI_DESCRIPTORS[appId];
     const ext = process.platform === "win32" ? ".cmd" : "";
     const candidates = [
+      path.join(managedNpmPrefix(this.dataDir), appId, "node_modules", ".bin", descriptor.binary + ext),
       path.join(
         managedNpmPrefix(this.dataDir),
         "node_modules",
@@ -747,10 +748,13 @@ export class LoomAppCliManager {
           version,
         };
       }
-      const lower = combined.toLowerCase();
-      const authenticated =
-        !/not logged in|unauthenticated|no active|未登录|请先登录/.test(lower) &&
-        (/logged in|authenticated|valid|active|已登录|有效/.test(lower) || combined.length > 0);
+      const authenticated = jsonStatus
+        ? jsonStatus.authenticated === true ||
+          jsonStatus.loggedIn === true ||
+          (appId === "google-workspace" &&
+            (jsonStatus.token_env_var === true || jsonStatus.auth_method === "oauth2") &&
+            jsonStatus.token_valid !== false)
+        : /^(?:logged in\b|authenticated\b|已登录)/im.test(combined);
       return {
         authenticated,
         accountLabel: authenticated ? parseAccountLabel(combined) : null,
@@ -812,7 +816,7 @@ export class LoomAppCliManager {
       }
 
       if (descriptor.installMethod === "npm" && descriptor.npmPackage) {
-        const prefix = managedNpmPrefix(this.dataDir);
+        const prefix = path.join(managedNpmPrefix(this.dataDir), appId);
         mkdirSync(prefix, { recursive: true });
         await this.execFile(
           "npm",
@@ -837,11 +841,11 @@ export class LoomAppCliManager {
             "sh",
             [
               "-c",
-              "curl -fsSL https://raw.githubusercontent.com/DingTalk-Real-AI/dingtalk-workspace-cli/main/scripts/install.sh | sh",
+              'installer=$(mktemp) || exit 1; trap \'rm -f "$installer"\' EXIT; curl -fsSL https://raw.githubusercontent.com/DingTalk-Real-AI/dingtalk-workspace-cli/main/scripts/install.sh -o "$installer" && sh "$installer"',
             ],
             {
               timeout: 120_000,
-              env: { ...this.envWithManagedBins(), DWS_INSTALL_DIR: binDir },
+              env: { ...this.envWithManagedBins(), DWS_INSTALL_DIR: binDir, DWS_NO_SKILLS: "1" },
             },
           );
         }
@@ -889,19 +893,22 @@ export class LoomAppCliManager {
         return { status: current, pending: false };
       }
 
+      let args = ["auth", "login"];
+      if (appId === "dingtalk") args.push("--no-browser");
       if (appId === "feishu") {
-        // Ensure lark-cli config is initialized if the binary supports non-interactive init.
-        try {
-          await this.execFile(binaryPath, ["config", "init", "--non-interactive"], {
-            timeout: 10_000,
-            env: this.envWithManagedBins(),
-          });
-        } catch {
-          // Non-fatal if already initialized or flag unsupported.
+        args.push("--recommend");
+        // An unconfigured CLI exits nonzero and reports its structured status on stderr.
+        const probe = await this.execFile(binaryPath, ["auth", "status"], {
+          timeout: 5_000, env: this.envWithManagedBins(),
+        }).catch((err: { stdout?: string; stderr?: string }) => ({
+          stdout: err.stdout ?? "", stderr: err.stderr ?? "",
+        }));
+        const status = parseJsonRecord(probe.stdout) ?? parseJsonRecord(probe.stderr);
+        const error = status?.error;
+        if (error && typeof error === "object" && "subtype" in error && error.subtype === "not_configured") {
+          args = ["config", "init", "--new"];
         }
       }
-
-      const args = appId === "feishu" ? ["auth", "login", "--recommend"] : ["auth", "login"];
       const child = this.spawn(binaryPath, args, {
         env: this.envWithManagedBins(),
         stdio: ["ignore", "pipe", "pipe"],
@@ -929,7 +936,7 @@ export class LoomAppCliManager {
             if (exitedCode === 0) {
               const probed = await this.probeBrowserCliAuth(appId, binaryPath!);
               await this.updateAppState(appId, {
-                authenticated: probed.authenticated || true,
+                authenticated: probed.authenticated,
                 accountLabel: probed.accountLabel,
                 version: probed.version,
                 configuredAt: new Date().toISOString(),
@@ -937,16 +944,24 @@ export class LoomAppCliManager {
               });
             } else {
               await this.updateAppState(appId, {
-                lastError: buffer.trim().slice(0, 240) || "Login exited before completing",
+                lastError: "Login exited before completing",
               });
             }
           })();
           finish({ exited: exitedCode });
         });
         child.once("error", () => finish({ exited: 1 }));
-        const timer = setTimeout(() => finish({}), 2_500);
+        const timer = setTimeout(() => {
+          child.kill();
+          finish({ exited: 1 });
+        }, 30_000);
       });
 
+      if (outcome.exited !== undefined && outcome.exited !== 0) {
+        throw new Error(appId === "google-workspace"
+          ? "Google Workspace login failed. Check gws auth status and OAuth client configuration."
+          : descriptor.name + " login exited before authorization.");
+      }
       if (outcome.exited === 0) {
         const status = await this.getStatus(appId, { refresh: true });
         return { status, pending: false };

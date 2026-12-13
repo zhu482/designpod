@@ -96,12 +96,15 @@ export function AppsStep({
 
   async function connectCliApp(appId: OnboardingCliAppId) {
     if (busyId) return;
+    const popup = window.open("about:blank", "_blank", "popup,width=560,height=720");
+    if (popup) popup.opener = null;
     setBusyId(appId);
     setNotice(null);
     try {
       const res = await loomAppClisApi.login(appId);
       setStatuses((prev) => ({ ...prev, [appId]: res.status }));
       if (res.status.authenticated) {
+        popup?.close();
         setWaitingId(null);
         setNotice(
           res.status.accountLabel
@@ -110,7 +113,10 @@ export function AppsStep({
         );
       } else {
         if (res.authUrl) {
-          window.open(res.authUrl, "odb-onboarding-app-login", "popup,width=560,height=720");
+          if (popup && !popup.closed) popup.location.replace(res.authUrl);
+          else window.location.assign(res.authUrl);
+        } else {
+          popup?.close();
         }
         setWaitingId(appId);
         setNotice(
@@ -118,6 +124,7 @@ export function AppsStep({
         );
       }
     } catch (err) {
+      popup?.close();
       setNotice(errorText(err, t`Could not connect app`));
     } finally {
       setBusyId(null);
