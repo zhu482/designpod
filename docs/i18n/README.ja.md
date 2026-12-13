@@ -26,6 +26,14 @@
 
 <p align="center">
   <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v34/hero-multibot-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v34/hero-multibot-light.png" />
+    <img src="https://assets.bezier.top/readme/v34/hero-multibot-light.png" width="100%" alt="DesignPod マルチ BOT ワークスペース：事業ライン別の専任デザイン BOT 作成・分離とアシスタントホーム" />
+  </picture>
+</p>
+
+<p align="center">
+  <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v11b/hero-sub-editor-en-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v11b/hero-sub-editor-en-light.png" />
     <img src="https://assets.bezier.top/readme/v11b/hero-sub-editor-en-light.png" width="49%" alt="DesignPod ビジュアル Web エディタ：要素の直接選択、インスペクタ編集、Figma へのワンクリックコピー" />

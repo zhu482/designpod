@@ -26,6 +26,14 @@
 
 <p align="center">
   <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v34/hero-multibot-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v34/hero-multibot-light.png" />
+    <img src="https://assets.bezier.top/readme/v34/hero-multibot-light.png" width="100%" alt="DesignPod 멀티 BOT 워크스페이스: 비즈니스 라인별 전문 디자인 BOT 생성·격리 및 어시스턴트 홈" />
+  </picture>
+</p>
+
+<p align="center">
+  <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v11b/hero-sub-editor-en-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v11b/hero-sub-editor-en-light.png" />
     <img src="https://assets.bezier.top/readme/v11b/hero-sub-editor-en-light.png" width="49%" alt="DesignPod 비주얼 웹 에디터: 요소 직접 선택, 속성 인스펙터, Figma 원클릭 복사" />

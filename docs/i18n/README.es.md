@@ -26,6 +26,14 @@
 
 <p align="center">
   <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v34/hero-multibot-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v34/hero-multibot-light.png" />
+    <img src="https://assets.bezier.top/readme/v34/hero-multibot-light.png" width="100%" alt="Espacio multi-BOT de DesignPod: creación y aislamiento de BOTs de diseño especializados por línea de negocio" />
+  </picture>
+</p>
+
+<p align="center">
+  <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v11b/hero-sub-editor-en-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v11b/hero-sub-editor-en-light.png" />
     <img src="https://assets.bezier.top/readme/v11b/hero-sub-editor-en-light.png" width="49%" alt="Editor web visual de DesignPod: selección directa de elementos, inspector y copia nativa a Figma" />
