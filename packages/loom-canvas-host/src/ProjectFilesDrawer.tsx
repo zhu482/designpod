@@ -1861,7 +1861,6 @@ export function ProjectFilesDrawer({
   const hasInspirationTab = Boolean(
     backend.searchWebInspiration ||
       backend.searchInspirationGallery ||
-      backend.searchBrandInspiration ||
       backend.searchDatavizInspiration ||
       backend.searchSlidesInspiration ||
       backend.listDesignSystems,

@@ -944,25 +944,6 @@ export const loomInspirationApi = {
       body: JSON.stringify(input),
     });
   },
-  searchBrandInspiration(input: WebInspirationQueryInput = {}): Promise<WebInspirationResponse> {
-    const params = new URLSearchParams();
-    if (input.category) params.set("category", input.category);
-    if (input.style) params.set("style", input.style);
-    if (input.sourceId) params.set("sourceId", input.sourceId);
-    if (input.q) params.set("q", input.q);
-    if (input.sort) params.set("sort", input.sort);
-    if (input.seed !== undefined) params.set("seed", String(input.seed));
-    if (input.offset !== undefined) params.set("offset", String(input.offset));
-    if (input.limit !== undefined) params.set("limit", String(input.limit));
-    const qs = params.toString();
-    return loomJsonFetch(`/api/loom/inspiration/brand/search${qs ? `?${qs}` : ""}`);
-  },
-  refreshBrandInspiration(input: WebInspirationQueryInput = {}): Promise<WebInspirationResponse> {
-    return loomJsonFetch("/api/loom/inspiration/brand/refresh", {
-      method: "POST",
-      body: JSON.stringify(input),
-    });
-  },
   searchDatavizInspiration(input: WebInspirationQueryInput = {}): Promise<WebInspirationResponse> {
     const params = new URLSearchParams();
     if (input.tone && input.tone !== "all") params.set("tone", input.tone);
@@ -1920,7 +1901,6 @@ export function createOdbLoomBackend(options: {
     searchInspirationGallery: (input) => loomInspirationApi.searchGallery(input),
     getInspirationGalleryFacets: (input) => loomInspirationApi.getGalleryFacets(input),
     searchWebInspiration: (input) => loomInspirationApi.searchWebInspiration(input),
-    searchBrandInspiration: (input) => loomInspirationApi.searchBrandInspiration(input),
     searchDatavizInspiration: (input) => loomInspirationApi.searchDatavizInspiration(input),
     searchSlidesInspiration: (input) => loomInspirationApi.searchSlidesInspiration(input),
     addInspirationToCanvas: (input) => loomInspirationApi.addToCanvas(input),

@@ -1488,7 +1488,6 @@ export function LoomInspirationView({
           </div>
         ) : activeTab === "gallery" &&
           (galleryChannel === "web" ||
-            galleryChannel === "brand" ||
             galleryChannel === "dataviz" ||
             galleryChannel === "slides") ? (
           <div className="app-no-drag flex shrink-0 items-center gap-2">
@@ -1496,26 +1495,22 @@ export function LoomInspirationView({
               query={webSearchInput}
               setQuery={setWebSearchInput}
               label={
-                galleryChannel === "brand"
-                  ? t`Search brands, launches, posters, OG cards`
-                  : galleryChannel === "slides" || galleryChannel === "dataviz"
-                    ? resolveExploreLabel(
-                        msg`Search slides, charts, diagrams, KPI, timelines`,
-                        "\u641c\u7d22\u6f14\u793a\u9875\u3001\u56fe\u8868\u3001\u67b6\u6784\u56fe\u3001KPI\u3001\u65f6\u95f4\u8f74",
-                        i18n,
-                      )
-                    : t`Search websites, hero, 404, pricing, styles`
+                galleryChannel === "slides" || galleryChannel === "dataviz"
+                  ? resolveExploreLabel(
+                      msg`Search slides, charts, diagrams, KPI, timelines`,
+                      "\u641c\u7d22\u6f14\u793a\u9875\u3001\u56fe\u8868\u3001\u67b6\u6784\u56fe\u3001KPI\u3001\u65f6\u95f4\u8f74",
+                      i18n,
+                    )
+                  : t`Search websites, hero, 404, pricing, styles`
               }
               placeholder={
-                galleryChannel === "brand"
-                  ? t`Search brands, launches, OG cards…`
-                  : galleryChannel === "slides" || galleryChannel === "dataviz"
-                    ? resolveExploreLabel(
-                        msg`Search slides, charts, diagrams, KPI…`,
-                        "\u641c\u7d22\u6f14\u793a\u9875\u3001\u56fe\u8868\u3001\u67b6\u6784\u56fe\u3001KPI\u2026",
-                        i18n,
-                      )
-                    : t`Search websites, hero, 404, pricing…`
+                galleryChannel === "slides" || galleryChannel === "dataviz"
+                  ? resolveExploreLabel(
+                      msg`Search slides, charts, diagrams, KPI…`,
+                      "\u641c\u7d22\u6f14\u793a\u9875\u3001\u56fe\u8868\u3001\u67b6\u6784\u56fe\u3001KPI\u2026",
+                      i18n,
+                    )
+                  : t`Search websites, hero, 404, pricing…`
               }
               shape="pill"
               size="sm"
@@ -1807,7 +1802,6 @@ export function LoomInspirationView({
         </div>
       ) : activeTab === "gallery" &&
         (galleryChannel === "web" ||
-          galleryChannel === "brand" ||
           galleryChannel === "dataviz" ||
           galleryChannel === "slides") ? (
         <LoomWebInspirationView
@@ -1832,15 +1826,13 @@ export function LoomInspirationView({
                 ? webItem.thumbnailUrl
                 : undefined;
             const channelTag =
-              galleryChannel === "brand"
-                ? t`Brand Launch`
-                : galleryChannel === "slides" || galleryChannel === "dataviz"
-                  ? resolveExploreLabel(
-                      msg({ id: "gallery.channel.presentations", message: "Presentations" }),
-                      "\u6f14\u793a",
-                      i18n,
-                    )
-                  : t`Web Inspiration`;
+              galleryChannel === "slides" || galleryChannel === "dataviz"
+                ? resolveExploreLabel(
+                    msg({ id: "gallery.channel.presentations", message: "Presentations" }),
+                    "\u6f14\u793a",
+                    i18n,
+                  )
+                : t`Web Inspiration`;
             const tags = [channelTag, webItem.category, ...webItem.styles].filter(Boolean);
             const toastId = toast.loading(t`Extracting design system for "${webItem.title}"…`);
             try {

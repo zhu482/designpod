@@ -111,18 +111,6 @@ export function resolveWebInspirationMirrorBase(
   return assetsMirror ? `${assetsMirror}/web-inspiration` : null;
 }
 
-export function resolveBrandInspirationMirrorBase(
-  env: NodeJS.ProcessEnv = process.env,
-): string | null {
-  const explicit = env.DESIGNPOD_BRAND_INSPIRATION_CDN_BASE?.trim();
-  if (explicit) {
-    if (isDisabledFlag(explicit)) return null;
-    return normalizeHttpBase(explicit);
-  }
-  const assetsMirror = resolveLoomAssetsMirrorUrl(env);
-  return assetsMirror ? `${assetsMirror}/brand-inspiration` : null;
-}
-
 export function resolveDatavizInspirationMirrorBase(
   env: NodeJS.ProcessEnv = process.env,
 ): string | null {

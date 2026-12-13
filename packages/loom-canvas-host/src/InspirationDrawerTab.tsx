@@ -36,7 +36,7 @@ import { createPortal } from "react-dom";
 import { isZhLocale, pickLocaleText } from "./locale-utils";
 import type { LoomCanvasBackend } from "./types";
 
-export type InspirationDrawerChannel = "visual" | "web" | "brand" | "dataviz" | "slides";
+export type InspirationDrawerChannel = "visual" | "web" | "dataviz" | "slides";
 export type InspirationWebScope = "full-site" | "all" | "section" | "b-end" | "mobile";
 export type InspirationSlidesScope = "slides" | "dataviz";
 
@@ -52,7 +52,7 @@ export interface InspirationDrawerTabProps {
 
 interface UnifiedInspirationCardItem {
   readonly id: string;
-  readonly channel: "visual" | "web" | "brand" | "dataviz" | "slides";
+  readonly channel: "visual" | "web" | "dataviz" | "slides";
   readonly title: string;
   readonly subtitle: string;
   readonly thumbUrl: string;
@@ -169,7 +169,7 @@ function normalizeVisualItem(
 
 function normalizeWebOrBrandItem(
   item: WebInspirationItem,
-  channel: "web" | "brand" | "dataviz" | "slides",
+  channel: "web" | "dataviz" | "slides",
   resolveVideo?: (raw?: string | null) => string | undefined,
 ): UnifiedInspirationCardItem {
   const rawVideo = item.previewVideoUrl || item.videoUrl;
@@ -1139,7 +1139,7 @@ export function InspirationDrawerTab({
   const [channel, setChannel] = React.useState<InspirationDrawerChannel>(() => {
     if (backend.searchInspirationGallery) return "visual";
     if (backend.searchWebInspiration || backend.listDesignSystems) return "web";
-    return "brand";
+    return "slides";
   });
 
   const [query, setQuery] = React.useState("");
@@ -1156,8 +1156,6 @@ export function InspirationDrawerTab({
   const [webScope, setWebScope] = React.useState<InspirationWebScope>(defaultWebScope);
   const [webCategory, setWebCategory] = React.useState<string>("all");
   const [webStyle, setWebStyle] = React.useState<string>("all");
-  const [brandCategory, setBrandCategory] = React.useState<string>("all");
-  const [brandStyle, setBrandStyle] = React.useState<string>("all");
   const [slidesScope, setSlidesScope] = React.useState<InspirationSlidesScope>(defaultSlidesScope);
   const [datavizCategory, setDatavizCategory] = React.useState<string>("all");
   const [datavizStyle, setDatavizStyle] = React.useState<string>("all");
@@ -1187,10 +1185,6 @@ export function InspirationDrawerTab({
   );
   const [webCategories, setWebCategories] = React.useState<readonly PromptGalleryFacetValue[]>([]);
   const [webStyles, setWebStyles] = React.useState<readonly PromptGalleryFacetValue[]>([]);
-  const [brandCategories, setBrandCategories] = React.useState<readonly PromptGalleryFacetValue[]>(
-    [],
-  );
-  const [brandStyles, setBrandStyles] = React.useState<readonly PromptGalleryFacetValue[]>([]);
   const [datavizCategories, setDatavizCategories] = React.useState<
     readonly PromptGalleryFacetValue[]
   >([]);
@@ -1277,7 +1271,7 @@ export function InspirationDrawerTab({
           setChannel((cur) => {
             if (cur !== "visual") return cur;
             if (backend.searchWebInspiration || backend.listDesignSystems) return "web";
-            return "brand";
+            return "slides";
           });
         }
       })
@@ -1296,9 +1290,6 @@ export function InspirationDrawerTab({
     }
     if (backend.searchWebInspiration || backend.listDesignSystems) {
       list.push({ id: "web", label: t("UI 网页", "UI Web") });
-    }
-    if (backend.searchBrandInspiration) {
-      list.push({ id: "brand", label: t("品牌", "Brand") });
     }
     if (backend.searchSlidesInspiration || backend.searchDatavizInspiration) {
       list.push({ id: "slides", label: t("演示", "Presentations") });
@@ -1476,36 +1467,6 @@ export function InspirationDrawerTab({
           }
           setWebCategories(Array.from(mergedCats.values()));
           setWebStyles(res.styles);
-        } else if (channel === "brand") {
-          if (!backend.searchBrandInspiration) return;
-          const offset = mode === "append" ? itemsLengthRef.current : 0;
-          const res = await backend.searchBrandInspiration({
-            ...(debouncedQuery ? { q: debouncedQuery } : {}),
-            ...(brandCategory !== "all" ? { category: brandCategory } : {}),
-            ...(brandStyle !== "all" ? { style: brandStyle } : {}),
-            sort: debouncedQuery ? "latest" : "random",
-            seed,
-            offset,
-            limit: PAGE_SIZE,
-          });
-          if (reqSeqRef.current !== seq) return;
-          const normalized = res.items.map((it) =>
-            normalizeWebOrBrandItem(it, "brand", backend.resolveInspirationVideoUrl),
-          );
-          let nextLength = normalized.length;
-          setItems((prev) => {
-            if (mode !== "append") return normalized;
-            const seen = new Set(prev.map((x) => x.id));
-            const fresh = normalized.filter((x) => !seen.has(x.id));
-            const merged = fresh.length > 0 ? [...prev, ...fresh] : prev;
-            nextLength = merged.length;
-            return merged;
-          });
-          setTotalCount(res.total);
-          setWebHasMore(nextLength < res.total && normalized.length > 0);
-          setNextCursor(null);
-          setBrandCategories(res.categories ?? res.fullSiteCategories);
-          setBrandStyles(res.styles);
         } else if (isDatavizFeed) {
           if (!backend.searchDatavizInspiration) return;
           const offset = mode === "append" ? itemsLengthRef.current : 0;
@@ -1589,8 +1550,6 @@ export function InspirationDrawerTab({
     [
       active,
       backend,
-      brandCategory,
-      brandStyle,
       datavizCategory,
       datavizStyle,
       slidesCategory,
@@ -1629,8 +1588,6 @@ export function InspirationDrawerTab({
     webScope,
     webCategory,
     webStyle,
-    brandCategory,
-    brandStyle,
     datavizCategory,
     datavizStyle,
     slidesScope,
@@ -1646,7 +1603,6 @@ export function InspirationDrawerTab({
     !isDesignSystemMode &&
     ((channel === "visual" && Boolean(nextCursor)) ||
       ((channel === "web" ||
-        channel === "brand" ||
         channel === "dataviz" ||
         channel === "slides") &&
         webHasMore));
@@ -2148,34 +2104,7 @@ export function InspirationDrawerTab({
               </>
             )}
           </>
-        ) : (
-          <>
-            <InspirationFilterPopover
-              label={t("分类", "Category")}
-              value={brandCategory}
-              resetLabel={t("重置", "Reset")}
-              options={[
-                { value: "all", label: t("全部分类", "All Types") },
-                ...brandCategories.map((c) => ({ value: c.value, label: c.value, count: c.count })),
-              ]}
-              onChange={setBrandCategory}
-              ariaLabel={t("按分类筛选", "Filter by category")}
-              testId="inspiration-filter-category"
-            />
-            <InspirationFilterPopover
-              label={t("风格", "Style")}
-              value={brandStyle}
-              resetLabel={t("重置", "Reset")}
-              options={[
-                { value: "all", label: t("全部风格", "All Styles") },
-                ...brandStyles.map((s) => ({ value: s.value, label: s.value, count: s.count })),
-              ]}
-              onChange={setBrandStyle}
-              ariaLabel={t("按风格筛选", "Filter by style")}
-              testId="inspiration-filter-style"
-            />
-          </>
-        )}
+        ) : null}
         {!loading && displayCount > 0 ? (
           <span className="loom-assets-filter-count">
             {zh ? `${displayCount} 项` : `${displayCount} items`}

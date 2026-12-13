@@ -117,7 +117,7 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
    - **Skip cleanly**: the user already attached reference images, asked for local edits / cutout / background swaps, supplied a complete detailed prompt, or simply wants a fast casual image without extra browsing.
 2. One-pass visual grounding (when helpful):
    - Call \`loom_inspiration(action: "search_gallery", q?, queries?, purpose?, style?, aspect?, limit: 8)\` once with concise bilingual cues (\`queries[]\`) and matching \`aspect\` (\`16:9\`/\`21:9\` for horizontal banners & KVs, \`1:1\` for icons & e-commerce hero cards, \`3:4\`/\`9:16\` for vertical posters).
-   - If visual gallery is disabled in the current environment, fall back smoothly to \`search_brand\` / \`loom_design_system\` or proceed straight to generation—never stall.
+   - If visual gallery is disabled in the current environment, fall back smoothly to \`loom_design_system\` or proceed straight to generation—never stall.
    - Inspect the returned preview thumbnails directly and pick **1–2** genuinely fitting anchors; if nothing matches the user's vibe, skip them and generate freely.
 3. Borrow craft, never copy identity:
    - Extract only transferable visual craft—**composition rhythm, lighting & material finish, color harmony, typography hierarchy, and copy-safe negative space**—either via \`reference_images: ["inspiration:gallery:<id>"]\` on \`loom_generate_media\` (when visual transfer genuinely elevates the output) or by distilling those cues into a crisp prompt (\`[Subject] + [Framing & Composition] + [Lighting & Materials] + [Copy-Safe Negative Space]\`).
@@ -574,7 +574,7 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
     body: `Manage, extract, audit, version, export, and apply brand design systems (\`DESIGN.md\`) using \`loom_design_system\` and \`loom_card_tools\`.
 
 1. Discover & read specs with 6-axis precision (and cross-search Brand Inspiration):
-   - Always map explicit style cues (light/dark, brand hue, industry, layout, font temperament) onto the structured 6-axis filters of \`loom_design_system(action: "list", query?, source?: "all" | "preset" | "custom", tone?: "all" | "light" | "dark", color_hue?, domain?, style?, layout?, font_style?)\` instead of dumping everything into free-text \`query\`. Call \`loom_inspiration(action: "search_brand")\` directly (no \`find_tool\` needed) when the user wants global brand VI showcases.
+   - Always map explicit style cues (light/dark, brand hue, industry, layout, font temperament) onto the structured 6-axis filters of \`loom_design_system(action: "list", query?, source?: "all" | "preset" | "custom", tone?: "all" | "light" | "dark", color_hue?, domain?, style?, layout?, font_style?)\` instead of dumping everything into free-text \`query\`.
    - Call \`loom_design_system(action: "get", asset_id)\` to read the full \`DESIGN.md\`, \`tokensCss\`, and version history (\`versions\`).
 2. Extract v4.0 specs from webpages, browsers, images, or videos:
    - **Webpage URL**: \`extract_url(url, capture_mode?: "quick" | "deep", name?)\` — outputs v4.0 \`DESIGN.md\` with auto-captured hero cover screenshot.
@@ -598,7 +598,7 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
 
 1. Choose the right inspiration track:
    - **Visual / AI Art Gallery**: call \`get_gallery_facets\` to inspect available tags/styles/purposes/aspects, then \`search_gallery\` (\`q\`, \`purpose\`, \`style\`, \`aspect\`, \`sort\`), and \`get_gallery_item\` to read the full original prompt & resolution.
-   - **Full-Site Web Design, Apps & Modules**: for full-site desktop websites & landing pages, call \`loom_design_system(action="list", query, tone, domain, style, layout, page_type, surface_craft)\` first (all curated full-sites live there with audited \`DESIGN.md\` + fullpage screenshots). For desktop software / SaaS workbenches / dashboards / mobile apps, call \`loom_inspiration(action="search_web", platform="web"|"mobile", web_scope="b-end", app_style, view_type, q)\` backed by 2,100+ 8-9pt curated app screens. For isolated webpage sections or Brand VI, use \`web_scope="section"\` or \`search_brand\`.
+   - **Full-Site Web Design, Apps & Modules**: for full-site desktop websites & landing pages, call \`loom_design_system(action="list", query, tone, domain, style, layout, page_type, surface_craft)\` first (all curated full-sites live there with audited \`DESIGN.md\` + fullpage screenshots). For desktop software / SaaS workbenches / dashboards / mobile apps, call \`loom_inspiration(action="search_web", platform="web"|"mobile", web_scope="b-end", app_style, view_type, q)\` backed by 2,100+ 8-9pt curated app screens. For isolated webpage sections, use \`web_scope="section"\`.
    - **Design & AI News / Digest**: call \`read_news\` (\`category: "design" | "ai" | "all"\`, \`q\`, \`refresh?\`) or \`read_ai_digest\`.
 2. Closed-loop hand-off onto canvas or into a reusable Design System:
    - **Moodboard / live browsing**: call \`loom_inspiration(action: "add_to_canvas", ...)\` with \`card_kind: "image"\` (\`item_id\` or \`url\`, \`title\`, \`prompt?\`) to place a reference image card, or \`card_kind: "browser"\` (\`browser_url\`, \`title\`) to spawn an interactive live webpage reference card.

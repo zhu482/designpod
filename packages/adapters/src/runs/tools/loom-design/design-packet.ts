@@ -148,8 +148,6 @@ function lookupInspirationItemByKind(
       return inspirationService.getGalleryItem(id);
     case "web":
       return inspirationService.getWebInspirationItem(id);
-    case "brand":
-      return inspirationService.getBrandInspirationItem(id);
     case "dataviz":
       return inspirationService.getDatavizInspirationItem(id);
     case "slides":

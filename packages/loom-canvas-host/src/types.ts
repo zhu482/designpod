@@ -352,9 +352,6 @@ export interface LoomCanvasBackend {
   readonly searchWebInspiration?: (
     input?: WebInspirationQueryInput,
   ) => Promise<WebInspirationResponse>;
-  readonly searchBrandInspiration?: (
-    input?: WebInspirationQueryInput,
-  ) => Promise<WebInspirationResponse>;
   readonly searchDatavizInspiration?: (
     input?: WebInspirationQueryInput,
   ) => Promise<WebInspirationResponse>;

@@ -14,7 +14,6 @@ import {
   Image as ImageIcon,
   Layers,
   LoaderCircle,
-  Megaphone,
   Pipette,
   Play,
   Presentation,
@@ -40,13 +39,12 @@ import {
 } from "./LoomExploreFilterSidebar";
 import { LoomWebDetailModal } from "./LoomWebDetailModal";
 
-export type GalleryChannel = "visual" | "web" | "brand" | "dataviz" | "slides" | "design-system";
+export type GalleryChannel = "visual" | "web" | "dataviz" | "slides" | "design-system";
 export type PresentationSubScope = "slides" | "dataviz";
 
 export const GALLERY_CHANNEL_OPTIONS: readonly ExploreChannelOption<GalleryChannel>[] = [
   { id: "visual", label: msg`Visual Gallery`, icon: ImageIcon, testId: "gallery-channel-visual" },
   { id: "web", label: msg`UI Inspiration`, icon: Globe, testId: "gallery-channel-web" },
-  { id: "brand", label: msg`Brand Launch`, icon: Megaphone, testId: "gallery-channel-brand" },
   {
     id: "slides",
     label: msg({ id: "gallery.channel.presentations", message: "Presentations" }),
@@ -512,7 +510,7 @@ export function LoomWebInspirationView({
   onExtractDesignSystem,
   onAddToCanvas,
 }: {
-  mode?: "web" | "brand" | "dataviz" | "slides";
+  mode?: "web" | "dataviz" | "slides";
   initialPlatform?: WebInspirationPlatform;
   initialWebScope?: "all" | WebInspirationWebScope;
   initialSlidesScope?: PresentationSubScope;
@@ -528,7 +526,6 @@ export function LoomWebInspirationView({
   onAddToCanvas?: (item: WebInspirationItem) => Promise<boolean>;
 }) {
   const { t, i18n } = useLingui();
-  const isBrandMode = mode === "brand";
   const isPresentationChannel = mode === "slides" || mode === "dataviz";
   const isWebMode = mode === "web";
   const [slidesScope, setSlidesScope] = useState<PresentationSubScope>(() =>
@@ -683,21 +680,17 @@ export function LoomWebInspirationView({
       }
       if (opts?.forceRefresh) onRefreshingChange?.(true);
       try {
-        const res = isBrandMode
+        const res = isDatavizMode
           ? opts?.forceRefresh
-            ? await loomInspirationApi.refreshBrandInspiration(query)
-            : await loomInspirationApi.searchBrandInspiration(query)
-          : isDatavizMode
+            ? await loomInspirationApi.refreshDatavizInspiration(query)
+            : await loomInspirationApi.searchDatavizInspiration(query)
+          : isSlidesMode
             ? opts?.forceRefresh
-              ? await loomInspirationApi.refreshDatavizInspiration(query)
-              : await loomInspirationApi.searchDatavizInspiration(query)
-            : isSlidesMode
-              ? opts?.forceRefresh
-                ? await loomInspirationApi.refreshSlidesInspiration(query)
-                : await loomInspirationApi.searchSlidesInspiration(query)
-              : opts?.forceRefresh
-                ? await loomInspirationApi.refreshWebInspiration(query)
-                : await loomInspirationApi.searchWebInspiration(query);
+              ? await loomInspirationApi.refreshSlidesInspiration(query)
+              : await loomInspirationApi.searchSlidesInspiration(query)
+            : opts?.forceRefresh
+              ? await loomInspirationApi.refreshWebInspiration(query)
+              : await loomInspirationApi.searchWebInspiration(query);
         if (!append) {
           if (!res.refreshing && res.items.length > 0) {
             webInspirationCache.set(cacheKey, res);
@@ -750,7 +743,6 @@ export function LoomWebInspirationView({
       category,
       colorHue,
       i18n.locale,
-      isBrandMode,
       isDatavizMode,
       isSlidesMode,
       isWebMode,
@@ -947,10 +939,10 @@ export function LoomWebInspirationView({
 
   // Dynamically linked categories matching active platform & web scope
   const visibleCategories = useMemo(() => {
-    if (isBrandMode || isDatavizMode || isSlidesMode) return moduleCategories;
+    if (isDatavizMode || isSlidesMode) return moduleCategories;
     if (contextualCategories.length > 0) return contextualCategories;
     return moduleCategories;
-  }, [contextualCategories, isBrandMode, isDatavizMode, isSlidesMode, moduleCategories]);
+  }, [contextualCategories, isDatavizMode, isSlidesMode, moduleCategories]);
 
   const COLLAPSED_ALL_CATEGORY_LIMIT = 8;
   const canCollapseCategories =
@@ -965,17 +957,15 @@ export function LoomWebInspirationView({
       ? visibleCategories.slice(0, COLLAPSED_ALL_CATEGORY_LIMIT)
       : visibleCategories;
 
-  const allCategoryLabel = isBrandMode
-    ? t`All Brands`
-    : isDatavizMode
-      ? t`All Charts`
-      : isSlidesMode
-        ? resolveExploreLabel(msg`All Slides`, "\u5168\u90e8\u6f14\u793a\u9875", i18n)
-        : isAppCarrier
-          ? resolveExploreLabel(msg`All Apps`, "\u5168\u90e8\u5e94\u7528", i18n)
-          : resolveExploreLabel(msg`All Sections`, "\u5168\u90e8\u533a\u5757", i18n);
+  const allCategoryLabel = isDatavizMode
+    ? t`All Charts`
+    : isSlidesMode
+      ? resolveExploreLabel(msg`All Slides`, "\u5168\u90e8\u6f14\u793a\u9875", i18n)
+      : isAppCarrier
+        ? resolveExploreLabel(msg`All Apps`, "\u5168\u90e8\u5e94\u7528", i18n)
+        : resolveExploreLabel(msg`All Sections`, "\u5168\u90e8\u533a\u5757", i18n);
   const hasFilters = Boolean(
-    (!isBrandMode && tone !== "all") ||
+    tone !== "all" ||
       (isWebMode && Boolean(colorHue)) ||
       category ||
       style ||
@@ -997,13 +987,11 @@ export function LoomWebInspirationView({
       {/* Unified Filter Sidebar (matches Visual Gallery & Daily News pixel-for-pixel) */}
       <LoomExploreFilterSidebar
         ariaLabel={
-          isBrandMode
-            ? t`Brand launch filters`
-            : isDatavizMode
-              ? t`Charts and diagrams filters`
-              : isSlidesMode
-                ? resolveExploreLabel(msg`Presentation filters`, "\u6f14\u793a\u7b5b\u9009", i18n)
-                : t`UI inspiration filters`
+          isDatavizMode
+            ? t`Charts and diagrams filters`
+            : isSlidesMode
+              ? resolveExploreLabel(msg`Presentation filters`, "\u6f14\u793a\u7b5b\u9009", i18n)
+              : t`UI inspiration filters`
         }
       >
         {/* 1. Primary Gallery Channel Switcher */}
@@ -1116,38 +1104,26 @@ export function LoomWebInspirationView({
           </ExploreFilterSection>
         ) : null}
 
-        {/* 3. App Category / Section Category / Launch Purpose / Chart Type */}
+        {/* 3. App Category / Section Category / Chart Type */}
         <ExploreFilterSection
           title={
-            isBrandMode
-              ? t`Campaign Purpose`
-              : isDatavizMode
-                ? t`Chart Type`
-                : isSlidesMode
-                  ? resolveExploreLabel(msg`Slide Role`, "\u9875\u578b", i18n)
-                  : isAppCarrier
-                    ? resolveExploreLabel(msg`App Category`, "\u5e94\u7528\u5206\u7c7b", i18n)
-                    : resolveExploreLabel(msg`Section Category`, "\u533a\u5757\u5206\u7c7b", i18n)
+            isDatavizMode
+              ? t`Chart Type`
+              : isSlidesMode
+                ? resolveExploreLabel(msg`Slide Role`, "\u9875\u578b", i18n)
+                : isAppCarrier
+                  ? resolveExploreLabel(msg`App Category`, "\u5e94\u7528\u5206\u7c7b", i18n)
+                  : resolveExploreLabel(msg`Section Category`, "\u533a\u5757\u5206\u7c7b", i18n)
           }
           actionLabel={
-            isBrandMode
-              ? hasFilters
-                ? t`Reset`
-                : undefined
-              : canCollapseCategories
-                ? isCategoriesExpanded
-                  ? t`Collapse`
-                  : t`Expand all (${visibleCategories.length})`
-                : undefined
+            canCollapseCategories
+              ? isCategoriesExpanded
+                ? t`Collapse`
+                : t`Expand all (${visibleCategories.length})`
+              : undefined
           }
           onAction={
-            isBrandMode
-              ? hasFilters
-                ? resetFilters
-                : undefined
-              : canCollapseCategories
-                ? () => setCategoriesExpanded((prev) => !prev)
-                : undefined
+            canCollapseCategories ? () => setCategoriesExpanded((prev) => !prev) : undefined
           }
         >
           <ExploreFilterGrid>
@@ -1178,17 +1154,15 @@ export function LoomWebInspirationView({
         </ExploreFilterSection>
 
         {/* 3.5 Color Polarity (UI / Dataviz / Slides) */}
-        {!isBrandMode ? (
-          <ExploreFilterSection title={t`Theme Tone`}>
-            <ExploreSegmentedBar
-              ariaLabel={t`Theme Tone`}
-              columns={3}
-              options={toneOptions}
-              activeId={tone}
-              onSelect={setTone}
-            />
-          </ExploreFilterSection>
-        ) : null}
+        <ExploreFilterSection title={t`Theme Tone`}>
+          <ExploreSegmentedBar
+            ariaLabel={t`Theme Tone`}
+            columns={3}
+            options={toneOptions}
+            activeId={tone}
+            onSelect={setTone}
+          />
+        </ExploreFilterSection>
 
         {/* 3.6 Brand Hue Swatches (UI mode only: 7-hue color strip) */}
         {isWebMode ? (
@@ -1202,35 +1176,7 @@ export function LoomWebInspirationView({
           </ExploreFilterSection>
         ) : null}
 
-        {/* 3.8 Sources (Brand mode with multiple curated sources) */}
-        {isBrandMode && sources.length > 1 ? (
-          <ExploreFilterSection title={t`Sources`}>
-            <ExploreFilterGrid>
-              <ExploreFilterPill
-                title={t`All Sources`}
-                active={sourceId === undefined}
-                onClick={() => setSourceId(undefined)}
-              >
-                <span className="truncate">{t`All Sources`}</span>
-              </ExploreFilterPill>
-              {sources.map((src) => {
-                const active = sourceId === src.id;
-                return (
-                  <ExploreFilterPill
-                    key={src.id}
-                    title={`${src.name} (${src.count})`}
-                    active={active}
-                    onClick={() => setSourceId(active ? undefined : src.id)}
-                  >
-                    <span className="truncate">{src.name}</span>
-                  </ExploreFilterPill>
-                );
-              })}
-            </ExploreFilterGrid>
-          </ExploreFilterSection>
-        ) : null}
-
-        {/* 4. Visual Style (Website Sections use 8 Design System styles; App carrier uses 8 App styles; Brand/Dataviz/Slides use data.styles) */}
+        {/* 4. Visual Style (Website Sections use 8 Design System styles; App carrier uses 8 App styles; Dataviz/Slides use data.styles) */}
         {isWebsiteSectionCarrier ? (
           <ExploreFilterSection title={t`Visual Style`}>
             <ExploreFilterGrid>
@@ -1305,17 +1251,15 @@ export function LoomWebInspirationView({
           <div className="flex flex-1 items-center justify-center py-24 text-body-sm text-muted-foreground">
             <LoaderCircle className="mr-2 size-4 animate-spin" />
             <span>
-              {isBrandMode
-                ? t`Loading brand launch inspiration…`
-                : isDatavizMode
-                  ? t`Loading charts & diagrams…`
-                  : isSlidesMode
-                    ? resolveExploreLabel(
-                        msg`Loading presentations…`,
-                        "\u6b63\u5728\u52a0\u8f7d\u6f14\u793a\u7075\u611f\u2026",
-                        i18n,
-                      )
-                    : t`Loading web inspiration…`}
+              {isDatavizMode
+                ? t`Loading charts & diagrams…`
+                : isSlidesMode
+                  ? resolveExploreLabel(
+                      msg`Loading presentations…`,
+                      "\u6b63\u5728\u52a0\u8f7d\u6f14\u793a\u7075\u611f\u2026",
+                      i18n,
+                    )
+                  : t`Loading web inspiration…`}
             </span>
           </div>
         ) : items.length === 0 ? (
@@ -1328,17 +1272,15 @@ export function LoomWebInspirationView({
               <Globe className="size-7 text-muted-foreground/60" />
             )}
             <p className="text-body-sm text-muted-foreground">
-              {isBrandMode
-                ? t`No matching brand launch items under the current filters.`
-                : isDatavizMode
-                  ? t`No matching charts or diagrams under the current filters.`
-                  : isSlidesMode
-                    ? resolveExploreLabel(
-                        msg`No matching presentation slides under the current filters.`,
-                        "\u5f53\u524d\u7b5b\u9009\u6761\u4ef6\u4e0b\u6682\u65e0\u5339\u914d\u7684\u6f14\u793a\u9875\u3002",
-                        i18n,
-                      )
-                    : t`No matching web inspiration items under the current filters.`}
+              {isDatavizMode
+                ? t`No matching charts or diagrams under the current filters.`
+                : isSlidesMode
+                  ? resolveExploreLabel(
+                      msg`No matching presentation slides under the current filters.`,
+                      "\u5f53\u524d\u7b5b\u9009\u6761\u4ef6\u4e0b\u6682\u65e0\u5339\u914d\u7684\u6f14\u793a\u9875\u3002",
+                      i18n,
+                    )
+                  : t`No matching web inspiration items under the current filters.`}
             </p>
             {hasFilters ? (
               <button
@@ -1346,17 +1288,15 @@ export function LoomWebInspirationView({
                 onClick={resetFilters}
                 className="rounded-full bg-primary px-4 py-1.5 text-label font-medium text-primary-foreground hover:bg-primary/90"
               >
-                {isBrandMode
-                  ? t`View all brand launches`
-                  : isDatavizMode
-                    ? t`View all charts & diagrams`
-                    : isSlidesMode
-                      ? resolveExploreLabel(
-                          msg`View all presentations`,
-                          "\u67e5\u770b\u5168\u90e8\u6f14\u793a\u9875",
-                          i18n,
-                        )
-                      : t`View all web inspiration`}
+                {isDatavizMode
+                  ? t`View all charts & diagrams`
+                  : isSlidesMode
+                    ? resolveExploreLabel(
+                        msg`View all presentations`,
+                        "\u67e5\u770b\u5168\u90e8\u6f14\u793a\u9875",
+                        i18n,
+                      )
+                    : t`View all web inspiration`}
               </button>
             ) : null}
           </div>
@@ -1375,7 +1315,7 @@ export function LoomWebInspirationView({
                       item={item}
                       index={index}
                       extracting={extractingId === item.id}
-                      hideExtractDesignSystem={isBrandMode || isDatavizMode}
+                      hideExtractDesignSystem={isDatavizMode}
                       onSelect={setSelectedIdx}
                       onExtractDesignSystem={handleExtractDesignSystemSync}
                       onAddToCanvas={onAddToCanvas}
@@ -1393,17 +1333,15 @@ export function LoomWebInspirationView({
                 <span className="inline-flex items-center gap-2">
                   <LoaderCircle className="size-3.5 animate-spin" />
                   <span>
-                    {isBrandMode
-                      ? t`Loading more brand launches…`
-                      : isDatavizMode
-                        ? t`Loading more charts & diagrams…`
-                        : isSlidesMode
-                          ? resolveExploreLabel(
-                              msg`Loading more presentations…`,
-                              "\u6b63\u5728\u52a0\u8f7d\u66f4\u591a\u6f14\u793a\u9875\u2026",
-                              i18n,
-                            )
-                          : t`Loading more web inspiration…`}
+                    {isDatavizMode
+                      ? t`Loading more charts & diagrams…`
+                      : isSlidesMode
+                        ? resolveExploreLabel(
+                            msg`Loading more presentations…`,
+                            "\u6b63\u5728\u52a0\u8f7d\u66f4\u591a\u6f14\u793a\u9875\u2026",
+                            i18n,
+                          )
+                        : t`Loading more web inspiration…`}
                   </span>
                 </span>
               ) : hasMore ? (
@@ -1416,15 +1354,13 @@ export function LoomWebInspirationView({
                 </button>
               ) : (
                 <span>
-                  {isBrandMode
-                    ? t`Showing all ${items.length} brand launches`
-                    : isDatavizMode
-                      ? t`Showing all ${items.length} charts & diagrams`
-                      : isSlidesMode
-                        ? i18n.locale.toLowerCase().startsWith("zh")
-                          ? `\u5df2\u5c55\u793a\u5168\u90e8 ${items.length} \u9875\u6f14\u793a\u7075\u611f`
-                          : t`Showing all ${items.length} presentation slides`
-                        : t`Showing all ${items.length} web inspiration items`}
+                  {isDatavizMode
+                    ? t`Showing all ${items.length} charts & diagrams`
+                    : isSlidesMode
+                      ? i18n.locale.toLowerCase().startsWith("zh")
+                        ? `\u5df2\u5c55\u793a\u5168\u90e8 ${items.length} \u9875\u6f14\u793a\u7075\u611f`
+                        : t`Showing all ${items.length} presentation slides`
+                      : t`Showing all ${items.length} web inspiration items`}
                 </span>
               )}
             </div>
@@ -1450,7 +1386,7 @@ export function LoomWebInspirationView({
                 .primary || undefined
             : undefined
         }
-        hideExtractDesignSystem={isBrandMode || isDatavizMode}
+        hideExtractDesignSystem={isDatavizMode}
         onClose={() => setSelectedIdx(null)}
         onPrev={
           items.length > 1

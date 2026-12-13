@@ -3603,10 +3603,9 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
 
       const imageUrl = body.url.trim();
       const mirror =
-        /^\/api\/loom\/inspiration\/(web|brand|dataviz|slides)\/image\/([^/?#]+)$/.exec(imageUrl);
+        /^\/api\/loom\/inspiration\/(web|dataviz|slides)\/image\/([^/?#]+)$/.exec(imageUrl);
       const galleries = {
         web: inspirationService.webInspiration,
-        brand: inspirationService.brandInspiration,
         dataviz: inspirationService.datavizInspiration,
         slides: inspirationService.slidesInspiration,
       };
@@ -4087,114 +4086,6 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     }
   });
 
-  app.get("/api/loom/inspiration/brand/search", async (c) => {
-    const actor = await requireActor(c);
-    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
-    const locale = resolveRequestLocale(c.req.raw.headers);
-    try {
-      const category = c.req.query("category")?.trim() || undefined;
-      const style = c.req.query("style")?.trim() || undefined;
-      const sourceId = c.req.query("sourceId")?.trim() || undefined;
-      const q = c.req.query("q")?.trim() || undefined;
-      const sortRaw = c.req.query("sort");
-      const sort = sortRaw === "random" ? "random" : sortRaw === "latest" ? "latest" : undefined;
-      const seedRaw = c.req.query("seed");
-      const seed = seedRaw ? Number(seedRaw) : undefined;
-      const offsetRaw = c.req.query("offset");
-      const offset = offsetRaw ? Number(offsetRaw) : undefined;
-      const limitRaw = c.req.query("limit");
-      const limit = limitRaw ? Number(limitRaw) : undefined;
-      return c.json(
-        inspirationService.brandInspiration.search(
-          {
-            ...(category ? { category } : {}),
-            ...(style ? { style } : {}),
-            ...(sourceId ? { sourceId } : {}),
-            ...(q ? { q } : {}),
-            ...(sort ? { sort } : {}),
-            ...(seed !== undefined && Number.isFinite(seed) ? { seed } : {}),
-            ...(offset !== undefined && Number.isFinite(offset) ? { offset } : {}),
-            ...(limit !== undefined && Number.isFinite(limit) ? { limit } : {}),
-          },
-          { locale },
-        ),
-      );
-    } catch (error) {
-      return jsonError(c, error, 400);
-    }
-  });
-
-  app.post("/api/loom/inspiration/brand/refresh", async (c) => {
-    const actor = await requireActor(c);
-    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
-    const locale = resolveRequestLocale(c.req.raw.headers);
-    try {
-      const body = await c.req.json().catch(() => ({}));
-      const category =
-        isPlainObject(body) && typeof body.category === "string" && body.category.trim()
-          ? body.category.trim()
-          : undefined;
-      const style =
-        isPlainObject(body) && typeof body.style === "string" && body.style.trim()
-          ? body.style.trim()
-          : undefined;
-      const sourceId =
-        isPlainObject(body) && typeof body.sourceId === "string" && body.sourceId.trim()
-          ? body.sourceId.trim()
-          : undefined;
-      const q =
-        isPlainObject(body) && typeof body.q === "string" && body.q.trim()
-          ? body.q.trim()
-          : undefined;
-      const sortRaw = isPlainObject(body) ? body.sort : undefined;
-      const sort = sortRaw === "random" ? "random" : sortRaw === "latest" ? "latest" : undefined;
-      const seed =
-        isPlainObject(body) && typeof body.seed === "number" && Number.isFinite(body.seed)
-          ? body.seed
-          : undefined;
-      const limit =
-        isPlainObject(body) && typeof body.limit === "number" && Number.isFinite(body.limit)
-          ? body.limit
-          : undefined;
-      return c.json(
-        await inspirationService.brandInspiration.refresh(
-          {
-            ...(category ? { category } : {}),
-            ...(style ? { style } : {}),
-            ...(sourceId ? { sourceId } : {}),
-            ...(q ? { q } : {}),
-            ...(sort ? { sort } : {}),
-            ...(seed !== undefined ? { seed } : {}),
-            ...(limit !== undefined ? { limit } : {}),
-          },
-          { locale },
-        ),
-      );
-    } catch (error) {
-      return jsonError(c, error, 400);
-    }
-  });
-
-  app.get("/api/loom/inspiration/brand/image/:filename", async (c) => {
-    const actor = await requireActor(c);
-    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
-    const filename = decodeURIComponent(c.req.param("filename"));
-    try {
-      const resolved = await inspirationService.getBrandInspirationImage(filename);
-      if (!resolved)
-        return c.json({ ok: false, error: "Brand inspiration image unavailable" }, 404);
-      return new Response(new Uint8Array(resolved.body), {
-        status: 200,
-        headers: {
-          "Content-Type": resolved.contentType,
-          "Cache-Control": "public, max-age=31536000, immutable",
-        },
-      });
-    } catch (error) {
-      return jsonError(c, error, 404);
-    }
-  });
-
   app.get("/api/loom/inspiration/dataviz/search", async (c) => {
     const actor = await requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
@@ -4561,8 +4452,6 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   // Strips Referer (fixes 403 hotlink blocks on BunnyCDN/details.so) and caches viewed videos
   // locally so subsequent hover previews and detail playback start in 0ms.
   const ALLOWED_VIDEO_HOSTS = new Set([
-    "posts.design",
-    "www.posts.design",
     "inspiration-library.b-cdn.net",
     "pub-1e5b4001b36b47e28e6a2fb775966a79.r2.dev",
     "v.bentogrids.com",

@@ -315,50 +315,9 @@ describe("Module 4: Inspiration Discovery Center (Gallery, Web/Brand, Canvas Pin
       "utf8",
     );
 
-    const brandFile = join(
-      inspirationService.inspirationDir,
-      "brand-inspiration",
-      "brand-inspiration.json",
-    );
-    mkdirSync(dirname(brandFile), { recursive: true });
-    writeFileSync(
-      brandFile,
-      JSON.stringify({
-        schemaVersion: 1,
-        updatedAt: "2026-12-05T08:00:00.000Z",
-        sourceStatus: { brandnew: { ok: true } },
-        items: [
-          {
-            id: "brand-item-1",
-            title: "Aesop Botanical Packaging Identity",
-            description: "Warm amber glass & serif editorial grid",
-            thumbnailUrl: "https://example.com/brand-1.png",
-            scope: "full-site",
-            carrier: "screenshot",
-            category: "消费零售",
-            styles: ["编辑感"],
-            tags: ["VI", "Packaging"],
-            sourceId: "brandnew",
-            sourceName: "Brand New",
-            fetchedAt: Date.now(),
-          },
-        ],
-      }),
-      "utf8",
-    );
-
     const webRes = await runTool("loom_inspiration", ctx, { action: "search_web", q: "Linear" });
     expect(webRes.ok).toBe(true);
     expect((webRes.items as Array<{ id: string }>).some((i) => i.id === "web-item-1")).toBe(true);
-
-    const brandRes = await runTool("loom_inspiration", ctx, {
-      action: "search_brand",
-      q: "Aesop",
-    });
-    expect(brandRes.ok).toBe(true);
-    expect((brandRes.items as Array<{ id: string }>).some((i) => i.id === "brand-item-1")).toBe(
-      true,
-    );
 
     // 4. News feed, AI digest, Daily Report list/get/generate & manage_sources
     const newsRes = await runTool("loom_inspiration", ctx, { action: "read_news", limit: 5 });
@@ -424,7 +383,7 @@ describe("Module 4: Inspiration Discovery Center (Gallery, Web/Brand, Canvas Pin
     expect(byName.get("DesignPod Media")?.content).toContain("图像与视频创作");
     expect(byName.get("DesignPod Music & Sound")?.content).toContain("Instrumental BGM");
     expect(byName.get("DesignPod Web Design")?.content).toContain("loom_inspiration");
-    expect(byName.get("DesignPod Design System")?.content).toContain("search_brand");
+    expect(byName.get("DesignPod Design System")?.content).toContain("loom_design_system");
     expect(byName.get("DesignPod Inspiration")?.content).toContain("add_to_canvas");
     expect(byName.get("DesignPod Daily Report")?.content).toContain("manage_sources");
     expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_media_tasks");

@@ -8,8 +8,6 @@ import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const searchBrandInspirationMock = vi.fn();
-const refreshBrandInspirationMock = vi.fn();
 const searchSlidesInspirationMock = vi.fn();
 const refreshSlidesInspirationMock = vi.fn();
 const searchDatavizInspirationMock = vi.fn();
@@ -19,8 +17,6 @@ const refreshWebInspirationMock = vi.fn();
 
 vi.mock("../../../lib/loom/loom-api-client", () => ({
   loomInspirationApi: {
-    searchBrandInspiration: (...args: unknown[]) => searchBrandInspirationMock(...args),
-    refreshBrandInspiration: (...args: unknown[]) => refreshBrandInspirationMock(...args),
     searchSlidesInspiration: (...args: unknown[]) => searchSlidesInspirationMock(...args),
     refreshSlidesInspiration: (...args: unknown[]) => refreshSlidesInspirationMock(...args),
     searchDatavizInspiration: (...args: unknown[]) => searchDatavizInspirationMock(...args),
@@ -79,8 +75,6 @@ describe("LoomWebInspirationView brand launch sync cache resilience", () => {
     host = document.createElement("div");
     document.body.appendChild(host);
     root = createRoot(host);
-    searchBrandInspirationMock.mockReset();
-    refreshBrandInspirationMock.mockReset();
     searchSlidesInspirationMock.mockReset();
     refreshSlidesInspirationMock.mockReset();
     searchDatavizInspirationMock.mockReset();
@@ -95,18 +89,18 @@ describe("LoomWebInspirationView brand launch sync cache resilience", () => {
     vi.unstubAllGlobals();
   });
 
-  it("shows loading while syncing empty brand catalog, resets refreshing on unmount, and never deadlocks cache on remount", async () => {
+  it("shows loading while syncing empty dataviz catalog, resets refreshing on unmount, and never deadlocks cache on remount", async () => {
     const onRefreshingChange = vi.fn();
-    searchBrandInspirationMock.mockResolvedValueOnce(emptySyncResponse(true));
+    searchDatavizInspirationMock.mockResolvedValueOnce(emptySyncResponse(true));
 
     await act(async () => {
       root.render(
         <I18nProvider i18n={i18n}>
           <LoomWebInspirationView
-            mode="brand"
+            mode="dataviz"
             searchQuery=""
-            sort="latest"
-            seed={42}
+            sort="random"
+            seed={41}
             refreshSignal={0}
             onSwitchChannel={vi.fn()}
             onRefreshingChange={onRefreshingChange}
@@ -120,9 +114,9 @@ describe("LoomWebInspirationView brand launch sync cache resilience", () => {
       await Promise.resolve();
     });
 
-    expect(host.textContent).toContain("Loading brand launch inspiration…");
+    expect(host.textContent).toContain("Loading charts & diagrams…");
     expect(host.textContent).not.toContain(
-      "No matching brand launch items under the current filters.",
+      "No matching charts or diagrams under the current filters.",
     );
     expect(onRefreshingChange).toHaveBeenCalledWith(true);
 
@@ -133,22 +127,22 @@ describe("LoomWebInspirationView brand launch sync cache resilience", () => {
     expect(onRefreshingChange).toHaveBeenLastCalledWith(false);
 
     // Remount after background sync populated the catalog: must re-query and render items
-    searchBrandInspirationMock.mockResolvedValueOnce({
+    searchDatavizInspirationMock.mockResolvedValueOnce({
       ...emptySyncResponse(false),
       total: 1,
       items: [
         {
-          id: "brand:posts:1",
-          title: "FLUX 3.1 Image",
-          thumbnailUrl: "/api/loom/inspiration/brand/image/abc.webp",
+          id: "dataviz:1",
+          title: "Revenue KPI Chart",
+          thumbnailUrl: "/api/loom/inspiration/dataviz/image/abc.webp",
           scope: "module",
           carrier: "screenshot",
-          liveUrl: "https://bfl.ai",
-          category: "新品与功能发布",
-          styles: ["创意动效"],
-          tags: ["ai"],
-          sourceId: "posts-design",
-          sourceName: "Posts.design",
+          liveUrl: "https://example.com",
+          category: "KPI 指标卡",
+          styles: ["极简"],
+          tags: ["kpi"],
+          sourceId: "dataviz",
+          sourceName: "Dataviz",
           fetchedAt: 1796299200000,
         },
       ],
@@ -159,10 +153,10 @@ describe("LoomWebInspirationView brand launch sync cache resilience", () => {
       root.render(
         <I18nProvider i18n={i18n}>
           <LoomWebInspirationView
-            mode="brand"
+            mode="dataviz"
             searchQuery=""
-            sort="latest"
-            seed={42}
+            sort="random"
+            seed={41}
             refreshSignal={0}
             onSwitchChannel={vi.fn()}
             onRefreshingChange={onRefreshingChange}
@@ -176,13 +170,13 @@ describe("LoomWebInspirationView brand launch sync cache resilience", () => {
       await Promise.resolve();
     });
 
-    expect(searchBrandInspirationMock).toHaveBeenCalledTimes(2);
-    expect(host.textContent).toContain("FLUX 3.1 Image");
+    expect(searchDatavizInspirationMock).toHaveBeenCalledTimes(2);
+    expect(host.textContent).toContain("Revenue KPI Chart");
     expect(onRefreshingChange).toHaveBeenLastCalledWith(false);
   });
 
   it("folds charts & diagrams inside the renamed 演示 channel and toggles between slides and dataviz feeds", async () => {
-    expect(GALLERY_CHANNEL_OPTIONS.map((o) => o.id)).toEqual(["visual", "web", "brand", "slides"]);
+    expect(GALLERY_CHANNEL_OPTIONS.map((o) => o.id)).toEqual(["visual", "web", "slides"]);
 
     searchSlidesInspirationMock.mockResolvedValueOnce({
       ...emptySyncResponse(false),

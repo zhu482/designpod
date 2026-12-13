@@ -1970,7 +1970,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_inspiration",
     description:
-      "Browse Inspiration Center (gallery/web/brand/dataviz/slides showcases, prompts, news & Daily Reports) and pin refs to canvas.",
+      "Browse Inspiration Center (gallery/web/dataviz/slides showcases, prompts, news & Daily Reports) and pin refs to canvas.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1983,7 +1983,6 @@ export const loomTools: ConnectorTool[] = [
             "add_to_canvas",
             "search_web",
             "get_web_facets",
-            "search_brand",
             "search_dataviz",
             "search_slides",
             "read_news",
@@ -2010,13 +2009,13 @@ export const loomTools: ConnectorTool[] = [
         },
         item_id: { type: "string", description: "Gallery item ID." },
         source: { type: "string", description: "Gallery source." },
-        source_id: { type: "string", description: "Web/brand/news source ID." },
+        source_id: { type: "string", description: "Web/news source ID." },
         model: { type: "string", description: "Generator model filter." },
         tag: { type: "string", description: "Gallery tag filter." },
         purpose: { type: "string", description: "Gallery purpose filter." },
         style: { type: "string", description: "Style filter." },
         aspect: { type: "string", description: "Aspect filter (e.g. 16:9)." },
-        category: { type: "string", description: "Category (web/brand/news)." },
+        category: { type: "string", description: "Category (web/news)." },
         scope: { type: "string", enum: ["full-site", "module", "all"], description: "Web scope." },
         platform: {
           type: "string",

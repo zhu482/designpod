@@ -505,27 +505,6 @@ const DESIGNPOD_MCP_TOOLS: LoomMcpToolDefinition[] = [
     },
   },
   {
-    name: "loom_inspiration_brand_search",
-    description:
-      "Search Loom's curated Brand Identity & VI showcase library by keyword, category, and style.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        q: { type: "string", description: "Search keyword (Chinese or English)." },
-        category: { type: "string", description: "Brand category filter." },
-        style: { type: "string", description: "Visual style filter." },
-        sort: { type: "string", enum: ["latest", "random"], description: "Sort order." },
-        limit: {
-          type: "integer",
-          minimum: 1,
-          maximum: 40,
-          description: "Maximum results (1-40, default 12).",
-        },
-      },
-      additionalProperties: false,
-    },
-  },
-  {
     name: "loom_inspiration_dataviz_search",
     description:
       "Search Loom's curated Data Visualization, Charts, KPI Cards & Architecture Diagrams library by keyword, category, tone, and style.",
@@ -1010,7 +989,7 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
         case "loom_inspiration_search": {
           if (!isLoomVisualGalleryEnabled()) {
             return errResult(
-              "Visual gallery is disabled in this environment. Use loom_inspiration_web_search, loom_inspiration_brand_search, or loom_design_system_list instead.",
+              "Visual gallery is disabled in this environment. Use loom_inspiration_web_search or loom_design_system_list instead.",
             );
           }
           const res = await getInspiration().searchGallery({
@@ -1056,21 +1035,6 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
             ...(carrierRaw === "live-page" || carrierRaw === "screenshot" || carrierRaw === "all"
               ? { carrier: carrierRaw }
               : {}),
-            ...(sortRaw === "latest" || sortRaw === "random" ? { sort: sortRaw } : {}),
-            limit,
-          });
-          return okResult({ ok: true, ...res });
-        }
-        case "loom_inspiration_brand_search": {
-          const sortRaw = cleanStr(args.sort);
-          const limit =
-            typeof args.limit === "number" && Number.isFinite(args.limit)
-              ? Math.max(1, Math.min(40, Math.round(args.limit)))
-              : 12;
-          const res = getInspiration().searchBrandInspiration({
-            ...(cleanStr(args.q) ? { q: cleanStr(args.q) } : {}),
-            ...(cleanStr(args.category) ? { category: cleanStr(args.category) } : {}),
-            ...(cleanStr(args.style) ? { style: cleanStr(args.style) } : {}),
             ...(sortRaw === "latest" || sortRaw === "random" ? { sort: sortRaw } : {}),
             limit,
           });

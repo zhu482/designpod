@@ -37,7 +37,6 @@ import type {
 import { isDailyReportKind } from "@designpod/canvas-contracts/inspiration";
 import {
   isLoomVisualGalleryEnabled,
-  resolveBrandInspirationMirrorBase,
   resolveDatavizInspirationMirrorBase,
   resolveSlidesInspirationMirrorBase,
 } from "../cloud-mirror.js";
@@ -74,7 +73,6 @@ import {
 } from "./taxonomy.js";
 import { ThumbProxy } from "./thumb-proxy.js";
 import {
-  BRAND_INSPIRATION_CATEGORIES,
   DATAVIZ_INSPIRATION_CATEGORIES,
   SLIDES_INSPIRATION_CATEGORIES,
   SLIDES_INSPIRATION_STYLES,
@@ -170,7 +168,6 @@ export class LoomInspirationService {
   readonly collector: PromptGalleryCollector;
   readonly dailyReport: DailyReportService;
   readonly webInspiration: WebInspirationService;
-  readonly brandInspiration: WebInspirationService;
   readonly datavizInspiration: WebInspirationService;
   readonly slidesInspiration: WebInspirationService;
   #seedChecked = false;
@@ -217,17 +214,6 @@ export class LoomInspirationService {
     });
     this.webInspiration = new WebInspirationService(
       path.join(this.inspirationDir, "web-inspiration"),
-    );
-    this.brandInspiration = new WebInspirationService(
-      path.join(this.inspirationDir, "brand-inspiration"),
-      {
-        fileName: "brand-inspiration.json",
-        imageApiPrefix: "/api/loom/inspiration/brand/image",
-        mirrorBaseResolver: resolveBrandInspirationMirrorBase,
-        canonicalFullSiteCategories: [],
-        canonicalModuleCategories: BRAND_INSPIRATION_CATEGORIES,
-        disableInlineFallback: true,
-      },
     );
     this.datavizInspiration = new WebInspirationService(
       path.join(this.inspirationDir, "dataviz-inspiration"),
@@ -700,27 +686,6 @@ export class LoomInspirationService {
 
   getWebInspirationImage(filename: string): Promise<{ contentType: string; body: Buffer } | null> {
     return this.webInspiration.getImage(filename);
-  }
-
-  searchBrandInspiration(
-    input: WebInspirationQueryInput = {},
-    options?: { diversify?: boolean; locale?: string | null },
-  ): WebInspirationResponse {
-    return this.brandInspiration.search(input, options);
-  }
-
-  getBrandInspirationItem(id: string) {
-    return this.brandInspiration.getItemById(id);
-  }
-
-  refreshBrandInspiration(input: WebInspirationQueryInput = {}): Promise<WebInspirationResponse> {
-    return this.brandInspiration.refresh(input);
-  }
-
-  getBrandInspirationImage(
-    filename: string,
-  ): Promise<{ contentType: string; body: Buffer } | null> {
-    return this.brandInspiration.getImage(filename);
   }
 
   searchDatavizInspiration(

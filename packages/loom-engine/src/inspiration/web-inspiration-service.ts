@@ -486,15 +486,6 @@ function enrichAppFunctionalTags(
   return [...out];
 }
 
-export const BRAND_INSPIRATION_CATEGORIES = [
-  "新品与功能发布",
-  "品牌与活动海报",
-  "数据与融资里程碑",
-  "OG 社交分享卡",
-  "封面与社媒头图",
-  "Logo 与字体",
-] as const;
-
 export const DATAVIZ_INSPIRATION_CATEGORIES = [
   "折线 / 面积图",
   "柱状 / 条形图",
@@ -1262,6 +1253,36 @@ export interface WebInspirationServiceOptions {
   readonly disableInlineFallback?: boolean;
 }
 
+const LANDSCAPE_APP_QUERY_RE = /(?:横屏|landscape|ipad|tablet|宽屏)/i;
+
+/**
+ * Strongly prefers vertical/portrait phone screens for default `platform: "mobile"`
+ * inspiration queries so widescreen video-player mockups do not hijack 390×844 mobile flows.
+ */
+function computeMobileOrientationScore(
+  item: WebInspirationItem,
+  query: WebInspirationQueryInput,
+): number {
+  if (query.platform !== "mobile" || LANDSCAPE_APP_QUERY_RE.test(query.q ?? "")) {
+    return 0;
+  }
+  if (
+    typeof item.imageWidth !== "number" ||
+    typeof item.imageHeight !== "number" ||
+    item.imageWidth <= 0 ||
+    item.imageHeight <= 0
+  ) {
+    return 0;
+  }
+  if (item.imageHeight >= item.imageWidth * 0.95) {
+    return 8;
+  }
+  if (item.imageWidth > item.imageHeight * 1.15) {
+    return -18;
+  }
+  return 0;
+}
+
 export class WebInspirationService {
   private readonly filePath: string;
   private readonly thumbsDir: string;
@@ -1900,7 +1921,11 @@ export class WebInspirationService {
         if (!isExact && hit.score <= 0 && axisHits <= 0) continue;
 
         let finalScore =
-          hit.score + (isExact ? 6 : 0) + axisHits * 6 + computeAestheticScoreBoost(i.taxonomy);
+          hit.score +
+          (isExact ? 6 : 0) +
+          axisHits * 6 +
+          computeAestheticScoreBoost(i.taxonomy) +
+          computeMobileOrientationScore(i, query);
         const tone = i.taxonomy?.tone ?? resolveTone(i);
         if (expanded.wantsDark) finalScore += tone === "dark" ? 4 : -3;
         if (expanded.wantsLight) finalScore += tone === "light" ? 4 : -3;
@@ -1929,6 +1954,19 @@ export class WebInspirationService {
       viewType: query.viewType,
     });
     filtered = [...fineFilterRes.items];
+    if (query.platform === "mobile" && !LANDSCAPE_APP_QUERY_RE.test(query.q ?? "")) {
+      const portraitOnly = filtered.filter(
+        (item) =>
+          !(
+            typeof item.imageWidth === "number" &&
+            typeof item.imageHeight === "number" &&
+            item.imageWidth > item.imageHeight * 1.15
+          ),
+      );
+      if (portraitOnly.length >= Math.min(3, filtered.length) && portraitOnly.length > 0) {
+        filtered = portraitOnly;
+      }
+    }
     if (scoredEntries) {
       const allowedIds = new Set(filtered.map((item) => item.id));
       scoredEntries = scoredEntries.filter((entry) => allowedIds.has(entry.item.id));
@@ -1948,7 +1986,8 @@ export class WebInspirationService {
           score:
             Math.max(1, 20 - idx * 0.01) +
             (item.liveUrl ? 2 : 0) +
-            computeAestheticScoreBoost(item.taxonomy),
+            computeAestheticScoreBoost(item.taxonomy) +
+            computeMobileOrientationScore(item, query),
         }));
       const diversified = diversifyRankedCandidates(poolEntries, {
         limit: Math.min(limit, poolEntries.length),

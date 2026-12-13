@@ -152,18 +152,6 @@ function createMockBackend(overrides: Partial<LoomCanvasBackend> = {}): LoomCanv
         refreshing: false,
       }),
     ),
-    searchBrandInspiration: vi.fn(async () => ({
-      items: [],
-      total: 0,
-      scopeCounts: { all: 0, fullSite: 0, module: 0 },
-      carrierCounts: { all: 0, livePage: 0, screenshot: 0 },
-      fullSiteCategories: [],
-      moduleCategories: [],
-      styles: [],
-      sources: [],
-      updatedAt: null,
-      refreshing: false,
-    })),
     listDesignSystems: vi.fn(async () => [sampleDs]),
     getDesignSystem: vi.fn(
       async (id) =>
@@ -250,7 +238,7 @@ describe("ProjectFilesDrawer + InspirationDrawerTab", () => {
     expect(container.querySelector('[data-testid="loom-inspiration-drawer-tab"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="inspiration-channel-visual"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="inspiration-channel-web"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="inspiration-channel-brand"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="inspiration-channel-brand"]')).toBeNull();
     expect(container.querySelector('[data-testid="inspiration-channel-design-system"]')).toBeNull();
 
     const openFullBtn = container.querySelector(

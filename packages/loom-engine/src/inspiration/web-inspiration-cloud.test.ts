@@ -255,30 +255,31 @@ describe("WebInspirationService cloud-first + on-demand local cache", () => {
   });
 
   it("treats freshly synced cloud manifests with older upstream updatedAt as fresh via syncedAt", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-brand-synced-at-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-dataviz-synced-at-"));
     tmpDirs.push(dir);
-    process.env.DESIGNPOD_BRAND_INSPIRATION_CDN_BASE = "https://cdn.example.test/brand-inspiration";
+    process.env.DESIGNPOD_DATAVIZ_INSPIRATION_CDN_BASE =
+      "https://cdn.example.test/dataviz-inspiration";
 
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(
         JSON.stringify({
           schemaVersion: 1,
           updatedAt: "2026-12-01T00:00:00.000Z",
-          sourceStatus: { "posts-design": { ok: true } },
+          sourceStatus: { dataviz: { ok: true } },
           items: [
             {
-              id: "brand:posts:1",
-              title: "Launch Card",
-              thumbnailUrl: "https://example.com/launch.webp",
+              id: "dataviz:1",
+              title: "KPI Card",
+              thumbnailUrl: "https://example.com/kpi.webp",
               imagePath: "images/0123456789abcdef0123.webp",
               scope: "module",
               carrier: "screenshot",
               liveUrl: "https://example.com",
-              category: "新品与功能发布",
-              styles: ["创意动效"],
-              tags: ["launch"],
-              sourceId: "posts-design",
-              sourceName: "Posts.design",
+              category: "KPI 指标卡",
+              styles: ["极简"],
+              tags: ["kpi"],
+              sourceId: "dataviz",
+              sourceName: "Dataviz",
               fetchedAt: 1,
             },
           ],
@@ -287,10 +288,10 @@ describe("WebInspirationService cloud-first + on-demand local cache", () => {
       ),
     );
 
-    const { resolveBrandInspirationMirrorBase } = await import("../cloud-mirror.js");
+    const { resolveDatavizInspirationMirrorBase } = await import("../cloud-mirror.js");
     const svc = new WebInspirationService(dir, {
-      fileName: "brand-inspiration.json",
-      mirrorBaseResolver: resolveBrandInspirationMirrorBase,
+      fileName: "dataviz-inspiration.json",
+      mirrorBaseResolver: resolveDatavizInspirationMirrorBase,
       disableInlineFallback: true,
     });
     await svc.refresh();
@@ -301,6 +302,6 @@ describe("WebInspirationService cloud-first + on-demand local cache", () => {
     expect(after.refreshing).toBe(false);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
 
-    delete process.env.DESIGNPOD_BRAND_INSPIRATION_CDN_BASE;
+    delete process.env.DESIGNPOD_DATAVIZ_INSPIRATION_CDN_BASE;
   });
 });

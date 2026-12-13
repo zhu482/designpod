@@ -25,13 +25,6 @@ export function resolveGalleryImageSources(
       fallback: clean,
     };
   }
-  const brandMatch = /^\/api\/loom\/inspiration\/brand\/image\/([^/?#]+)$/.exec(clean);
-  if (brandMatch?.[1]) {
-    return {
-      primary: `${PUBLIC_GALLERY_CDN_ORIGIN}/brand-inspiration/images/${brandMatch[1]}`,
-      fallback: clean,
-    };
-  }
   const datavizMatch = /^\/api\/loom\/inspiration\/dataviz\/image\/([^/?#]+)$/.exec(clean);
   if (datavizMatch?.[1]) {
     return {

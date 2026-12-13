@@ -113,7 +113,7 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
           return call.finish({
             ok: false,
             error:
-              "Visual gallery is disabled in this environment. Use search_web, search_brand, or loom_design_system instead.",
+              "Visual gallery is disabled in this environment. Use search_web or loom_design_system instead.",
           });
         }
         const sortRaw = optString(call.args.sort);
@@ -305,7 +305,7 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
           return call.finish({
             ok: false,
             error:
-              "Visual gallery is disabled in this environment. Use search_web, search_brand, or loom_design_system instead.",
+              "Visual gallery is disabled in this environment. Use search_web or loom_design_system instead.",
           });
         }
         const rawId = optString(call.args.item_id);
@@ -483,11 +483,6 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
             imageUrl.slice("/api/loom/inspiration/web/image/".length),
           );
           resolvedBuf = await inspirationService.getWebInspirationImage(filename);
-        } else if (imageUrl.startsWith("/api/loom/inspiration/brand/image/")) {
-          const filename = decodeURIComponent(
-            imageUrl.slice("/api/loom/inspiration/brand/image/".length),
-          );
-          resolvedBuf = await inspirationService.getBrandInspirationImage(filename);
         } else if (imageUrl.startsWith("/api/loom/inspiration/dataviz/image/")) {
           const filename = decodeURIComponent(
             imageUrl.slice("/api/loom/inspiration/dataviz/image/".length),
@@ -585,7 +580,6 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
           ...(optString(call.args.view_type) ? { viewType: optString(call.args.view_type) } : {}),
           limit: 1,
         });
-        const brand = inspirationService.searchBrandInspiration({ limit: 1 });
         return call.finish({
           ok: true,
           action,
@@ -601,11 +595,6 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
             moduleCategories: web.moduleCategories,
             styles: web.styles,
             industries: web.industries,
-          },
-          brand: {
-            total: brand.total,
-            categories: brand.categories ?? [],
-            styles: brand.styles,
           },
         });
       }
@@ -881,65 +870,6 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
             },
             Boolean(ctx.computer?.modelSeesImages),
             { maxImages: 4, maxEdge: 768 },
-          ),
-        );
-      }
-
-      case "search_brand": {
-        const sortRaw = optString(call.args.sort);
-        const query = {
-          ...(optString(call.args.category) ? { category: optString(call.args.category) } : {}),
-          ...(optString(call.args.style) ? { style: optString(call.args.style) } : {}),
-          ...(optString(call.args.source_id) ? { sourceId: optString(call.args.source_id) } : {}),
-          ...(() => {
-            const mergedQ = [optString(call.args.q), ...(stringList(call.args.queries) ?? [])]
-              .filter(Boolean)
-              .join(" ")
-              .trim();
-            return mergedQ ? { q: mergedQ } : {};
-          })(),
-          ...(sortRaw === "random" || sortRaw === "latest"
-            ? { sort: sortRaw as "random" | "latest" }
-            : {}),
-          limit: Math.max(1, Math.min(40, Math.round(optNumber(call.args.limit) ?? 12))),
-        };
-        const res =
-          call.args.refresh === true
-            ? await inspirationService.refreshBrandInspiration(query)
-            : inspirationService.searchBrandInspiration(query, { diversify: sortRaw !== "latest" });
-        const itemsWithRef = res.items.map((item) => ({
-          ...item,
-          itemRef: `inspiration:brand:${item.id}`,
-          liveUrl: item.liveUrl,
-          detailUrl: item.detailUrl,
-          thumbnailUrl: item.thumbnailUrl,
-        }));
-        const previewImages: MultiToolImageInput[] = [];
-        if (ctx.computer?.modelSeesImages) {
-          const topBytes = await Promise.all(
-            itemsWithRef.slice(0, 3).map(async (item) => ({
-              item,
-              bytes: await loadInspirationItemImageBytes(inspirationService, {
-                kind: "brand",
-                id: item.id,
-                thumbnailUrl: item.thumbnailUrl,
-              }),
-            })),
-          );
-          for (const entry of topBytes) {
-            if (!entry.bytes) continue;
-            previewImages.push({
-              label: `${entry.item.title} (${entry.item.itemRef}${entry.item.liveUrl ? ` · ${entry.item.liveUrl}` : ""})`,
-              bytes: entry.bytes,
-            });
-          }
-        }
-        return call.finish(
-          await multiImageToolResult(
-            previewImages,
-            { ok: true, action, ...res, items: itemsWithRef },
-            Boolean(ctx.computer?.modelSeesImages),
-            { maxImages: 3, maxEdge: 1024 },
           ),
         );
       }

@@ -140,19 +140,6 @@ export async function loadInspirationItemImageBytes(
       }
     }
 
-    if (item.kind === "brand") {
-      const filename = resolveLocalFilename();
-      if (filename) {
-        const res = await withTimeout(
-          inspirationService.getBrandInspirationImage(filename),
-          DEFAULT_FETCH_TIMEOUT_MS,
-        );
-        if (res?.body && res.body.byteLength > 0 && res.body.byteLength <= MAX_PREVIEW_BYTES) {
-          return new Uint8Array(res.body);
-        }
-      }
-    }
-
     if (item.kind === "dataviz") {
       const filename = resolveLocalFilename();
       if (filename) {
