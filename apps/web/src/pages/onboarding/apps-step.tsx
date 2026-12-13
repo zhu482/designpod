@@ -1,6 +1,8 @@
 import { useLingui } from "@lingui/react/macro";
 import type { LoomFigmaTokenStatus } from "@designpod/canvas-contracts/ipc";
+import { useTimeout } from "@designpod/chat-ui/hooks";
 import { bestEffort } from "@designpod/logging/best-effort";
+import { InlineFieldError } from "@designpod/ui-web";
 import {
   ArrowLeft,
   Check,
@@ -81,6 +83,7 @@ export function AppsStep({
   const [installStartedAt, setInstallStartedAt] = useState<number>(0);
   const [progressNowMs, setProgressNowMs] = useState<number>(() => Date.now());
   const [signingInId, setSigningInId] = useState<OnboardingCliAppId | null>(null);
+  const [failedId, setFailedId] = useState<OnboardingCliAppId | null>(null);
   const [waitingId, setWaitingId] = useState<OnboardingCliAppId | null>(null);
   const [pendingAuth, setPendingAuth] = useState<PendingDeviceAuth | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
@@ -137,9 +140,31 @@ export function AppsStep({
   }, [waitingId, refreshStatuses]);
 
   useEventListener(window, "focus", () => {
-    if (!waitingId) return;
     void refreshStatuses(true);
   });
+
+  useTimeout(
+    () => {
+      if (waitingId) {
+        setFailedId(waitingId);
+        setWaitingId(null);
+        setPendingAuth(null);
+        setNotice(null);
+      }
+    },
+    waitingId ? 600_000 : null,
+    waitingId,
+  );
+
+  const waitingStatus = waitingId ? statuses[waitingId] : null;
+  useEffect(() => {
+    if (!waitingStatus?.authenticated && !waitingStatus?.lastError) return;
+    setWaitingId(null);
+    if (waitingStatus.authenticated) {
+      setPendingAuth(null);
+      setFailedId(null);
+    }
+  }, [waitingStatus]);
 
   async function installCliApp(appId: OnboardingCliAppId) {
     if (busyId) return;
@@ -170,6 +195,11 @@ export function AppsStep({
 
   async function connectCliApp(appId: OnboardingCliAppId) {
     if (busyId) return;
+    // Open popup synchronously inside the user gesture so browsers never block it.
+    const popup = window.open("about:blank", "_blank", "popup,width=600,height=760");
+    if (popup) popup.opener = null;
+    setFailedId(null);
+    setWaitingId(null);
     setSigningInId(appId);
     setNotice(null);
     setPendingAuth(null);
@@ -177,6 +207,7 @@ export function AppsStep({
       const res = await loomAppClisApi.login(appId);
       setStatuses((prev) => ({ ...prev, [appId]: res.status }));
       if (res.status.authenticated) {
+        popup?.close();
         setWaitingId(null);
         setNotice({
           tone: "info",
@@ -186,7 +217,15 @@ export function AppsStep({
         });
       } else {
         if (res.authUrl) {
-          window.open(res.authUrl, "odb-onboarding-app-login", "popup,width=600,height=760");
+          if (popup && !popup.closed) popup.location.replace(res.authUrl);
+          else window.open(res.authUrl, "odb-onboarding-app-login", "popup,width=600,height=760");
+        } else {
+          popup?.close();
+        }
+        if (!res.pending && !res.authUrl) {
+          setFailedId(appId);
+          setNotice(null);
+          return;
         }
         setWaitingId(appId);
         if (res.deviceCode || res.authUrl) {
@@ -205,6 +244,8 @@ export function AppsStep({
         });
       }
     } catch (err) {
+      popup?.close();
+      setFailedId(appId);
       setNotice({
         tone: "error",
         text: errorText(err, t`Could not sign in`),
@@ -286,6 +327,7 @@ export function AppsStep({
         authenticated: figmaConnected,
         accountLabel: figmaStatus?.accountLabel ?? null,
         installProgress: null,
+        lastError: null,
       },
       requiresCli: false,
       logo: "/loom/apps/figma.png",
@@ -378,6 +420,22 @@ export function AppsStep({
                       <p className="mt-0.5 text-label leading-[17px] text-muted-foreground">
                         {card.summary}
                       </p>
+                      {!connected && (failedId === card.id || card.status?.lastError) ? (
+                        <InlineFieldError
+                          message={
+                            card.status?.lastError === "user_login_required"
+                              ? t`App configured. Sign in again to authorize your user account.`
+                              : card.status?.lastError === "authorization_denied"
+                                ? t`Authorization denied. Check account or organization permissions and try again.`
+                                : card.status?.lastError === "authorization_network_error"
+                                  ? t`Cannot reach the authorization service. Check your network or proxy and try again.`
+                                  : card.status?.lastError === "authorization_incomplete"
+                                    ? t`No valid credentials received. Sign in again and complete authorization in your browser.`
+                                    : (card.status?.lastError ??
+                                      t`No valid credentials received. Sign in again and complete authorization in your browser.`)
+                          }
+                        />
+                      ) : null}
                     </div>
                   </div>
                   <button

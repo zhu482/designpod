@@ -657,6 +657,7 @@ export class LoomAppCliManager {
   private readonly execFile: ExecFileRunner;
   private readonly spawn: SpawnRunner;
   private readonly useExecFileForInstall: boolean;
+  private stateWrites: Promise<void> = Promise.resolve();
   private readonly busyApps = new Set<AppCliId>();
   private readonly installProgressMap = new Map<AppCliId, AppCliInstallProgress>();
 
@@ -694,19 +695,26 @@ export class LoomAppCliManager {
     appId: AppCliId,
     patch: Partial<PersistedAppCliEntry>,
   ): Promise<PersistedAppCliEntry> {
-    const state = await this.readState();
-    const nextEntry: PersistedAppCliEntry = {
-      ...state.apps[appId],
-      ...patch,
-    };
-    state.apps[appId] = nextEntry;
-    await writeFileAtomically(stateFilePath(this.dataDir), JSON.stringify(state, null, 2), {
-      createDirectory: true,
+    const write = this.stateWrites.then(async () => {
+      const state = await this.readState();
+      const nextEntry: PersistedAppCliEntry = {
+        ...state.apps[appId],
+        ...patch,
+      };
+      state.apps[appId] = nextEntry;
+      await writeFileAtomically(stateFilePath(this.dataDir), JSON.stringify(state, null, 2), {
+        createDirectory: true,
+      });
+      return nextEntry;
     });
-    return nextEntry;
+    this.stateWrites = write.then(
+      () => undefined,
+      () => undefined,
+    );
+    return write;
   }
 
-  private envWithManagedBins(): NodeJS.ProcessEnv {
+  private envWithManagedBins(appId?: AppCliId): NodeJS.ProcessEnv {
     const npmBin = path.join(managedNpmPrefix(this.dataDir), "node_modules", ".bin");
     const customBin = managedBinDir(this.dataDir);
     const localBin = path.join(this.homeDir, ".local", "bin");
@@ -716,8 +724,12 @@ export class LoomAppCliManager {
     const merged = [
       ...new Set([npmBin, customBin, localBin, ...extraSystemBins, ...existingEntries]),
     ];
+    const proxy =
+      appId &&
+      process.env[`DESIGNPOD_APP_CLI_HTTPS_PROXY_${appId.toUpperCase().replaceAll("-", "_")}`];
     return {
       ...process.env,
+      ...(proxy ? { HTTPS_PROXY: proxy, https_proxy: proxy } : {}),
       PATH: merged.join(path.delimiter),
     };
   }
@@ -777,7 +789,7 @@ export class LoomAppCliManager {
           : ["auth", "status"];
       const res = await this.execFile(binaryPath, args, {
         timeout: 5_000,
-        env: this.envWithManagedBins(),
+        env: this.envWithManagedBins(appId),
       });
       const combined = `${res.stdout}\n${res.stderr}`.trim();
       const jsonStatus = parseJsonRecord(res.stdout);
@@ -808,20 +820,16 @@ export class LoomAppCliManager {
           version,
         };
       }
-      if (jsonStatus && typeof jsonStatus.authenticated === "boolean") {
-        const authenticated = jsonStatus.authenticated;
-        return {
-          authenticated,
-          accountLabel: authenticated ? parseAccountLabel(res.stdout) : null,
-          version,
-        };
-      }
-      const lower = combined.toLowerCase();
-      const authenticated =
-        !/not logged in|unauthenticated|no active|no credentials|not configured|未登录|请先登录/.test(
-          lower,
-        ) &&
-        (/logged in|authenticated|valid|active|已登录|有效/.test(lower) || combined.length > 0);
+      const authenticated = jsonStatus
+        ? jsonStatus.authenticated === true ||
+          jsonStatus.loggedIn === true ||
+          (appId === "google-workspace" &&
+            (jsonStatus.token_env_var === true || jsonStatus.auth_method === "oauth2") &&
+            jsonStatus.token_valid !== false)
+        : /(?:^|[\s✓✔])(?:logged in\b|authenticated\b|已登录)/im.test(combined) &&
+          !/not logged in|unauthenticated|no active|no credentials|not configured|未登录|请先登录/i.test(
+            combined,
+          );
       return {
         authenticated,
         accountLabel: authenticated ? parseAccountLabel(combined) : null,
@@ -1160,26 +1168,35 @@ export class LoomAppCliManager {
         return { status: current, pending: false };
       }
 
+      let args = ["auth", "login"];
+      if (appId === "dingtalk") args.push("--no-browser");
+      if (appId === "github") {
+        args = ["auth", "login", "--hostname", "github.com", "--git-protocol", "https", "--web"];
+      }
       if (appId === "feishu") {
-        // Ensure lark-cli config is initialized if the binary supports non-interactive init.
-        try {
-          await this.execFile(binaryPath, ["config", "init", "--non-interactive"], {
-            timeout: 10_000,
-            env: this.envWithManagedBins(),
-          });
-        } catch {
-          // Non-fatal if already initialized or flag unsupported.
+        args.push("--recommend");
+        // An unconfigured lark-cli exits nonzero and reports structured status on stderr.
+        const probe = await this.execFile(binaryPath, ["auth", "status"], {
+          timeout: 5_000,
+          env: this.envWithManagedBins(appId),
+        }).catch((err: { stdout?: string; stderr?: string }) => ({
+          stdout: err.stdout ?? "",
+          stderr: err.stderr ?? "",
+        }));
+        const status = parseJsonRecord(probe.stdout) ?? parseJsonRecord(probe.stderr);
+        const error = status?.error;
+        if (
+          error &&
+          typeof error === "object" &&
+          "subtype" in error &&
+          error.subtype === "not_configured"
+        ) {
+          args = ["config", "init", "--new"];
         }
       }
-
-      const args =
-        appId === "feishu"
-          ? ["auth", "login", "--recommend"]
-          : appId === "github"
-            ? ["auth", "login", "--hostname", "github.com", "--git-protocol", "https", "--web"]
-            : ["auth", "login"];
+      await this.updateAppState(appId, { lastError: null });
       const child = this.spawn(binaryPath, args, {
-        env: this.envWithManagedBins(),
+        env: this.envWithManagedBins(appId),
         stdio: [appId === "github" ? "pipe" : "ignore", "pipe", "pipe"],
       });
 
@@ -1229,15 +1246,23 @@ export class LoomAppCliManager {
             if (exitedCode === 0) {
               const probed = await this.probeBrowserCliAuth(appId, binaryPath!);
               await this.updateAppState(appId, {
-                authenticated: probed.authenticated || true,
+                authenticated: probed.authenticated,
                 accountLabel: probed.accountLabel,
                 version: probed.version,
-                configuredAt: new Date().toISOString(),
-                lastError: null,
+                ...(probed.authenticated ? { configuredAt: new Date().toISOString() } : {}),
+                lastError: probed.authenticated
+                  ? null
+                  : args[0] === "config"
+                    ? "user_login_required"
+                    : "authorization_incomplete",
               });
             } else {
               await this.updateAppState(appId, {
-                lastError: buffer.trim().slice(0, 240) || "Login exited before completing",
+                lastError: /access_denied|access denied|21001/i.test(buffer)
+                  ? "authorization_denied"
+                  : /timed? ?out|network|connection refused|error sending request/i.test(buffer)
+                    ? "authorization_network_error"
+                    : buffer.trim().slice(0, 240) || "authorization_incomplete",
               });
             }
           })();

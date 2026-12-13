@@ -2117,6 +2117,7 @@ msgstr "Adding to canvas…"
 #: apps/web/src/pages/plugins/connector-detail.tsx
 #: apps/web/src/pages/plugins/parts.tsx
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
+#: apps/web/src/pages/shell/loom/LoomWebDetailModal.tsx
 msgid "Adding…"
 msgstr "Adding…"
 
@@ -2818,6 +2819,10 @@ msgstr "App behavior"
 msgid "App Category"
 msgstr "App Category"
 
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "App configured. Sign in again to authorize your user account."
+msgstr "App configured. Sign in again to authorize your user account."
+
 #: apps/web/src/pages/settings/AppIconPicker.tsx
 msgid "App icon"
 msgstr "App icon"
@@ -3226,6 +3231,10 @@ msgstr "Author: {authorLabel}"
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Authorization cancelled. Click Manage MCP to complete sign-in."
 msgstr "Authorization cancelled. Click Manage MCP to complete sign-in."
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Authorization denied. Check account or organization permissions and try again."
+msgstr "Authorization denied. Check account or organization permissions and try again."
 
 #: apps/web/src/pages/integrations/McpServerForm.tsx
 msgid "Authorization parameters (optional)"
@@ -4209,6 +4218,10 @@ msgstr "Cancelled trials have no computer hours."
 #: apps/web/src/lib/loom/loom-api-client.ts
 msgid "Cancelled waiting for generation result"
 msgstr "Cancelled waiting for generation result"
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Cannot reach the authorization service. Check your network or proxy and try again."
+msgstr "Cannot reach the authorization service. Check your network or proxy and try again."
 
 #: apps/web/src/components/messages/ask-multimodal.ts
 #: apps/web/src/components/messages/ChatEntityPill.tsx
@@ -9955,6 +9968,7 @@ msgid "Failed to add to canvas"
 msgstr "Failed to add to canvas"
 
 #: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Failed to add to canvas, please try again later"
 msgstr "Failed to add to canvas, please try again later"
 
@@ -14826,6 +14840,10 @@ msgstr "No usage for this selection."
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 msgid "No valid colors extracted yet"
 msgstr "No valid colors extracted yet"
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "No valid credentials received. Sign in again and complete authorization in your browser."
+msgstr "No valid credentials received. Sign in again and complete authorization in your browser."
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/vault.ts

@@ -2117,6 +2117,7 @@ msgstr "正在添加到画布…"
 #: apps/web/src/pages/plugins/connector-detail.tsx
 #: apps/web/src/pages/plugins/parts.tsx
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
+#: apps/web/src/pages/shell/loom/LoomWebDetailModal.tsx
 msgid "Adding…"
 msgstr "正在添加…"
 
@@ -2818,6 +2819,10 @@ msgstr "应用行为"
 msgid "App Category"
 msgstr "应用分类"
 
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "App configured. Sign in again to authorize your user account."
+msgstr "应用已配置，请再点一次「登录」授权你的个人账号。"
+
 #: apps/web/src/pages/settings/AppIconPicker.tsx
 msgid "App icon"
 msgstr "应用图标"
@@ -3226,6 +3231,10 @@ msgstr "作者：{authorLabel}"
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Authorization cancelled. Click Manage MCP to complete sign-in."
 msgstr "已取消授权。点击「管理 MCP」以完成登录。"
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Authorization denied. Check account or organization permissions and try again."
+msgstr "授权被拒绝，请检查账号或组织权限后重新登录。"
 
 #: apps/web/src/pages/integrations/McpServerForm.tsx
 msgid "Authorization parameters (optional)"
@@ -4209,6 +4218,10 @@ msgstr "已取消的试用没有电脑时长。"
 #: apps/web/src/lib/loom/loom-api-client.ts
 msgid "Cancelled waiting for generation result"
 msgstr "已取消等待生成结果"
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Cannot reach the authorization service. Check your network or proxy and try again."
+msgstr "无法连接授权服务，请检查网络或代理后重新登录。"
 
 #: apps/web/src/components/messages/ask-multimodal.ts
 #: apps/web/src/components/messages/ChatEntityPill.tsx
@@ -9955,6 +9968,7 @@ msgid "Failed to add to canvas"
 msgstr "添加到画布失败"
 
 #: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Failed to add to canvas, please try again later"
 msgstr "添加到画布失败，请稍后重试"
 
@@ -14826,6 +14840,10 @@ msgstr "所选范围内没有用量。"
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 msgid "No valid colors extracted yet"
 msgstr "暂未提取到有效颜色"
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "No valid credentials received. Sign in again and complete authorization in your browser."
+msgstr "未取得有效登录凭据，请重新登录并在浏览器中完成授权。"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/vault.ts

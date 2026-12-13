@@ -73,15 +73,17 @@ describe("LoomAppCliManager", () => {
     expect(listConnectedAppCliIds(dataDir)).toEqual(["feishu"]);
   });
 
-  it("captures authUrl during non-blocking startLogin for feishu", async () => {
+  it("opens the initialization URL for an unconfigured Feishu installation", async () => {
     const dataDir = makeTempDir();
     const homeDir = makeTempDir();
     const execFile = vi.fn(async (file: string, args: readonly string[]) => {
       if (file === "which" && args[0] === "lark-cli") {
         return { stdout: "/usr/local/bin/lark-cli\n", stderr: "" };
       }
-      if (file === "/usr/local/bin/lark-cli" && args[0] === "config") {
-        return { stdout: "", stderr: "" };
+      if (file === "/usr/local/bin/lark-cli" && args[1] === "status") {
+        throw Object.assign(new Error("not configured"), {
+          stderr: JSON.stringify({ error: { subtype: "not_configured" } }),
+        });
       }
       return { stdout: "", stderr: "" };
     });
@@ -103,8 +105,24 @@ describe("LoomAppCliManager", () => {
 
     const manager = new LoomAppCliManager({ dataDir, homeDir, execFile, spawn });
     const result = await manager.startLogin("feishu");
+    expect(spawn).toHaveBeenCalledWith(
+      "/usr/local/bin/lark-cli",
+      ["config", "init", "--new"],
+      expect.anything(),
+    );
     expect(result.pending).toBe(true);
     expect(result.authUrl).toBe("https://open.feishu.cn/oauth/test");
+  });
+
+  it("keeps an installed Google CLI without credentials disconnected", async () => {
+    const execFile = vi.fn(async (_file: string, args: readonly string[]) => ({
+      stdout: args[0] === "gws" ? "/bin/gws" : JSON.stringify({ auth_method: "none" }),
+      stderr: "",
+    }));
+    const manager = new LoomAppCliManager({ dataDir: makeTempDir(), execFile });
+    expect((await manager.getStatus("google-workspace", { refresh: true })).authenticated).toBe(
+      false,
+    );
   });
 
   it("marks token-configured apps without storing raw tokens on disk", async () => {
