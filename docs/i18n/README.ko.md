@@ -18,17 +18,14 @@
 
 <p align="center">
   <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v36/hero-multibot-v36-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v36/hero-multibot-v36-light.png" />
+    <img src="https://assets.bezier.top/readme/v36/hero-multibot-v36-light.png" width="49%" alt="DesignPod 멀티 BOT 워크스페이스: 비즈니스 라인별 전문 디자인 BOT 생성·격리 및 어시스턴트 홈" />
+  </picture>
+  <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v10/hero-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v10/hero-light.png" />
-    <img src="https://assets.bezier.top/readme/v10/hero-light.png" width="100%" alt="DesignPod 무한 협업 캔버스" />
-  </picture>
-</p>
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v35/hero-multibot-v35-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v35/hero-multibot-v35-light.png" />
-    <img src="https://assets.bezier.top/readme/v35/hero-multibot-v35-light.png" width="100%" alt="DesignPod 멀티 BOT 워크스페이스: 비즈니스 라인별 전문 디자인 BOT 생성·격리 및 어시스턴트 홈" />
+    <img src="https://assets.bezier.top/readme/v10/hero-light.png" width="49%" alt="DesignPod 무한 협업 캔버스" />
   </picture>
 </p>
 

@@ -18,17 +18,14 @@
 
 <p align="center">
   <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v36/hero-multibot-v36-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v36/hero-multibot-v36-light.png" />
+    <img src="https://assets.bezier.top/readme/v36/hero-multibot-v36-light.png" width="49%" alt="DesignPod Multi-BOT Workspace: Create and Isolate Specialized Design BOTs, Group Chats, and Assistant Home per Business Line" />
+  </picture>
+  <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v10/hero-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v10/hero-light.png" />
-    <img src="https://assets.bezier.top/readme/v10/hero-light.png" width="100%" alt="DesignPod Infinite Collaborative Canvas" />
-  </picture>
-</p>
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v35/hero-multibot-v35-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v35/hero-multibot-v35-light.png" />
-    <img src="https://assets.bezier.top/readme/v35/hero-multibot-v35-light.png" width="100%" alt="DesignPod Multi-BOT Workspace: Create and Isolate Specialized Design BOTs, Group Chats, and Assistant Home per Business Line" />
+    <img src="https://assets.bezier.top/readme/v10/hero-light.png" width="49%" alt="DesignPod Infinite Collaborative Canvas" />
   </picture>
 </p>
 

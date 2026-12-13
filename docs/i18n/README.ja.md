@@ -18,17 +18,14 @@
 
 <p align="center">
   <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v36/hero-multibot-v36-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v36/hero-multibot-v36-light.png" />
+    <img src="https://assets.bezier.top/readme/v36/hero-multibot-v36-light.png" width="49%" alt="DesignPod マルチ BOT ワークスペース：事業ライン別の専任デザイン BOT 作成・分離とアシスタントホーム" />
+  </picture>
+  <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v10/hero-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v10/hero-light.png" />
-    <img src="https://assets.bezier.top/readme/v10/hero-light.png" width="100%" alt="DesignPod 無限コラボレーションキャンバス" />
-  </picture>
-</p>
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v35/hero-multibot-v35-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v35/hero-multibot-v35-light.png" />
-    <img src="https://assets.bezier.top/readme/v35/hero-multibot-v35-light.png" width="100%" alt="DesignPod マルチ BOT ワークスペース：事業ライン別の専任デザイン BOT 作成・分離とアシスタントホーム" />
+    <img src="https://assets.bezier.top/readme/v10/hero-light.png" width="49%" alt="DesignPod 無限コラボレーションキャンバス" />
   </picture>
 </p>
 
