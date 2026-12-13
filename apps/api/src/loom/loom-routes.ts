@@ -3601,15 +3601,34 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
         return c.json({ ok: false, error: "url is required" }, 400);
       }
 
-      const imgBuf = await inspirationService.getOriginalImageBuffer({
-        url: body.url.trim(),
-        ...(typeof body.fallbackUrl === "string" && body.fallbackUrl.trim()
-          ? { fallbackUrl: body.fallbackUrl.trim() }
-          : {}),
-        ...(typeof body.itemId === "string" ? { itemId: body.itemId } : {}),
-        ...(typeof body.itemType === "number" ? { itemType: body.itemType } : {}),
-        ...(typeof body.index === "number" ? { index: body.index } : {}),
-      });
+      const imageUrl = body.url.trim();
+      const mirror =
+        /^\/api\/loom\/inspiration\/(web|brand|dataviz|slides)\/image\/([^/?#]+)$/.exec(imageUrl);
+      const galleries = {
+        web: inspirationService.webInspiration,
+        brand: inspirationService.brandInspiration,
+        dataviz: inspirationService.datavizInspiration,
+        slides: inspirationService.slidesInspiration,
+      };
+      const imgBuf = mirror
+        ? await galleries[mirror[1] as keyof typeof galleries].getImage(mirror[2]!)
+        : await inspirationService.getOriginalImageBuffer({
+            url: imageUrl,
+            ...(typeof body.fallbackUrl === "string" && body.fallbackUrl.trim()
+              ? { fallbackUrl: body.fallbackUrl.trim() }
+              : {}),
+            ...(typeof body.itemId === "string" ? { itemId: body.itemId } : {}),
+            ...(typeof body.itemType === "number" ? { itemType: body.itemType } : {}),
+            ...(typeof body.index === "number" ? { index: body.index } : {}),
+          });
+      if (!imgBuf) {
+        const error = pickLoomText(
+          locale,
+          "暂时无法读取这张图库图片，请重试。",
+          "Could not load this gallery image. Please try again.",
+        );
+        return c.json({ ok: false, error }, 404);
+      }
       const lowerMime = imgBuf.contentType.toLowerCase();
       const ext = lowerMime.includes("png")
         ? "png"

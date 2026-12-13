@@ -1865,25 +1865,31 @@ export function LoomInspirationView({
               });
             }
           }}
-          onAddToCanvas={(webItem: WebInspirationItem) => {
+          onAddToCanvas={async (webItem: WebInspirationItem) => {
             const hasLiveUrl = Boolean(webItem.liveUrl && /^https?:\/\//i.test(webItem.liveUrl));
             const isLiveBrowserCard = webItem.carrier === "live-page" && hasLiveUrl;
-            void onAddToCanvas({
-              id: webItem.id,
-              title: webItem.title,
-              description: webItem.description,
-              prompt: [webItem.category, ...webItem.styles].filter(Boolean).join(" · "),
-              source: webItem.sourceId,
-              sourceLabel: webItem.sourceName,
-              style: webItem.styles[0],
-              purpose: webItem.category,
-              tags: webItem.tags,
-              imageUrl: webItem.thumbnailUrl,
-              originalUrl: webItem.thumbnailUrl,
-              thumbnailRawUrl: webItem.thumbnailUrl,
-              cardKind: isLiveBrowserCard ? "browser" : "image",
-              ...(isLiveBrowserCard ? { browserUrl: webItem.liveUrl } : {}),
-            });
+            try {
+              await onAddToCanvas({
+                id: webItem.id,
+                title: webItem.title,
+                description: webItem.description,
+                prompt: [webItem.category, ...webItem.styles].filter(Boolean).join(" · "),
+                source: webItem.sourceId,
+                sourceLabel: webItem.sourceName,
+                style: webItem.styles[0],
+                purpose: webItem.category,
+                tags: webItem.tags,
+                imageUrl: webItem.thumbnailUrl,
+                originalUrl: webItem.thumbnailUrl,
+                thumbnailRawUrl: webItem.thumbnailUrl,
+                cardKind: isLiveBrowserCard ? "browser" : "image",
+                ...(isLiveBrowserCard ? { browserUrl: webItem.liveUrl } : {}),
+              });
+              return true;
+            } catch (error) {
+              toast.error(humanizeUiError(error, t`Failed to add to canvas, please try again later`));
+              return false;
+            }
           }}
         />
       ) : activeTab === "gallery" ? (
