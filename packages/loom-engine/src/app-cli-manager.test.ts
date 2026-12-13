@@ -361,4 +361,58 @@ describe("LoomAppCliManager", () => {
     expect(sentRes.ok).toBe(true);
     expect(sentRes.stdout).toContain('"ok":true');
   });
+
+  it("replaces previous login child process, enforces lifetime timeout, and kills active children on dispose", async () => {
+    const dataDir = makeTempDir();
+    const spawned: Array<EventEmitter & { stdout: EventEmitter; stderr: EventEmitter; kill: ReturnType<typeof vi.fn>; exitCode: number | null; signalCode: NodeJS.Signals | null }> = [];
+    const manager = new LoomAppCliManager({
+      dataDir,
+      homeDir: dataDir,
+      loginTimeoutMs: 60,
+      execFile: async (file, args) => {
+        if (file === "which" && args[0] === "dws") return { stdout: "/usr/local/bin/dws\n", stderr: "" };
+        if (args[0] === "--version") return { stdout: "1.0.0\n", stderr: "" };
+        return { stdout: "", stderr: "" };
+      },
+      spawn: () => {
+        const child = Object.assign(new EventEmitter(), {
+          stdout: new EventEmitter(),
+          stderr: new EventEmitter(),
+          exitCode: null as number | null,
+          signalCode: null as NodeJS.Signals | null,
+          kill: vi.fn(function (this: { signalCode: NodeJS.Signals | null }, sig?: NodeJS.Signals) {
+            this.signalCode = sig ?? "SIGTERM";
+            return true;
+          }),
+        });
+        spawned.push(child);
+        queueMicrotask(() => {
+          child.stdout.emit("data", "Open https://login.dingtalk.com/oauth2/auth?code=1\n");
+        });
+        return child as never;
+      },
+    });
+
+    const first = await manager.startLogin("dingtalk");
+    expect(first.pending).toBe(true);
+    expect(spawned).toHaveLength(1);
+    expect(spawned[0]!.kill).not.toHaveBeenCalled();
+
+    // Clicking login again replaces the previous child instead of stacking zombies.
+    const second = await manager.startLogin("dingtalk");
+    expect(second.pending).toBe(true);
+    expect(spawned).toHaveLength(2);
+    expect(spawned[0]!.kill).toHaveBeenCalledWith("SIGTERM");
+    expect(spawned[1]!.kill).not.toHaveBeenCalled();
+
+    // Waiting past loginTimeoutMs kills the abandoned login child automatically.
+    await new Promise((r) => setTimeout(r, 90));
+    expect(spawned[1]!.kill).toHaveBeenCalledWith("SIGTERM");
+
+    // dispose() also cleans up any active login child immediately.
+    await manager.startLogin("dingtalk");
+    expect(spawned).toHaveLength(3);
+    manager.dispose();
+    expect(spawned[2]!.kill).toHaveBeenCalledWith("SIGTERM");
+  });
 });

@@ -334,6 +334,7 @@ export function CanvasCompatProvider({
   const dirtyVersionsRef = React.useRef(new Map<string, number>());
   const savedVersionsRef = React.useRef(new Map<string, number>());
   const saveErrorRef = React.useRef<unknown>(undefined);
+  const [hasSaveError, setHasSaveError] = React.useState(false);
   const pendingChangesRef = React.useRef(new Map<string, PendingCanvasChange>());
   const saveQueueRef = React.useRef<Promise<void>>(Promise.resolve());
   const saveInFlightRef = React.useRef(false);
@@ -659,6 +660,8 @@ export function CanvasCompatProvider({
             },
           );
           revisionRef.current = Math.max(revisionRef.current, payload.revision);
+          saveErrorRef.current = undefined;
+          setHasSaveError(false);
           for (const [key, entry] of batch) {
             savedVersionsRef.current.set(key, entry.version);
             if (dirtyVersionsRef.current.get(key) === entry.version) {
@@ -679,6 +682,7 @@ export function CanvasCompatProvider({
           }
         } catch (error) {
           saveErrorRef.current = error;
+          setHasSaveError(true);
           for (const [key, entry] of batch) {
             if (dirtyVersionsRef.current.get(key) !== entry.version) continue;
             const pending = pendingChangesRef.current.get(key);
@@ -741,13 +745,26 @@ export function CanvasCompatProvider({
         refreshRevisionNowRef.current?.();
       }
     };
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (
+        pendingChangesRef.current.size > 0 ||
+        saveInFlightRef.current ||
+        saveErrorRef.current !== undefined
+      ) {
+        flushNow();
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    };
     window.addEventListener("pagehide", flushNow);
+    window.addEventListener("beforeunload", onBeforeUnload);
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       flushNow();
       if (flushTimerRef.current !== undefined) window.clearTimeout(flushTimerRef.current);
       if (retryTimerRef.current !== undefined) window.clearTimeout(retryTimerRef.current);
       window.removeEventListener("pagehide", flushNow);
+      window.removeEventListener("beforeunload", onBeforeUnload);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [flushChanges]);
@@ -895,6 +912,14 @@ export function CanvasCompatProvider({
     ],
   );
 
+  const retrySaveNow = React.useCallback(() => {
+    if (retryTimerRef.current !== undefined) {
+      window.clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = undefined;
+    }
+    void flushChanges();
+  }, [flushChanges]);
+
   return (
     <CanvasIdleWorkContext.Provider value={idleWork}>
       <CanvasContext.Provider value={contextValue}>
@@ -905,6 +930,60 @@ export function CanvasCompatProvider({
             resolves. Those writes can then overwrite persisted card positions.
           */}
           {hydrated ? children : null}
+          {hasSaveError ? (
+            <div
+              role="alert"
+              aria-live="assertive"
+              data-testid="canvas-save-error-banner"
+              style={{
+                position: "fixed",
+                top: 14,
+                left: "50%",
+                transform: "translateX(-50%)",
+                zIndex: 9999,
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 10,
+                padding: "8px 14px",
+                borderRadius: 999,
+                background: "var(--loom-surface-elevated, #ffffff)",
+                color: "var(--loom-text-primary, #111827)",
+                border: "1px solid var(--loom-border-strong, rgba(220, 38, 38, 0.32))",
+                boxShadow: "0 8px 24px rgba(15, 23, 42, 0.14)",
+                fontSize: 12,
+                lineHeight: 1.4,
+                fontWeight: 500,
+              }}
+            >
+              <span
+                aria-hidden="true"
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: "50%",
+                  background: "#dc2626",
+                  flexShrink: 0,
+                }}
+              />
+              <span>{cr().compatSaveErrorBanner}</span>
+              <button
+                type="button"
+                onClick={retrySaveNow}
+                style={{
+                  border: "1px solid var(--loom-border-subtle, rgba(15, 23, 42, 0.14))",
+                  borderRadius: 999,
+                  background: "transparent",
+                  color: "inherit",
+                  padding: "2px 10px",
+                  fontSize: 12,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                {cr().compatSaveRetryNow}
+              </button>
+            </div>
+          ) : null}
         </CanvasHistoryContext.Provider>
       </CanvasContext.Provider>
     </CanvasIdleWorkContext.Provider>

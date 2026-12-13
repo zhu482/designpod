@@ -5829,6 +5829,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       collabWss.close();
       workflowScheduler.stop();
       cliManager.dispose();
+      appCliManager.dispose();
       videoExportManager.dispose();
       browserHandles.close();
       inspirationService.close();

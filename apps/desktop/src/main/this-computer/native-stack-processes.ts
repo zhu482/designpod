@@ -1,7 +1,7 @@
 import type { ChildProcess } from "node:child_process";
 import { spawn } from "node:child_process";
 import type { WriteStream } from "node:fs";
-import { createWriteStream } from "node:fs";
+import { createWriteStream, openSync, renameSync, statSync } from "node:fs";
 import { rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { bestEffort } from "@designpod/logging";
@@ -9,6 +9,7 @@ import { bestEffort } from "@designpod/logging";
 const STOP_GRACE_MS = 10_000;
 const STABLE_RUN_MS = 60_000;
 const LOG_TAIL_LINES = 12;
+const DEFAULT_MAX_LOG_BYTES = 20 * 1024 * 1024;
 
 /** Doubles from one second up to thirty, so a crash loop never spins. */
 export function restartDelay(attempt: number): number {
@@ -38,6 +39,8 @@ export interface ServiceSpec {
 export class Service {
   private child: ChildProcess | null = null;
   private log: WriteStream | null = null;
+  private logBytes = 0;
+  private readonly maxLogBytes: number;
   private stopping = false;
   private attempts = 0;
   private restartTimer: NodeJS.Timeout | undefined;
@@ -51,22 +54,57 @@ export class Service {
       spawn: SpawnProcess;
       logDir: string;
       runDir: string;
+      /** Maximum active log size before rotating to `.previous.log`. */
+      maxLogBytes?: number;
       /** Called when the process exits unexpectedly; returns whether to restart it. */
       onCrash: (service: Service) => boolean;
     },
-  ) {}
+  ) {
+    this.maxLogBytes = ctx.maxLogBytes ?? DEFAULT_MAX_LOG_BYTES;
+  }
 
   get alive(): boolean {
     return this.child !== null;
   }
 
+  private openLogStream(flags: "a" | "w"): WriteStream {
+    const filePath = path.join(this.ctx.logDir, `${this.spec.name}.log`);
+    let fd: number | undefined;
+    try {
+      fd = openSync(filePath, flags, 0o600);
+      this.logBytes = flags === "a" ? statSync(filePath).size : 0;
+    } catch {
+      this.logBytes = 0;
+    }
+    if (fd !== undefined) {
+      return createWriteStream(filePath, { fd, autoClose: true });
+    }
+    return createWriteStream(filePath, { flags, mode: 0o600 });
+  }
+
+  private writeLog(text: string): void {
+    if (!this.log) return;
+    const chunkBytes = Buffer.byteLength(text, "utf8");
+    if (this.logBytes > 0 && this.logBytes + chunkBytes > this.maxLogBytes) {
+      const prevStream = this.log;
+      prevStream.end();
+      const activePath = path.join(this.ctx.logDir, `${this.spec.name}.log`);
+      const backupPath = path.join(this.ctx.logDir, `${this.spec.name}.previous.log`);
+      try {
+        renameSync(activePath, backupPath);
+      } catch {
+        // Ignore rotation race (e.g., log directory removed during shutdown).
+      }
+      this.log = this.openLogStream("w");
+    }
+    this.log.write(text);
+    this.logBytes += chunkBytes;
+  }
+
   start() {
     this.stopping = false;
     const startedAt = Date.now();
-    this.log ??= createWriteStream(path.join(this.ctx.logDir, `${this.spec.name}.log`), {
-      flags: "a",
-      mode: 0o600,
-    });
+    this.log ??= this.openLogStream("a");
     const child = this.ctx.spawn(this.spec.command, this.spec.args, {
       cwd: this.spec.cwd,
       env: this.spec.env,
@@ -81,7 +119,7 @@ export class Service {
       let pending = "";
       stream?.setEncoding("utf8");
       stream?.on("data", (text: string) => {
-        this.log?.write(text);
+        this.writeLog(text);
         const parts = (pending + text).split(/\r?\n/);
         pending = parts.pop() ?? "";
         for (const line of parts) this.line(line);

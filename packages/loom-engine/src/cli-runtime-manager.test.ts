@@ -233,7 +233,7 @@ describe("LoomCliRuntimeManager", () => {
     mkdirSync(join(homeDir, ".kimi-code", "credentials"), { recursive: true });
     mkdirSync(join(homeDir, ".hermes"), { recursive: true });
     mkdirSync(join(homeDir, ".dsh"), { recursive: true });
-    writeFileSync(join(homeDir, ".cursor", "cli-config.json"), JSON.stringify({ model: "auto" }));
+    writeFileSync(join(homeDir, ".cursor", "auth.json"), JSON.stringify({ accessToken: "cur-tok" }));
     writeFileSync(join(homeDir, ".grok", "auth.json"), JSON.stringify({ token: "grok-tok" }));
     writeFileSync(
       join(homeDir, ".kimi-code", "credentials", "kimi-code.json"),
@@ -300,6 +300,47 @@ describe("LoomCliRuntimeManager", () => {
     const reenabledGrok = await manager.saveConfig("grok", { enabled: true });
     expect(reenabledGrok.enabled).toBe(true);
     expect((await manager.listActiveChatProviders()).map((p) => p.id)).toContain("grok");
+    manager.dispose();
+  });
+
+  it("rejects non-credential config files as false-positive CLI logins", async () => {
+    const root = makeTempDir("loom-cli-strict-auth-");
+    const homeDir = join(root, "home");
+    mkdirSync(join(homeDir, ".cursor"), { recursive: true });
+    mkdirSync(join(homeDir, ".codex"), { recursive: true });
+    mkdirSync(join(homeDir, ".grok"), { recursive: true });
+    mkdirSync(join(homeDir, ".hermes"), { recursive: true });
+    // Plain settings or empty/comment-only files must NOT report loggedIn: true.
+    writeFileSync(join(homeDir, ".cursor", "cli-config.json"), JSON.stringify({ model: "auto" }));
+    writeFileSync(join(homeDir, ".codex", "auth.json"), JSON.stringify({ auth_mode: "none" }));
+    writeFileSync(join(homeDir, ".grok", "auth.json"), JSON.stringify({ token: "" }));
+    writeFileSync(join(homeDir, ".hermes", ".env"), "# comment only\nXAI_API_KEY=\n");
+
+    const manager = new LoomCliRuntimeManager({
+      configFilePath: join(root, "loom-cli-config.json"),
+      cipher: testCipher,
+      managementEnabled: true,
+      deps: {
+        homedir: () => homeDir,
+        env: {},
+        execFileImpl: async (file, args) => {
+          if (args[0] === "--version") {
+            return { stdout: "1.0.0", stderr: "" };
+          }
+          if (file === "cursor-agent" && args[0] === "status") {
+            return { stdout: "Not logged in", stderr: "" };
+          }
+          throw new Error(`ENOENT ${file}`);
+        },
+      },
+    });
+
+    const snapshot = await manager.listSnapshot();
+    for (const id of ["cursor-agent", "codex", "grok", "hermes"] as const) {
+      const entry = snapshot.providers.find((p) => p.id === id);
+      expect(entry?.installed).toBe(true);
+      expect(entry?.loggedIn).toBe(false);
+    }
     manager.dispose();
   });
 

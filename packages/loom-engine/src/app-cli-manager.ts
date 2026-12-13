@@ -5,6 +5,7 @@ import { access, readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { discoverVersionManagerBinDirs } from "./cli-path.js";
 import { isMissingFileError, writeFileAtomically } from "./fs-utils.js";
 
 const execFileAsync = promisify(nodeExecFile);
@@ -657,15 +658,22 @@ export class LoomAppCliManager {
   private readonly execFile: ExecFileRunner;
   private readonly spawn: SpawnRunner;
   private readonly useExecFileForInstall: boolean;
+  private readonly loginTimeoutMs: number;
   private stateWrites: Promise<void> = Promise.resolve();
   private readonly busyApps = new Set<AppCliId>();
   private readonly installProgressMap = new Map<AppCliId, AppCliInstallProgress>();
+  private readonly activeLoginProcesses = new Map<
+    AppCliId,
+    { child: ChildProcess; timeout: ReturnType<typeof setTimeout> }
+  >();
+  private readonly activeInstallProcesses = new Set<ChildProcess>();
 
   constructor(options: {
     dataDir: string;
     homeDir?: string;
     execFile?: ExecFileRunner;
     spawn?: SpawnRunner;
+    loginTimeoutMs?: number;
   }) {
     this.dataDir = path.resolve(options.dataDir);
     this.homeDir = options.homeDir ?? os.homedir();
@@ -674,6 +682,35 @@ export class LoomAppCliManager {
       ((file, args, opts) => execFileAsync(file, [...args], { ...opts, encoding: "utf8" }));
     this.spawn = options.spawn ?? ((cmd, args, opts) => nodeSpawn(cmd, [...args], opts));
     this.useExecFileForInstall = Boolean(options.execFile && !options.spawn);
+    this.loginTimeoutMs = options.loginTimeoutMs ?? 10 * 60 * 1000;
+  }
+
+  private terminateChild(child: ChildProcess): void {
+    try {
+      if (child.exitCode === null && child.signalCode === null) {
+        child.kill("SIGTERM");
+      }
+    } catch {
+      // Child already exited.
+    }
+  }
+
+  private cancelActiveLogin(appId: AppCliId): void {
+    const active = this.activeLoginProcesses.get(appId);
+    if (!active) return;
+    clearTimeout(active.timeout);
+    this.activeLoginProcesses.delete(appId);
+    this.terminateChild(active.child);
+  }
+
+  dispose(): void {
+    for (const appId of [...this.activeLoginProcesses.keys()]) {
+      this.cancelActiveLogin(appId);
+    }
+    for (const child of [...this.activeInstallProcesses]) {
+      this.terminateChild(child);
+    }
+    this.activeInstallProcesses.clear();
   }
 
   private async readState(): Promise<PersistedAppCliState> {
@@ -721,8 +758,16 @@ export class LoomAppCliManager {
     const existingEntries = (process.env.PATH ?? "").split(path.delimiter).filter(Boolean);
     const extraSystemBins =
       process.platform === "win32" ? [] : ["/opt/homebrew/bin", "/usr/local/bin"];
+    const versionManagerBins = discoverVersionManagerBinDirs(this.homeDir);
     const merged = [
-      ...new Set([npmBin, customBin, localBin, ...extraSystemBins, ...existingEntries]),
+      ...new Set([
+        npmBin,
+        customBin,
+        localBin,
+        ...versionManagerBins,
+        ...extraSystemBins,
+        ...existingEntries,
+      ]),
     ];
     const proxy =
       appId &&
@@ -909,6 +954,7 @@ export class LoomAppCliManager {
         env: options.env,
         stdio: ["ignore", "pipe", "pipe"],
       });
+      this.activeInstallProcesses.add(child);
       let output = "";
       let percent = options.startPercent;
       let settled = false;
@@ -916,6 +962,7 @@ export class LoomAppCliManager {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
+        this.activeInstallProcesses.delete(child);
         if (err) reject(err);
         else resolve();
       };
@@ -1195,10 +1242,24 @@ export class LoomAppCliManager {
         }
       }
       await this.updateAppState(appId, { lastError: null });
+      this.cancelActiveLogin(appId);
       const child = this.spawn(binaryPath, args, {
         env: this.envWithManagedBins(appId),
         stdio: [appId === "github" ? "pipe" : "ignore", "pipe", "pipe"],
       });
+      const releaseTrackedLogin = () => {
+        const tracked = this.activeLoginProcesses.get(appId);
+        if (tracked?.child === child) {
+          clearTimeout(tracked.timeout);
+          this.activeLoginProcesses.delete(appId);
+        }
+      };
+      const loginLifetimeTimer = setTimeout(() => {
+        releaseTrackedLogin();
+        this.terminateChild(child);
+      }, this.loginTimeoutMs);
+      loginLifetimeTimer.unref?.();
+      this.activeLoginProcesses.set(appId, { child, timeout: loginLifetimeTimer });
 
       const outcome = await new Promise<{
         authUrl?: string;
@@ -1241,6 +1302,7 @@ export class LoomAppCliManager {
         child.stdout?.on("data", onChunk);
         child.stderr?.on("data", onChunk);
         child.once("exit", (code) => {
+          releaseTrackedLogin();
           const exitedCode = code ?? 1;
           void (async () => {
             if (exitedCode === 0) {
@@ -1268,9 +1330,10 @@ export class LoomAppCliManager {
           })();
           finish({ authUrl, deviceCode, exited: exitedCode, output: buffer });
         });
-        child.once("error", (err) =>
-          finish({ exited: 1, output: err instanceof Error ? err.message : String(err) }),
-        );
+        child.once("error", (err) => {
+          releaseTrackedLogin();
+          finish({ exited: 1, output: err instanceof Error ? err.message : String(err) });
+        });
         const timer = setTimeout(() => finish({ authUrl, deviceCode, output: buffer }), 4_000);
       });
 

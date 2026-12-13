@@ -239,6 +239,8 @@ const EN = {
   compatLoadFail: 'Failed to load canvas state',
   compatCheckFail: 'Failed to check canvas state',
   compatSaveFail: 'Failed to save canvas state',
+  compatSaveErrorBanner: 'Canvas changes could not be saved. Retrying automatically…',
+  compatSaveRetryNow: 'Retry now',
   presentationAgentPrompt: (input: {
     lengthLabel: string;
     lengthDetail: string;
@@ -502,6 +504,8 @@ const ZH = {
   compatLoadFail: '[安全-agent] 加载兼容状态失败',
   compatCheckFail: '[安全-agent] 检查兼容状态失败',
   compatSaveFail: '[安全-agent] 批量保存状态失败',
+  compatSaveErrorBanner: '画布改动暂未保存成功，正在自动重试…',
+  compatSaveRetryNow: '立即重试',
   presentationAgentPrompt: (input: {
     lengthLabel: string;
     lengthDetail: string;

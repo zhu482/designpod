@@ -382,6 +382,27 @@ export const codexCliAgent: JsonCliDescriptor = {
   createLineParser: createCodexParser,
 };
 
+const CURSOR_AGENT_MAX_ARGV_PROMPT_CHARS = process.platform === "win32" ? 20_000 : 96_000;
+const CURSOR_AGENT_TRIM_MARKER =
+  "\n\n[... middle conversation history trimmed to fit CLI argument limit ...]\n\n";
+
+/**
+ * `cursor-agent -p` only accepts its prompt as a positional CLI argument (stdin is not read).
+ * Bound the prompt length below OS argv limits (32KB on Windows, 128KB per-arg on Linux) while
+ * preserving the leading assistant instructions and the trailing user request.
+ */
+export function boundCursorAgentArgvPrompt(
+  prompt: string,
+  maxChars = CURSOR_AGENT_MAX_ARGV_PROMPT_CHARS,
+): string {
+  if (prompt.length <= maxChars) return prompt;
+  const available = Math.max(0, maxChars - CURSOR_AGENT_TRIM_MARKER.length);
+  if (available <= 0) return prompt.slice(-maxChars);
+  const headBudget = Math.floor(available * 0.4);
+  const tailBudget = available - headBudget;
+  return `${prompt.slice(0, headBudget)}${CURSOR_AGENT_TRIM_MARKER}${prompt.slice(prompt.length - tailBudget)}`;
+}
+
 export const cursorAgentCliAgent: JsonCliDescriptor = {
   id: "cursor-agent-cli",
   label: "Cursor Agent CLI",
@@ -403,7 +424,7 @@ export const cursorAgentCliAgent: JsonCliDescriptor = {
         "--stream-partial-output",
         ...modelArgs,
         ...resumeArgs,
-        prompt,
+        boundCursorAgentArgvPrompt(prompt),
       ],
     };
   },

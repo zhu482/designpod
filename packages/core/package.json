@@ -204,6 +204,11 @@
       "types": "./src/node/desktop-stack-identity.ts",
       "development": "./src/node/desktop-stack-identity.ts",
       "default": "./src/node/desktop-stack-identity.ts"
+    },
+    "./node/cli-path": {
+      "types": "./src/node/cli-path.ts",
+      "development": "./src/node/cli-path.ts",
+      "default": "./src/node/cli-path.ts"
     }
   },
   "scripts": {

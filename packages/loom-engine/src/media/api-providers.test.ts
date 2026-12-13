@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  assertSafeMediaDownloadUrl,
   renderApiImage,
   renderApiMusic,
   renderApiVideo,
@@ -521,5 +522,25 @@ describe("loom media catalog & providers", () => {
     const musicPath = doneMusic.file?.path ?? "";
     expect(musicPath).not.toBe("");
     expect(writtenFiles.get(musicPath)?.equals(mp3Bytes)).toBe(true);
+  });
+
+  it("blocks SSRF media download URLs targeting loopback, private LAN, metadata, or non-HTTP protocols", () => {
+    expect(assertSafeMediaDownloadUrl("https://cdn.example.com/out.png").hostname).toBe(
+      "cdn.example.com",
+    );
+    for (const blocked of [
+      "http://127.0.0.1:8080/secret",
+      "http://localhost:5173/api/internal",
+      "http://169.254.169.254/latest/meta-data/",
+      "http://metadata.google.internal/computeMetadata/v1/",
+      "http://192.168.1.10/admin",
+      "http://10.0.0.5/internal",
+      "http://[::1]:3000/secret",
+      "http://[fe80::1]/link-local",
+      "file:///etc/passwd",
+      "https://user:pass@cdn.example.com/a.png",
+    ]) {
+      expect(() => assertSafeMediaDownloadUrl(blocked)).toThrow();
+    }
   });
 });

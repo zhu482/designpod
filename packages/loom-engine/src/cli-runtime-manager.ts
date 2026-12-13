@@ -18,6 +18,7 @@ import type {
   LoomCliProviderId,
   LoomCliProviderStatus,
 } from "@designpod/canvas-contracts/ipc";
+import { discoverVersionManagerBinDirs } from "./cli-path.js";
 import { isMissingFileError, writeFileAtomically } from "./fs-utils.js";
 import { isLoomZhLocale, pickLoomText } from "./locale-utils.js";
 import type { LoomMediaSecretCipher } from "./media/config-store.js";
@@ -551,6 +552,7 @@ function augmentedEnv(baseEnv: NodeJS.ProcessEnv, home: string): NodeJS.ProcessE
     path.join(home, ".grok", "bin"),
     path.join(home, ".hermes", "bin"),
     path.join(home, ".npm-global", "bin"),
+    ...discoverVersionManagerBinDirs(home),
     "/opt/homebrew/bin",
     "/usr/local/bin",
   ];
@@ -610,6 +612,72 @@ async function fileExists(filePath: string): Promise<boolean> {
   try {
     await access(filePath);
     return true;
+  } catch {
+    return false;
+  }
+}
+
+const CREDENTIAL_KEY_PATTERN =
+  /(?:^|_|-)(?:access|refresh|id|auth|session|oauth|bearer)?_?token$|api_?key$|_key$|secret$|^jwt$|^cookie$/i;
+const PLACEHOLDER_CREDENTIAL_VALUES = new Set(["none", "null", "undefined", "false"]);
+
+function objectHasCredentialToken(value: unknown, depth = 0): boolean {
+  if (depth > 4 || !value || typeof value !== "object") return false;
+  if (Array.isArray(value)) {
+    return value.some((item) => objectHasCredentialToken(item, depth + 1));
+  }
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof entry === "string") {
+      const trimmed = entry.trim();
+      if (
+        trimmed.length > 0 &&
+        !PLACEHOLDER_CREDENTIAL_VALUES.has(trimmed.toLowerCase()) &&
+        CREDENTIAL_KEY_PATTERN.test(key)
+      ) {
+        return true;
+      }
+      continue;
+    }
+    if (entry && typeof entry === "object" && objectHasCredentialToken(entry, depth + 1)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+async function jsonFileHasCredentialToken(filePath: string): Promise<boolean> {
+  try {
+    await access(filePath);
+    const raw = await readFile(filePath, "utf8");
+    return objectHasCredentialToken(JSON.parse(raw) as unknown);
+  } catch {
+    return false;
+  }
+}
+
+async function envFileHasAssignedSecret(filePath: string): Promise<boolean> {
+  try {
+    const raw = await readFile(filePath, "utf8");
+    for (const rawLine of raw.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith("#")) continue;
+      const eqIdx = line.indexOf("=");
+      if (eqIdx <= 0) continue;
+      const key = line.slice(0, eqIdx).replace(/^export\s+/, "").trim();
+      const val = line
+        .slice(eqIdx + 1)
+        .trim()
+        .replace(/^(['"])(.*)\1$/, "$2")
+        .trim();
+      if (
+        val.length > 0 &&
+        !PLACEHOLDER_CREDENTIAL_VALUES.has(val.toLowerCase()) &&
+        CREDENTIAL_KEY_PATTERN.test(key)
+      ) {
+        return true;
+      }
+    }
+    return false;
   } catch {
     return false;
   }
@@ -1404,10 +1472,10 @@ export class LoomCliRuntimeManager {
         return { loggedIn: true, authSummary: "已通过 OPENAI_API_KEY 就绪" };
       }
       const codexHome = mergedEnv.CODEX_HOME?.trim() || path.join(home, ".codex");
-      if (await fileHasNonEmptyJson(path.join(codexHome, "auth.json"))) {
+      if (await jsonFileHasCredentialToken(path.join(codexHome, "auth.json"))) {
         return { loggedIn: true, authSummary: "已登录 Codex 订阅账号（~/.codex/auth.json）" };
       }
-      return { loggedIn: false, authSummary: "尚未登录 Codex（缺少 ~/.codex/auth.json）" };
+      return { loggedIn: false, authSummary: "尚未登录 Codex（缺少有效 ~/.codex/auth.json 凭证）" };
     }
 
     if (descriptor.id === "opencode") {
@@ -1458,13 +1526,24 @@ export class LoomCliRuntimeManager {
       }
       const cursorCandidates = [
         path.join(home, ".cursor", "auth.json"),
-        path.join(home, ".cursor", "cli-config.json"),
         path.join(home, ".cursor", "agent-cli-state.json"),
       ];
       for (const candidate of cursorCandidates) {
-        if (await fileHasNonEmptyJson(candidate)) {
+        if (await jsonFileHasCredentialToken(candidate)) {
           return { loggedIn: true, authSummary: "已检测到本地 Cursor CLI 登录配置" };
         }
+      }
+      try {
+        const res = await this.#deps.execFileImpl(descriptor.binary, ["status"], {
+          env: mergedEnv,
+          timeout: 3000,
+        });
+        const text = stripAnsi(`${res.stdout}\n${res.stderr}`).trim();
+        if (/logged\s*in/i.test(text) && !/not\s+logged\s*in/i.test(text)) {
+          return { loggedIn: true, authSummary: "已登录 Cursor 账号" };
+        }
+      } catch {
+        // Not logged in or status subcommand unavailable.
       }
       return { loggedIn: false, authSummary: "请运行 cursor-agent login 或配置 CURSOR_API_KEY" };
     }
@@ -1474,7 +1553,7 @@ export class LoomCliRuntimeManager {
         return { loggedIn: true, authSummary: "已通过 XAI_API_KEY 就绪" };
       }
       const grokHome = mergedEnv.GROK_HOME?.trim() || path.join(home, ".grok");
-      if (await fileHasNonEmptyJson(path.join(grokHome, "auth.json"))) {
+      if (await jsonFileHasCredentialToken(path.join(grokHome, "auth.json"))) {
         return { loggedIn: true, authSummary: "已登录 Grok 订阅账号（~/.grok/auth.json）" };
       }
       return {
@@ -1501,8 +1580,8 @@ export class LoomCliRuntimeManager {
     if (descriptor.id === "hermes") {
       const hermesHome = mergedEnv.HERMES_HOME?.trim() || path.join(home, ".hermes");
       if (
-        (await fileHasNonEmptyJson(path.join(hermesHome, "auth.json"))) ||
-        (await fileNonEmpty(path.join(hermesHome, ".env")))
+        (await jsonFileHasCredentialToken(path.join(hermesHome, "auth.json"))) ||
+        (await envFileHasAssignedSecret(path.join(hermesHome, ".env")))
       ) {
         return { loggedIn: true, authSummary: "已检测到 Hermes 本地认证配置" };
       }

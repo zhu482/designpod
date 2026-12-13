@@ -5,6 +5,7 @@ import type { AgentRunRequest, AgentRuntime, AgentRuntimeEvent } from "@designpo
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { agentCli } from "../../cli-models/agent-clis.js";
 import {
+  boundCursorAgentArgvPrompt,
   codexCliAgent,
   cursorAgentCliAgent,
   deepseekCliAgent,
@@ -228,6 +229,20 @@ console.log(JSON.stringify({ type: "result", is_error: false, result: "Hello!", 
       },
       { type: "done", text: "Hello!" },
     ]);
+  });
+
+  it("bounds oversized Cursor Agent argv prompts while keeping instructions head and latest user tail", () => {
+    const shortPrompt = "Keep short prompts verbatim";
+    expect(boundCursorAgentArgvPrompt(shortPrompt, 1000)).toBe(shortPrompt);
+
+    const head = "[Assistant context]\nImportant design instructions\n[/Assistant context]\n";
+    const middle = "X".repeat(5_000);
+    const tail = "\n[User]: Please redesign the onboarding card";
+    const bounded = boundCursorAgentArgvPrompt(`${head}${middle}${tail}`, 500);
+    expect(bounded.length).toBeLessThanOrEqual(500);
+    expect(bounded.startsWith("[Assistant context]")).toBe(true);
+    expect(bounded.endsWith("Please redesign the onboarding card")).toBe(true);
+    expect(bounded).toContain("trimmed to fit CLI argument limit");
   });
 
   it("streams DeepSeek Harness (dsh headless --json) turns and clears broken resume sessions", async () => {

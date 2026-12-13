@@ -1,7 +1,9 @@
 import type { ChildProcess } from "node:child_process";
+import { spawn } from "node:child_process";
 import { lstatSync, mkdirSync, mkdtempSync, readdirSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
+import { discoverVersionManagerBinDirs } from "@designpod/core/node/cli-path";
 import { getLogger } from "@designpod/logging";
 
 /**
@@ -66,6 +68,12 @@ const PASSTHROUGH_ENV = new Set([
 
 const LOOPBACK_NO_PROXY_HOSTS = ["127.0.0.1", "localhost", "::1"] as const;
 
+function isIpv6CidrNoProxyEntry(entry: string): boolean {
+  // macOS proxy bypass lists often include IPv6 CIDRs like `fe80::/10` or `fc00::/7`,
+  // which break NO_PROXY parsers in Go/Rust/Node CLI runtimes.
+  return entry.includes(":") && entry.includes("/");
+}
+
 /**
  * Ensures CLI subprocesses always bypass HTTP(S)/ALL proxies (both env and OS system proxies)
  * for loopback addresses so local ODB MCP tool servers remain reachable.
@@ -77,7 +85,7 @@ export function ensureLoopbackNoProxy(env: Record<string, string>): void {
     if (!raw) continue;
     for (const part of raw.split(",")) {
       const trimmed = part.trim();
-      if (!trimmed) continue;
+      if (!trimmed || isIpv6CidrNoProxyEntry(trimmed)) continue;
       const key = trimmed.toLowerCase();
       if (seen.has(key)) continue;
       seen.add(key);
@@ -119,6 +127,7 @@ export function cliEnv(
       join(home, ".grok", "bin"),
       join(home, ".hermes", "bin"),
       join(home, ".npm-global", "bin"),
+      ...discoverVersionManagerBinDirs(home),
     ];
     const systemBinPaths = ["/opt/homebrew/bin", "/usr/local/bin"];
     const systemSet = new Set(["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]);
@@ -149,6 +158,22 @@ export function stopProcessTree(child: ChildProcess): void {
   stoppedProcesses.add(child);
   if (child.exitCode !== null || child.signalCode !== null) return;
   try {
+    if (process.platform === "win32" && child.pid) {
+      // On Windows, child.kill() only stops the wrapper process and leaves CLI grandchildren alive.
+      const killer = spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], {
+        stdio: "ignore",
+        windowsHide: true,
+      });
+      killer.unref?.();
+      killer.once("error", () => {
+        try {
+          child.kill("SIGKILL");
+        } catch {
+          // Already exited.
+        }
+      });
+      return;
+    }
     if (process.platform !== "win32" && child.pid) process.kill(-child.pid, "SIGKILL");
     else child.kill("SIGKILL");
   } catch (error) {

@@ -1,0 +1,123 @@
+// @vitest-environment jsdom
+import React, { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CanvasCompatProvider, useCanvasState } from "./canvas-compat";
+
+function TestCanvasEditor() {
+  const [title, setTitle] = useCanvasState("testTitle", "initial");
+  return (
+    <button
+      type="button"
+      data-testid="mutate-btn"
+      onClick={() => setTitle(`${title}-edited`)}
+    >
+      {title}
+    </button>
+  );
+}
+
+describe("CanvasProvider save-error visibility and beforeunload protection", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(async () => {
+    await act(async () => {
+      root.unmount();
+    });
+    container.remove();
+    vi.restoreAllMocks();
+  });
+
+  it("shows a retryable save-error banner when PATCH fails, guards beforeunload, and clears once retry succeeds", async () => {
+    let shouldFailPatch = true;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (method === "GET" && url.includes("/canvas/state")) {
+        return new Response(
+          JSON.stringify({ ok: true, state: { testTitle: "initial" }, revision: 1 }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (method === "PATCH" && url.includes("/canvas/state")) {
+        if (shouldFailPatch) {
+          return new Response(JSON.stringify({ error: "disk full" }), {
+            status: 500,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        return new Response(
+          JSON.stringify({ ok: true, state: { testTitle: "initial-edited" }, revision: 2 }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({ ok: true, revision: 1 }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    await act(async () => {
+      root.render(
+        <CanvasCompatProvider requestContext={{ agentId: "agent-1", projectId: "proj-1" }}>
+          <TestCanvasEditor />
+        </CanvasCompatProvider>,
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // Clean state: no banner and beforeunload is NOT intercepted.
+    expect(container.querySelector('[data-testid="canvas-save-error-banner"]')).toBeNull();
+    const cleanUnload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(cleanUnload);
+    expect(cleanUnload.defaultPrevented).toBe(false);
+
+    // Mutate canvas state -> pending debounce -> beforeunload MUST intercept.
+    const mutateBtn = container.querySelector('[data-testid="mutate-btn"]') as HTMLButtonElement;
+    expect(mutateBtn).not.toBeNull();
+    await act(async () => {
+      mutateBtn.click();
+    });
+    const dirtyUnload = new Event("beforeunload", { cancelable: true });
+    await act(async () => {
+      window.dispatchEvent(dirtyUnload);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(dirtyUnload.defaultPrevented).toBe(true);
+
+    // PATCH failed -> visible save-error banner appears and beforeunload keeps guarding.
+    const banner = container.querySelector('[data-testid="canvas-save-error-banner"]');
+    expect(banner).not.toBeNull();
+    const failedUnload = new Event("beforeunload", { cancelable: true });
+    await act(async () => {
+      window.dispatchEvent(failedUnload);
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(failedUnload.defaultPrevented).toBe(true);
+
+    // Click "Retry now" after server recovers -> banner disappears and beforeunload is clear.
+    shouldFailPatch = false;
+    const retryBtn = banner?.querySelector("button") as HTMLButtonElement;
+    expect(retryBtn).not.toBeNull();
+    await act(async () => {
+      retryBtn.click();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    expect(container.querySelector('[data-testid="canvas-save-error-banner"]')).toBeNull();
+    const recoveredUnload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(recoveredUnload);
+    expect(recoveredUnload.defaultPrevented).toBe(false);
+  });
+});

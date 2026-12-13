@@ -141,6 +141,74 @@ function volcengineSizeFor(modelId: string, aspect?: string, resolution?: string
   return "1024x1024";
 }
 
+const CLOUD_METADATA_HOSTS = new Set([
+  "169.254.169.254",
+  "metadata.google.internal",
+  "metadata.goog",
+  "100.100.100.200",
+]);
+
+function isBlockedMediaDownloadHost(rawHostname: string): boolean {
+  const host = rawHostname
+    .trim()
+    .toLowerCase()
+    .replace(/^\[|\]$/g, "")
+    .replace(/\.$/, "")
+    .replace(/^::ffff:/, "");
+  if (!host) return true;
+  if (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host === "0.0.0.0" ||
+    host === "::1" ||
+    host === "::" ||
+    CLOUD_METADATA_HOSTS.has(host)
+  ) {
+    return true;
+  }
+  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (ipv4) {
+    const a = Number(ipv4[1]);
+    const b = Number(ipv4[2]);
+    if (a === 127 || a === 10 || a === 0) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    return false;
+  }
+  // IPv6 link-local (fe80::/10) and unique local (fc00::/7).
+  if (host.includes(":")) {
+    if (/^fe[89ab][0-9a-f]?:/i.test(host) || /^f[cd][0-9a-f]{0,2}:/i.test(host)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Guards server-side downloads of provider-returned media URLs against SSRF into
+ * loopback, link-local, private LAN, or cloud metadata endpoints.
+ */
+export function assertSafeMediaDownloadUrl(rawUrl: string): URL {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new Error("Media download URL is invalid.");
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error(`Blocked media download protocol: ${parsed.protocol}`);
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error("Blocked media download URL containing embedded credentials.");
+  }
+  if (isBlockedMediaDownloadHost(parsed.hostname)) {
+    throw new Error(`Blocked media download to non-public host: ${parsed.hostname}`);
+  }
+  return parsed;
+}
+
 async function extractOpenAIImageBytes(
   data: DynamicRecord,
   tag: string,
@@ -161,7 +229,8 @@ async function extractOpenAIImageBytes(
     return Buffer.from(raw, "base64");
   }
   if (typeof entry.url === "string" && entry.url) {
-    const imgResp = await fetchImpl(entry.url, {
+    const safeUrl = assertSafeMediaDownloadUrl(entry.url);
+    const imgResp = await fetchImpl(safeUrl.toString(), {
       signal: AbortSignal.timeout(IMAGE_REQUEST_TIMEOUT_MS),
     });
     if (!imgResp.ok) {
@@ -616,7 +685,8 @@ async function renderOpenRouterImage(req: ApiImageRenderRequest): Promise<ApiIma
   if (b64Match?.[1]) {
     bytes = Buffer.from(b64Match[1], "base64");
   } else if (dataUrl.startsWith("http")) {
-    const imgResp = await fetchImpl(dataUrl, {
+    const safeUrl = assertSafeMediaDownloadUrl(dataUrl);
+    const imgResp = await fetchImpl(safeUrl.toString(), {
       signal: AbortSignal.timeout(IMAGE_REQUEST_TIMEOUT_MS),
     });
     if (!imgResp.ok) {
@@ -1026,7 +1096,8 @@ async function renderVolcengineVideo(req: ApiVideoRenderRequest): Promise<ApiIma
     );
   }
 
-  const dlResp = await fetchImpl(videoUrl, {
+  const safeVideoUrl = assertSafeMediaDownloadUrl(videoUrl);
+  const dlResp = await fetchImpl(safeVideoUrl.toString(), {
     signal: AbortSignal.timeout(VIDEO_REQUEST_TIMEOUT_MS),
   });
   if (!dlResp.ok) {
@@ -1244,12 +1315,12 @@ async function renderOpenRouterVideo(req: ApiVideoRenderRequest): Promise<ApiIma
     );
   }
 
-  const parsedUrl = new URL(contentUrl);
+  const parsedUrl = assertSafeMediaDownloadUrl(contentUrl);
   const dlHeaders: Record<string, string> = {};
   if (parsedUrl.hostname === "openrouter.ai" || parsedUrl.hostname.endsWith(".openrouter.ai")) {
     dlHeaders.authorization = `Bearer ${apiKey}`;
   }
-  const dlResp = await fetchImpl(contentUrl, {
+  const dlResp = await fetchImpl(parsedUrl.toString(), {
     headers: dlHeaders,
     signal: AbortSignal.timeout(VIDEO_REQUEST_TIMEOUT_MS),
   });
@@ -1410,7 +1481,8 @@ async function renderGrokApiVideo(req: ApiVideoRenderRequest): Promise<ApiImageR
     );
   }
 
-  const dlResp = await fetchImpl(videoUrl, {
+  const safeVideoUrl = assertSafeMediaDownloadUrl(videoUrl);
+  const dlResp = await fetchImpl(safeVideoUrl.toString(), {
     signal: AbortSignal.timeout(VIDEO_REQUEST_TIMEOUT_MS),
   });
   if (!dlResp.ok) {

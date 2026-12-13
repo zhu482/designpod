@@ -11,6 +11,7 @@ import type {
   DesktopLocalStackState,
   DesktopUpdateState,
 } from "@designpod/contracts";
+import { discoverVersionManagerBinDirs } from "@designpod/core/node/cli-path";
 import { bestEffort } from "@designpod/logging";
 import { t } from "../i18n.js";
 import { readPrivateFile, writePrivateFile } from "../setup/setup-store.js";
@@ -1015,13 +1016,15 @@ export class NativeStackController extends StackLifecycle {
 
   private baseEnv(): Record<string, string> {
     // A GUI launch may omit the directories where the user installs CLIs.
+    const home = this.deps.env.HOME || homedir();
     const directories = [
       ...(this.deps.env.PATH ?? "").split(":"),
       "/usr/bin",
       "/bin",
       "/usr/sbin",
       "/sbin",
-      path.posix.join(this.deps.env.HOME || homedir(), ".local", "bin"),
+      path.posix.join(home, ".local", "bin"),
+      ...discoverVersionManagerBinDirs(home),
       "/opt/homebrew/bin",
       "/usr/local/bin",
     ];
@@ -1038,7 +1041,8 @@ export class NativeStackController extends StackLifecycle {
       if (!raw) continue;
       for (const part of raw.split(",")) {
         const trimmed = part.trim();
-        if (!trimmed) continue;
+        // Drop IPv6 CIDR bypass entries (e.g. `fe80::/10`, `fc00::/7`) injected by macOS VPN/proxy tools.
+        if (!trimmed || (trimmed.includes(":") && trimmed.includes("/"))) continue;
         const key = trimmed.toLowerCase();
         if (seen.has(key)) continue;
         seen.add(key);
