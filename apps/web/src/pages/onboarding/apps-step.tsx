@@ -190,7 +190,7 @@ export function AppsStep({
       </div>
 
       {/* Middle App Connection Cards */}
-      <div className="rk-scroll my-4 flex min-h-0 flex-1 flex-col justify-center gap-4 overflow-y-auto px-0.5">
+      <div className="rk-scroll my-4 flex min-h-0 flex-1 flex-col justify-center-safe gap-4 overflow-y-auto px-0.5">
         <div>
           <h1 className="text-[24px] leading-[30px] font-semibold tracking-[-0.4px] text-foreground">
             {t`Connect your team workspace`}
