@@ -581,6 +581,8 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
           ...(optString(call.args.industry) ? { industry: optString(call.args.industry) } : {}),
           ...(optString(call.args.category) ? { category: optString(call.args.category) } : {}),
           ...(optString(call.args.style) ? { style: optString(call.args.style) } : {}),
+          ...(optString(call.args.app_style) ? { appStyle: optString(call.args.app_style) } : {}),
+          ...(optString(call.args.view_type) ? { viewType: optString(call.args.view_type) } : {}),
           limit: 1,
         });
         const brand = inspirationService.searchBrandInspiration({ limit: 1 });
@@ -615,6 +617,8 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
         const toneRaw = optString(call.args.tone);
         const carrierRaw = optString(call.args.carrier);
         const sortRaw = optString(call.args.sort);
+        const appStyleRaw = optString(call.args.app_style);
+        const viewTypeRaw = optString(call.args.view_type);
         const mergedQ = [optString(call.args.q), ...(stringList(call.args.queries) ?? [])]
           .filter(Boolean)
           .join(" ")
@@ -624,6 +628,8 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
           scope: scopeRaw,
           platform: platformRaw,
           webScope: webScopeRaw,
+          appStyle: appStyleRaw,
+          viewType: viewTypeRaw,
         });
         const query = {
           ...(resolvedTrack.scope ? { scope: resolvedTrack.scope } : {}),
@@ -645,6 +651,8 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
             ? { fontStyle: optString(call.args.font_style) }
             : {}),
           ...(optString(call.args.density) ? { density: optString(call.args.density) } : {}),
+          ...(appStyleRaw ? { appStyle: appStyleRaw } : {}),
+          ...(viewTypeRaw ? { viewType: viewTypeRaw } : {}),
           ...(optNumber(call.args.min_score) !== undefined
             ? { minScore: Math.round(optNumber(call.args.min_score)!) }
             : {}),

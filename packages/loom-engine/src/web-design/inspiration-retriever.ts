@@ -623,7 +623,7 @@ function pickLocalInspirationRefs(
       prompt,
     );
   const wantsBEnd =
-    /(?:后台|管理后台|管理系统|仪表盘|数据看板|监控台|工作台|控制台|数据表格|b\s*端|dashboard|admin\s*(?:panel|console)|back[- ]?office|analytics\s*panel|data\s*table|console\s*ui)/i.test(
+    /(?:后台|管理后台|管理系统|仪表盘|数据看板|监控台|工作台|控制台|数据表格|b\s*端|软件界面|应用界面|工作区|ai\s*副驾|审批流|看板|编辑器|播放器|设置页|液态玻璃|弥散柔光|轻拟物|精密工程|saas\s*(?:工作台|应用|控制台)|dashboard|admin\s*(?:panel|console)|back[- ]?office|analytics\s*panel|data\s*table|console\s*ui|workbench|copilot|kanban|editor\s*ui|settings\s*page)/i.test(
       prompt,
     );
   const hasAnyFullSite = index.items.some((it) => it.scope === "full-site");
@@ -679,7 +679,11 @@ function pickLocalInspirationRefs(
     getScore: (c) => c.score,
     getGroupKey: (c) => normalizeBrandKey(c.item.title),
     getStyleKey: (c) => buildWebDiversityStyleKey(c.item),
-    poolKey: wantsMobile ? "auto-web-insp:mobile" : "auto-web-insp:full-site",
+    poolKey: wantsMobile
+      ? "auto-web-insp:mobile"
+      : wantsBEnd
+        ? "auto-web-insp:b-end"
+        : "auto-web-insp:full-site",
     minScoreRatio: 0.7,
     candidatePoolCap: 24,
     recordRecent: !process.env.VITEST,
@@ -704,7 +708,12 @@ function pickLocalInspirationRefs(
 
 function readV4SummariesFromIndex(
   candidate: string,
-): { filePath: string; mtimeMs: number; size: number; summaries: DesignSystemAssetSummary[] } | null {
+): {
+  filePath: string;
+  mtimeMs: number;
+  size: number;
+  summaries: DesignSystemAssetSummary[];
+} | null {
   try {
     if (!existsSync(candidate)) return null;
     const stat = statSync(candidate);
@@ -913,9 +922,7 @@ function scoreV4Summary(
 
   if (ctx.track === "b-side-admin" || ctx.track === "b-side-dashboard") {
     if (
-      /(saas|b2b|dashboard|console|analytics|telemetry|admin|数据|看板|监控|后台)/i.test(
-        searchable,
-      )
+      /(saas|b2b|dashboard|console|analytics|telemetry|admin|数据|看板|监控|后台)/i.test(searchable)
     ) {
       score += 6;
       domainHits += 1;

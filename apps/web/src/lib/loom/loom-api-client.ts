@@ -924,6 +924,7 @@ export const loomInspirationApi = {
     if (input.platform) params.set("platform", input.platform);
     if (input.webScope) params.set("webScope", input.webScope);
     if (input.tone) params.set("tone", input.tone);
+    if (input.colorHue) params.set("colorHue", input.colorHue);
     if (input.industry) params.set("industry", input.industry);
     if (input.carrier) params.set("carrier", input.carrier);
     if (input.category) params.set("category", input.category);

@@ -52,11 +52,11 @@ const SHARED_DESIGN_DIRECTOR_LOOP = [
 
 const CATEGORY_CRAFT_GUIDANCE: Readonly<Record<DesignIntentCategory, string>> = {
   webpage:
-    "**网页专项工艺**：优先用块不用框（留白与微明度分层，禁满屏圆角卡片墙与僵尸 3 KPI 条）；中文主标题多用 400/500 纯色字（禁渐变字/紫蓝霓虹/假指标/大尺寸手绘 SVG）；个人库真图走 `existing_assets`，新配图交由 HTML 流式按区块声明（不提前盲传通用 `images[]`），至少含 1 处真实可操作交互。",
+    '**网页/应用专项工艺（先分流再写码）**：① **官网/落地页（`dp-web-design`）**：用块不用框，中文标题 400/500 纯色字（禁渐变字/紫蓝霓虹/假指标/大尺寸手绘 SVG），走 `loom_design_system` 选整站标杆；② **桌面软件/SaaS 工作台/看板/移动端 App（`dp-app-design`）**：优先调 `loom_inspiration(action: "search_web", platform: "web"|"mobile", web_scope: "b-end", app_style, view_type, q)` 从 2,100+ 张 8–9 分应用参考图选风格（如 `minimalism`/`liquid-glass`/`soft-aurora`/`precision-ui`/`tactile-skeuo`）与页面形态，并做通真实搜索、筛选、滑出抽屉与状态反馈；个人库真图走 `existing_assets`。',
   presentation:
     '**演示文稿专项工艺**：先问场合定密度（演讲型少字靠画面，传阅型信息完整；缺场合、受众、页数、气质中两项以上时最多问 3 题并附推荐项，用户说「直接做」就不问）。`loom_generate_artifact(format: "presentation")` 已内置「先写大纲、逐页生成、逐页体检并一轮修补」，你只需一次传全 `slides`、`design_brief`、`design_system_id`、`existing_assets`；要求标题串起来就是故事、每页只讲 1 个观点、相邻页版式不重样、数据只用用户给的；返回 `visualQaCompleted: true` 后直接交付，改单页用 `update_slide`。',
   "visual-media":
-    '**视觉/海报专项工艺**：若个人库已有产品主体/人物表/品牌 Logo，优先通过 `reference_images`（`personal-asset:<id>`）保持主体一致；若用户未给参考图且风格开放，可按 `DesignPod Visual Direction` 轻查一次 `loom_inspiration(action: "search_gallery")` 看图借鉴构图、材质与光影（已有参考图或简单直出时直接跳过）；提示词写清 `[主体] + [景别构图] + [光线材质] + [标题留白安全区]`。',
+    '**视觉/海报专项工艺（`dp-poster-design` · DesignPod Visual Direction 直出闭环）**：直出为主力、按需纯图分层；① 若用户已写详细视觉提示词或已有明确参考图，直接跳过扩写、原样直通调用 `loom_generate_media`（`poster_mode: "bypass"`，零打扰）；② 若用户只给简短一句话需求，`loom_generate_media` 内置闪电导演（2–3 秒自动看 1.5 万图库标杆图不抄脏词 + 套 1+4 正交原型与升维点 + 引号锁死短狠汉字）；③ 个人库已有真产品/人物/Logo 必传 `reference_images`（`personal-asset:<id>`）并绑定 `design_system_id`；④ 修改上版成图或延展多尺寸/同系列时，务必把满意主图传进 `reference_images` 并指定 `edit_mode: "refine"`（保构图定点改字/改色）或 `edit_mode: "extend"`（主图锚定延展 16:9 / 9:16 / 1:1），绝不盲重抽；⑤ 要无字底图或透明抠图时传 `poster_mode: "layered"`（或 `operation: "cutout"`）。',
   storyboard:
     "**分镜专项工艺**：先定角色/场景设定表并绑定参考资产（`personal-asset:<id>`），再按镜头语言（景别、运镜、光影、台词与时长）逐镜生成，确保全片人物服装、产品外观与色调连贯。",
   "brand-campaign":

@@ -4,12 +4,14 @@ import { describe, expect, it } from "vitest";
 import {
   classifyDesignSystemFont,
   classifyDesignSystemHue,
+  classifyDesignSystemWebsiteCategory,
   computeDesignSystemFilterCounts,
   countActiveDesignSystemFilters,
   DESIGN_SYSTEM_DOMAIN_OPTIONS,
   DESIGN_SYSTEM_HUE_OPTIONS,
   DESIGN_SYSTEM_LAYOUT_OPTIONS,
   DESIGN_SYSTEM_STYLE_OPTIONS,
+  DESIGN_SYSTEM_WEBSITE_CATEGORY_OPTIONS,
   EMPTY_DESIGN_SYSTEM_FILTERS,
   matchesDesignSystemFilters,
 } from "./design-system-filters";
@@ -193,10 +195,7 @@ describe("design-system-filters", () => {
     const raw = JSON.parse(readFileSync(indexPath, "utf8")) as {
       summaries: DesignSystemAssetSummary[];
     };
-    const counts = computeDesignSystemFilterCounts(
-      raw.summaries,
-      EMPTY_DESIGN_SYSTEM_FILTERS,
-    );
+    const counts = computeDesignSystemFilterCounts(raw.summaries, EMPTY_DESIGN_SYSTEM_FILTERS);
     for (const h of DESIGN_SYSTEM_HUE_OPTIONS) {
       expect(counts.colorHue[h.id], `hue ${h.id}`).toBeGreaterThan(20);
     }
@@ -212,5 +211,90 @@ describe("design-system-filters", () => {
     expect(counts.fontStyle.sans).toBeGreaterThan(100);
     expect(counts.fontStyle.geometric).toBeGreaterThan(50);
     expect(counts.fontStyle.serif).toBeGreaterThan(40);
+  });
+
+  it("classifies websites into the 8 website categories and filters/counts them", () => {
+    const saasSite = makeSummary({
+      id: "linear",
+      name: "Linear",
+      description: "Issue tracking & software workflow platform",
+      tags: ["saas"],
+      taxonomy: {
+        taxonomyVersion: 1,
+        kind: "design-system",
+        tone: "dark",
+        colorHue: "blue",
+        domain: ["saas", "dev-tech"],
+        style: ["precision"],
+        density: "compact",
+        surfaceScope: "desktop-full",
+        pageType: "landing",
+        heroMedium: "product-ui",
+        layout: "bento",
+        surfaceCraft: "frosted-glass",
+        fontStyle: "sans",
+      },
+    });
+    const studioSite = makeSummary({
+      id: "studio",
+      name: "Atelier Studio",
+      description: "Independent branding agency and digital design studio",
+      tags: ["agency"],
+      taxonomy: {
+        taxonomyVersion: 1,
+        kind: "design-system",
+        tone: "light",
+        colorHue: "neutral",
+        domain: ["creative"],
+        style: ["editorial"],
+        density: "airy",
+        surfaceScope: "desktop-full",
+        pageType: "brand-about",
+        heroMedium: "photography",
+        layout: "single-col",
+        surfaceCraft: "flat-open",
+        fontStyle: "serif",
+      },
+    });
+    const shopSite = makeSummary({
+      id: "shop",
+      name: "Oura Apparel Store",
+      description: "Online shop for minimalist skincare & home goods",
+      tags: ["ecommerce"],
+      taxonomy: {
+        taxonomyVersion: 1,
+        kind: "design-system",
+        tone: "light",
+        colorHue: "neutral",
+        domain: ["consumer"],
+        style: ["minimal"],
+        density: "comfortable",
+        surfaceScope: "desktop-full",
+        pageType: "ecommerce",
+        heroMedium: "photography",
+        layout: "centered",
+        surfaceCraft: "flat-open",
+        fontStyle: "sans",
+      },
+    });
+
+    expect(classifyDesignSystemWebsiteCategory(saasSite)).toBe("saas");
+    expect(classifyDesignSystemWebsiteCategory(studioSite)).toBe("agency");
+    expect(classifyDesignSystemWebsiteCategory(shopSite)).toBe("ecommerce");
+
+    const sample = [saasSite, studioSite, shopSite];
+    const filtered = sample.filter((item) =>
+      matchesDesignSystemFilters(item, {
+        ...EMPTY_DESIGN_SYSTEM_FILTERS,
+        websiteCategory: "agency",
+      }),
+    );
+    expect(filtered.map((x) => x.id)).toEqual(["studio"]);
+
+    const counts = computeDesignSystemFilterCounts(sample, EMPTY_DESIGN_SYSTEM_FILTERS);
+    expect(counts.websiteCategory.saas).toBe(1);
+    expect(counts.websiteCategory.agency).toBe(1);
+    expect(counts.websiteCategory.ecommerce).toBe(1);
+    expect(DESIGN_SYSTEM_WEBSITE_CATEGORY_OPTIONS).toHaveLength(8);
   });
 });

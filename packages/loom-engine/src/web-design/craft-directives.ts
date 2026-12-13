@@ -3,11 +3,19 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const WEB_DESIGN_REFS_REL = join("skills", "dp-web-design", "references");
+const APP_DESIGN_REFS_REL = join("skills", "dp-app-design", "references");
 const HTML_CRAFT_CORE_FILE = "html-craft-core.md";
+const APP_CRAFT_CORE_FILE = "app-craft-core.md";
 const PLAY_TACTILE_FILE = "play-and-tactile-interaction.md";
 
 const PLAY_TACTILE_INTENT_RE =
   /(?:小游戏|抽奖|扭蛋|转盘|盲盒|开箱|刮刮乐|打卡养成|养成游戏|旋钮|拉杆|摇杆|合成器|鼓机|交互玩具|街机|mini-?game|gacha|slot\s*machine|lottery\s*wheel|tactile\s*(?:knob|lever|toy|synth)|arcade|playable\s*game)/i;
+
+const APP_UI_INTENT_RE =
+  /(?:后台|管理后台|管理系统|仪表盘|数据看板|监控台|工作台|控制台|数据表格|b\s*端|软件界面|应用界面|工作区|ai\s*副驾|审批流|看板|编辑器|播放器|设置页|移动端\s*(?:app|应用|界面)|app\s*(?:界面|ui|原型)|saas\s*(?:工作台|应用|控制台)|dashboard|admin\s*(?:panel|console)|back[- ]?office|workbench|copilot|kanban|media\s*player|settings\s*page)/i;
+
+const EXPLICIT_MARKETING_SITE_RE =
+  /(?:官网|品牌站|落地页|着陆页|宣传页|作品集|landing\s*page|brand\s*site|marketing\s*site|portfolio\s*site)/i;
 
 interface CachedFileEntry {
   readonly mtimeMs: number;
@@ -16,6 +24,30 @@ interface CachedFileEntry {
 
 const fileCache = new Map<string, CachedFileEntry>();
 let resolvedRefsDirCache: string | null | undefined;
+let resolvedAppRefsDirCache: string | null | undefined;
+
+/**
+ * Resolves a skill's `references/` directory across local dev workspaces, Vitest runs,
+ * and packaged Electron `odb-server/` bundles.
+ */
+function resolveSkillReferencesDir(relPath: string, explicitStartDir?: string): string | undefined {
+  const startDirs = explicitStartDir
+    ? [explicitStartDir]
+    : [dirname(fileURLToPath(import.meta.url)), process.cwd()];
+  for (const start of startDirs) {
+    let cur = resolve(start);
+    for (let i = 0; i < 8; i += 1) {
+      const candidate = join(cur, relPath);
+      if (existsSync(candidate)) {
+        return candidate;
+      }
+      const parent = dirname(cur);
+      if (parent === cur) break;
+      cur = parent;
+    }
+  }
+  return undefined;
+}
 
 /**
  * Resolves `skills/dp-web-design/references` across local dev workspaces, Vitest runs,
@@ -25,24 +57,22 @@ export function resolveWebDesignReferencesDir(explicitStartDir?: string): string
   if (!explicitStartDir && resolvedRefsDirCache !== undefined) {
     return resolvedRefsDirCache ?? undefined;
   }
-  const startDirs = explicitStartDir
-    ? [explicitStartDir]
-    : [dirname(fileURLToPath(import.meta.url)), process.cwd()];
-  for (const start of startDirs) {
-    let cur = resolve(start);
-    for (let i = 0; i < 8; i += 1) {
-      const candidate = join(cur, WEB_DESIGN_REFS_REL);
-      if (existsSync(candidate)) {
-        if (!explicitStartDir) resolvedRefsDirCache = candidate;
-        return candidate;
-      }
-      const parent = dirname(cur);
-      if (parent === cur) break;
-      cur = parent;
-    }
+  const found = resolveSkillReferencesDir(WEB_DESIGN_REFS_REL, explicitStartDir);
+  if (!explicitStartDir) resolvedRefsDirCache = found ?? null;
+  return found;
+}
+
+/**
+ * Resolves `skills/dp-app-design/references` across local dev workspaces, Vitest runs,
+ * and packaged Electron `odb-server/` bundles.
+ */
+export function resolveAppDesignReferencesDir(explicitStartDir?: string): string | undefined {
+  if (!explicitStartDir && resolvedAppRefsDirCache !== undefined) {
+    return resolvedAppRefsDirCache ?? undefined;
   }
-  if (!explicitStartDir) resolvedRefsDirCache = null;
-  return undefined;
+  const found = resolveSkillReferencesDir(APP_DESIGN_REFS_REL, explicitStartDir);
+  if (!explicitStartDir) resolvedAppRefsDirCache = found ?? null;
+  return found;
 }
 
 /**
@@ -82,6 +112,24 @@ export function loadHtmlCraftCoreDirective(refsDirOverride?: string): string | u
 }
 
 /**
+ * Loads the software/App UI craft core (`skills/dp-app-design/references/app-craft-core.md`).
+ */
+export function loadAppCraftCoreDirective(refsDirOverride?: string): string | undefined {
+  const refsDir = refsDirOverride ?? resolveAppDesignReferencesDir();
+  if (!refsDir) return undefined;
+  return loadWebCraftReferenceMarkdown(APP_CRAFT_CORE_FILE, refsDir);
+}
+
+/**
+ * Returns true when the prompt targets a software/App/dashboard/mobile workbench UI
+ * rather than a marketing landing page or brand website.
+ */
+export function shouldAttachAppUiCraft(prompt: string, title?: string): boolean {
+  const text = `${title ?? ""}\n${prompt}`;
+  return APP_UI_INTENT_RE.test(text) && !EXPLICIT_MARKETING_SITE_RE.test(text);
+}
+
+/**
  * Returns true when the prompt requests a tactile playable experience (mini-game, gacha,
  * lottery wheel, knob/lever/synth toy) that benefits from the specialized play handbook.
  */
@@ -90,18 +138,32 @@ export function shouldAttachPlayTactileCraft(prompt: string, title?: string): bo
 }
 
 /**
- * Loads optional specialized craft handbooks on demand (e.g. tactile play handbook) so normal
- * brand/SaaS pages pay zero extra context tokens while game/toy requests get full craft rules.
+ * Loads optional specialized craft handbooks on demand (e.g. App UI craft or tactile play) so normal
+ * brand/landing pages pay zero extra context tokens while App or game requests get full craft rules.
  */
 export function loadOptionalWebCraftAddons(
   prompt: string,
   title?: string,
   refsDirOverride?: string,
 ): string | undefined {
-  if (!shouldAttachPlayTactileCraft(prompt, title)) return undefined;
-  const playDoc = loadWebCraftReferenceMarkdown(PLAY_TACTILE_FILE, refsDirOverride);
-  if (!playDoc) return undefined;
-  return `[专项玩法与强手感操控手册（自动按需挂载自 skills/dp-web-design/references/${PLAY_TACTILE_FILE}）]\n${playDoc}`;
+  const addons: string[] = [];
+  if (shouldAttachAppUiCraft(prompt, title)) {
+    const appDoc = loadAppCraftCoreDirective(refsDirOverride);
+    if (appDoc) {
+      addons.push(
+        `[软件与 App UI 专项工艺核心（自动按需挂载自 skills/dp-app-design/references/${APP_CRAFT_CORE_FILE}）]\n${appDoc}`,
+      );
+    }
+  }
+  if (shouldAttachPlayTactileCraft(prompt, title)) {
+    const playDoc = loadWebCraftReferenceMarkdown(PLAY_TACTILE_FILE, refsDirOverride);
+    if (playDoc) {
+      addons.push(
+        `[专项玩法与强手感操控手册（自动按需挂载自 skills/dp-web-design/references/${PLAY_TACTILE_FILE}）]\n${playDoc}`,
+      );
+    }
+  }
+  return addons.length > 0 ? addons.join("\n\n") : undefined;
 }
 
 /**

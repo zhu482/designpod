@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
+
+import type { WebInspirationResponse } from "@designpod/canvas-contracts/inspiration";
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
-import type { WebInspirationResponse } from "@designpod/canvas-contracts/inspiration";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
@@ -13,6 +14,8 @@ const searchSlidesInspirationMock = vi.fn();
 const refreshSlidesInspirationMock = vi.fn();
 const searchDatavizInspirationMock = vi.fn();
 const refreshDatavizInspirationMock = vi.fn();
+const searchWebInspirationMock = vi.fn();
+const refreshWebInspirationMock = vi.fn();
 
 vi.mock("../../../lib/loom/loom-api-client", () => ({
   loomInspirationApi: {
@@ -22,8 +25,8 @@ vi.mock("../../../lib/loom/loom-api-client", () => ({
     refreshSlidesInspiration: (...args: unknown[]) => refreshSlidesInspirationMock(...args),
     searchDatavizInspiration: (...args: unknown[]) => searchDatavizInspirationMock(...args),
     refreshDatavizInspiration: (...args: unknown[]) => refreshDatavizInspirationMock(...args),
-    searchWebInspiration: vi.fn(),
-    refreshWebInspiration: vi.fn(),
+    searchWebInspiration: (...args: unknown[]) => searchWebInspirationMock(...args),
+    refreshWebInspiration: (...args: unknown[]) => refreshWebInspirationMock(...args),
     resolveInspirationVideoUrl: (url?: string) => url,
   },
 }));
@@ -261,5 +264,190 @@ describe("LoomWebInspirationView brand launch sync cache resilience", () => {
 
     expect(searchDatavizInspirationMock).toHaveBeenCalledTimes(1);
     expect(host.textContent).toContain("System Architecture Flow");
+  });
+
+  it("renders App carrier with Desktop/Mobile, 8 App categories, Brand Hue, 8 App Visual Styles, and omits Industry", async () => {
+    searchWebInspirationMock.mockReset();
+    searchWebInspirationMock.mockResolvedValue({
+      ...emptySyncResponse(false),
+      total: 1,
+      platformCounts: { web: 6046, mobile: 1202 },
+      webScopeCounts: { all: 6046, fullSite: 0, section: 5565, bEnd: 481 },
+      categories: [
+        { value: "AI \u667a\u80fd", count: 263 },
+        { value: "\u6548\u7387\u534f\u4f5c", count: 360 },
+      ],
+      styles: [{ value: "minimalism", count: 120 }],
+      industries: [{ value: "AI", count: 90 }],
+      items: [
+        {
+          id: "app:1",
+          title: "Raycast AI Chat",
+          thumbnailUrl: "/api/loom/inspiration/web/image/app1.webp",
+          scope: "module",
+          platform: "web",
+          webScope: "b-end",
+          carrier: "screenshot",
+          liveUrl: "https://example.com/app",
+          category: "AI \u667a\u80fd",
+          styles: ["\u6781\u7b80\u4e3b\u4e49"],
+          tags: ["ai"],
+          sourceId: "appinspo",
+          sourceName: "AppInspo",
+          fetchedAt: 1796299200000,
+        },
+      ],
+    });
+
+    await act(async () => {
+      root.render(
+        <I18nProvider i18n={i18n}>
+          <LoomWebInspirationView
+            mode="web"
+            initialPlatform="web"
+            initialWebScope="b-end"
+            searchQuery=""
+            sort="latest"
+            seed={42}
+            refreshSignal={0}
+            onSwitchChannel={vi.fn()}
+            onExtractDesignSystem={vi.fn()}
+          />
+        </I18nProvider>,
+      );
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      await Promise.resolve();
+    });
+
+    expect(host.textContent).toContain("\u754c\u9762\u8f7d\u4f53");
+    expect(host.textContent).toContain("\u7ec8\u7aef\u5e73\u53f0");
+    expect(host.textContent).toContain("\u5e94\u7528\u5206\u7c7b");
+    expect(host.textContent).toContain("AI \u667a\u80fd");
+    expect(host.textContent).toContain("Brand Hue");
+    expect(host.textContent).toContain("Visual Style");
+    expect(host.textContent).toContain("\u6781\u7b80\u4e3b\u4e49");
+    expect(host.textContent).toContain("\u6db2\u6001\u73bb\u7483");
+    expect(host.textContent).toContain("\u5f25\u6563\u67d4\u5149");
+    expect(host.textContent).toContain("\u7cbe\u5bc6\u5de5\u7a0b");
+    expect(host.textContent).toContain("\u8f7b\u62df\u7269");
+    expect(host.textContent).toContain("\u7eb8\u611f\u7f16\u8f91");
+    expect(host.textContent).toContain("\u6ce2\u666e\u649e\u8272");
+    expect(host.textContent).toContain("\u65b0\u7c97\u91ce");
+    expect(host.textContent).not.toContain("Industry");
+    expect(host.textContent).toContain("Raycast AI Chat");
+
+    // Click Liquid Glass style pill and verify style: "liquid-glass" is forwarded
+    const liquidGlassBtn = Array.from(host.querySelectorAll("button")).find((btn) =>
+      btn.textContent?.includes("\u6db2\u6001\u73bb\u7483"),
+    );
+    expect(liquidGlassBtn).toBeDefined();
+    await act(async () => {
+      liquidGlassBtn?.click();
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      await Promise.resolve();
+    });
+    expect(searchWebInspirationMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        platform: "web",
+        webScope: "b-end",
+        style: "liquid-glass",
+      }),
+    );
+
+    // Switch to Mobile platform and verify style: "liquid-glass" is preserved
+    const mobileBtn = Array.from(host.querySelectorAll("button")).find((btn) =>
+      btn.textContent?.includes("\u79fb\u52a8\u7aef"),
+    );
+    expect(mobileBtn).toBeDefined();
+    await act(async () => {
+      mobileBtn?.click();
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      await Promise.resolve();
+    });
+    expect(searchWebInspirationMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        platform: "mobile",
+        style: "liquid-glass",
+      }),
+    );
+
+    // Click blue brand hue swatch and verify colorHue query param is forwarded
+    const blueBtn = host.querySelector('button[aria-label*="Blue"]');
+    expect(blueBtn).not.toBeNull();
+    await act(async () => {
+      (blueBtn as HTMLButtonElement).click();
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      await Promise.resolve();
+    });
+    expect(searchWebInspirationMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        platform: "mobile",
+        style: "liquid-glass",
+        colorHue: "blue",
+      }),
+    );
+  });
+
+  it("renders Website Section carrier with Page Scope & Visual Style while omitting Industry", async () => {
+    searchWebInspirationMock.mockReset();
+    searchWebInspirationMock.mockResolvedValue({
+      ...emptySyncResponse(false),
+      total: 1,
+      platformCounts: { web: 6046, mobile: 1202 },
+      webScopeCounts: { all: 6046, fullSite: 0, section: 5565, bEnd: 481 },
+      categories: [{ value: "Hero \u9996\u5c4f", count: 1057 }],
+      styles: [{ value: "\u6781\u7b80\u514b\u5236", count: 500 }],
+      industries: [{ value: "SaaS", count: 300 }],
+      items: [],
+    });
+
+    await act(async () => {
+      root.render(
+        <I18nProvider i18n={i18n}>
+          <LoomWebInspirationView
+            mode="web"
+            initialPlatform="web"
+            initialWebScope="section"
+            searchQuery=""
+            sort="latest"
+            seed={42}
+            refreshSignal={0}
+            onSwitchChannel={vi.fn()}
+            onExtractDesignSystem={vi.fn()}
+          />
+        </I18nProvider>,
+      );
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      await Promise.resolve();
+    });
+
+    expect(host.textContent).toContain("\u754c\u9762\u8f7d\u4f53");
+    expect(host.textContent).toContain("Page Scope");
+    expect(host.textContent).toContain("\u533a\u5757\u5206\u7c7b");
+    expect(host.textContent).toContain("Visual Style");
+    expect(host.textContent).toContain("\u6781\u7b80\u4e3b\u4e49");
+    expect(host.textContent).toContain("\u745e\u58eb\u7f51\u683c");
+    expect(host.textContent).not.toContain("Industry");
+
+    const swissBtn = Array.from(host.querySelectorAll("button")).find((btn) =>
+      btn.textContent?.includes("\u745e\u58eb\u7f51\u683c"),
+    );
+    expect(swissBtn).toBeDefined();
+    await act(async () => {
+      swissBtn?.click();
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      await Promise.resolve();
+    });
+    expect(searchWebInspirationMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        platform: "web",
+        webScope: "section",
+        style: "swiss-grid",
+      }),
+    );
   });
 });

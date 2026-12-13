@@ -42,12 +42,12 @@ import type { DesignSystemFilterState } from "../../../components/design-system/
 import {
   computeDesignSystemFilterCounts,
   countActiveDesignSystemFilters,
-  DESIGN_SYSTEM_DOMAIN_OPTIONS,
   DESIGN_SYSTEM_FONT_OPTIONS,
   DESIGN_SYSTEM_HUE_OPTIONS,
   DESIGN_SYSTEM_LAYOUT_OPTIONS,
   DESIGN_SYSTEM_STYLE_OPTIONS,
   DESIGN_SYSTEM_TONE_OPTIONS,
+  DESIGN_SYSTEM_WEBSITE_CATEGORY_OPTIONS,
   EMPTY_DESIGN_SYSTEM_FILTERS,
   hasActiveDesignSystemFilters,
 } from "../../../components/design-system/design-system-filters";
@@ -62,6 +62,7 @@ import type { DailyReportChatPayload, NewsActionItem } from "./LoomDailyReportVi
 import { LoomDailyReportView } from "./LoomDailyReportView";
 import type { ExploreSegmentedOption } from "./LoomExploreFilterSidebar";
 import {
+  ExploreBrandHueRow,
   ExploreChannelGroup,
   ExploreFilterGrid,
   ExploreFilterPill,
@@ -564,7 +565,7 @@ export function LoomInspirationView({
     return cachedVisualGalleryEnabled === true ? "visual" : "design-system";
   });
   const [webInitialPlatform, setWebInitialPlatform] = useState<"web" | "mobile">("web");
-  const [webInitialScope, setWebInitialScope] = useState<"all" | "section" | "b-end">("all");
+  const [webInitialScope, setWebInitialScope] = useState<"all" | "section" | "b-end">("section");
   const [slidesInitialScope, setSlidesInitialScope] = useState<PresentationSubScope>(() =>
     initialGalleryChannel === "dataviz" ? "dataviz" : "slides",
   );
@@ -1600,19 +1601,21 @@ export function LoomInspirationView({
               onSelect={handleSelectGalleryChannel}
             />
 
-            <ExploreFilterSection title={t`Platform`}>
+            <ExploreFilterSection
+              title={resolveExploreLabel(msg`UI Carrier`, "\u754c\u9762\u8f7d\u4f53", i18n)}
+            >
               <ExploreSegmentedBar
-                ariaLabel={t`Platform`}
+                ariaLabel={resolveExploreLabel(msg`UI Carrier`, "\u754c\u9762\u8f7d\u4f53", i18n)}
                 columns={2}
                 options={[
-                  { id: "web", label: msg`Web Platform` },
-                  { id: "mobile", label: msg`Mobile` },
+                  { id: "app", label: msg`Apps`, zhFallback: "\u5e94\u7528" },
+                  { id: "website", label: msg`Websites`, zhFallback: "\u7f51\u7ad9" },
                 ]}
-                activeId="web"
-                onSelect={(nextPlatform) => {
-                  if (nextPlatform === "mobile") {
-                    setWebInitialPlatform("mobile");
-                    setWebInitialScope("section");
+                activeId="website"
+                onSelect={(nextCarrier) => {
+                  if (nextCarrier === "app") {
+                    setWebInitialPlatform("web");
+                    setWebInitialScope("b-end");
                     setGalleryChannel("web");
                   }
                 }}
@@ -1622,29 +1625,55 @@ export function LoomInspirationView({
             <ExploreFilterSection title={t`Page Scope`}>
               <ExploreSegmentedBar
                 ariaLabel={t`Page Scope`}
-                columns={4}
+                columns={2}
                 options={[
-                  { id: "all", label: msg`All` },
                   {
                     id: "full-site",
                     label: msg`Full Site`,
+                    zhFallback: "\u6574\u7ad9",
                     title:
                       dsMarketAssets.length > 0
                         ? `${t`Full Site`} (${dsMarketAssets.length})`
                         : undefined,
                   },
-                  { id: "section", label: msg`Page Sections` },
-                  { id: "b-end", label: msg`B2B` },
+                  { id: "section", label: msg`Sections`, zhFallback: "\u533a\u5757" },
                 ]}
                 activeId="full-site"
                 onSelect={(nextScope) => {
-                  if (nextScope === "all" || nextScope === "section" || nextScope === "b-end") {
+                  if (nextScope === "section") {
                     setWebInitialPlatform("web");
-                    setWebInitialScope(nextScope);
+                    setWebInitialScope("section");
                     setGalleryChannel("web");
                   }
                 }}
               />
+            </ExploreFilterSection>
+
+            <ExploreFilterSection
+              title={resolveExploreLabel(msg`Website Category`, "\u7f51\u7ad9\u5206\u7c7b", i18n)}
+            >
+              <ExploreFilterGrid>
+                {DESIGN_SYSTEM_WEBSITE_CATEGORY_OPTIONS.map((opt) => {
+                  const active = dsFilters.websiteCategory === opt.id;
+                  const optLabel = resolveExploreLabel(opt.label, opt.zhFallback, i18n);
+                  const count = dsFilterCounts.websiteCategory[opt.id] ?? 0;
+                  return (
+                    <ExploreFilterPill
+                      key={opt.id}
+                      title={dsMarketAssets.length > 0 ? `${optLabel} (${count})` : optLabel}
+                      active={active}
+                      onClick={() =>
+                        setDsFilters((prev) => ({
+                          ...prev,
+                          websiteCategory: active ? "" : opt.id,
+                        }))
+                      }
+                    >
+                      <span className="truncate">{optLabel}</span>
+                    </ExploreFilterPill>
+                  );
+                })}
+              </ExploreFilterGrid>
             </ExploreFilterSection>
 
             <ExploreFilterSection
@@ -1667,67 +1696,19 @@ export function LoomInspirationView({
             </ExploreFilterSection>
 
             <ExploreFilterSection title={t`Brand Hue`}>
-              <div
-                role="group"
-                aria-label={t`Brand Hue`}
-                className="flex items-center justify-between px-1 py-0.5"
-              >
-                {DESIGN_SYSTEM_HUE_OPTIONS.map((hue) => {
-                  const active = dsFilters.colorHue === hue.id;
-                  const hueLabel = i18n._(hue.label);
-                  const count = dsFilterCounts.colorHue[hue.id] ?? 0;
-                  return (
-                    <button
-                      key={hue.id}
-                      type="button"
-                      title={dsMarketAssets.length > 0 ? `${hueLabel} (${count})` : hueLabel}
-                      aria-label={hueLabel}
-                      aria-pressed={active}
-                      onClick={() =>
-                        setDsFilters((prev) => ({
-                          ...prev,
-                          colorHue: active ? "" : hue.id,
-                        }))
-                      }
-                      style={
-                        hue.id === "neutral"
-                          ? { background: "linear-gradient(135deg, #141518 50%, #F5F5F7 50%)" }
-                          : { backgroundColor: hue.hex }
-                      }
-                      className={`size-6 shrink-0 rounded-full transition-transform duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                        active
-                          ? "scale-110 ring-2 ring-primary ring-offset-2 ring-offset-card"
-                          : "ring-1 ring-border/70 hover:scale-105"
-                      }`}
-                    />
-                  );
-                })}
-              </div>
-            </ExploreFilterSection>
-
-            <ExploreFilterSection title={t`Industry`}>
-              <ExploreFilterGrid>
-                {DESIGN_SYSTEM_DOMAIN_OPTIONS.map((opt) => {
-                  const active = dsFilters.domain === opt.id;
-                  const optLabel = i18n._(opt.label);
-                  const count = dsFilterCounts.domain[opt.id] ?? 0;
-                  return (
-                    <ExploreFilterPill
-                      key={opt.id}
-                      title={dsMarketAssets.length > 0 ? `${optLabel} (${count})` : optLabel}
-                      active={active}
-                      onClick={() =>
-                        setDsFilters((prev) => ({
-                          ...prev,
-                          domain: active ? "" : opt.id,
-                        }))
-                      }
-                    >
-                      <span className="truncate">{optLabel}</span>
-                    </ExploreFilterPill>
-                  );
-                })}
-              </ExploreFilterGrid>
+              <ExploreBrandHueRow
+                ariaLabel={t`Brand Hue`}
+                options={DESIGN_SYSTEM_HUE_OPTIONS}
+                activeId={dsFilters.colorHue}
+                counts={dsFilterCounts.colorHue}
+                showCounts={dsMarketAssets.length > 0}
+                onSelect={(nextHue) =>
+                  setDsFilters((prev) => ({
+                    ...prev,
+                    colorHue: nextHue,
+                  }))
+                }
+              />
             </ExploreFilterSection>
 
             <ExploreFilterSection title={t`Visual Style`}>

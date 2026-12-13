@@ -31,6 +31,7 @@ import {
   resolveMotionRecipe,
   retrieveWebDesignReference,
   selectDeckMotionProfile,
+  shouldAttachAppUiCraft,
 } from "@designpod/studio-engine/web-design";
 import type { GeneratedImageSurfaceReport } from "./image-surface-probe.js";
 import { formatImageSurfaceDirective } from "./image-surface-probe.js";
@@ -1215,9 +1216,12 @@ export function buildLoomArtifactPrompt(input: {
     }
   }
 
+  const isAppUiPrompt =
+    input.format === "webpage" && shouldAttachAppUiCraft(input.prompt, input.title);
   const shouldInjectMotionRecipe =
     input.format === "presentation" ||
     (input.format === "webpage" &&
+      !isAppUiPrompt &&
       (!isL1VisualRef ||
         input.preferredTier === "full-media" ||
         input.preferredTier === "code-only" ||

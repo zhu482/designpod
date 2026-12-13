@@ -3911,6 +3911,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       const toneRaw = c.req.query("tone");
       const tone =
         toneRaw === "light" || toneRaw === "dark" || toneRaw === "all" ? toneRaw : undefined;
+      const colorHue = c.req.query("colorHue")?.trim() || undefined;
       const industry = c.req.query("industry")?.trim() || undefined;
       const carrierRaw = c.req.query("carrier");
       const carrier =
@@ -3936,6 +3937,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
             ...(platform ? { platform } : {}),
             ...(webScope ? { webScope } : {}),
             ...(tone ? { tone } : {}),
+            ...(colorHue ? { colorHue } : {}),
             ...(industry ? { industry } : {}),
             ...(carrier ? { carrier } : {}),
             ...(category ? { category } : {}),
@@ -3982,6 +3984,10 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       const toneRaw = isPlainObject(body) ? body.tone : undefined;
       const tone =
         toneRaw === "light" || toneRaw === "dark" || toneRaw === "all" ? toneRaw : undefined;
+      const colorHue =
+        isPlainObject(body) && typeof body.colorHue === "string" && body.colorHue.trim()
+          ? body.colorHue.trim()
+          : undefined;
       const industry =
         isPlainObject(body) && typeof body.industry === "string" && body.industry.trim()
           ? body.industry.trim()
@@ -4024,6 +4030,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
             ...(platform ? { platform } : {}),
             ...(webScope ? { webScope } : {}),
             ...(tone ? { tone } : {}),
+            ...(colorHue ? { colorHue } : {}),
             ...(industry ? { industry } : {}),
             ...(carrier ? { carrier } : {}),
             ...(category ? { category } : {}),

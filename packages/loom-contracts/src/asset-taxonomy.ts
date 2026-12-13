@@ -630,7 +630,18 @@ export const WEB_HERO_MEDIUM_SPECS: readonly TaxonomyOptionSpec<WebHeroMediumId>
     id: "data-viz",
     labelZh: "数据图表",
     labelEn: "Data Visualization",
-    aliases: ["图表", "数据可视化", "指标", "data", "chart", "metrics", "analytics"],
+    aliases: [
+      "图表",
+      "可视化",
+      "数据可视化",
+      "dataviz",
+      "data visualization",
+      "指标",
+      "data",
+      "chart",
+      "metrics",
+      "analytics",
+    ],
   },
   {
     id: "video-interactive",
@@ -863,6 +874,411 @@ export const WEB_UI_PATTERN_SPECS: readonly TaxonomyOptionSpec<WebUiPatternId>[]
     labelZh: "跑马灯标识墙",
     labelEn: "Marquee & Logo Wall",
     aliases: ["跑马灯", "客户logo墙", "marquee", "logo wall", "trust bar"],
+  },
+];
+
+export type AppStyleId =
+  | "minimalism"
+  | "liquid-glass"
+  | "soft-aurora"
+  | "precision-ui"
+  | "tactile-skeuo"
+  | "editorial"
+  | "playful-pop"
+  | "neobrutalism";
+
+export type AppViewTypeId =
+  | "dashboard-overview"
+  | "analytics-dataviz"
+  | "table-list"
+  | "kanban-schedule"
+  | "ai-copilot"
+  | "editor-canvas"
+  | "media-stage"
+  | "settings-form"
+  | "auth-paywall";
+
+export const APP_STYLE_SPECS: readonly TaxonomyOptionSpec<AppStyleId>[] = [
+  {
+    id: "minimalism",
+    labelZh: "极简主义",
+    labelEn: "Minimalism",
+    aliases: ["极简", "极简白", "克制", "apple", "clean", "minimal", "minimalist", "notion"],
+  },
+  {
+    id: "liquid-glass",
+    labelZh: "液态玻璃",
+    labelEn: "Liquid Glass",
+    aliases: [
+      "毛玻璃",
+      "玻璃拟态",
+      "半透明",
+      "空间感",
+      "frosted",
+      "glass",
+      "glassmorphism",
+      "visionos",
+      "translucent",
+      "blur",
+    ],
+  },
+  {
+    id: "soft-aurora",
+    labelZh: "弥散柔光",
+    labelEn: "Soft Aurora",
+    aliases: [
+      "弥散渐变",
+      "流光",
+      "柔光",
+      "极光",
+      "渐变背景",
+      "aurora",
+      "mesh gradient",
+      "soft glow",
+      "pastel gradient",
+    ],
+  },
+  {
+    id: "precision-ui",
+    labelZh: "精密工程",
+    labelEn: "Precision UI",
+    aliases: [
+      "精工",
+      "细线网格",
+      "开发者工具",
+      "终端感",
+      "linear",
+      "vercel",
+      "raycast",
+      "hairline",
+      "technical",
+      "precision",
+      "mono",
+      "devtool",
+    ],
+  },
+  {
+    id: "tactile-skeuo",
+    labelZh: "轻拟物",
+    labelEn: "Tactile Skeuo",
+    aliases: [
+      "新拟物",
+      "物理质感",
+      "实体按钮",
+      "旋钮",
+      "阴影质感",
+      "skeuomorphic",
+      "neumorphism",
+      "tactile",
+      "hardware",
+      "knob",
+      "physical",
+    ],
+  },
+  {
+    id: "editorial",
+    labelZh: "纸感编辑",
+    labelEn: "Editorial",
+    aliases: [
+      "暖纸感",
+      "衬线",
+      "杂志感",
+      "阅读排版",
+      "paper",
+      "warm paper",
+      "serif",
+      "magazine",
+      "editorial",
+      "substack",
+      "reader",
+    ],
+  },
+  {
+    id: "playful-pop",
+    labelZh: "波普撞色",
+    labelEn: "Playful Pop",
+    aliases: [
+      "高饱和",
+      "明快撞色",
+      "游戏化",
+      "插画卡片",
+      "playful",
+      "pop",
+      "colorful",
+      "vibrant",
+      "duolingo",
+      "gamified",
+    ],
+  },
+  {
+    id: "neobrutalism",
+    labelZh: "新粗野",
+    labelEn: "Neobrutalism",
+    aliases: [
+      "粗黑描边",
+      "硬阴影",
+      "粗野主义",
+      "brutalist",
+      "neo-brutalism",
+      "hard shadow",
+      "thick border",
+    ],
+  },
+];
+
+export const APP_VIEW_TYPE_SPECS: readonly TaxonomyOptionSpec<AppViewTypeId>[] = [
+  {
+    id: "dashboard-overview",
+    labelZh: "仪表盘总览",
+    labelEn: "Dashboard Overview",
+    aliases: ["仪表盘", "总览", "工作台", "首页概览", "dashboard", "overview", "kpi", "home"],
+  },
+  {
+    id: "analytics-dataviz",
+    labelZh: "数据图表分析",
+    labelEn: "Analytics & Dataviz",
+    aliases: [
+      "数据分析",
+      "可视化",
+      "报表",
+      "统计图表",
+      "analytics",
+      "dataviz",
+      "charts",
+      "metrics",
+      "reports",
+    ],
+  },
+  {
+    id: "table-list",
+    labelZh: "列表表格筛选",
+    labelEn: "Table & List",
+    aliases: [
+      "表格",
+      "列表",
+      "数据表",
+      "收件箱",
+      "筛选列表",
+      "table",
+      "list",
+      "grid",
+      "inbox",
+      "crm",
+    ],
+  },
+  {
+    id: "kanban-schedule",
+    labelZh: "看板日历排程",
+    labelEn: "Kanban & Schedule",
+    aliases: [
+      "看板",
+      "日历",
+      "甘特图",
+      "排程",
+      "时间轴",
+      "任务流",
+      "kanban",
+      "calendar",
+      "schedule",
+      "timeline",
+      "gantt",
+    ],
+  },
+  {
+    id: "ai-copilot",
+    labelZh: "AI对话副驾",
+    labelEn: "AI Copilot",
+    aliases: [
+      "ai对话",
+      "副驾",
+      "智能体",
+      "聊天",
+      "提示词",
+      "copilot",
+      "ai chat",
+      "agent",
+      "assistant",
+      "prompt",
+    ],
+  },
+  {
+    id: "editor-canvas",
+    labelZh: "编辑器画布",
+    labelEn: "Editor & Canvas",
+    aliases: [
+      "编辑器",
+      "画布",
+      "文档",
+      "节点流",
+      "白板",
+      "代码编辑",
+      "editor",
+      "canvas",
+      "whiteboard",
+      "workflow",
+      "node",
+    ],
+  },
+  {
+    id: "media-stage",
+    labelZh: "媒体播放沉浸",
+    labelEn: "Media Stage",
+    aliases: [
+      "播放器",
+      "音视频",
+      "视频会议",
+      "播客",
+      "相册",
+      "媒体",
+      "player",
+      "media",
+      "video",
+      "audio",
+      "music",
+      "podcast",
+      "meeting",
+    ],
+  },
+  {
+    id: "settings-form",
+    labelZh: "表单设置抽屉",
+    labelEn: "Settings & Forms",
+    aliases: [
+      "设置",
+      "偏好设置",
+      "表单",
+      "账户设置",
+      "配置页",
+      "settings",
+      "preferences",
+      "form",
+      "profile",
+      "config",
+    ],
+  },
+  {
+    id: "auth-paywall",
+    labelZh: "登录引导定价",
+    labelEn: "Auth & Paywall",
+    aliases: [
+      "登录",
+      "注册",
+      "新手引导",
+      "付费墙",
+      "订阅",
+      "套餐",
+      "auth",
+      "login",
+      "onboarding",
+      "paywall",
+      "pricing",
+      "billing",
+    ],
+  },
+];
+
+export const APP_COMPONENT_SPECS: readonly TaxonomyOptionSpec<string>[] = [
+  {
+    id: "侧边栏导航",
+    labelZh: "侧边栏导航",
+    labelEn: "Sidebar Nav",
+    aliases: ["sidebar", "nav", "navigation", "侧边栏", "导航栏"],
+  },
+  {
+    id: "顶部Tab/分段切换",
+    labelZh: "顶部Tab/分段切换",
+    labelEn: "Top Tabs & Segmented",
+    aliases: ["tabs", "segmented control", "switcher", "tab", "分段切换", "标签页"],
+  },
+  {
+    id: "命令面板",
+    labelZh: "命令面板",
+    labelEn: "Command Palette",
+    aliases: ["command palette", "cmd+k", "search bar", "spotlight", "搜索框"],
+  },
+  {
+    id: "指标卡/KPI",
+    labelZh: "指标卡/KPI",
+    labelEn: "KPI Card",
+    aliases: ["kpi", "metric card", "stat card", "指标卡", "数字卡片"],
+  },
+  {
+    id: "折线/面积/柱图",
+    labelZh: "折线/面积/柱图",
+    labelEn: "Line, Area & Bar Chart",
+    aliases: ["line chart", "area chart", "bar chart", "折线图", "面积图", "柱状图", "图表"],
+  },
+  {
+    id: "环形/仪表/热力图",
+    labelZh: "环形/仪表/热力图",
+    labelEn: "Donut, Gauge & Heatmap",
+    aliases: ["donut", "ring", "gauge", "heatmap", "环形图", "仪表图", "热力图"],
+  },
+  {
+    id: "数据表格",
+    labelZh: "数据表格",
+    labelEn: "Data Table",
+    aliases: ["data table", "table", "表格", "明细表"],
+  },
+  {
+    id: "筛选栏/标签组",
+    labelZh: "筛选栏/标签组",
+    labelEn: "Filter Bar & Chips",
+    aliases: ["filter bar", "chips", "tags", "筛选栏", "标签组"],
+  },
+  {
+    id: "右侧详情抽屉",
+    labelZh: "右侧详情抽屉",
+    labelEn: "Detail Drawer",
+    aliases: ["drawer", "inspector", "side panel", "抽屉", "详情面板"],
+  },
+  {
+    id: "模态弹窗",
+    labelZh: "模态弹窗",
+    labelEn: "Modal Dialog",
+    aliases: ["modal", "dialog", "弹窗", "对话框"],
+  },
+  {
+    id: "AI对话流/输入框",
+    labelZh: "AI对话流/输入框",
+    labelEn: "AI Chat & Prompt Input",
+    aliases: ["chat", "prompt input", "composer", "对话流", "输入框"],
+  },
+  {
+    id: "看板卡片列",
+    labelZh: "看板卡片列",
+    labelEn: "Kanban Column",
+    aliases: ["kanban column", "board card", "看板列", "看板卡片"],
+  },
+  {
+    id: "日历/时间轴",
+    labelZh: "日历/时间轴",
+    labelEn: "Calendar & Timeline",
+    aliases: ["calendar", "timeline", "gantt", "日历", "时间轴"],
+  },
+  {
+    id: "底部悬浮工具栏",
+    labelZh: "底部悬浮工具栏",
+    labelEn: "Floating Dock",
+    aliases: ["floating dock", "toolbar", "bottom bar", "悬浮栏", "悬浮工具栏", "工具栏"],
+  },
+  {
+    id: "音视频播放器",
+    labelZh: "音视频播放器",
+    labelEn: "Media Player",
+    aliases: ["audio player", "video player", "player", "播放器", "波形"],
+  },
+  {
+    id: "分步表单/开关组",
+    labelZh: "分步表单/开关组",
+    labelEn: "Stepper Form & Toggles",
+    aliases: ["stepper", "toggle", "switch", "form", "开关", "开关组", "分步表单"],
+  },
+  {
+    id: "连线流程节点",
+    labelZh: "连线流程节点",
+    labelEn: "Node Graph",
+    aliases: ["node graph", "workflow nodes", "流程图节点", "节点连线"],
   },
 ];
 
@@ -1581,11 +1997,7 @@ export type DatavizSurfaceCraftId =
   | "flat-vector"
   | "glow-accent";
 
-export type DatavizCarrierFitId =
-  | "ppt-slide"
-  | "ui-widget"
-  | "article-report"
-  | "landing-diagram";
+export type DatavizCarrierFitId = "ppt-slide" | "ui-widget" | "article-report" | "landing-diagram";
 
 export const DATAVIZ_VIZ_CATEGORY_SPECS: readonly TaxonomyOptionSpec<DatavizVizCategoryId>[] = [
   {
@@ -1816,14 +2228,7 @@ export const DATAVIZ_CHART_TYPE_SPECS: readonly TaxonomyOptionSpec<DatavizChartT
     id: "isometric-arch",
     labelZh: "等距分层架构图",
     labelEn: "Isometric Architecture",
-    aliases: [
-      "等距架构",
-      "立体分层",
-      "2.5D架构",
-      "isometric",
-      "layered stack",
-      "3d architecture",
-    ],
+    aliases: ["等距架构", "立体分层", "2.5D架构", "isometric", "layered stack", "3d architecture"],
   },
   {
     id: "system-arch",
@@ -1870,30 +2275,13 @@ export const DATAVIZ_CHART_TYPE_SPECS: readonly TaxonomyOptionSpec<DatavizChartT
     id: "timeline-roadmap",
     labelZh: "时间轴 / 路线图",
     labelEn: "Timeline & Roadmap",
-    aliases: [
-      "时间轴",
-      "路线图",
-      "甘特图",
-      "里程碑",
-      "timeline",
-      "roadmap",
-      "gantt",
-      "milestone",
-    ],
+    aliases: ["时间轴", "路线图", "甘特图", "里程碑", "timeline", "roadmap", "gantt", "milestone"],
   },
   {
     id: "matrix-quadrant",
     labelZh: "四象限 / 矩阵框架",
     labelEn: "Matrix & Quadrant",
-    aliases: [
-      "四象限",
-      "象限图",
-      "2x2矩阵",
-      "quadrant",
-      "2x2 matrix",
-      "positioning map",
-      "venn",
-    ],
+    aliases: ["四象限", "象限图", "2x2矩阵", "quadrant", "2x2 matrix", "positioning map", "venn"],
   },
 ];
 
@@ -2044,6 +2432,9 @@ export interface WebAssetTaxonomy extends UnifiedAssetTaxonomyBase {
   readonly fontStyle: WebFontStyleId;
   readonly uiPatterns?: readonly WebUiPatternId[] | undefined;
   readonly motionTier?: 0 | 1 | 2 | 3 | undefined;
+  readonly appStyle?: AppStyleId | undefined;
+  readonly viewType?: AppViewTypeId | undefined;
+  readonly components?: readonly string[] | undefined;
 }
 
 export interface BrandAssetTaxonomy extends UnifiedAssetTaxonomyBase {
@@ -2238,6 +2629,9 @@ export function normalizeWebAssetTaxonomy(
     matchTaxonomyOption(raw.surfaceCraft, WEB_SURFACE_CRAFT_SPECS) ?? "flat-open";
   const fontStyle = matchTaxonomyOption(raw.fontStyle, WEB_FONT_STYLE_SPECS) ?? "sans";
   const uiPatterns = matchTaxonomyOptions(raw.uiPatterns, WEB_UI_PATTERN_SPECS, 4);
+  const appStyle = matchTaxonomyOption(raw.appStyle, APP_STYLE_SPECS) ?? undefined;
+  const viewType = matchTaxonomyOption(raw.viewType, APP_VIEW_TYPE_SPECS) ?? undefined;
+  const components = cleanStringArray(raw.components, 10);
   const mood = cleanStringArray(raw.mood, 4);
   const visualKeywords = cleanStringArray(raw.visualKeywords, 8);
   const visualKeywordsEn = cleanStringArray(raw.visualKeywordsEn, 8);
@@ -2269,6 +2663,9 @@ export function normalizeWebAssetTaxonomy(
     fontStyle,
     ...(uiPatterns.length > 0 ? { uiPatterns } : {}),
     ...(motionTier !== undefined ? { motionTier } : {}),
+    ...(appStyle ? { appStyle } : {}),
+    ...(viewType ? { viewType } : {}),
+    ...(components ? { components } : {}),
     ...(mood ? { mood } : {}),
     ...(visualKeywords ? { visualKeywords } : {}),
     ...(visualKeywordsEn ? { visualKeywordsEn } : {}),
@@ -2338,8 +2735,7 @@ export function normalizeDatavizAssetTaxonomy(
     (vizCategory === "diagram" ? "process-logic" : "kpi-summary");
   const surfaceCraft =
     matchTaxonomyOption(raw.surfaceCraft, DATAVIZ_SURFACE_CRAFT_SPECS) ?? "card-widget";
-  const carrierFit =
-    matchTaxonomyOption(raw.carrierFit, DATAVIZ_CARRIER_FIT_SPECS) ?? "ui-widget";
+  const carrierFit = matchTaxonomyOption(raw.carrierFit, DATAVIZ_CARRIER_FIT_SPECS) ?? "ui-widget";
   const orientation =
     computeOrientationFromDimensions(dimensions?.width, dimensions?.height) ??
     matchTaxonomyOption(raw.orientation, PERSONAL_ORIENTATION_SPECS) ??
@@ -2483,6 +2879,19 @@ export function validateWebAssetTaxonomy(taxonomy: unknown): TaxonomyValidationR
   if (t.aestheticScore !== undefined && normalizeAestheticScore(t.aestheticScore) === undefined) {
     errors.push("invalid aestheticScore (expected integer 1..9)");
   }
+  if (t.appStyle !== undefined && !hasValidId(t.appStyle, APP_STYLE_SPECS)) {
+    errors.push("invalid appStyle");
+  }
+  if (t.viewType !== undefined && !hasValidId(t.viewType, APP_VIEW_TYPE_SPECS)) {
+    errors.push("invalid viewType");
+  }
+  if (
+    t.components !== undefined &&
+    (!Array.isArray(t.components) ||
+      !t.components.every((c) => typeof c === "string" && c.trim().length > 0))
+  ) {
+    errors.push("invalid components[]");
+  }
   if (typeof t.visualSummary !== "string" || t.visualSummary.trim().length < 8) {
     warnings.push("visualSummary is empty or too short");
   }
@@ -2523,6 +2932,19 @@ export function validateBrandAssetTaxonomy(taxonomy: unknown): TaxonomyValidatio
   if (!hasValidId(t.brandTexture, BRAND_TEXTURE_SPECS)) errors.push("invalid brandTexture");
   if (t.aestheticScore !== undefined && normalizeAestheticScore(t.aestheticScore) === undefined) {
     errors.push("invalid aestheticScore (expected integer 1..9)");
+  }
+  if (t.appStyle !== undefined && !hasValidId(t.appStyle, APP_STYLE_SPECS)) {
+    errors.push("invalid appStyle");
+  }
+  if (t.viewType !== undefined && !hasValidId(t.viewType, APP_VIEW_TYPE_SPECS)) {
+    errors.push("invalid viewType");
+  }
+  if (
+    t.components !== undefined &&
+    (!Array.isArray(t.components) ||
+      !t.components.every((c) => typeof c === "string" && c.trim().length > 0))
+  ) {
+    errors.push("invalid components[]");
   }
   if (typeof t.visualSummary !== "string" || t.visualSummary.trim().length < 8) {
     warnings.push("visualSummary is empty or too short");
@@ -2567,6 +2989,19 @@ export function validateDatavizAssetTaxonomy(taxonomy: unknown): TaxonomyValidat
   }
   if (t.aestheticScore !== undefined && normalizeAestheticScore(t.aestheticScore) === undefined) {
     errors.push("invalid aestheticScore (expected integer 1..9)");
+  }
+  if (t.appStyle !== undefined && !hasValidId(t.appStyle, APP_STYLE_SPECS)) {
+    errors.push("invalid appStyle");
+  }
+  if (t.viewType !== undefined && !hasValidId(t.viewType, APP_VIEW_TYPE_SPECS)) {
+    errors.push("invalid viewType");
+  }
+  if (
+    t.components !== undefined &&
+    (!Array.isArray(t.components) ||
+      !t.components.every((c) => typeof c === "string" && c.trim().length > 0))
+  ) {
+    errors.push("invalid components[]");
   }
   if (typeof t.visualSummary !== "string" || t.visualSummary.trim().length < 8) {
     warnings.push("visualSummary is empty or too short");
@@ -2685,7 +3120,7 @@ function lookupBilingualTokens<T extends string>(
   if (!id) return [];
   const spec = specs.find((s) => s.id === id);
   if (!spec) return [id];
-  return [spec.id, spec.labelZh, spec.labelEn];
+  return [spec.id, spec.labelZh, spec.labelEn, ...spec.aliases];
 }
 
 function lookupBilingualTokensList<T extends string>(
@@ -2728,7 +3163,16 @@ export function taxonomyToSearchTerms(
       ...lookupBilingualTokens(taxonomy.surfaceCraft, WEB_SURFACE_CRAFT_SPECS),
       ...lookupBilingualTokens(taxonomy.fontStyle, WEB_FONT_STYLE_SPECS),
       ...lookupBilingualTokensList(taxonomy.uiPatterns, WEB_UI_PATTERN_SPECS),
+      ...lookupBilingualTokens(taxonomy.appStyle, APP_STYLE_SPECS),
+      ...lookupBilingualTokens(taxonomy.viewType, APP_VIEW_TYPE_SPECS),
     );
+    for (const comp of taxonomy.components ?? []) {
+      terms.push(comp);
+      const matchedComp = matchTaxonomyOption(comp, APP_COMPONENT_SPECS);
+      if (matchedComp) {
+        terms.push(...lookupBilingualTokens(matchedComp, APP_COMPONENT_SPECS));
+      }
+    }
   } else if (taxonomy.kind === "brand") {
     terms.push(
       ...lookupBilingualTokens(taxonomy.carrier, BRAND_CARRIER_SPECS),
@@ -2833,6 +3277,23 @@ export function countMatchedTaxonomyAxes(
     checkSingle(taxonomy.surfaceCraft, WEB_SURFACE_CRAFT_SPECS);
     checkSingle(taxonomy.fontStyle, WEB_FONT_STYLE_SPECS);
     checkMulti(taxonomy.uiPatterns, WEB_UI_PATTERN_SPECS);
+    checkSingle(taxonomy.appStyle, APP_STYLE_SPECS);
+    checkSingle(taxonomy.viewType, APP_VIEW_TYPE_SPECS);
+    if (taxonomy.components && taxonomy.components.length > 0) {
+      const compMatched = taxonomy.components.some((comp) => {
+        const compNorm = normalizeLookupText(comp);
+        if (compNorm.length >= 2 && q.includes(compNorm)) return true;
+        const specId = matchTaxonomyOption(comp, APP_COMPONENT_SPECS);
+        if (!specId) return false;
+        const spec = APP_COMPONENT_SPECS.find((s) => s.id === specId);
+        if (!spec) return false;
+        return [spec.id, spec.labelZh, spec.labelEn, ...spec.aliases].some((c) => {
+          const norm = normalizeLookupText(c);
+          return norm.length >= 2 && q.includes(norm);
+        });
+      });
+      if (compMatched) hits += 1;
+    }
   } else if (taxonomy.kind === "brand") {
     checkSingle(taxonomy.carrier, BRAND_CARRIER_SPECS);
     checkSingle(taxonomy.visualCraft, BRAND_VISUAL_CRAFT_SPECS);

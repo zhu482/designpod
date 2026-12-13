@@ -1,17 +1,21 @@
-import type { MessageDescriptor } from "@lingui/core";
-import { msg } from "@lingui/core/macro";
+import type {
+  DesignSystemDomainId,
+  DesignSystemFilterState,
+  DesignSystemFontStyle,
+  DesignSystemLayoutId,
+  DesignSystemStyleId,
+  DesignSystemTone,
+  DesignSystemWebsiteCategoryId,
+} from "@designpod/canvas-contracts/design-system-filters";
 import {
   DESIGN_SYSTEM_DOMAIN_SPECS,
-  type DesignSystemDomainId,
-  type DesignSystemFilterState,
-  type DesignSystemFontStyle,
   DESIGN_SYSTEM_HUE_SPECS,
   DESIGN_SYSTEM_LAYOUT_SPECS,
-  type DesignSystemLayoutId,
   DESIGN_SYSTEM_STYLE_SPECS,
-  type DesignSystemStyleId,
-  type DesignSystemTone,
+  DESIGN_SYSTEM_WEBSITE_CATEGORY_IDS,
 } from "@designpod/canvas-contracts/design-system-filters";
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
 
 export * from "@designpod/canvas-contracts/design-system-filters";
 
@@ -45,6 +49,20 @@ const DOMAIN_LABELS: Record<DesignSystemDomainId, MessageDescriptor> = {
   media: msg`Media & Content`,
 };
 
+const WEBSITE_CATEGORY_META: Record<
+  DesignSystemWebsiteCategoryId,
+  { readonly label: MessageDescriptor; readonly zhFallback: string }
+> = {
+  landing: { label: msg`Product Landing`, zhFallback: "\u4ea7\u54c1\u843d\u5730\u9875" },
+  saas: { label: msg`SaaS Official`, zhFallback: "SaaS \u5b98\u7f51" },
+  ecommerce: { label: msg`E-Commerce`, zhFallback: "\u7535\u5546\u5546\u57ce" },
+  portfolio: { label: msg`Portfolios`, zhFallback: "\u4e2a\u4eba\u4f5c\u54c1\u96c6" },
+  agency: { label: msg`Creative Agencies`, zhFallback: "\u521b\u610f\u673a\u6784" },
+  editorial: { label: msg`Editorial & Blog`, zhFallback: "\u7f16\u8f91\u4e0e\u535a\u5ba2" },
+  corporate: { label: msg`Corporate Brand`, zhFallback: "\u4f01\u4e1a\u54c1\u724c" },
+  pricing: { label: msg`Pricing & Events`, zhFallback: "\u5b9a\u4ef7\u4e0e\u6d3b\u52a8" },
+};
+
 const STYLE_LABELS: Record<DesignSystemStyleId, MessageDescriptor> = {
   minimal: msg`Minimalist`,
   editorial: msg`Editorial`,
@@ -74,6 +92,14 @@ export const DESIGN_SYSTEM_DOMAIN_OPTIONS = DESIGN_SYSTEM_DOMAIN_SPECS.map((spec
   ...spec,
   label: DOMAIN_LABELS[spec.id],
 }));
+
+export const DESIGN_SYSTEM_WEBSITE_CATEGORY_OPTIONS = DESIGN_SYSTEM_WEBSITE_CATEGORY_IDS.map(
+  (id) => ({
+    id,
+    label: WEBSITE_CATEGORY_META[id].label,
+    zhFallback: WEBSITE_CATEGORY_META[id].zhFallback,
+  }),
+);
 
 export const DESIGN_SYSTEM_STYLE_OPTIONS = DESIGN_SYSTEM_STYLE_SPECS.map((spec) => ({
   ...spec,
@@ -121,6 +147,10 @@ export function listActiveDesignSystemFilterChips(
   if (filters.domain) {
     const label = DOMAIN_OPTION_MAP.get(filters.domain);
     if (label) chips.push({ key: "domain", label });
+  }
+  if (filters.websiteCategory) {
+    const meta = WEBSITE_CATEGORY_META[filters.websiteCategory];
+    if (meta) chips.push({ key: "websiteCategory", label: meta.label });
   }
   if (filters.style) {
     const label = STYLE_OPTION_MAP.get(filters.style);

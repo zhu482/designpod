@@ -243,13 +243,15 @@ describe("WebInspirationService cloud-first + on-demand local cache", () => {
 
     const bendRes = svc.search({ platform: "web", webScope: "b-end" });
     expect(bendRes.total).toBe(1);
-    expect(bendRes.categories).toEqual([{ value: "数据表格", count: 1 }]);
+    expect(bendRes.categories).toEqual([{ value: "商业数据", count: 1 }]);
+    expect(bendRes.items[0]?.tags).toContain("数据表格");
     expect(bendRes.toneCounts).toEqual({ all: 1, light: 0, dark: 1 });
 
     const mobRes = svc.search({ platform: "mobile", tone: "dark", industry: "金融" });
     expect(mobRes.total).toBe(1);
     expect(mobRes.items[0]?.id).toBe("web:60fps:3");
-    expect(mobRes.categories).toEqual([{ value: "交互微动效", count: 1 }]);
+    expect(mobRes.items[0]?.tags).toContain("交互微动效");
+    expect(mobRes.categories).toEqual([{ value: "金融理财", count: 1 }]);
   });
 
   it("treats freshly synced cloud manifests with older upstream updatedAt as fresh via syncedAt", async () => {

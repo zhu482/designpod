@@ -187,4 +187,56 @@ describe("web-grounding-core", () => {
       }),
     ).toBe(false);
   });
+
+  it("supports appStyle/viewType fine filters, compact candidate craft fields, and App craft brief", () => {
+    const appItem = makeWebItem("app-glass-1", {
+      scope: "module",
+      webScope: "b-end",
+      taxonomy: {
+        taxonomyVersion: 1,
+        kind: "web",
+        surfaceScope: "section-module",
+        tone: "light",
+        colorHue: "blue",
+        domain: ["saas"],
+        style: ["glass-3d"],
+        density: "comfortable",
+        pageType: "workspace",
+        heroMedium: "data-viz",
+        layout: "bento",
+        surfaceCraft: "frosted-glass",
+        fontStyle: "sans",
+        appStyle: "liquid-glass",
+        viewType: "dashboard-overview",
+        components: ["侧边栏导航", "指标卡/KPI", "右侧详情/AI 抽屉"],
+        aestheticScore: 9,
+        visualSummary: "半透明液态玻璃工作台配柔和顶边折射高光",
+      },
+    });
+
+    const normalized = normalizeWebFineFilters({
+      appStyle: "液态玻璃",
+      viewType: "仪表盘总览",
+    });
+    expect(normalized).toEqual({
+      appStyle: "liquid-glass",
+      viewType: "dashboard-overview",
+    });
+
+    const compact = formatCompactWebSearchCandidate(appItem);
+    expect(compact.craft?.appStyle).toBe("liquid-glass");
+    expect(compact.craft?.viewType).toBe("dashboard-overview");
+    expect(compact.craft?.components).toEqual(["侧边栏导航", "指标卡/KPI", "右侧详情/AI 抽屉"]);
+    expect(buildWebDiversityStyleKey(appItem)).toBe("light:liquid-glass:dashboard-overview");
+
+    const brief = buildWebReferenceCraftBrief(appItem, {
+      index: 1,
+      hasBoundDesignSystem: false,
+    });
+    expect(brief).toContain("应用界面全屏参考");
+    expect(brief).toContain("应用风格=液态玻璃");
+    expect(brief).toContain("页面形态=仪表盘总览");
+    expect(brief).toContain("右侧详情/AI 抽屉");
+    expect(brief).toContain("液态玻璃仅用于核心浮层");
+  });
 });

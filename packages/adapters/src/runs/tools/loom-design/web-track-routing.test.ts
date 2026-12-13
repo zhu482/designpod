@@ -55,4 +55,21 @@ describe("inferWebSearchTrackDefaults (scene-to-track isolation)", () => {
     expect(explicit.webScope).toBe("section");
     expect(explicit.platform).toBe("web");
   });
+
+  it("routes modern software/app prompts and appStyle/viewType facets to b-end desktop track", () => {
+    const soft = inferWebSearchTrackDefaults({
+      queryText: "液态玻璃 AI 副驾工作区",
+    });
+    expect(soft.platform).toBe("web");
+    expect(soft.webScope).toBe("b-end");
+
+    const facetOnly = inferWebSearchTrackDefaults({
+      queryText: "health insights",
+      appStyle: "soft-aurora",
+      viewType: "dashboard-overview",
+    });
+    expect(facetOnly.platform).toBe("web");
+    expect(facetOnly.webScope).toBe("b-end");
+    expect(facetOnly.reason).toBe("app-ui-facet-intent");
+  });
 });

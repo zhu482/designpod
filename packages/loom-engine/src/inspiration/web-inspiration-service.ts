@@ -3,8 +3,10 @@ import fs from "node:fs";
 import fsPromises from "node:fs/promises";
 import path from "node:path";
 import {
+  APP_STYLE_SPECS,
   computeAestheticScoreBoost,
   countMatchedTaxonomyAxes,
+  matchTaxonomyOption,
   taxonomyToSearchTerms,
 } from "@designpod/canvas-contracts/asset-taxonomy";
 import type {
@@ -108,7 +110,301 @@ export const WEB_SECTION_CATEGORIES = [
   "背景与 Shader",
 ] as const;
 
-export const WEB_B_END_CATEGORIES = [
+export const APP_INSPIRATION_CATEGORIES = [
+  "AI 智能",
+  "效率协作",
+  "商业数据",
+  "社交影音",
+  "创作工具",
+  "金融理财",
+  "健康教育",
+  "消费生活",
+] as const;
+
+export type AppInspirationCategory = (typeof APP_INSPIRATION_CATEGORIES)[number];
+
+export const WEB_B_END_CATEGORIES = APP_INSPIRATION_CATEGORIES;
+
+export const MOBILE_CATEGORIES = APP_INSPIRATION_CATEGORIES;
+
+export const WEB_MODULE_CATEGORIES = [
+  ...WEB_SECTION_CATEGORIES,
+  ...APP_INSPIRATION_CATEGORIES,
+] as const;
+
+const APP_CATEGORY_SET = new Set<string>(APP_INSPIRATION_CATEGORIES);
+const WEB_SECTION_CATEGORY_SET = new Set<string>(WEB_SECTION_CATEGORIES);
+
+const MARKETING_STRAY_PAGE_TYPES = new Set<string>([
+  "pricing",
+  "landing",
+  "portfolio",
+  "homepage",
+  "ecommerce",
+  "brand-about",
+]);
+
+export function classifyAppInspirationCategory(
+  item: WebInspirationItem,
+  options?: { readonly force?: boolean },
+): AppInspirationCategory {
+  if (!options?.force && APP_CATEGORY_SET.has(item.category)) {
+    return item.category as AppInspirationCategory;
+  }
+
+  const tax = item.taxonomy;
+  const webTax = tax && (tax.kind === "web" || tax.kind === "design-system") ? tax : undefined;
+  const domains = (tax?.domain ?? []).map((d) => d.toLowerCase());
+  const primaryDomain = domains[0] ?? "";
+  const uiPatterns = (webTax?.uiPatterns ?? []).join(" ");
+  const coreText = [
+    item.title,
+    item.description ?? "",
+    item.industry ?? "",
+    item.category,
+    ...item.tags,
+  ]
+    .join(" ")
+    .toLowerCase();
+  const fullText = `${coreText} ${(tax?.visualSummary ?? "").toLowerCase()} ${uiPatterns.toLowerCase()}`;
+
+  // 1. AI-native apps & assistants (primary AI domain or explicit AI agent/chat surface)
+  if (
+    item.category === "AI 与对话" ||
+    /\b(chatgpt|claude|gemini|perplexity|copilot|chatbot|llm|gpt|prompt|voice ai|ai assistant|ai agent|ai chat)\b/.test(
+      coreText,
+    ) ||
+    /(人工智能|智能体|大模型|ai\s*对话|对话助手|ai\s*助手|ai\s*语音助手)/.test(coreText) ||
+    (primaryDomain === "ai" &&
+      !/\b(crm|erp|funnel|marketing|observability|telemetry|invoice|payroll)\b/.test(coreText))
+  ) {
+    return "AI 智能";
+  }
+
+  // 2. Finance & crypto apps
+  if (
+    primaryDomain === "fintech" ||
+    /\b(fintech|bank|banking|finance|financial|wallet|crypto|defi|trading|stock|stocks|invest|investment|portfolio tracker|payment|payments|invoice|accounting|payroll|expense|treasury|exchange|coinbase|stripe|robinhood|revolut|wise|mercury)\b/.test(
+      coreText,
+    ) ||
+    /(金融|银行|钱包|股票|交易|理财|财富|贷款|加密|支付结算|外汇)/.test(coreText)
+  ) {
+    return "金融理财";
+  }
+
+  // 3. Health, wellness & education
+  if (
+    primaryDomain === "health" ||
+    /\b(health|healthcare|medical|medicine|fitness|workout|gym|sleep|meditation|mindfulness|wellness|therapy|clinic|hospital|doctor|patient|calorie|nutrition|diet|strava|whoop|oura|headspace|calm|education|learning|course|study|flashcard|duolingo|language learning|quiz|tutor|school|university)\b/.test(
+      coreText,
+    ) ||
+    /(健康|医疗|健身|体征|心率|睡眠|冥想|饮食|卡路里|教育|学习|课程|背单词)/.test(coreText)
+  ) {
+    return "健康教育";
+  }
+
+  // 4. Business & analytics dashboards (BI, CRM, ops, observability, data tables)
+  if (
+    item.category === "数据表格" ||
+    /\b(analytics|telemetry|observability|metrics|kpi|bi|funnel|cohort|retention|crm|erp|sales|revenue|marketing|seo|admin|operations|inventory|supply chain|data table|monitor)\b/.test(
+      fullText,
+    ) ||
+    /(数据表格|商业数据|销售漏斗|归因|营收|可观测|云监控|算力用量|运营后台|管理后台|数据分析|数据看板)/.test(
+      fullText,
+    ) ||
+    (item.sourceId === "pinterest-curated-dataviz" &&
+      !/\b(task|todo|calendar|notes|mail|music|video|social)\b/.test(coreText))
+  ) {
+    return "商业数据";
+  }
+
+  // 5. Productivity & team collaboration (tasks, notes, docs, mail, calendar, SaaS workspace flows)
+  if (
+    item.category === "设置与账单" ||
+    item.category === "登录与引导" ||
+    item.category === "弹窗与筛选" ||
+    item.category === "空状态表单" ||
+    /\b(task|todo|kanban|project|notes|note|notion|docs|document|wiki|calendar|schedule|reminder|email|inbox|mail|slack|teams|lark|feishu|zoom|meeting|collaboration|productivity|workflow|automation|time track|file|drive|storage|bookmark|password|settings|onboarding|auth|login)\b/.test(
+      fullText,
+    ) ||
+    /(效率|协作|笔记|文档|待办|日程|日历|邮件|任务|时间追踪|项目管理|网盘|设置与账单|登录与引导|弹窗与筛选|空状态表单)/.test(
+      fullText,
+    )
+  ) {
+    return "效率协作";
+  }
+
+  // 6. Creative & developer tools (editors, canvas, 3D, IDE, terminal)
+  if (
+    primaryDomain === "creative" ||
+    primaryDomain === "dev-tech" ||
+    item.category === "编辑器画布" ||
+    /\b(figma|sketch|canvas|whiteboard|design tool|3d|shader|spline|blender|framer|webflow|editor|ide|vscode|terminal|cli|git|github|devtools|developer|api|sdk|code|coding|photo editor|video editor|camera|daw|synth|audio editor|typography|font)\b/.test(
+      fullText,
+    ) ||
+    /(编辑器画布|设计工具|画布|白板|绘图|剪辑|摄影|代码|开发|终端|创作)/.test(fullText)
+  ) {
+    return "创作工具";
+  }
+
+  // 7. Social, community & media players
+  if (
+    primaryDomain === "media" ||
+    /\b(social|community|forum|feed|followers|dating|tinder|hinge|instagram|tiktok|youtube|spotify|apple music|music|podcast|audio player|player|streaming|radio|cinema|movie|tv|live stream|reddit|threads|bluesky)\b/.test(
+      fullText,
+    ) ||
+    /(社交|社区|音乐|播客|音频|播放器|视频流|直播|影音)/.test(fullText)
+  ) {
+    return "社交影音";
+  }
+
+  // 8. Consumer & lifestyle (shopping, travel, food, maps, weather, smart home)
+  if (
+    primaryDomain === "consumer" ||
+    /\b(shop|shopping|store|ecommerce|cart|checkout|delivery|uber|ubereats|doordash|airbnb|travel|flight|hotel|booking|ticket|map|maps|navigation|weather|recipe|food|restaurant|smart home|homekit|thermostat|lifestyle)\b/.test(
+      fullText,
+    ) ||
+    /(电商|购物|外卖|美食|菜谱|出行|打车|地图|导航|旅行|酒店|机票|天气|智能家居|消费生活)/.test(
+      fullText,
+    )
+  ) {
+    return "消费生活";
+  }
+
+  // Secondary domain array fallback
+  if (domains.includes("saas")) return "效率协作";
+  if (domains.includes("fintech")) return "金融理财";
+  if (domains.includes("health")) return "健康教育";
+  if (domains.includes("ai")) return "AI 智能";
+  if (domains.includes("creative") || domains.includes("dev-tech")) return "创作工具";
+  if (domains.includes("media")) return "社交影音";
+  if (domains.includes("consumer")) return "消费生活";
+
+  const isWorkspaceLike =
+    item.webScope === "b-end" ||
+    webTax?.pageType === "workspace" ||
+    item.sourceId === "saasui" ||
+    item.sourceId === "saasinterface" ||
+    item.sourceId === "appinspo";
+
+  if (isWorkspaceLike && item.sourceId === "pinterest-curated-dataviz") {
+    return "商业数据";
+  }
+
+  return isWorkspaceLike ? "效率协作" : "消费生活";
+}
+
+function resolveSectionCategoryForStray(item: WebInspirationItem): string {
+  if (WEB_SECTION_CATEGORY_SET.has(item.category)) {
+    return item.category;
+  }
+  const webTax =
+    item.taxonomy && (item.taxonomy.kind === "web" || item.taxonomy.kind === "design-system")
+      ? item.taxonomy
+      : undefined;
+  const pt = webTax?.pageType?.toLowerCase() ?? "";
+  if (pt === "pricing") return "定价页";
+  if (pt === "auth-onboarding" || pt === "faq") return "FAQ 与表单";
+  if (pt === "landing" || pt === "homepage" || pt === "brand-about") return "Hero 首屏";
+  return "特性与 Bento";
+}
+
+export function normalizeUiInspirationItem(
+  item: WebInspirationItem,
+  options?: { readonly forceAppCategory?: boolean },
+): WebInspirationItem {
+  const webTax =
+    item.taxonomy && (item.taxonomy.kind === "web" || item.taxonomy.kind === "design-system")
+      ? item.taxonomy
+      : undefined;
+  const resolvedPlatform: WebInspirationPlatform =
+    item.platform === "web" || item.platform === "mobile"
+      ? item.platform
+      : item.category === "移动端界面" ||
+          item.sourceId === "60fps" ||
+          item.sourceId === "screensdesign"
+        ? "mobile"
+        : "web";
+
+  const resolvedWebScope: WebInspirationWebScope | undefined =
+    resolvedPlatform === "mobile"
+      ? undefined
+      : item.webScope === "full-site" || item.webScope === "section" || item.webScope === "b-end"
+        ? item.webScope
+        : item.scope === "full-site"
+          ? "full-site"
+          : item.sourceId === "saasinterface" ||
+              item.sourceId === "saasui" ||
+              item.sourceId === "appinspo"
+            ? "b-end"
+            : "section";
+
+  if (resolvedPlatform === "web" && resolvedWebScope === "b-end") {
+    const isCuratedAppItem =
+      item.sourceId.startsWith("curated-app-5k") || Boolean(webTax?.appStyle);
+    const isTallMobileCurated =
+      item.sourceId === "pinterest-curated-dataviz" &&
+      (/移动|手机|\bmobile\b/i.test(item.title) ||
+        (typeof item.imageWidth === "number" &&
+          typeof item.imageHeight === "number" &&
+          item.imageWidth > 0 &&
+          item.imageHeight / item.imageWidth >= 1.65));
+    if (!isCuratedAppItem && (webTax?.surfaceScope === "mobile-ui" || isTallMobileCurated)) {
+      const { webScope: _ignored, ...rest } = item;
+      return {
+        ...rest,
+        platform: "mobile",
+        scope: "module",
+        tags: enrichAppFunctionalTags(item, webTax),
+        category: classifyAppInspirationCategory(item, {
+          force: options?.forceAppCategory,
+        }),
+      };
+    }
+
+    const pageType = webTax?.pageType?.toLowerCase() ?? "";
+    if (
+      item.sourceId === "unsection" ||
+      (!isCuratedAppItem && MARKETING_STRAY_PAGE_TYPES.has(pageType))
+    ) {
+      return {
+        ...item,
+        platform: "web",
+        webScope: "section",
+        scope: "module",
+        category: resolveSectionCategoryForStray(item),
+      };
+    }
+
+    return {
+      ...item,
+      platform: "web",
+      webScope: "b-end",
+      scope: "module",
+      tags: enrichAppFunctionalTags(item, webTax),
+      category: classifyAppInspirationCategory(item, {
+        force: options?.forceAppCategory,
+      }),
+    };
+  }
+
+  if (resolvedPlatform === "mobile") {
+    const { webScope: _ignored, ...rest } = item;
+    return {
+      ...rest,
+      platform: "mobile",
+      scope: "module",
+      tags: enrichAppFunctionalTags(item, webTax),
+      category: classifyAppInspirationCategory(item, {
+        force: options?.forceAppCategory,
+      }),
+    };
+  }
+
+  return item;
+}
+
+const LEGACY_APP_PATTERN_CATEGORIES = new Set<string>([
   "仪表盘工作台",
   "数据表格",
   "编辑器画布",
@@ -116,9 +412,6 @@ export const WEB_B_END_CATEGORIES = [
   "登录与引导",
   "弹窗与筛选",
   "空状态表单",
-] as const;
-
-export const MOBILE_CATEGORIES = [
   "首页核心页",
   "交互微动效",
   "引导与登录",
@@ -126,13 +419,72 @@ export const MOBILE_CATEGORIES = [
   "AI 与对话",
   "个人与设置",
   "搜索与发现",
-] as const;
+]);
 
-export const WEB_MODULE_CATEGORIES = [
-  ...WEB_SECTION_CATEGORIES,
-  ...WEB_B_END_CATEGORIES,
-  ...MOBILE_CATEGORIES,
-] as const;
+function enrichAppFunctionalTags(
+  item: WebInspirationItem,
+  webTax:
+    | {
+        readonly pageType?: string | undefined;
+        readonly heroMedium?: string | undefined;
+      }
+    | undefined,
+): readonly string[] {
+  const out = new Set<string>(item.tags);
+  if (LEGACY_APP_PATTERN_CATEGORIES.has(item.category)) {
+    out.add(item.category);
+  }
+  const text = [
+    item.title,
+    item.description ?? "",
+    item.category,
+    ...item.tags,
+    item.taxonomy?.visualSummary ?? "",
+    item.taxonomy?.visualSummaryEn ?? "",
+  ].join(" ");
+
+  const isDataViz =
+    webTax?.heroMedium === "data-viz" ||
+    /\b(chart|charts|graph|plot|analytics|metrics|telemetry|kpi|dataviz|visualization)\b|可视化|图表|趋势图|折线图|柱状图|热力图|数据看板|统计图/i.test(
+      text,
+    );
+  if (isDataViz) {
+    out.add("数据可视化");
+    if (
+      webTax?.pageType === "workspace" ||
+      /\b(dashboard|overview|console|monitor)\b|仪表盘|看板|监控台/i.test(text)
+    ) {
+      out.add("仪表盘");
+    }
+  } else if (/\b(dashboard|overview|console|monitor)\b|仪表盘|看板|监控台/i.test(text)) {
+    out.add("仪表盘");
+  }
+
+  if (
+    /\b(table|data table|datagrid|spreadsheet|ledger|rows)\b|数据表|数据表格|明细表|列表页/i.test(
+      text,
+    )
+  ) {
+    out.add("数据表格");
+  }
+
+  if (
+    /\b(canvas|whiteboard|node graph|flow editor|code editor|ide|builder)\b|画布|白板|节点编辑器|代码编辑器/i.test(
+      text,
+    )
+  ) {
+    out.add("编辑器画布");
+  }
+
+  if (
+    webTax?.pageType === "auth-onboarding" ||
+    /\b(sign in|sign up|login|onboarding|auth)\b|登录|注册|引导页/i.test(text)
+  ) {
+    out.add("登录与引导");
+  }
+
+  return [...out];
+}
 
 export const BRAND_INSPIRATION_CATEGORIES = [
   "新品与功能发布",
@@ -245,7 +597,33 @@ export const WEB_INSPIRATION_LABEL_EN: Readonly<Record<string, string>> = {
   "UI 交互组件": "UI Components",
   图标字体与品牌: "Icons, Type & Brand",
   复古排版: "Retro Typography",
-  // B-end categories
+  // App categories (desktop & mobile unified)
+  "AI 智能": "AI & Agents",
+  效率协作: "Productivity",
+  商业数据: "Business & Analytics",
+  社交影音: "Social & Media",
+  创作工具: "Creative & Dev",
+  金融理财: "Finance & Crypto",
+  健康教育: "Health & Education",
+  消费生活: "Consumer & Lifestyle",
+  // App styles (8 styles) & view types (9 morphologies)
+  极简主义: "Minimalism",
+  液态玻璃: "Liquid Glass",
+  弥散柔光: "Soft Aurora",
+  精密工程: "Precision UI",
+  轻拟物: "Tactile Skeuo",
+  纸感编辑: "Editorial",
+  波普撞色: "Playful Pop",
+  新粗野: "Neobrutalism",
+  仪表盘总览: "Dashboard Overview",
+  数据图表分析: "Analytics & Dataviz",
+  列表表格筛选: "Table & List",
+  看板日历排程: "Kanban & Schedule",
+  AI对话副驾: "AI Copilot",
+  媒体播放沉浸: "Media Stage",
+  表单设置抽屉: "Settings & Forms",
+  登录引导定价: "Auth & Paywall",
+  // Legacy B-end & Mobile categories (kept for historical search labels)
   仪表盘工作台: "Dashboards",
   数据表格: "Data Tables",
   编辑器画布: "Editors & Canvas",
@@ -253,7 +631,6 @@ export const WEB_INSPIRATION_LABEL_EN: Readonly<Record<string, string>> = {
   登录与引导: "Auth & Onboarding",
   弹窗与筛选: "Modals & Filters",
   空状态表单: "Empty States & Forms",
-  // Mobile categories
   首页核心页: "Home & Core",
   交互微动效: "Micro-Interactions",
   引导与登录: "Onboarding & Auth",
@@ -1081,14 +1458,20 @@ export class WebInspirationService {
       }
       const parsed = JSON.parse(fs.readFileSync(this.filePath, "utf8")) as StoredWebInspirationFile;
       if (!parsed || !Array.isArray(parsed.items)) return null;
-      const fallbackUrlByFilename = this.buildFallbackUrlIndex(parsed.items);
+      const data: StoredWebInspirationFile = this.disableInlineFallback
+        ? parsed
+        : {
+            ...parsed,
+            items: parsed.items.map((item) => normalizeUiInspirationItem(item)),
+          };
+      const fallbackUrlByFilename = this.buildFallbackUrlIndex(data.items);
       this.fileCache = {
         mtimeMs: info.mtimeMs,
         size: info.size,
-        data: parsed,
+        data,
         fallbackUrlByFilename,
       };
-      return { data: parsed, fallbackUrlByFilename };
+      return { data, fallbackUrlByFilename };
     } catch {
       this.fileCache = null;
       return null;
@@ -1358,26 +1741,46 @@ export class WebInspirationService {
     const activeCatMap = countBy(scopedBase, (i) => i.category);
     const activeCatCanonical =
       query.platform === "mobile"
-        ? MOBILE_CATEGORIES
+        ? APP_INSPIRATION_CATEGORIES
         : query.webScope === "full-site"
           ? this.canonicalFullSiteCategories
           : query.webScope === "section"
             ? WEB_SECTION_CATEGORIES
             : query.webScope === "b-end"
-              ? WEB_B_END_CATEGORIES
+              ? APP_INSPIRATION_CATEGORIES
               : [...this.canonicalFullSiteCategories, ...this.canonicalModuleCategories];
     const categories =
       query.platform === "mobile" || (query.webScope && query.webScope !== "all")
         ? buildOrderedFacets(activeCatCanonical, activeCatMap)
         : buildOrderedFacets(activeCatCanonical, activeCatMap).sort((a, b) => b.count - a.count);
 
-    const styleCountMap = new Map<string, number>();
-    for (const it of scopedBase) {
-      for (const s of it.styles) {
-        styleCountMap.set(s, (styleCountMap.get(s) ?? 0) + 1);
-      }
-    }
-    const styles = buildOrderedFacets(this.canonicalStyles, styleCountMap);
+    const resolveItemAppStyle = (it: WebInspirationItem) =>
+      it.taxonomy && it.taxonomy.kind !== "brand" ? it.taxonomy.appStyle : undefined;
+    const isAppQuery = query.platform === "mobile" || query.webScope === "b-end";
+    const styles: LocalizedWebInspirationFacet[] = isAppQuery
+      ? (() => {
+          const appStyleCountMap = new Map<string, number>();
+          for (const it of scopedBase) {
+            const appSt = resolveItemAppStyle(it);
+            if (appSt) {
+              appStyleCountMap.set(appSt, (appStyleCountMap.get(appSt) ?? 0) + 1);
+            }
+          }
+          return APP_STYLE_SPECS.map((spec) => ({
+            value: spec.id,
+            label: isZh ? spec.labelZh : spec.labelEn,
+            count: appStyleCountMap.get(spec.id) ?? 0,
+          })).filter((facet) => facet.count > 0);
+        })()
+      : (() => {
+          const styleCountMap = new Map<string, number>();
+          for (const it of scopedBase) {
+            for (const s of it.styles) {
+              styleCountMap.set(s, (styleCountMap.get(s) ?? 0) + 1);
+            }
+          }
+          return buildOrderedFacets(this.canonicalStyles, styleCountMap);
+        })();
     const industryCountMap = countBy(scopedBase, (i) => i.industry ?? "");
     const industries = buildOrderedFacets(WEB_INDUSTRY_BUCKETS, industryCountMap);
     const toneLightCount = scopedBase.filter((i) => resolveTone(i) === "light").length;
@@ -1414,9 +1817,23 @@ export class WebInspirationService {
     if (query.tone === "light" || query.tone === "dark") {
       filtered = filtered.filter((i) => resolveTone(i) === query.tone);
     }
+    if (query.colorHue?.trim()) {
+      const hue = query.colorHue.trim().toLowerCase();
+      filtered = filtered.filter((i) => (i.taxonomy?.colorHue ?? "").toLowerCase() === hue);
+    }
     if (query.style?.trim()) {
       const st = query.style.trim();
-      filtered = filtered.filter((i) => i.styles.includes(st));
+      const stLower = st.toLowerCase();
+      const matchedAppStyleId = matchTaxonomyOption(st, APP_STYLE_SPECS);
+      filtered = filtered.filter((i) => {
+        const appSt = resolveItemAppStyle(i);
+        return (
+          i.styles.includes(st) ||
+          (i.taxonomy?.style?.some((s) => s.toLowerCase() === stLower) ?? false) ||
+          appSt?.toLowerCase() === stLower ||
+          (matchedAppStyleId !== null && appSt === matchedAppStyleId)
+        );
+      });
     }
     if (query.industry?.trim()) {
       const ind = query.industry.trim();
@@ -1430,6 +1847,7 @@ export class WebInspirationService {
       null;
     if (query.q?.trim()) {
       const qLower = query.q.trim().toLowerCase();
+      const qWords = qLower.split(/\s+/).filter(Boolean);
       const expanded = tokenizeAndExpandDesignQuery(query.q);
       const exactScored: Array<{ readonly item: WebInspirationItem; readonly score: number }> = [];
       const softScored: Array<{ readonly item: WebInspirationItem; readonly score: number }> = [];
@@ -1470,7 +1888,7 @@ export class WebInspirationService {
           .join(" ");
         const metaText = [i.sourceName, i.liveUrl].filter(Boolean).join(" ");
         const combinedLower = `${titleText} ${facetText} ${descText} ${metaText}`.toLowerCase();
-        const isExact = combinedLower.includes(qLower);
+        const isExact = qWords.length > 0 && qWords.every((w) => combinedLower.includes(w));
 
         const hit = scoreDesignCandidate(expanded, [
           { text: titleText, weight: 10 },
@@ -1507,6 +1925,8 @@ export class WebInspirationService {
       fontStyle: query.fontStyle,
       density: query.density,
       minScore: query.minScore,
+      appStyle: query.appStyle,
+      viewType: query.viewType,
     });
     filtered = [...fineFilterRes.items];
     if (scoredEntries) {

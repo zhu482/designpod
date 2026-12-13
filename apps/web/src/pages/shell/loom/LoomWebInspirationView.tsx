@@ -1,6 +1,3 @@
-import type { MessageDescriptor } from "@lingui/core";
-import { msg } from "@lingui/core/macro";
-import { useLingui } from "@lingui/react/macro";
 import type {
   WebInspirationItem,
   WebInspirationPlatform,
@@ -8,6 +5,9 @@ import type {
   WebInspirationTone,
   WebInspirationWebScope,
 } from "@designpod/canvas-contracts/inspiration";
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import {
   BarChart3,
   Globe,
@@ -20,10 +20,16 @@ import {
   Presentation,
 } from "lucide-react";
 import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { DesignSystemColorHue } from "../../../components/design-system/design-system-filters";
+import {
+  DESIGN_SYSTEM_HUE_OPTIONS,
+  DESIGN_SYSTEM_STYLE_OPTIONS,
+} from "../../../components/design-system/design-system-filters";
 import { resolveGalleryImageSources } from "../../../lib/loom/gallery-image-url";
 import { loomInspirationApi } from "../../../lib/loom/loom-api-client";
 import type { ExploreChannelOption, ExploreSegmentedOption } from "./LoomExploreFilterSidebar";
 import {
+  ExploreBrandHueRow,
   ExploreChannelGroup,
   ExploreFilterGrid,
   ExploreFilterPill,
@@ -99,7 +105,17 @@ const WEB_BUCKET_LABEL_DESCRIPTORS: Readonly<Record<string, MessageDescriptor>> 
   "\u52a8\u6001 Shader": msg`Animated Shaders`, // 动态 Shader
   "\u80cc\u666f\u7eb9\u7406": msg`Background Textures`, // 背景纹理
 
-  // Web B2B / module categories
+  // App categories (desktop & mobile unified)
+  "AI \u667a\u80fd": msg`AI & Agents`,
+  "\u6548\u7387\u534f\u4f5c": msg`Productivity`,
+  "\u5546\u4e1a\u6570\u636e": msg`Business & Analytics`,
+  "\u793e\u4ea4\u5f71\u97f3": msg`Social & Media`,
+  "\u521b\u4f5c\u5de5\u5177": msg`Creative & Dev`,
+  "\u91d1\u878d\u7406\u8d22": msg`Finance & Crypto`,
+  "\u5065\u5eb7\u6559\u80b2": msg`Health & Education`,
+  "\u6d88\u8d39\u751f\u6d3b": msg`Consumer & Lifestyle`,
+
+  // Web B2B / module categories (legacy fallback labels)
   "\u4eea\u8868\u76d8\u5de5\u4f5c\u53f0": msg`Dashboard & Workspace`, // 仪表盘工作台
   "\u6570\u636e\u8868\u683c": msg`Data Tables`, // 数据表格
   "\u7f16\u8f91\u5668\u753b\u5e03": msg`Editor & Canvas`, // 编辑器画布
@@ -191,6 +207,32 @@ const WEB_BUCKET_LABEL_DESCRIPTORS: Readonly<Record<string, MessageDescriptor>> 
   "\u5a92\u4f53\u5185\u5bb9": msg`Media & Content`, // 媒体内容
   "\u521b\u610f\u8bbe\u8ba1": msg`Creative Design`, // 创意设计
 };
+
+const DESIGN_SYSTEM_STYLE_ZH_FALLBACK: Readonly<Record<string, string>> = {
+  minimal: "\u6781\u7b80\u4e3b\u4e49",
+  editorial: "\u7f16\u8f91\u6742\u5fd7",
+  precision: "\u7cbe\u5bc6\u5de5\u7a0b",
+  organic: "\u7eb8\u611f\u6709\u673a",
+  "dark-glow": "\u6697\u9ed1\u5149\u5f71",
+  "swiss-grid": "\u745e\u58eb\u7f51\u683c",
+  "glass-3d": "\u6bdb\u73bb\u7483 \u00b7 3D",
+  vibrant: "\u8272\u5f69\u9c9c\u660e",
+};
+
+const APP_STYLE_OPTIONS: readonly {
+  readonly id: string;
+  readonly label: MessageDescriptor;
+  readonly zhFallback: string;
+}[] = [
+  { id: "minimalism", label: msg`Minimalism`, zhFallback: "\u6781\u7b80\u4e3b\u4e49" },
+  { id: "liquid-glass", label: msg`Liquid Glass`, zhFallback: "\u6db2\u6001\u73bb\u7483" },
+  { id: "soft-aurora", label: msg`Soft Aurora`, zhFallback: "\u5f25\u6563\u67d4\u5149" },
+  { id: "precision-ui", label: msg`Precision UI`, zhFallback: "\u7cbe\u5bc6\u5de5\u7a0b" },
+  { id: "tactile-skeuo", label: msg`Tactile Skeuo`, zhFallback: "\u8f7b\u62df\u7269" },
+  { id: "editorial", label: msg`Editorial`, zhFallback: "\u7eb8\u611f\u7f16\u8f91" },
+  { id: "playful-pop", label: msg`Playful Pop`, zhFallback: "\u6ce2\u666e\u649e\u8272" },
+  { id: "neobrutalism", label: msg`Neobrutalism`, zhFallback: "\u65b0\u7c97\u91ce" },
+];
 
 function localizeWebBucketLabel(
   rawValue: string,
@@ -496,14 +538,18 @@ export function LoomWebInspirationView({
   const isSlidesMode = isPresentationChannel && slidesScope === "slides";
   const activeFeedKey = isPresentationChannel ? slidesScope : mode;
   const [platform, setPlatform] = useState<WebInspirationPlatform>(initialPlatform);
-  const [webScope, setWebScope] = useState<"all" | WebInspirationWebScope>(initialWebScope);
+  const [webScope, setWebScope] = useState<"all" | WebInspirationWebScope>(() =>
+    initialPlatform === "web" && initialWebScope === "all" ? "section" : initialWebScope,
+  );
   const [tone, setTone] = useState<"all" | WebInspirationTone>("all");
-  const [industry, setIndustry] = useState<string | undefined>(undefined);
+  const [colorHue, setColorHue] = useState<DesignSystemColorHue>("");
   const [category, setCategory] = useState<string | undefined>(undefined);
   const [style, setStyle] = useState<string | undefined>(undefined);
   const [sourceId, setSourceId] = useState<string | undefined>(undefined);
   const [categoriesExpanded, setCategoriesExpanded] = useState(false);
-  const [industriesExpanded, setIndustriesExpanded] = useState(false);
+
+  const isAppCarrier = isWebMode && (platform === "mobile" || webScope === "b-end");
+  const isWebsiteSectionCarrier = isWebMode && !isAppCarrier;
 
   const [data, setData] = useState<WebInspirationResponse | null>(null);
   const [items, setItems] = useState<WebInspirationItem[]>([]);
@@ -599,7 +645,7 @@ export function LoomWebInspirationView({
               platform,
               ...(platform === "web" && webScope !== "all" ? { webScope } : {}),
               ...(tone !== "all" ? { tone } : {}),
-              ...(industry ? { industry } : {}),
+              ...(colorHue ? { colorHue } : {}),
             }
           : isDatavizMode || isSlidesMode
             ? {
@@ -702,8 +748,8 @@ export function LoomWebInspirationView({
     [
       activeFeedKey,
       category,
+      colorHue,
       i18n.locale,
-      industry,
       isBrandMode,
       isDatavizMode,
       isSlidesMode,
@@ -749,7 +795,7 @@ export function LoomWebInspirationView({
     scrollContainerRef.current?.scrollTo({ top: 0 });
   }, [
     category,
-    industry,
+    colorHue,
     platform,
     searchQuery,
     slidesScope,
@@ -785,7 +831,6 @@ export function LoomWebInspirationView({
   const moduleCategories = data?.moduleCategories ?? [];
   const contextualCategories = data?.categories ?? [];
   const styles = data?.styles ?? [];
-  const industries = data?.industries ?? [];
   const sources = data?.sources ?? [];
 
   const presentationScopeOptions: readonly ExploreSegmentedOption<PresentationSubScope>[] = useMemo(
@@ -804,55 +849,72 @@ export function LoomWebInspirationView({
     [t],
   );
 
-  const platformOptions: readonly ExploreSegmentedOption<WebInspirationPlatform>[] = useMemo(
+  const carrierOptions: readonly ExploreSegmentedOption<"app" | "website">[] = useMemo(
     () => [
       {
-        id: "web",
-        label: msg`Web Platform`,
-        title: data?.platformCounts ? `${t`Web Platform`} (${data.platformCounts.web})` : undefined,
+        id: "app",
+        label: msg`Apps`,
+        zhFallback: "\u5e94\u7528",
+        title: data?.platformCounts
+          ? `${i18n.locale.toLowerCase().startsWith("zh") ? "\u5e94\u7528" : "Apps"} (${(data.webScopeCounts?.bEnd ?? 0) + data.platformCounts.mobile})`
+          : undefined,
+      },
+      {
+        id: "website",
+        label: msg`Websites`,
+        zhFallback: "\u7f51\u7ad9",
+        title: data?.webScopeCounts
+          ? `${i18n.locale.toLowerCase().startsWith("zh") ? "\u7f51\u7ad9" : "Websites"} (${(fullSiteCount ?? data.webScopeCounts.fullSite ?? 0) + data.webScopeCounts.section})`
+          : undefined,
+      },
+    ],
+    [data?.platformCounts, data?.webScopeCounts, fullSiteCount, i18n.locale],
+  );
+
+  const appDeviceOptions: readonly ExploreSegmentedOption<"desktop" | "mobile">[] = useMemo(
+    () => [
+      {
+        id: "desktop",
+        label: msg`Desktop`,
+        zhFallback: "\u684c\u9762\u7aef",
+        title: data?.webScopeCounts
+          ? `${i18n.locale.toLowerCase().startsWith("zh") ? "\u684c\u9762\u7aef" : "Desktop"} (${data.webScopeCounts.bEnd})`
+          : undefined,
       },
       {
         id: "mobile",
         label: msg`Mobile`,
-        title: data?.platformCounts ? `${t`Mobile`} (${data.platformCounts.mobile})` : undefined,
+        zhFallback: "\u79fb\u52a8\u7aef",
+        title: data?.platformCounts
+          ? `${i18n.locale.toLowerCase().startsWith("zh") ? "\u79fb\u52a8\u7aef" : "Mobile"} (${data.platformCounts.mobile})`
+          : undefined,
       },
     ],
-    [data?.platformCounts, t],
+    [data?.platformCounts, data?.webScopeCounts, i18n.locale],
   );
 
-  const webScopeOptions: readonly ExploreSegmentedOption<"all" | WebInspirationWebScope>[] =
-    useMemo(
-      () => [
-        {
-          id: "all",
-          label: msg`All`,
-          title: data?.webScopeCounts ? `${t`All`} (${data.webScopeCounts.all})` : undefined,
-        },
-        {
-          id: "full-site",
-          label: msg`Full Site`,
-          title:
-            typeof fullSiteCount === "number" && fullSiteCount > 0
-              ? `${t`Full Site`} (${fullSiteCount})`
-              : data?.webScopeCounts && data.webScopeCounts.fullSite > 0
-                ? `${t`Full Site`} (${data.webScopeCounts.fullSite})`
-                : undefined,
-        },
-        {
-          id: "section",
-          label: msg`Page Sections`,
-          title: data?.webScopeCounts
-            ? `${t`Page Sections`} (${data.webScopeCounts.section})`
-            : undefined,
-        },
-        {
-          id: "b-end",
-          label: msg`B2B`,
-          title: data?.webScopeCounts ? `${t`B2B`} (${data.webScopeCounts.bEnd})` : undefined,
-        },
-      ],
-      [data?.webScopeCounts, fullSiteCount, t],
-    );
+  const websiteScopeOptions: readonly ExploreSegmentedOption<"full-site" | "section">[] = useMemo(
+    () => [
+      {
+        id: "full-site",
+        label: msg`Full Site`,
+        zhFallback: "\u6574\u7ad9",
+        title:
+          typeof fullSiteCount === "number" && fullSiteCount > 0
+            ? `${t`Full Site`} (${fullSiteCount})`
+            : data?.webScopeCounts && data.webScopeCounts.fullSite > 0
+              ? `${t`Full Site`} (${data.webScopeCounts.fullSite})`
+              : undefined,
+      },
+      {
+        id: "section",
+        label: msg`Sections`,
+        zhFallback: "\u533a\u5757",
+        title: data?.webScopeCounts ? `${t`Sections`} (${data.webScopeCounts.section})` : undefined,
+      },
+    ],
+    [data?.webScopeCounts, fullSiteCount, t],
+  );
 
   const toneOptions: readonly ExploreSegmentedOption<"all" | WebInspirationTone>[] = useMemo(
     () => [
@@ -875,7 +937,7 @@ export function LoomWebInspirationView({
         icon: (
           <span
             aria-hidden="true"
-            className="size-2.5 shrink-0 rounded-full border border-white/25 bg-[#141518]"
+            className="size-2.5 shrink-0 rounded-full border border-white/25 bg-primary"
           />
         ),
       },
@@ -892,8 +954,7 @@ export function LoomWebInspirationView({
 
   const COLLAPSED_ALL_CATEGORY_LIMIT = 8;
   const canCollapseCategories =
-    ((isWebMode && platform === "web" && webScope === "all") || isDatavizMode || isSlidesMode) &&
-    visibleCategories.length > COLLAPSED_ALL_CATEGORY_LIMIT;
+    (isDatavizMode || isSlidesMode) && visibleCategories.length > COLLAPSED_ALL_CATEGORY_LIMIT;
   const selectedOutsideCollapsed =
     canCollapseCategories &&
     Boolean(category) &&
@@ -904,27 +965,18 @@ export function LoomWebInspirationView({
       ? visibleCategories.slice(0, COLLAPSED_ALL_CATEGORY_LIMIT)
       : visibleCategories;
 
-  const isIndustriesExpanded = industriesExpanded || Boolean(industry);
-
   const allCategoryLabel = isBrandMode
     ? t`All Brands`
     : isDatavizMode
       ? t`All Charts`
       : isSlidesMode
         ? resolveExploreLabel(msg`All Slides`, "\u5168\u90e8\u6f14\u793a\u9875", i18n)
-        : platform === "mobile"
-          ? t`All Mobile`
-          : webScope === "full-site"
-            ? t`All Full Sites`
-            : webScope === "section"
-              ? t`All Sections`
-              : webScope === "b-end"
-                ? t`All B2B`
-                : t`All Web`;
+        : isAppCarrier
+          ? resolveExploreLabel(msg`All Apps`, "\u5168\u90e8\u5e94\u7528", i18n)
+          : resolveExploreLabel(msg`All Sections`, "\u5168\u90e8\u533a\u5757", i18n);
   const hasFilters = Boolean(
-    (isWebMode && platform === "web" && webScope !== "all") ||
-      (!isBrandMode && tone !== "all") ||
-      (isWebMode && industry) ||
+    (!isBrandMode && tone !== "all") ||
+      (isWebMode && Boolean(colorHue)) ||
       category ||
       style ||
       sourceId ||
@@ -932,9 +984,8 @@ export function LoomWebInspirationView({
   );
 
   const resetFilters = () => {
-    setWebScope("all");
     setTone("all");
-    setIndustry(undefined);
+    setColorHue("");
     setCategory(undefined);
     setStyle(undefined);
     setSourceId(undefined);
@@ -991,55 +1042,81 @@ export function LoomWebInspirationView({
           </ExploreFilterSection>
         ) : null}
 
-        {/* 2. Platform Switch (UI mode only: Web vs Mobile) */}
+        {/* 2. UI Carrier (UI mode: Apps vs Websites) */}
         {isWebMode ? (
           <ExploreFilterSection
-            title={t`Platform`}
+            title={resolveExploreLabel(msg`UI Carrier`, "\u754c\u9762\u8f7d\u4f53", i18n)}
             actionLabel={hasFilters ? t`Reset` : undefined}
             onAction={resetFilters}
           >
             <ExploreSegmentedBar
-              ariaLabel={t`Platform`}
+              ariaLabel={resolveExploreLabel(msg`UI Carrier`, "\u754c\u9762\u8f7d\u4f53", i18n)}
               columns={2}
-              options={platformOptions}
-              activeId={platform}
-              onSelect={(nextPlatform) => {
-                if (nextPlatform === platform) return;
-                setPlatform(nextPlatform);
-                setWebScope("all");
-                setCategory(undefined);
-                setCategoriesExpanded(false);
-              }}
-            />
-          </ExploreFilterSection>
-        ) : null}
-
-        {/* 2.5 Web Page Scope (Web platform only: Full Site / Sections / B2B) */}
-        {isWebMode && platform === "web" ? (
-          <ExploreFilterSection title={t`Page Scope`}>
-            <ExploreSegmentedBar
-              ariaLabel={t`Page Scope`}
-              columns={4}
-              options={webScopeOptions}
-              activeId={webScope}
-              onSelect={(nextScope) => {
-                if (nextScope === "full-site") {
+              options={carrierOptions}
+              activeId={isAppCarrier ? "app" : "website"}
+              onSelect={(nextCarrier) => {
+                if (nextCarrier === "website") {
                   onSwitchChannel("design-system");
                   return;
                 }
-                if (nextScope === "all") {
-                  setWebScope("all");
+                if (!isAppCarrier) {
+                  setPlatform("web");
+                  setWebScope("b-end");
+                  setCategory(undefined);
+                  setStyle(undefined);
+                  setCategoriesExpanded(false);
+                }
+              }}
+            />
+          </ExploreFilterSection>
+        ) : null}
+
+        {/* 2.5 App Device Platform (Desktop vs Mobile) OR Website Page Scope (Full Site vs Sections) */}
+        {isAppCarrier ? (
+          <ExploreFilterSection
+            title={resolveExploreLabel(msg`Device Platform`, "\u7ec8\u7aef\u5e73\u53f0", i18n)}
+          >
+            <ExploreSegmentedBar
+              ariaLabel={resolveExploreLabel(
+                msg`Device Platform`,
+                "\u7ec8\u7aef\u5e73\u53f0",
+                i18n,
+              )}
+              columns={2}
+              options={appDeviceOptions}
+              activeId={platform === "mobile" ? "mobile" : "desktop"}
+              onSelect={(nextDevice) => {
+                if (nextDevice === "mobile") {
+                  if (platform === "mobile") return;
+                  setPlatform("mobile");
+                  setWebScope("b-end");
                 } else {
-                  setWebScope((prev) => (prev === nextScope ? "all" : nextScope));
+                  if (platform === "web" && webScope === "b-end") return;
+                  setPlatform("web");
+                  setWebScope("b-end");
                 }
                 setCategory(undefined);
                 setCategoriesExpanded(false);
               }}
             />
           </ExploreFilterSection>
+        ) : isWebsiteSectionCarrier ? (
+          <ExploreFilterSection title={t`Page Scope`}>
+            <ExploreSegmentedBar
+              ariaLabel={t`Page Scope`}
+              columns={2}
+              options={websiteScopeOptions}
+              activeId="section"
+              onSelect={(nextScope) => {
+                if (nextScope === "full-site") {
+                  onSwitchChannel("design-system");
+                }
+              }}
+            />
+          </ExploreFilterSection>
         ) : null}
 
-        {/* 3. Page Category / Launch Purpose / Chart Type (Equal-Width 2-Column Borderless Mist Pills) */}
+        {/* 3. App Category / Section Category / Launch Purpose / Chart Type */}
         <ExploreFilterSection
           title={
             isBrandMode
@@ -1048,7 +1125,9 @@ export function LoomWebInspirationView({
                 ? t`Chart Type`
                 : isSlidesMode
                   ? resolveExploreLabel(msg`Slide Role`, "\u9875\u578b", i18n)
-                  : t`Page Category`
+                  : isAppCarrier
+                    ? resolveExploreLabel(msg`App Category`, "\u5e94\u7528\u5206\u7c7b", i18n)
+                    : resolveExploreLabel(msg`Section Category`, "\u533a\u5757\u5206\u7c7b", i18n)
           }
           actionLabel={
             isBrandMode
@@ -1072,13 +1151,15 @@ export function LoomWebInspirationView({
           }
         >
           <ExploreFilterGrid>
-            <ExploreFilterPill
-              title={allCategoryLabel}
-              active={category === undefined}
-              onClick={() => setCategory(undefined)}
-            >
-              <span className="truncate">{allCategoryLabel}</span>
-            </ExploreFilterPill>
+            {!isAppCarrier ? (
+              <ExploreFilterPill
+                title={allCategoryLabel}
+                active={category === undefined}
+                onClick={() => setCategory(undefined)}
+              >
+                <span className="truncate">{allCategoryLabel}</span>
+              </ExploreFilterPill>
+            ) : null}
             {displayedCategories.map((cat) => {
               const active = category === cat.value;
               const catLabel = localizeWebBucketLabel(cat.value, i18n);
@@ -1096,7 +1177,7 @@ export function LoomWebInspirationView({
           </ExploreFilterGrid>
         </ExploreFilterSection>
 
-        {/* 3.5 Theme Tone (UI mode only: All / Light / Dark) */}
+        {/* 3.5 Color Polarity (UI / Dataviz / Slides) */}
         {!isBrandMode ? (
           <ExploreFilterSection title={t`Theme Tone`}>
             <ExploreSegmentedBar
@@ -1105,6 +1186,18 @@ export function LoomWebInspirationView({
               options={toneOptions}
               activeId={tone}
               onSelect={setTone}
+            />
+          </ExploreFilterSection>
+        ) : null}
+
+        {/* 3.6 Brand Hue Swatches (UI mode only: 7-hue color strip) */}
+        {isWebMode ? (
+          <ExploreFilterSection title={t`Brand Hue`}>
+            <ExploreBrandHueRow
+              ariaLabel={t`Brand Hue`}
+              options={DESIGN_SYSTEM_HUE_OPTIONS}
+              activeId={colorHue}
+              onSelect={setColorHue}
             />
           </ExploreFilterSection>
         ) : null}
@@ -1137,8 +1230,50 @@ export function LoomWebInspirationView({
           </ExploreFilterSection>
         ) : null}
 
-        {/* 4. Visual Style (Equal-Width 2-Column Borderless Mist Pills) */}
-        {styles.length > 0 ? (
+        {/* 4. Visual Style (Website Sections use 8 Design System styles; App carrier uses 8 App styles; Brand/Dataviz/Slides use data.styles) */}
+        {isWebsiteSectionCarrier ? (
+          <ExploreFilterSection title={t`Visual Style`}>
+            <ExploreFilterGrid>
+              {DESIGN_SYSTEM_STYLE_OPTIONS.map((opt) => {
+                const active = style === opt.id;
+                const styleLabel = resolveExploreLabel(
+                  opt.label,
+                  DESIGN_SYSTEM_STYLE_ZH_FALLBACK[opt.id],
+                  i18n,
+                );
+                return (
+                  <ExploreFilterPill
+                    key={opt.id}
+                    title={styleLabel}
+                    active={active}
+                    onClick={() => setStyle(active ? undefined : opt.id)}
+                  >
+                    <span className="truncate">{styleLabel}</span>
+                  </ExploreFilterPill>
+                );
+              })}
+            </ExploreFilterGrid>
+          </ExploreFilterSection>
+        ) : isAppCarrier ? (
+          <ExploreFilterSection title={t`Visual Style`}>
+            <ExploreFilterGrid>
+              {APP_STYLE_OPTIONS.map((opt) => {
+                const active = style === opt.id;
+                const styleLabel = resolveExploreLabel(opt.label, opt.zhFallback, i18n);
+                return (
+                  <ExploreFilterPill
+                    key={opt.id}
+                    title={styleLabel}
+                    active={active}
+                    onClick={() => setStyle(active ? undefined : opt.id)}
+                  >
+                    <span className="truncate">{styleLabel}</span>
+                  </ExploreFilterPill>
+                );
+              })}
+            </ExploreFilterGrid>
+          </ExploreFilterSection>
+        ) : styles.length > 0 ? (
           <ExploreFilterSection title={t`Visual Style`}>
             <ExploreFilterGrid>
               {styles.map((st) => {
@@ -1156,34 +1291,6 @@ export function LoomWebInspirationView({
                 );
               })}
             </ExploreFilterGrid>
-          </ExploreFilterSection>
-        ) : null}
-
-        {/* 5. Industry (UI mode only, collapsible so sidebar stays breathable) */}
-        {isWebMode && industries.length > 0 ? (
-          <ExploreFilterSection
-            title={t`Industry`}
-            actionLabel={isIndustriesExpanded ? t`Collapse` : t`Expand (${industries.length})`}
-            onAction={() => setIndustriesExpanded((prev) => !prev)}
-          >
-            {isIndustriesExpanded ? (
-              <ExploreFilterGrid>
-                {industries.map((ind) => {
-                  const active = industry === ind.value;
-                  const indLabel = localizeWebBucketLabel(ind.value, i18n);
-                  return (
-                    <ExploreFilterPill
-                      key={ind.value}
-                      title={`${indLabel} (${ind.count})`}
-                      active={active}
-                      onClick={() => setIndustry(active ? undefined : ind.value)}
-                    >
-                      <span className="truncate">{indLabel}</span>
-                    </ExploreFilterPill>
-                  );
-                })}
-              </ExploreFilterGrid>
-            ) : null}
           </ExploreFilterSection>
         ) : null}
       </LoomExploreFilterSidebar>

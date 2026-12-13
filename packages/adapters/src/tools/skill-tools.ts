@@ -251,6 +251,7 @@ async function findPersonalSkillName(prisma: PrismaClient, owner: SkillOwner, na
 
 const BUILTIN_SKILL_REF_DIRS: Readonly<Record<string, readonly string[]>> = {
   "DesignPod Web Design": ["skills/dp-web-design/references"],
+  "DesignPod App Design": ["skills/dp-app-design/references"],
   "DesignPod UI Craft": ["skills/dp-web-design/references"],
   "DesignPod Motion Craft": ["skills/dp-web-design/references"],
   "DesignPod SVG Craft": ["skills/dp-web-design/references"],

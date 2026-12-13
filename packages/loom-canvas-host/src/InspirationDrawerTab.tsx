@@ -1329,9 +1329,9 @@ export function InspirationDrawerTab({
     if (backend.searchWebInspiration) {
       opts.push(
         { value: "all", label: t("全部界面", "All UI") },
-        { value: "section", label: t("页面区块", "Sections") },
-        { value: "b-end", label: t("B 端", "B2B") },
-        { value: "mobile", label: t("移动端", "Mobile") },
+        { value: "b-end", label: t("桌面应用", "Desktop Apps") },
+        { value: "mobile", label: t("移动应用", "Mobile Apps") },
+        { value: "section", label: t("网站区块", "Web Sections") },
       );
     }
     return opts;

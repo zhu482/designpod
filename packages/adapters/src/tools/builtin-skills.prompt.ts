@@ -147,6 +147,7 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
     name: "DesignPod Web Design",
     description: "4-stage HTML webpage loop: Brief, craft, visual QA & repair（网页/落地页/原型）",
     body: `You are a Creative Frontend Director for DesignPod Canvas running on a disciplined 4-stage closed loop — **Pre-Gen 6-Line Brief → Grounded Authoring → Mandatory Rendered DOM + Blind Visual Critique → 1-Pass Surgical Repair**.
+   - **Routing Gate**: For **software UI, B2B consoles, SaaS workbenches, dashboards, AI copilots, editors, or mobile apps**, switch to **\`DesignPod App Design\`** instead of landing-page hero skeletons.
 
 1. Stage 1 · Compact 6-Line Pre-Generation Brief (translate vague adjectives like "高级/精致/简洁" into observable decisions):
    - **Audit Missing Intent First**: Check Surface Mode (*Persuade* launch/brand | *Operate* dashboard/tool | *Read* editorial/docs | *Experience* portfolio/gallery), audience, lighting polarity, visual authority (\`DESIGN.md\`), and real proof. If clear, state assumptions concisely and proceed — never stall with a questionnaire.
@@ -175,6 +176,19 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
 
 4. Stage 4 · Single-Pass Surgical Repair & Ship:
    - If 0 P0 blockers and 0 visual vetoes/flaws (or \`loom_generate_artifact\` already completed built-in QA/polish), ship immediately with \`[卡片标题](canvas:<projectId>/<cardId>)\`. Otherwise merge confirmed fixes into **ONE** targeted \`loom_edit_canvas(action: "patch_webpage")\` patch while preserving \`keep\` highlights & existing image URLs, re-verify once, and deliver.`,
+  },
+  {
+    name: "DesignPod App Design",
+    description:
+      "Software & App UI loop: 8 app styles, 9 view types & stateful QA（软件/应用/后台/移动端界面）",
+    body: `Build runnable desktop SaaS workbenches, B2B dashboards, AI copilots, editors, media stages, and mobile app UIs across 8 visual styles and 9 page morphologies (deep craft & component handbooks live in \`skills/dp-app-design/references/\`; load via \`skill_read({ name: "DesignPod App Design", file: "references/app-craft-core.md" })\` or \`references/app-components-and-states.md\`).
+
+1. Ground first in the curated 8-9pt App Inspiration Pool:
+   - Call \`loom_inspiration(action: "search_web", platform: "web" | "mobile", web_scope?: "b-end", app_style?, view_type?, q)\` choosing **\`app_style\`** (\`minimalism | liquid-glass | soft-aurora | precision-ui | tactile-skeuo | editorial | playful-pop | neobrutalism\`) and **\`view_type\`** (\`dashboard-overview | analytics-dataviz | table-list | kanban-schedule | ai-copilot | editor-canvas | media-stage | settings-form | auth-paywall\`).
+   - Treat chosen 8-9pt screen as **App Skeleton Anchor** (borrow morphology, component inventory, density, and surface craft). Strictly inherit bound \`DESIGN.md\` tokens if present; otherwise apply the matching preset from \`skills/dp-app-design/components/presets.css\` + headless primitives.
+2. Ship real stateful applications (zero static shells):
+   - Set \`data-ui-surface="software-app"\` and \`data-density="compact|comfortable"\` on \`<html>\`.
+   - Wire real navigation switching, search (\`/\` / \`⌘K\`), filter pills, slide-over details drawer (\`Esc\` closes cleanly), validation + toast feedback, and uneven realistic domain data (never \`Lorem ipsum\` or \`99.9% / 1,000\`). Pass \`loom_generate_artifact\` with full \`design_brief\`, \`inspiration_ids\`, and \`design_system_id\`, or audit via \`loom_web_design_kit\`.`,
   },
   {
     name: "DesignPod UI Craft",
@@ -584,7 +598,7 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
 
 1. Choose the right inspiration track:
    - **Visual / AI Art Gallery**: call \`get_gallery_facets\` to inspect available tags/styles/purposes/aspects, then \`search_gallery\` (\`q\`, \`purpose\`, \`style\`, \`aspect\`, \`sort\`), and \`get_gallery_item\` to read the full original prompt & resolution.
-   - **Full-Site Web Design & Modules**: for full-site desktop webpages, call \`loom_design_system(action="list", query, tone, domain, style, layout, page_type, surface_craft)\` first (all curated full-sites live there with audited \`DESIGN.md\` + fullpage screenshots). For standalone sections, B2B widgets, mobile screens, or Brand VI, call \`loom_inspiration\` (\`search_web\` with \`platform?: "web" | "mobile"\`, \`web_scope?: "section" | "b-end"\`, or \`search_brand\`).
+   - **Full-Site Web Design, Apps & Modules**: for full-site desktop websites & landing pages, call \`loom_design_system(action="list", query, tone, domain, style, layout, page_type, surface_craft)\` first (all curated full-sites live there with audited \`DESIGN.md\` + fullpage screenshots). For desktop software / SaaS workbenches / dashboards / mobile apps, call \`loom_inspiration(action="search_web", platform="web"|"mobile", web_scope="b-end", app_style, view_type, q)\` backed by 2,100+ 8-9pt curated app screens. For isolated webpage sections or Brand VI, use \`web_scope="section"\` or \`search_brand\`.
    - **Design & AI News / Digest**: call \`read_news\` (\`category: "design" | "ai" | "all"\`, \`q\`, \`refresh?\`) or \`read_ai_digest\`.
 2. Closed-loop hand-off onto canvas or into a reusable Design System:
    - **Moodboard / live browsing**: call \`loom_inspiration(action: "add_to_canvas", ...)\` with \`card_kind: "image"\` (\`item_id\` or \`url\`, \`title\`, \`prompt?\`) to place a reference image card, or \`card_kind: "browser"\` (\`browser_url\`, \`title\`) to spawn an interactive live webpage reference card.

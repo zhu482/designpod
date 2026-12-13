@@ -20,6 +20,13 @@ export interface ExploreSegmentedOption<T extends string = string> {
   readonly title?: string;
 }
 
+export interface ExploreBrandHueOption<T extends string = string> {
+  readonly id: T;
+  readonly hex: string;
+  readonly label: string | MessageDescriptor;
+  readonly zhFallback?: string;
+}
+
 export function resolveExploreLabel(
   label: string | MessageDescriptor,
   zhFallback: string | undefined,
@@ -27,7 +34,9 @@ export function resolveExploreLabel(
 ): string {
   if (typeof label === "string") return label;
   const translated = i18n._(label);
-  if (zhFallback && i18n.locale.toLowerCase().startsWith("zh") && translated === label.message) {
+  const isUntranslatedFallback =
+    translated === label.id || (typeof label.message === "string" && translated === label.message);
+  if (zhFallback && i18n.locale.toLowerCase().startsWith("zh") && isUntranslatedFallback) {
     return zhFallback;
   }
   return translated;
@@ -276,6 +285,59 @@ export function ExploreSegmentedBar<T extends string>({
               {resolveExploreLabel(opt.label, opt.zhFallback, i18n)}
             </span>
           </button>
+        );
+      })}
+    </fieldset>
+  );
+}
+
+/**
+ * Circular 7-hue brand swatch row shared by App and Website sidebars.
+ */
+export function ExploreBrandHueRow<T extends string>({
+  ariaLabel,
+  options,
+  activeId,
+  counts,
+  showCounts = false,
+  onSelect,
+}: {
+  ariaLabel: string;
+  options: readonly ExploreBrandHueOption<T>[];
+  activeId: T | "";
+  counts?: Readonly<Record<string, number>> | undefined;
+  showCounts?: boolean;
+  onSelect: (hueId: T | "") => void;
+}) {
+  const { i18n } = useLingui();
+  return (
+    <fieldset
+      aria-label={ariaLabel}
+      className="m-0 flex items-center justify-between border-0 px-1 py-0.5"
+    >
+      {options.map((hue) => {
+        const active = activeId === hue.id;
+        const hueLabel = resolveExploreLabel(hue.label, hue.zhFallback, i18n);
+        const count = counts?.[hue.id] ?? 0;
+        const swatchStyle =
+          hue.id === "neutral"
+            ? { background: "linear-gradient(135deg, var(--primary) 50%, var(--card) 50%)" }
+            : { backgroundColor: hue.hex };
+        return (
+          <button
+            key={hue.id}
+            type="button"
+            title={showCounts ? `${hueLabel} (${count})` : hueLabel}
+            aria-label={hueLabel}
+            aria-pressed={active}
+            onClick={() => onSelect(active ? "" : hue.id)}
+            style={swatchStyle}
+            className={`size-6 shrink-0 rounded-full transition-transform duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              active
+                ? "scale-110 ring-2 ring-primary ring-offset-2 ring-offset-card"
+                : "ring-1 ring-border/70 hover:scale-105"
+            }`}
+          />
         );
       })}
     </fieldset>

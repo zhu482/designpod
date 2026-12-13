@@ -623,6 +623,7 @@ export interface WebInspirationQueryInput {
   readonly platform?: "all" | WebInspirationPlatform | undefined;
   readonly webScope?: "all" | WebInspirationWebScope | undefined;
   readonly tone?: "all" | WebInspirationTone | undefined;
+  readonly colorHue?: string | undefined;
   readonly industry?: string | undefined;
   readonly carrier?: "all" | WebInspirationCarrier | undefined;
   readonly category?: string | undefined;
@@ -635,6 +636,8 @@ export interface WebInspirationQueryInput {
   readonly fontStyle?: string | undefined;
   readonly density?: string | undefined;
   readonly minScore?: number | undefined;
+  readonly appStyle?: string | undefined;
+  readonly viewType?: string | undefined;
   readonly q?: string | undefined;
   readonly sort?: "latest" | "random" | undefined;
   readonly seed?: number | undefined;

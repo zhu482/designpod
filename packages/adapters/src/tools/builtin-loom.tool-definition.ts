@@ -2036,6 +2036,16 @@ export const loomTools: ConnectorTool[] = [
         layout: { type: "string", description: "Layout." },
         font_style: { type: "string", description: "Font style." },
         density: { type: "string", description: "Density." },
+        app_style: {
+          type: "string",
+          description:
+            "App visual style filter: minimalism | liquid-glass | soft-aurora | precision-ui | tactile-skeuo | editorial | playful-pop | neobrutalism.",
+        },
+        view_type: {
+          type: "string",
+          description:
+            "App morphology filter: dashboard-overview | analytics-dataviz | table-list | kanban-schedule | ai-copilot | editor-canvas | media-stage | settings-form | auth-paywall.",
+        },
         min_score: { type: "integer", minimum: 1, maximum: 9, description: "Min score." },
         carrier: {
           type: "string",

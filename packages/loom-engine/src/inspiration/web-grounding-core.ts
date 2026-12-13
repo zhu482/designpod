@@ -11,6 +11,8 @@
  */
 
 import type {
+  AppStyleId,
+  AppViewTypeId,
   PersonalAssetTaxonomy,
   TaxonomyOptionSpec,
   UnifiedDensityId,
@@ -22,6 +24,8 @@ import type {
   WebSurfaceCraftId,
 } from "@designpod/canvas-contracts/asset-taxonomy";
 import {
+  APP_STYLE_SPECS,
+  APP_VIEW_TYPE_SPECS,
   matchTaxonomyOption,
   UNIFIED_COLOR_HUE_SPECS,
   UNIFIED_DOMAIN_SPECS,
@@ -45,6 +49,8 @@ export interface WebFineTaxonomyFilters {
   readonly fontStyle?: string | undefined;
   readonly density?: string | undefined;
   readonly minScore?: number | undefined;
+  readonly appStyle?: string | undefined;
+  readonly viewType?: string | undefined;
 }
 
 export interface NormalizedWebFineFilters {
@@ -55,6 +61,8 @@ export interface NormalizedWebFineFilters {
   readonly fontStyle?: WebFontStyleId;
   readonly density?: UnifiedDensityId;
   readonly minScore?: number;
+  readonly appStyle?: AppStyleId;
+  readonly viewType?: AppViewTypeId;
 }
 
 export interface SoftFilterResult<T> {
@@ -81,6 +89,9 @@ export interface CompactWebSearchCandidate {
     readonly surfaceCraft: WebSurfaceCraftId;
     readonly fontStyle: WebFontStyleId;
     readonly density: UnifiedDensityId;
+    readonly appStyle?: AppStyleId;
+    readonly viewType?: AppViewTypeId;
+    readonly components?: readonly string[];
     readonly uiPatterns?: readonly string[];
     readonly visualSummary?: string;
   };
@@ -120,19 +131,23 @@ const FILTER_LABELS_ZH: Readonly<Record<keyof NormalizedWebFineFilters, string>>
   fontStyle: "字体气质",
   density: "留白密度",
   minScore: "最低审美分",
+  appStyle: "应用风格",
+  viewType: "页面形态",
 };
 
 /**
  * Relaxation order from least structural to most structural so the core page intent
- * (`pageType` / `layout`) is preserved longest when an overly narrow query yields too few hits.
+ * (`pageType` / `viewType` / `layout`) is preserved longest when an overly narrow query yields too few hits.
  */
 const RELAXATION_ORDER: readonly (keyof NormalizedWebFineFilters)[] = [
   "fontStyle",
   "density",
   "surfaceCraft",
   "heroMedium",
+  "appStyle",
   "minScore",
   "layout",
+  "viewType",
   "pageType",
 ];
 
@@ -165,6 +180,8 @@ export function normalizeWebFineFilters(raw: WebFineTaxonomyFilters): Normalized
     typeof raw.minScore === "number" && Number.isFinite(raw.minScore)
       ? Math.max(1, Math.min(9, Math.round(raw.minScore)))
       : undefined;
+  const appStyle = matchTaxonomyOption(raw.appStyle, APP_STYLE_SPECS) ?? undefined;
+  const viewType = matchTaxonomyOption(raw.viewType, APP_VIEW_TYPE_SPECS) ?? undefined;
 
   return {
     ...(pageType ? { pageType } : {}),
@@ -174,6 +191,8 @@ export function normalizeWebFineFilters(raw: WebFineTaxonomyFilters): Normalized
     ...(fontStyle ? { fontStyle } : {}),
     ...(density ? { density } : {}),
     ...(minScore !== undefined ? { minScore } : {}),
+    ...(appStyle ? { appStyle } : {}),
+    ...(viewType ? { viewType } : {}),
   };
 }
 
@@ -189,6 +208,8 @@ function itemMatchesFineFilters(
   if (filters.layout && tax.layout !== filters.layout) return false;
   if (filters.fontStyle && tax.fontStyle !== filters.fontStyle) return false;
   if (filters.density && tax.density !== filters.density) return false;
+  if (filters.appStyle && tax.appStyle !== filters.appStyle) return false;
+  if (filters.viewType && tax.viewType !== filters.viewType) return false;
   if (filters.minScore !== undefined) {
     const score = typeof tax.aestheticScore === "number" ? tax.aestheticScore : 0;
     if (score < filters.minScore) return false;
@@ -269,6 +290,9 @@ export function applyWebFineFiltersWithSoftFallback<
  */
 export function buildWebDiversityStyleKey(item: WebInspirationItem): string {
   const tax = asWebAssetTaxonomy(item.taxonomy);
+  if (tax?.appStyle) {
+    return `${tax.tone}:${tax.appStyle}:${tax.viewType ?? tax.layout}`;
+  }
   if (tax) {
     return `${tax.tone}:${tax.layout}:${tax.surfaceCraft}`;
   }
@@ -330,6 +354,9 @@ export function formatCompactWebSearchCandidate(
             surfaceCraft: tax.surfaceCraft,
             fontStyle: tax.fontStyle,
             density: tax.density,
+            ...(tax.appStyle ? { appStyle: tax.appStyle } : {}),
+            ...(tax.viewType ? { viewType: tax.viewType } : {}),
+            ...(tax.components?.length ? { components: tax.components.slice(0, 6) } : {}),
             ...(tax.uiPatterns?.length ? { uiPatterns: tax.uiPatterns.slice(0, 4) } : {}),
             ...(tax.visualSummary ? { visualSummary: tax.visualSummary } : {}),
           },
@@ -350,7 +377,29 @@ export function formatCompactWebSearchCandidate(
 export function deriveWebAntiPatternRedLines(tax: WebAssetTaxonomy): readonly string[] {
   const rules: string[] = [];
 
-  if (tax.surfaceCraft === "flat-open" || tax.surfaceCraft === "hairline-grid") {
+  if (tax.appStyle === "liquid-glass") {
+    rules.push(
+      "液态玻璃仅用于核心浮层/控制舱与媒体条，必须保住文字对比度与 1px 高光折射描边，禁止整屏糊成一团失焦白雾。",
+    );
+  } else if (tax.appStyle === "soft-aurora") {
+    rules.push(
+      "弥散柔光只作底层轻柔渐变氛围场，前景数据卡必须干净高可读，禁止高饱和刺眼彩虹霓虹块。",
+    );
+  } else if (tax.appStyle === "tactile-skeuo") {
+    rules.push(
+      "轻拟物保持单向 45° 受光与微高光/内凹刻度，禁止把表单列表退化成 2010 年重金属贴图或纯平白框。",
+    );
+  } else if (tax.appStyle === "precision-ui") {
+    rules.push(
+      "精密工程风格坚持 1px 细线分隔与等宽对齐（tabular-nums），禁止大圆角重投影气泡卡片。",
+    );
+  } else if (tax.appStyle === "editorial") {
+    rules.push("纸感编辑风格保持暖白纸底、衬线标题与克制墨色，禁止退回冷灰通用后台模板。");
+  } else if (tax.appStyle === "playful-pop") {
+    rules.push("波普撞色控制在 1–2 个高识别强调色与清晰状态徽章内，禁止全屏杂乱色块互抢重心。");
+  } else if (tax.appStyle === "neobrutalism") {
+    rules.push("新粗野坚持干脆粗边框与硬偏移阴影，禁止混入柔焦毛玻璃与淡灰投影。");
+  } else if (tax.surfaceCraft === "flat-open" || tax.surfaceCraft === "hairline-grid") {
     rules.push("禁止把每个区块都包进重阴影、大圆角的通用小卡片；坚持通透开放或 1px 极细线分界。");
   } else if (tax.surfaceCraft === "paper-grain") {
     rules.push("禁止使用高饱和赛博霓虹光晕或生硬纯黑纯白高反差，保持纸感温润材质与克制墨色。");
@@ -398,8 +447,12 @@ export function buildWebReferenceCraftBrief(
 ): string {
   const tax = asWebAssetTaxonomy(item.taxonomy);
   const idxPrefix = options?.index !== undefined ? `${options.index}. ` : "";
-  const defaultRole =
-    item.scope === "module"
+  const isAppReference = Boolean(tax?.appStyle || tax?.viewType);
+  const defaultRole = isAppReference
+    ? options?.hasBoundDesignSystem
+      ? "应用骨骼参考（学交互结构、页面形态与组件排布；配色字体严格听已绑定设计规范）"
+      : "应用界面全屏参考（学页面形态、组件排布、表面工艺与层次节奏）"
+    : item.scope === "module"
       ? "局部模块参考（仅借此区块的组件排布与交互结构）"
       : options?.hasBoundDesignSystem
         ? "主整站骨骼参考（学全局构图、首屏比例与留白节奏；配色与字体严格听已绑定设计规范）"
@@ -418,6 +471,8 @@ export function buildWebReferenceCraftBrief(
     const craftLabel = labelOf(tax.surfaceCraft, WEB_SURFACE_CRAFT_SPECS);
     const fontLabel = labelOf(tax.fontStyle, WEB_FONT_STYLE_SPECS);
     const densityLabel = labelOf(tax.density, DENSITY_SPECS);
+    const appStyleLabel = labelOf(tax.appStyle, APP_STYLE_SPECS);
+    const viewTypeLabel = labelOf(tax.viewType, APP_VIEW_TYPE_SPECS);
     const domainLabels = tax.domain
       .map((d) => labelOf(d, UNIFIED_DOMAIN_SPECS))
       .filter(Boolean)
@@ -430,6 +485,7 @@ export function buildWebReferenceCraftBrief(
       .map((p) => labelOf(p, WEB_UI_PATTERN_SPECS))
       .filter(Boolean)
       .join("、");
+    const appComponentLabels = (tax.components ?? []).filter(Boolean).join("、");
 
     const scoreNote =
       typeof tax.aestheticScore === "number" ? ` · 审美评级 ${tax.aestheticScore}/9` : "";
@@ -440,9 +496,12 @@ export function buildWebReferenceCraftBrief(
       `   - 核心视觉骨架：首屏主角「${heroLabel}」 · 版式「${layoutLabel}」 · 表面工艺「${craftLabel}」 · 字体「${fontLabel}」`,
     );
     const extras: string[] = [];
+    if (appStyleLabel) extras.push(`应用风格=${appStyleLabel}`);
+    if (viewTypeLabel) extras.push(`页面形态=${viewTypeLabel}`);
+    if (appComponentLabels) extras.push(`核心组件=${appComponentLabels}`);
     if (domainLabels) extras.push(`行业=${domainLabels}`);
     if (styleLabels) extras.push(`气质=${styleLabels}`);
-    if (patternLabels) extras.push(`关键组件=${patternLabels}`);
+    if (!appComponentLabels && patternLabels) extras.push(`关键组件=${patternLabels}`);
     if (extras.length > 0) {
       lines.push(`   - 细项特征：${extras.join(" · ")}`);
     }

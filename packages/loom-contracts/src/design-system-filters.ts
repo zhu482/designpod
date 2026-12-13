@@ -36,11 +36,21 @@ export type DesignSystemLayoutId =
   | "single-col"
   | "workspace";
 export type DesignSystemFontStyle = "" | "sans" | "geometric" | "serif";
+export type DesignSystemWebsiteCategoryId =
+  | "landing"
+  | "saas"
+  | "ecommerce"
+  | "portfolio"
+  | "agency"
+  | "editorial"
+  | "corporate"
+  | "pricing";
 
 export interface DesignSystemFilterState {
   readonly tone: DesignSystemTone;
   readonly colorHue: DesignSystemColorHue;
   readonly domain: string;
+  readonly websiteCategory?: DesignSystemWebsiteCategoryId | "" | undefined;
   readonly style: string;
   readonly layout: string;
   readonly fontStyle: DesignSystemFontStyle;
@@ -50,6 +60,7 @@ export const EMPTY_DESIGN_SYSTEM_FILTERS: DesignSystemFilterState = {
   tone: "all",
   colorHue: "",
   domain: "",
+  websiteCategory: "",
   style: "",
   layout: "",
   fontStyle: "",
@@ -78,7 +89,17 @@ export const DESIGN_SYSTEM_HUE_SPECS: readonly DesignSystemHueSpec[] = [
 export const DESIGN_SYSTEM_DOMAIN_SPECS: readonly DesignSystemBucketSpec<DesignSystemDomainId>[] = [
   {
     id: "ai",
-    keywords: ["ai产品", "ai 产品", "ai基", "ai 基", "人工智能", "智能体", "大模型", "agent", "llm"],
+    keywords: [
+      "ai产品",
+      "ai 产品",
+      "ai基",
+      "ai 基",
+      "人工智能",
+      "智能体",
+      "大模型",
+      "agent",
+      "llm",
+    ],
   },
   {
     id: "dev-tech",
@@ -86,7 +107,18 @@ export const DESIGN_SYSTEM_DOMAIN_SPECS: readonly DesignSystemBucketSpec<DesignS
   },
   {
     id: "saas",
-    keywords: ["企业服务", "saas", "效率工具", "生产力", "协同", "办公", "b2b", "工作流", "管理后台", "b端"],
+    keywords: [
+      "企业服务",
+      "saas",
+      "效率工具",
+      "生产力",
+      "协同",
+      "办公",
+      "b2b",
+      "工作流",
+      "管理后台",
+      "b端",
+    ],
   },
   {
     id: "fintech",
@@ -130,7 +162,19 @@ export const DESIGN_SYSTEM_DOMAIN_SPECS: readonly DesignSystemBucketSpec<DesignS
   },
   {
     id: "media",
-    keywords: ["媒体", "出版", "社区", "教育", "音频", "视频", "娱乐", "游戏", "文化", "艺术", "音乐"],
+    keywords: [
+      "媒体",
+      "出版",
+      "社区",
+      "教育",
+      "音频",
+      "视频",
+      "娱乐",
+      "游戏",
+      "文化",
+      "艺术",
+      "音乐",
+    ],
   },
 ];
 
@@ -201,6 +245,133 @@ export const DESIGN_SYSTEM_FONT_IDS: readonly Exclude<DesignSystemFontStyle, "">
   "geometric",
   "serif",
 ];
+
+export const DESIGN_SYSTEM_WEBSITE_CATEGORY_IDS: readonly DesignSystemWebsiteCategoryId[] = [
+  "landing",
+  "saas",
+  "ecommerce",
+  "portfolio",
+  "agency",
+  "editorial",
+  "corporate",
+  "pricing",
+];
+
+export function classifyDesignSystemWebsiteCategory(
+  item: DesignSystemAssetSummary,
+): DesignSystemWebsiteCategoryId {
+  const tax = item.taxonomy;
+  const pt = (tax?.pageType ?? "").toLowerCase();
+  const domain = (tax?.domain ?? []).map((d) => d.toLowerCase());
+  const style = (tax?.style ?? []).map((s) => s.toLowerCase());
+  const tags = item.tags.map((t) => t.toLowerCase());
+  const text = [
+    item.name,
+    item.description,
+    ...tags,
+    tax?.visualSummary ?? "",
+    ...(item.facets?.pageType ?? []),
+    ...(item.facets?.domain ?? []),
+  ]
+    .join(" ")
+    .toLowerCase();
+
+  if (
+    pt === "pricing" ||
+    tags.some((t) => t === "pricing" || t === "定价") ||
+    /\b(pricing|waitlist|conference|summit|hackathon|festival|event)\b/.test(text)
+  ) {
+    return "pricing";
+  }
+
+  if (
+    pt === "portfolio" ||
+    tags.some((t) => t === "portfolio" || t === "个人作品集") ||
+    /\b(portfolio|personal site|photographer|illustrator|freelance|product designer|brand designer|creative director|curriculum|resume)\b/.test(
+      text,
+    )
+  ) {
+    return "portfolio";
+  }
+
+  if (
+    pt === "agency" ||
+    tags.some((t) => t === "agency" || t === "studio" || t === "创意机构") ||
+    (domain.includes("creative") &&
+      /\b(agency|studio|collective|bureau|atelier|consultancy|branding|design partner)\b/.test(
+        text,
+      ))
+  ) {
+    return "agency";
+  }
+
+  if (
+    pt === "ecommerce" ||
+    tags.some((t) => t === "ecommerce" || t === "shop" || t === "store") ||
+    /\b(ecommerce|e-commerce|online store|online shop|retail|checkout|cart|apparel|fashion|sneaker|skincare|beauty|footwear|jewellery|jewelry|merch)\b/.test(
+      text,
+    ) ||
+    (domain.includes("consumer") &&
+      /\b(shop|store|collection|furniture|coffee|beverage|watch|fragrance|ceramic|brand goods)\b/.test(
+        text,
+      ))
+  ) {
+    return "ecommerce";
+  }
+
+  if (
+    pt === "editorial" ||
+    domain.includes("media") ||
+    /\b(magazine|editorial|journal|publication|newsletter|blog|newspaper|press|publishing|museum|exhibition)\b/.test(
+      text,
+    ) ||
+    (style.includes("editorial") &&
+      !domain.includes("saas") &&
+      !domain.includes("dev-tech") &&
+      !domain.includes("ai"))
+  ) {
+    return "editorial";
+  }
+
+  if (
+    /\b(corporate|ventures|capital|holdings|group|foundation|institute|bank|insurance|legal|law firm|real estate|architecture|automotive|logistics|manufacturing)\b/.test(
+      text,
+    ) ||
+    (domain.includes("fintech") &&
+      !/\b(saas|software|platform|api|sdk|app|wallet|workspace|dashboard|analytics|developer)\b/.test(
+        text,
+      ))
+  ) {
+    return "corporate";
+  }
+
+  if (
+    pt === "saas" ||
+    pt === "docs" ||
+    pt === "workspace" ||
+    domain.includes("saas") ||
+    domain.includes("dev-tech") ||
+    domain.includes("ai") ||
+    (domain.includes("fintech") &&
+      /\b(saas|software|platform|api|sdk|app|wallet|workspace|dashboard|analytics)\b/.test(text)) ||
+    /\b(saas|software|platform|api|sdk|cloud|workspace|analytics|crm|workflow|automation|developer)\b/.test(
+      text,
+    )
+  ) {
+    if (
+      pt === "brand-showcase" ||
+      (/\b(hardware|device|headphone|camera|earbud|watch|drone|speaker|gadget|unboxing)\b/.test(
+        text,
+      ) &&
+        !/\b(sdk|api|cli|cloud|saas)\b/.test(text))
+    ) {
+      return "landing";
+    }
+    return "saas";
+  }
+
+  return "landing";
+}
 
 const DOMAIN_SPEC_MAP = new Map<string, DesignSystemBucketSpec>(
   DESIGN_SYSTEM_DOMAIN_SPECS.map((s) => [s.id, s] as const),
@@ -367,6 +538,12 @@ export function matchesDesignSystemFilters(
     if (!domainHit) return false;
   }
 
+  if (filters.websiteCategory) {
+    if (classifyDesignSystemWebsiteCategory(item) !== filters.websiteCategory) {
+      return false;
+    }
+  }
+
   if (filters.style) {
     const styleHit =
       (tax?.style?.includes(filters.style as DesignSystemStyleId) ?? false) ||
@@ -437,6 +614,7 @@ export function matchesDesignSystemFilters(
 export interface DesignSystemFilterCounts {
   readonly colorHue: Record<string, number>;
   readonly domain: Record<string, number>;
+  readonly websiteCategory: Record<string, number>;
   readonly style: Record<string, number>;
   readonly layout: Record<string, number>;
   readonly fontStyle: Record<string, number>;
@@ -453,12 +631,14 @@ export function computeDesignSystemFilterCounts(
 ): DesignSystemFilterCounts {
   const colorHue: Record<string, number> = {};
   const domain: Record<string, number> = {};
+  const websiteCategory: Record<string, number> = {};
   const style: Record<string, number> = {};
   const layout: Record<string, number> = {};
   const fontStyle: Record<string, number> = {};
 
   for (const h of DESIGN_SYSTEM_HUE_SPECS) colorHue[h.id] = 0;
   for (const d of DESIGN_SYSTEM_DOMAIN_SPECS) domain[d.id] = 0;
+  for (const c of DESIGN_SYSTEM_WEBSITE_CATEGORY_IDS) websiteCategory[c] = 0;
   for (const s of DESIGN_SYSTEM_STYLE_SPECS) style[s.id] = 0;
   for (const l of DESIGN_SYSTEM_LAYOUT_SPECS) layout[l.id] = 0;
   for (const f of DESIGN_SYSTEM_FONT_IDS) fontStyle[f] = 0;
@@ -470,6 +650,7 @@ export function computeDesignSystemFilterCounts(
 
   const withoutHue = baseFilters("colorHue");
   const withoutDomain = baseFilters("domain");
+  const withoutWebsiteCategory = baseFilters("websiteCategory");
   const withoutStyle = baseFilters("style");
   const withoutLayout = baseFilters("layout");
   const withoutFont = baseFilters("fontStyle");
@@ -487,6 +668,10 @@ export function computeDesignSystemFilterCounts(
           domain[opt.id] = (domain[opt.id] ?? 0) + 1;
         }
       }
+    }
+    if (matchesDesignSystemFilters(item, withoutWebsiteCategory, query)) {
+      const cat = classifyDesignSystemWebsiteCategory(item);
+      websiteCategory[cat] = (websiteCategory[cat] ?? 0) + 1;
     }
     if (matchesDesignSystemFilters(item, withoutStyle, query)) {
       const hay = itemStyleHaystack(item);
@@ -513,7 +698,7 @@ export function computeDesignSystemFilterCounts(
     }
   }
 
-  return { colorHue, domain, style, layout, fontStyle };
+  return { colorHue, domain, websiteCategory, style, layout, fontStyle };
 }
 
 export function countActiveDesignSystemFilters(filters: DesignSystemFilterState): number {
@@ -521,6 +706,7 @@ export function countActiveDesignSystemFilters(filters: DesignSystemFilterState)
   if (filters.tone !== "all") n++;
   if (filters.colorHue) n++;
   if (filters.domain) n++;
+  if (filters.websiteCategory) n++;
   if (filters.style) n++;
   if (filters.layout) n++;
   if (filters.fontStyle) n++;

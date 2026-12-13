@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import type { AgentInputImage } from "@designpod/adapter-kit";
 import type {
   LoomCanvasRecord,
   LoomMediaGenerateInput,
@@ -29,6 +31,18 @@ import {
   extractDesignSystemMediaDna,
 } from "./loom-design/brand-media-director.js";
 import { stageReferenceImageToWorkspace } from "./loom-design/design-packet.js";
+import {
+  directPosterPrompt,
+  type DirectPosterPromptResult,
+  type PosterEditMode,
+  type PosterQaPlan,
+} from "./loom-design/poster-director.js";
+import {
+  formatPosterQaReport,
+  summarizePosterQuality,
+  type PosterQualityOutcome,
+} from "./loom-design/poster-quality-loop.js";
+import { createPosterQualityRunner } from "./loom-design/poster-quality-runner.js";
 import { loadPersonalAssetPreview } from "./loom-design/visual-tool-results.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import { loomAppCliToolHandlers } from "./run-tools-loom-app-cli.js";
@@ -755,22 +769,121 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
     }
 
     let effectivePrompt = prompt;
-    if (mediaKind === "image" && (forWebpage || explicitDesignSystemId)) {
+    let effectiveAspectRatio = aspectRatio;
+    let posterDirectorResult: DirectPosterPromptResult | undefined;
+    let posterQaPlan: PosterQaPlan | undefined;
+    const posterReferencePaths: string[] = [];
+    let boundDsMarkdown: string | undefined;
+    if (mediaKind === "image" && explicitDesignSystemId) {
       try {
-        // Strictly honor explicit design_system_id; never silently lock images to an unrelated card's system.
-        const dsId = explicitDesignSystemId;
-        let dsMarkdown: string | undefined;
-        if (dsId) {
-          const dsStore = getDesignSystemStore(scoped.spaceKey);
-          const ds = await dsStore.getWithMirror(dsId);
-          const currentVer =
-            ds?.versions.find((v) => v.versionId === ds.currentVersionId) ?? ds?.versions[0];
-          dsMarkdown = currentVer?.markdown;
-        }
-        const dna = extractDesignSystemMediaDna(dsMarkdown, prompt);
+        const dsStore = getDesignSystemStore(scoped.spaceKey);
+        const ds = await dsStore.getWithMirror(explicitDesignSystemId);
+        const currentVer =
+          ds?.versions.find((v) => v.versionId === ds.currentVersionId) ?? ds?.versions[0];
+        boundDsMarkdown = currentVer?.markdown;
+      } catch {
+        // Non-blocking
+      }
+    }
+
+    if (mediaKind === "image" && forWebpage) {
+      try {
+        const dna = extractDesignSystemMediaDna(boundDsMarkdown, prompt);
         effectivePrompt = enrichWebpageMediaPrompt(prompt, dna);
       } catch {
         // Non-blocking: fall back to raw prompt if design system lookup fails.
+      }
+    } else if (mediaKind === "image") {
+      const posterModeRaw =
+        typeof call.args.poster_mode === "string" ? call.args.poster_mode.trim() : "";
+      const posterMode =
+        posterModeRaw === "direct" ||
+        posterModeRaw === "bypass" ||
+        posterModeRaw === "layered" ||
+        posterModeRaw === "auto"
+          ? posterModeRaw
+          : undefined;
+      const posterTrackRaw =
+        typeof call.args.poster_track === "string" ? call.args.poster_track.trim() : "";
+      const posterTrack =
+        posterTrackRaw === "commercial" ||
+        posterTrackRaw === "concept" ||
+        posterTrackRaw === "auto"
+          ? posterTrackRaw
+          : undefined;
+      const editModeRaw =
+        typeof call.args.edit_mode === "string" ? call.args.edit_mode.trim() : "";
+      const editMode: PosterEditMode | undefined =
+        editModeRaw === "refine" || editModeRaw === "extend" ? editModeRaw : undefined;
+
+      // Load anchor poster image when refining or extending an existing approved poster
+      let anchorImage: AgentInputImage | undefined;
+      if ((editMode === "refine" || editMode === "extend") && resolvedReferenceImages[0]) {
+        try {
+          const anchorBytes = readFileSync(
+            await canvasStore.resolveSafeFilePath(scoped.key, resolvedReferenceImages[0]),
+          );
+          anchorImage = {
+            name: "anchor-poster.png",
+            mimeType: "image/png",
+            data: anchorBytes,
+          };
+        } catch {
+          // Non-blocking
+        }
+      }
+
+      try {
+        posterDirectorResult = await directPosterPrompt({
+          prompt,
+          title: cardTitle,
+          explicitAspectRatio: effectiveAspectRatio,
+          posterMode,
+          posterTrack,
+          editMode,
+          wantsCutout: call.args.operation === "cutout",
+          designSystemMarkdown: boundDsMarkdown,
+          userAssetCount: editMode ? 0 : resolvedReferenceImages.length,
+          anchorImage,
+          inspirationService: getInspirationService(),
+          runtime: ctx.deps.runtime,
+          runModel: ctx.runModel,
+          botId: ctx.bot.id,
+          spaceId: ctx.run.spaceId,
+          userId: ctx.run.userId,
+          traceId: ctx.run.id,
+          signal: ctx.deps.shutdownSignal,
+        });
+        if (
+          posterDirectorResult.lane === "fast-director" ||
+          posterDirectorResult.lane === "layered-pure"
+        ) {
+          effectivePrompt = posterDirectorResult.prompt;
+          if (!effectiveAspectRatio && posterDirectorResult.aspectRatio) {
+            effectiveAspectRatio = posterDirectorResult.aspectRatio;
+          }
+          // Searched reference posters travel to the image model (after any user assets).
+          for (const ref of posterDirectorResult.references) {
+            const relPath = `inputs/references/poster-ref-${ref.id.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 24)}-${posterReferencePaths.length}.jpg`;
+            try {
+              await canvasStore.writeFile({
+                agentId: scoped.key,
+                path: relPath,
+                base64: Buffer.from(ref.image.data).toString("base64"),
+              });
+              posterReferencePaths.push(relPath);
+            } catch {
+              // A reference that cannot be staged is simply skipped.
+            }
+          }
+        } else if (boundDsMarkdown) {
+          // Even in bypass/none mode, preserve explicit DESIGN.md palette DNA when user bound one
+          const dna = extractDesignSystemMediaDna(boundDsMarkdown, prompt);
+          effectivePrompt = enrichWebpageMediaPrompt(prompt, dna);
+        }
+        posterQaPlan = posterDirectorResult.qaPlan ?? undefined;
+      } catch {
+        // Non-blocking: fall back cleanly to raw prompt
       }
     }
 
@@ -778,7 +891,7 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
       agentId: scoped.key,
       surface: mediaKind,
       prompt: effectivePrompt,
-      ...(aspectRatio ? { aspect: aspectRatio } : {}),
+      ...(effectiveAspectRatio ? { aspect: effectiveAspectRatio } : {}),
       ...(typeof call.args.resolution === "string" && call.args.resolution.trim()
         ? { resolution: call.args.resolution.trim() }
         : {}),
@@ -790,8 +903,106 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
       ...(typeof call.args.model_id === "string" && call.args.model_id.trim()
         ? { model: call.args.model_id.trim() }
         : {}),
-      ...(resolvedReferenceImages.length > 0 ? { images: resolvedReferenceImages } : {}),
+      ...(resolvedReferenceImages.length + posterReferencePaths.length > 0
+        ? { images: [...resolvedReferenceImages, ...posterReferencePaths] }
+        : {}),
       ...(resolvedProjectId ? { projectId: resolvedProjectId } : {}),
+    };
+
+    // Independent poster QA (+ one anchored repair that never replaces the original).
+    const posterQuality =
+      posterQaPlan && ctx.deps.runtime && ctx.runModel && !process.env.VITEST
+        ? createPosterQualityRunner({
+            plan: posterQaPlan,
+            userPrompt: prompt,
+            runtime: ctx.deps.runtime,
+            runModel: ctx.runModel,
+            botId: ctx.bot.id,
+            spaceId: ctx.run.spaceId,
+            userId: ctx.run.userId,
+            traceId: ctx.run.id,
+            signal: ctx.deps.shutdownSignal,
+            readFile: async (relPath) => {
+              try {
+                return readFileSync(await canvasStore.resolveSafeFilePath(scoped.key, relPath));
+              } catch {
+                return null;
+              }
+            },
+            generateRepair: async ({ prompt: repairPrompt, anchorPath }) => {
+              const repairTask = await mediaService.generate({
+                agentId: scoped.key,
+                surface: "image",
+                prompt: repairPrompt,
+                ...(effectiveAspectRatio ? { aspect: effectiveAspectRatio } : {}),
+                ...(typeof call.args.model_id === "string" && call.args.model_id.trim()
+                  ? { model: call.args.model_id.trim() }
+                  : {}),
+                images: [anchorPath],
+                ...(resolvedProjectId ? { projectId: resolvedProjectId } : {}),
+              });
+              const repairDone = await mediaService.waitForTask(repairTask.taskId, 0);
+              return repairDone.status === "done" && repairDone.file?.name
+                ? { path: repairDone.file.name, taskId: repairTask.taskId }
+                : null;
+            },
+          })
+        : undefined;
+
+    const runPosterQuality = async (originalPath: string): Promise<PosterQualityOutcome | undefined> => {
+      if (!posterQuality) return undefined;
+      const outcome = await posterQuality(originalPath);
+      if (outcome.keepRepaired && outcome.repaired && placeOnCanvas && resolvedProjectId) {
+        const repairedCard = await placeMediaResultOnCanvas(
+          canvasStore,
+          scoped.key,
+          resolvedProjectId,
+          "image",
+          outcome.repaired.path,
+          `${cardTitle} · ${pickLoomText(locale, "修正版", "Revised")}`,
+          {
+            aspectRatio,
+            prompt,
+            taskId: outcome.repaired.taskId,
+            phase: "creating",
+          },
+        ).catch(() => undefined);
+        if (repairedCard) {
+          await notifyLoomCanvasUpdated(ctx, {
+            projectId: repairedCard.projectId,
+            revision: repairedCard.revision,
+            nodeIds: [repairedCard.nodeId],
+            phase: "creating",
+            kind,
+            title: cardTitle,
+            ...(repairedCard.delta ? { delta: repairedCard.delta } : {}),
+          }).catch(() => undefined);
+        }
+      }
+      // Results that stay imperfect get a visible report card, since this runs after the chat turn.
+      const report = formatPosterQaReport(outcome);
+      if (report && placeOnCanvas && resolvedProjectId) {
+        const reportCard = await upsertNodeOnCanvas(canvasStore, scoped.key, {
+          projectId: resolvedProjectId,
+          title: `${cardTitle} · ${pickLoomText(locale, report.title.zh, report.title.en)}`,
+          kind: "note",
+          content: pickLoomText(locale, report.body.zh, report.body.en),
+          status: "done",
+          phase: "creating",
+        }).catch(() => undefined);
+        if (reportCard) {
+          await notifyLoomCanvasUpdated(ctx, {
+            projectId: reportCard.projectId,
+            revision: reportCard.revision,
+            nodeIds: [reportCard.nodeId],
+            phase: "creating",
+            kind: "note",
+            title: cardTitle,
+            ...(reportCard.delta ? { delta: reportCard.delta } : {}),
+          }).catch(() => undefined);
+        }
+      }
+      return outcome;
     };
 
     const task = await mediaService.generate(input);
@@ -859,6 +1070,7 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
               title: cardTitle,
               ...(finalized.delta ? { delta: finalized.delta } : {}),
             });
+            await runPosterQuality(done.file.name).catch(() => undefined);
           } else if (done.status === "failed" || done.status === "interrupted") {
             await markMediaCardFailed(done.error || "Media generation failed.");
           }
@@ -972,11 +1184,32 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
           ...(canvasCard.delta ? { delta: canvasCard.delta } : {}),
         });
       }
+      const qualityOutcome =
+        filePath && finalTask.status === "done" ? await runPosterQuality(filePath) : undefined;
       return call.finish({
         ok: true,
         task: { ...finalTask, agentId: scoped.agentId },
         ...(filePath ? { path: filePath } : {}),
         ...(canvasCard ? { canvasCard } : {}),
+        ...(posterDirectorResult && posterDirectorResult.lane !== "none"
+          ? {
+              posterDirector: {
+                lane: posterDirectorResult.lane,
+                track: posterDirectorResult.track,
+                archetype: posterDirectorResult.archetype,
+                idea: posterDirectorResult.concept?.idea,
+                device: posterDirectorResult.concept?.device,
+                headline: posterDirectorResult.concept?.headline,
+                candidateRefCount: posterDirectorResult.candidateRefCount,
+                referenceCount: posterDirectorResult.references.length,
+                selectedRefTitle: posterDirectorResult.references[0]?.title,
+                selectedRefReason: posterDirectorResult.concept?.selectedRefReason,
+                usedIdeation: posterDirectorResult.usedIdeation,
+                latencyMs: posterDirectorResult.latencyMs,
+              },
+            }
+          : {}),
+        ...(qualityOutcome ? { posterQuality: summarizePosterQuality(qualityOutcome) } : {}),
       });
     }
 
@@ -990,11 +1223,19 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
       ...(placeholderCardId && resolvedProjectId
         ? { canvasCard: { nodeId: placeholderCardId, projectId: resolvedProjectId } }
         : {}),
-      note: pickLoomText(
-        locale,
-        "状态为 pending（后台生成中）：加载中的卡片已经立刻出现在画布上，后台正在独立生成媒体，完成后会自动填入这张卡片。重要：严禁在回复中声称「已生成完成」，请如实告诉用户「已在画布上创建加载中的卡片，后台正在生成中，稍后会自动呈现」，然后同步写出配套说明和卡片链接，不要等待也不要重复调用。",
-        "Status is pending (generating in background): a loading card is now on the canvas and will populate automatically when media generation finishes. Important: do NOT claim generation is complete; tell the user the card is generating in the background and share its link without waiting or calling the tool again.",
-      ),
+      note:
+        pickLoomText(
+          locale,
+          "状态为 pending（后台生成中）：加载中的卡片已经立刻出现在画布上，后台正在独立生成媒体，完成后会自动填入这张卡片。重要：严禁在回复中声称「已生成完成」，请如实告诉用户「已在画布上创建加载中的卡片，后台正在生成中，稍后会自动呈现」，然后同步写出配套说明和卡片链接，不要等待也不要重复调用。",
+          "Status is pending (generating in background): a loading card is now on the canvas and will populate automatically when media generation finishes. Important: do NOT claim generation is complete; tell the user the card is generating in the background and share its link without waiting or calling the tool again.",
+        ) +
+        (posterQuality
+          ? pickLoomText(
+              locale,
+              "该海报已开启独立质检：出图后会自动检查文字与成图质量，不合格时会在旁边多出一张「· 修正版」卡片，原图保留。可以如实告诉用户这一点，但不要声称已经通过质检。",
+              " Independent poster QA is on: after generation the image is checked for text and quality, and if it fails a '· Revised' card appears next to it while the original is kept. You may tell the user this, but never claim it already passed QA.",
+            )
+          : ""),
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
