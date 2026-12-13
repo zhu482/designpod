@@ -264,7 +264,7 @@ const WebInspirationCard = memo(function WebInspirationCard({
   hideExtractDesignSystem?: boolean;
   onSelect: (index: number) => void;
   onExtractDesignSystem: (item: WebInspirationItem) => void;
-  onAddToCanvas?: (item: WebInspirationItem) => void;
+  onAddToCanvas?: (item: WebInspirationItem) => Promise<boolean>;
 }) {
   const { t, i18n } = useLingui();
   const [loaded, setLoaded] = useState(false);
@@ -525,7 +525,7 @@ export function LoomWebInspirationView({
   onSwitchChannel: (channel: GalleryChannel) => void;
   onRefreshingChange?: (refreshing: boolean) => void;
   onExtractDesignSystem: (item: WebInspirationItem) => Promise<void> | void;
-  onAddToCanvas?: (item: WebInspirationItem) => void;
+  onAddToCanvas?: (item: WebInspirationItem) => Promise<boolean>;
 }) {
   const { t, i18n } = useLingui();
   const isBrandMode = mode === "brand";

@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Actor } from "@designpod/contracts";
@@ -38,6 +38,44 @@ describe("Loom HTTP routes (/api/loom/*)", () => {
     currentActor = null;
     const res = await app.request("/api/loom/agents/bot-1/projects");
     expect(res.status).toBe(401);
+  });
+
+  it("imports a mirrored gallery image into the selected canvas and serves the saved file", async () => {
+    const filename = "b3ef342f20f8d38e891c.png";
+    const image = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j2MsAAAAASUVORK5CYII=",
+      "base64",
+    );
+    const cache = join(tmpDir, "loom-engine", "loom-inspiration", "web-inspiration", "thumbs");
+    mkdirSync(cache, { recursive: true });
+    writeFileSync(join(cache, filename), image);
+
+    const projects = "/api/loom/agents/bot-1/projects";
+    const created = await app.request(projects, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title: "Gallery import" }),
+    });
+    const { id: projectId } = await created.json();
+    const add = (file: string) =>
+      app.request("/api/loom/inspiration/add-to-canvas", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          agentId: "bot-1",
+          projectId,
+          url: `/api/loom/inspiration/web/image/${file}`,
+        }),
+      });
+    expect((await add("invalid-filename")).status).toBe(404);
+    const imported = await add(filename);
+    expect(imported.status).toBe(200);
+    const { cardId, src } = await imported.json();
+    const saved = await app.request(`/api/loom/agents/bot-1/canvas/state?projectId=${projectId}`);
+    expect((await saved.json()).state.workbenchImages).toMatchObject([{ id: cardId, src }]);
+    const file = await app.request(src);
+    expect(file.status).toBe(200);
+    expect(Buffer.from(await file.arrayBuffer())).toEqual(image);
   });
 
   it("supports project CRUD, canvas state merge, project meta, and GET/HEAD raw file serving", async () => {

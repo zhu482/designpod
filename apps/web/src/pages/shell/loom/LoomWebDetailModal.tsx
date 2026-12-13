@@ -55,9 +55,10 @@ export function LoomWebDetailModal({
   onPrev?: () => void;
   onNext?: () => void;
   onExtractDesignSystem: (item: WebInspirationItem) => void;
-  onAddToCanvas?: (item: WebInspirationItem) => void;
+  onAddToCanvas?: (item: WebInspirationItem) => Promise<boolean>;
 }) {
   const { t } = useLingui();
+  const [adding, setAdding] = useState(false);
   const [copied, setCopied] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
   const [hdMode, setHdMode] = useState(false);
@@ -130,6 +131,16 @@ export function LoomWebDetailModal({
   }, [item, prevThumbnailUrl, nextThumbnailUrl]);
 
   if (!item || typeof document === "undefined") return null;
+
+  async function addToCanvas() {
+    if (!item || !onAddToCanvas || adding) return;
+    setAdding(true);
+    try {
+      if (await onAddToCanvas(item)) onClose();
+    } finally {
+      setAdding(false);
+    }
+  }
 
   const imgSources = resolveGalleryImageSources(item.thumbnailUrl);
   const resolvedThumbUrl = useFallbackImg ? imgSources.fallback : imgSources.primary;
@@ -484,14 +495,12 @@ export function LoomWebDetailModal({
                 {onAddToCanvas ? (
                   <button
                     type="button"
-                    onClick={() => {
-                      onAddToCanvas(item);
-                      onClose();
-                    }}
+                    disabled={adding}
+                    onClick={addToCanvas}
                     className="inline-flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-primary px-5 text-body font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
                   >
                     <Layers className="size-4 shrink-0" />
-                    <span>{t`Add to canvas`}</span>
+                    <span>{adding ? t`Adding…` : t`Add to canvas`}</span>
                   </button>
                 ) : null}
               </>
@@ -507,14 +516,12 @@ export function LoomWebDetailModal({
                           ? t`Add to canvas as a browser web card`
                           : t`Add to canvas as an image reference card`
                       }
-                      onClick={() => {
-                        onAddToCanvas(item);
-                        onClose();
-                      }}
+                      disabled={adding}
+                      onClick={addToCanvas}
                       className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-secondary px-3.5 text-body-sm font-medium text-foreground transition-colors hover:bg-secondary/80"
                     >
                       <Layers className="size-4 shrink-0" />
-                      <span>{t`Add to canvas`}</span>
+                      <span>{adding ? t`Adding…` : t`Add to canvas`}</span>
                     </button>
                   ) : null}
 
