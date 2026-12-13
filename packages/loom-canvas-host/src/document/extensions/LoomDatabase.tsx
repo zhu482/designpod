@@ -919,7 +919,7 @@ export const LoomDatabase = Node.create({
 
   addAttributes() {
     return {
-      title: { default: "数据表" },
+      title: { default: null },
       viewMode: { default: "table" },
       columns: { default: [] },
       rows: { default: [] },

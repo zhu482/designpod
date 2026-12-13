@@ -22,6 +22,11 @@ let catalogLoaders: Record<UiLocale, CatalogLoader> = defaultCatalogLoaders;
 let activeLocale: UiLocale | null = null;
 let activationGeneration = 0;
 
+/** Returns true once a real locale catalog has been loaded and activated. */
+export function isUiLocaleReady(): boolean {
+  return activeLocale !== null && i18n.locale === activeLocale;
+}
+
 /** Test-only: replace catalog loaders (restore with `null`). */
 export function setCatalogLoadersForTests(loaders: Record<UiLocale, CatalogLoader> | null): void {
   catalogLoaders = loaders ?? defaultCatalogLoaders;

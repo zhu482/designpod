@@ -14,6 +14,7 @@ export const APP_CLI_IDS = [
   "dingtalk",
   "wecom",
   "google-workspace",
+  "github",
   "figma",
   "mastergo",
   "pixso",
@@ -31,7 +32,12 @@ export const APP_CLI_IDS = [
 export type AppCliId = (typeof APP_CLI_IDS)[number];
 export type AppCliAuthMode = "browser_login" | "token" | "none";
 
-export const EXECUTABLE_BROWSER_CLI_IDS = ["feishu", "dingtalk", "google-workspace"] as const;
+export const EXECUTABLE_BROWSER_CLI_IDS = [
+  "feishu",
+  "dingtalk",
+  "google-workspace",
+  "github",
+] as const;
 export type ExecutableBrowserCliId = (typeof EXECUTABLE_BROWSER_CLI_IDS)[number];
 
 export interface AppCliCommandResult {
@@ -112,6 +118,12 @@ export interface AppCliDescriptor {
   readonly companionSkill?: CompanionSkillSpec;
 }
 
+export interface AppCliInstallProgress {
+  readonly stage: string;
+  readonly percent: number;
+  readonly detail: string;
+}
+
 export interface AppCliStatus {
   readonly id: AppCliId;
   readonly name: string;
@@ -125,6 +137,7 @@ export interface AppCliStatus {
   readonly tokenHelpUrl: string | null;
   readonly busy: boolean;
   readonly lastError: string | null;
+  readonly installProgress?: AppCliInstallProgress | null;
 }
 
 interface PersistedAppCliEntry {
@@ -149,7 +162,7 @@ export type ExecFileRunner = (
 export type SpawnRunner = (
   command: string,
   args: readonly string[],
-  options: { env?: NodeJS.ProcessEnv; stdio: ["ignore", "pipe", "pipe"] },
+  options: { env?: NodeJS.ProcessEnv; stdio: ["ignore" | "pipe", "pipe", "pipe"] },
 ) => ChildProcess;
 
 export const APP_CLI_DESCRIPTORS: Readonly<Record<AppCliId, AppCliDescriptor>> = {
@@ -402,6 +415,34 @@ Use ODB's host tool \`use_tool(name: "loom_app_cli", arguments: { app: "google-w
 `,
     },
   },
+  github: {
+    id: "github",
+    name: "GitHub",
+    binary: "gh",
+    installMethod: "script",
+    authMode: "browser_login",
+    companionSkill: {
+      name: "github-design-workflow",
+      description:
+        "Read GitHub issues, pull requests, repos, and design specs via official gh CLI into DesignPod canvas deliverables, and confirm before writing back.",
+      content: `---
+name: github-design-workflow
+description: Read GitHub issues, pull requests, repos, and design specs via official gh CLI into DesignPod canvas deliverables, and confirm before writing back.
+---
+
+# GitHub Design Workflow
+
+Use DesignPod's host tool \`use_tool(name: "loom_app_cli", arguments: { app: "github", args: [...] })\` to invoke the authenticated local \`gh\` CLI binary directly.
+
+## Reading Context (Safe to run directly)
+- List or inspect issues & PRs: \`{ app: "github", args: ["issue", "list", "--limit", "20"] }\`, \`{ app: "github", args: ["pr", "view", "<number>"] }\`
+- Inspect repository info or files: \`{ app: "github", args: ["repo", "view"] }\`
+
+## Writing Back (Always confirm first)
+- Before creating issues, PRs, or posting comments, preview the target repo and exact content with the user, wait for explicit confirmation, and then pass \`confirm_write: true\` to \`loom_app_cli\`.
+`,
+    },
+  },
   "21st-dev": {
     id: "21st-dev",
     name: "21st.dev Magic",
@@ -542,6 +583,16 @@ function firstUrlInText(text: string): string | undefined {
   return match?.[0];
 }
 
+function firstDeviceCodeInText(text: string): string | undefined {
+  const labeled =
+    /(?:one-time code|user code|verification code|授权码|验证码)\s*[:：]?\s*([A-Z0-9]{4}-[A-Z0-9]{4}|[A-Z0-9]{4,12})/i.exec(
+      text,
+    );
+  if (labeled?.[1]) return labeled[1].trim();
+  const hyphenated = /\b([A-Z0-9]{4}-[A-Z0-9]{4})\b/.exec(text);
+  return hyphenated?.[1];
+}
+
 function parseJsonRecord(text: string): Record<string, unknown> | null {
   try {
     const parsed = JSON.parse(text.trim()) as unknown;
@@ -567,7 +618,9 @@ function pickLabelFromRecord(record: Record<string, unknown>): string | null {
   const candidate =
     (typeof record.email === "string" && record.email) ||
     (typeof record.userName === "string" && record.userName) ||
+    (typeof record.nick === "string" && record.nick) ||
     (typeof record.name === "string" && record.name) ||
+    (typeof record.login === "string" && record.login) ||
     (typeof record.user === "string" && record.user) ||
     (typeof record.account === "string" && record.account) ||
     (typeof record.openId === "string" && record.openId);
@@ -583,6 +636,8 @@ function parseAccountLabel(text: string): string | null {
     const topLevel = pickLabelFromRecord(parsed);
     if (topLevel) return topLevel;
   }
+  const ghAccount = /logged in to [^\s]+ account\s+([^\s(]+)/i.exec(text);
+  if (ghAccount?.[1]) return ghAccount[1].trim().slice(0, 80);
   const lines = text
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -601,7 +656,9 @@ export class LoomAppCliManager {
   private readonly homeDir: string;
   private readonly execFile: ExecFileRunner;
   private readonly spawn: SpawnRunner;
+  private readonly useExecFileForInstall: boolean;
   private readonly busyApps = new Set<AppCliId>();
+  private readonly installProgressMap = new Map<AppCliId, AppCliInstallProgress>();
 
   constructor(options: {
     dataDir: string;
@@ -615,6 +672,7 @@ export class LoomAppCliManager {
       options.execFile ??
       ((file, args, opts) => execFileAsync(file, [...args], { ...opts, encoding: "utf8" }));
     this.spawn = options.spawn ?? ((cmd, args, opts) => nodeSpawn(cmd, [...args], opts));
+    this.useExecFileForInstall = Boolean(options.execFile && !options.spawn);
   }
 
   private async readState(): Promise<PersistedAppCliState> {
@@ -713,7 +771,10 @@ export class LoomAppCliManager {
     }
 
     try {
-      const args = appId === "feishu" ? ["auth", "status"] : ["auth", "status"];
+      const args =
+        appId === "dingtalk"
+          ? ["auth", "status", "--format", "json"]
+          : ["auth", "status"];
       const res = await this.execFile(binaryPath, args, {
         timeout: 5_000,
         env: this.envWithManagedBins(),
@@ -747,9 +808,19 @@ export class LoomAppCliManager {
           version,
         };
       }
+      if (jsonStatus && typeof jsonStatus.authenticated === "boolean") {
+        const authenticated = jsonStatus.authenticated;
+        return {
+          authenticated,
+          accountLabel: authenticated ? parseAccountLabel(res.stdout) : null,
+          version,
+        };
+      }
       const lower = combined.toLowerCase();
       const authenticated =
-        !/not logged in|unauthenticated|no active|未登录|请先登录/.test(lower) &&
+        !/not logged in|unauthenticated|no active|no credentials|not configured|未登录|请先登录/.test(
+          lower,
+        ) &&
         (/logged in|authenticated|valid|active|已登录|有效/.test(lower) || combined.length > 0);
       return {
         authenticated,
@@ -794,6 +865,7 @@ export class LoomAppCliManager {
       tokenHelpUrl: descriptor.tokenHelpUrl ?? null,
       busy: this.busyApps.has(appId),
       lastError: entry.lastError ?? null,
+      installProgress: this.installProgressMap.get(appId) ?? null,
     };
   }
 
@@ -801,12 +873,99 @@ export class LoomAppCliManager {
     return Promise.all(APP_CLI_IDS.map((id) => this.getStatus(id, options)));
   }
 
+  private setInstallProgress(appId: AppCliId, stage: string, percent: number, detail = ""): void {
+    this.installProgressMap.set(appId, {
+      stage,
+      percent: Math.max(0, Math.min(100, Math.round(percent))),
+      detail: detail.slice(0, 160),
+    });
+  }
+
+  private async runInstallCommand(
+    appId: AppCliId,
+    command: string,
+    args: readonly string[],
+    options: { timeoutMs?: number; env: NodeJS.ProcessEnv; stage: string; startPercent: number },
+  ): Promise<void> {
+    this.setInstallProgress(appId, options.stage, options.startPercent, `${command} ${args[0] ?? ""}`.trim());
+    if (this.useExecFileForInstall) {
+      await this.execFile(command, args, {
+        timeout: options.timeoutMs ?? 120_000,
+        env: options.env,
+      });
+      return;
+    }
+
+    await new Promise<void>((resolve, reject) => {
+      const child = this.spawn(command, args, {
+        env: options.env,
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      let output = "";
+      let percent = options.startPercent;
+      let settled = false;
+      const done = (err?: Error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (err) reject(err);
+        else resolve();
+      };
+      const onData = (chunk: Buffer | string) => {
+        const text = chunk.toString();
+        output = (output + text).slice(-4000);
+        const lines = text
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter(Boolean);
+        const lastLine = lines[lines.length - 1];
+        if (lastLine) {
+          const pctMatch = /(\d{1,3})%/.exec(lastLine);
+          if (pctMatch?.[1]) {
+            const parsed = Number(pctMatch[1]);
+            if (Number.isFinite(parsed) && parsed > percent && parsed <= 95) {
+              percent = parsed;
+            }
+          } else if (percent < 90) {
+            percent = Math.min(90, percent + 4);
+          }
+          this.setInstallProgress(appId, options.stage, percent, lastLine);
+        }
+      };
+      child.stdout?.on("data", onData);
+      child.stderr?.on("data", onData);
+      child.once("error", (err) => done(err instanceof Error ? err : new Error(String(err))));
+      child.once("exit", (code) => {
+        if (code === 0) done();
+        else {
+          const tail = output
+            .split(/\r?\n/)
+            .map((l) => l.trim())
+            .filter(Boolean)
+            .slice(-3)
+            .join(" | ");
+          done(new Error(tail || `${command} exited with code ${code ?? 1}`));
+        }
+      });
+      const timer = setTimeout(() => {
+        try {
+          child.kill("SIGTERM");
+        } catch {
+          // ignore
+        }
+        done(new Error(`${command} timed out after ${Math.round((options.timeoutMs ?? 120_000) / 1000)}s`));
+      }, options.timeoutMs ?? 120_000);
+    });
+  }
+
   async install(appId: AppCliId): Promise<AppCliStatus> {
     const descriptor = APP_CLI_DESCRIPTORS[appId];
     this.busyApps.add(appId);
+    this.setInstallProgress(appId, "Preparing download…", 8, descriptor.binary);
     try {
       const existing = await this.resolveBinary(appId);
       if (existing) {
+        this.setInstallProgress(appId, "Verifying installation…", 100, existing);
         await this.updateAppState(appId, { lastError: null });
         return await this.getStatus(appId, { refresh: true });
       }
@@ -814,37 +973,148 @@ export class LoomAppCliManager {
       if (descriptor.installMethod === "npm" && descriptor.npmPackage) {
         const prefix = managedNpmPrefix(this.dataDir);
         mkdirSync(prefix, { recursive: true });
-        await this.execFile(
+        await this.runInstallCommand(
+          appId,
           "npm",
           ["install", "--prefix", prefix, descriptor.npmPackage, "--no-audit", "--no-fund"],
-          { timeout: 120_000, env: this.envWithManagedBins() },
+          {
+            timeoutMs: 120_000,
+            env: this.envWithManagedBins(),
+            stage: `Downloading ${descriptor.binary}…`,
+            startPercent: 20,
+          },
         );
       } else if (appId === "dingtalk") {
         const binDir = managedBinDir(this.dataDir);
         mkdirSync(binDir, { recursive: true });
+        const env = {
+          ...this.envWithManagedBins(),
+          DWS_INSTALL_DIR: binDir,
+          DWS_NO_SKILLS: "1",
+        };
         if (process.platform === "win32") {
-          await this.execFile(
+          await this.runInstallCommand(
+            appId,
             "powershell",
             [
               "-NoProfile",
               "-Command",
-              "irm https://raw.githubusercontent.com/DingTalk-Real-AI/dingtalk-workspace-cli/main/scripts/install.ps1 | iex",
+              "$env:DWS_NO_SKILLS='1'; irm https://raw.githubusercontent.com/DingTalk-Real-AI/dingtalk-workspace-cli/main/scripts/install.ps1 | iex",
             ],
-            { timeout: 120_000, env: this.envWithManagedBins() },
+            { timeoutMs: 120_000, env, stage: "Downloading dws CLI…", startPercent: 20 },
           );
         } else {
-          await this.execFile(
-            "sh",
-            [
-              "-c",
-              "curl -fsSL https://raw.githubusercontent.com/DingTalk-Real-AI/dingtalk-workspace-cli/main/scripts/install.sh | sh",
-            ],
-            {
-              timeout: 120_000,
-              env: { ...this.envWithManagedBins(), DWS_INSTALL_DIR: binDir },
-            },
-          );
+          try {
+            await this.runInstallCommand(
+              appId,
+              "sh",
+              [
+                "-c",
+                "curl -fsSL https://raw.githubusercontent.com/DingTalk-Real-AI/dingtalk-workspace-cli/main/scripts/install.sh | sh",
+              ],
+              { timeoutMs: 90_000, env, stage: "Downloading dws CLI…", startPercent: 20 },
+            );
+          } catch {
+            // Mainland China / GitHub fallback: try Gitee mirror first, then npm package.
+            try {
+              await this.runInstallCommand(
+                appId,
+                "sh",
+                [
+                  "-c",
+                  "curl -fsSL https://gitee.com/DingTalk-Real-AI/dingtalk-workspace-cli/raw/main/scripts/install.sh | sh",
+                ],
+                {
+                  timeoutMs: 90_000,
+                  env: { ...env, DWS_GITEE_REPO: "DingTalk-Real-AI/dingtalk-workspace-cli" },
+                  stage: "Downloading dws CLI (mirror)…",
+                  startPercent: 45,
+                },
+              );
+            } catch {
+              const prefix = managedNpmPrefix(this.dataDir);
+              mkdirSync(prefix, { recursive: true });
+              await this.runInstallCommand(
+                appId,
+                "npm",
+                ["install", "--prefix", prefix, "dingtalk-workspace-cli", "--no-audit", "--no-fund"],
+                {
+                  timeoutMs: 120_000,
+                  env,
+                  stage: "Installing dws CLI via npm…",
+                  startPercent: 65,
+                },
+              );
+            }
+          }
         }
+      } else if (appId === "github") {
+        const binDir = managedBinDir(this.dataDir);
+        mkdirSync(binDir, { recursive: true });
+        const env = this.envWithManagedBins();
+        if (process.platform === "win32") {
+          await this.runInstallCommand(
+            appId,
+            "winget",
+            [
+              "install",
+              "--id",
+              "GitHub.cli",
+              "-e",
+              "--accept-source-agreements",
+              "--accept-package-agreements",
+            ],
+            { timeoutMs: 120_000, env, stage: "Installing GitHub CLI (gh)…", startPercent: 20 },
+          );
+        } else {
+          // Prefer Homebrew on macOS/Linux when available; otherwise fetch official release tarball.
+          let hasBrew = false;
+          try {
+            await this.execFile("which", ["brew"], { timeout: 3_000, env });
+            hasBrew = true;
+          } catch {
+            hasBrew = false;
+          }
+          if (hasBrew) {
+            await this.runInstallCommand(appId, "brew", ["install", "gh"], {
+              timeoutMs: 180_000,
+              env,
+              stage: "Installing GitHub CLI (gh)…",
+              startPercent: 20,
+            });
+          } else {
+            const osTag = process.platform === "darwin" ? "macOS" : "linux";
+            const archTag = process.arch === "arm64" ? "arm64" : "amd64";
+            const ext = osTag === "macOS" ? "zip" : "tar.gz";
+            const script = [
+              "set -eu",
+              'VER=$(curl -fsSL https://api.github.com/repos/cli/cli/releases/latest | sed -n \'s/.*"tag_name":[[:space:]]*"v\\([^"]*\\)".*/\\1/p\' | head -n1)',
+              `URL="https://github.com/cli/cli/releases/download/v\${VER}/gh_\${VER}_${osTag}_${archTag}.${ext}"`,
+              'TMP=$(mktemp -d)',
+              'trap "rm -rf \\"$TMP\\"" EXIT',
+              `curl -fsSL "$URL" -o "$TMP/gh.${ext}"`,
+              ext === "zip"
+                ? `unzip -q "$TMP/gh.zip" -d "$TMP" && cp "$TMP"/gh_*/bin/gh "${binDir}/gh"`
+                : `tar -xzf "$TMP/gh.tar.gz" -C "$TMP" && cp "$TMP"/gh_*/bin/gh "${binDir}/gh"`,
+              `chmod +x "${binDir}/gh"`,
+            ].join("\n");
+            await this.runInstallCommand(appId, "sh", ["-c", script], {
+              timeoutMs: 120_000,
+              env,
+              stage: "Downloading GitHub CLI (gh)…",
+              startPercent: 25,
+            });
+          }
+        }
+      }
+
+      this.setInstallProgress(appId, "Verifying installation…", 96, descriptor.binary);
+      if (!this.useExecFileForInstall) {
+        const installedPath = await this.resolveBinary(appId);
+        if (!installedPath) {
+          throw new Error(`Could not locate ${descriptor.binary} after installation`);
+        }
+        this.setInstallProgress(appId, "Installed", 100, installedPath);
       }
 
       if (descriptor.authMode === "none") {
@@ -863,12 +1133,13 @@ export class LoomAppCliManager {
       throw error;
     } finally {
       this.busyApps.delete(appId);
+      this.installProgressMap.delete(appId);
     }
   }
 
   async startLogin(
     appId: AppCliId,
-  ): Promise<{ status: AppCliStatus; authUrl?: string; pending: boolean }> {
+  ): Promise<{ status: AppCliStatus; authUrl?: string; deviceCode?: string; pending: boolean }> {
     const descriptor = APP_CLI_DESCRIPTORS[appId];
     if (descriptor.authMode !== "browser_login") {
       throw new Error(`${descriptor.name} does not use browser sign-in`);
@@ -901,16 +1172,34 @@ export class LoomAppCliManager {
         }
       }
 
-      const args = appId === "feishu" ? ["auth", "login", "--recommend"] : ["auth", "login"];
+      const args =
+        appId === "feishu"
+          ? ["auth", "login", "--recommend"]
+          : appId === "github"
+            ? ["auth", "login", "--hostname", "github.com", "--git-protocol", "https", "--web"]
+            : ["auth", "login"];
       const child = this.spawn(binaryPath, args, {
         env: this.envWithManagedBins(),
-        stdio: ["ignore", "pipe", "pipe"],
+        stdio: [appId === "github" ? "pipe" : "ignore", "pipe", "pipe"],
       });
 
-      const outcome = await new Promise<{ authUrl?: string; exited?: number }>((resolve) => {
+      const outcome = await new Promise<{
+        authUrl?: string;
+        deviceCode?: string;
+        exited?: number;
+        output: string;
+      }>((resolve) => {
         let buffer = "";
         let settled = false;
-        const finish = (value: { authUrl?: string; exited?: number }) => {
+        let sentEnter = false;
+        let authUrl: string | undefined;
+        let deviceCode: string | undefined;
+        const finish = (value: {
+          authUrl?: string;
+          deviceCode?: string;
+          exited?: number;
+          output: string;
+        }) => {
           if (settled) return;
           settled = true;
           clearTimeout(timer);
@@ -918,8 +1207,19 @@ export class LoomAppCliManager {
         };
         const onChunk = (chunk: Buffer | string) => {
           buffer += chunk.toString();
-          const url = firstUrlInText(buffer);
-          if (url) finish({ authUrl: url });
+          if (!authUrl) authUrl = firstUrlInText(buffer);
+          if (!deviceCode) deviceCode = firstDeviceCodeInText(buffer);
+          if (!sentEnter && /press enter/i.test(buffer) && child.stdin && !child.stdin.destroyed) {
+            sentEnter = true;
+            try {
+              child.stdin.write("\n");
+            } catch {
+              // ignore
+            }
+          }
+          if (authUrl && (appId !== "github" || deviceCode)) {
+            finish({ authUrl, deviceCode, output: buffer });
+          }
         };
         child.stdout?.on("data", onChunk);
         child.stderr?.on("data", onChunk);
@@ -941,20 +1241,35 @@ export class LoomAppCliManager {
               });
             }
           })();
-          finish({ exited: exitedCode });
+          finish({ authUrl, deviceCode, exited: exitedCode, output: buffer });
         });
-        child.once("error", () => finish({ exited: 1 }));
-        const timer = setTimeout(() => finish({}), 2_500);
+        child.once("error", (err) =>
+          finish({ exited: 1, output: err instanceof Error ? err.message : String(err) }),
+        );
+        const timer = setTimeout(() => finish({ authUrl, deviceCode, output: buffer }), 4_000);
       });
 
       if (outcome.exited === 0) {
         const status = await this.getStatus(appId, { refresh: true });
         return { status, pending: false };
       }
+      if (typeof outcome.exited === "number" && outcome.exited !== 0) {
+        const cleanError =
+          outcome.output
+            .split(/\r?\n/)
+            .map((l) => l.trim())
+            .filter(Boolean)
+            .slice(-4)
+            .join(" · ")
+            .slice(0, 280) || `${descriptor.binary} auth login exited with code ${outcome.exited}`;
+        await this.updateAppState(appId, { lastError: cleanError });
+        throw new Error(cleanError);
+      }
       const status = await this.getStatus(appId);
       return {
         status,
         ...(outcome.authUrl ? { authUrl: outcome.authUrl } : {}),
+        ...(outcome.deviceCode ? { deviceCode: outcome.deviceCode } : {}),
         pending: true,
       };
     } finally {

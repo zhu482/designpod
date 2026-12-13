@@ -1,3 +1,5 @@
+import { tHost } from "../locale-utils";
+
 export type LoomVideoAssetsTab = "media" | "text" | "captions";
 
 export type LoomVideoTrackKind = "video" | "text" | "audio";
@@ -278,7 +280,9 @@ export interface TextStylePresetMeta {
 }
 
 export const DEFAULT_TEXT_STYLE: LoomVideoTextStyle = {
-  text: "输入文字",
+  get text() {
+    return tHost("输入文字", "Enter text");
+  },
   fontFamily: '-apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif',
   fontSize: 48,
   fontWeight: 600,
@@ -307,7 +311,9 @@ export const TEXT_STYLE_PRESETS: readonly TextStylePresetMeta[] = [
     defaultY: 36,
     style: {
       ...DEFAULT_TEXT_STYLE,
-      text: "这一刻，画面开始流动",
+      get text() {
+        return tHost("这一刻，画面开始流动", "Every frame tells a story");
+      },
       fontSize: 38,
       fontWeight: 500,
       color: "#fef3c7",
@@ -327,7 +333,9 @@ export const TEXT_STYLE_PRESETS: readonly TextStylePresetMeta[] = [
     defaultY: 0,
     style: {
       ...DEFAULT_TEXT_STYLE,
-      text: "主标题文案",
+      get text() {
+        return tHost("主标题文案", "HERO TITLE");
+      },
       fontSize: 78,
       fontWeight: 800,
       color: "#ffffff",
@@ -346,7 +354,9 @@ export const TEXT_STYLE_PRESETS: readonly TextStylePresetMeta[] = [
     defaultY: 32,
     style: {
       ...DEFAULT_TEXT_STYLE,
-      text: "章节导语 · 关键亮点",
+      get text() {
+        return tHost("章节导语 · 关键亮点", "Chapter 01 · Key Takeaway");
+      },
       fontSize: 34,
       fontWeight: 600,
       color: "#ffffff",
@@ -367,7 +377,9 @@ export const TEXT_STYLE_PRESETS: readonly TextStylePresetMeta[] = [
     defaultY: 0,
     style: {
       ...DEFAULT_TEXT_STYLE,
-      text: "光影之间，留白呼吸",
+      get text() {
+        return tHost("光影之间，留白呼吸", "Quiet Editorial Frame");
+      },
       fontFamily: '"Songti SC", "Noto Serif SC", Georgia, serif',
       fontSize: 54,
       fontWeight: 600,
@@ -408,7 +420,9 @@ export const TEXT_STYLE_PRESETS: readonly TextStylePresetMeta[] = [
     defaultY: 28,
     style: {
       ...DEFAULT_TEXT_STYLE,
-      text: "重点提示",
+      get text() {
+        return tHost("重点提示", "Highlight");
+      },
       fontSize: 36,
       fontWeight: 700,
       color: "#141518",

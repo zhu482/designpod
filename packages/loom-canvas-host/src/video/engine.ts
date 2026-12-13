@@ -1,3 +1,4 @@
+import { tHost } from "../locale-utils";
 import { clampNumber, createBaseClip, nextVideoId, roundTime, sortTracksOrder } from "./project-io";
 import type {
   LoomVideoClip,
@@ -652,7 +653,7 @@ export function duplicateClip(
   const copy: LoomVideoClip = {
     ...clip,
     id: newId,
-    name: `${clip.name} 副本`,
+    name: `${clip.name} ${tHost("副本", "Copy")}`,
     start: roundTime(clip.start + clip.duration),
     transform: { ...clip.transform },
     crop: { ...clip.crop },
@@ -702,7 +703,7 @@ export function detachAudioFromClip(
     id: audioId,
     trackId: ensured.trackId,
     kind: "audio",
-    name: `${clip.name} (音频)`,
+    name: `${clip.name} (${tHost("音频", "Audio")})`,
     path: clip.path,
     mimeType: clip.mimeType,
     start: clip.start,
@@ -754,7 +755,12 @@ export function addTrack(project: LoomVideoProject, kind: LoomVideoTrackKind): L
   const newTrack: LoomVideoTrack = {
     id: nextVideoId(`track-${kind}`),
     kind,
-    name: kind === "text" ? `文字 ${count}` : kind === "audio" ? `音频 ${count}` : `视频 ${count}`,
+    name:
+      kind === "text"
+        ? tHost(`文字 ${count}`, `Text ${count}`)
+        : kind === "audio"
+          ? tHost(`音频 ${count}`, `Audio ${count}`)
+          : tHost(`视频 ${count}`, `Video ${count}`),
     muted: false,
     hidden: false,
     locked: false,

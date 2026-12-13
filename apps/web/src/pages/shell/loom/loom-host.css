@@ -1565,12 +1565,61 @@
 :root[data-theme="dark"]
   .rk-loom-stage
   .canvas-workbench
+  .basic-text-artifact-node
+  > .basic-output-edit,
+:root[data-theme="dark"]
+  .rk-loom-stage
+  .canvas-workbench
+  .basic-text-artifact-node
+  .markdown-word-floating-toolbar,
+:root.dark
+  .rk-loom-stage
+  .canvas-workbench
+  .basic-text-artifact-node
+  > .basic-output-edit,
+:root.dark
+  .rk-loom-stage
+  .canvas-workbench
+  .basic-text-artifact-node
+  .markdown-word-floating-toolbar,
+:root[data-theme="dark"]
+  .rk-loom-stage
+  .canvas-workbench
+  .basic-table-artifact-node
+  > .basic-output-edit,
+:root.dark
+  .rk-loom-stage
+  .canvas-workbench
   .basic-table-artifact-node
   > .basic-output-edit {
   background: rgba(26, 27, 31, 0.94);
   border-color: rgba(255, 255, 255, 0.12);
 }
 
+:root[data-theme="dark"]
+  .rk-loom-stage
+  .canvas-workbench
+  .basic-text-artifact-node
+  > .basic-output-edit
+  > button,
+:root[data-theme="dark"]
+  .rk-loom-stage
+  .canvas-workbench
+  .basic-text-artifact-node
+  .markdown-word-floating-toolbar
+  button,
+:root.dark
+  .rk-loom-stage
+  .canvas-workbench
+  .basic-text-artifact-node
+  > .basic-output-edit
+  > button,
+:root.dark
+  .rk-loom-stage
+  .canvas-workbench
+  .basic-text-artifact-node
+  .markdown-word-floating-toolbar
+  button,
 :root[data-theme="dark"]
   .rk-loom-stage
   .canvas-workbench
@@ -1586,6 +1635,30 @@
   color: var(--foreground, #f5f5f7);
 }
 
+:root[data-theme="dark"]
+  .rk-loom-stage
+  .canvas-workbench
+  .basic-text-artifact-node
+  > .basic-output-edit
+  > button:hover,
+:root[data-theme="dark"]
+  .rk-loom-stage
+  .canvas-workbench
+  .basic-text-artifact-node
+  .markdown-word-floating-toolbar
+  button:hover,
+:root.dark
+  .rk-loom-stage
+  .canvas-workbench
+  .basic-text-artifact-node
+  > .basic-output-edit
+  > button:hover,
+:root.dark
+  .rk-loom-stage
+  .canvas-workbench
+  .basic-text-artifact-node
+  .markdown-word-floating-toolbar
+  button:hover,
 :root[data-theme="dark"]
   .rk-loom-stage
   .canvas-workbench

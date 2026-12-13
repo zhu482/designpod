@@ -2243,8 +2243,8 @@
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  border: 1px solid rgba(20, 21, 24, 0.12);
-  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--border, rgba(20, 21, 24, 0.12));
+  background: color-mix(in srgb, var(--card, #ffffff) 92%, transparent);
   backdrop-filter: blur(8px);
   color: var(--foreground, #141518);
   display: inline-flex;
@@ -2294,8 +2294,8 @@
   height: 28px;
   padding: 0 12px;
   border-radius: 9999px;
-  border: 1px solid rgba(20, 21, 24, 0.08);
-  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--border, rgba(20, 21, 24, 0.08));
+  background: color-mix(in srgb, var(--card, #ffffff) 94%, transparent);
   backdrop-filter: blur(12px);
   color: var(--foreground, #141518);
   font-size: 12px;
@@ -2320,8 +2320,8 @@
   gap: 8px;
   padding: 10px 12px 10px 14px;
   border-radius: 22px;
-  border: 1px solid rgba(20, 21, 24, 0.1);
-  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--border, rgba(20, 21, 24, 0.1));
+  background: color-mix(in srgb, var(--card, #ffffff) 96%, transparent);
   backdrop-filter: blur(16px);
   box-shadow:
     0 14px 36px rgba(20, 21, 24, 0.1),
@@ -2891,8 +2891,8 @@
   gap: 2px;
   padding: 2px;
   border-radius: 9999px;
-  border: 1px solid rgba(20, 21, 24, 0.08);
-  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--border, rgba(20, 21, 24, 0.08));
+  background: color-mix(in srgb, var(--card, #ffffff) 94%, transparent);
   backdrop-filter: blur(8px);
   box-shadow: 0 4px 12px rgba(20, 21, 24, 0.12);
   opacity: 0;
@@ -3206,8 +3206,8 @@
   inset: 12px 12px 12px 0;
   z-index: 20;
   border-radius: var(--openbot-radius-card);
-  border: 1.5px dashed rgba(17, 17, 17, 0.35);
-  background: rgba(255, 255, 255, 0.6);
+  border: 1.5px dashed var(--border, rgba(17, 17, 17, 0.35));
+  background: color-mix(in srgb, var(--card, #ffffff) 68%, transparent);
   backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
@@ -3248,8 +3248,8 @@
   width: 100%;
   max-width: 600px;
   border-radius: 18px;
-  border: 1px solid rgba(20, 21, 24, 0.1);
-  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--border, rgba(20, 21, 24, 0.1));
+  background: color-mix(in srgb, var(--card, #ffffff) 96%, transparent);
   backdrop-filter: blur(16px);
   box-shadow:
     0 12px 32px rgba(20, 21, 24, 0.09),

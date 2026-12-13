@@ -2449,6 +2449,12 @@ export async function fetchCuratedAppsCatalog(options?: {
   return loomJsonFetch<LoomCuratedAppsCatalogResponse>(`/api/loom/curated-apps/catalog${qs}`);
 }
 
+export interface LoomAppCliInstallProgress {
+  readonly stage: string;
+  readonly percent: number;
+  readonly detail: string;
+}
+
 export interface LoomAppCliStatus {
   readonly id: string;
   readonly name: string;
@@ -2462,6 +2468,7 @@ export interface LoomAppCliStatus {
   readonly tokenHelpUrl: string | null;
   readonly busy: boolean;
   readonly lastError: string | null;
+  readonly installProgress?: LoomAppCliInstallProgress | null;
 }
 
 export const DESIGNPOD_APP_CLIS_QUERY_KEY = DESIGNPOD_QUERY_KEYS.appClis;
@@ -2485,12 +2492,14 @@ export const loomAppClisApi = {
   async login(appId: string): Promise<{
     status: LoomAppCliStatus;
     authUrl?: string;
+    deviceCode?: string;
     pending: boolean;
   }> {
     const res = await loomJsonFetch<{
       ok: boolean;
       status: LoomAppCliStatus;
       authUrl?: string;
+      deviceCode?: string;
       pending: boolean;
     }>(`/api/loom/app-clis/${encodeURIComponent(appId)}/login`, {
       method: "POST",
@@ -2500,6 +2509,7 @@ export const loomAppClisApi = {
       status: res.status,
       pending: res.pending,
       ...(res.authUrl ? { authUrl: res.authUrl } : {}),
+      ...(res.deviceCode ? { deviceCode: res.deviceCode } : {}),
     };
   },
   async configureToken(

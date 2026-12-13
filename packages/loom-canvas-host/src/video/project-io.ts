@@ -1,3 +1,4 @@
+import { tHost } from "../locale-utils";
 import type { LoomTimelineManifest } from "./runtime";
 import type {
   LoomVideoClip,
@@ -36,7 +37,7 @@ export function defaultTracks(): LoomVideoTrack[] {
     {
       id: "track-text-1",
       kind: "text",
-      name: "文字",
+      name: tHost("文字", "Text"),
       muted: false,
       hidden: false,
       locked: false,
@@ -45,7 +46,7 @@ export function defaultTracks(): LoomVideoTrack[] {
     {
       id: "track-video-1",
       kind: "video",
-      name: "主视频",
+      name: tHost("主视频", "Main Video"),
       muted: false,
       hidden: false,
       locked: false,
@@ -54,7 +55,7 @@ export function defaultTracks(): LoomVideoTrack[] {
     {
       id: "track-audio-1",
       kind: "audio",
-      name: "音频",
+      name: tHost("音频", "Audio"),
       muted: false,
       hidden: false,
       locked: false,
@@ -204,7 +205,7 @@ export function createProjectFromManifest(
     {
       id: "track-text-1",
       kind: "text",
-      name: "文字",
+      name: tHost("文字", "Text"),
       muted: false,
       hidden: false,
       locked: false,
@@ -223,7 +224,8 @@ export function createProjectFromManifest(
     tracks.push({
       id: trackId,
       kind: "video",
-      name: idx === 0 ? "主视频" : `视频 ${idx + 1}`,
+      name:
+        idx === 0 ? tHost("主视频", "Main Video") : tHost(`视频 ${idx + 1}`, `Video ${idx + 1}`),
       muted: Boolean(state?.muted),
       hidden: false,
       locked: Boolean(state?.locked),
@@ -241,7 +243,7 @@ export function createProjectFromManifest(
     tracks.push({
       id: trackId,
       kind: "audio",
-      name: idx === 0 ? "音频" : `音频 ${idx + 1}`,
+      name: idx === 0 ? tHost("音频", "Audio") : tHost(`音频 ${idx + 1}`, `Audio ${idx + 1}`),
       muted: Boolean(state?.muted),
       hidden: false,
       locked: Boolean(state?.locked),

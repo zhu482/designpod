@@ -138,7 +138,20 @@ vi.mock("../../lib/loom/loom-api-client", async (importActual) => {
           lastError: null,
         },
       ]),
-      install: vi.fn(),
+      install: vi.fn(async (appId: string) => ({
+        id: appId,
+        name: appId === "feishu" ? "Feishu" : appId,
+        binary: appId === "feishu" ? "lark-cli" : appId,
+        authMode: "browser_login" as const,
+        installed: true,
+        authenticated: false,
+        accountLabel: null,
+        version: "1.0.0",
+        configuredAt: null,
+        tokenHelpUrl: null,
+        busy: false,
+        lastError: null,
+      })),
       login: vi.fn(async () => ({
         status: {
           id: "feishu",
@@ -515,7 +528,13 @@ it("lets a user sign in to Feishu on the optional apps onboarding step", async (
   );
   const feishuCard = document.querySelector('[data-testid="onboarding-app-card-feishu"]')!;
   expect(feishuCard).not.toBeNull();
+  expect(document.querySelector('[data-testid="onboarding-app-card-github"]')).not.toBeNull();
+  // When CLI is not installed yet, the button first downloads the CLI before allowing sign-in.
+  const downloadBtn = feishuCard.querySelector("button")!;
+  expect(downloadBtn.textContent).toContain("Download CLI");
+  await act(async () => downloadBtn.click());
   const signInBtn = feishuCard.querySelector("button")!;
+  expect(signInBtn.textContent).toContain("Sign in");
   await act(async () => signInBtn.click());
   expect(feishuCard.textContent).toContain("Zhang San");
   const enterBtn = [...document.querySelectorAll("button")].find((btn) =>

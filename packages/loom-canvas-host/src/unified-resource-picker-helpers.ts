@@ -1,4 +1,5 @@
 import type { ProjectFileKind } from "@designpod/canvas-contracts";
+import { getRuntimeHostLocale, isZhLocale } from "./locale-utils";
 import type { LoomLibraryFileItem, LoomPersonalAssetItem } from "./types";
 
 export type UnifiedResourceKind =
@@ -59,7 +60,10 @@ const TEMPLATE_CATEGORY_EN: Readonly<Record<string, string>> = {
   poster: "Poster",
 };
 
-export function formatTemplateCategoryLabel(category: string, isChinese = true): string {
+export function formatTemplateCategoryLabel(
+  category: string,
+  isChinese = isZhLocale(getRuntimeHostLocale()),
+): string {
   const trimmed = category.trim();
   if (!trimmed) return isChinese ? "通用" : "General";
   const key = trimmed.toLowerCase();
@@ -172,7 +176,10 @@ export function toProjectFileKindForCanvas(kind: UnifiedResourceKind): ProjectFi
   }
 }
 
-export function unifiedResourceKindLabel(kind: UnifiedResourceKind, isChinese = true): string {
+export function unifiedResourceKindLabel(
+  kind: UnifiedResourceKind,
+  isChinese = isZhLocale(getRuntimeHostLocale()),
+): string {
   if (!isChinese) {
     switch (kind) {
       case "image":

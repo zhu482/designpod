@@ -2,6 +2,7 @@ import { Extension } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { getRuntimeHostLocale, isZhLocale } from "../../locale-utils";
 import {
   type AiDiffHunk,
   buildPmBlockTextSpans,
@@ -250,12 +251,12 @@ export const LoomAiDiff = Extension.create<LoomAiDiffOptions>({
 
   addOptions() {
     return {
-      isZh: true,
+      isZh: isZhLocale(getRuntimeHostLocale()),
     };
   },
 
   addProseMirrorPlugins() {
-    const initialIsZh = this.options.isZh ?? true;
+    const initialIsZh = this.options.isZh ?? isZhLocale(getRuntimeHostLocale());
     return [
       new Plugin<AiDiffPluginState>({
         key: aiDiffPluginKey,

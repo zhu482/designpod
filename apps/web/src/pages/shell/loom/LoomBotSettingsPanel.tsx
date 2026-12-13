@@ -83,27 +83,31 @@ const BOT_SETTINGS_SUBVIEW_MESSAGES = {
   advanced: msg`Advanced`,
 };
 
+function translateSubViewLabel(descriptor: (typeof BOT_SETTINGS_SUBVIEW_MESSAGES)[keyof typeof BOT_SETTINGS_SUBVIEW_MESSAGES]): string {
+  return coreI18n.locale ? coreI18n._(descriptor) : (descriptor.message ?? descriptor.id);
+}
+
 export const BOT_SETTINGS_SUBVIEW_LABELS: Record<Exclude<BotSettingsSubView, "main">, string> = {
   get instructions() {
-    return coreI18n._(BOT_SETTINGS_SUBVIEW_MESSAGES.instructions);
+    return translateSubViewLabel(BOT_SETTINGS_SUBVIEW_MESSAGES.instructions);
   },
   get habits() {
-    return coreI18n._(BOT_SETTINGS_SUBVIEW_MESSAGES.habits);
+    return translateSubViewLabel(BOT_SETTINGS_SUBVIEW_MESSAGES.habits);
   },
   get memory() {
-    return coreI18n._(BOT_SETTINGS_SUBVIEW_MESSAGES.memory);
+    return translateSubViewLabel(BOT_SETTINGS_SUBVIEW_MESSAGES.memory);
   },
   get skills() {
-    return coreI18n._(BOT_SETTINGS_SUBVIEW_MESSAGES.skills);
+    return translateSubViewLabel(BOT_SETTINGS_SUBVIEW_MESSAGES.skills);
   },
   get files() {
-    return coreI18n._(BOT_SETTINGS_SUBVIEW_MESSAGES.files);
+    return translateSubViewLabel(BOT_SETTINGS_SUBVIEW_MESSAGES.files);
   },
   get permissions() {
-    return coreI18n._(BOT_SETTINGS_SUBVIEW_MESSAGES.permissions);
+    return translateSubViewLabel(BOT_SETTINGS_SUBVIEW_MESSAGES.permissions);
   },
   get advanced() {
-    return coreI18n._(BOT_SETTINGS_SUBVIEW_MESSAGES.advanced);
+    return translateSubViewLabel(BOT_SETTINGS_SUBVIEW_MESSAGES.advanced);
   },
 };
 

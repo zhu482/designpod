@@ -123,6 +123,7 @@ export function mountLoomAppCliRoutes(app: Hono, deps: MountLoomAppCliRoutesDeps
         status: result.status,
         pending: result.pending,
         ...(result.authUrl ? { authUrl: result.authUrl } : {}),
+        ...(result.deviceCode ? { deviceCode: result.deviceCode } : {}),
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

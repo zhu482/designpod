@@ -508,7 +508,7 @@
 }
 
 .canvas-workbench .clip-media-strip.is-audio {
-  background: #f3f3f5;
+  background: var(--openbot-bg-grouped, #f3f3f5);
 }
 
 .canvas-workbench .clip-media-strip.is-audio .clip-media-strip-source {

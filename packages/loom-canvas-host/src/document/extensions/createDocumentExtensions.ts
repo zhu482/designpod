@@ -3,6 +3,7 @@ import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { BackgroundColor, Color, TextStyle } from "@tiptap/extension-text-style";
 import { Placeholder } from "@tiptap/extensions";
 import StarterKit from "@tiptap/starter-kit";
+import { getRuntimeHostLocale, isZhLocale } from "../../locale-utils";
 import { LoomAiDiff } from "./LoomAiDiff";
 import { LoomAttachment, LoomBookmark } from "./LoomBookmark";
 import { LoomCallout } from "./LoomCallout";
@@ -19,7 +20,7 @@ export interface CreateDocumentExtensionsOptions {
 
 export function createDocumentExtensions({
   mode,
-  isZh = true,
+  isZh = isZhLocale(getRuntimeHostLocale()),
 }: CreateDocumentExtensionsOptions): AnyExtension[] {
   const placeholderText =
     mode === "inline"

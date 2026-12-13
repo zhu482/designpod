@@ -1,5 +1,6 @@
 import { AlignCenter, AlignLeft, AlignRight, Italic } from "lucide-react";
 import React from "react";
+import { getRuntimeHostLocale, isZhLocale } from "../locale-utils";
 import { clampNumber, updateClipText } from "./engine";
 import type { LoomVideoClip, LoomVideoProject } from "./types";
 import { DEFAULT_TEXT_STYLE } from "./types";
@@ -18,6 +19,7 @@ export function ScrubNumberField({
   step = 1,
   precision = 0,
   defaultValue,
+  isZh,
   onChange,
 }: {
   prefix: React.ReactNode;
@@ -29,8 +31,10 @@ export function ScrubNumberField({
   step?: number;
   precision?: number;
   defaultValue?: number;
+  isZh?: boolean;
   onChange: (next: number) => void;
 }) {
+  const zh = isZh ?? isZhLocale(getRuntimeHostLocale());
   const [editing, setEditing] = React.useState(false);
   const [draft, setDraft] = React.useState("");
 
@@ -87,8 +91,12 @@ export function ScrubNumberField({
         className="loom-vs-nfl"
         title={
           defaultValue !== undefined
-            ? `${title}（左右拖拽调值，双击复位）`
-            : `${title}（左右拖拽调值）`
+            ? zh
+              ? `${title}（左右拖拽调值，双击复位）`
+              : `${title} (Drag to adjust, double-click to reset)`
+            : zh
+              ? `${title}（左右拖拽调值）`
+              : `${title} (Drag to adjust)`
         }
         onPointerDown={beginScrub}
         onDoubleClick={
@@ -145,7 +153,7 @@ export function RangeField({
   max,
   step = 1,
   defaultValue,
-  isZh = true,
+  isZh,
   onChange,
 }: {
   label: string;
@@ -158,6 +166,7 @@ export function RangeField({
   isZh?: boolean;
   onChange: (next: number) => void;
 }) {
+  const zh = isZh ?? isZhLocale(getRuntimeHostLocale());
   const [editing, setEditing] = React.useState(false);
   const [draft, setDraft] = React.useState("");
 
@@ -177,7 +186,7 @@ export function RangeField({
           <button
             type="button"
             className="loom-vs-field-label-btn"
-            title={isZh ? "双击复位默认值" : "Double-click to reset"}
+            title={zh ? "双击复位默认值" : "Double-click to reset"}
             onDoubleClick={() => onChange(clampNumber(defaultValue, min, max))}
           >
             {label}
@@ -208,7 +217,7 @@ export function RangeField({
           <button
             type="button"
             className="loom-vs-field-val-btn"
-            title={isZh ? "点击输入精确数值" : "Click to enter value"}
+            title={zh ? "点击输入精确数值" : "Click to enter value"}
             onClick={() => {
               setDraft(String(Number.isInteger(value) ? value : Number(value.toFixed(1))));
               setEditing(true);
@@ -406,6 +415,7 @@ export function InspectorTextSection({
             max={20}
             step={1}
             defaultValue={0}
+            isZh={isZh}
             onChange={(letterSpacing) =>
               onUpdateProject(
                 (prev) => updateClipText(prev, clip.id, { letterSpacing }),
@@ -422,6 +432,7 @@ export function InspectorTextSection({
             step={0.05}
             precision={2}
             defaultValue={1.25}
+            isZh={isZh}
             onChange={(lineHeight) =>
               onUpdateProject(
                 (prev) => updateClipText(prev, clip.id, { lineHeight }),
