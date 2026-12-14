@@ -77,7 +77,7 @@
 
 | 核心能力 | 机制与真实交付 |
 | :--- | :--- |
-| **25,000+ 结构化灵感库** | 含 `1,000+` 整站 `DESIGN.md`；覆盖视觉画廊、网页/App 界面、品牌、演示文稿与图表，按行业、风格、版式、色系与字体多维标注，AI 创作时按语义直接召回。 |
+| **多维结构化灵感库** | 含 `1,000+` 整站 `DESIGN.md`；覆盖网页/App 界面、演示文稿、数据图表及可选视觉画廊，按行业、风格、版式、色系与字体多维标注，AI 创作时按语义直接召回。 |
 | **浏览器采集与规范提取** | 内置可视化浏览器并支持直连本机已登录 Chrome（突破登录墙），一键抓取整页素材，将任意网站反推为带 WCAG 对比度审计与 `CSS / JSON Tokens` 的 `DESIGN.md`。 |
 | **每日资讯与技能市场** | 聚合每日 AI 与设计前沿动态，内置 `150+` 设计域专业技能（网页、演示文稿、视觉审查等）、`150+` 插件与 `48` 款精选应用集成，按需一键安装。 |
 
@@ -255,7 +255,8 @@ components:    # 组件级 Token 绑定（navbar / button / card / input 等）
 
 | 扩展能力 | 说明 |
 | :--- | :--- |
-| **BYOK 自带模型 Key** | 原生支持 OpenAI、Anthropic、Google Gemini、OpenRouter 及任意 OpenAI-Compatible 自定义端点，图像与视频模型同样按需自由切换，零点数限制。 |
+| **直连本机 CLI 订阅（零额外 API 费用）** | 开箱即用直接复用你本机已登录的 **Claude Code、Codex、Cursor Agent、OpenCode、Kimi、Grok、DeepSeek Harness** 订阅，无需重复花钱买 API 额度，也不强制云端登录。 |
+| **BYOK 自带 Key 与本地模型** | 原生支持 OpenAI、Anthropic、Google Gemini、OpenRouter、**Ollama / LM Studio / vLLM** 及任意 OpenAI-Compatible 自定义端点，图像与视频模型同样按需自由切换，零点数限制。 |
 | **双向 MCP 服务（`@designpod/mcp-server`）** | 内置 Stdio MCP Server（`packages/loom-mcp-server`），可将画布、资产库、设计规范、媒体生成与灵感检索直接暴露给 Claude Code、Cursor、Codex 等外部 Agent 调用。 |
 | **命令行工具（`designpod` CLI）** | 提供 `@designpod/cli`（`apps/cli`），支持在终端或脚本中向 DesignPod 下的设计 BOT 派发任务、编排工作流与拉取产物。 |
 | **技能与插件体系** | 内置 `150+` 专业设计技能与 `150+` 插件（含网页、16:9 演示文稿、海报、软件应用 UI 等端到端管线），支持按 Markdown 规范扩展团队自有技能。 |
@@ -273,7 +274,7 @@ node scripts/init-env.mjs
 docker compose up -d --build
 ```
 
-启动完成后打开 `http://localhost:5173`，在右上角模型设置中填入你的任意模型 API Key（BYOK）即可开始使用。装完后可以直接试试这几句：
+启动完成后打开 `http://localhost:5173`，在模型设置中直接启用本机已登录的 CLI（Claude Code / Codex / Cursor / OpenCode 等）或填入任意 API Key（BYOK）即可开始使用。装完后可以直接试试这几句：
 
 - 「抓取 `https://linear.app` 的视觉与排版规则，生成一份 `DESIGN.md` 并套用到我们的新产品官网」
 - 「基于当前品牌规范，做一套 16:9 季度战略发布会演示文稿并导出 `.pptx`」

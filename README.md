@@ -77,7 +77,7 @@
 
 | Capability | How It Works & What Ships |
 | :--- | :--- |
-| **25,000+ Structured Library** | Includes `1,000+` full-site `DESIGN.md` systems across visual gallery, web/mobile UI, brand, decks, and charts—indexed by domain, style, layout, palette, and typography for semantic AI retrieval. |
+| **Structured Inspiration Library** | Includes `1,000+` full-site `DESIGN.md` systems across web/mobile UI, slide decks, charts, and optional visual gallery—indexed by domain, style, layout, palette, and typography for semantic AI retrieval. |
 | **Chrome Capture & `DESIGN.md`** | Drive the built-in browser or attach to local logged-in Chrome (behind auth walls) to capture full-page assets and extract live `DESIGN.md` specs with WCAG contrast audits and `CSS / JSON Tokens`. |
 | **Daily Feed & Skill Market** | Curated daily AI & design news alongside `150+` official design skills (web, slides, visual QA), `150+` plugins, and `48` curated app integrations ready to install in one click. |
 
@@ -255,7 +255,8 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 
 | Extension Surface | Details |
 | :--- | :--- |
-| **Bring Your Own Key (BYOK)** | Native support for OpenAI, Anthropic, Google Gemini, OpenRouter, and any OpenAI-compatible custom endpoint across text, image, and video models—zero platform credits. |
+| **Local CLI Subscriptions (Zero Extra API Cost)** | Directly reuse your already-signed-in **Claude Code, Codex, Cursor Agent, OpenCode, Kimi, Grok, and DeepSeek Harness** CLIs right out of the box—no double-paying for API tokens and no mandatory cloud login. |
+| **Bring Your Own Key (BYOK) & Local Models** | Native support for OpenAI, Anthropic, Google Gemini, OpenRouter, **Ollama / LM Studio / vLLM**, and any OpenAI-compatible custom endpoint across text, image, and video models—zero platform credits. |
 | **Two-Way MCP Server (`@designpod/mcp-server`)** | Built-in Stdio MCP server (`packages/loom-mcp-server`) exposing Canvas, Asset Library, Design Systems, Media Generation, and Inspiration Search to external coding agents such as Claude Code, Cursor, and Codex. |
 | **Command-Line Interface (`designpod` CLI)** | Workspace CLI (`apps/cli`, `@designpod/cli`) for dispatching tasks to DesignPod BOTs, running workflows, and pulling outputs from terminals or scripts. |
 | **Skills &amp; Plugin System** | Ships with `150+` structured design skills and `150+` plugins (including end-to-end pipelines for interactive web, 16:9 decks, posters, and runnable app UIs), extensible with custom Markdown skills. |
@@ -273,7 +274,7 @@ node scripts/init-env.mjs
 docker compose up -d --build
 ```
 
-Open `http://localhost:5173`, add your preferred model API key (BYOK) in Model Settings, and start creating. Try these prompts right after launch:
+Open `http://localhost:5173`, connect your existing local CLI subscription (Claude Code / Codex / Cursor / OpenCode) or add any model API key (BYOK) in Model Settings, and start creating. Try these prompts right after launch:
 
 - "Extract a `DESIGN.md` spec from `https://linear.app` and apply its visual system to our new product launch page."
 - "Build a 16:9 quarterly keynote slide deck following our active brand system and export native `.pptx`."

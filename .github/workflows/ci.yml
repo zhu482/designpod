@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check-and-test:
+    name: Typecheck & Core Unit Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Enable Corepack (pnpm)
+        run: corepack enable
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck core & contracts
+        run: |
+          pnpm --filter @designpod/contracts check
+          pnpm --filter @designpod/core check
+
+      - name: Verify Docker self-hosting kit & core boundaries
+        run: |
+          node --test \
+            scripts/checks/compose-standalone.test.mjs \
+            scripts/checks/core-node-modules.test.mjs \
+            scripts/checks/i18n-source-paths.test.mjs
+
+      - name: Run core reliability & product unit tests
+        run: |
+          pnpm exec vitest run \
+            packages/core/src/node/cli-path.test.ts \
+            packages/core/src/primitives/client-id.test.ts \
+            packages/adapters/src/cli-models/cli-process.test.ts \
+            packages/adapters/src/runtime/json-cli/json-cli-runtime.test.ts \
+            packages/loom-engine/src/cli-runtime-manager.test.ts \
+            packages/loom-engine/src/app-cli-manager.test.ts \
+            packages/loom-engine/src/media/api-providers.test.ts \
+            packages/loom-engine/src/inspiration/web-inspiration-cloud.test.ts \
+            packages/loom-engine/src/inspiration/web-inspiration-localization.test.ts \
+            packages/loom-canvas-workbench/src/platform/canvas-compat.test.tsx \
+            apps/desktop/src/main/this-computer/native-stack-processes.test.ts \
+            apps/web/src/lib/platform/insecure-context-polyfills.test.ts \
+            apps/web/src/pages/shell/loom/LoomWebInspirationView.test.tsx \
+            apps/api/src/loom/loom-app-cli-routes.test.ts
