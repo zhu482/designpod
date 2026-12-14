@@ -39,13 +39,13 @@ function curatedAppHit(
     name: entry.name,
     description: isConnected
       ? `Connected (${entry.category}).`
-      : `${entry.description} Supported by ODB, not connected yet: call connect_app with app="${entry.id}" in this turn (even if the user only asked whether it is supported) so an inline setup/connection card appears directly in chat.`,
+      : `${entry.description} Supported by DesignPod, not connected yet: call connect_app with app="${entry.id}" in this turn (even if the user only asked whether it is supported) so an inline setup/connection card appears directly in chat.`,
     next: "connect_app",
   };
 }
 
 /**
- * Exposes ODB's unified domestic & overseas curated app catalog to `find_tool`, supporting
+ * Exposes DesignPod's unified domestic & overseas curated app catalog to `find_tool`, supporting
  * English/Chinese names, aliases, and pasted URLs.
  */
 export function curatedAppSource(

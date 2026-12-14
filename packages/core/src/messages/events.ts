@@ -699,7 +699,7 @@ export function formatLoomToolStepLabel(
     return base;
   }
 
-  return `ODB · ${lower.slice(5).replace(/_/g, " ")}`;
+  return `DesignPod · ${lower.slice(5).replace(/_/g, " ")}`;
 }
 
 export function classifyToolStep(

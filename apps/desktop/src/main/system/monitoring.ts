@@ -121,7 +121,7 @@ export function configureDesktopMonitoring(
       if (!sdk) {
         Sentry.init({
           dsn,
-          release: `odb-desktop@${options.version}`,
+          release: `designpod-desktop@${options.version}`,
           ipcMode: Sentry.IPCMode.Classic,
           getSessions: () => [],
           defaultIntegrations: false,

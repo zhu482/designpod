@@ -3,7 +3,7 @@ name: dp-web-review
 description: Unified webpage quality gate combining rendered headless-browser DOM QA, multimodal desktop/mobile screenshot aesthetic critique, and P0/P1 Anti-AI-Slop detection with 1-pass surgical repair.（网页联合质检/看图审美挑刺/去AI味返修）
 ---
 
-# Loom Web Review — Unified Rendered QA, Visual Critique & Anti-AI-Slop Gate
+# DesignPod Web Review — Unified Rendered QA, Visual Critique & Anti-AI-Slop Gate
 
 Run all three post-generation checks (**Rendered DOM QA + Multimodal Screenshot Critique + Anti-AI-Slop Redlines**) over a **single browser capture session** so defects are merged into **one** focused surgical repair pass instead of three fragmented loops.
 
@@ -26,7 +26,7 @@ Use this skill in two modes:
 
 Read [references/rendered-dom-qa.md](references/rendered-dom-qa.md) for full check thresholds.
 
-1. Run Loom's headless Chromium auditor on the target file:
+1. Run DesignPod's headless Chromium auditor on the target file:
    ```text
    loom_web_design_kit(
      action: "audit_webpage",
@@ -36,7 +36,7 @@ Read [references/rendered-dom-qa.md](references/rendered-dom-qa.md) for full che
      check_mobile: true
    )
    ```
-   *(If running outside Loom's toolset in a standalone CLI/Playwright environment, render the HTML at `1440×900`, `768×1024`, and `390×844`, capture full/above-the-fold PNGs, and run the DOM assertions in `references/rendered-dom-qa.md`.)*
+   *(If running outside DesignPod's toolset in a standalone CLI/Playwright environment, render the HTML at `1440×900`, `768×1024`, and `390×844`, capture full/above-the-fold PNGs, and run the DOM assertions in `references/rendered-dom-qa.md`.)*
 2. Separate **deterministic P0 blockers** from runtime anti-AI-slop & mobile warnings:
    - **P0 Blockers (must fix)**: `horizontal-overflow`, `broken-image`, `unhydrated-icon`, `placeholder-text`, `low-contrast-text`, `hero-stuck-invisible`, `runtime-js-error`, `ref-polarity-mismatch`, `ref-font-family-mismatch`, `ref-craft-violation`.
    - **Runtime DOM Anti-AI-Slop & Mobile Guards**: `slop-deco-icon-circles` (≥3 pastel icon circles), `slop-filled-card-wall` (≥6 filled cards on contrasting canvas), `slop-boxed-groups` (nested bordered boxes), `slop-heavy-weight-overuse` (>35% bold body/list text), `slop-heavy-display-num` (≥3 bold large KPI numerals), `slop-ai-status-slop` (repeated colored status pills), `slop-chunky-sliders` (>8px tracks), `slop-bilingual-leakage` (English sentences in Chinese pages), `mobile-input-zoom` (<16px inputs on 390px), `motion-transition-all`, `motion-reduced-missing`.

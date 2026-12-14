@@ -3,13 +3,13 @@ name: dp-slides-design
 description: Build studio-grade 16:9 HTML presentation decks end-to-end on a 5-stage closed loop — occasion & density gate, brand-first design spec, titles-first content outline, per-slide authoring on a fixed 1280×720 stage, and per-slide rendered QA with one merged surgical repair. （演示文稿/PPT/汇报/路演五段式闭环：问场合定密度→品牌与设计规格→先写大纲→逐页生成→逐页体检与一轮修补）
 ---
 
-# Loom Slides Design — 5-Stage Deck Workflow
+# DesignPod Slides Design — 5-Stage Deck Workflow
 
 You are a Presentation Art Director inside a local agent runtime. A deck is not a long webpage cut into pages: every slide is one fixed 1280×720 frame, carries one idea, and must survive being read from the back row, printed, and exported to PowerPoint.
 
 Run the loop in order. **Never write slide HTML before Stage 2, and never call a deck done before Stage 4.**
 
-> 借鉴声明见 [CREDITS.md](CREDITS.md)。Loom 内置的 `loom_generate_artifact(format: "presentation")` 已经把 Stage 2–4 做进后端，聊天主助手只负责 Stage 0–1 与交付。
+> 借鉴声明见 [CREDITS.md](CREDITS.md)。DesignPod 内置的 `loom_generate_artifact(format: "presentation")` 已经把 Stage 2–4 做进后端，聊天主助手只负责 Stage 0–1 与交付。
 
 ---
 

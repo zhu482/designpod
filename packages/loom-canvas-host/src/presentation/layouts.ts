@@ -292,7 +292,7 @@ export function buildLayoutSlideBody(
     case "blank":
       return `<div data-loom-slide-root="1" style="${baseStyle}">
   <div style="display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:600;letter-spacing:0.1em;color:${theme.muted};">
-    <span style="display:inline-flex;align-items:center;gap:12px;"><span data-slide-accent="1" style="display:inline-block;width:24px;height:2px;background-color:${theme.fg};"></span>LOOM STUDIO</span>
+    <span style="display:inline-flex;align-items:center;gap:12px;"><span data-slide-accent="1" style="display:inline-block;width:24px;height:2px;background-color:${theme.fg};"></span>DESIGNPOD STUDIO</span>
     <span>${aspectRatio ?? "16:9"}</span>
   </div>
   <div style="max-width:840px;">

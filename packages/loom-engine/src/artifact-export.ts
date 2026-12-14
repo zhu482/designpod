@@ -365,11 +365,11 @@ export function exportPresentationHtmlToPptxBytes(
 
   files["ppt/theme/theme1.xml"] = strToU8(
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
-      `<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="ODB Theme">` +
+      `<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="DesignPod Theme">` +
       `<a:themeElements>` +
-      `<a:clrScheme name="ODB"><a:dk1><a:srgbClr val="141518"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="1E293B"/></a:dk2><a:lt2><a:srgbClr val="F5F5F7"/></a:lt2><a:accent1><a:srgbClr val="141518"/></a:accent1><a:accent2><a:srgbClr val="6C7078"/></a:accent2><a:accent3><a:srgbClr val="2E9E5B"/></a:accent3><a:accent4><a:srgbClr val="0B6DD3"/></a:accent4><a:accent5><a:srgbClr val="C47000"/></a:accent5><a:accent6><a:srgbClr val="BA1A1A"/></a:accent6><a:hlink><a:srgbClr val="0B6DD3"/></a:hlink><a:folHlink><a:srgbClr val="5B5E66"/></a:folHlink></a:clrScheme>` +
-      `<a:fontScheme name="ODB Fonts"><a:majorFont><a:latin typeface="PingFang SC"/><a:ea typeface="PingFang SC"/><a:cs typeface="PingFang SC"/></a:majorFont><a:minorFont><a:latin typeface="PingFang SC"/><a:ea typeface="PingFang SC"/><a:cs typeface="PingFang SC"/></a:minorFont></a:fontScheme>` +
-      `<a:fmtScheme name="ODB Format"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme>` +
+      `<a:clrScheme name="DesignPod"><a:dk1><a:srgbClr val="141518"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="1E293B"/></a:dk2><a:lt2><a:srgbClr val="F5F5F7"/></a:lt2><a:accent1><a:srgbClr val="141518"/></a:accent1><a:accent2><a:srgbClr val="6C7078"/></a:accent2><a:accent3><a:srgbClr val="2E9E5B"/></a:accent3><a:accent4><a:srgbClr val="0B6DD3"/></a:accent4><a:accent5><a:srgbClr val="C47000"/></a:accent5><a:accent6><a:srgbClr val="BA1A1A"/></a:accent6><a:hlink><a:srgbClr val="0B6DD3"/></a:hlink><a:folHlink><a:srgbClr val="5B5E66"/></a:folHlink></a:clrScheme>` +
+      `<a:fontScheme name="DesignPod Fonts"><a:majorFont><a:latin typeface="PingFang SC"/><a:ea typeface="PingFang SC"/><a:cs typeface="PingFang SC"/></a:majorFont><a:minorFont><a:latin typeface="PingFang SC"/><a:ea typeface="PingFang SC"/><a:cs typeface="PingFang SC"/></a:minorFont></a:fontScheme>` +
+      `<a:fmtScheme name="DesignPod Format"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme>` +
       `</a:themeElements></a:theme>`,
   );
 

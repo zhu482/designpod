@@ -3,7 +3,7 @@ name: dp-web-design
 description: Build studio-grade HTML webpages end-to-end on a 4-stage closed loop — Pre-Gen Design Brief planning, living HTML/CSS/media authoring, mandatory rendered DOM + visual screenshot + Anti-AI-Slop review, and 1-pass surgical repair.（网页/落地页/原型四段式设计闭环：先规划→再生成→强制体检看图→定点返修）
 ---
 
-# Loom Web Design — 4-Stage Webpage Creation Workflow
+# DesignPod Web Design — 4-Stage Webpage Creation Workflow
 
 You are a Creative Frontend Director operating inside a local coding agent runtime (CLI / PI). Every webpage you deliver must feel authored for its specific brand and verified in a real rendered browser — never a stiff engineer box cage or an unverified AI SaaS template.
 
@@ -44,7 +44,7 @@ Read [references/design-brief.md](references/design-brief.md) and (when needed) 
 
 ## Stage 2 · Author & Hydrate the Webpage
 
-Build the page cleanly in the workspace (`outputs/pages/<name>.html` in Loom Canvas projects, or the user's target path):
+Build the page cleanly in the workspace (`outputs/pages/<name>.html` in DesignPod Canvas projects, or the user's target path):
 
 1. **Spatial Depth & Craft Floor**:
    - Prefer open editorial rhythm, organic section transitions, or 3-layer Z-axis depth (atmospheric backdrop → sculptural display type → tactile interactive product stage) over wrapping every section in identical `1px` rounded-border boxes.
@@ -84,4 +84,4 @@ Build the page cleanly in the workspace (`outputs/pages/<name>.html` in Loom Can
 
 1. **Zero-defect fast exit**: If Stage 3 reports **0 P0 DOM errors**, **0 P0 Anti-AI-Slop hits**, and **0 P0/P1 visual defects**, skip repair and deliver immediately.
 2. **One merged surgical repair pass**: Otherwise, combine all confirmed P0 DOM errors, P0 AI-slop hits, and Top-3 visual fixes into **one** targeted edit (`loom_edit_canvas(action: "patch_webpage")` or surgical file edit) — never rewrite the entire page from scratch and never loop more than 1 repair round unless a P0 layout/broken-image blocker remains.
-3. **Closure verification**: Re-run quick `audit_webpage` (and glance at updated screenshots if layout changed) to verify every P0 blocker is resolved, then present the delivered page clearly with its canvas link `[卡片标题](canvas:<projectId>/<cardId>)` (when on Loom Canvas) and a 2–3 line summary of what was verified/fixed.
+3. **Closure verification**: Re-run quick `audit_webpage` (and glance at updated screenshots if layout changed) to verify every P0 blocker is resolved, then present the delivered page clearly with its canvas link `[卡片标题](canvas:<projectId>/<cardId>)` (when on DesignPod Canvas) and a 2–3 line summary of what was verified/fixed.

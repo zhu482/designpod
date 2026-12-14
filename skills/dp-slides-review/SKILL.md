@@ -3,7 +3,7 @@ name: dp-slides-review
 description: Evidence-first review of HTML presentation decks — per-slide rendered DOM QA, screenshot critique and anti-slop gate over every slide, then one merged surgical repair. （演示文稿逐页体检：渲染检测 + 截图评审 + 反 AI 味红线，合并成一轮修补）
 ---
 
-# Loom Slides Review
+# DesignPod Slides Review
 
 逐页检查，不抽样。后端已经内置这套体检；手写 deck 或用户要求「看看这套 PPT」时，用同一套标准。
 

@@ -1214,7 +1214,7 @@ async function renderOpenRouterVideo(req: ApiVideoRenderRequest): Promise<ApiIma
       headers: {
         authorization: `Bearer ${apiKey}`,
         "content-type": "application/json",
-        "HTTP-Referer": "https://bezier.dev",
+        "HTTP-Referer": "https://designpod.cc",
         "X-Title": "DesignPod",
       },
       body: JSON.stringify(body),
@@ -1259,7 +1259,7 @@ async function renderOpenRouterVideo(req: ApiVideoRenderRequest): Promise<ApiIma
         method: "GET",
         headers: {
           authorization: `Bearer ${apiKey}`,
-          "HTTP-Referer": "https://bezier.dev",
+          "HTTP-Referer": "https://designpod.cc",
           "X-Title": "DesignPod",
         },
         signal: AbortSignal.timeout(VIDEO_REQUEST_TIMEOUT_MS),

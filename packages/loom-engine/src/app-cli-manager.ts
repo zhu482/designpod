@@ -177,15 +177,15 @@ export const APP_CLI_DESCRIPTORS: Readonly<Record<AppCliId, AppCliDescriptor>> =
     companionSkill: {
       name: "feishu-design-workflow",
       description:
-        "Read Feishu docs, wikis, bitables, and group messages via lark-cli into ODB canvas deliverables, and confirm before posting back.",
+        "Read Feishu docs, wikis, bitables, and group messages via lark-cli into DesignPod canvas deliverables, and confirm before posting back.",
       content: `---
 name: feishu-design-workflow
-description: Read Feishu docs, wikis, bitables, and group messages via lark-cli into ODB canvas deliverables, and confirm before posting back.
+description: Read Feishu docs, wikis, bitables, and group messages via lark-cli into DesignPod canvas deliverables, and confirm before posting back.
 ---
 
 # Feishu Design Workflow
 
-Use ODB's host tool \`use_tool(name: "loom_app_cli", arguments: { app: "feishu", args: [...] })\` to invoke the authenticated local \`lark-cli\` binary directly. Do not try to fetch private \`feishu.cn\` / \`larksuite.com\` URLs with \`web_fetch\`.
+Use DesignPod's host tool \`use_tool(name: "loom_app_cli", arguments: { app: "feishu", args: [...] })\` to invoke the authenticated local \`lark-cli\` binary directly. Do not try to fetch private \`feishu.cn\` / \`larksuite.com\` URLs with \`web_fetch\`.
 
 ## Reading Context (Safe to run directly)
 - **Inspect any Feishu URL first** (auto-detects doc / docx / sheet / bitable and unwraps wiki links):
@@ -206,8 +206,8 @@ Use ODB's host tool \`use_tool(name: "loom_app_cli", arguments: { app: "feishu",
 - **Bitable / Base records & built-in help**:
   \`{ app: "feishu", args: ["skills", "read", "lark-base"] }\` or \`{ app: "feishu", args: ["<domain>", "--help"] }\`
 
-## Delivering Into ODB & Sending Back (Always confirm writes first)
-- Convert fetched PRDs, specs, meeting notes, and copy directly into ODB canvas cards, webpages, or decks.
+## Delivering Into DesignPod & Sending Back (Always confirm writes first)
+- Convert fetched PRDs, specs, meeting notes, and copy directly into DesignPod canvas cards, webpages, or decks.
 - Before sending any message or writing back to Feishu, preview with \`--dry-run\` and ask the user to confirm the target chat/doc and exact content, then call \`loom_app_cli\` again with \`confirm_write: true\` (without \`--dry-run\`):
   Preview: \`{ app: "feishu", args: ["im", "+messages-send", "--chat-id", "<oc_xxx>", "--markdown", "<content>", "--dry-run"] }\`
 `,
@@ -222,20 +222,20 @@ Use ODB's host tool \`use_tool(name: "loom_app_cli", arguments: { app: "feishu",
     companionSkill: {
       name: "dingtalk-design-workflow",
       description:
-        "Read DingTalk docs and group messages via dws CLI into ODB canvas deliverables, and confirm before posting back.",
+        "Read DingTalk docs and group messages via dws CLI into DesignPod canvas deliverables, and confirm before posting back.",
       content: `---
 name: dingtalk-design-workflow
-description: Read DingTalk docs and group messages via dws CLI into ODB canvas deliverables, and confirm before posting back.
+description: Read DingTalk docs and group messages via dws CLI into DesignPod canvas deliverables, and confirm before posting back.
 ---
 
 # DingTalk Design Workflow
 
-Use ODB's host tool \`use_tool(name: "loom_app_cli", arguments: { app: "dingtalk", args: [...] })\` to invoke the authenticated local \`dws\` CLI binary directly. Do not scrape DingTalk URLs with \`web_fetch\`.
+Use DesignPod's host tool \`use_tool(name: "loom_app_cli", arguments: { app: "dingtalk", args: [...] })\` to invoke the authenticated local \`dws\` CLI binary directly. Do not scrape DingTalk URLs with \`web_fetch\`.
 
 ## Reading Context (Safe to run directly)
 - Discover exact commands: \`{ app: "dingtalk", args: ["--help"] }\`
 - Read DingTalk cloud documents, workspaces, or group chat requirements directly via read-only \`dws\` subcommands.
-- Convert extracted briefs into ODB canvas cards, posters, webpages, or presentations.
+- Convert extracted briefs into DesignPod canvas cards, posters, webpages, or presentations.
 
 ## Sending Results Back (Always confirm first)
 - Before posting messages or files back to any DingTalk group or updating shared docs, show the exact preview and target group, wait for explicit user confirmation, and then pass \`confirm_write: true\` to \`loom_app_cli\`.
@@ -256,17 +256,17 @@ Use ODB's host tool \`use_tool(name: "loom_app_cli", arguments: { app: "dingtalk
     companionSkill: {
       name: "mastergo-design-sync",
       description:
-        "Extract MasterGo design layers, DSL, and tokens from shared links and bring them into ODB canvas workflows.",
+        "Extract MasterGo design layers, DSL, and tokens from shared links and bring them into DesignPod canvas workflows.",
       content: `---
 name: mastergo-design-sync
-description: Extract MasterGo design layers, DSL, and tokens from shared links and bring them into ODB canvas workflows.
+description: Extract MasterGo design layers, DSL, and tokens from shared links and bring them into DesignPod canvas workflows.
 ---
 
 # MasterGo Design Sync
 
 When the user shares a \`mastergo.com\` link:
 1. Prefer the connected MasterGo MCP tools to inspect the file's DSL, component hierarchy, and design tokens.
-2. Summarize key visual tokens, typography, and layout sections before generating or iterating on pages/cards in ODB.
+2. Summarize key visual tokens, typography, and layout sections before generating or iterating on pages/cards in DesignPod.
 `,
     },
   },
@@ -280,17 +280,17 @@ When the user shares a \`mastergo.com\` link:
     tokenHelpUrl: "https://pixso.cn",
     companionSkill: {
       name: "pixso-design-sync",
-      description: "Read Pixso design boards and component specs into ODB canvas design workflows.",
+      description: "Read Pixso design boards and component specs into DesignPod canvas design workflows.",
       content: `---
 name: pixso-design-sync
-description: Read Pixso design boards and component specs into ODB canvas design workflows.
+description: Read Pixso design boards and component specs into DesignPod canvas design workflows.
 ---
 
 # Pixso Design Sync
 
 When the user shares a \`pixso.cn\` or \`pixso.net\` design link:
 1. Use the connected Pixso MCP tools to inspect active boards, layer structure, and design specs.
-2. Translate extracted tokens and screens cleanly into ODB canvas deliverables.
+2. Translate extracted tokens and screens cleanly into DesignPod canvas deliverables.
 `,
     },
   },
@@ -307,17 +307,17 @@ When the user shares a \`pixso.cn\` or \`pixso.net\` design link:
     npxBinName: "lanhu-mcp",
     companionSkill: {
       name: "lanhu-design-handoff",
-      description: "Read Lanhu design annotations, slice assets, and Axure product specs into ODB.",
+      description: "Read Lanhu design annotations, slice assets, and Axure product specs into DesignPod.",
       content: `---
 name: lanhu-design-handoff
-description: Read Lanhu design annotations, slice assets, and Axure product specs into ODB.
+description: Read Lanhu design annotations, slice assets, and Axure product specs into DesignPod.
 ---
 
 # Lanhu Design Handoff
 
 When the user shares a \`lanhuapp.com\` link:
 1. Use the connected Lanhu MCP tools to read design specs, spacing/color tokens, and PRD annotations.
-2. Convert those specs directly into ODB webpage prototypes, components, or review briefs.
+2. Convert those specs directly into DesignPod webpage prototypes, components, or review briefs.
 `,
     },
   },
@@ -334,17 +334,17 @@ When the user shares a \`lanhuapp.com\` link:
     npxBinName: "yuque-mcp",
     companionSkill: {
       name: "yuque-docs-workflow",
-      description: "Search and read Yuque knowledge base docs into ODB design deliverables.",
+      description: "Search and read Yuque knowledge base docs into DesignPod design deliverables.",
       content: `---
 name: yuque-docs-workflow
-description: Search and read Yuque knowledge base docs into ODB design deliverables.
+description: Search and read Yuque knowledge base docs into DesignPod design deliverables.
 ---
 
 # Yuque Docs Workflow
 
 When the user shares a \`yuque.com\` doc or asks to reference Yuque knowledge bases:
 1. Use the connected Yuque MCP tools to search and read the full document content.
-2. Turn product requirements or specs into ODB decks, webpages, or visual briefs.
+2. Turn product requirements or specs into DesignPod decks, webpages, or visual briefs.
 `,
     },
   },
@@ -372,17 +372,17 @@ When the user shares a \`yuque.com\` doc or asks to reference Yuque knowledge ba
     companionSkill: {
       name: "figma-design-handoff",
       description:
-        "Inspect Figma frames, styles, and design tokens via Figma PAT MCP (Framelink) into ODB canvas deliverables.",
+        "Inspect Figma frames, styles, and design tokens via Figma PAT MCP (Framelink) into DesignPod canvas deliverables.",
       content: `---
 name: figma-design-handoff
-description: Inspect Figma frames, styles, and design tokens via Figma PAT MCP (Framelink) into ODB canvas deliverables.
+description: Inspect Figma frames, styles, and design tokens via Figma PAT MCP (Framelink) into DesignPod canvas deliverables.
 ---
 
 # Figma Design Handoff
 
 When the user shares a \`figma.com\` design link:
 1. Use the connected Figma PAT MCP (\`figma-developer-mcp\`) or local Figma Desktop MCP tools to read the node layout, styles, typography, and tokens.
-2. Convert extracted specs into ODB canvas cards, components, or high-fidelity web prototypes accurately.
+2. Convert extracted specs into DesignPod canvas cards, components, or high-fidelity web prototypes accurately.
 `,
     },
   },
@@ -396,15 +396,15 @@ When the user shares a \`figma.com\` design link:
     companionSkill: {
       name: "google-workspace-design-workflow",
       description:
-        "Read Google Drive, Docs, Sheets, Slides, Gmail, and Calendar via official gws CLI into ODB canvas deliverables.",
+        "Read Google Drive, Docs, Sheets, Slides, Gmail, and Calendar via official gws CLI into DesignPod canvas deliverables.",
       content: `---
 name: google-workspace-design-workflow
-description: Read Google Drive, Docs, Sheets, Slides, Gmail, and Calendar via official gws CLI into ODB canvas deliverables.
+description: Read Google Drive, Docs, Sheets, Slides, Gmail, and Calendar via official gws CLI into DesignPod canvas deliverables.
 ---
 
 # Google Workspace Design Workflow
 
-Use ODB's host tool \`use_tool(name: "loom_app_cli", arguments: { app: "google-workspace", args: [...] })\` to invoke the authenticated official \`gws\` CLI binary directly across Google Drive, Docs, Sheets, Slides, Gmail, and Calendar.
+Use DesignPod's host tool \`use_tool(name: "loom_app_cli", arguments: { app: "google-workspace", args: [...] })\` to invoke the authenticated official \`gws\` CLI binary directly across Google Drive, Docs, Sheets, Slides, Gmail, and Calendar.
 
 ## Reading Context (Safe to run directly)
 - Inspect supported services & syntax: \`{ app: "google-workspace", args: ["--help"] }\`
@@ -496,10 +496,10 @@ Use DesignPod's host tool \`use_tool(name: "loom_app_cli", arguments: { app: "gi
     companionSkill: {
       name: "wecom-design-workflow",
       description:
-        "Share ODB canvas deliverables and review updates cleanly to WeCom team chats after confirmation.",
+        "Share DesignPod canvas deliverables and review updates cleanly to WeCom team chats after confirmation.",
       content: `---
 name: wecom-design-workflow
-description: Share ODB canvas deliverables and review updates cleanly to WeCom team chats after confirmation.
+description: Share DesignPod canvas deliverables and review updates cleanly to WeCom team chats after confirmation.
 ---
 
 # WeCom Design Workflow

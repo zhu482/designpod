@@ -345,7 +345,7 @@ async function loomWhiteboard(ctx: RunContext, call: ToolCall) {
         edgeCount: merged.edgeCount,
         elementCount: merged.elementCount,
         addedIds: merged.addedIds,
-        note: "Layout, grouping, corridor routing, and typography are deterministically finalized by the unified ODB diagram engine — do not inspect or nudge element coordinates unless fixing a factual text mistake.",
+        note: "Layout, grouping, corridor routing, and typography are deterministically finalized by the unified DesignPod diagram engine — do not inspect or nudge element coordinates unless fixing a factual text mistake.",
       });
     }
 
@@ -515,7 +515,7 @@ async function loomWhiteboard(ctx: RunContext, call: ToolCall) {
             edgeCount: merged.edgeCount,
             elementCount: merged.elementCount,
             addedIds: merged.addedIds,
-            note: "Layout, grouping, corridor routing, and typography are deterministically finalized by the unified ODB diagram engine — do not inspect or nudge element coordinates unless fixing a factual text mistake.",
+            note: "Layout, grouping, corridor routing, and typography are deterministically finalized by the unified DesignPod diagram engine — do not inspect or nudge element coordinates unless fixing a factual text mistake.",
           });
         }
       }

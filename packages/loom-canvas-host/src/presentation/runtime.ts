@@ -46,7 +46,7 @@ export function dispatchPresentationSaved(detail: LoomPresentationSavedDetail): 
 
 export const DEFAULT_BLANK_SLIDE_BODY = `<div data-loom-slide-root="1" style="width:1280px;height:720px;box-sizing:border-box;overflow:hidden;padding:56px 64px;display:flex;flex-direction:column;justify-content:space-between;background-color:#fafaf8;color:#141518;font-family:Inter,'PingFang SC',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
   <div style="display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:600;letter-spacing:0.1em;color:#525866;">
-    <span style="display:inline-flex;align-items:center;gap:12px;"><span data-slide-accent="1" style="display:inline-block;width:24px;height:2px;background-color:#141518;"></span>LOOM STUDIO</span>
+    <span style="display:inline-flex;align-items:center;gap:12px;"><span data-slide-accent="1" style="display:inline-block;width:24px;height:2px;background-color:#141518;"></span>DESIGNPOD STUDIO</span>
     <span>16 : 9</span>
   </div>
   <div style="max-width:860px;">
@@ -61,7 +61,7 @@ export const DEFAULT_BLANK_SLIDE_BODY = `<div data-loom-slide-root="1" style="wi
 
 export const DEFAULT_BLANK_SLIDE_BODY_EN = `<div data-loom-slide-root="1" style="width:1280px;height:720px;box-sizing:border-box;overflow:hidden;padding:56px 64px;display:flex;flex-direction:column;justify-content:space-between;background-color:#fafaf8;color:#141518;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
   <div style="display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:600;letter-spacing:0.1em;color:#525866;">
-    <span style="display:inline-flex;align-items:center;gap:12px;"><span data-slide-accent="1" style="display:inline-block;width:24px;height:2px;background-color:#141518;"></span>LOOM STUDIO</span>
+    <span style="display:inline-flex;align-items:center;gap:12px;"><span data-slide-accent="1" style="display:inline-block;width:24px;height:2px;background-color:#141518;"></span>DESIGNPOD STUDIO</span>
     <span>16 : 9</span>
   </div>
   <div style="max-width:860px;">
@@ -152,7 +152,7 @@ export const DEFAULT_NEW_PRESENTATION_HTML = `<!DOCTYPE html>
         <div style="display:flex;align-items:center;justify-content:space-between;">
           <div style="display:inline-flex;align-items:center;gap:14px;">
             <span data-slide-accent="1" style="display:inline-block;width:32px;height:3px;background-color:#1d4ed8;"></span>
-            <span data-slide-accent-text="1" style="font-size:14px;font-weight:700;letter-spacing:0.12em;color:#1d4ed8;">LOOM DECK</span>
+            <span data-slide-accent-text="1" style="font-size:14px;font-weight:700;letter-spacing:0.12em;color:#1d4ed8;">DESIGNPOD DECK</span>
           </div>
           <span data-slide-muted="1" style="font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:#525866;">01 / 03</span>
         </div>
@@ -341,7 +341,7 @@ export const DEFAULT_NEW_PRESENTATION_HTML_EN = `<!DOCTYPE html>
         <div style="display:flex;align-items:center;justify-content:space-between;">
           <div style="display:inline-flex;align-items:center;gap:14px;">
             <span data-slide-accent="1" style="display:inline-block;width:32px;height:3px;background-color:#1d4ed8;"></span>
-            <span data-slide-accent-text="1" style="font-size:14px;font-weight:700;letter-spacing:0.12em;color:#1d4ed8;">LOOM DECK</span>
+            <span data-slide-accent-text="1" style="font-size:14px;font-weight:700;letter-spacing:0.12em;color:#1d4ed8;">DESIGNPOD DECK</span>
           </div>
           <span data-slide-muted="1" style="font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:#525866;">01 / 03</span>
         </div>
