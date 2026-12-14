@@ -19,7 +19,7 @@ afterEach(async () => {
 
 describe("workspace-file-meta", () => {
   it("strips leading epoch timestamps and turns internal slugs into friendly Chinese fallbacks", () => {
-    expect(cleanDisplayFileName("inputs/1796308743553-快手_AI策略方案.pdf")).toBe("快手_AI策略方案.pdf");
+    expect(cleanDisplayFileName("inputs/1796308743553-品牌_AI策略方案.pdf")).toBe("品牌_AI策略方案.pdf");
     expect(cleanDisplayFileName("inputs/1796308736419-leads_分析.md")).toBe("leads_分析");
     expect(cleanDisplayFileName("basic-text-mx7nuh8a-ki42.md")).toBe("未命名文档");
     expect(cleanDisplayFileName("canvas-ppt-abc123.html")).toBe("未命名演示文稿");
@@ -90,7 +90,7 @@ describe("workspace-file-meta", () => {
       "<html><head><title>官网改版方案</title></head><body><h1>官网改版方案</h1><p>核心卖点展示</p></body></html>",
       "utf8",
     );
-    await writeFile(join(ws, "inputs", "1796308743553-快手_增长复盘.pdf"), "%PDF-1.4\n", "utf8");
+    await writeFile(join(ws, "inputs", "1796308743553-品牌_增长复盘.pdf"), "%PDF-1.4\n", "utf8");
 
     const files = await store.listFiles(agentId);
     const byPath = new Map(files.map((f) => [f.path, f]));
@@ -99,7 +99,7 @@ describe("workspace-file-meta", () => {
     expect(byPath.get("basic-text-mx7nuh8a-ki42.md")?.excerpt).toContain("第二段补充细节");
     expect(byPath.get("canvas-page-ab12.html")?.title).toBe("官网改版方案");
     expect(byPath.get("canvas-page-ab12.html")?.isPresentation).toBeUndefined();
-    expect(byPath.get("inputs/1796308743553-快手_增长复盘.pdf")?.title).toBe("快手_增长复盘.pdf");
+    expect(byPath.get("inputs/1796308743553-品牌_增长复盘.pdf")?.title).toBe("品牌_增长复盘.pdf");
 
     // Thumbnail cache writes under .loom/thumbs and never leaks into listFiles
     const pageEntry = byPath.get("canvas-page-ab12.html")!;

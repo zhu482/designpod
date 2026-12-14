@@ -1,5 +1,5 @@
 <p align="right">
-  <sub><a href="../../README.md">English</a> &nbsp;·&nbsp; <a href="../../README.zh-CN.md">简体中文</a> &nbsp;·&nbsp; <a href="./README.ja.md">日本語</a> &nbsp;·&nbsp; <a href="./README.ko.md">한국어</a> &nbsp;·&nbsp; <strong>Español</strong> &nbsp;·&nbsp; <a href="https://designpod.cc">designpod.cc</a></sub>
+  <sub><a href="../../README.md">English</a> &nbsp;·&nbsp; <a href="../../README.zh-CN.md">简体中文</a> &nbsp;·&nbsp; <a href="./README.ja.md">日本語</a> &nbsp;·&nbsp; <a href="./README.ko.md">한국어</a> &nbsp;·&nbsp; <strong>Español</strong></sub>
 </p>
 
 <p align="center">
@@ -264,6 +264,22 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 
 ## Inicio rápido en 3 minutos
 
+### Opción 1: Aplicación de escritorio para macOS (Recomendada · Cero configuración)
+
+Incluye PostgreSQL 16 integrado y todo el backend — **sin necesidad de Docker**. Firmada y notarizada por Apple, con actualizaciones diferenciales automáticas dentro de la app:
+
+- **Descarga directa (Apple Silicon)**: [Descargar DesignPod-0.16.0-arm64.dmg](https://assets.bezier.top/releases/desktop/DesignPod-0.16.0-arm64.dmg)
+- **Instalar con Homebrew**:
+  ```bash
+  brew tap zhu482/designpod
+  # En Homebrew 7+, confía primero en el tap: brew trust zhu482/designpod
+  brew install --cask designpod
+  ```
+
+> ¿Usas **Windows**, **Linux** o un **Mac con Intel**? Usa la Opción 2 (Docker Compose).
+
+### Opción 2: Autoalojamiento con Docker Compose
+
 > Requiere Docker Desktop / Docker Engine y Node.js (para generar claves locales de cifrado).
 
 ```bash
@@ -283,7 +299,7 @@ Abre `http://localhost:5173`, introduce tu clave API de modelo preferida (BYOK) 
 <details>
 <summary>Desarrollo local desde el código fuente y autoalojamiento en producción</summary>
 
-- **Desarrollo local** (Node `>= 22` + `pnpm`):
+- **Desarrollo local** (Node `>= 24.15` + `pnpm`):
   ```bash
   pnpm install
   pnpm dev
@@ -320,12 +336,12 @@ Abre `http://localhost:5173`, introduce tu clave API de modelo preferida (BYOK) 
 
 ## Empresas y despliegue privado
 
-Para organizaciones que requieren aislamiento estricto de datos y despliegue a escala de equipo, ofrecemos implementación privada en VPC de inquilino único, integración empresarial OIDC / SSO, gobernanza de activos de diseño y bibliotecas `DESIGN.md` a medida, flujos de trabajo personalizados y soporte anual en [designpod.cc](https://designpod.cc).
+Para organizaciones que requieren aislamiento estricto de datos y despliegue a escala de equipo, soportamos implementación privada en VPC de inquilino único, integración empresarial OIDC / SSO, gobernanza de bibliotecas `DESIGN.md` y flujos de trabajo personalizados; contáctanos en [GitHub Issues](https://github.com/zhu482/designpod/issues).
 
 ## Licencia
 
 Publicado bajo la licencia [Apache 2.0](../../LICENSE): gratuito tanto para uso personal como comercial en despliegues autoalojados.
 
 <p align="center">
-  <sub>Desarrollado y mantenido de forma independiente por <a href="https://designpod.cc">Bezier</a> · Estrellas, issues y PRs son siempre bienvenidos</sub>
+  <sub>Desarrollado y mantenido de forma independiente por <a href="https://github.com/zhu482">Bezier</a> · Estrellas, issues y PRs son siempre bienvenidos</sub>
 </p>

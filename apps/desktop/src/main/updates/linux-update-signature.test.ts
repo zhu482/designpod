@@ -105,7 +105,7 @@ describe("fetchLinuxUpdateSignature", () => {
       "signature\n",
     );
     expect(fetchUrl).toHaveBeenCalledWith(
-      "https://github.com/designpod-ai/designpod/releases/download/v1.2.3/DesignPod-1.2.3.AppImage.sig",
+      "https://github.com/zhu482/designpod/releases/download/v1.2.3/DesignPod-1.2.3.AppImage.sig",
       expect.any(AbortSignal),
     );
   });

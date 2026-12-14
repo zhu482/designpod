@@ -138,7 +138,7 @@ export function cleanDisplayFileName(
 ): string {
   const leaf = normalizeRelPath(filePath).split("/").filter(Boolean).at(-1) || filePath;
   let cleaned = leaf;
-  // Strip up to two leading epoch timestamps (e.g. `1796308743553-快手_AI.pdf`).
+  // Strip up to two leading epoch timestamps (e.g. `1796308743553-品牌_AI.pdf`).
   for (let i = 0; i < 2; i += 1) {
     const next = cleaned.replace(LEADING_TIMESTAMP_RE, "");
     if (next && next !== cleaned) {

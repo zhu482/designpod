@@ -531,15 +531,15 @@ describe("managed env assignments", () => {
   });
 
   it("keeps the file's existing line endings", () => {
-    const result = upsertEnvAssignments("A=1\r\nODB_IMAGE_TAG=v1.0.0\r\n", {
+    const result = upsertEnvAssignments("A=1\r\nDESIGNPOD_IMAGE_TAG=v1.0.0\r\n", {
       DESIGNPOD_IMAGE_TAG: "v2.0.0",
     });
-    expect(result).toBe("A=1\r\nODB_IMAGE_TAG=v2.0.0\r\n");
+    expect(result).toBe("A=1\r\nDESIGNPOD_IMAGE_TAG=v2.0.0\r\n");
   });
 
   it("rewrites every duplicate managed assignment so the last value cannot win", () => {
     const result = upsertEnvAssignments(
-      "DESIGNPOD_IMAGE_TAG=stale\nA=1\nODB_IMAGE_TAG=still-stale\n",
+      "DESIGNPOD_IMAGE_TAG=stale\nA=1\nDESIGNPOD_IMAGE_TAG=still-stale\n",
       { DESIGNPOD_IMAGE_TAG: "sha-0123456789abcdef0123456789abcdef01234567" },
     );
     expect(result.match(/DESIGNPOD_IMAGE_TAG=sha-/g)).toHaveLength(2);
@@ -548,10 +548,10 @@ describe("managed env assignments", () => {
 
   it.each([
     " DESIGNPOD_IMAGE_TAG=v1.2.0",
-    "\tODB_IMAGE_TAG=v1.2.0",
+    "\tDESIGNPOD_IMAGE_TAG=v1.2.0",
     "DESIGNPOD_IMAGE_TAG = v1.2.0",
     "DESIGNPOD_IMAGE_TAG\t=\tv1.2.0",
-    "\u00a0ODB_IMAGE_TAG\u00a0=\u00a0v1.2.0",
+    "\u00a0DESIGNPOD_IMAGE_TAG\u00a0=\u00a0v1.2.0",
     " export DESIGNPOD_IMAGE_TAG = 'v1.2.0' # pinned",
     'DESIGNPOD_IMAGE_TAG: "v1.2.0"',
   ])("rewrites a later Compose assignment: %s", (duplicate) => {
@@ -561,7 +561,7 @@ describe("managed env assignments", () => {
       DESIGNPOD_IMAGE_TAG: "v2.0.0",
     });
 
-    expect(result).toBe("DESIGNPOD_IMAGE_TAG=v2.0.0\nODB_IMAGE_TAG=v2.0.0\n");
+    expect(result).toBe("DESIGNPOD_IMAGE_TAG=v2.0.0\nDESIGNPOD_IMAGE_TAG=v2.0.0\n");
     expect(parse(result).DESIGNPOD_IMAGE_TAG).toBe("v2.0.0");
   });
 
@@ -577,8 +577,8 @@ describe("managed env assignments", () => {
       "DESIGNPOD_IMAGE_TAG=v1.0.0",
       "DESIGNPOD_IMAGE_TAG_PREVIOUS=v0.9.0",
       ...unrelated,
-      " \tODB_IMAGE_TAG \t= v1.2.0 # pinned",
-      "\tODB_IMAGE_TAG_PREVIOUS = 'v1.1.0' # rollback",
+      " \tDESIGNPOD_IMAGE_TAG \t= v1.2.0 # pinned",
+      "\tDESIGNPOD_IMAGE_TAG_PREVIOUS = 'v1.1.0' # rollback",
     ].join("\r\n");
     const assignments = { DESIGNPOD_IMAGE_TAG: "v2.0.0", DESIGNPOD_IMAGE_TAG_PREVIOUS: "v1.2.0" };
     const result = upsertEnvAssignments(contents, assignments);
@@ -601,24 +601,24 @@ describe("managed env assignments", () => {
   )(
     "preserves assignment-like text inside an unrelated %s quoted value with prefix %j",
     (quote, prefix) => {
-      const unrelated = `${prefix}notes.value: ${quote}first\\\nODB_IMAGE_TAG=v0.9.0\n DESIGNPOD_IMAGE_TAG = v1.0.0\nlast${quote} # keep`;
-      const result = upsertEnvAssignments(`${unrelated}\nODB_IMAGE_TAG=v1.2.0\n`, {
+      const unrelated = `${prefix}notes.value: ${quote}first\\\nDESIGNPOD_IMAGE_TAG=v0.9.0\n DESIGNPOD_IMAGE_TAG = v1.0.0\nlast${quote} # keep`;
+      const result = upsertEnvAssignments(`${unrelated}\nDESIGNPOD_IMAGE_TAG=v1.2.0\n`, {
         DESIGNPOD_IMAGE_TAG: "v2.0.0",
       });
 
-      expect(result).toBe(`${unrelated}\nODB_IMAGE_TAG=v2.0.0\n`);
+      expect(result).toBe(`${unrelated}\nDESIGNPOD_IMAGE_TAG=v2.0.0\n`);
       expect(parse(result)["notes.value"]).toBe(parse(unrelated)["notes.value"]);
     },
   );
 
   it("preserves a leading BOM when rewriting managed duplicates", () => {
     const result = upsertEnvAssignments(
-      "\uFEFFODB_IMAGE_TAG=v1.1.0\nODB_IMAGE_TAG = v1.2.0\n",
+      "\uFEFFDESIGNPOD_IMAGE_TAG=v1.1.0\nDESIGNPOD_IMAGE_TAG = v1.2.0\n",
       {
         DESIGNPOD_IMAGE_TAG: "v2.0.0",
       },
     );
-    expect(result).toBe("\uFEFFODB_IMAGE_TAG=v2.0.0\nODB_IMAGE_TAG=v2.0.0\n");
+    expect(result).toBe("\uFEFFDESIGNPOD_IMAGE_TAG=v2.0.0\nDESIGNPOD_IMAGE_TAG=v2.0.0\n");
     expect(parse(result).DESIGNPOD_IMAGE_TAG).toBe("v2.0.0");
   });
 
@@ -637,10 +637,10 @@ describe("managed env assignments", () => {
 describe("sidecar boundary validation", () => {
   it("normalizes a request the API already validated", () => {
     expect(
-      validateUpdateRequest({ repoUrl: "https://github.com/designpod-ai/designpod.git", branch: " main " }),
+      validateUpdateRequest({ repoUrl: "https://github.com/zhu482/designpod.git", branch: " main " }),
     ).toEqual({
       request: {
-        repoUrl: "https://github.com/designpod-ai/designpod.git",
+        repoUrl: "https://github.com/zhu482/designpod.git",
         branch: "main",
         official: true,
       },

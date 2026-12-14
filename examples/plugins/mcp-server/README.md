@@ -14,5 +14,5 @@ Keep credentials out of the repository. OAuth uses server discovery and per-user
 For a token or custom header, edit the installed server under **Manage MCP servers** → **Advanced**.
 `mcp.json` accepts optional static, non-secret `headers`; `${VAR}` placeholders are rejected.
 
-See [Plugin examples](../README.md) and [designpod.cc](https://designpod.cc) for configuration and marketplace submission.
+See [Plugin examples](../README.md) and [github.com/zhu482/designpod](https://github.com/zhu482/designpod) for configuration and marketplace submission.
 For a plugin without tools, see [Hello world](../hello-world/README.md).

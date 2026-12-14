@@ -1,5 +1,5 @@
 <p align="right">
-  <sub><strong>English</strong> &nbsp;·&nbsp; <a href="./README.zh-CN.md">简体中文</a> &nbsp;·&nbsp; <a href="./docs/i18n/README.ja.md">日本語</a> &nbsp;·&nbsp; <a href="./docs/i18n/README.ko.md">한국어</a> &nbsp;·&nbsp; <a href="./docs/i18n/README.es.md">Español</a> &nbsp;·&nbsp; <a href="https://designpod.cc">designpod.cc</a></sub>
+  <sub><strong>English</strong> &nbsp;·&nbsp; <a href="./README.zh-CN.md">简体中文</a> &nbsp;·&nbsp; <a href="./docs/i18n/README.ja.md">日本語</a> &nbsp;·&nbsp; <a href="./docs/i18n/README.ko.md">한국어</a> &nbsp;·&nbsp; <a href="./docs/i18n/README.es.md">Español</a></sub>
 </p>
 
 <p align="center">
@@ -272,8 +272,12 @@ Bundles native PostgreSQL 16 and the full backend — **no Docker required**. Si
 - **Direct Download (Apple Silicon)**: [Download DesignPod-0.16.0-arm64.dmg](https://assets.bezier.top/releases/desktop/DesignPod-0.16.0-arm64.dmg)
 - **Install via Homebrew**:
   ```bash
-  brew install --cask zhu482/designpod/designpod
+  brew tap zhu482/designpod
+  # On Homebrew 7+, trust the third-party tap first: brew trust zhu482/designpod
+  brew install --cask designpod
   ```
+
+> Using **Windows**, **Linux**, or an **Intel Mac**? Use Option 2 (Docker Compose) below.
 
 ### Option 2: Self-Host with Docker Compose
 
@@ -296,7 +300,7 @@ Open `http://localhost:5173`, connect your existing local CLI subscription (Clau
 <details>
 <summary>Local source development & production self-hosting</summary>
 
-- **Local Development** (Node `>= 22` + `pnpm`):
+- **Local Development** (Node `>= 24.15` + `pnpm`):
   ```bash
   pnpm install
   pnpm dev
@@ -333,12 +337,12 @@ Open `http://localhost:5173`, connect your existing local CLI subscription (Clau
 
 ## Enterprise &amp; Private Deployment
 
-For teams requiring strict data isolation and organization-wide rollout, we offer single-tenant VPC deployment, enterprise OIDC / SSO integration, custom brand `DESIGN.md` &amp; design asset governance, tailored production workflows, and annual support at [designpod.cc](https://designpod.cc).
+For teams requiring strict data isolation and organization-wide rollout, single-tenant VPC deployment, enterprise OIDC / SSO integration, custom brand `DESIGN.md` governance, and tailored production workflows are supported — reach out via [GitHub Issues](https://github.com/zhu482/designpod/issues).
 
 ## License
 
 Released under the [Apache 2.0](./LICENSE) license—free for both personal and commercial self-hosted use. Built upon the open-source Rakazo foundation (Apache-2.0); see [NOTICE](./NOTICE) for third-party attributions.
 
 <p align="center">
-  <sub>Built and maintained solo by <a href="https://designpod.cc">Bezier</a> · Stars, issues, and PRs are always welcome</sub>
+  <sub>Built and maintained solo by <a href="https://github.com/zhu482">Bezier</a> · Stars, issues, and PRs are always welcome</sub>
 </p>

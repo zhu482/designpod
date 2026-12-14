@@ -5,9 +5,10 @@
 //   pnpm --filter @designpod/desktop release:mac:r2 [--skip-upload] [--skip-build] [--arch=arm64|x64|universal]
 //
 // Environment overrides:
-//   DESIGNPOD_UPDATE_FEED_URL  Public CDN feed URL (default: https://assets.bezier.top/releases/desktop)
-//   DESIGNPOD_R2_RELEASE_DEST  rclone destination  (default: odb-r2:odb-assets/releases/desktop)
-//   APPLE_KEYCHAIN_PROFILE     notarytool keychain profile (default: designpod-notarize)
+//   DESIGNPOD_UPDATE_FEED_URL     Public CDN feed URL (default: https://assets.bezier.top/releases/desktop)
+//   DESIGNPOD_R2_RELEASE_DEST     rclone destination  (default: odb-r2:odb-assets/releases/desktop)
+//   DESIGNPOD_HOMEBREW_TAP_REPO   Homebrew tap repo   (default: zhu482/homebrew-designpod, "off" to skip)
+//   APPLE_KEYCHAIN_PROFILE        notarytool keychain profile (default: designpod-notarize)
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -163,8 +164,54 @@ function updateHomebrewCask(version) {
   process.stdout.write(`Updated Casks/designpod.rb -> v${version} (sha256 ${sha256.slice(0, 12)}…)\n`);
 }
 
+function syncHomebrewTap(version) {
+  const tapRepo = process.env.DESIGNPOD_HOMEBREW_TAP_REPO?.trim() || "zhu482/homebrew-designpod";
+  if (tapRepo.toLowerCase() === "off" || tapRepo.toLowerCase() === "none") return;
+  const caskPath = path.join(repoRoot, "Casks", "designpod.rb");
+  if (!existsSync(caskPath)) return;
+
+  try {
+    let existingSha = "";
+    try {
+      existingSha = run(
+        "gh",
+        ["api", `repos/${tapRepo}/contents/Casks/designpod.rb`, "--jq", ".sha"],
+        { capture: true },
+      ).trim();
+    } catch {
+      existingSha = "";
+    }
+    const contentB64 = readFileSync(caskPath).toString("base64");
+    const ghArgs = [
+      "api",
+      "--method",
+      "PUT",
+      `repos/${tapRepo}/contents/Casks/designpod.rb`,
+      "-f",
+      `message=chore: bump designpod cask to v${version}`,
+      "-f",
+      `content=${contentB64}`,
+    ];
+    if (existingSha) ghArgs.push("-f", `sha=${existingSha}`);
+    run("gh", ghArgs, { capture: true });
+    process.stdout.write(`Synced ${tapRepo} Casks/designpod.rb -> v${version}\n`);
+  } catch (error) {
+    process.stderr.write(
+      `[release-mac-r2] Warning: could not sync Homebrew tap ${tapRepo}: ${
+        error instanceof Error ? error.message : String(error)
+      }\n`,
+    );
+  }
+}
+
 function updateReadmeDownloadLinks(version) {
-  for (const relPath of ["README.md", "README.zh-CN.md"]) {
+  for (const relPath of [
+    "README.md",
+    "README.zh-CN.md",
+    "docs/i18n/README.es.md",
+    "docs/i18n/README.ja.md",
+    "docs/i18n/README.ko.md",
+  ]) {
     const filePath = path.join(repoRoot, relPath);
     if (!existsSync(filePath)) continue;
     const before = readFileSync(filePath, "utf8");
@@ -268,6 +315,7 @@ async function main() {
 
   await uploadToR2(latestMac.version, latestMacPath);
   updateHomebrewCask(latestMac.version);
+  syncHomebrewTap(latestMac.version);
   updateReadmeDownloadLinks(latestMac.version);
 }
 

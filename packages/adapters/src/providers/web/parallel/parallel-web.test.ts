@@ -223,7 +223,7 @@ describe("optional Parallel web provider", () => {
       for (const request of peer.requests) {
         expect(request.url).toBe("https://search.parallel.ai/mcp");
         expect(request.headers.get("user-agent")).toBe(
-          "DesignPod/0.1 (+https://github.com/designpod-ai/designpod; web tools)",
+          "DesignPod/0.1 (+https://github.com/zhu482/designpod; web tools)",
         );
         expect(request.headers.has("authorization")).toBe(false);
       }
@@ -244,7 +244,7 @@ describe("optional Parallel web provider", () => {
       expect(request.url).toBe("https://search.parallel.ai/mcp");
       expect(request.headers.get("authorization")).toBe("Bearer synthetic-key");
       expect(request.headers.get("user-agent")).toBe(
-        "DesignPod/0.1 (+https://github.com/designpod-ai/designpod; web tools)",
+        "DesignPod/0.1 (+https://github.com/zhu482/designpod; web tools)",
       );
     }
   });

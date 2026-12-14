@@ -1,5 +1,5 @@
 <p align="right">
-  <sub><a href="../../README.md">English</a> &nbsp;·&nbsp; <a href="../../README.zh-CN.md">简体中文</a> &nbsp;·&nbsp; <strong>日本語</strong> &nbsp;·&nbsp; <a href="./README.ko.md">한국어</a> &nbsp;·&nbsp; <a href="./README.es.md">Español</a> &nbsp;·&nbsp; <a href="https://designpod.cc">designpod.cc</a></sub>
+  <sub><a href="../../README.md">English</a> &nbsp;·&nbsp; <a href="../../README.zh-CN.md">简体中文</a> &nbsp;·&nbsp; <strong>日本語</strong> &nbsp;·&nbsp; <a href="./README.ko.md">한국어</a> &nbsp;·&nbsp; <a href="./README.es.md">Español</a></sub>
 </p>
 
 <p align="center">
@@ -264,6 +264,22 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 
 ## 3分でクイックスタート
 
+### 方法 1：macOS デスクトップアプリ（推奨・設定不要ですぐ使える）
+
+ネイティブ PostgreSQL 16 とバックエンド一式を同梱 — **Docker 不要**。Apple の署名・公証済みで、アプリ内差分自動アップデートに対応しています：
+
+- **直接ダウンロード（Apple Silicon）**: [DesignPod-0.16.0-arm64.dmg をダウンロード](https://assets.bezier.top/releases/desktop/DesignPod-0.16.0-arm64.dmg)
+- **Homebrew でインストール**:
+  ```bash
+  brew tap zhu482/designpod
+  # Homebrew 7+ では先にタップを信頼してください: brew trust zhu482/designpod
+  brew install --cask designpod
+  ```
+
+> **Windows**・**Linux**・**Intel Mac** をご利用の場合は、下の方法 2（Docker Compose）をご利用ください。
+
+### 方法 2：Docker Compose によるセルフホスト
+
 > Docker Desktop / Docker Engine および Node.js（ローカル暗号鍵の生成に使用）が必要です。
 
 ```bash
@@ -283,7 +299,7 @@ docker compose up -d --build
 <details>
 <summary>ローカルソース開発および本番セルフホストガイド</summary>
 
-- **ローカル開発起動**（Node `>= 22` + `pnpm`）：
+- **ローカル開発起動**（Node `>= 24.15` + `pnpm`）：
   ```bash
   pnpm install
   pnpm dev
@@ -320,12 +336,12 @@ docker compose up -d --build
 
 ## エンタープライズとプライベート導入
 
-厳格なデータ隔離と組織全体への展開が求められる企業向けに、シングルテナント VPC プライベート導入、エンタープライズ OIDC / SSO 連携、ブランド専用 `DESIGN.md` とデザイン資産ガバナンス、業務特化ワークフロー構築および年間技術サポートを提供しています。詳細は [designpod.cc](https://designpod.cc) をご覧ください。
+厳格なデータ隔離と組織全体への展開が求められる企業向けに、シングルテナント VPC プライベート導入、エンタープライズ OIDC / SSO 連携、ブランド専用 `DESIGN.md` とデザイン資産ガバナンス、業務特化ワークフロー構築に対応しています。ご相談は [GitHub Issues](https://github.com/zhu482/designpod/issues) までお寄せください。
 
 ## ライセンス
 
 本プロジェクトは [Apache 2.0](../../LICENSE) ライセンスのもとで公開されており、個人・法人を問わず無料でセルフホストおよび商用利用が可能です。
 
 <p align="center">
-  <sub><a href="https://designpod.cc">Bezier</a> により単独で開発・保守されています · Star・Issue・PR を歓迎します</sub>
+  <sub><a href="https://github.com/zhu482">Bezier</a> により単独で開発・保守されています · Star・Issue・PR を歓迎します</sub>
 </p>

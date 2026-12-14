@@ -1,6 +1,6 @@
 # DesignPod — Complete Technical & Product Reference (llms-full.txt)
 
-> DesignPod is an open-source, self-hosted AI design studio licensed under Apache 2.0 (https://designpod.cc | https://github.com/designpod-ai/designpod). Built around a four-stage creative loop—Collect & Extract, Structure & Remember, Create & Ship, Compound & Automate—it unifies multi-BOT project management, 25,000+ structured visual references, 1,000+ live-extracted `DESIGN.md` v4.0 design systems, a full-media collaborative canvas (interactive web, runnable desktop/mobile apps, 16:9 `.pptx` decks, commercial posters, docs, whiteboards, 2K/4K images, multitrack video), two-way native Figma paste, deterministic Canvas-to-Workflow automation, BYOK model sovereignty, a full CLI, and a 20-tool MCP server.
+> DesignPod is an open-source, self-hosted AI design studio licensed under Apache 2.0 (https://github.com/zhu482/designpod). Built around a four-stage creative loop—Collect & Extract, Structure & Remember, Create & Ship, Compound & Automate—it unifies multi-BOT project management, 25,000+ structured visual references, 1,000+ live-extracted `DESIGN.md` v4.0 design systems, a full-media collaborative canvas (interactive web, runnable desktop/mobile apps, 16:9 `.pptx` decks, commercial posters, docs, whiteboards, 2K/4K images, multitrack video), two-way native Figma paste, deterministic Canvas-to-Workflow automation, BYOK model sovereignty, a full CLI, and a 20-tool MCP server.
 
 ---
 
@@ -83,7 +83,7 @@ Environment overrides: `DESIGNPOD_URL` and `DESIGNPOD_API_KEY`.
 
 ### 3-Minute Quickstart
 ```bash
-git clone https://github.com/designpod-ai/designpod.git
+git clone https://github.com/zhu482/designpod.git
 cd designpod
 node scripts/init-env.mjs
 docker compose up -d --build
@@ -91,7 +91,7 @@ docker compose up -d --build
 Open `http://localhost:5173`, create the first account, and add your model API keys under **Settings -> Providers**.
 
 ### Local Source Development
-Requires Node.js `>= 22` and `pnpm`:
+Requires Node.js `>= 24.15` and `pnpm`:
 ```bash
 pnpm install
 pnpm dev
@@ -113,13 +113,13 @@ Update `.env` with `BETTER_AUTH_URL`, `WEB_ORIGIN`, `DESIGNPOD_HOST`, `DESIGNPOD
 - **Can DesignPod export editable PowerPoint and Figma files?** Yes. 16:9 decks export to native `.pptx` and `.pdf`; generated web pages copy and paste directly into Figma as native editable layers with Auto Layout.
 - **Where are brand assets and canvases stored?** Entirely inside the user's self-hosted PostgreSQL database (`designpod_pgdata`) and workspace volume (`designpod_data`); nothing is uploaded to third-party clouds.
 - **Can companies self-host DesignPod commercially for free?** Yes. Licensed under Apache 2.0, free for both personal and commercial self-hosted use.
-- **Does DesignPod support enterprise SSO and private VPC deployment?** Yes. Enterprise OIDC / SSO is built in (`packages/auth/src/oidc.ts`), and single-tenant VPC deployment, brand `DESIGN.md` & design asset governance, custom production workflows, and annual support are available at https://designpod.cc.
+- **Does DesignPod support enterprise SSO and private VPC deployment?** Yes. Enterprise OIDC / SSO is built in (`packages/auth/src/oidc.ts`), and single-tenant VPC deployment, brand `DESIGN.md` & design asset governance, and custom production workflows are supported via GitHub Issues (`https://github.com/zhu482/designpod/issues`).
 
 ---
 
 ## 6. Contributing, Enterprise & License
 
 - **Contributing**: Built and maintained independently by Bezier (贝塞尔砍刀). Contributions are welcome across code/bug fixes (`CONTRIBUTING.md` & `good first issue`), bug reports, no-code design skills (`skills/`) and `DESIGN.md` specs, and docs/translations.
-- **Enterprise**: Single-tenant VPC deployment, enterprise OIDC / SSO integration, custom brand `DESIGN.md` & design asset governance, tailored production workflows, and annual support at https://designpod.cc.
+- **Enterprise**: Single-tenant VPC deployment, enterprise OIDC / SSO integration, custom brand `DESIGN.md` & design asset governance, and tailored production workflows via GitHub Issues (`https://github.com/zhu482/designpod/issues`).
 - **License**: Apache 2.0 (`./LICENSE`).
 - **Multilingual READMEs**: [English](./README.md) | [简体中文](./README.zh-CN.md) | [日本語](./docs/i18n/README.ja.md) | [한국어](./docs/i18n/README.ko.md) | [Español](./docs/i18n/README.es.md).

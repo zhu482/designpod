@@ -4,8 +4,7 @@ cask "designpod" do
   version "0.16.0"
   sha256 "5c51a795797e95af2e545e70a9eac1397a95ce6432132c11e948a382a347542f"
 
-  url "https://assets.bezier.top/releases/desktop/DesignPod-#{version}-#{arch}.dmg",
-      verified: "assets.bezier.top/releases/desktop/"
+  url "https://assets.bezier.top/releases/desktop/DesignPod-#{version}-#{arch}.dmg"
   name "DesignPod"
   desc "Local-first AI design workspace with canvas, skills, and multi-agent orchestration"
   homepage "https://github.com/zhu482/designpod"
@@ -22,7 +21,9 @@ cask "designpod" do
 
   zap trash: [
     "~/Library/Application Support/DesignPod",
+    "~/Library/Application Support/odb",
     "~/Library/Caches/cc.designpod.desktop",
+    "~/Library/Caches/odb-updater",
     "~/Library/Preferences/cc.designpod.desktop.plist",
     "~/Library/Saved Application State/cc.designpod.desktop.savedState",
   ]

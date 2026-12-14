@@ -1,5 +1,5 @@
 <p align="right">
-  <sub><a href="./README.md">English</a> &nbsp;·&nbsp; <strong>简体中文</strong> &nbsp;·&nbsp; <a href="./docs/i18n/README.ja.md">日本語</a> &nbsp;·&nbsp; <a href="./docs/i18n/README.ko.md">한국어</a> &nbsp;·&nbsp; <a href="./docs/i18n/README.es.md">Español</a> &nbsp;·&nbsp; <a href="https://designpod.cc">designpod.cc</a></sub>
+  <sub><a href="./README.md">English</a> &nbsp;·&nbsp; <strong>简体中文</strong> &nbsp;·&nbsp; <a href="./docs/i18n/README.ja.md">日本語</a> &nbsp;·&nbsp; <a href="./docs/i18n/README.ko.md">한국어</a> &nbsp;·&nbsp; <a href="./docs/i18n/README.es.md">Español</a></sub>
 </p>
 
 <p align="center">
@@ -272,8 +272,12 @@ components:    # 组件级 Token 绑定（navbar / button / card / input 等）
 - **直接下载安装包（Apple Silicon）**：[下载 DesignPod-0.16.0-arm64.dmg](https://assets.bezier.top/releases/desktop/DesignPod-0.16.0-arm64.dmg)
 - **Homebrew 一行安装**：
   ```bash
-  brew install --cask zhu482/designpod/designpod
+  brew tap zhu482/designpod
+  # Homebrew 7+ 请先信任第三方 Tap：brew trust zhu482/designpod
+  brew install --cask designpod
   ```
+
+> 使用 **Windows**、**Linux** 或 **Intel Mac**？请使用下方方式二（Docker Compose）部署。
 
 ### 方式二：Docker Compose 自托管
 
@@ -296,7 +300,7 @@ docker compose up -d --build
 <details>
 <summary>本地源码开发与生产自托管文档</summary>
 
-- **本地研发启动**（Node `>= 22` + `pnpm`）：
+- **本地研发启动**（Node `>= 24.15` + `pnpm`）：
   ```bash
   pnpm install
   pnpm dev
@@ -333,12 +337,12 @@ docker compose up -d --build
 
 ## 企业服务与私有化
 
-面向需要数据隔离与团队级落地的组织，提供单租户 VPC 私有化部署、企业 OIDC / SSO 集成、品牌专属 `DESIGN.md` 与设计资产治理、垂直业务工作流定制及年度技术支持，详情见 [designpod.cc](https://designpod.cc)。
+面向需要数据隔离与团队级落地的组织，支持单租户 VPC 私有化部署、企业 OIDC / SSO 集成、品牌专属 `DESIGN.md` 与设计资产治理及垂直业务工作流定制，欢迎通过 [GitHub Issues](https://github.com/zhu482/designpod/issues) 联系交流。
 
 ## 开源协议
 
 本项目基于 [Apache 2.0](./LICENSE) 协议开源，个人与企业均可免费自托管并用于商业项目。底层基于开源项目 Rakazo（Apache-2.0）构建，完整第三方归属声明见 [NOTICE](./NOTICE)。
 
 <p align="center">
-  <sub>由 <a href="https://designpod.cc">贝塞尔砍刀 (Bezier)</a> 独立开发与维护 · 欢迎 Star、Issue 与 PR</sub>
+  <sub>由 <a href="https://github.com/zhu482">贝塞尔砍刀 (Bezier)</a> 独立开发与维护 · 欢迎 Star、Issue 与 PR</sub>
 </p>

@@ -4,7 +4,7 @@
 
 Please **do not** open public GitHub issues for security vulnerabilities.
 
-Instead, report vulnerabilities privately through GitHub Security Advisories for the repository (or contact the maintainers privately via [designpod.cc](https://designpod.cc)) with:
+Instead, report vulnerabilities privately through GitHub Security Advisories for the repository with:
 
 - A clear description of the vulnerability and its potential impact
 - Step-by-step reproduction instructions or a minimal proof of concept
