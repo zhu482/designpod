@@ -337,7 +337,7 @@ For teams requiring strict data isolation and organization-wide rollout, we offe
 
 ## License
 
-Released under the [Apache 2.0](./LICENSE) license—free for both personal and commercial self-hosted use.
+Released under the [Apache 2.0](./LICENSE) license—free for both personal and commercial self-hosted use. Built upon the open-source Rakazo foundation (Apache-2.0); see [NOTICE](./NOTICE) for third-party attributions.
 
 <p align="center">
   <sub>Built and maintained solo by <a href="https://designpod.cc">Bezier</a> · Stars, issues, and PRs are always welcome</sub>

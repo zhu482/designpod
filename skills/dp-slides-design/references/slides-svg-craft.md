@@ -1,6 +1,6 @@
 # 演示文稿精工 SVG 图表与图解工艺规范（Slides SVG Craft v2）
 
-> 本手册完整融合 `ODB SVG Craft`、`diagram-design` 与杂志级信息图工艺，专供**独立 SVG 精工通道**及数据/架构/时间轴/对比页使用。目标：**每一幅内联 `<svg>` 都达到《经济学人》/ Pentagram / Apple Keynote 出版级精度**，彻底根治“三个空矩形配一根红线”与“瞎画锯齿地图”的草稿感。
+> 本手册完整融合 `DesignPod SVG Craft`、`diagram-design` 与杂志级信息图工艺，专供**独立 SVG 精工通道**及数据/架构/时间轴/对比页使用。目标：**每一幅内联 `<svg>` 都达到《经济学人》/ Pentagram / Apple Keynote 出版级精度**，彻底根治“三个空矩形配一根红线”与“瞎画锯齿地图”的草稿感。
 
 ---
 

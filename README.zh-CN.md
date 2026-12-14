@@ -337,7 +337,7 @@ docker compose up -d --build
 
 ## 开源协议
 
-本项目基于 [Apache 2.0](./LICENSE) 协议开源，个人与企业均可免费自托管并用于商业项目。
+本项目基于 [Apache 2.0](./LICENSE) 协议开源，个人与企业均可免费自托管并用于商业项目。底层基于开源项目 Rakazo（Apache-2.0）构建，完整第三方归属声明见 [NOTICE](./NOTICE)。
 
 <p align="center">
   <sub>由 <a href="https://designpod.cc">贝塞尔砍刀 (Bezier)</a> 独立开发与维护 · 欢迎 Star、Issue 与 PR</sub>
