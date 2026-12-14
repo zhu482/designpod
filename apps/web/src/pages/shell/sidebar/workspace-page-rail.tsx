@@ -30,12 +30,15 @@ import {
   CalendarClock,
   Check,
   ChevronRight,
+  CircleArrowUp,
   Cpu,
   FolderOpen,
+  LoaderCircle,
   LogIn,
   LogOut,
   Plus,
   RefreshCw,
+  RotateCw,
   Settings,
   Sparkles,
   Store,
@@ -1579,13 +1582,24 @@ export function WorkspacePageRail({
                   variant="ghost"
                   size="default"
                   data-testid="rail-account-updates"
-                  className="w-full justify-start gap-2.5 font-normal"
-                  disabled={desktopUpdate.busy}
+                  className={`w-full justify-start gap-2.5 font-normal ${
+                    desktopUpdate.ready || desktopUpdate.available
+                      ? "bg-secondary/70 hover:bg-secondary"
+                      : desktopUpdate.downloading
+                        ? "bg-secondary/50 hover:bg-secondary/70"
+                        : ""
+                  }`}
+                  disabled={desktopUpdate.busy || desktopUpdate.installing}
                   onPointerEnter={preloadSettingsOverlay}
                   onClick={() => {
                     setAccountOpen(false);
                     if (desktopUpdate.ready) {
                       desktopUpdate.install();
+                      return;
+                    }
+                    if (desktopUpdate.available) {
+                      desktopUpdate.download();
+                      openSettings("updates");
                       return;
                     }
                     if (desktopUpdate.supported && !desktopUpdate.downloading) {
@@ -1596,18 +1610,42 @@ export function WorkspacePageRail({
                 >
                   {desktopUpdate.ready ? (
                     <>
-                      <ArrowDownToLine className="size-4 text-emerald-600 dark:text-emerald-400" />
-                      <Trans>Restart to update</Trans>
-                      <span className="ms-auto flex items-center gap-1.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                        {desktopUpdate.availableVersion ? `v${desktopUpdate.availableVersion}` : null}
-                        <span aria-hidden="true" className="size-1.5 rounded-full bg-emerald-500" />
+                      <RotateCw
+                        className={`size-4 text-foreground ${desktopUpdate.installing ? "animate-spin" : ""}`}
+                      />
+                      <span className="font-medium text-foreground">
+                        {desktopUpdate.installing ? (
+                          <Trans>Installing…</Trans>
+                        ) : (
+                          <Trans>Restart to install update</Trans>
+                        )}
                       </span>
+                      {!desktopUpdate.installing ? (
+                        <span className="ms-auto flex items-center gap-1.5">
+                          <span aria-hidden="true" className="size-1.5 rounded-full bg-emerald-500" />
+                          <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-medium leading-none text-primary-foreground">
+                            <Trans>Restart now</Trans>
+                          </span>
+                        </span>
+                      ) : null}
+                    </>
+                  ) : desktopUpdate.available ? (
+                    <>
+                      <CircleArrowUp className="size-4 text-foreground" />
+                      <span className="font-medium text-foreground">
+                        <Trans>New version</Trans>
+                      </span>
+                      {desktopUpdate.availableVersion ? (
+                        <span className="ms-auto rounded-full bg-primary px-2 py-0.5 font-mono text-[11px] font-medium leading-none text-primary-foreground">
+                          v{desktopUpdate.availableVersion}
+                        </span>
+                      ) : null}
                     </>
                   ) : desktopUpdate.downloading ? (
                     <>
-                      <RefreshCw className="size-4 animate-spin text-muted-foreground" />
-                      <Trans>Downloading…</Trans>
-                      <span className="ms-auto font-mono text-[11px] tabular-nums text-muted-foreground">
+                      <LoaderCircle className="size-4 animate-spin text-foreground" />
+                      <Trans>Downloading update…</Trans>
+                      <span className="ms-auto font-mono text-[12px] tabular-nums text-muted-foreground">
                         {Math.round(desktopUpdate.percent ?? 0)}%
                       </span>
                     </>
@@ -1666,17 +1704,23 @@ export function WorkspacePageRail({
 function RailUpdateButton({ onOpenUpdates }: { onOpenUpdates: () => void }) {
   const { t } = useLingui();
   const update = useDesktopUpdateMenu();
-  if (!update.ready && !update.downloading) return null;
+  if (!update.available && !update.downloading && !update.ready) return null;
 
   const version = update.availableVersion;
   const percent = Math.max(6, Math.min(100, Math.round(update.percent ?? 0)));
-  const label = update.ready
-    ? version
-      ? t`Restart to update to v${version}`
-      : t`Restart to update`
-    : version
-      ? t`Downloading v${version} · ${percent}%`
-      : t`Downloading…`;
+  const label = update.installing
+    ? t`Restarting to install…`
+    : update.ready
+      ? version
+        ? t`Restart to update to v${version}`
+        : t`Restart to update`
+      : update.available
+        ? version
+          ? t`Download DesignPod v${version}`
+          : t`Download update`
+        : version
+          ? t`Downloading v${version} · ${percent}%`
+          : t`Downloading…`;
 
   return (
     <IconTooltip label={label} side="inline-end">
@@ -1684,43 +1728,56 @@ function RailUpdateButton({ onOpenUpdates }: { onOpenUpdates: () => void }) {
         type="button"
         data-testid="rail-update-button"
         aria-label={label}
-        disabled={update.busy}
+        disabled={update.busy || update.installing}
         onClick={() => {
           if (update.ready) {
             update.install();
+          } else if (update.available) {
+            update.download();
           } else {
             onOpenUpdates();
           }
         }}
-        className={`app-no-drag relative flex size-9 items-center justify-center rounded-xl transition-colors duration-120 outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-          update.ready
-            ? "text-foreground hover:bg-secondary/90"
-            : "text-muted-foreground hover:bg-secondary/90 hover:text-foreground"
+        className={`app-no-drag relative flex size-9 items-center justify-center rounded-full transition-colors duration-120 outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+          update.ready || update.available
+            ? "border border-border/85 bg-card text-foreground hover:bg-secondary/80"
+            : "bg-card text-foreground hover:bg-secondary/60"
         }`}
       >
-        <svg
-          className="absolute inset-[2px] size-[32px] -rotate-90"
-          viewBox="0 0 34 34"
-          fill="none"
-          aria-hidden="true"
-        >
-          <circle cx="17" cy="17" r="15" strokeWidth="2.2" className="stroke-current opacity-15" />
-          <circle
-            cx="17"
-            cy="17"
-            r="15"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            pathLength={100}
-            strokeDasharray={`${update.ready ? 100 : percent} 100`}
-            className={update.ready ? "stroke-emerald-500" : "stroke-primary"}
-          />
-        </svg>
-        <ArrowDownToLine className="size-3.5" aria-hidden="true" />
+        {update.downloading ? (
+          <svg
+            className="absolute inset-0 size-9 -rotate-90"
+            viewBox="0 0 36 36"
+            fill="none"
+            aria-hidden="true"
+          >
+            <circle cx="18" cy="18" r="16.5" strokeWidth="2" className="stroke-border" />
+            <circle
+              cx="18"
+              cy="18"
+              r="16.5"
+              strokeWidth="2"
+              strokeLinecap="round"
+              pathLength={100}
+              strokeDasharray={`${percent} 100`}
+              className="stroke-primary transition-[stroke-dasharray] duration-300"
+            />
+          </svg>
+        ) : null}
         {update.ready ? (
+          <RotateCw
+            className={`size-4 ${update.installing ? "animate-spin" : ""}`}
+            aria-hidden="true"
+          />
+        ) : (
+          <ArrowDownToLine className="size-4" aria-hidden="true" />
+        )}
+        {update.ready || update.available ? (
           <span
             aria-hidden="true"
-            className="absolute top-0.5 right-0.5 size-2 rounded-full bg-emerald-500 ring-2 ring-background"
+            className={`absolute top-0 right-0 size-2.5 rounded-full ring-2 ring-card ${
+              update.ready ? "bg-emerald-500" : "bg-amber-500"
+            }`}
           />
         ) : null}
       </button>

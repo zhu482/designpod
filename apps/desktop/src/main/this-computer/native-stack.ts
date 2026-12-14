@@ -193,7 +193,7 @@ const INHERITED_ENV = [
 ];
 /** `.env` lines only Compose reads; the database owner login never reaches the API or worker. */
 const COMPOSE_ONLY =
-  /^(?:POSTGRES_\w+|DATABASE_MIGRATION_URL|SANDBOX_SUPERVISOR_TOKEN|ODB_(?:COMPUTER_)?IMAGE(?:_TAG)?|BUSYBOX_IMAGE|DESIGNPOD_WEB_BIND)$/;
+  /^(?:POSTGRES_\w+|DATABASE_MIGRATION_URL|SANDBOX_SUPERVISOR_TOKEN|(?:ODB|DESIGNPOD)_(?:COMPUTER_)?IMAGE(?:_TAG)?|BUSYBOX_IMAGE|DESIGNPOD_WEB_BIND)$/;
 /** What Compose hands the web service from `.env`. */
 const WEB_ENV = [
   "DESIGNPOD_HOST",

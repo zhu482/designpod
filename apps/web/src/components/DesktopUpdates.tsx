@@ -2,7 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useTimeout } from "@designpod/chat-ui/hooks";
 import type { DesktopUpdateState } from "@designpod/contracts";
 import { Button, toast } from "@designpod/ui-web";
-import { CloudDownload } from "lucide-react";
+import { CircleArrowUp, CloudDownload, LoaderCircle, RotateCw } from "lucide-react";
 import type { ReactNode } from "react";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { desktopBridge } from "../lib/platform/desktop";
@@ -12,18 +12,22 @@ function useDesktopUpdates() {
   const bridge = desktopBridge()?.update;
   const [state, setState] = useState<DesktopUpdateState | null>(null);
   const [busy, setBusy] = useState(false);
+  const [installing, setInstalling] = useState(false);
   const [confirmedCheck, setConfirmedCheck] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const pending = useRef(false);
+  const downloadInFlight = useRef(false);
   const revision = useRef(0);
 
-  // Each finished read schedules the next one, two seconds on.
+  // Poll faster (500ms) during active downloads so progress bars animate smoothly; 2s otherwise.
   const [nextRefresh, setNextRefresh] = useState<object | null>(null);
+  const pollIntervalMs = state?.phase === "downloading" ? 500 : 2_000;
   async function refresh() {
     if (!bridge) return;
     const started = revision.current;
     try {
       const next = await bridge.state();
+      if (downloadInFlight.current && next.phase === "available") return;
       if (started === revision.current && !pending.current) {
         setState((current) =>
           current &&
@@ -43,15 +47,41 @@ function useDesktopUpdates() {
   useEffect(() => {
     void refresh();
   }, [bridge]);
-  useTimeout(() => void refresh(), bridge && nextRefresh ? 2_000 : null, nextRefresh);
+  useTimeout(() => void refresh(), bridge && nextRefresh ? pollIntervalMs : null, nextRefresh);
 
-  async function act(action: "check" | "install") {
-    if (!bridge || pending.current) return;
+  async function act(action: "check" | "download" | "install") {
+    if (!bridge || installing) return;
+    if (action === "download") {
+      if (downloadInFlight.current || pending.current) return;
+      downloadInFlight.current = true;
+      setError(null);
+      setState((current) =>
+        current && current.phase === "available"
+          ? { ...current, phase: "downloading", percent: 0, message: null }
+          : current,
+      );
+      try {
+        // Do NOT set pending.current during download: bridge.download() resolves only at 100%,
+        // so refresh() must stay unblocked to stream live download-progress percentages.
+        const next = await bridge.download();
+        setState(next);
+        if (next.phase === "error") {
+          setError(next.message);
+        }
+      } catch {
+        setError(t`Could not complete the update. Try again.`);
+      } finally {
+        downloadInFlight.current = false;
+      }
+      return;
+    }
+    if (pending.current) return;
     pending.current = true;
     revision.current++;
     setBusy(true);
     setError(null);
     if (action === "check") setConfirmedCheck(null);
+    if (action === "install") setInstalling(true);
     try {
       const next = await bridge[action]();
       setState(next);
@@ -63,18 +93,20 @@ function useDesktopUpdates() {
       ) {
         setConfirmedCheck(next.checkedAt);
       }
-      if (next.phase === "error" || action === "install") {
+      if (next.phase === "error" || (action === "install" && next.message)) {
         setError(next.message);
+        if (action === "install") setInstalling(false);
       }
     } catch {
       setError(t`Could not complete the update. Try again.`);
+      if (action === "install") setInstalling(false);
     } finally {
       revision.current++;
       pending.current = false;
       setBusy(false);
     }
   }
-  return { state, busy, error, act, confirmedCheck };
+  return { state, busy, installing, error, act, confirmedCheck };
 }
 
 const UpdatesContext = createContext<ReturnType<typeof useDesktopUpdates> | null>(null);
@@ -88,10 +120,13 @@ export function DesktopUpdatesProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (error) setDismissed(null);
   }, [error]);
+  // Keep normal update states (available / downloading / ready) out of the top toast so they
+  // never obstruct the workspace; only surface the toast if an explicit error occurs.
   const prompt = Boolean(
     state &&
-      (state.phase === "ready" || (error && state.availableVersion)) &&
-      dismissed !== state.availableVersion,
+      error &&
+      state.availableVersion &&
+      dismissed !== `${state.phase}:${state.availableVersion}`,
   );
   // Keep the toast up while a retry runs, so a quick failure reuses it instead of racing
   // its dismissal.
@@ -115,61 +150,151 @@ export function DesktopUpdatesProvider({ children }: { children: ReactNode }) {
   return <UpdatesContext.Provider value={updates}>{children}</UpdatesContext.Provider>;
 }
 
-function DesktopUpdatePrompt({ onLater }: { onLater: (version: string | null) => void }) {
+function DesktopUpdatePrompt({ onLater }: { onLater: (key: string | null) => void }) {
   const { t } = useLingui();
   const updates = useContext(UpdatesContext);
   if (!updates?.state) return null;
-  const { state, busy, error, act } = updates;
+  const { state, busy, installing, error, act } = updates;
+  const available = state.phase === "available";
+  const downloading = state.phase === "downloading";
   const ready = state.phase === "ready";
   const version = state.availableVersion;
+  const percent = Math.max(0, Math.min(100, Math.round(state.percent ?? 0)));
   const failureText = error ?? state.message;
+  const dismissKey = `${state.phase}:${version ?? ""}`;
   return (
     <aside
       aria-label={t`Desktop update`}
-      className="flex flex-col gap-1.5 text-popover-foreground"
+      className="flex min-w-[290px] max-w-[calc(100vw-3rem)] flex-col gap-2 text-popover-foreground"
     >
-      <div className="flex items-center gap-3">
-        <span className="flex min-w-0 items-center gap-2">
-          <span
-            aria-hidden="true"
-            className={`size-2 shrink-0 rounded-full ${
-              failureText ? "bg-amber-500" : "bg-emerald-500"
-            }`}
-          />
-          <span className="truncate text-[13px] font-medium text-foreground">
-            {ready && version ? (
-              <Trans>DesignPod v{version} is ready</Trans>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          {downloading || installing ? (
+            <LoaderCircle
+              aria-hidden="true"
+              className="size-4 shrink-0 animate-spin text-foreground"
+            />
+          ) : ready ? (
+            <span
+              aria-hidden="true"
+              className="size-2 shrink-0 rounded-full bg-emerald-500"
+            />
+          ) : available ? (
+            <span
+              aria-hidden="true"
+              className="flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground"
+            >
+              <CircleArrowUp className="size-3.5" />
+            </span>
+          ) : (
+            <span
+              aria-hidden="true"
+              className="size-2 shrink-0 rounded-full bg-amber-500"
+            />
+          )}
+          <div className="flex min-w-0 items-center gap-1.5">
+            {installing ? (
+              <span className="truncate text-[13px] font-medium text-foreground">
+                <Trans>Restarting to install…</Trans>
+              </span>
+            ) : ready ? (
+              <span className="truncate text-[13px] font-medium text-foreground">
+                {version ? (
+                  <Trans>v{version} is ready</Trans>
+                ) : (
+                  <Trans>Update is ready</Trans>
+                )}
+              </span>
+            ) : downloading ? (
+              <>
+                <span className="truncate text-[13px] font-medium text-foreground">
+                  {version ? (
+                    <Trans>Downloading v{version}</Trans>
+                  ) : (
+                    <Trans>Downloading update</Trans>
+                  )}
+                </span>
+                <span className="shrink-0 font-mono text-[12px] tabular-nums text-muted-foreground">
+                  {percent}%
+                </span>
+              </>
+            ) : available ? (
+              <>
+                <span className="truncate text-[13px] font-medium text-foreground">
+                  <Trans>New version</Trans>
+                </span>
+                {version ? (
+                  <span className="shrink-0 font-mono text-[12px] text-muted-foreground">
+                    v{version}
+                  </span>
+                ) : null}
+              </>
             ) : (
-              <Trans>Desktop update</Trans>
+              <span className="truncate text-[13px] font-medium text-foreground">
+                <Trans>Desktop update</Trans>
+              </span>
             )}
-          </span>
-        </span>
-        <div className="ms-1 flex shrink-0 items-center gap-1">
-          <Button
-            size="sm"
-            className="h-7 rounded-full bg-primary px-3 text-[12px] font-medium text-primary-foreground hover:bg-primary/90"
-            disabled={busy}
-            onClick={() => void act(ready ? "install" : "check")}
-          >
-            {ready ? (
-              <Trans>Restart to update</Trans>
-            ) : (
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {ready ? (
+            <Button
+              size="sm"
+              className="h-7 gap-1.5 rounded-full bg-primary px-3 text-[12px] font-medium text-primary-foreground hover:bg-primary/90"
+              disabled={busy || installing}
+              onClick={() => void act("install")}
+            >
+              {installing ? (
+                <LoaderCircle className="size-3 animate-spin" aria-hidden="true" />
+              ) : null}
+              {installing ? (
+                <Trans>Installing…</Trans>
+              ) : (
+                <Trans>Restart now</Trans>
+              )}
+            </Button>
+          ) : available ? (
+            <Button
+              size="sm"
+              className="h-7 rounded-full bg-primary px-3 text-[12px] font-medium text-primary-foreground hover:bg-primary/90"
+              disabled={busy}
+              onClick={() => void act("download")}
+            >
+              <Trans>Update now</Trans>
+            </Button>
+          ) : downloading ? null : (
+            <Button
+              size="sm"
+              className="h-7 rounded-full bg-primary px-3 text-[12px] font-medium text-primary-foreground hover:bg-primary/90"
+              disabled={busy}
+              onClick={() => void act("check")}
+            >
               <Trans>Check for updates</Trans>
-            )}
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-7 rounded-full px-2.5 text-[12px] font-normal text-muted-foreground hover:bg-secondary/80 hover:text-foreground"
-            disabled={busy}
-            onClick={() => onLater(state.availableVersion)}
-          >
-            <Trans>Later</Trans>
-          </Button>
+            </Button>
+          )}
+          {!installing ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 rounded-full px-2 text-[12px] font-normal text-muted-foreground hover:bg-secondary hover:text-foreground"
+              disabled={busy}
+              onClick={() => onLater(dismissKey)}
+            >
+              <Trans>Later</Trans>
+            </Button>
+          ) : null}
         </div>
       </div>
+      {downloading ? (
+        <div className="h-1 w-full overflow-hidden rounded-full bg-secondary">
+          <div
+            className="h-full rounded-full bg-primary transition-[width] duration-300"
+            style={{ width: `${Math.max(4, percent)}%` }}
+          />
+        </div>
+      ) : null}
       {failureText ? (
-        <p role="status" className="ps-4 text-[12px] leading-4 text-muted-foreground">
+        <p role="status" className="text-[12px] leading-4 text-muted-foreground">
           {failureText}
         </p>
       ) : null}
@@ -188,13 +313,18 @@ export function useDesktopUpdateMenu() {
     availableVersion: state?.availableVersion ?? null,
     percent: state?.percent ?? null,
     busy: updates?.busy ?? false,
+    installing: updates?.installing ?? false,
     error: updates?.error ?? null,
     message: state?.message ?? null,
+    available: phase === "available",
+    downloading: phase === "downloading",
     ready: phase === "ready",
-    downloading: phase === "available" || phase === "downloading",
     checking: phase === "checking",
     check: () => {
       void updates?.act("check");
+    },
+    download: () => {
+      void updates?.act("download");
     },
     install: () => {
       void updates?.act("install");
@@ -206,7 +336,7 @@ export function useSidebarUpdate() {
   const updates = useContext(UpdatesContext);
   return {
     available: updates?.state?.phase === "ready",
-    busy: updates?.busy ?? false,
+    busy: (updates?.busy ?? false) || (updates?.installing ?? false),
     install: () => {
       void updates?.act("install");
     },
@@ -217,16 +347,19 @@ export function DesktopUpdateSection() {
   const { t } = useLingui();
   const updates = useContext(UpdatesContext);
   if (!updates?.state) return null;
-  const { state, busy, error, act, confirmedCheck } = updates;
+  const { state, busy, installing, error, act, confirmedCheck } = updates;
+  const available = state.phase === "available";
+  const downloading = state.phase === "downloading";
   const ready = state.phase === "ready";
-  const downloading = state.phase === "available" || state.phase === "downloading";
-  const checking = busy || state.phase === "checking";
+  const checking = (busy && !downloading && !installing) || state.phase === "checking";
   const version = state.availableVersion;
   const percent = Math.max(0, Math.min(100, Math.round(state.percent ?? 0)));
   const statusDetail =
     error ??
     state.message ??
-    (ready && version ? (
+    (installing ? (
+      <Trans>Restarting to install…</Trans>
+    ) : ready && version ? (
       <Trans>v{version} is ready to install</Trans>
     ) : downloading ? (
       version ? (
@@ -234,6 +367,8 @@ export function DesktopUpdateSection() {
       ) : (
         `${percent}%`
       )
+    ) : available && version ? (
+      <Trans>v{version} is available to download</Trans>
     ) : state.phase === "idle" && confirmedCheck && state.checkedAt === confirmedCheck ? (
       <Trans>Up to date</Trans>
     ) : null);
@@ -249,9 +384,17 @@ export function DesktopUpdateSection() {
             className="relative flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary/85 text-foreground"
             aria-hidden="true"
           >
-            <CloudDownload className="size-4" />
+            {installing ? (
+              <LoaderCircle className="size-4 animate-spin" />
+            ) : ready ? (
+              <RotateCw className="size-4 text-foreground" />
+            ) : (
+              <CloudDownload className="size-4" />
+            )}
             {ready ? (
               <span className="absolute top-0 right-0 size-2.5 rounded-full bg-emerald-500 ring-2 ring-card" />
+            ) : available ? (
+              <span className="absolute top-0 right-0 size-2.5 rounded-full bg-primary ring-2 ring-card" />
             ) : null}
           </div>
           <div className="min-w-0">
@@ -264,19 +407,29 @@ export function DesktopUpdateSection() {
               </span>
             </div>
             <p role="status" className="mt-1 text-label leading-[18px] text-muted-foreground">
-              {statusDetail ?? <Trans>Automatically downloads updates in the background.</Trans>}
+              {statusDetail ?? <Trans>Check for updates and install with one click.</Trans>}
             </p>
           </div>
         </div>
         <Button
           type="button"
           size="sm"
-          className="shrink-0 rounded-full bg-primary px-4 py-2 text-label font-medium text-primary-foreground hover:bg-primary/90"
-          disabled={downloading || checking}
-          onClick={() => void act(ready ? "install" : "check")}
+          className="shrink-0 gap-1.5 rounded-full bg-primary px-4 py-2 text-label font-medium text-primary-foreground hover:bg-primary/90"
+          disabled={downloading || checking || installing}
+          onClick={() => void act(ready ? "install" : available ? "download" : "check")}
         >
-          {ready ? (
-            <Trans>Restart to update</Trans>
+          {installing ? (
+            <>
+              <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+              <Trans>Installing…</Trans>
+            </>
+          ) : ready ? (
+            <>
+              <RotateCw className="size-3.5" aria-hidden="true" />
+              <Trans>Restart now</Trans>
+            </>
+          ) : available ? (
+            <Trans>Download update</Trans>
           ) : downloading ? (
             <Trans>Downloading…</Trans>
           ) : checking ? (

@@ -23820,3 +23820,75 @@ msgstr "重启以更新至 v{version}"
 #: apps/web/src/components/DesktopUpdates.tsx
 msgid "v{version} is ready to install"
 msgstr "v{version} 已下载完成，重启即可安装"
+
+#: apps/web/src/components/DesktopUpdates.tsx
+msgid "Check for updates and install with one click."
+msgstr "检查新版本并一键增量更新。"
+
+#: apps/web/src/components/DesktopUpdates.tsx
+msgid "DesignPod v{version} available"
+msgstr "发现新版本 DesignPod v{version}"
+
+#: apps/web/src/pages/shell/sidebar/workspace-page-rail.tsx
+msgid "Download DesignPod v{version}"
+msgstr "下载新版本 DesignPod v{version}"
+
+#: apps/web/src/components/DesktopUpdates.tsx
+#: apps/web/src/pages/shell/sidebar/workspace-page-rail.tsx
+msgid "Download update"
+msgstr "下载更新"
+
+#: apps/web/src/components/DesktopUpdates.tsx
+msgid "Downloading update · {percent}%"
+msgstr "正在下载更新 · {percent}%"
+
+#: apps/web/src/components/DesktopUpdates.tsx
+#: apps/web/src/pages/shell/sidebar/workspace-page-rail.tsx
+msgid "Installing…"
+msgstr "正在安装…"
+
+#: apps/web/src/components/DesktopUpdates.tsx
+#: apps/web/src/pages/shell/sidebar/workspace-page-rail.tsx
+msgid "Restarting to install…"
+msgstr "正在重启安装…"
+
+#: apps/web/src/components/DesktopUpdates.tsx
+msgid "v{version} is available to download"
+msgstr "发现新版本 v{version}，点击下载增量更新"
+
+#: apps/web/src/components/DesktopUpdates.tsx
+msgid "Downloading update"
+msgstr "正在下载更新"
+
+#: apps/web/src/pages/shell/sidebar/workspace-page-rail.tsx
+msgid "Downloading update…"
+msgstr "正在下载更新…"
+
+#: apps/web/src/components/DesktopUpdates.tsx
+msgid "Downloading v{version}"
+msgstr "正在下载 v{version}"
+
+#: apps/web/src/components/DesktopUpdates.tsx
+#: apps/web/src/pages/shell/sidebar/workspace-page-rail.tsx
+msgid "New version"
+msgstr "发现新版本"
+
+#: apps/web/src/pages/shell/sidebar/workspace-page-rail.tsx
+msgid "Restart now"
+msgstr "立即重启"
+
+#: apps/web/src/pages/shell/sidebar/workspace-page-rail.tsx
+msgid "Restart to install update"
+msgstr "重启安装更新"
+
+#: apps/web/src/components/DesktopUpdates.tsx
+msgid "Update is ready"
+msgstr "更新已就绪"
+
+#: apps/web/src/components/DesktopUpdates.tsx
+msgid "Update now"
+msgstr "立即更新"
+
+#: apps/web/src/components/DesktopUpdates.tsx
+msgid "v{version} is ready"
+msgstr "v{version} 已就绪"

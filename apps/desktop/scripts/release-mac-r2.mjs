@@ -9,6 +9,7 @@
 //   DESIGNPOD_R2_RELEASE_DEST  rclone destination  (default: odb-r2:odb-assets/releases/desktop)
 //   APPLE_KEYCHAIN_PROFILE     notarytool keychain profile (default: designpod-notarize)
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
@@ -147,6 +148,21 @@ function collectUploadFiles(version) {
   return assets;
 }
 
+function updateHomebrewCask(version) {
+  const caskPath = path.join(repoRoot, "Casks", "designpod.rb");
+  if (!existsSync(caskPath)) return;
+  const dmgName = readdirSync(outDir).find(
+    (name) => name.includes(version) && name.endsWith(".dmg"),
+  );
+  if (!dmgName) return;
+  const sha256 = createHash("sha256").update(readFileSync(path.join(outDir, dmgName))).digest("hex");
+  let cask = readFileSync(caskPath, "utf8");
+  cask = cask.replace(/version "[^"]+"/, `version "${version}"`);
+  cask = cask.replace(/sha256 (?::no_check|"[a-f0-9]{64}")/, `sha256 "${sha256}"`);
+  writeFileSync(caskPath, cask);
+  process.stdout.write(`Updated Casks/designpod.rb -> v${version} (sha256 ${sha256.slice(0, 12)}…)\n`);
+}
+
 async function uploadToR2(version, latestMacPath) {
   const assets = collectUploadFiles(version);
   log(`Uploading ${assets.length} artifact(s) to ${r2Dest}`);
@@ -185,10 +201,18 @@ async function main() {
         env: { ...process.env, DESIGNPOD_UPDATE_FEED_URL: feedUrl },
       });
 
-      log("Building web frontend, desktop main/preload, and local offline bundle");
+      log("Building web frontend, desktop main/preload, and fresh local server bundle");
       run("pnpm", ["--filter", "@designpod/web", "build"]);
       run("pnpm", ["--filter", "@designpod/desktop", "build"]);
-      run("pnpm", ["--filter", "@designpod/desktop", "prepare:local"]);
+      run("pnpm", ["--filter", "@designpod/desktop", "prepare:local", "--", "--postgres-only"]);
+      run("pnpm", [
+        "--filter",
+        "@designpod/desktop",
+        "prepare:local",
+        "--",
+        "--server-only",
+        "--force",
+      ]);
 
       log(`Packaging, signing, and notarizing DesignPod v${version} (mac ${archArg})`);
       const builderEnv = {
@@ -227,6 +251,7 @@ async function main() {
   }
 
   await uploadToR2(latestMac.version, latestMacPath);
+  updateHomebrewCask(latestMac.version);
 }
 
 main().catch((error) => {
