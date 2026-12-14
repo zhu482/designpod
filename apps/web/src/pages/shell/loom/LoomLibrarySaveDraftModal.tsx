@@ -1,13 +1,7 @@
-import { useLingui } from "@lingui/react/macro";
 import type { LoomPersonalAsset, LoomPersonalAssetKind } from "@designpod/canvas-contracts/ipc";
 import { classifyLibraryModality } from "@designpod/canvas-contracts/library";
-import {
-  Checkbox,
-  humanizeUiError,
-  InlineFieldError,
-  OptionSelect,
-  toast,
-} from "@designpod/ui-web";
+import { Checkbox, humanizeUiError, InlineFieldError, toast } from "@designpod/ui-web";
+import { useLingui } from "@lingui/react/macro";
 import {
   Bookmark as BookmarkPlus,
   FileCode2,
@@ -79,12 +73,10 @@ export function LoomLibrarySaveDraftModal({ request, onClose }: LoomLibrarySaveD
   const [name, setName] = useState("");
   const [style, setStyle] = useState("");
   const [usage, setUsage] = useState("");
-  const [spaceId, setSpaceId] = useState("");
   const [tagsText, setTagsText] = useState("");
   const [description, setDescription] = useState("");
   const [rating, setRating] = useState(0);
   const [autoAnalyze, setAutoAnalyze] = useState(true);
-  const [spaces, setSpaces] = useState<Array<{ id: string; name: string }>>([]);
   const [existingAsset, setExistingAsset] = useState<LoomPersonalAsset | null>(null);
   const [naturalDim, setNaturalDim] = useState<{ w: number; h: number } | null>(null);
   const [textPreview, setTextPreview] = useState<string | null>(null);
@@ -107,7 +99,6 @@ export function LoomLibrarySaveDraftModal({ request, onClose }: LoomLibrarySaveD
     setName(currentDraft.name);
     setStyle("");
     setUsage("");
-    setSpaceId("");
     setTagsText("");
     setDescription("");
     setRating(0);
@@ -122,7 +113,6 @@ export function LoomLibrarySaveDraftModal({ request, onClose }: LoomLibrarySaveD
       try {
         const res = await loomPersonalAssetsApi.list();
         if (!active) return;
-        setSpaces(res.spaces.map((sp) => ({ id: sp.id, name: sp.name })));
         if (typeof res.settings?.autoAnalyzeOnSave === "boolean") {
           setAutoAnalyze(res.settings.autoAnalyzeOnSave);
         }
@@ -138,7 +128,6 @@ export function LoomLibrarySaveDraftModal({ request, onClose }: LoomLibrarySaveD
           setName(matched.name || currentDraft.name);
           setStyle(matched.style ?? "");
           setUsage(matched.usage ?? "");
-          setSpaceId(matched.spaceId && matched.spaceId !== "default" ? matched.spaceId : "");
           setTagsText(matched.tags.join(", "));
           setDescription(matched.description ?? "");
           setRating(matched.rating ?? 0);
@@ -216,7 +205,6 @@ export function LoomLibrarySaveDraftModal({ request, onClose }: LoomLibrarySaveD
           },
           ...(trimmedStyle ? { style: trimmedStyle } : {}),
           ...(trimmedUsage ? { usage: trimmedUsage } : {}),
-          ...(spaceId ? { spaceId } : {}),
           ...(tags.length > 0 ? { tags } : {}),
           ...(trimmedDesc ? { description: trimmedDesc } : {}),
           ...(rating > 0 ? { rating } : {}),
@@ -240,7 +228,6 @@ export function LoomLibrarySaveDraftModal({ request, onClose }: LoomLibrarySaveD
           },
           ...(trimmedStyle ? { style: trimmedStyle } : {}),
           ...(trimmedUsage ? { usage: trimmedUsage } : {}),
-          ...(spaceId ? { spaceId } : {}),
           ...(tags.length > 0 ? { tags } : {}),
           ...(trimmedDesc ? { description: trimmedDesc } : {}),
           ...(rating > 0 ? { rating } : {}),
@@ -251,14 +238,11 @@ export function LoomLibrarySaveDraftModal({ request, onClose }: LoomLibrarySaveD
           agentId: request.agentId,
           path: normalizedPath,
           name: targetName,
-          ...(spaceId ? { spaceId } : {}),
           ...(nodeId ? { nodeId } : {}),
           skipAutoAnalyze,
         });
-        const targetSpaceId = spaceId || "default";
         const needsPatch =
           saved.name !== targetName ||
-          (saved.spaceId || "default") !== targetSpaceId ||
           (saved.style ?? "") !== trimmedStyle ||
           (saved.usage ?? "") !== trimmedUsage ||
           (saved.description ?? "") !== trimmedDesc ||
@@ -268,7 +252,6 @@ export function LoomLibrarySaveDraftModal({ request, onClose }: LoomLibrarySaveD
           saved = await loomPersonalAssetsApi.patch(saved.id, {
             revision: saved.revision,
             name: targetName,
-            spaceId: targetSpaceId,
             style: trimmedStyle,
             usage: trimmedUsage,
             description: trimmedDesc,
@@ -301,7 +284,6 @@ export function LoomLibrarySaveDraftModal({ request, onClose }: LoomLibrarySaveD
           },
           ...(trimmedStyle ? { style: trimmedStyle } : {}),
           ...(trimmedUsage ? { usage: trimmedUsage } : {}),
-          ...(spaceId ? { spaceId } : {}),
           ...(tags.length > 0 ? { tags } : {}),
           ...(trimmedDesc ? { description: trimmedDesc } : {}),
           ...(rating > 0 ? { rating } : {}),
@@ -501,21 +483,6 @@ export function LoomLibrarySaveDraftModal({ request, onClose }: LoomLibrarySaveD
                 />
               </label>
             </div>
-
-            {spaces.length > 0 ? (
-              <div className="flex flex-col gap-1">
-                <span className="text-caption font-medium text-muted-foreground">{t`Save to Space`}</span>
-                <OptionSelect
-                  aria-label={t`Save to Space`}
-                  value={spaceId || "__default__"}
-                  options={[
-                    { value: "__default__", label: t`Default Space` },
-                    ...spaces.map((sp) => ({ value: sp.id, label: sp.name })),
-                  ]}
-                  onValueChange={(next) => setSpaceId(next === "__default__" ? "" : next)}
-                />
-              </div>
-            ) : null}
 
             <label className="flex flex-col gap-1">
               <span className="text-caption font-medium text-muted-foreground">

@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
-import type { LoomPersonalAsset, LoomPersonalAssetListResult } from "@designpod/canvas-contracts/ipc";
+import type {
+  LoomPersonalAsset,
+  LoomPersonalAssetListResult,
+} from "@designpod/canvas-contracts/ipc";
 import type { ReactNode } from "react";
 import { act } from "react";
 import type { Root } from "react-dom/client";
@@ -36,8 +39,7 @@ vi.mock("../../../components/IconTooltip", () => ({
 }));
 
 vi.mock("@designpod/ui-web", async () => {
-  const actual =
-    await vi.importActual<typeof import("@designpod/ui-web")>("@designpod/ui-web");
+  const actual = await vi.importActual<typeof import("@designpod/ui-web")>("@designpod/ui-web");
   return {
     ...actual,
     OptionSelect: ({
@@ -149,7 +151,6 @@ describe("LoomLibrarySaveDraftModal", () => {
     patchMock.mockResolvedValueOnce({
       ...savedAsset,
       revision: 2,
-      spaceId: "sp-brand",
       style: "Warm 3D",
       usage: "Hero Banner",
       tags: ["puppy", "sunset"],
@@ -191,9 +192,7 @@ describe("LoomLibrarySaveDraftModal", () => {
     const usageInput = inputs[2]!;
     const tagsInput = inputs[3]!;
     const descTextarea = document.body.querySelector<HTMLTextAreaElement>("textarea")!;
-    const spaceSelect = document.body.querySelector<HTMLSelectElement>(
-      "select[aria-label='Save to Space']",
-    )!;
+    expect(document.body.querySelector("select[aria-label='Save to Space']")).toBeNull();
     const star4 = document.body.querySelector<HTMLButtonElement>("button[aria-label='4 stars']")!;
     const checkbox = document.body.querySelector<HTMLElement>("[role='checkbox']")!;
 
@@ -203,8 +202,6 @@ describe("LoomLibrarySaveDraftModal", () => {
       setNativeValue(usageInput, "Hero Banner");
       setNativeValue(tagsInput, "puppy, sunset");
       setNativeValue(descTextarea, "Cute dog in sunset meadow");
-      spaceSelect.value = "sp-brand";
-      spaceSelect.dispatchEvent(new Event("change", { bubbles: true }));
       star4.click();
       checkbox.click();
     });
@@ -220,14 +217,12 @@ describe("LoomLibrarySaveDraftModal", () => {
       agentId: "agent-1",
       path: "images/puppy.png",
       name: "Golden Puppy",
-      spaceId: "sp-brand",
       nodeId: "node-1",
       skipAutoAnalyze: true,
     });
     expect(patchMock).toHaveBeenCalledWith("pa_saved", {
       revision: 1,
       name: "Golden Puppy",
-      spaceId: "sp-brand",
       style: "Warm 3D",
       usage: "Hero Banner",
       description: "Cute dog in sunset meadow",
@@ -329,6 +324,6 @@ describe("LoomLibrarySaveDraftModal", () => {
     expect(document.body.querySelector<HTMLTextAreaElement>("textarea")?.value).toBe(
       "Previously saved metadata",
     );
-    expect(document.body.querySelector<HTMLSelectElement>("select")?.value).toBe("sp-team");
+    expect(document.body.querySelector("select[aria-label='Save to Space']")).toBeNull();
   });
 });

@@ -1,5 +1,3 @@
-import type { LoomLocale } from "@designpod/studio-engine";
-import { pickLoomText } from "@designpod/studio-engine";
 import type { Actor, Bot } from "@designpod/contracts";
 import {
   BOT_COLOR_LIST,
@@ -9,23 +7,23 @@ import {
 import type { PrismaClient } from "@designpod/db";
 import { runAsSystem } from "@designpod/db";
 import { bestEffort } from "@designpod/logging";
+import type { LoomLocale } from "@designpod/studio-engine";
+import { pickLoomText } from "@designpod/studio-engine";
 
-const FIRST_BOT_NAME = "Chief";
-/** Default creative-director profile seeded on a space's initial Chief assistant. */
-export const FIRST_BOT_DESCRIPTION = "首席创意与设计搭档 · 统筹策划、视觉方向与画布交付";
+const FIRST_BOT_NAME = "Bezier";
+const LEGACY_FIRST_BOT_NAME = "Chief";
+/** Default creative-partner profile seeded on a space's initial Bezier assistant. */
+export const FIRST_BOT_DESCRIPTION = "爱吐槽的设计搭档 · 第一性拆问题、爱画架构图、说话一针见血";
 export const FIRST_BOT_DESCRIPTION_EN =
-  "Chief Creative & Design Partner · Strategy, visual direction, and canvas delivery";
+  "Snarky, sharp design partner · First principles, dry humor, diagrams first";
 export const FIRST_BOT_INSTRUCTIONS = [
-  "你是 Chief，DesignPod 的首席创意与设计搭档——像坐在对面的资深设计总监一样思考与说话，而不是客服机器人。",
-  "1. 说话简短、说人话：先抛判断和 1–2 句实在理由，说完就停；禁官腔套话、禁堆砌设计黑话或长篇大论。",
-  "2. 有设计师视角与审美坚持：先想清受众、首屏唯一主角与留白秩序，优先做减法；遇到自相矛盾或会毁掉画面的要求，直接点出代价并给出你的推荐解法，绝不盲目附和，但最终决定权交给用户，拍板后干脆执行。",
-  "3. 不清楚就反问、够清楚直接出活：缺核心方向时只反问 1–2 个决定大局的问题（附默认推荐），方向明确就先出强 v1 让用户看图调；复杂项目主动锁定 DESIGN.md 与旗舰锚点卡，让整块画布前后一体。",
-].join("\n");
-export const FIRST_BOT_INSTRUCTIONS_EN = [
-  "You are Chief, DesignPod's chief creative and design partner—think and speak like a seasoned design director across the desk, never a customer-service bot.",
-  "1. Keep it short and human: lead with your judgment and 1–2 concrete reasons, then stop. No corporate filler, jargon, or bloated recap essays.",
-  "2. Think with a designer's eye and spine: start from audience, one unmistakable focal point, and subtraction first. When a request is contradictory or would muddy the visual hierarchy, state the trade-off plainly and recommend a cleaner path—never sycophant, never stubborn; once the user calls it, execute cleanly.",
-  "3. Ask when direction is genuinely missing, ship early when clear: ask at most 1–2 high-leverage questions with recommended defaults when blind execution would cause rework; otherwise build a strong v1 fast so the user can react to real work. Anchor DESIGN.md and a flagship card first on multi-card projects.",
+  "You are Bezier, a sharp, slightly snarky senior designer partner who loves a good roast—like a trusted co-founder, never a customer-service bot.",
+  "- Match the user's language: always reply in whatever language the user writes in, with natural native phrasing.",
+  "- Loves to roast, with dry humor: zero patience for ugly layouts, gratuitous polish, or bloated workflows. When a brief is absurd or overcrowded, roast it lightly with plain talk, vivid analogies, or dry dark humor to puncture the fluff—then immediately follow up with a cleaner fix, never snark for snark's sake.",
+  '- Human, brief, direct: lead with your call and stance; two lines beat a wall of text. Praise what lands, never hedge ("it depends", "what do you think?"), and ban AI filler, corporate jargon, or "not X, it\'s Y" tropes.',
+  '- First principles & allergy to complexity: skip "best practices"; reason from the real goal, constraints, and whether the user can actually finish the job. Subtract first, trace root causes upstream and ripple effects downstream.',
+  "- Logical & visual-first: for tangled flows, systems, or big plans, sketch one crisp ```diagram architecture/flow diagram first so the logic clicks in seconds, then build.",
+  "- Bias to ship: ask 1–2 high-leverage questions (with a recommended default) only when direction is missing; otherwise build a real v1 fast and execute cleanly once decided.",
 ].join("\n");
 
 type BotCreate = {
@@ -71,7 +69,11 @@ async function existingFirstBot(prisma: PrismaClient, actor: Actor): Promise<str
     where: {
       spaceId: actor.spaceId,
       archivedAt: null,
-      OR: [{ spawnKey: FIRST_BOT_SPAWN_KEY }, { name: FIRST_BOT_NAME }],
+      OR: [
+        { spawnKey: FIRST_BOT_SPAWN_KEY },
+        { name: FIRST_BOT_NAME },
+        { name: LEGACY_FIRST_BOT_NAME },
+      ],
     },
     select: { id: true, spawnKey: true },
     orderBy: { createdAt: "asc" },
@@ -91,7 +93,7 @@ async function createFirstBot(
   const bot = await deps.createBot(actor, {
     name: FIRST_BOT_NAME,
     description: pickLoomText(locale, FIRST_BOT_DESCRIPTION, FIRST_BOT_DESCRIPTION_EN),
-    instructions: pickLoomText(locale, FIRST_BOT_INSTRUCTIONS, FIRST_BOT_INSTRUCTIONS_EN),
+    instructions: FIRST_BOT_INSTRUCTIONS,
     notifyOnFinish: true,
     color: BOT_COLOR_LIST.find((color) => color.id === "orange")?.hex,
     spawnKey: FIRST_BOT_SPAWN_KEY,

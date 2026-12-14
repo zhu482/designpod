@@ -17194,7 +17194,7 @@ msgstr "参考图 {refNum}"
 
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 msgid "Reference links"
-msgstr "参考链接"
+msgstr "卡片连线"
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
 msgid "Reference upstream input"

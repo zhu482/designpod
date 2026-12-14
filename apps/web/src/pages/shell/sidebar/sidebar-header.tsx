@@ -1,6 +1,6 @@
-import { useLingui } from "@lingui/react/macro";
 import type { Bot } from "@designpod/contracts";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@designpod/ui-web";
+import { useLingui } from "@lingui/react/macro";
 import { ArrowLeft, ArrowRight, PanelLeft, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { IconTooltip } from "../../../components/IconTooltip";
 import { WindowChrome } from "../../../components/WindowChrome";
@@ -153,7 +153,7 @@ export function SidebarHeader({
       <div className="flex min-w-0 items-center gap-1">
         {hasWindowChrome && isMobile ? <WindowChrome className="md:hidden" /> : null}
         <h2 className="truncate text-body leading-[20px] font-semibold tracking-[-0.14px] text-foreground">
-          {t`AI Bots`}
+          DesignPod
         </h2>
         <div className="app-no-drag ms-0.5 flex items-center gap-0.5">
           <IconTooltip label={t`Go back`}>

@@ -1,8 +1,8 @@
-import { Trans, useLingui } from "@lingui/react/macro";
 import type { Bot, Group, NavLink } from "@designpod/contracts";
 import { accountDisplay } from "@designpod/core";
 import { formatBillingDate } from "@designpod/i18n/billing";
 import { Button, Popover, PopoverContent, PopoverTrigger, Sidebar } from "@designpod/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { PanelLeft, Plus, Search, X } from "lucide-react";
 import type { ReactNode, Ref, UIEvent } from "react";
 import { useEffect, useRef, useState } from "react";
@@ -236,75 +236,75 @@ export function ShellSidebar({
               setCreateBotOpen={setCreateBotOpen}
               topBarActive={!(hiddenForCanvas && !isMobile)}
             />
-          <div
-            ref={scrollRef}
-            onScroll={resetFadeWhenUnscrollable}
-            className="loom-no-scrollbar scroll-fade-y scroll-fade-12 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pb-2.5"
-          >
-            {showSpaceSearch && !mini ? (
-              <SpaceSearchResults
-                hits={searchHits}
-                loading={searchLoading}
-                error={searchError}
-                onRetry={retrySearch}
-                onSelect={(hit) => jumpToSearchHit(hit)}
-                chatMenu={chatMenu}
+            <div
+              ref={scrollRef}
+              onScroll={resetFadeWhenUnscrollable}
+              className="loom-no-scrollbar scroll-fade-y scroll-fade-12 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pb-2.5"
+            >
+              {showSpaceSearch && !mini ? (
+                <SpaceSearchResults
+                  hits={searchHits}
+                  loading={searchLoading}
+                  error={searchError}
+                  onRetry={retrySearch}
+                  onSelect={(hit) => jumpToSearchHit(hit)}
+                  chatMenu={chatMenu}
+                />
+              ) : activityMode && !mini ? (
+                <ActivityList
+                  bots={bots}
+                  groups={groups}
+                  toggledSections={collapsedSidebarSections}
+                  onToggleSection={toggleSidebarSection}
+                  onOpenBot={(bot) => {
+                    setMobileOpen(false);
+                    navigate(`/app/${bot.id}`);
+                  }}
+                  onOpenGroup={(group) => {
+                    setMobileOpen(false);
+                    navigate(`/app/g/${group.id}`);
+                  }}
+                  filters={activityFilters}
+                  onFiltersChange={setActivityFilters}
+                  filtersExpanded={activityFiltersExpanded}
+                  filtersId={activityFiltersId}
+                  onOpenRun={(run) => {
+                    setMobileOpen(false);
+                    if (run.groupId) navigate(`/app/g/${run.groupId}`);
+                    else navigate(`/app/${run.botId}`);
+                  }}
+                />
+              ) : (
+                roster
+              )}
+            </div>
+            {/* One height limit for every shelf, so open shelves never squeeze out the chat list. */}
+            <div
+              className={
+                mini || activityMode
+                  ? "hidden"
+                  : "loom-no-scrollbar flex max-h-[40vh] shrink-0 flex-col overflow-y-auto px-2.5 pb-1"
+              }
+            >
+              {archived}
+            </div>
+            <div className={mini ? "hidden" : "contents"}>
+              <PasskeyOffer />
+            </div>
+            <div className="md:hidden">
+              <ShellSidebarFooter
+                mini={mini}
+                logos={footerLogos}
+                user={user}
+                navLinks={navLinks}
+                closeMobileSidebar={() => setMobileOpen(false)}
+                navigate={navigate}
+                openSettings={openSettings}
+                openIntegrations={openIntegrations}
+                openSkills={openSkills}
+                openSpaceChat={openSpaceChat}
               />
-            ) : activityMode && !mini ? (
-              <ActivityList
-                bots={bots}
-                groups={groups}
-                toggledSections={collapsedSidebarSections}
-                onToggleSection={toggleSidebarSection}
-                onOpenBot={(bot) => {
-                  setMobileOpen(false);
-                  navigate(`/app/${bot.id}`);
-                }}
-                onOpenGroup={(group) => {
-                  setMobileOpen(false);
-                  navigate(`/app/g/${group.id}`);
-                }}
-                filters={activityFilters}
-                onFiltersChange={setActivityFilters}
-                filtersExpanded={activityFiltersExpanded}
-                filtersId={activityFiltersId}
-                onOpenRun={(run) => {
-                  setMobileOpen(false);
-                  if (run.groupId) navigate(`/app/g/${run.groupId}`);
-                  else navigate(`/app/${run.botId}`);
-                }}
-              />
-            ) : (
-              roster
-            )}
-          </div>
-          {/* One height limit for every shelf, so open shelves never squeeze out the chat list. */}
-          <div
-            className={
-              mini || activityMode
-                ? "hidden"
-                : "loom-no-scrollbar flex max-h-[40vh] shrink-0 flex-col overflow-y-auto px-2.5 pb-1"
-            }
-          >
-            {archived}
-          </div>
-          <div className={mini ? "hidden" : "contents"}>
-            <PasskeyOffer />
-          </div>
-          <div className="md:hidden">
-            <ShellSidebarFooter
-              mini={mini}
-              logos={footerLogos}
-              user={user}
-              navLinks={navLinks}
-              closeMobileSidebar={() => setMobileOpen(false)}
-              navigate={navigate}
-              openSettings={openSettings}
-              openIntegrations={openIntegrations}
-              openSkills={openSkills}
-              openSpaceChat={openSpaceChat}
-            />
-          </div>
+            </div>
           </Sidebar>
         </div>
       )}
@@ -423,7 +423,7 @@ function CollapsedSidebarTrigger({
           <div className="flex max-h-[min(460px,calc(100vh-5.5rem))] w-[276px] flex-col overflow-hidden rounded-2xl border border-black/[0.08] bg-card shadow-[0_14px_36px_rgba(20,21,24,0.10)] dark:border-border">
             <div className="flex shrink-0 items-center justify-between gap-2 px-3 pt-2.5 pb-2">
               <span className="text-body-sm font-semibold tracking-tight text-foreground">
-                {t`AI Bots`}
+                DesignPod
               </span>
               <div className="flex items-center gap-1">
                 <IconTooltip label={t`Pin bots sidebar`}>

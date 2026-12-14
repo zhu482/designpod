@@ -1,11 +1,5 @@
+import { Checkbox, humanizeUiError, InlineFieldError, toast } from "@designpod/ui-web";
 import { useLingui } from "@lingui/react/macro";
-import {
-  Checkbox,
-  humanizeUiError,
-  InlineFieldError,
-  OptionSelect,
-  toast,
-} from "@designpod/ui-web";
 import { Bookmark as BookmarkPlus, LoaderCircle, Star } from "lucide-react";
 import { useEffect, useState } from "react";
 import { loomPersonalAssetsApi } from "../../../lib/loom/loom-api-client";
@@ -37,12 +31,10 @@ export function LoomScreenshotSaveLibraryModal({
   const [name, setName] = useState("");
   const [style, setStyle] = useState("");
   const [usage, setUsage] = useState("");
-  const [spaceId, setSpaceId] = useState("");
   const [tagsText, setTagsText] = useState("");
   const [description, setDescription] = useState("");
   const [rating, setRating] = useState(0);
   const [autoAnalyze, setAutoAnalyze] = useState(true);
-  const [spaces, setSpaces] = useState<Array<{ id: string; name: string }>>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,24 +43,11 @@ export function LoomScreenshotSaveLibraryModal({
     setName(draft.defaultName);
     setStyle("");
     setUsage("");
-    setSpaceId("");
     setTagsText("");
     setDescription("");
     setRating(0);
     setAutoAnalyze(draft.autoAnalyze);
     setError(null);
-    let active = true;
-    void fetch("/api/loom/library/spaces", { credentials: "include" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { spaces?: Array<{ id: string; name: string }> } | null) => {
-        if (active && Array.isArray(data?.spaces)) {
-          setSpaces(data.spaces.map((s) => ({ id: s.id, name: s.name })));
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
   }, [draft]);
 
   if (!draft) return null;
@@ -96,7 +75,6 @@ export function LoomScreenshotSaveLibraryModal({
         base64,
         ...(style.trim() ? { style: style.trim() } : {}),
         ...(usage.trim() ? { usage: usage.trim() } : {}),
-        ...(spaceId ? { spaceId } : {}),
         ...(tags.length > 0 ? { tags } : {}),
         ...(description.trim() ? { description: description.trim() } : {}),
         ...(rating > 0 ? { rating } : {}),
@@ -211,21 +189,6 @@ export function LoomScreenshotSaveLibraryModal({
                 />
               </label>
             </div>
-
-            {spaces.length > 0 ? (
-              <div className="flex flex-col gap-1">
-                <span className="text-caption font-medium text-muted-foreground">{t`Save to Space`}</span>
-                <OptionSelect
-                  aria-label={t`Save to Space`}
-                  value={spaceId || "__default__"}
-                  options={[
-                    { value: "__default__", label: t`Default Space` },
-                    ...spaces.map((sp) => ({ value: sp.id, label: sp.name })),
-                  ]}
-                  onValueChange={(next) => setSpaceId(next === "__default__" ? "" : next)}
-                />
-              </div>
-            ) : null}
 
             <label className="flex flex-col gap-1">
               <span className="text-caption font-medium text-muted-foreground">

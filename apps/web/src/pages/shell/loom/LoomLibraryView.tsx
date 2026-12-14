@@ -1,30 +1,26 @@
-import type { MessageDescriptor } from "@lingui/core";
-import { msg, t as coreT } from "@lingui/core/macro";
-import { useLingui } from "@lingui/react/macro";
-import { StaticHtmlThumb } from "@designpod/canvas-host/workspace";
-import { onLoomCanvasEvent } from "@designpod/canvas-workbench/events";
 import type {
   LoomPersonalAsset,
   LoomPersonalAssetAnalysisKind,
   LoomPersonalAssetAnalysisState,
   LoomPersonalAssetKind,
 } from "@designpod/canvas-contracts/ipc";
+import type {
+  LibraryGraphLineageData,
+  LoomLibraryModalityFilter,
+} from "@designpod/canvas-contracts/library";
 import {
   classifyLibraryModality,
   classifyLibrarySubkind,
   DESIGNPOD_LIBRARY_MODALITY_FILTERS,
-  type LibraryGraphLineageData,
-  type LoomLibraryModalityFilter,
   resolvePersonalAssetBotId as resolvePersonalAssetBotIdFromIds,
 } from "@designpod/canvas-contracts/library";
+import { StaticHtmlThumb } from "@designpod/canvas-host/workspace";
+import { onLoomCanvasEvent } from "@designpod/canvas-workbench/events";
 import type { Bot } from "@designpod/contracts";
-import {
-  BotAvatar,
-  Checkbox,
-  humanizeUiError,
-  ListSearchInput,
-  toast,
-} from "@designpod/ui-web";
+import { BotAvatar, Checkbox, humanizeUiError, ListSearchInput, toast } from "@designpod/ui-web";
+import type { MessageDescriptor } from "@lingui/core";
+import { t as coreT, msg } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import {
   AudioLines,
   Check,
@@ -68,7 +64,8 @@ type CollectionFilter = "all" | "recent" | "starred" | "unarchived";
 function inferUploadKind(file: File): LoomPersonalAssetKind {
   const lower = file.name.toLowerCase();
   if (file.type.startsWith("image/")) return "image";
-  if (file.type.startsWith("video/") || /\.(timeline|video-edit)\.json$/i.test(lower)) return "video";
+  if (file.type.startsWith("video/") || /\.(timeline|video-edit)\.json$/i.test(lower))
+    return "video";
   if (file.type.startsWith("audio/")) return "audio";
   if (/\.storyboard\.json$/i.test(lower)) return "script";
   if (
@@ -247,7 +244,8 @@ export function LoomLibraryView({
         if (res.settings) setAutoAnalyzeOnSave(res.settings.autoAnalyzeOnSave);
         setAnalysisStates(res.analysisByAssetId ?? {});
       } catch (err) {
-        if (!silent) showToast(err instanceof Error ? err.message : coreT`Failed to load personal library`);
+        if (!silent)
+          showToast(err instanceof Error ? err.message : coreT`Failed to load personal library`);
       } finally {
         if (!silent) setLoadingPersonal(false);
       }
@@ -503,15 +501,13 @@ export function LoomLibraryView({
     const sevenDaysMs = 7 * 86_400_000;
     let recent = 0;
     let unarchived = 0;
-    let totalBytes = 0;
     const byBot = new Map<string, number>();
     for (const item of allItems) {
-      totalBytes += item.sizeBytes;
       if (now - item.createdAtMs <= sevenDaysMs) recent += 1;
       if (!item.spaceId) unarchived += 1;
       if (item.botId) byBot.set(item.botId, (byBot.get(item.botId) ?? 0) + 1);
     }
-    return { total: allItems.length, recent, unarchived, totalBytes, byBot };
+    return { total: allItems.length, recent, unarchived, byBot };
   }, [allItems]);
 
   const handleUpload = async (files: FileList | null) => {
@@ -1123,12 +1119,6 @@ export function LoomLibraryView({
     [allItems, selectedKeys],
   );
 
-  const usedMb = (stats.totalBytes / (1024 * 1024)).toFixed(1);
-  const progressPct = Math.min(
-    100,
-    Math.max(6, Math.round((stats.totalBytes / (100 * 1024 * 1024)) * 100)),
-  );
-
   return (
     <div
       onDragOver={(e) => e.preventDefault()}
@@ -1273,7 +1263,12 @@ export function LoomLibraryView({
               { id: "all" as const, label: t`All Assets`, icon: Package, count: stats.total },
               { id: "recent" as const, label: t`Recent`, icon: Clock, count: stats.recent },
               { id: "starred" as const, label: t`Starred`, icon: Star, count: undefined },
-              { id: "unarchived" as const, label: t`Unarchived`, icon: Inbox, count: stats.unarchived },
+              {
+                id: "unarchived" as const,
+                label: t`Unarchived`,
+                icon: Inbox,
+                count: stats.unarchived,
+              },
             ].map((entry) => {
               const Icon = entry.icon;
               const active = collection === entry.id && !selectedBotId;
@@ -1345,22 +1340,6 @@ export function LoomLibraryView({
                   </button>
                 );
               })}
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom Storage Summary */}
-        <div className="pt-2">
-          <div className="flex flex-col gap-1.5 rounded-xl border border-border/60 bg-card p-2.5">
-            <div className="flex items-center justify-between text-label">
-              <span className="text-muted-foreground">{t`Cloud Asset Storage`}</span>
-              <span className="font-mono text-label tabular-nums text-foreground">{usedMb} MB</span>
-            </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-              <div
-                className="h-full rounded-full bg-primary transition-all"
-                style={{ width: `${progressPct}%` }}
-              />
             </div>
           </div>
         </div>

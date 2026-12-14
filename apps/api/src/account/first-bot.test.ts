@@ -5,6 +5,7 @@ import type { FirstBotDeps } from "./first-bot.js";
 import {
   ensureFirstBot,
   FIRST_BOT_DESCRIPTION,
+  FIRST_BOT_DESCRIPTION_EN,
   FIRST_BOT_INSTRUCTIONS,
 } from "./first-bot.js";
 
@@ -50,13 +51,13 @@ function fixture(
 }
 
 describe("ensureFirstBot", () => {
-  it("creates and greets Chief in a Space that never held a chat", async () => {
+  it("creates and greets Bezier in a Space that never held a chat", async () => {
     const { deps, run } = fixture();
     await expect(run()).resolves.toEqual({ botId: "chief-new" });
     expect(deps.createBot).toHaveBeenCalledWith(
       actor,
       expect.objectContaining({
-        name: "Chief",
+        name: "Bezier",
         description: FIRST_BOT_DESCRIPTION,
         instructions: FIRST_BOT_INSTRUCTIONS,
         spawnKey: FIRST_BOT_SPAWN_KEY,
@@ -70,7 +71,22 @@ describe("ensureFirstBot", () => {
     );
   });
 
-  it("reuses the bot with the first-run key before a legacy Chief", async () => {
+  it("seeds English Bezier persona when locale is en", async () => {
+    const { deps } = fixture();
+    await expect(ensureFirstBot(deps as unknown as FirstBotDeps, actor, "en")).resolves.toEqual({
+      botId: "chief-new",
+    });
+    expect(deps.createBot).toHaveBeenCalledWith(
+      actor,
+      expect.objectContaining({
+        name: "Bezier",
+        description: FIRST_BOT_DESCRIPTION_EN,
+        instructions: FIRST_BOT_INSTRUCTIONS,
+      }),
+    );
+  });
+
+  it("reuses the bot with the first-run key before a legacy Bezier/Chief", async () => {
     const { deps, run } = fixture({
       candidates: [
         { id: "legacy", spawnKey: null },
@@ -93,7 +109,7 @@ describe("ensureFirstBot", () => {
         where: {
           spaceId: "space-1",
           archivedAt: null,
-          OR: [{ spawnKey: FIRST_BOT_SPAWN_KEY }, { name: "Chief" }],
+          OR: [{ spawnKey: FIRST_BOT_SPAWN_KEY }, { name: "Bezier" }, { name: "Chief" }],
         },
       }),
     );

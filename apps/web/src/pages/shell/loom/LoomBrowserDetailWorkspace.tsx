@@ -1,8 +1,8 @@
+import type { DesignSystemAsset } from "@designpod/canvas-contracts/design-system";
+import { emitLoomCanvasEvent } from "@designpod/canvas-workbench/events";
+import { Checkbox, humanizeUiError, InlineFieldError } from "@designpod/ui-web";
 import { t as coreT } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { emitLoomCanvasEvent } from "@designpod/canvas-workbench/events";
-import type { DesignSystemAsset } from "@designpod/canvas-contracts/design-system";
-import { Checkbox, humanizeUiError, InlineFieldError, OptionSelect } from "@designpod/ui-web";
 import {
   ArrowLeft,
   ArrowRight,
@@ -248,9 +248,6 @@ export function LoomBrowserDetailWorkspace({
   const [batchSavingImages, setBatchSavingImages] = useState(false);
   const [batchSavingLibrary, setBatchSavingLibrary] = useState(false);
   const [takingOver, setTakingOver] = useState(false);
-  const [librarySpaces, setLibrarySpaces] = useState<ReadonlyArray<{ id: string; name: string }>>(
-    [],
-  );
   const [collectDraft, setCollectDraft] = useState<CollectDraft | null>(null);
   const [savingCollect, setSavingCollect] = useState(false);
   const [collectSaveError, setCollectSaveError] = useState<string | null>(null);
@@ -302,17 +299,6 @@ export function LoomBrowserDetailWorkspace({
     onBackToCanvasRef.current?.();
   }, [nativeBrowser, sessionId]);
 
-  const ensureLibrarySpaces = useCallback(async () => {
-    try {
-      const data = await loomPersonalAssetsApi.list();
-      if (data.spaces.length > 0) {
-        setLibrarySpaces(data.spaces.map((s) => ({ id: s.id, name: s.name })));
-      }
-    } catch {
-      // Keep default space fallback
-    }
-  }, []);
-
   const openSaveToLibraryModal = useCallback(
     (draftInput: {
       kind: "image" | "selection";
@@ -341,7 +327,6 @@ export function LoomBrowserDetailWorkspace({
         ...(draftInput.imageUrl ? { imageUrl: draftInput.imageUrl } : {}),
         ...(draftInput.image ? { image: draftInput.image } : {}),
       });
-      void ensureLibrarySpaces();
       if (
         draftInput.kind === "image" &&
         !draftInput.image &&
@@ -362,7 +347,7 @@ export function LoomBrowserDetailWorkspace({
           .catch(() => undefined);
       }
     },
-    [ensureLibrarySpaces, nativeBrowser, sessionId],
+    [nativeBrowser, sessionId],
   );
 
   const lastCapturedSyncUrlRef = useRef("");
@@ -1430,9 +1415,7 @@ export function LoomBrowserDetailWorkspace({
             },
           },
         });
-        notify(
-          coreT`Extracted "${asset.name}" spec, saved to library and added to canvas`,
-        );
+        notify(coreT`Extracted "${asset.name}" spec, saved to library and added to canvas`);
       } catch (err) {
         const msg = err instanceof Error ? err.message : coreT`Failed to extract design system`;
         setExtractAssetError(msg);
@@ -1547,9 +1530,7 @@ export function LoomBrowserDetailWorkspace({
         title: state.title || t`Web Screenshot`,
       });
       notify(
-        fullPage
-          ? t`Full-page screenshot added to canvas`
-          : t`Screenshot captured as canvas card`,
+        fullPage ? t`Full-page screenshot added to canvas` : t`Screenshot captured as canvas card`,
       );
       returnToCanvas();
     } catch (err) {
@@ -1897,7 +1878,9 @@ export function LoomBrowserDetailWorkspace({
           fetched = (await nativeBrowser.fetchImage(sessionId, collectDraft.imageUrl)) ?? undefined;
         }
         if (!fetched?.base64) {
-          throw new Error(t`Failed to read image data; try adding to canvas or taking a full-page screenshot`);
+          throw new Error(
+            t`Failed to read image data; try adding to canvas or taking a full-page screenshot`,
+          );
         }
         await loomPersonalAssetsApi.create({
           name: cleanName,
@@ -3210,25 +3193,6 @@ export function LoomBrowserDetailWorkspace({
                   </label>
                 </div>
 
-                {librarySpaces.length > 0 ? (
-                  <div className="flex flex-col gap-1">
-                    <span className="text-caption font-medium text-muted-foreground">{t`Target space`}</span>
-                    <OptionSelect
-                      aria-label={t`Target space`}
-                      value={collectDraft.spaceId || "__default__"}
-                      options={[
-                        { value: "__default__", label: t`Default Space` },
-                        ...librarySpaces.map((sp) => ({ value: sp.id, label: sp.name })),
-                      ]}
-                      onValueChange={(next) =>
-                        setCollectDraft((prev) =>
-                          prev ? { ...prev, spaceId: next === "__default__" ? "" : next } : null,
-                        )
-                      }
-                    />
-                  </div>
-                ) : null}
-
                 <label className="flex flex-col gap-1">
                   <span className="text-caption font-medium text-muted-foreground">
                     {t`Tags (comma-separated)`}
@@ -3247,9 +3211,7 @@ export function LoomBrowserDetailWorkspace({
                 </label>
 
                 <label className="flex flex-col gap-1">
-                  <span className="text-caption font-medium text-muted-foreground">
-                    {t`Notes`}
-                  </span>
+                  <span className="text-caption font-medium text-muted-foreground">{t`Notes`}</span>
                   <textarea
                     rows={2}
                     value={collectDraft.description}
@@ -3288,9 +3250,7 @@ export function LoomBrowserDetailWorkspace({
                 ) : (
                   <BookmarkPlus className="size-4" />
                 )}
-                <span>
-                  {savingCollect ? t`Saving to library…` : t`Confirm Save to Library`}
-                </span>
+                <span>{savingCollect ? t`Saving to library…` : t`Confirm Save to Library`}</span>
               </AssetPrimaryButton>
               <AssetSecondaryButton
                 disabled={savingCollect}
