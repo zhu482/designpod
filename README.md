@@ -265,6 +265,18 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 
 ## 3-Minute Quickstart
 
+### Option 1: macOS Desktop App (Recommended · Zero Setup)
+
+Bundles native PostgreSQL 16 and the full backend — **no Docker required**. Signed and notarized by Apple, with built-in differential auto-updates:
+
+- **Direct Download (Apple Silicon)**: [Download DesignPod-0.16.0-arm64.dmg](https://assets.bezier.top/releases/desktop/DesignPod-0.16.0-arm64.dmg)
+- **Install via Homebrew**:
+  ```bash
+  brew install --cask zhu482/open-design-bot/designpod
+  ```
+
+### Option 2: Self-Host with Docker Compose
+
 > Requires Docker Desktop / Engine and Node.js (to generate local encryption keys).
 
 ```bash

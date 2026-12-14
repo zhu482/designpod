@@ -163,6 +163,22 @@ function updateHomebrewCask(version) {
   process.stdout.write(`Updated Casks/designpod.rb -> v${version} (sha256 ${sha256.slice(0, 12)}…)\n`);
 }
 
+function updateReadmeDownloadLinks(version) {
+  for (const relPath of ["README.md", "README.zh-CN.md"]) {
+    const filePath = path.join(repoRoot, relPath);
+    if (!existsSync(filePath)) continue;
+    const before = readFileSync(filePath, "utf8");
+    const after = before.replace(
+      /DesignPod-\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?-arm64\.dmg/g,
+      `DesignPod-${version}-arm64.dmg`,
+    );
+    if (after !== before) {
+      writeFileSync(filePath, after);
+      process.stdout.write(`Updated ${relPath} download link -> v${version}\n`);
+    }
+  }
+}
+
 async function uploadToR2(version, latestMacPath) {
   const assets = collectUploadFiles(version);
   log(`Uploading ${assets.length} artifact(s) to ${r2Dest}`);
@@ -252,6 +268,7 @@ async function main() {
 
   await uploadToR2(latestMac.version, latestMacPath);
   updateHomebrewCask(latestMac.version);
+  updateReadmeDownloadLinks(latestMac.version);
 }
 
 main().catch((error) => {

@@ -265,6 +265,18 @@ components:    # 组件级 Token 绑定（navbar / button / card / input 等）
 
 ## 3 分钟快速开始
 
+### 方式一：下载 macOS 桌面端（推荐 · 零配置开箱即用）
+
+内置原生 PostgreSQL 16 与完整后端服务，**无需安装 Docker**，已通过 Apple 官方签名与公证，支持应用内一键增量自动更新：
+
+- **直接下载安装包（Apple Silicon）**：[下载 DesignPod-0.16.0-arm64.dmg](https://assets.bezier.top/releases/desktop/DesignPod-0.16.0-arm64.dmg)
+- **Homebrew 一行安装**：
+  ```bash
+  brew install --cask zhu482/open-design-bot/designpod
+  ```
+
+### 方式二：Docker Compose 自托管
+
 > 依赖 Docker Desktop / Docker Engine 与 Node.js（用于生成随机密钥）。
 
 ```bash
