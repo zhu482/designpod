@@ -59,3 +59,15 @@ apps/web/public/computer-screen/sdk/
 
 # Private marketing pages, cloned in by apps/www/scripts/clone-marketing.sh
 apps/www/src/marketing/
+
+# Code signing & notarization secrets — never commit private keys or certs
+*.p8
+*.p12
+*.cer
+*.key
+!packages/adapters/src/providers/object-storage/azure-blob/azure-entra-test-certificate.pem
+
+# Local test build outputs & scratch diagnostics
+apps/desktop/out-test-*
+.tmp-*
+apps/**/.tmp-*

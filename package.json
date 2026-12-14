@@ -4,6 +4,14 @@
   "type": "module",
   "version": "0.1.0",
   "license": "Apache-2.0",
+  "homepage": "https://github.com/zhu482/designpod#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zhu482/designpod.git"
+  },
+  "bugs": {
+    "url": "https://github.com/zhu482/designpod/issues"
+  },
   "packageManager": "pnpm@12.18.0",
   "engines": {
     "node": "^24.15.0 || >=26.0.0"

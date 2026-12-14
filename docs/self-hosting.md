@@ -17,7 +17,7 @@ This guide covers deploying DesignPod on a single Linux/macOS host using Docker 
 ## 1. Quickstart (Local or SSH Tunnel)
 
 ```bash
-git clone https://github.com/designpod-ai/designpod.git
+git clone https://github.com/zhu482/designpod.git
 cd designpod
 node scripts/init-env.mjs
 docker compose up -d --build

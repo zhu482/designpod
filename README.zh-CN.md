@@ -272,7 +272,7 @@ components:    # 组件级 Token 绑定（navbar / button / card / input 等）
 - **直接下载安装包（Apple Silicon）**：[下载 DesignPod-0.16.0-arm64.dmg](https://assets.bezier.top/releases/desktop/DesignPod-0.16.0-arm64.dmg)
 - **Homebrew 一行安装**：
   ```bash
-  brew install --cask zhu482/open-design-bot/designpod
+  brew install --cask zhu482/designpod/designpod
   ```
 
 ### 方式二：Docker Compose 自托管
@@ -280,7 +280,7 @@ components:    # 组件级 Token 绑定（navbar / button / card / input 等）
 > 依赖 Docker Desktop / Docker Engine 与 Node.js（用于生成随机密钥）。
 
 ```bash
-git clone https://github.com/designpod-ai/designpod.git
+git clone https://github.com/zhu482/designpod.git
 cd designpod
 node scripts/init-env.mjs
 docker compose up -d --build
@@ -324,8 +324,8 @@ docker compose up -d --build
 
 | 参与方式 | 说明与入口 |
 | :--- | :--- |
-| **代码贡献与问题修复** | 浏览 [Issues](https://github.com/designpod-ai/designpod/issues) 或 [good first issue](https://github.com/designpod-ai/designpod/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)，参考 [CONTRIBUTING.md](./CONTRIBUTING.md) 提交 PR |
-| **缺陷反馈与场景建议** | 遇到异常、交互瑕疵或缺失的工作流，欢迎在 [Issues](https://github.com/designpod-ai/designpod/issues) 附上截图与复现步骤 |
+| **代码贡献与问题修复** | 浏览 [Issues](https://github.com/zhu482/designpod/issues) 或 [good first issue](https://github.com/zhu482/designpod/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)，参考 [CONTRIBUTING.md](./CONTRIBUTING.md) 提交 PR |
+| **缺陷反馈与场景建议** | 遇到异常、交互瑕疵或缺失的工作流，欢迎在 [Issues](https://github.com/zhu482/designpod/issues) 附上截图与复现步骤 |
 | **设计技能与规范（零代码）** | 向 `skills/` 贡献新的垂直设计技能，或提交高质量整站 `DESIGN.md` 规范，设计师亦可直接参与共建 |
 | **文档、翻译与作品分享** | 协助完善中英文文档，或在社区分享你用 DesignPod 创作的网页、演示文稿、海报与应用 |
 

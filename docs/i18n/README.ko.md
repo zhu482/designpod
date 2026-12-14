@@ -267,7 +267,7 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 > Docker Desktop / Docker Engine 및 Node.js(로컬 암호화 키 생성용)가 필요합니다.
 
 ```bash
-git clone https://github.com/designpod-ai/designpod.git
+git clone https://github.com/zhu482/designpod.git
 cd designpod
 node scripts/init-env.mjs
 docker compose up -d --build
@@ -311,8 +311,8 @@ docker compose up -d --build
 
 | 참여 방법 | 시작하기 |
 | :--- | :--- |
-| **코드 기여 및 버그 수정** | [Issues](https://github.com/designpod-ai/designpod/issues) 또는 [good first issue](https://github.com/designpod-ai/designpod/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)를 살펴보고 [CONTRIBUTING.md](../../CONTRIBUTING.md)에 따라 PR을 제출해 주세요 |
-| **버그 제보 및 기능 제안** | 오류, 레이아웃 깨짐, 필요한 워크플로우가 있다면 스크린샷과 재현 단계를 첨부해 [Issues](https://github.com/designpod-ai/designpod/issues)에 남겨 주세요 |
+| **코드 기여 및 버그 수정** | [Issues](https://github.com/zhu482/designpod/issues) 또는 [good first issue](https://github.com/zhu482/designpod/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)를 살펴보고 [CONTRIBUTING.md](../../CONTRIBUTING.md)에 따라 PR을 제출해 주세요 |
+| **버그 제보 및 기능 제안** | 오류, 레이아웃 깨짐, 필요한 워크플로우가 있다면 스크린샷과 재현 단계를 첨부해 [Issues](https://github.com/zhu482/designpod/issues)에 남겨 주세요 |
 | **디자인 스킬 및 `DESIGN.md` (노코드)** | `skills/`에 도메인 특화 디자인 스킬을 추가하거나 고품질 사이트 단위 `DESIGN.md` 명세를 기여하면 코드 없이도 컨트리뷰터로 참여할 수 있습니다 |
 | **문서, 번역 및 작품 공유** | 문서와 다국어 번역을 개선하거나 DesignPod으로 만든 웹, 슬라이드, 포스터, 앱을 커뮤니티에 공유해 주세요 |
 

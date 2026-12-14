@@ -272,7 +272,7 @@ Bundles native PostgreSQL 16 and the full backend — **no Docker required**. Si
 - **Direct Download (Apple Silicon)**: [Download DesignPod-0.16.0-arm64.dmg](https://assets.bezier.top/releases/desktop/DesignPod-0.16.0-arm64.dmg)
 - **Install via Homebrew**:
   ```bash
-  brew install --cask zhu482/open-design-bot/designpod
+  brew install --cask zhu482/designpod/designpod
   ```
 
 ### Option 2: Self-Host with Docker Compose
@@ -280,7 +280,7 @@ Bundles native PostgreSQL 16 and the full backend — **no Docker required**. Si
 > Requires Docker Desktop / Engine and Node.js (to generate local encryption keys).
 
 ```bash
-git clone https://github.com/designpod-ai/designpod.git
+git clone https://github.com/zhu482/designpod.git
 cd designpod
 node scripts/init-env.mjs
 docker compose up -d --build
@@ -324,8 +324,8 @@ Open `http://localhost:5173`, connect your existing local CLI subscription (Clau
 
 | Ways to Contribute | Where to Start |
 | :--- | :--- |
-| **Code &amp; Bug Fixes** | Browse [Issues](https://github.com/designpod-ai/designpod/issues) or [good first issues](https://github.com/designpod-ai/designpod/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) and submit a PR following [CONTRIBUTING.md](./CONTRIBUTING.md) |
-| **Bug Reports &amp; Feature Ideas** | Found an error, layout glitch, or missing workflow? Open an [Issue](https://github.com/designpod-ai/designpod/issues) with screenshots and repro steps |
+| **Code &amp; Bug Fixes** | Browse [Issues](https://github.com/zhu482/designpod/issues) or [good first issues](https://github.com/zhu482/designpod/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) and submit a PR following [CONTRIBUTING.md](./CONTRIBUTING.md) |
+| **Bug Reports &amp; Feature Ideas** | Found an error, layout glitch, or missing workflow? Open an [Issue](https://github.com/zhu482/designpod/issues) with screenshots and repro steps |
 | **Design Skills &amp; `DESIGN.md` (No Code)** | Contribute new vertical skills under `skills/` or full-site `DESIGN.md` specifications—no backend code required |
 | **Docs, Localization &amp; Showcase** | Improve documentation and translations, or share web pages, decks, posters, and apps built with DesignPod |
 

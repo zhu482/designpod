@@ -267,7 +267,7 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 > Docker Desktop / Docker Engine および Node.js（ローカル暗号鍵の生成に使用）が必要です。
 
 ```bash
-git clone https://github.com/designpod-ai/designpod.git
+git clone https://github.com/zhu482/designpod.git
 cd designpod
 node scripts/init-env.mjs
 docker compose up -d --build
@@ -311,8 +311,8 @@ docker compose up -d --build
 
 | 参加方法 | 入口 |
 | :--- | :--- |
-| **コード貢献と不具合修正** | [Issues](https://github.com/designpod-ai/designpod/issues) や [good first issue](https://github.com/designpod-ai/designpod/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) を確認し、[CONTRIBUTING.md](../../CONTRIBUTING.md) に沿って PR を作成してください |
-| **不具合報告と機能提案** | エラー、レイアウト崩れ、不足しているワークフローを見つけた場合は、スクリーンショットと再現手順を添えて [Issues](https://github.com/designpod-ai/designpod/issues) へご報告ください |
+| **コード貢献と不具合修正** | [Issues](https://github.com/zhu482/designpod/issues) や [good first issue](https://github.com/zhu482/designpod/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) を確認し、[CONTRIBUTING.md](../../CONTRIBUTING.md) に沿って PR を作成してください |
+| **不具合報告と機能提案** | エラー、レイアウト崩れ、不足しているワークフローを見つけた場合は、スクリーンショットと再現手順を添えて [Issues](https://github.com/zhu482/designpod/issues) へご報告ください |
 | **デザインスキルと `DESIGN.md`（ノーコード）** | `skills/` への専門デザインスキル追加や、高品質なサイト単位 `DESIGN.md` 仕様の提供により、デザイナーの方もコードを書かずにコントリビューターとして参加できます |
 | **ドキュメント・多言語化・事例共有** | ドキュメントや翻訳の改善、および DesignPod で制作した Web・スライド・ポスター・アプリの事例共有を歓迎します |
 

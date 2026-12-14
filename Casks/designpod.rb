@@ -8,7 +8,7 @@ cask "designpod" do
       verified: "assets.bezier.top/releases/desktop/"
   name "DesignPod"
   desc "Local-first AI design workspace with canvas, skills, and multi-agent orchestration"
-  homepage "https://github.com/zhu482/open-design-bot"
+  homepage "https://github.com/zhu482/designpod"
 
   livecheck do
     url "https://assets.bezier.top/releases/desktop/latest-mac.yml"

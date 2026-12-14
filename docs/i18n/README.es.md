@@ -267,7 +267,7 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 > Requiere Docker Desktop / Docker Engine y Node.js (para generar claves locales de cifrado).
 
 ```bash
-git clone https://github.com/designpod-ai/designpod.git
+git clone https://github.com/zhu482/designpod.git
 cd designpod
 node scripts/init-env.mjs
 docker compose up -d --build
@@ -311,8 +311,8 @@ Abre `http://localhost:5173`, introduce tu clave API de modelo preferida (BYOK) 
 
 | Formas de colaborar | Por dónde empezar |
 | :--- | :--- |
-| **Código y corrección de errores** | Explora los [Issues](https://github.com/designpod-ai/designpod/issues) o [good first issues](https://github.com/designpod-ai/designpod/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) y envía un PR siguiendo [CONTRIBUTING.md](../../CONTRIBUTING.md) |
-| **Reporte de errores y sugerencias** | ¿Encontraste un fallo, un desajuste visual o un flujo faltante? Abre un [Issue](https://github.com/designpod-ai/designpod/issues) con capturas y pasos para reproducirlo |
+| **Código y corrección de errores** | Explora los [Issues](https://github.com/zhu482/designpod/issues) o [good first issues](https://github.com/zhu482/designpod/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) y envía un PR siguiendo [CONTRIBUTING.md](../../CONTRIBUTING.md) |
+| **Reporte de errores y sugerencias** | ¿Encontraste un fallo, un desajuste visual o un flujo faltante? Abre un [Issue](https://github.com/zhu482/designpod/issues) con capturas y pasos para reproducirlo |
 | **Habilidades de diseño y `DESIGN.md` (sin código)** | Aporta nuevas habilidades verticales en `skills/` o especificaciones `DESIGN.md` completas de sitios reales sin necesidad de tocar código de backend |
 | **Documentación, traducciones y galería** | Ayuda a mejorar la documentación y las traducciones, o comparte sitios, presentaciones, pósteres y aplicaciones creados con DesignPod |
 
