@@ -23795,3 +23795,28 @@ msgstr "放大：{0}"
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Zoom out"
 msgstr "缩小"
+
+#: apps/web/src/components/DesktopUpdates.tsx
+msgid "Automatically downloads updates in the background."
+msgstr "后台自动静默下载增量更新，不打断工作。"
+
+#: apps/web/src/components/DesktopUpdates.tsx
+msgid "DesignPod v{version} is ready"
+msgstr "DesignPod v{version} 已就绪"
+
+#: apps/web/src/components/DesktopUpdates.tsx
+#: apps/web/src/pages/shell/sidebar/workspace-page-rail.tsx
+msgid "Downloading v{version} · {percent}%"
+msgstr "正在下载 v{version} · {percent}%"
+
+#: apps/web/src/components/DesktopUpdates.tsx
+msgid "Restart to install the update."
+msgstr "增量更新已下载完成，重启即可应用新版本。"
+
+#: apps/web/src/pages/shell/sidebar/workspace-page-rail.tsx
+msgid "Restart to update to v{version}"
+msgstr "重启以更新至 v{version}"
+
+#: apps/web/src/components/DesktopUpdates.tsx
+msgid "v{version} is ready to install"
+msgstr "v{version} 已下载完成，重启即可安装"

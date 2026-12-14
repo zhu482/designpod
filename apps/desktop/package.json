@@ -18,7 +18,8 @@
     "check": "tsrs --noEmit -p tsconfig.json && tsrs --noEmit -p tsconfig.jsdom.json && tsrs --noEmit -p e2e/tsconfig.json && tsrs --noEmit -p scripts/tsconfig.json",
     "test": "vitest run --root ../.. apps/desktop/src",
     "test:e2e": "pnpm build && playwright test --config e2e/playwright.config.ts",
-    "release": "pnpm --filter @designpod/web build && pnpm build && pnpm prepare:local && electron-builder --publish never"
+    "release": "pnpm --filter @designpod/web build && pnpm build && pnpm prepare:local && electron-builder --publish never",
+    "release:mac:r2": "node scripts/release-mac-r2.mjs"
   },
   "dependencies": {
     "@sentry/electron": "8.3.0",

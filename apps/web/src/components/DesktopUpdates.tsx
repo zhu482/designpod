@@ -120,33 +120,86 @@ function DesktopUpdatePrompt({ onLater }: { onLater: (version: string | null) =>
   const updates = useContext(UpdatesContext);
   if (!updates?.state) return null;
   const { state, busy, error, act } = updates;
+  const ready = state.phase === "ready";
+  const version = state.availableVersion;
+  const failureText = error ?? state.message;
   return (
     <aside
       aria-label={t`Desktop update`}
-      className="w-full rounded-xl border border-border bg-card p-3 text-card-foreground shadow-lg"
+      className="flex flex-col gap-1.5 text-popover-foreground"
     >
-      <div className="flex items-center gap-2">
-        <Button
-          disabled={busy}
-          onClick={() => void act(state.phase === "ready" ? "install" : "check")}
-        >
-          {state.phase === "ready" ? (
-            <Trans>Restart to update</Trans>
-          ) : (
-            <Trans>Check for updates</Trans>
-          )}
-        </Button>
-        <Button variant="ghost" disabled={busy} onClick={() => onLater(state.availableVersion)}>
-          <Trans>Later</Trans>
-        </Button>
+      <div className="flex items-center gap-3">
+        <span className="flex min-w-0 items-center gap-2">
+          <span
+            aria-hidden="true"
+            className={`size-2 shrink-0 rounded-full ${
+              failureText ? "bg-amber-500" : "bg-emerald-500"
+            }`}
+          />
+          <span className="truncate text-[13px] font-medium text-foreground">
+            {ready && version ? (
+              <Trans>DesignPod v{version} is ready</Trans>
+            ) : (
+              <Trans>Desktop update</Trans>
+            )}
+          </span>
+        </span>
+        <div className="ms-1 flex shrink-0 items-center gap-1">
+          <Button
+            size="sm"
+            className="h-7 rounded-full bg-primary px-3 text-[12px] font-medium text-primary-foreground hover:bg-primary/90"
+            disabled={busy}
+            onClick={() => void act(ready ? "install" : "check")}
+          >
+            {ready ? (
+              <Trans>Restart to update</Trans>
+            ) : (
+              <Trans>Check for updates</Trans>
+            )}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 rounded-full px-2.5 text-[12px] font-normal text-muted-foreground hover:bg-secondary/80 hover:text-foreground"
+            disabled={busy}
+            onClick={() => onLater(state.availableVersion)}
+          >
+            <Trans>Later</Trans>
+          </Button>
+        </div>
       </div>
-      {error || state.message ? (
-        <p role="status" className="mt-2 text-body">
-          {error ?? state.message}
+      {failureText ? (
+        <p role="status" className="ps-4 text-[12px] leading-4 text-muted-foreground">
+          {failureText}
         </p>
       ) : null}
     </aside>
   );
+}
+
+export function useDesktopUpdateMenu() {
+  const updates = useContext(UpdatesContext);
+  const state = updates?.state ?? null;
+  const phase = state?.phase ?? null;
+  return {
+    supported: Boolean(state && phase !== "unsupported"),
+    phase,
+    currentVersion: state?.currentVersion ?? null,
+    availableVersion: state?.availableVersion ?? null,
+    percent: state?.percent ?? null,
+    busy: updates?.busy ?? false,
+    error: updates?.error ?? null,
+    message: state?.message ?? null,
+    ready: phase === "ready",
+    downloading: phase === "available" || phase === "downloading",
+    checking: phase === "checking",
+    check: () => {
+      void updates?.act("check");
+    },
+    install: () => {
+      void updates?.act("install");
+    },
+  };
 }
 
 export function useSidebarUpdate() {
@@ -161,16 +214,26 @@ export function useSidebarUpdate() {
 }
 
 export function DesktopUpdateSection() {
+  const { t } = useLingui();
   const updates = useContext(UpdatesContext);
   if (!updates?.state) return null;
   const { state, busy, error, act, confirmedCheck } = updates;
   const ready = state.phase === "ready";
   const downloading = state.phase === "available" || state.phase === "downloading";
+  const checking = busy || state.phase === "checking";
+  const version = state.availableVersion;
+  const percent = Math.max(0, Math.min(100, Math.round(state.percent ?? 0)));
   const statusDetail =
     error ??
     state.message ??
-    (downloading ? (
-      `${state.percent ?? 0}%`
+    (ready && version ? (
+      <Trans>v{version} is ready to install</Trans>
+    ) : downloading ? (
+      version ? (
+        t`Downloading v${version} · ${percent}%`
+      ) : (
+        `${percent}%`
+      )
     ) : state.phase === "idle" && confirmedCheck && state.checkedAt === confirmedCheck ? (
       <Trans>Up to date</Trans>
     ) : null);
@@ -178,42 +241,59 @@ export function DesktopUpdateSection() {
   return (
     <section
       data-testid="desktop-update-settings"
-      className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-border/60 bg-card px-6 py-4 shadow-[0_4px_20px_rgba(20,21,24,0.03)] dark:shadow-none"
+      className="rounded-3xl border border-border/60 bg-card px-6 py-5 shadow-[0_4px_20px_rgba(20,21,24,0.03)] dark:shadow-none"
     >
-      <div className="flex min-w-0 items-center gap-3">
-        <div
-          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary/85 text-foreground"
-          aria-hidden="true"
-        >
-          <CloudDownload className="size-4" />
-        </div>
-        <div className="min-w-0">
-          <div className="text-body font-semibold text-foreground">
-            <Trans>Desktop app</Trans>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-3.5">
+          <div
+            className="relative flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary/85 text-foreground"
+            aria-hidden="true"
+          >
+            <CloudDownload className="size-4" />
+            {ready ? (
+              <span className="absolute top-0 right-0 size-2.5 rounded-full bg-emerald-500 ring-2 ring-card" />
+            ) : null}
           </div>
-          <p role="status" className="text-label leading-[18px] text-muted-foreground">
-            v{state.currentVersion}
-            {statusDetail ? <> · {statusDetail}</> : null}
-          </p>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="text-body font-semibold text-foreground">
+                <Trans>Desktop app</Trans>
+              </span>
+              <span className="rounded-full border border-border/70 bg-secondary/60 px-2 py-0.5 font-mono text-[11px] leading-none text-muted-foreground">
+                v{state.currentVersion}
+              </span>
+            </div>
+            <p role="status" className="mt-1 text-label leading-[18px] text-muted-foreground">
+              {statusDetail ?? <Trans>Automatically downloads updates in the background.</Trans>}
+            </p>
+          </div>
         </div>
+        <Button
+          type="button"
+          size="sm"
+          className="shrink-0 rounded-full bg-primary px-4 py-2 text-label font-medium text-primary-foreground hover:bg-primary/90"
+          disabled={downloading || checking}
+          onClick={() => void act(ready ? "install" : "check")}
+        >
+          {ready ? (
+            <Trans>Restart to update</Trans>
+          ) : downloading ? (
+            <Trans>Downloading…</Trans>
+          ) : checking ? (
+            <Trans>Checking…</Trans>
+          ) : (
+            <Trans>Check for updates</Trans>
+          )}
+        </Button>
       </div>
-      <Button
-        type="button"
-        size="sm"
-        className="shrink-0 rounded-full bg-primary px-4 py-2 text-label font-medium text-primary-foreground hover:bg-primary/90"
-        disabled={busy || downloading || state.phase === "checking"}
-        onClick={() => void act(ready ? "install" : "check")}
-      >
-        {ready ? (
-          <Trans>Restart to update</Trans>
-        ) : downloading ? (
-          <Trans>Downloading…</Trans>
-        ) : busy || state.phase === "checking" ? (
-          <Trans>Checking…</Trans>
-        ) : (
-          <Trans>Check for updates</Trans>
-        )}
-      </Button>
+      {downloading ? (
+        <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+          <div
+            className="h-full rounded-full bg-primary transition-[width] duration-300"
+            style={{ width: `${Math.max(4, percent)}%` }}
+          />
+        </div>
+      ) : null}
     </section>
   );
 }

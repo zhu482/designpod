@@ -176,3 +176,73 @@ describe("packaged update feed verification", () => {
     }
   });
 });
+
+describe("generic R2 update feed", () => {
+  it("writes and verifies a clean https generic feed URL", () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "generic-feed-"));
+    try {
+      const pkgFile = path.join(root, "package.json");
+      const input = {
+        version: "0.16.0",
+        build: {
+          appId: "cc.designpod.desktop",
+          mac: { notarize: true },
+          publish: [],
+        },
+      };
+      writeFileSync(pkgFile, JSON.stringify(input));
+      const writeResult = spawnSync(process.execPath, [script, pkgFile], {
+        env: {
+          ...process.env,
+          DESIGNPOD_UPDATE_FEED_URL: "https://assets.bezier.top/releases/desktop/",
+        },
+      });
+      expect(writeResult.status, writeResult.stderr.toString()).toBe(0);
+      expect(JSON.parse(readFileSync(pkgFile, "utf8")).build.publish).toEqual([
+        { provider: "generic", url: "https://assets.bezier.top/releases/desktop" },
+      ]);
+
+      const feedFile = path.join(root, "app-update.yml");
+      writeFileSync(
+        feedFile,
+        stringify({ provider: "generic", url: "https://assets.bezier.top/releases/desktop" }),
+      );
+      const ok = spawnSync(process.execPath, [script, "--verify", feedFile], {
+        env: {
+          ...process.env,
+          DESIGNPOD_UPDATE_FEED_URL: "https://assets.bezier.top/releases/desktop",
+        },
+      });
+      expect(ok.status, ok.stderr.toString()).toBe(0);
+
+      const mismatch = spawnSync(process.execPath, [script, "--verify", feedFile], {
+        env: {
+          ...process.env,
+          DESIGNPOD_UPDATE_FEED_URL: "https://assets.bezier.top/releases/other",
+        },
+      });
+      expect(mismatch.status).not.toBe(0);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    "http://assets.bezier.top/releases/desktop",
+    "not-a-url",
+    "https://assets.bezier.top/releases/desktop?foo=bar",
+    "https://assets.bezier.top/releases/desktop#frag",
+  ])("rejects unsafe generic feed URL %j", (badUrl) => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "generic-feed-bad-"));
+    try {
+      const pkgFile = path.join(root, "package.json");
+      writeFileSync(pkgFile, '{"build":{"mac":{}}}');
+      const result = spawnSync(process.execPath, [script, pkgFile], {
+        env: { ...process.env, DESIGNPOD_UPDATE_FEED_URL: badUrl },
+      });
+      expect(result.status).not.toBe(0);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});

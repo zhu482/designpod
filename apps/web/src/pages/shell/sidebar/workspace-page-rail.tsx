@@ -24,6 +24,7 @@ import {
 } from "@designpod/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import {
+  ArrowDownToLine,
   Bot as BotIcon,
   Building2,
   CalendarClock,
@@ -34,6 +35,7 @@ import {
   LogIn,
   LogOut,
   Plus,
+  RefreshCw,
   Settings,
   Sparkles,
   Store,
@@ -45,6 +47,7 @@ import {
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePlanUsage } from "../../../components/billing/PlanUsage";
+import { useDesktopUpdateMenu } from "../../../components/DesktopUpdates";
 import { IconTooltip } from "../../../components/IconTooltip";
 import { ProviderBrandIcon } from "../../../components/models/ProviderBrandIcon";
 import { CreateOrganizationDialog } from "../../../components/spaces/CreateOrganizationDialog";
@@ -1290,6 +1293,7 @@ export function WorkspacePageRail({
   openSpaceChat: (spaceId: string, path: string) => void;
 }) {
   const { t } = useLingui();
+  const desktopUpdate = useDesktopUpdateMenu();
   const userId = useQueryUserId();
   const { organizations, activeOrganizationId } = useOrganizations();
 
@@ -1462,6 +1466,8 @@ export function WorkspacePageRail({
 
         {/* Bottom utility group */}
         <div className="flex flex-col items-center gap-4">
+          <RailUpdateButton onOpenUpdates={() => openSettings("updates")} />
+
           <ModelUsageRingButton
             active={onProviders || onUsage}
             targetBot={targetBot}
@@ -1569,6 +1575,51 @@ export function WorkspacePageRail({
                   <Settings className="size-4 text-muted-foreground" />
                   <Trans>Settings</Trans>
                 </Button>
+                <Button
+                  variant="ghost"
+                  size="default"
+                  data-testid="rail-account-updates"
+                  className="w-full justify-start gap-2.5 font-normal"
+                  disabled={desktopUpdate.busy}
+                  onPointerEnter={preloadSettingsOverlay}
+                  onClick={() => {
+                    setAccountOpen(false);
+                    if (desktopUpdate.ready) {
+                      desktopUpdate.install();
+                      return;
+                    }
+                    if (desktopUpdate.supported && !desktopUpdate.downloading) {
+                      desktopUpdate.check();
+                    }
+                    openSettings("updates");
+                  }}
+                >
+                  {desktopUpdate.ready ? (
+                    <>
+                      <ArrowDownToLine className="size-4 text-emerald-600 dark:text-emerald-400" />
+                      <Trans>Restart to update</Trans>
+                      <span className="ms-auto flex items-center gap-1.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                        {desktopUpdate.availableVersion ? `v${desktopUpdate.availableVersion}` : null}
+                        <span aria-hidden="true" className="size-1.5 rounded-full bg-emerald-500" />
+                      </span>
+                    </>
+                  ) : desktopUpdate.downloading ? (
+                    <>
+                      <RefreshCw className="size-4 animate-spin text-muted-foreground" />
+                      <Trans>Downloading…</Trans>
+                      <span className="ms-auto font-mono text-[11px] tabular-nums text-muted-foreground">
+                        {Math.round(desktopUpdate.percent ?? 0)}%
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw
+                        className={`size-4 text-muted-foreground ${desktopUpdate.checking ? "animate-spin" : ""}`}
+                      />
+                      <Trans>Check for updates</Trans>
+                    </>
+                  )}
+                </Button>
                 <div className="my-1 border-t border-border" />
                 <Button
                   variant="ghost"
@@ -1609,6 +1660,71 @@ export function WorkspacePageRail({
 
       <JoinTeamDialog open={joiningTeam} onOpenChange={setJoiningTeam} />
     </>
+  );
+}
+
+function RailUpdateButton({ onOpenUpdates }: { onOpenUpdates: () => void }) {
+  const { t } = useLingui();
+  const update = useDesktopUpdateMenu();
+  if (!update.ready && !update.downloading) return null;
+
+  const version = update.availableVersion;
+  const percent = Math.max(6, Math.min(100, Math.round(update.percent ?? 0)));
+  const label = update.ready
+    ? version
+      ? t`Restart to update to v${version}`
+      : t`Restart to update`
+    : version
+      ? t`Downloading v${version} · ${percent}%`
+      : t`Downloading…`;
+
+  return (
+    <IconTooltip label={label} side="inline-end">
+      <button
+        type="button"
+        data-testid="rail-update-button"
+        aria-label={label}
+        disabled={update.busy}
+        onClick={() => {
+          if (update.ready) {
+            update.install();
+          } else {
+            onOpenUpdates();
+          }
+        }}
+        className={`app-no-drag relative flex size-9 items-center justify-center rounded-xl transition-colors duration-120 outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+          update.ready
+            ? "text-foreground hover:bg-secondary/90"
+            : "text-muted-foreground hover:bg-secondary/90 hover:text-foreground"
+        }`}
+      >
+        <svg
+          className="absolute inset-[2px] size-[32px] -rotate-90"
+          viewBox="0 0 34 34"
+          fill="none"
+          aria-hidden="true"
+        >
+          <circle cx="17" cy="17" r="15" strokeWidth="2.2" className="stroke-current opacity-15" />
+          <circle
+            cx="17"
+            cy="17"
+            r="15"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            pathLength={100}
+            strokeDasharray={`${update.ready ? 100 : percent} 100`}
+            className={update.ready ? "stroke-emerald-500" : "stroke-primary"}
+          />
+        </svg>
+        <ArrowDownToLine className="size-3.5" aria-hidden="true" />
+        {update.ready ? (
+          <span
+            aria-hidden="true"
+            className="absolute top-0.5 right-0.5 size-2 rounded-full bg-emerald-500 ring-2 ring-background"
+          />
+        ) : null}
+      </button>
+    </IconTooltip>
   );
 }
 
