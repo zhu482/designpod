@@ -253,7 +253,7 @@ export function WorkflowFloatingChatDock({
     archivedBots: EMPTY_BOTS,
     meId: userId,
   });
-  const { activeSnapshot, composerRunning } = view;
+  const { activeSnapshot, composerRunning, waitingForReply } = view;
 
   const composer = useComposerActions({
     rpc,
@@ -368,7 +368,13 @@ export function WorkflowFloatingChatDock({
                 color={workflowBot.color}
                 identity={workflowBot.id}
                 size={24}
-                status={composerRunning ? "working" : workflowBot.status}
+                status={
+                  waitingForReply
+                    ? "waiting_input"
+                    : composerRunning
+                      ? "working"
+                      : workflowBot.status
+                }
               />
             </span>
           ) : (
@@ -384,11 +390,27 @@ export function WorkflowFloatingChatDock({
               · {workflowScope.workflow.name}
             </span>
           ) : null}
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#F4F2F7] px-2 py-0.5 text-caption font-medium text-foreground dark:bg-muted">
+          <span
+            className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-caption font-medium ${
+              waitingForReply
+                ? "bg-amber-500/12 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
+                : "bg-[#F4F2F7] text-foreground dark:bg-muted"
+            }`}
+          >
             <span
-              className={`size-1.5 rounded-full bg-[#2E9E5B] ${composerRunning ? "animate-pulse" : ""}`}
+              className={`size-1.5 rounded-full ${
+                waitingForReply
+                  ? "bg-amber-500"
+                  : `bg-[#2E9E5B] ${composerRunning ? "animate-pulse" : ""}`
+              }`}
             />
-            <span>{composerRunning ? t`Replying…` : t`Workflow canvas`}</span>
+            <span>
+              {waitingForReply
+                ? t`Waiting for reply`
+                : composerRunning
+                  ? t`Replying…`
+                  : t`Workflow canvas`}
+            </span>
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -551,6 +573,7 @@ export function WorkflowFloatingChatDock({
           memberName={view.resolveMemberName}
           recordingSkill={false}
           running={composerRunning}
+          waitingForReply={waitingForReply}
           enterToSend={enterToSend}
           modelPicker={composerModelPickerEnabled ? modelShortcuts.pickerProps : null}
           onBotSaved={handleBotSaved}

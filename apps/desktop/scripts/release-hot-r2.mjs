@@ -6,11 +6,12 @@
 //
 // Usage:
 //   pnpm --filter @designpod/desktop release:hot:r2 [--dry-run] [--skip-web-build] [--min-shell=X.Y.Z]
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { serverBuildOptions } from "../../../scripts/build-server.mjs";
 
@@ -91,6 +92,82 @@ function copyWorkspaceNodeModules(baseSourceDir, stageDir) {
   }
 }
 
+function verifyHotStage(stageDir, baseServerDir, stagedEntrypoints) {
+  const tempLinks = [];
+  const tempNm = path.join(stageDir, "node_modules");
+  fs.symlinkSync(path.join(baseServerDir, "node_modules"), tempNm);
+  tempLinks.push(tempNm);
+  const baseInfra = path.join(baseServerDir, "infra");
+  if (fs.existsSync(baseInfra)) {
+    const tempInfra = path.join(stageDir, "infra");
+    fs.symlinkSync(baseInfra, tempInfra);
+    tempLinks.push(tempInfra);
+  }
+
+  try {
+    const cleanEnv = {
+      PATH: process.env.PATH ?? "",
+      HOME: process.env.HOME ?? "",
+      TMPDIR: process.env.TMPDIR ?? tmpdir(),
+      NODE_ENV: "production",
+      DESIGNPOD_ENV_FILE: "none",
+    };
+    const fatalImportPattern =
+      /ERR_MODULE_NOT_FOUND|MODULE_NOT_FOUND|ERR_PACKAGE_PATH_NOT_EXPORTED|Cannot find module|Cannot find package|SyntaxError/i;
+
+    for (const [name, relPath] of Object.entries(stagedEntrypoints)) {
+      const entryUrl = pathToFileURL(path.join(stageDir, relPath)).href;
+      const result = spawnSync(
+        process.execPath,
+        [
+          "--input-type=module",
+          "-e",
+          `await import(${JSON.stringify(entryUrl)}); process.exit(0);`,
+        ],
+        { cwd: stageDir, env: cleanEnv, encoding: "utf8", timeout: 15_000 },
+      );
+      const combined = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
+      if (result.error) {
+        throw new Error(`Hot-update entrypoint "${name}" failed to launch: ${result.error.message}`);
+      }
+      if (result.signal === "SIGTERM" || fatalImportPattern.test(combined)) {
+        throw new Error(
+          `Hot-update entrypoint "${name}" failed module resolution:\n${combined.slice(0, 1500)}`,
+        );
+      }
+      if (name === "web" && result.status !== 0) {
+        throw new Error(
+          `Hot-update entrypoint "web" exited with status ${result.status}:\n${combined.slice(0, 1500)}`,
+        );
+      }
+    }
+
+    const prismaCli = path.join(stageDir, "packages/db/node_modules/prisma/build/index.js");
+    if (!fs.existsSync(prismaCli)) {
+      throw new Error(`Bundled Prisma CLI not found at ${prismaCli}`);
+    }
+    const prismaResult = spawnSync(process.execPath, [prismaCli, "migrate", "deploy", "--help"], {
+      cwd: path.join(stageDir, "packages/db"),
+      env: cleanEnv,
+      encoding: "utf8",
+      timeout: 15_000,
+    });
+    if (prismaResult.error || prismaResult.status !== 0) {
+      throw new Error(
+        `Hot-update Prisma CLI check failed: ${prismaResult.error?.message ?? prismaResult.stderr ?? prismaResult.stdout}`,
+      );
+    }
+
+    process.stdout.write(
+      `Verified hot-update entrypoints (${Object.keys(stagedEntrypoints).join(", ")}) + prisma CLI\n`,
+    );
+  } finally {
+    for (const linkPath of tempLinks) {
+      fs.rmSync(linkPath, { force: true });
+    }
+  }
+}
+
 const version = JSON.parse(fs.readFileSync(pkgPath, "utf8")).version;
 const minShellVersion = minShellArg || version;
 
@@ -160,11 +237,15 @@ try {
   fs.mkdirSync(path.dirname(webDistSymlink), { recursive: true });
   fs.symlinkSync("../../web", webDistSymlink);
 
-  // Migrations + schema + workspace dependency symlinks into shell's `node_modules/.pnpm`.
+  // Migrations + schema + prisma.config.ts + workspace dependency symlinks into shell's `node_modules/.pnpm`.
   copyFiltered(
     path.join(repoRoot, "packages/db/prisma"),
     path.join(stageDir, "packages/db/prisma"),
   );
+  const prismaConfigSrc = path.join(repoRoot, "packages/db/prisma.config.ts");
+  if (fs.existsSync(prismaConfigSrc)) {
+    fs.copyFileSync(prismaConfigSrc, path.join(stageDir, "packages/db/prisma.config.ts"));
+  }
   copyFiltered(path.join(repoRoot, "resources"), path.join(stageDir, "resources"));
   copyWorkspaceNodeModules(bundledServerDir, stageDir);
 
@@ -175,6 +256,8 @@ try {
     path.join(stageDir, "manifest.json"),
     `${JSON.stringify({ version, depsHash, entrypoints }, null, 2)}\n`,
   );
+
+  verifyHotStage(stageDir, bundledServerDir, entrypoints);
 
   fs.mkdirSync(outDir, { recursive: true });
   const archiveName = `hot-update-${version}.tar.gz`;

@@ -23,6 +23,7 @@ export function ShellSidePanel({
   setPanel,
   active,
   activeGroup,
+  waitingForReply = false,
   bots,
   groups,
   loomProjects = [],
@@ -56,6 +57,7 @@ export function ShellSidePanel({
   setPanel: (panel: Panel) => void;
   active: Bot | undefined;
   activeGroup: Group | undefined;
+  waitingForReply?: boolean;
   bots: Bot[];
   groups: Group[];
   loomProjects?: readonly LoomProjectSummary[];
@@ -122,6 +124,7 @@ export function ShellSidePanel({
           <WorkspaceHubPanel
             active={active}
             activeGroup={activeGroup}
+            waitingForReply={waitingForReply}
             spaces={[]}
             loomProjects={loomProjects}
             activeLoomProjectId={activeLoomProjectId}

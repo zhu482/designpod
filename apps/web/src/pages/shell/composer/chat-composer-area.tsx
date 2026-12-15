@@ -100,6 +100,7 @@ export function ChatComposerArea({
   memberName,
   recordingSkill,
   running,
+  waitingForReply = false,
   enterToSend,
   sendColors,
   modelPicker,
@@ -143,6 +144,7 @@ export function ChatComposerArea({
   memberName: (botId: string | undefined) => string | undefined;
   recordingSkill: boolean;
   running: boolean;
+  waitingForReply?: boolean;
   enterToSend: boolean;
   sendColors?: ComposerProps["sendColors"];
   /** The model picker's keyboard state, or null when the composer shows no model. */
@@ -856,6 +858,7 @@ export function ChatComposerArea({
         }
         activeName={inGroup ? (activeGroup?.name ?? activeSnapshot?.groupName) : active?.name}
         running={running}
+        waitingForReply={waitingForReply}
         disabled={recordingSkill}
         pendingAttachments={composer.activePendingAttachments}
         attachmentNotice={composer.attachmentNotice}

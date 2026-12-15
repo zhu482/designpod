@@ -42,6 +42,7 @@ export function ChatHeader({
   active,
   activeGroup,
   activeSnapshot,
+  waitingForReply = false,
   bots = [],
   loomProjects = [],
   activeLoomProjectId,
@@ -65,6 +66,7 @@ export function ChatHeader({
   active: Bot | undefined;
   activeGroup: Group | undefined;
   activeSnapshot: ThreadSnapshot | null;
+  waitingForReply?: boolean;
   bots?: readonly Bot[];
   loomProjects?: readonly LoomProjectSummary[];
   activeLoomProjectId?: string;
@@ -104,6 +106,9 @@ export function ChatHeader({
   const activeProject =
     loomProjects.find((p) => p.id === activeLoomProjectId) ?? loomProjects[0] ?? null;
   const activeProjectLabel = activeProject?.title || t`Default project`;
+  const isWaitingForReply =
+    Boolean(waitingForReply) ||
+    (!inGroup && (active?.status === "waiting_input" || active?.status === "waiting_takeover"));
 
   return (
     <>
@@ -182,7 +187,10 @@ export function ChatHeader({
                       ) : null}
                       <span
                         aria-hidden="true"
-                        className="absolute end-0.5 bottom-0.5 size-2 rounded-full bg-success ring-2 ring-card"
+                        data-waiting-for-reply={isWaitingForReply ? "true" : undefined}
+                        className={`absolute end-0.5 bottom-0.5 size-2 rounded-full ring-2 ring-card ${
+                          isWaitingForReply ? "bg-amber-500" : "bg-success"
+                        }`}
                       />
                     </PopoverTrigger>
                   </IconTooltip>
@@ -271,7 +279,10 @@ export function ChatHeader({
                     ) : null}
                     <span
                       aria-hidden="true"
-                      className="absolute end-0.5 bottom-0.5 size-2 rounded-full bg-success ring-2 ring-card"
+                      data-waiting-for-reply={isWaitingForReply ? "true" : undefined}
+                      className={`absolute end-0.5 bottom-0.5 size-2 rounded-full ring-2 ring-card ${
+                        isWaitingForReply ? "bg-amber-500" : "bg-success"
+                      }`}
                     />
                   </button>
                 </IconTooltip>

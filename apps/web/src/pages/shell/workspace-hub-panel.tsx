@@ -63,6 +63,7 @@ function formatRelativeTime(iso: string): string {
 export function WorkspaceHubPanel({
   active,
   activeGroup,
+  waitingForReply = false,
   spaces,
   routinesCount,
   loomProjects = [],
@@ -80,6 +81,7 @@ export function WorkspaceHubPanel({
 }: {
   active: Bot | undefined;
   activeGroup: Group | undefined;
+  waitingForReply?: boolean;
   spaces: Space[];
   routinesCount: number;
   loomProjects?: readonly LoomProjectSummary[];
@@ -198,7 +200,20 @@ export function WorkspaceHubPanel({
             ) : null}
             <span
               aria-hidden="true"
-              className="absolute -bottom-0.5 -end-0.5 size-3 rounded-full bg-[#2E9E5B] ring-2 ring-card"
+              data-waiting-for-reply={
+                waitingForReply ||
+                (!activeGroup &&
+                  (active?.status === "waiting_input" || active?.status === "waiting_takeover"))
+                  ? "true"
+                  : undefined
+              }
+              className={`absolute -bottom-0.5 -end-0.5 size-3 rounded-full ring-2 ring-card ${
+                waitingForReply ||
+                (!activeGroup &&
+                  (active?.status === "waiting_input" || active?.status === "waiting_takeover"))
+                  ? "bg-amber-500"
+                  : "bg-[#2E9E5B]"
+              }`}
             />
           </div>
           <div className="min-w-0 flex-1">

@@ -66,6 +66,7 @@ export function SidebarRoster({
   chatMenu,
   reorderRosterBot,
   activeSnapshot,
+  activeWaitingForReply = false,
   mini = false,
 }: {
   sidebarGroups: ReturnType<
@@ -95,6 +96,7 @@ export function SidebarRoster({
   chatMenu: ChatMenuState;
   reorderRosterBot: (sourceId: string, targetId: string, groupBotIds: string[]) => void;
   activeSnapshot: ThreadSnapshot | null;
+  activeWaitingForReply?: boolean;
   mini?: boolean;
 }) {
   useRedrawAtMidnight();
@@ -259,6 +261,11 @@ export function SidebarRoster({
                 const selected =
                   (item.kind === "bot" && !inGroup && active?.id === item.chat.id) ||
                   (item.kind === "group" && inGroup && activeGroup?.id === item.chat.id);
+                const rowWaitingForReply =
+                  (item.kind === "bot" &&
+                    (item.chat.status === "waiting_input" ||
+                      item.chat.status === "waiting_takeover")) ||
+                  (selected && Boolean(activeWaitingForReply));
                 const compact = botsSidebarDensity === "compact";
                 const workStatusLabel =
                   item.kind === "bot" ? rosterWorkStatusLabel(item.chat.status) : null;
@@ -434,10 +441,13 @@ export function SidebarRoster({
                     ) : (
                       <span className="relative shrink-0">
                         {avatar}
-                        {selected ? (
+                        {rowWaitingForReply || selected ? (
                           <span
                             aria-hidden="true"
-                            className="absolute -bottom-0.5 -end-0.5 size-2.5 rounded-full bg-[#2E9E5B] ring-2 ring-card"
+                            data-roster-waiting-dot={rowWaitingForReply ? "true" : undefined}
+                            className={`absolute -bottom-0.5 -end-0.5 size-2.5 rounded-full ring-2 ring-card ${
+                              rowWaitingForReply ? "bg-amber-500" : "bg-[#2E9E5B]"
+                            }`}
                           />
                         ) : null}
                       </span>

@@ -104,6 +104,7 @@ const ComposerBody = memo(function Composer({
   artifactTarget,
   activeName,
   running,
+  waitingForReply = false,
   disabled,
   pendingAttachments,
   attachmentNotice,
@@ -154,6 +155,7 @@ const ComposerBody = memo(function Composer({
 }: {
   activeName?: string;
   running: boolean;
+  waitingForReply?: boolean;
   disabled?: boolean;
   pendingAttachments: PendingAttachment[];
   attachmentNotice: string | null;
@@ -1814,11 +1816,13 @@ const ComposerBody = memo(function Composer({
                       ? placeholderOverride
                       : selectedLoomCommand?.placeholder
                         ? selectedLoomCommand.placeholder
-                        : queueOnRunning && running
-                          ? t`Task running — type and press Enter to queue…`
-                          : activeName
-                            ? t`Message ${activeName}`
-                            : t`Message…`
+                        : waitingForReply
+                          ? t`Waiting for your reply — answer above or type here…`
+                          : queueOnRunning && running
+                            ? t`Task running — type and press Enter to queue…`
+                            : activeName
+                              ? t`Message ${activeName}`
+                              : t`Message…`
                     : undefined
                 }
                 ariaLabel={activeName ? t`Message ${activeName}` : t`Message`}

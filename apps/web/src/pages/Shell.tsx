@@ -667,7 +667,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     archivedBots,
     meId: userId,
   });
-  const { activeSnapshot, transcript, composerRunning } = view;
+  const { activeSnapshot, transcript, composerRunning, waitingForReply } = view;
   const prevRunningRef = useRef(composerRunning);
   useEffect(() => {
     const wasRunning = prevRunningRef.current;
@@ -1139,11 +1139,27 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                 · {canvasDetailScope?.scopeLabel || loom.activeProject?.title}
               </span>
             ) : null}
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#F4F2F7] px-2 py-0.5 text-caption font-medium text-foreground dark:bg-muted">
+            <span
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-caption font-medium ${
+                waitingForReply
+                  ? "bg-amber-500/12 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
+                  : "bg-[#F4F2F7] text-foreground dark:bg-muted"
+              }`}
+            >
               <span
-                className={`size-1.5 rounded-full bg-[#2E9E5B] ${composerRunning ? "animate-pulse" : ""}`}
+                className={`size-1.5 rounded-full ${
+                  waitingForReply
+                    ? "bg-amber-500"
+                    : `bg-[#2E9E5B] ${composerRunning ? "animate-pulse" : ""}`
+                }`}
               />
-              <span>{composerRunning ? t`Replying…` : t`Focused canvas`}</span>
+              <span>
+                {waitingForReply
+                  ? t`Waiting for reply`
+                  : composerRunning
+                    ? t`Replying…`
+                    : t`Focused canvas`}
+              </span>
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-1">
@@ -2341,6 +2357,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                     chatMenu={chatMenu}
                     reorderRosterBot={roster.reorderRosterBot}
                     activeSnapshot={activeSnapshot}
+                    activeWaitingForReply={waitingForReply}
                   />
                 }
                 archived={
@@ -2424,6 +2441,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                     active={active}
                     activeGroup={activeGroup}
                     activeSnapshot={activeSnapshot}
+                    waitingForReply={waitingForReply}
                     bots={bots}
                     loomProjects={loom.projects}
                     activeLoomProjectId={loom.activeProjectId}
@@ -2457,6 +2475,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                       memberName={view.resolveMemberName}
                       recordingSkill={Boolean(recordingSkill)}
                       running={composerRunning}
+                      waitingForReply={waitingForReply}
                       enterToSend={enterToSend}
                       modelPicker={
                         chatPreferences.composerModelPicker ? modelShortcuts.pickerProps : null
@@ -2628,6 +2647,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                 setPanel={setPanel}
                 active={active}
                 activeGroup={activeGroup}
+                waitingForReply={waitingForReply}
                 bots={bots}
                 groups={groups}
                 loomProjects={loom.projects}

@@ -334,6 +334,9 @@ export function useDesktopUpdateMenu() {
   const updates = useContext(UpdatesContext);
   const state = updates?.state ?? null;
   const phase = state?.phase ?? null;
+  const checking = Boolean(
+    (updates?.busy && phase !== "downloading" && !updates?.installing) || phase === "checking",
+  );
   return {
     supported: Boolean(state && phase !== "unsupported"),
     phase,
@@ -347,7 +350,8 @@ export function useDesktopUpdateMenu() {
     available: phase === "available",
     downloading: phase === "downloading",
     ready: phase === "ready",
-    checking: phase === "checking",
+    checking,
+    failed: Boolean(phase === "error" || updates?.error),
     upToDate: updates?.upToDate ?? false,
     check: () => {
       void updates?.act("check");

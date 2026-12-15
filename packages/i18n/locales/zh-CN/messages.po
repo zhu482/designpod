@@ -23897,3 +23897,20 @@ msgstr "v{version} 已就绪"
 #: apps/web/src/pages/shell/sidebar/workspace-page-rail.tsx
 msgid "No updates available"
 msgstr "暂无更新"
+
+#: apps/web/src/pages/shell/sidebar/workspace-page-rail.tsx
+msgid "Checking for updates…"
+msgstr "正在检查更新…"
+
+#: apps/web/src/pages/shell/sidebar/workspace-page-rail.tsx
+msgid "Update check failed"
+msgstr "检查更新失败"
+
+#: apps/web/src/pages/Shell.tsx
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Waiting for reply"
+msgstr "等待回复"
+
+#: apps/web/src/pages/shell/composer/composer.tsx
+msgid "Waiting for your reply — answer above or type here…"
+msgstr "等待你的回复 — 可在上方选择或直接输入…"

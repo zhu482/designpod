@@ -1589,22 +1589,32 @@ export function WorkspacePageRail({
                         ? "bg-secondary/50 hover:bg-secondary/70"
                         : ""
                   }`}
-                  disabled={desktopUpdate.busy || desktopUpdate.installing}
-                  onPointerEnter={preloadSettingsOverlay}
+                  disabled={
+                    desktopUpdate.checking || desktopUpdate.installing || desktopUpdate.upToDate
+                  }
+                  onPointerEnter={desktopUpdate.supported ? undefined : preloadSettingsOverlay}
                   onClick={() => {
-                    setAccountOpen(false);
                     if (desktopUpdate.ready) {
+                      setAccountOpen(false);
                       desktopUpdate.install();
                       return;
                     }
                     if (desktopUpdate.available) {
                       desktopUpdate.download();
-                      openSettings("updates");
                       return;
                     }
-                    if (desktopUpdate.supported && !desktopUpdate.downloading && !desktopUpdate.upToDate) {
-                      desktopUpdate.check();
+                    if (
+                      desktopUpdate.downloading ||
+                      desktopUpdate.checking ||
+                      desktopUpdate.upToDate
+                    ) {
+                      return;
                     }
+                    if (desktopUpdate.supported) {
+                      desktopUpdate.check();
+                      return;
+                    }
+                    setAccountOpen(false);
                     openSettings("updates");
                   }}
                 >
@@ -1649,6 +1659,13 @@ export function WorkspacePageRail({
                         {Math.round(desktopUpdate.percent ?? 0)}%
                       </span>
                     </>
+                  ) : desktopUpdate.checking ? (
+                    <>
+                      <LoaderCircle className="size-4 animate-spin text-muted-foreground" />
+                      <span className="text-muted-foreground">
+                        <Trans>Checking for updates…</Trans>
+                      </span>
+                    </>
                   ) : desktopUpdate.upToDate ? (
                     <>
                       <RefreshCw className="size-4 text-muted-foreground" />
@@ -1656,11 +1673,16 @@ export function WorkspacePageRail({
                         <Trans>No updates available</Trans>
                       </span>
                     </>
+                  ) : desktopUpdate.failed ? (
+                    <>
+                      <RefreshCw className="size-4 text-amber-600 dark:text-amber-400" />
+                      <span className="text-amber-700 dark:text-amber-300">
+                        <Trans>Update check failed</Trans>
+                      </span>
+                    </>
                   ) : (
                     <>
-                      <RefreshCw
-                        className={`size-4 text-muted-foreground ${desktopUpdate.checking ? "animate-spin" : ""}`}
-                      />
+                      <RefreshCw className="size-4 text-muted-foreground" />
                       <Trans>Check for updates</Trans>
                     </>
                   )}

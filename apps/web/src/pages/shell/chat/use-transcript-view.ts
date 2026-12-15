@@ -56,6 +56,11 @@ export function useTranscriptView({
     () => currentRuns.filter((run) => isRunWorking(run.status)),
     [currentRuns],
   );
+  const waitingForReply =
+    answerableAskIds.size > 0 ||
+    currentRuns.some(
+      (run) => run.status === "waiting_input" || run.status === "waiting_takeover",
+    );
   const transcript = useMemo(
     () => foldPeerReplies(activeSnapshot?.messages ?? [], { includePeerReceipts: true }),
     [activeSnapshot?.messages],
@@ -101,6 +106,7 @@ export function useTranscriptView({
     transcript,
     artifactTarget,
     composerRunning: currentRuns.some((run) => isActive(run.status)),
+    waitingForReply,
     resolveBot,
     resolveMemberName,
     /** What the transcript draws from the open chat's snapshot. */

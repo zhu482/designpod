@@ -72,16 +72,23 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderHeader({ inGroup = false } = {}) {
+function renderHeader({
+  inGroup = false,
+  waitingForReply = false,
+  status,
+}: { inGroup?: boolean; waitingForReply?: boolean; status?: Bot["status"] } = {}) {
   act(() =>
     root.render(
       <ChatHeader
         inGroup={inGroup}
         active={
-          inGroup ? undefined : ({ id: "bot-1", name: "Helper", color: BOT_COLORS[0] } as Bot)
+          inGroup
+            ? undefined
+            : ({ id: "bot-1", name: "Helper", color: BOT_COLORS[0], status } as Bot)
         }
         activeGroup={undefined}
         activeSnapshot={null}
+        waitingForReply={waitingForReply}
         phoneCallsEnabled={false}
         voiceReady={false}
         inCall={false}
@@ -116,4 +123,16 @@ it("never renders the removed referral gift invite button", () => {
   expect(gift()).toBeNull();
   renderHeader({ inGroup: true });
   expect(gift()).toBeNull();
+});
+
+it("renders an amber waiting-for-reply dot when waiting on the user and green otherwise", () => {
+  renderHeader();
+  const defaultDot = container.querySelector('[data-testid="bot-settings-trigger"] > span');
+  expect(defaultDot?.className).toContain("bg-success");
+  expect(defaultDot?.getAttribute("data-waiting-for-reply")).toBeNull();
+
+  renderHeader({ waitingForReply: true });
+  const waitingDot = container.querySelector('[data-testid="bot-settings-trigger"] > span');
+  expect(waitingDot?.className).toContain("bg-amber-500");
+  expect(waitingDot?.getAttribute("data-waiting-for-reply")).toBe("true");
 });

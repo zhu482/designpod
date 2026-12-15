@@ -6,9 +6,10 @@ import { flush } from "@designpod/core/test-async";
 import type * as UiWeb from "@designpod/ui-web";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
-import { act } from "react";
+import { act, createContext, useContext } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DesktopUpdatesProvider } from "../../../components/DesktopUpdates";
 import { WorkspacePageRail } from "./workspace-page-rail";
 
 type UiWebModule = typeof UiWeb;
@@ -97,18 +98,43 @@ vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children?: ReactNode }) => children,
 }));
 
+const MockPopoverContext = createContext<{
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}>({});
+
 vi.mock("@designpod/ui-web", async (importOriginal) => {
   const actual = await importOriginal<UiWebModule>();
   return {
     ...actual,
-    Popover: ({ open, children }: { open?: boolean; children?: ReactNode }) => (
-      <div data-popover-open={open ? "true" : "false"}>{children}</div>
+    Popover: ({
+      open,
+      onOpenChange,
+      children,
+    }: {
+      open?: boolean;
+      onOpenChange?: (open: boolean) => void;
+      children?: ReactNode;
+    }) => (
+      <MockPopoverContext.Provider value={{ open, onOpenChange }}>
+        <div data-popover-open={open ? "true" : "false"}>{children}</div>
+      </MockPopoverContext.Provider>
     ),
-    PopoverTrigger: ({ children, ...props }: ComponentProps<"button">) => (
-      <button type="button" {...props}>
-        {children}
-      </button>
-    ),
+    PopoverTrigger: ({ children, onClick, ...props }: ComponentProps<"button">) => {
+      const ctx = useContext(MockPopoverContext);
+      return (
+        <button
+          type="button"
+          {...props}
+          onClick={(event) => {
+            onClick?.(event);
+            ctx.onOpenChange?.(!ctx.open);
+          }}
+        >
+          {children}
+        </button>
+      );
+    },
     PopoverContent: ({
       children,
       className,
@@ -283,6 +309,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
+  delete (window as Window & { odbDesktop?: unknown }).odbDesktop;
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -409,5 +436,122 @@ describe("WorkspacePageRail model & usage quick switcher", () => {
       await flush();
     });
     expect(openSettings).toHaveBeenCalledWith("usage");
+  });
+
+  it("checks for updates in place from the account popover without navigating to settings", async () => {
+    let resolveCheck!: (value: {
+      phase: "idle";
+      currentVersion: string;
+      availableVersion: null;
+      percent: null;
+      checkedAt: string;
+      message: null;
+    }) => void;
+    const check = vi.fn(
+      () =>
+        new Promise<{
+          phase: "idle";
+          currentVersion: string;
+          availableVersion: null;
+          percent: null;
+          checkedAt: string;
+          message: null;
+        }>((resolve) => {
+          resolveCheck = resolve;
+        }),
+    );
+    const download = vi.fn(async () => ({
+      phase: "downloading" as const,
+      currentVersion: "0.16.3",
+      availableVersion: "0.16.4",
+      percent: 12,
+      checkedAt: "2026-12-15T03:40:00.000Z",
+      message: null,
+    }));
+    const state = vi.fn(async () => ({
+      phase: "idle" as const,
+      currentVersion: "0.16.3",
+      availableVersion: null,
+      percent: null,
+      checkedAt: null,
+      message: null,
+    }));
+    (window as Window & { odbDesktop?: unknown }).odbDesktop = {
+      platform: "darwin",
+      update: {
+        state,
+        check,
+        download,
+        install: vi.fn(),
+      },
+    };
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const openSettings = vi.fn();
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <DesktopUpdatesProvider>
+            <WorkspacePageRail
+              overlay={null}
+              setOverlay={vi.fn()}
+              panel={null}
+              setPanel={vi.fn()}
+              activityMode={false}
+              toggleActivityMode={vi.fn()}
+              bots={[sampleBot]}
+              activeBot={sampleBot}
+              onBotSaved={vi.fn()}
+              user={{ name: "Demo", email: "shenzhihui940@gmail.com" }}
+              navLinks={[]}
+              navigate={vi.fn()}
+              openSettings={openSettings}
+              openIntegrations={vi.fn()}
+              openSkills={vi.fn()}
+              openAgentImport={vi.fn()}
+              openSpaceChat={vi.fn()}
+            />
+          </DesktopUpdatesProvider>
+        </QueryClientProvider>,
+      );
+      await flush();
+    });
+
+    const accountBtn = host.querySelector<HTMLButtonElement>('[data-testid="rail-account-trigger"]');
+    expect(accountBtn).not.toBeNull();
+    await act(async () => {
+      accountBtn?.click();
+      await flush();
+    });
+
+    const updateBtn = () =>
+      host.querySelector<HTMLButtonElement>('[data-testid="rail-account-updates"]');
+    expect(updateBtn()?.textContent).toContain("Check for updates");
+
+    await act(async () => {
+      updateBtn()?.click();
+      await flush();
+    });
+
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(openSettings).not.toHaveBeenCalled();
+    expect(updateBtn()?.disabled).toBe(true);
+    expect(updateBtn()?.textContent).toContain("Checking for updates…");
+
+    await act(async () => {
+      resolveCheck({
+        phase: "idle",
+        currentVersion: "0.16.3",
+        availableVersion: null,
+        percent: null,
+        checkedAt: new Date().toISOString(),
+        message: null,
+      });
+      await flush();
+    });
+
+    expect(openSettings).not.toHaveBeenCalled();
+    expect(updateBtn()?.disabled).toBe(true);
+    expect(updateBtn()?.textContent).toContain("No updates available");
   });
 });
