@@ -736,10 +736,18 @@ export class NativeStackController extends StackLifecycle {
     // When the desktop shell ships `Contents/Resources/web` without duplicating `apps/web/dist`
     // inside `designpod-server`, point the standalone web server at `Resources/web`. Hot-update
     // bundles keep their own `apps/web/dist` symlink so they naturally take precedence.
-    const bundledWebDist = path.join(this.deps.resourceDir, "web");
-    const useResourceWebDist =
-      !this.deps.exists(path.join(server.dir, "apps", "web", "dist", "index.html")) &&
-      this.deps.exists(path.join(bundledWebDist, "index.html"));
+    // Note: `this.deps.resourceDir` is `Contents/Resources/stack` in packaged builds, so check
+    // sibling `../web` next to `server.dir` and `resourceDir` before falling back to `resourceDir/web`.
+    const webDistCandidates = [
+      path.join(path.dirname(server.dir), "web"),
+      path.join(path.dirname(this.deps.resourceDir), "web"),
+      path.join(this.deps.resourceDir, "web"),
+    ];
+    const bundledWebDist = !this.deps.exists(
+      path.join(server.dir, "apps", "web", "dist", "index.html"),
+    )
+      ? webDistCandidates.find((dir) => this.deps.exists(path.join(dir, "index.html")))
+      : undefined;
     const web = node("web", [entry("web")], {
       ...this.nodeEnv(),
       ...Object.fromEntries(
@@ -757,7 +765,7 @@ export class NativeStackController extends StackLifecycle {
         .join(","),
       DESIGNPOD_DESKTOP_STACK_TOKEN: stackToken,
       DESIGNPOD_IMAGE_TAG: this.activeImageTag,
-      ...(useResourceWebDist ? { DESIGNPOD_WEB_DIST_DIR: bundledWebDist } : {}),
+      ...(bundledWebDist ? { DESIGNPOD_WEB_DIST_DIR: bundledWebDist } : {}),
     });
 
     const migrationStamp = await this.computeMigrationStamp(server, databaseUrl);

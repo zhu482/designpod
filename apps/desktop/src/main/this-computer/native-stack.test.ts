@@ -970,13 +970,18 @@ describe("NativeStackController", () => {
     await explicitOff.stop();
   });
 
-  it("enables NODE_COMPILE_CACHE on child Node services and reuses Resources/web when server omits web/dist", async () => {
-    const serverDir = path.join(resourceDir, "designpod-server");
-    await mkdir(path.join(resourceDir, "web"), { recursive: true });
-    await writeFile(path.join(resourceDir, "web", "index.html"), "<html></html>");
+  it("enables NODE_COMPILE_CACHE on child Node services and reuses Resources/web when resourceDir is Resources/stack", async () => {
+    const appResourcesRoot = path.join(resourceDir, "app-resources");
+    const stackResDir = path.join(appResourcesRoot, "stack");
+    const serverDir = path.join(appResourcesRoot, "designpod-server");
+    await mkdir(stackResDir, { recursive: true });
+    await writeFile(path.join(stackResDir, STACK_ENV_TEMPLATE), TEMPLATE);
+    await mkdir(path.join(appResourcesRoot, "web"), { recursive: true });
+    await writeFile(path.join(appResourcesRoot, "web", "index.html"), "<html></html>");
     await mkdir(serverDir, { recursive: true });
 
     const built = harness({
+      resourceDir: stackResDir,
       installers: {
         server: async () => ({
           dir: serverDir,
@@ -1000,13 +1005,14 @@ describe("NativeStackController", () => {
     const [web] = built.byName("apps/web/dist-server/index.js");
     expect(api?.env.NODE_COMPILE_CACHE).toBe(path.join(stackDir, "cache", "v8-compile"));
     expect(web?.env.NODE_COMPILE_CACHE).toBe(path.join(stackDir, "cache", "v8-compile"));
-    expect(web?.env.DESIGNPOD_WEB_DIST_DIR).toBe(path.join(resourceDir, "web"));
+    expect(web?.env.DESIGNPOD_WEB_DIST_DIR).toBe(path.join(appResourcesRoot, "web"));
     await controller.stop();
 
     // When a hot-update or standalone server bundle ships its own apps/web/dist, do not override it.
     await mkdir(path.join(serverDir, "apps", "web", "dist"), { recursive: true });
     await writeFile(path.join(serverDir, "apps", "web", "dist", "index.html"), "<html>hot</html>");
     const second = harness({
+      resourceDir: stackResDir,
       installers: {
         server: async () => ({
           dir: serverDir,

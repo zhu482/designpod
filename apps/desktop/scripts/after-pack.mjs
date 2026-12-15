@@ -4,7 +4,7 @@
 // attribution and TCC permission prompts display DesignPod instead of "Electron".
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { copyFile, mkdir, readdir, rm } from "node:fs/promises";
+import { copyFile, mkdir, readdir, rm, symlink } from "node:fs/promises";
 import path from "node:path";
 
 const desktopRoot = path.resolve(import.meta.dirname, "..");
@@ -90,6 +90,13 @@ export default async function afterPack(context) {
       execFileSync("cp", ["-ac", sourceDir, targetDir], { stdio: "inherit" });
     } catch {
       execFileSync("cp", ["-a", sourceDir, targetDir], { stdio: "inherit" });
+    }
+    // Link `designpod-server/apps/web/dist` -> `../../../web` (Contents/Resources/web) so the
+    // standalone web server serves the single bundled web build with zero file duplication.
+    const webDistLink = path.join(targetDir, "apps", "web", "dist");
+    if (!existsSync(webDistLink) && existsSync(path.join(resourcesDir, "web", "index.html"))) {
+      await mkdir(path.dirname(webDistLink), { recursive: true });
+      await symlink("../../../web", webDistLink);
     }
   }
 

@@ -100,6 +100,17 @@ function findBuiltApp() {
 }
 
 function verifyArtifacts(appPath) {
+  log("Verifying packaged web & server entrypoints");
+  for (const rel of [
+    "Contents/Resources/web/index.html",
+    "Contents/Resources/designpod-server/apps/web/dist/index.html",
+    "Contents/Resources/designpod-server/manifest.json",
+  ]) {
+    if (!existsSync(path.join(appPath, rel))) {
+      throw new Error(`Packaged app is missing required runtime file: ${rel}`);
+    }
+  }
+
   log("Verifying packaged app-update.yml feed");
   const appUpdateYml = path.join(appPath, "Contents/Resources/app-update.yml");
   run(process.execPath, [releaseFeedScript, "--verify", appUpdateYml], {
