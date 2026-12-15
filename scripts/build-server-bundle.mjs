@@ -18,11 +18,12 @@
 //   worker   DATABASE_URL, DATA_DIR, SANDBOX_PROVIDER (and that provider's settings)
 //   web      API_PROXY_TARGET, SCREEN_PROXY_SECRET, WEB_HOST (127.0.0.1), WEB_PORT (5173),
 //            DESIGNPOD_HOST, DESIGNPOD_DESKTOP_STACK_TOKEN, DESIGNPOD_IMAGE_TAG
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { serverBuildOptions } from "./build-server.mjs";
 
@@ -94,8 +95,10 @@ const SKIP_PACKAGE_SUBPATHS = {
   "@prisma/dev": [/^dist\/runtime-assets(?:\/|$)/],
 };
 
+// Only strip top-level human-readable prose files (never directories or JS/JSON code,
+// because packages like `yaml` keep runtime modules under `dist/doc/`).
 const NODE_MODULE_TEST_DOC_CRUFT =
-  /(?:^|\/)(?:__tests__|tests?|docs?|examples?)(?:\/|$)|(?:^|\/)(?:README|CHANGELOG|CHANGES|HISTORY|CONTRIBUTING|AUTHORS)(?:\.[^/]*)?$|\.md$/i;
+  /^(?:README|CHANGELOG|CHANGES|HISTORY|CONTRIBUTING|AUTHORS)(?:\.(?:md|txt|rst|markdown))?$/i;
 
 function insidePackageSubpath(packageRoot, source) {
   const rel = path.relative(packageRoot, source).split(path.sep).join("/");
@@ -268,6 +271,67 @@ fs.writeFileSync(
   path.join(stage, "manifest.json"),
   `${JSON.stringify({ version, depsHash, entrypoints }, null, 2)}\n`,
 );
+
+function verifyStagedBundle(stageDir, stagedEntrypoints) {
+  const cleanEnv = {
+    PATH: process.env.PATH ?? "",
+    HOME: process.env.HOME ?? "",
+    TMPDIR: process.env.TMPDIR ?? tmpdir(),
+    NODE_ENV: "production",
+    DESIGNPOD_ENV_FILE: "none",
+  };
+  const fatalImportPattern =
+    /ERR_MODULE_NOT_FOUND|MODULE_NOT_FOUND|ERR_PACKAGE_PATH_NOT_EXPORTED|Cannot find module|Cannot find package|SyntaxError/i;
+
+  for (const [name, relPath] of Object.entries(stagedEntrypoints)) {
+    const entryUrl = pathToFileURL(path.join(stageDir, relPath)).href;
+    const result = spawnSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `await import(${JSON.stringify(entryUrl)}); process.exit(0);`,
+      ],
+      { cwd: stageDir, env: cleanEnv, encoding: "utf8", timeout: 15_000 },
+    );
+    const combined = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
+    if (result.error) {
+      throw new Error(`Staged entrypoint "${name}" failed to launch: ${result.error.message}`);
+    }
+    if (result.signal === "SIGTERM" || fatalImportPattern.test(combined)) {
+      throw new Error(
+        `Staged entrypoint "${name}" failed module resolution:\n${combined.slice(0, 1500)}`,
+      );
+    }
+    if (name === "web" && result.status !== 0) {
+      throw new Error(
+        `Staged entrypoint "web" exited with status ${result.status}:\n${combined.slice(0, 1500)}`,
+      );
+    }
+  }
+
+  const prismaCli = path.join(stageDir, "packages/db/node_modules/prisma/build/index.js");
+  if (!fs.existsSync(prismaCli)) {
+    throw new Error(`Bundled Prisma CLI not found at ${prismaCli}`);
+  }
+  const prismaResult = spawnSync(process.execPath, [prismaCli, "migrate", "deploy", "--help"], {
+    cwd: path.join(stageDir, "packages/db"),
+    env: cleanEnv,
+    encoding: "utf8",
+    timeout: 15_000,
+  });
+  if (prismaResult.error || prismaResult.status !== 0) {
+    throw new Error(
+      `Bundled Prisma CLI check failed: ${prismaResult.error?.message ?? prismaResult.stderr ?? prismaResult.stdout}`,
+    );
+  }
+
+  process.stdout.write(
+    `Verified staged entrypoints (${Object.keys(stagedEntrypoints).join(", ")}) + prisma CLI\n`,
+  );
+}
+
+verifyStagedBundle(stage, entrypoints);
 
 fs.mkdirSync(outDir, { recursive: true });
 if (unpacked) {
