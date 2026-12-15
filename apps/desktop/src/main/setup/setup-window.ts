@@ -108,7 +108,9 @@ function createSetupWindow() {
     win.show();
     win.focus();
   };
-  const fallbackShowTimer = setTimeout(revealSetup, 300);
+  // Wait for `ready-to-show` so the first frame paints before appearing; keep a 1.5s safety
+  // fallback (instead of 300ms) so cold launches never flash a blank unpainted frame.
+  const fallbackShowTimer = setTimeout(revealSetup, 1_500);
   fallbackShowTimer.unref?.();
   // Register ready-to-show before closed so single-listener test mocks preserve the closed handler.
   win.once("ready-to-show", () => {
@@ -204,6 +206,8 @@ type SetupIpcDeps = {
   settleLocalStack: () => Promise<void>;
   /** Runs once the app window is committed and setup is closed (e.g. pending deep link). */
   onAppReady?: () => void;
+  /** Non-null while the main process is already auto-opening the local stack after `start()`. */
+  inFlightInitialLocalOpen?: () => Promise<boolean> | null;
 };
 
 /** The setup window's IPC. The channel map keeps a connected DesignPod server from calling any of it. */
@@ -219,6 +223,7 @@ export function registerSetupIpc({
   stopStackLeftBehind,
   settleLocalStack,
   onAppReady,
+  inFlightInitialLocalOpen,
 }: SetupIpcDeps) {
   onAppReadyCallback = onAppReady;
   // Synchronous so the setup page has its language before it first paints.
@@ -241,10 +246,24 @@ export function registerSetupIpc({
     return probeServer(url, undefined, parsedHeaders);
   });
 
-  handleIpc("desktop.setup.save", (_event, payload) => {
+  handleIpc("desktop.setup.save", async (_event, payload) => {
+    const setup = parseSetupInput(payload);
+    if (setup?.mode === "new") {
+      const pending = inFlightInitialLocalOpen?.();
+      if (pending) {
+        const opened = await pending;
+        return opened
+          ? { ok: true }
+          : {
+              ok: false,
+              error:
+                desktop.setupError ??
+                t("Failed to connect to local studio. Please try again."),
+            };
+      }
+    }
     if (desktop.quitting || setupSaveInProgress || appOpener.busy())
       return { ok: false, error: t("A connection attempt is already running.") };
-    const setup = parseSetupInput(payload);
     if (setup === null) {
       return {
         ok: false,

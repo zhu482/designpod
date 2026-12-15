@@ -608,15 +608,15 @@ app.whenReady().then(async () => {
     await readUiLocale(userDataDir),
     app.getPreferredSystemLanguages()[0] ?? app.getLocale(),
   );
-  // If we just restarted to apply a shell update, reveal the loading splash immediately
-  // instead of leaving an empty desktop while local services re-boot.
+  // Remember if we just restarted to apply a shell update; reveal the splash only AFTER
+  // `registerSetupIpc()` registers `desktop.setup.locale` and `desktop.setup.state`, so the
+  // preload's synchronous locale IPC never fires against an unregistered channel.
   const restartMarkerPath = path.join(userDataDir, ".restarting-update");
   const restartMarkerStat = await statFile(restartMarkerPath).catch(() => null);
+  let restartedFromUpdate = false;
   if (restartMarkerStat !== null) {
     await unlinkFile(restartMarkerPath).catch(() => undefined);
-    if (Date.now() - restartMarkerStat.mtimeMs < 5 * 60_000) {
-      showSetupWindow();
-    }
+    restartedFromUpdate = Date.now() - restartMarkerStat.mtimeMs < 5 * 60_000;
   }
   const embeddedPostgres = resolveEmbeddedPostgres({
     resourcesPath: process.resourcesPath,
@@ -1056,6 +1056,7 @@ app.whenReady().then(async () => {
   handleIpc("desktop.update.check", () => desktop.desktopUpdater.check(true), updateState);
   handleIpc("desktop.update.download", () => desktop.desktopUpdater.download(), updateState);
   handleIpc("desktop.update.install", () => installUpdate(), updateState);
+  let initialLocalOpen: Promise<boolean> | null = null;
   registerSetupIpc({
     userDataDir,
     appOpener,
@@ -1075,13 +1076,18 @@ app.whenReady().then(async () => {
       }),
     settleLocalStack,
     onAppReady: () => deepLinks?.applyPending(),
+    inFlightInitialLocalOpen: () => initialLocalOpen,
   });
-  const openInitialServer = async (url: string) => {
-    if (!(await appOpener.open(url))) return;
+  const openInitialServer = async (url: string): Promise<boolean> => {
+    if (!(await appOpener.open(url))) return false;
     commitPendingAppSwitch();
     destroySetupWindow();
     void hotUpdateManager?.markBootHealthy();
+    return true;
   };
+  if (restartedFromUpdate) {
+    showSetupWindow();
+  }
   // Register before startup awaits so macOS dock clicks during probe/open are handled.
   deepLinks?.registerActivate();
   if (target.kind === "setup") {
@@ -1106,8 +1112,34 @@ app.whenReady().then(async () => {
     } else {
       // Missing, stale, foreign, or owned by another process: start the local
       // stack and display the sleek State 0 loading splash while booting.
-      void desktop.localStack.start();
+      // Hand off directly from the main process as soon as `start()` reaches
+      // `ready` so launch never stalls waiting for a setup-renderer IPC round-trip.
       showSetupWindow();
+      void desktop.localStack.start().then(async (state) => {
+        if (
+          state.phase !== "ready" ||
+          desktop.quitting ||
+          isSetupSaveInProgress() ||
+          appOpener.busy() ||
+          (desktop.mainWindow !== null && !desktop.mainWindow.isDestroyed())
+        ) {
+          return;
+        }
+        const readyUrl = desktop.localStack.webUrl();
+        const opening = (async () => {
+          if (desktop.currentSetup?.mode !== "new" || desktop.currentSetup.serverUrl !== readyUrl) {
+            desktop.currentSetup = { mode: "new", serverUrl: readyUrl };
+            await bestEffort("save local setup", writeSetup(userDataDir, desktop.currentSetup));
+          }
+          return openInitialServer(readyUrl);
+        })();
+        initialLocalOpen = opening;
+        try {
+          await opening;
+        } finally {
+          if (initialLocalOpen === opening) initialLocalOpen = null;
+        }
+      });
     }
   } else if (target.source !== "env") {
     const reachability = await probeServer(target.url, undefined, desktop.currentSetup?.headers);
