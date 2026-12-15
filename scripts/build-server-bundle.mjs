@@ -21,6 +21,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import { builtinModules } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -250,7 +251,7 @@ const started = Date.now();
 fs.mkdirSync(stage, { recursive: true });
 
 // 1. Bundle entrypoints with pure-JS npm deps inlined + code-split into `chunks/`.
-const { resolvedExternals } = await buildSlimServerEntrypoints({
+const { metafile, resolvedExternals } = await buildSlimServerEntrypoints({
   repo,
   outDir: stage,
   entrypoints: ENTRYPOINTS,
@@ -325,7 +326,7 @@ fs.writeFileSync(
   `${JSON.stringify({ version, depsHash, entrypoints }, null, 2)}\n`,
 );
 
-function verifyStagedBundle(stageDir, stagedEntrypoints) {
+function verifyStagedBundle(stageDir, stagedEntrypoints, bundleMetafile) {
   const cleanEnv = {
     PATH: process.env.PATH ?? "",
     HOME: process.env.HOME ?? "",
@@ -362,6 +363,32 @@ function verifyStagedBundle(stageDir, stagedEntrypoints) {
         `Staged entrypoint "web" exited with status ${result.status}:\n${combined.slice(0, 1500)}`,
       );
     }
+  }
+
+  // Structural AST guard (via esbuild metafile): ensure NO generated entrypoint or lazy chunk
+  // has a static top-level `import ... from "<pkg>"` pointing to a package absent from `stage/node_modules`.
+  const nodeBuiltins = new Set(builtinModules);
+  const staticImportFailures = [];
+  const barePkg = (spec) =>
+    spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0];
+  for (const [outFile, info] of Object.entries(bundleMetafile.outputs ?? {})) {
+    for (const imp of info.imports ?? []) {
+      if (!imp.external || imp.kind !== "import-statement") continue;
+      const spec = imp.path;
+      if (!spec || spec.startsWith(".") || spec.startsWith("node:") || nodeBuiltins.has(spec)) {
+        continue;
+      }
+      const pkg = barePkg(spec);
+      if (nodeBuiltins.has(pkg)) continue;
+      if (!fs.existsSync(path.join(stageDir, "node_modules", pkg))) {
+        staticImportFailures.push(`${path.relative(stageDir, path.resolve(repo, outFile))} -> ${spec}`);
+      }
+    }
+  }
+  if (staticImportFailures.length > 0) {
+    throw new Error(
+      `Staged bundle contains static imports to unbundled packages:\n${staticImportFailures.slice(0, 20).join("\n")}`,
+    );
   }
 
   const migrationsDir = path.join(stageDir, "packages/db/prisma/migrations");
@@ -401,7 +428,7 @@ function verifyStagedBundle(stageDir, stagedEntrypoints) {
   );
 }
 
-verifyStagedBundle(stage, entrypoints);
+verifyStagedBundle(stage, entrypoints, metafile);
 
 fs.mkdirSync(outDir, { recursive: true });
 if (unpacked) {

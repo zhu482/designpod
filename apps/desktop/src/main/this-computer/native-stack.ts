@@ -624,8 +624,11 @@ export class NativeStackController extends StackLifecycle {
     return `embedded:${info.ino}:${Math.trunc(info.birthtimeMs)}:${Math.trunc(info.mtimeMs)}`;
   }
 
-  private async computeMigrationStamp(serverDir: string): Promise<string | null> {
-    const migrationsDir = path.join(serverDir, "packages", "db", "prisma", "migrations");
+  private async computeMigrationStamp(
+    server: { dir: string; manifest: ServerManifest },
+    databaseUrl: string,
+  ): Promise<string | null> {
+    const migrationsDir = path.join(server.dir, "packages", "db", "prisma", "migrations");
     const entries = await readdir(migrationsDir, { withFileTypes: true }).catch(() => null);
     if (!entries) return null;
     const dirs = entries
@@ -634,6 +637,11 @@ export class NativeStackController extends StackLifecycle {
       .sort();
     const hash = createHash("sha256");
     hash.update(this.activeDatabaseIdentity ?? "unknown");
+    hash.update(`\0v:${server.manifest.version}\0d:${server.manifest.depsHash ?? ""}`);
+    // Strip transient port from databaseUrl while keeping login/password/database so a
+    // regenerated runtime password always re-runs `provisionRuntimeRole`.
+    const normalizedDbUrl = databaseUrl.replace(/@127\.0\.0\.1:\d+\//, "@127.0.0.1/");
+    hash.update(`\0u:${normalizedDbUrl}`);
     let count = 0;
     for (const dirName of dirs) {
       const sql = await readFile(path.join(migrationsDir, dirName, "migration.sql"), "utf8").catch(
@@ -752,7 +760,7 @@ export class NativeStackController extends StackLifecycle {
       ...(useResourceWebDist ? { DESIGNPOD_WEB_DIST_DIR: bundledWebDist } : {}),
     });
 
-    const migrationStamp = await this.computeMigrationStamp(server.dir);
+    const migrationStamp = await this.computeMigrationStamp(server, databaseUrl);
     const savedStamp =
       migrationStamp !== null && !options.forceMigrate
         ? (await readPrivateFile(this.dir(MIGRATION_STAMP_FILE), 256))?.trim()
