@@ -9,11 +9,14 @@
 //   DESIGNPOD_R2_RELEASE_DEST     rclone destination  (default: odb-r2:odb-assets/releases/desktop)
 //   DESIGNPOD_HOMEBREW_TAP_REPO   Homebrew tap repo   (default: zhu482/homebrew-designpod, "off" to skip)
 //   APPLE_KEYCHAIN_PROFILE        notarytool keychain profile (default: designpod-notarize)
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { promisify } from "node:util";
 import { parse } from "yaml";
+
+const execFileAsync = promisify(execFile);
 
 const desktopRoot = path.resolve(import.meta.dirname, "..");
 const repoRoot = path.resolve(desktopRoot, "../..");
@@ -228,11 +231,32 @@ function updateReadmeDownloadLinks(version) {
 
 async function uploadToR2(version, latestMacPath) {
   const assets = collectUploadFiles(version);
-  log(`Uploading ${assets.length} artifact(s) to ${r2Dest}`);
-  for (const file of assets) {
-    process.stdout.write(`  -> ${path.basename(file)}\n`);
-    run("rclone", ["copyto", file, `${r2Dest}/${path.basename(file)}`, "--progress"]);
-  }
+  log(`Uploading ${assets.length} artifact(s) in parallel to ${r2Dest}`);
+  const uploadStarted = Date.now();
+  await Promise.all(
+    assets.map(async (file) => {
+      const name = path.basename(file);
+      process.stdout.write(`  -> [start] ${name}\n`);
+      const t0 = Date.now();
+      await execFileAsync(
+        "rclone",
+        [
+          "copyto",
+          file,
+          `${r2Dest}/${name}`,
+          "--s3-upload-concurrency=8",
+          "--s3-chunk-size=32M",
+        ],
+        { cwd: repoRoot, env: process.env, maxBuffer: 10 * 1024 * 1024 },
+      );
+      process.stdout.write(
+        `  -> [done]  ${name} (${((Date.now() - t0) / 1000).toFixed(1)}s)\n`,
+      );
+    }),
+  );
+  process.stdout.write(
+    `Uploaded ${assets.length} artifact(s) in ${((Date.now() - uploadStarted) / 1000).toFixed(1)}s\n`,
+  );
 
   // Publish latest-mac.yml LAST so clients never observe a half-uploaded release.
   log(`Publishing latest-mac.yml to ${r2Dest}/latest-mac.yml`);

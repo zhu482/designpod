@@ -66,31 +66,27 @@ export function serverBuildOptions(entry, outfile) {
 
 /**
  * Packages that must stay external in the slim desktop server bundle because they ship native
- * binaries (.node/.dylib), read runtime assets from disk relative to their package directory,
- * or instrument Node module loading. Every other pure-JS npm package is tree-shaken and
- * code-split directly into the ESM entrypoints + lazy `chunks/*.js`.
+ * binaries (.node/.dylib) or read runtime assets from disk relative to their package directory.
+ * Every other pure-JS npm package is tree-shaken and code-split into `chunks/*.js`.
  */
 export const SLIM_EXTERNAL_PACKAGES = new Set([
   "sharp",
   "koffi",
-  "fsevents",
   "agent-browser",
-  "prisma",
   "@prisma/client",
   "@prisma/adapter-pg",
-  "@prisma/engines",
   "pg",
-  "pg-native",
   "graphile-worker",
   "jsdom",
   "mermaid",
-  "@sentry/node",
-  "@opentelemetry/instrumentation",
-  "import-in-the-middle",
-  "require-in-the-middle",
 ]);
 
-/** Optional native/runtime peer imports that third-party packages guard with try/catch. */
+/**
+ * Optional cloud-only / opt-in telemetry SDKs and peer drivers that are only dynamically imported
+ * behind explicit server-only config (`SANDBOX_PROVIDER=kubernetes|wuying`, `SENTRY_DSN`,
+ * `OTEL_EXPORTER_OTLP_ENDPOINT`) and never execute on local desktop installs. Marked external
+ * without staging their package trees into the desktop bundle.
+ */
 const OPTIONAL_EXTERNAL_STUBS = new Set([
   "bufferutil",
   "utf-8-validate",
@@ -99,7 +95,30 @@ const OPTIONAL_EXTERNAL_STUBS = new Set([
   "pnpapi",
   "pg-native",
   "fsevents",
+  "prisma",
+  "@prisma/engines",
+  "@sentry/node",
+  "@opentelemetry/sdk-trace",
+  "@opentelemetry/sdk-logs",
+  "@opentelemetry/sdk-metrics",
+  "@opentelemetry/exporter-trace-otlp-http",
+  "@opentelemetry/exporter-logs-otlp-http",
+  "@opentelemetry/exporter-metrics-otlp-http",
+  "@opentelemetry/resources",
+  "@opentelemetry/instrumentation",
+  "@photon-ai/otel",
+  "import-in-the-middle",
+  "require-in-the-middle",
+  "@kubernetes/client-node",
+  "@alicloud/ecd20200930",
+  "@alicloud/openapi-client",
+  "@alicloud/tea-util",
+  "@alicloud/gateway-pop",
 ]);
+
+function isOptionalOmittedPackage(pkg) {
+  return OPTIONAL_EXTERNAL_STUBS.has(pkg) || pkg.startsWith("@alicloud/darabonba-");
+}
 
 function barePackageName(specifier) {
   if (specifier.startsWith("@")) return specifier.split("/").slice(0, 2).join("/");
@@ -130,8 +149,7 @@ export async function buildSlimServerEntrypoints({ repo, outDir, entrypoints }) 
     platform: "node",
     format: "esm",
     target: "node24",
-    minifySyntax: true,
-    minifyWhitespace: true,
+    minify: true,
     sourcemap: false,
     metafile: true,
     conditions: ["node"],
@@ -154,7 +172,10 @@ export async function buildSlimServerEntrypoints({ repo, outDir, entrypoints }) 
             }
             if (args.path.startsWith("@designpod/")) return undefined;
             const pkg = barePackageName(args.path);
-            if (!SLIM_EXTERNAL_PACKAGES.has(pkg) && !OPTIONAL_EXTERNAL_STUBS.has(pkg)) {
+            if (isOptionalOmittedPackage(pkg)) {
+              return { path: args.path, external: true };
+            }
+            if (!SLIM_EXTERNAL_PACKAGES.has(pkg)) {
               return undefined;
             }
             const resolved = await builder.resolve(args.path, {
@@ -164,9 +185,6 @@ export async function buildSlimServerEntrypoints({ repo, outDir, entrypoints }) 
               pluginData: { inner: true },
             });
             if (resolved.errors.length > 0) {
-              if (OPTIONAL_EXTERNAL_STUBS.has(pkg)) {
-                return { path: args.path, external: true };
-              }
               return { errors: resolved.errors };
             }
             if (!resolvedExternals.has(pkg)) {

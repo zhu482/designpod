@@ -171,7 +171,9 @@ export function createWebServer(root: string, env: NodeJS.ProcessEnv): http.Serv
     (name) => env[name],
     createServiceLogger({ service: "odb-web" }),
   );
-  const dist = path.join(root, "dist");
+  const dist = env.DESIGNPOD_WEB_DIST_DIR?.trim()
+    ? path.resolve(env.DESIGNPOD_WEB_DIST_DIR.trim())
+    : path.join(root, "dist");
   const chain: Middleware[] = [];
   const server = http.createServer((req, res) => {
     let index = 0;

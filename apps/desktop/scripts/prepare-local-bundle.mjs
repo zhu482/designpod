@@ -322,7 +322,12 @@ async function prepareServerBundle() {
   await mkdir(buildRoot, { recursive: true });
   execFileSync(
     process.execPath,
-    [path.join(repoRoot, "scripts", "build-server-bundle.mjs"), buildRoot, "--unpacked"],
+    [
+      path.join(repoRoot, "scripts", "build-server-bundle.mjs"),
+      buildRoot,
+      "--unpacked",
+      "--no-web-dist",
+    ],
     { cwd: repoRoot, stdio: "inherit" },
   );
 

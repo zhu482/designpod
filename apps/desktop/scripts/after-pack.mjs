@@ -72,6 +72,14 @@ export default async function afterPack(context) {
   const appPath = path.join(context.appOutDir, `${productName}.app`);
   const resourcesDir = path.join(appPath, "Contents", "Resources");
 
+  // Drop wrong-architecture unpacked koffi binaries on single-arch macOS builds (1=x64, 3=arm64).
+  const unpackedKoromix = path.join(resourcesDir, "app.asar.unpacked", "node_modules", "@koromix");
+  if (context.arch === 3) {
+    await rm(path.join(unpackedKoromix, "koffi-darwin-x64"), { recursive: true, force: true });
+  } else if (context.arch === 1) {
+    await rm(path.join(unpackedKoromix, "koffi-darwin-arm64"), { recursive: true, force: true });
+  }
+
   const sourceDir = path.join(desktopRoot, "build", "designpod-server");
   await rm(path.join(resourcesDir, "odb-server"), { recursive: true, force: true });
   if (existsSync(path.join(sourceDir, "manifest.json"))) {

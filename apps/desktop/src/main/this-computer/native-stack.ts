@@ -2,7 +2,8 @@
 // loopback, the database as the official Postgres image in a VM of its own, and bot computers as
 // VMs through the `local-vm` sandbox provider, all through the same computer runtime.
 // Drives the same state and events as the Docker controller, so the setup screen is unchanged.
-import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { connect } from "node:net";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -75,6 +76,8 @@ const NATIVE_OWNER = "odb";
 const NATIVE_DATABASE = "odb";
 /** Written once a Docker move has copied everything, so a cut-short move reruns. */
 const DOCKER_IMPORTED = ".docker-imported";
+/** Stores the SHA-256 fingerprint of applied SQL migrations + DB identity to skip no-op migrate spawns. */
+const MIGRATION_STAMP_FILE = ".migrations-applied";
 const COMPUTER_IMAGE = "ghcr.io/designpod-ai/computer";
 const POSTGRES_LISTENING = "listening on IPv4 address";
 const POSTGRES_READY = "database system is ready to accept connections";
@@ -263,6 +266,7 @@ export class NativeStackController extends StackLifecycle {
   private activeStackEnv: Map<string, string> | null = null;
   private activeApiPort: number | null = null;
   private activeWebPort: number | null = null;
+  private activeDatabaseIdentity: string | null = null;
   private activeServerDir: string | null = null;
 
   constructor(private readonly deps: NativeStackDeps) {
@@ -605,8 +609,41 @@ export class NativeStackController extends StackLifecycle {
     this.activeStackEnv = stackEnv;
     this.activeApiPort = ports.api;
     this.activeWebPort = chosenWeb;
+    this.activeDatabaseIdentity = await this.computeDatabaseIdentity(embeddedPg !== null);
 
-    await this.runMigrationsAndStartAppServices(server, signal, true);
+    await this.runMigrationsAndStartAppServices(server, signal, true, {
+      forceMigrate: moving,
+    });
+  }
+
+  private async computeDatabaseIdentity(isEmbedded: boolean): Promise<string> {
+    if (!isEmbedded) return `container:${DATABASE_CONTAINER}`;
+    const pgVersionPath = path.join(this.dir("pgdata"), "PG_VERSION");
+    const info = await stat(pgVersionPath).catch(() => null);
+    if (!info) return "embedded:uninitialized";
+    return `embedded:${info.ino}:${Math.trunc(info.birthtimeMs)}:${Math.trunc(info.mtimeMs)}`;
+  }
+
+  private async computeMigrationStamp(serverDir: string): Promise<string | null> {
+    const migrationsDir = path.join(serverDir, "packages", "db", "prisma", "migrations");
+    const entries = await readdir(migrationsDir, { withFileTypes: true }).catch(() => null);
+    if (!entries) return null;
+    const dirs = entries
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort();
+    const hash = createHash("sha256");
+    hash.update(this.activeDatabaseIdentity ?? "unknown");
+    let count = 0;
+    for (const dirName of dirs) {
+      const sql = await readFile(path.join(migrationsDir, dirName, "migration.sql"), "utf8").catch(
+        () => null,
+      );
+      if (sql === null) continue;
+      hash.update(`\0${dirName}\0${sql}`);
+      count++;
+    }
+    return count > 0 ? hash.digest("hex") : null;
   }
 
   /**
@@ -654,6 +691,7 @@ export class NativeStackController extends StackLifecycle {
         { dir: next.dir, manifest },
         swapController.signal,
         false,
+        { forceMigrate: false },
       );
     } catch (error) {
       await this.stopAppServicesOnly();
@@ -665,6 +703,7 @@ export class NativeStackController extends StackLifecycle {
     server: { dir: string; manifest: ServerManifest },
     signal: AbortSignal,
     emitLifecyclePhases: boolean,
+    options: { forceMigrate?: boolean } = {},
   ): Promise<void> {
     const databaseUrl = this.activeDatabaseUrl!;
     const migrationUrl = this.activeMigrationUrl!;
@@ -674,38 +713,6 @@ export class NativeStackController extends StackLifecycle {
     const chosenWeb = this.activeWebPort!;
     const runtimeCli = this.activeRuntimeCli;
 
-    const migrated = await this.deps.run(
-      this.deps.nodeBinary,
-      [path.join(server.dir, server.manifest.entrypoints.migrate)],
-      {
-        cwd: server.dir,
-        env: {
-          ...this.nodeEnv(),
-          DATABASE_URL: databaseUrl,
-          DATABASE_MIGRATION_URL: migrationUrl,
-          DESIGNPOD_DB_PACKAGE_DIR: path.join(server.dir, "packages", "db"),
-        },
-        timeoutMs: MIGRATE_TIMEOUT_MS,
-        signal,
-        onLine: (line) => this.push({ type: "output", line }),
-      },
-    );
-    if (migrated.code !== 0) throw new StartFailure(servicesFailed());
-
-    const computerImage = `${stackEnv.get("DESIGNPOD_COMPUTER_IMAGE") || COMPUTER_IMAGE}:${this.activeImageTag}`;
-    const appEnv = this.appEnv(stackEnv, {
-      DATABASE_URL: databaseUrl,
-      ...(runtimeCli !== null
-        ? {
-            SANDBOX_PROVIDER: "local-vm",
-            LOCAL_VM_CLI: runtimeCli,
-            LOCAL_VM_COMPUTER_IMAGE: computerImage,
-          }
-        : {
-            SANDBOX_PROVIDER: "none",
-          }),
-      DESIGNPOD_DESKTOP_STACK_TOKEN: stackToken,
-    });
     const entry = (name: keyof ServerManifest["entrypoints"]) =>
       path.join(server.dir, server.manifest.entrypoints[name]);
     const node = (name: string, args: string[], env: Record<string, string>) =>
@@ -717,16 +724,14 @@ export class NativeStackController extends StackLifecycle {
         env,
         stopSignal: "SIGTERM",
       });
-    const api = node("api", [entry("api")], {
-      ...appEnv,
-      API_HOST: "127.0.0.1",
-      API_PORT: String(apiPort),
-      AUTH_PASSWORD_ENABLED: stackEnv.get("AUTH_PASSWORD_ENABLED") || "true",
-      AUTH_BREACHED_PASSWORD_CHECK_ENABLED:
-        stackEnv.get("AUTH_BREACHED_PASSWORD_CHECK_ENABLED") || "false",
-    });
-    // Busy runs allocate fast; a larger young generation cuts the worker's garbage collection.
-    const worker = node("worker", ["--max-semi-space-size=64", entry("worker")], appEnv);
+
+    // When the desktop shell ships `Contents/Resources/web` without duplicating `apps/web/dist`
+    // inside `designpod-server`, point the standalone web server at `Resources/web`. Hot-update
+    // bundles keep their own `apps/web/dist` symlink so they naturally take precedence.
+    const bundledWebDist = path.join(this.deps.resourceDir, "web");
+    const useResourceWebDist =
+      !this.deps.exists(path.join(server.dir, "apps", "web", "dist", "index.html")) &&
+      this.deps.exists(path.join(bundledWebDist, "index.html"));
     const web = node("web", [entry("web")], {
       ...this.nodeEnv(),
       ...Object.fromEntries(
@@ -744,20 +749,88 @@ export class NativeStackController extends StackLifecycle {
         .join(","),
       DESIGNPOD_DESKTOP_STACK_TOKEN: stackToken,
       DESIGNPOD_IMAGE_TAG: this.activeImageTag,
+      ...(useResourceWebDist ? { DESIGNPOD_WEB_DIST_DIR: bundledWebDist } : {}),
     });
-    for (const service of [api, worker, web]) service.start();
+
+    const migrationStamp = await this.computeMigrationStamp(server.dir);
+    const savedStamp =
+      migrationStamp !== null && !options.forceMigrate
+        ? (await readPrivateFile(this.dir(MIGRATION_STAMP_FILE), 256))?.trim()
+        : null;
+    const needsMigrate = migrationStamp === null || options.forceMigrate || savedStamp !== migrationStamp;
+
+    // `web` only serves static assets and proxies `/api`; boot it in parallel with migrations.
+    web.start();
+    if (needsMigrate) {
+      let migrated: { code: number | null };
+      try {
+        migrated = await this.deps.run(
+          this.deps.nodeBinary,
+          [entry("migrate")],
+          {
+            cwd: server.dir,
+            env: {
+              ...this.nodeEnv(),
+              DATABASE_URL: databaseUrl,
+              DATABASE_MIGRATION_URL: migrationUrl,
+              DESIGNPOD_DB_PACKAGE_DIR: path.join(server.dir, "packages", "db"),
+            },
+            timeoutMs: MIGRATE_TIMEOUT_MS,
+            signal,
+            onLine: (line) => this.push({ type: "output", line }),
+          },
+        );
+      } catch (error) {
+        await web.stop();
+        this.services = this.services.filter((service) => service !== web);
+        throw error;
+      }
+      if (migrated.code !== 0) {
+        await web.stop();
+        this.services = this.services.filter((service) => service !== web);
+        throw new StartFailure(servicesFailed());
+      }
+      if (migrationStamp !== null) {
+        await writePrivateFile(this.dir(MIGRATION_STAMP_FILE), `${migrationStamp}\n`);
+      }
+    }
+
+    const computerImage = `${stackEnv.get("DESIGNPOD_COMPUTER_IMAGE") || COMPUTER_IMAGE}:${this.activeImageTag}`;
+    const appEnv = this.appEnv(stackEnv, {
+      DATABASE_URL: databaseUrl,
+      ...(runtimeCli !== null
+        ? {
+            SANDBOX_PROVIDER: "local-vm",
+            LOCAL_VM_CLI: runtimeCli,
+            LOCAL_VM_COMPUTER_IMAGE: computerImage,
+          }
+        : {
+            SANDBOX_PROVIDER: "none",
+          }),
+      DESIGNPOD_DESKTOP_STACK_TOKEN: stackToken,
+    });
+    const api = node("api", [entry("api")], {
+      ...appEnv,
+      API_HOST: "127.0.0.1",
+      API_PORT: String(apiPort),
+      AUTH_PASSWORD_ENABLED: stackEnv.get("AUTH_PASSWORD_ENABLED") || "true",
+      AUTH_BREACHED_PASSWORD_CHECK_ENABLED:
+        stackEnv.get("AUTH_BREACHED_PASSWORD_CHECK_ENABLED") || "false",
+    });
+    // Busy runs allocate fast; a larger young generation cuts the worker's garbage collection.
+    const worker = node("worker", ["--max-semi-space-size=64", entry("worker")], appEnv);
+    for (const service of [api, worker]) service.start();
 
     if (emitLifecyclePhases) this.push({ type: "wait-start" });
     const sleep = this.deps.sleep ?? defaultSleep;
     const deadline = Date.now() + (this.deps.healthTimeoutMs ?? STACK_HEALTH_TIMEOUT_MS);
     const appServices = [api, worker, web];
     const crashed = () => {
-      const deadApp = appServices.find((service) => !service.alive);
-      if (deadApp) return deadApp;
       const deadDb = this.services.find(
         (service) => service.spec.name === "postgres" && !service.alive,
       );
-      return deadDb;
+      if (deadDb) return deadDb;
+      return appServices.find((service) => !service.alive);
     };
     let apiHealthy = false;
     while (!signal.aborted) {
@@ -1186,6 +1259,7 @@ export class NativeStackController extends StackLifecycle {
       ELECTRON_RUN_AS_NODE: "1",
       DESIGNPOD_ENV_FILE: "none",
       NODE_ENV: "production",
+      NODE_COMPILE_CACHE: this.deps.env.NODE_COMPILE_CACHE ?? this.dir("cache", "v8-compile"),
     };
   }
 

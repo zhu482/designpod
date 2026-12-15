@@ -30,9 +30,14 @@ const repo = path.resolve(import.meta.dirname, "..");
 const store = path.join(repo, "node_modules", ".pnpm");
 const rawArgs = process.argv.slice(2);
 const unpacked = rawArgs.includes("--unpacked");
-const [outArg, downloadBase] = rawArgs.filter((arg) => arg !== "--unpacked");
+const noWebDist = rawArgs.includes("--no-web-dist");
+const [outArg, downloadBase] = rawArgs.filter(
+  (arg) => arg !== "--unpacked" && arg !== "--no-web-dist",
+);
 if (!outArg) {
-  throw new Error("Usage: build-server-bundle.mjs <out-dir> [download-base-url] [--unpacked]");
+  throw new Error(
+    "Usage: build-server-bundle.mjs <out-dir> [download-base-url] [--unpacked] [--no-web-dist]",
+  );
 }
 const outDir = path.resolve(outArg);
 
@@ -101,6 +106,13 @@ function isSkippedPackage(name) {
 const SKIP_PACKAGE_SUBPATHS = {
   "@prisma/studio-core": [/^dist\/ui(?:\/|$)/, /^dist\/metafile-.*\.json$/],
   "@prisma/dev": [/^dist\/runtime-assets(?:\/|$)/],
+  // The ESM generated Prisma client exclusively loads `query_compiler_fast_bg.postgresql{.wasm-base64,}.mjs`.
+  // Strip CJS duplicate, `small` variant, and edge compiler (~9.2 MB unused at desktop runtime).
+  "@prisma/client": [
+    /^runtime\/query_compiler_fast_bg\.postgresql\.wasm-base64\.js$/,
+    /^runtime\/query_compiler_small_bg\./,
+    /^runtime\/wasm-compiler-edge\./,
+  ],
   // The platform package `@agent-browser/cli-<platform>-<arch>` already provides the native binary;
   // strip the duplicate 20 MB binary shipped inside the wrapper `agent-browser` package.
   "agent-browser": [/^bin\/agent-browser-(?:darwin|linux|win32)/],
@@ -291,7 +303,9 @@ for (const rel of [
   const full = path.join(repo, rel);
   if (fs.existsSync(full)) copy(full);
 }
-copy(path.join(repo, "apps/web/dist"));
+if (!noWebDist) {
+  copy(path.join(repo, "apps/web/dist"));
+}
 for (const extra of EXTRA_PATHS) copy(path.join(repo, extra));
 
 const stagedStoreDir = path.join(stage, "node_modules", ".pnpm");
@@ -318,6 +332,7 @@ function verifyStagedBundle(stageDir, stagedEntrypoints) {
     TMPDIR: process.env.TMPDIR ?? tmpdir(),
     NODE_ENV: "production",
     DESIGNPOD_ENV_FILE: "none",
+    ...(noWebDist ? { DESIGNPOD_WEB_DIST_DIR: path.join(repo, "apps/web/dist") } : {}),
   };
   const fatalImportPattern =
     /ERR_MODULE_NOT_FOUND|MODULE_NOT_FOUND|ERR_PACKAGE_PATH_NOT_EXPORTED|Cannot find module|Cannot find package|SyntaxError/i;

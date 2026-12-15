@@ -969,6 +969,111 @@ describe("NativeStackController", () => {
     expect(apiOff?.env.NODE_USE_ENV_PROXY).toBe("0");
     await explicitOff.stop();
   });
+
+  it("enables NODE_COMPILE_CACHE on child Node services and reuses Resources/web when server omits web/dist", async () => {
+    const serverDir = path.join(resourceDir, "designpod-server");
+    await mkdir(path.join(resourceDir, "web"), { recursive: true });
+    await writeFile(path.join(resourceDir, "web", "index.html"), "<html></html>");
+    await mkdir(serverDir, { recursive: true });
+
+    const built = harness({
+      installers: {
+        server: async () => ({
+          dir: serverDir,
+          manifest: {
+            version: "1.0.0",
+            entrypoints: {
+              api: "apps/api/dist/index.js",
+              worker: "apps/worker/dist/index.js",
+              web: "apps/web/dist-server/index.js",
+              migrate: "apps/api/dist/cli/migrate-database.js",
+            },
+          },
+        }),
+        containerRuntime: async () => ({ cli: CLI, ours: false }),
+      },
+    });
+    const controller = new NativeStackController(built.deps);
+    expect((await controller.start()).phase).toBe("ready");
+
+    const [api] = built.byName("apps/api/dist/index.js");
+    const [web] = built.byName("apps/web/dist-server/index.js");
+    expect(api?.env.NODE_COMPILE_CACHE).toBe(path.join(stackDir, "cache", "v8-compile"));
+    expect(web?.env.NODE_COMPILE_CACHE).toBe(path.join(stackDir, "cache", "v8-compile"));
+    expect(web?.env.DESIGNPOD_WEB_DIST_DIR).toBe(path.join(resourceDir, "web"));
+    await controller.stop();
+
+    // When a hot-update or standalone server bundle ships its own apps/web/dist, do not override it.
+    await mkdir(path.join(serverDir, "apps", "web", "dist"), { recursive: true });
+    await writeFile(path.join(serverDir, "apps", "web", "dist", "index.html"), "<html>hot</html>");
+    const second = harness({
+      installers: {
+        server: async () => ({
+          dir: serverDir,
+          manifest: {
+            version: "1.0.0",
+            entrypoints: {
+              api: "apps/api/dist/index.js",
+              worker: "apps/worker/dist/index.js",
+              web: "apps/web/dist-server/index.js",
+              migrate: "apps/api/dist/cli/migrate-database.js",
+            },
+          },
+        }),
+        containerRuntime: async () => ({ cli: CLI, ours: false }),
+      },
+    });
+    const hotController = new NativeStackController(second.deps);
+    expect((await hotController.start()).phase).toBe("ready");
+    const [hotWeb] = second.byName("apps/web/dist-server/index.js");
+    expect(hotWeb?.env.DESIGNPOD_WEB_DIST_DIR).toBeUndefined();
+    await hotController.stop();
+  });
+
+  it("skips migrate-database.js on restart when migrations are unchanged and reruns when a migration is added", async () => {
+    const serverDir = path.join(resourceDir, "designpod-server");
+    const mig0 = path.join(serverDir, "packages", "db", "prisma", "migrations", "0001_init");
+    await mkdir(mig0, { recursive: true });
+    await writeFile(path.join(mig0, "migration.sql"), "CREATE TABLE t1 (id INT);");
+
+    const built = harness({
+      installers: {
+        server: async () => ({
+          dir: serverDir,
+          manifest: {
+            version: "1.0.0",
+            entrypoints: {
+              api: "apps/api/dist/index.js",
+              worker: "apps/worker/dist/index.js",
+              web: "apps/web/dist-server/index.js",
+              migrate: "apps/api/dist/cli/migrate-database.js",
+            },
+          },
+        }),
+        containerRuntime: async () => ({ cli: CLI, ours: false }),
+      },
+    });
+    const migrateCalls = () =>
+      built.runs.filter((call) => call.args[0]?.endsWith("migrate-database.js")).length;
+
+    const controller = new NativeStackController(built.deps);
+    expect((await controller.start()).phase).toBe("ready");
+    expect(migrateCalls()).toBe(1);
+    await controller.stop();
+
+    // Unchanged migrations -> second launch skips spawning migrate-database.js.
+    expect((await controller.start()).phase).toBe("ready");
+    expect(migrateCalls()).toBe(1);
+    await controller.stop();
+
+    // Adding a new migration invalidates the stamp -> migrate runs again.
+    const mig1 = path.join(serverDir, "packages", "db", "prisma", "migrations", "0002_add_col");
+    await mkdir(mig1, { recursive: true });
+    await writeFile(path.join(mig1, "migration.sql"), "ALTER TABLE t1 ADD COLUMN name TEXT;");
+    expect((await controller.start()).phase).toBe("ready");
+    expect(migrateCalls()).toBe(2);
+    await controller.stop();
+  });
 });
 
 describe("postgresAnswers", () => {
