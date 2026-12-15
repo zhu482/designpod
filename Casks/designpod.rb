@@ -1,8 +1,8 @@
 cask "designpod" do
   arch arm: "arm64"
 
-  version "0.16.5"
-  sha256 "845825ad6cb7f7d0893a20485b21b764b41d9411b7dd810f6e74a284069cbcd8"
+  version "0.16.6"
+  sha256 "91269db82bba0aa959d42bce19d4af5b107d244e6a6fe9715712995c64fa93ca"
 
   url "https://assets.bezier.top/releases/desktop/DesignPod-#{version}-#{arch}.dmg"
   name "DesignPod"

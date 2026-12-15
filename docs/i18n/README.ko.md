@@ -268,7 +268,7 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 
 내장 PostgreSQL 16과 전체 백엔드가 함께 패키징되어 있어 **Docker 없이** 바로 실행됩니다. Apple 서명 및 공증을 완료했으며 앱 내 차등 자동 업데이트를 지원합니다:
 
-- **직접 다운로드 (Apple Silicon)**: [DesignPod-0.16.5-arm64.dmg 다운로드](https://assets.bezier.top/releases/desktop/DesignPod-0.16.5-arm64.dmg)
+- **직접 다운로드 (Apple Silicon)**: [DesignPod-0.16.6-arm64.dmg 다운로드](https://assets.bezier.top/releases/desktop/DesignPod-0.16.6-arm64.dmg)
 - **Homebrew로 설치**:
   ```bash
   brew tap zhu482/designpod
