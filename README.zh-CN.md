@@ -269,7 +269,7 @@ components:    # 组件级 Token 绑定（navbar / button / card / input 等）
 
 内置原生 PostgreSQL 16 与完整后端服务，**无需安装 Docker**，已通过 Apple 官方签名与公证，支持应用内一键增量自动更新：
 
-- **直接下载安装包（Apple Silicon）**：[下载 DesignPod-0.16.7-arm64.dmg](https://assets.bezier.top/releases/desktop/DesignPod-0.16.7-arm64.dmg)
+- **直接下载安装包（Apple Silicon）**：[下载 DesignPod-0.16.8-arm64.dmg](https://assets.bezier.top/releases/desktop/DesignPod-0.16.8-arm64.dmg)
 - **Homebrew 一行安装**：
   ```bash
   brew tap zhu482/designpod
