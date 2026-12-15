@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const source = path.join(root, "native", "ocr");
 const out = path.join(root, "build", "ocr");
-const helper = path.join(out, "odb-ocr");
+const helper = path.join(out, "designpod-ocr");
 const MACOS_TARGET = "12";
 
 if (process.platform !== "darwin") process.exit(0);
@@ -20,7 +20,7 @@ await mkdir(out, { recursive: true });
 
 const slices = [];
 for (const arch of ["arm64", "x86_64"]) {
-  const slice = path.join(out, `odb-ocr-${arch}`);
+  const slice = path.join(out, `designpod-ocr-${arch}`);
   const result = spawnSync(
     "xcrun",
     [

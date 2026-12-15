@@ -173,7 +173,7 @@ export function createDesktopHostScreen(options: {
   /** A locked screen hides every window, so apps opened behind it show none. */
   locked: () => boolean;
   fitImage?: AgentDesktopHostScreenOptions["fitImage"];
-  /** macOS only: path to bundled Apple Vision OCR helper (`odb-ocr`) for sparse-AX fallback. */
+  /** macOS only: path to bundled Apple Vision OCR helper (`designpod-ocr`) for sparse-AX fallback. */
   ocrHelper?: string;
 }): HostScreen | undefined {
   let screen: HostScreen;

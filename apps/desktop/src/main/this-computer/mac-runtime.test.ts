@@ -203,7 +203,7 @@ describe("installers", () => {
   });
 
   it("reuses a completely unpacked version without downloading again", async () => {
-    const server = path.join(dir, "server-1.0.0", "odb-server");
+    const server = path.join(dir, "server-1.0.0", "designpod-server");
     await mkdir(server, { recursive: true });
     await writeFile(path.join(dir, "server-1.0.0", ".complete"), "");
     const entrypoints = { api: "a.js", worker: "w.js", web: "web.js", migrate: "m.js" };
@@ -238,7 +238,7 @@ describe("installers", () => {
   });
 
   it("uses a pre-unpacked server directory directly without extracting or downloading", async () => {
-    const serverDir = path.join(dir, "odb-server");
+    const serverDir = path.join(dir, "designpod-server");
     await mkdir(serverDir, { recursive: true });
     const entrypoints = { api: "a.js", worker: "w.js", web: "web.js", migrate: "m.js" };
     await writeFile(
@@ -263,7 +263,7 @@ describe("installers", () => {
     };
     const { deps } = runtimeDeps(run);
     await expect(
-      installServerBundle(deps, { version: "1.2.0", file: path.join(dir, "odb-server.tar.gz") }),
+      installServerBundle(deps, { version: "1.2.0", file: path.join(dir, "designpod-server.tar.gz") }),
     ).rejects.toThrow();
     expect(calls.map((call) => call.slice(0, 2))).toEqual([["/usr/bin/tar", "-xzf"]]);
   });
@@ -519,7 +519,7 @@ describe("resolveContainerRuntime", () => {
 
 describe("readServerBundle", () => {
   const descriptor = {
-    url: "https://github.com/designpod-ai/designpod/releases/download/v1.0.0/odb-server-darwin-arm64-1.0.0.tar.xz",
+    url: "https://github.com/designpod-ai/designpod/releases/download/v1.0.0/designpod-server-darwin-arm64-1.0.0.tar.xz",
     sha256: "a".repeat(64),
     size: 100,
     version: "1.0.0",
@@ -546,12 +546,12 @@ describe("readServerBundle", () => {
   });
 
   it("resolves a pre-unpacked bundledDir beside server-bundle.json and rejects traversal", async () => {
-    const bundledDir = path.join(dir, "odb-server");
+    const bundledDir = path.join(dir, "designpod-server");
     await mkdir(bundledDir, { recursive: true });
     await writeFile(path.join(bundledDir, "manifest.json"), "{}");
     await writeFile(
       path.join(dir, "server-bundle.json"),
-      JSON.stringify({ url: null, version: "0.16.0", bundledDir: "odb-server" }),
+      JSON.stringify({ url: null, version: "0.16.0", bundledDir: "designpod-server" }),
     );
     await expect(readServerBundle({ resourcesPath: dir, packaged: true })).resolves.toEqual({
       version: "0.16.0",
@@ -586,7 +586,7 @@ describe("fetchServerBundle", () => {
     version: "1.0.0",
     download: pinnedFor(
       new Uint8Array(),
-      "https://github.com/o/r/releases/download/v1.0.0/odb-server-darwin-arm64-1.0.0.tar.xz",
+      "https://github.com/o/r/releases/download/v1.0.0/designpod-server-darwin-arm64-1.0.0.tar.xz",
     ),
   };
   const descriptor = (version: string) =>

@@ -48,10 +48,12 @@ const CONTAINER_API_LABEL = "com.apple.container.apiserver";
 
 export interface ServerBundle {
   version: string;
+  /** Deterministic SHA-256 of third-party dependency folders bundled with the server. */
+  depsHash?: string;
   /** Release builds download and verify this; a development override names a local file. */
   download?: PinnedDownload;
   file?: string;
-  /** Pre-unpacked `odb-server/` directory bundled inside app resources (zero first-run extraction). */
+  /** Pre-unpacked `designpod-server/` directory bundled inside app resources (zero first-run extraction). */
   dir?: string;
 }
 
@@ -91,13 +93,14 @@ export async function readServerBundle(input: {
 
 async function parseServerBundle(raw: string, baseDir?: string): Promise<ServerBundle | null> {
   try {
-    const { url, sha256, size, version, bundledFile, bundledDir } = JSON.parse(raw) as Record<
-      string,
-      unknown
-    >;
+    const { url, sha256, size, version, bundledFile, bundledDir, depsHash } = JSON.parse(
+      raw,
+    ) as Record<string, unknown>;
     if (typeof version !== "string" || !/^[\w.-]+$/.test(version)) {
       return null;
     }
+    const parsedDepsHash =
+      typeof depsHash === "string" && /^[a-f0-9]{64}$/.test(depsHash) ? depsHash : undefined;
     const download =
       typeof url === "string" &&
       url.startsWith("https://") &&
@@ -113,7 +116,12 @@ async function parseServerBundle(raw: string, baseDir?: string): Promise<ServerB
       if (resolved.startsWith(`${resolvedBase}${path.sep}`)) {
         const info = await stat(path.join(resolved, "manifest.json")).catch(() => null);
         if (info?.isFile()) {
-          return { version, dir: resolved, ...(download ? { download } : {}) };
+          return {
+            version,
+            dir: resolved,
+            ...(parsedDepsHash ? { depsHash: parsedDepsHash } : {}),
+            ...(download ? { download } : {}),
+          };
         }
       }
     }
@@ -124,13 +132,22 @@ async function parseServerBundle(raw: string, baseDir?: string): Promise<ServerB
       if (resolved.startsWith(`${resolvedBase}${path.sep}`)) {
         const info = await stat(resolved).catch(() => null);
         if (info?.isFile()) {
-          return { version, file: resolved, ...(download ? { download } : {}) };
+          return {
+            version,
+            file: resolved,
+            ...(parsedDepsHash ? { depsHash: parsedDepsHash } : {}),
+            ...(download ? { download } : {}),
+          };
         }
       }
     }
 
     if (download) {
-      return { version, download };
+      return {
+        version,
+        download,
+        ...(parsedDepsHash ? { depsHash: parsedDepsHash } : {}),
+      };
     }
   } catch {
     // An unreadable descriptor means no bundle, like a build that has none.
@@ -295,6 +312,7 @@ async function installVersion(
 
 export interface ServerManifest {
   version: string;
+  depsHash?: string;
   entrypoints: Record<"api" | "worker" | "web" | "migrate", string>;
 }
 
@@ -309,7 +327,7 @@ function readValidatedManifest(dir: string, manifest: ServerManifest): { dir: st
   return { dir, manifest };
 }
 
-/** Returns the pre-unpacked or unpacked `odb-server/` directory and its manifest. */
+/** Returns the pre-unpacked or unpacked `designpod-server/` directory and its manifest. */
 export async function installServerBundle(
   deps: RuntimeDeps,
   bundle: ServerBundle,
@@ -333,9 +351,14 @@ export async function installServerBundle(
       () => undefined,
     );
   });
-  const dir = path.join(root, "odb-server");
+  const preferredDir = path.join(root, "designpod-server");
+  const legacyDir = path.join(root, "odb-server");
+  const preferredManifest = await readFile(path.join(preferredDir, "manifest.json"), "utf8").catch(
+    () => null,
+  );
+  const dir = preferredManifest !== null ? preferredDir : legacyDir;
   const manifest = JSON.parse(
-    await readFile(path.join(dir, "manifest.json"), "utf8"),
+    preferredManifest ?? (await readFile(path.join(legacyDir, "manifest.json"), "utf8")),
   ) as ServerManifest;
   return readValidatedManifest(dir, manifest);
 }

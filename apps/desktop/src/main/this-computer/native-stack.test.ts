@@ -188,7 +188,7 @@ function harness(
     allocatePort: async () => nextPort++,
     installers: {
       server: async () => ({
-        dir: "/runtime/server-1.0.0/odb-server",
+        dir: "/runtime/server-1.0.0/designpod-server",
         manifest: {
           version: "1.0.0",
           entrypoints: {

@@ -7,13 +7,16 @@ import type { ReactNode } from "react";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { desktopBridge } from "../lib/platform/desktop";
 
+const NO_UPDATES_COOLDOWN_MS = 60_000;
+
 function useDesktopUpdates() {
   const { t } = useLingui();
   const bridge = desktopBridge()?.update;
   const [state, setState] = useState<DesktopUpdateState | null>(null);
   const [busy, setBusy] = useState(false);
   const [installing, setInstalling] = useState(false);
-  const [confirmedCheck, setConfirmedCheck] = useState<string | null>(null);
+  const [noUpdatesUntil, setNoUpdatesUntil] = useState<number | null>(null);
+  const [, setCooldownTick] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const pending = useRef(false);
   const downloadInFlight = useRef(false);
@@ -80,18 +83,18 @@ function useDesktopUpdates() {
     revision.current++;
     setBusy(true);
     setError(null);
-    if (action === "check") setConfirmedCheck(null);
+    if (action === "check") setNoUpdatesUntil(null);
     if (action === "install") setInstalling(true);
     try {
       const next = await bridge[action]();
       setState(next);
-      if (
-        action === "check" &&
-        next.phase === "idle" &&
-        !next.message &&
-        next.checkedAt !== state?.checkedAt
-      ) {
-        setConfirmedCheck(next.checkedAt);
+      if (action === "check" && next.phase === "idle" && !next.message) {
+        const nowMs = Date.now();
+        const parsedCheckedAt = next.checkedAt ? Date.parse(next.checkedAt) : Number.NaN;
+        const checkedExpiry = Number.isFinite(parsedCheckedAt)
+          ? parsedCheckedAt + NO_UPDATES_COOLDOWN_MS
+          : 0;
+        setNoUpdatesUntil(checkedExpiry > nowMs ? checkedExpiry : nowMs + NO_UPDATES_COOLDOWN_MS);
       }
       if (next.phase === "error" || (action === "install" && next.message)) {
         setError(next.message);
@@ -106,7 +109,32 @@ function useDesktopUpdates() {
       setBusy(false);
     }
   }
-  return { state, busy, installing, error, act, confirmedCheck };
+
+  const idleClean = Boolean(
+    state && state.phase === "idle" && !state.message && !error && !busy && !installing,
+  );
+  const checkedAtMs = idleClean && state?.checkedAt ? Date.parse(state.checkedAt) : Number.NaN;
+  const checkedUntil = Number.isFinite(checkedAtMs) ? checkedAtMs + NO_UPDATES_COOLDOWN_MS : 0;
+  const cooldownUntil = idleClean ? Math.max(noUpdatesUntil ?? 0, checkedUntil) : 0;
+  const upToDate = idleClean && cooldownUntil > Date.now();
+
+  useEffect(() => {
+    if (!idleClean || cooldownUntil <= Date.now()) return;
+    const remainingMs = cooldownUntil - Date.now();
+    const timer = setTimeout(() => {
+      setNoUpdatesUntil(null);
+      setCooldownTick((tick) => tick + 1);
+    }, remainingMs);
+    return () => clearTimeout(timer);
+  }, [idleClean, cooldownUntil]);
+
+  useEffect(() => {
+    if ((state && state.phase !== "idle") || error) {
+      setNoUpdatesUntil(null);
+    }
+  }, [state, error]);
+
+  return { state, busy, installing, error, act, upToDate };
 }
 
 const UpdatesContext = createContext<ReturnType<typeof useDesktopUpdates> | null>(null);
@@ -320,6 +348,7 @@ export function useDesktopUpdateMenu() {
     downloading: phase === "downloading",
     ready: phase === "ready",
     checking: phase === "checking",
+    upToDate: updates?.upToDate ?? false,
     check: () => {
       void updates?.act("check");
     },
@@ -347,7 +376,7 @@ export function DesktopUpdateSection() {
   const { t } = useLingui();
   const updates = useContext(UpdatesContext);
   if (!updates?.state) return null;
-  const { state, busy, installing, error, act, confirmedCheck } = updates;
+  const { state, busy, installing, error, act, upToDate } = updates;
   const available = state.phase === "available";
   const downloading = state.phase === "downloading";
   const ready = state.phase === "ready";
@@ -369,7 +398,7 @@ export function DesktopUpdateSection() {
       )
     ) : available && version ? (
       <Trans>v{version} is available to download</Trans>
-    ) : state.phase === "idle" && confirmedCheck && state.checkedAt === confirmedCheck ? (
+    ) : upToDate ? (
       <Trans>Up to date</Trans>
     ) : null);
 
@@ -414,8 +443,13 @@ export function DesktopUpdateSection() {
         <Button
           type="button"
           size="sm"
-          className="shrink-0 gap-1.5 rounded-full bg-primary px-4 py-2 text-label font-medium text-primary-foreground hover:bg-primary/90"
-          disabled={downloading || checking || installing}
+          variant={upToDate && !ready && !available && !downloading && !checking && !installing ? "secondary" : "default"}
+          className={
+            upToDate && !ready && !available && !downloading && !checking && !installing
+              ? "shrink-0 cursor-not-allowed gap-1.5 rounded-full border border-border/70 bg-secondary px-4 py-2 text-label font-medium text-muted-foreground hover:bg-secondary disabled:opacity-100"
+              : "shrink-0 gap-1.5 rounded-full bg-primary px-4 py-2 text-label font-medium text-primary-foreground hover:bg-primary/90"
+          }
+          disabled={downloading || checking || installing || upToDate}
           onClick={() => void act(ready ? "install" : available ? "download" : "check")}
         >
           {installing ? (
@@ -434,6 +468,8 @@ export function DesktopUpdateSection() {
             <Trans>Downloading…</Trans>
           ) : checking ? (
             <Trans>Checking…</Trans>
+          ) : upToDate ? (
+            <Trans>No updates available</Trans>
           ) : (
             <Trans>Check for updates</Trans>
           )}

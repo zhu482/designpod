@@ -3,10 +3,10 @@
 // on Electron's binary with ELECTRON_RUN_AS_NODE=1, for hosts that run DesignPod without containers.
 // Usage: build-server-bundle.mjs <out-dir> [download-base-url] [--unpacked]
 // Needs `pnpm db:generate` and `pnpm --filter @designpod/web build` first. Writes
-// odb-server-<platform>-<arch>-<version>.tar.gz and server-bundle.json { url, sha256, size,
+// designpod-server-<platform>-<arch>-<version>.tar.gz and server-bundle.json { url, sha256, size,
 // version } to <out-dir>; the url is the base joined with the archive's name.
 //
-// The archive holds one folder, odb-server/, laid out like the repository so the paths
+// The archive holds one folder, designpod-server/, laid out like the repository so the paths
 // build-server.mjs writes into node_modules/.pnpm resolve unchanged: built entrypoints, the web
 // app, the database package's schema and migrations, and production dependencies for this
 // platform only. manifest.json names each entrypoint relative to that folder. Run each with that
@@ -57,12 +57,12 @@ for (const required of ["apps/web/dist/index.html", "packages/db/src/generated"]
 const version = JSON.parse(
   fs.readFileSync(path.join(repo, "apps/desktop/package.json"), "utf8"),
 ).version;
-const name = `odb-server-${process.platform}-${process.arch}-${version}`;
+const name = `designpod-server-${process.platform}-${process.arch}-${version}`;
 if (unpacked) fs.mkdirSync(outDir, { recursive: true });
 const work = unpacked
-  ? fs.mkdtempSync(path.join(outDir, ".odb-server-stage-"))
-  : fs.mkdtempSync(path.join(tmpdir(), "odb-server-bundle-"));
-const stage = path.join(work, "odb-server");
+  ? fs.mkdtempSync(path.join(outDir, ".designpod-server-stage-"))
+  : fs.mkdtempSync(path.join(tmpdir(), "designpod-server-bundle-"));
+const stage = path.join(work, "designpod-server");
 const staged = (file) => path.join(stage, path.relative(repo, file));
 
 function readJson(file) {
@@ -74,11 +74,61 @@ function readJson(file) {
 const UNUSED_AT_RUNTIME =
   /\.map$|\.d\.[cm]?ts$|[\\/]@prisma[\\/]client[\\/]runtime[\\/]query_compiler_.*\.(?:cockroachdb|mysql|sqlite|sqlserver)\./;
 
+// Packages pulled as dev/CLI-adjacent or build-time dependencies that the local desktop runtime
+// never invokes at runtime (`prisma` CLI eagerly requires `@prisma/studio-core/data/*` and
+// `@prisma/dev/internal/state` at startup, so those two packages stay and are asset-pruned below).
+const SKIP_PACKAGES = new Set([
+  "@electric-sql/pglite",
+  "@electric-sql/pglite-socket",
+  "@electric-sql/pglite-tools",
+  "@typescript/typescript-darwin-arm64",
+  "@typescript/typescript-darwin-x64",
+  "typescript",
+  "@kubernetes/client-node",
+  "sentry",
+  "@sentry/bundler-plugins",
+]);
+
+const SKIP_PACKAGE_SUBPATHS = {
+  "@prisma/studio-core": [/^dist\/ui(?:\/|$)/, /^dist\/metafile-.*\.json$/],
+  "@prisma/dev": [/^dist\/runtime-assets(?:\/|$)/],
+};
+
+const NODE_MODULE_TEST_DOC_CRUFT =
+  /(?:^|\/)(?:__tests__|tests?|docs?|examples?)(?:\/|$)|(?:^|\/)(?:README|CHANGELOG|CHANGES|HISTORY|CONTRIBUTING|AUTHORS)(?:\.[^/]*)?$|\.md$/i;
+
+function insidePackageSubpath(packageRoot, source) {
+  const rel = path.relative(packageRoot, source).split(path.sep).join("/");
+  if (!rel) return "";
+  if (rel.startsWith("node_modules/")) {
+    const match = /^node_modules\/(?:@[^/]+\/[^/]+|[^/]+)\/(.+)$/.exec(rel);
+    return match ? match[1] : "";
+  }
+  return rel;
+}
+
 function copy(from, to = staged(from)) {
   fs.cpSync(from, to, {
     recursive: true,
     verbatimSymlinks: true,
     filter: (source) => !UNUSED_AT_RUNTIME.test(source),
+  });
+}
+
+function copyNodeModule(packageRoot, packageName) {
+  const packageSkipPatterns = SKIP_PACKAGE_SUBPATHS[packageName] ?? [];
+  fs.cpSync(packageRoot, staged(packageRoot), {
+    recursive: true,
+    verbatimSymlinks: true,
+    filter: (source) => {
+      if (UNUSED_AT_RUNTIME.test(source)) return false;
+      const subpath = insidePackageSubpath(packageRoot, source);
+      if (subpath) {
+        if (NODE_MODULE_TEST_DOC_CRUFT.test(subpath)) return false;
+        if (packageSkipPatterns.some((pattern) => pattern.test(subpath))) return false;
+      }
+      return true;
+    },
   });
 }
 
@@ -115,16 +165,19 @@ function addPackage(packageDir) {
   if (!real.startsWith(store + path.sep)) throw new Error(`${packageDir} is outside the store`);
   if (packages.has(real)) return;
   const manifest = readJson(path.join(real, "package.json"));
+  if (SKIP_PACKAGES.has(manifest.name)) return;
   if (!runsHere(manifest)) return;
   packages.add(real);
-  copy(real);
+  copyNodeModule(real, manifest.name);
   const hoisted = path.join(store, "node_modules", manifest.name);
   if (fs.existsSync(hoisted) && fs.realpathSync(hoisted) === real) link(hoisted);
   const siblings = path.join(real, ...manifest.name.split("/").map(() => ".."));
   for (const dependency of productionDependencies(manifest)) {
+    if (SKIP_PACKAGES.has(dependency)) continue;
     const at = path.join(siblings, dependency);
     if (!fs.existsSync(at) || !fs.lstatSync(at).isSymbolicLink()) continue;
-    if (!runsHere(readJson(path.join(at, "package.json")))) continue;
+    const depManifest = readJson(path.join(at, "package.json"));
+    if (SKIP_PACKAGES.has(depManifest.name) || !runsHere(depManifest)) continue;
     link(at);
     addPackage(at);
   }
@@ -163,6 +216,7 @@ function addWorkspace(dir) {
     }
   }
   for (const dependency of productionDependencies(manifest)) {
+    if (SKIP_PACKAGES.has(dependency)) continue;
     const at = path.join(repo, dir, "node_modules", dependency);
     if (!fs.existsSync(at)) continue;
     link(at);
@@ -198,36 +252,46 @@ copy(path.join(repo, "apps/web/package.json"));
 copy(path.join(repo, "apps/web/dist"));
 for (const extra of EXTRA_PATHS) copy(path.join(repo, extra));
 
+const stagedStoreDir = path.join(stage, "node_modules", ".pnpm");
+const stagedPackageDirs = fs.existsSync(stagedStoreDir)
+  ? fs
+      .readdirSync(stagedStoreDir)
+      .filter((entry) => entry !== "node_modules")
+      .sort()
+  : [];
+const depsHash = createHash("sha256").update(stagedPackageDirs.join("\n")).digest("hex");
+
 const entrypoints = Object.fromEntries(
   Object.entries(ENTRYPOINTS).map(([key, [, output]]) => [key, output]),
 );
 fs.writeFileSync(
   path.join(stage, "manifest.json"),
-  `${JSON.stringify({ version, entrypoints }, null, 2)}\n`,
+  `${JSON.stringify({ version, depsHash, entrypoints }, null, 2)}\n`,
 );
 
 fs.mkdirSync(outDir, { recursive: true });
 if (unpacked) {
-  const destDir = path.join(outDir, "odb-server");
+  const destDir = path.join(outDir, "designpod-server");
   fs.rmSync(destDir, { recursive: true, force: true });
   fs.renameSync(stage, destDir);
   fs.rmSync(work, { recursive: true, force: true });
   const descriptor = {
     url: null,
     version,
-    bundledDir: "odb-server",
+    depsHash,
+    bundledDir: "designpod-server",
   };
   fs.writeFileSync(
     path.join(outDir, "server-bundle.json"),
     `${JSON.stringify(descriptor, null, 2)}\n`,
   );
   process.stdout.write(
-    `odb-server/ (unpacked): ${packages.size} packages, ${((Date.now() - started) / 1000).toFixed(0)}s\n`,
+    `designpod-server/ (unpacked): ${packages.size} packages, deps=${depsHash.slice(0, 12)}, ${((Date.now() - started) / 1000).toFixed(0)}s\n`,
   );
 } else {
   const archive = path.join(outDir, `${name}.tar.gz`);
   fs.rmSync(archive, { force: true });
-  execFileSync("tar", ["-C", work, "-czf", archive, "odb-server"], {
+  execFileSync("tar", ["-C", work, "-czf", archive, "designpod-server"], {
     stdio: "inherit",
     env: { ...process.env, GZIP: process.env.GZIP ?? "-6" },
   });
@@ -240,6 +304,7 @@ if (unpacked) {
     sha256,
     size,
     version,
+    depsHash,
   };
   fs.writeFileSync(
     path.join(outDir, "server-bundle.json"),

@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
+import { stat as statFile, unlink as unlinkFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { HostScreen } from "@designpod/adapters/host-screen";
@@ -127,8 +128,14 @@ import {
 } from "./this-computer/stop-local-stack.js";
 import type { ElectronAutoUpdater } from "./updates/auto-update.js";
 import { DesktopUpdateController } from "./updates/auto-update.js";
+import type { HotUpdateBridge, HotUpdateRuntime } from "./updates/hot-update.js";
+import { HotUpdateManager } from "./updates/hot-update.js";
 import { installedBundleVersion } from "./updates/installed-version.js";
 import { verifyDownloadedLinuxUpdate } from "./updates/linux-update-signature.js";
+import {
+  createGenericDownloadStager,
+  parseAppUpdateConfig,
+} from "./updates/resumable-downloader.js";
 import { startAgentDock } from "./windows/agent-dock-window.js";
 import { applicationMenuInstaller, followUpdateState, installUpdate } from "./windows/app-menu.js";
 import { createAppOpener } from "./windows/app-opener.js";
@@ -169,7 +176,9 @@ const updaterEnvironment = {
   version: app.getVersion(),
   disabled: process.env.DESIGNPOD_DISABLE_AUTO_UPDATE === "1",
   installedVersion: process.platform === "darwin" ? installedBundleVersion : undefined,
+  prestageInBackground: process.platform === "darwin",
 };
+let hotWebRootOverride: (() => string) | undefined;
 let hostScreen: HostScreen | undefined;
 markOnce("rk:main:module-evaluated");
 chooseLinuxKeyring();
@@ -413,6 +422,7 @@ async function openAppOnce(targetUrl: string, switching: boolean) {
       target.value,
       target.partition,
       desktop.currentSetup?.mode === "new",
+      () => hotWebRootOverride?.() ?? path.join(process.resourcesPath, "web"),
     );
     const setupWin =
       desktop.setupWindow && !desktop.setupWindow.isDestroyed() ? desktop.setupWindow : null;
@@ -592,6 +602,111 @@ app.whenReady().then(async () => {
     await readUiLocale(userDataDir),
     app.getPreferredSystemLanguages()[0] ?? app.getLocale(),
   );
+  // If we just restarted to apply a shell update, reveal the loading splash immediately
+  // instead of leaving an empty desktop while local services re-boot.
+  const restartMarkerPath = path.join(userDataDir, ".restarting-update");
+  const restartMarkerStat = await statFile(restartMarkerPath).catch(() => null);
+  if (restartMarkerStat !== null) {
+    await unlinkFile(restartMarkerPath).catch(() => undefined);
+    if (Date.now() - restartMarkerStat.mtimeMs < 5 * 60_000) {
+      showSetupWindow();
+    }
+  }
+  const embeddedPostgres = resolveEmbeddedPostgres({
+    resourcesPath: process.resourcesPath,
+    appPath: app.getAppPath(),
+    override: process.env.DESIGNPOD_POSTGRES_DIR,
+    exists: existsSync,
+  });
+  const serverBundle =
+    embeddedPostgres !== null ||
+    nativeStackEligible({
+      platform: process.platform,
+      arch: process.arch,
+      release: os.release(),
+    })
+      ? await readServerBundle({
+          resourcesPath: process.resourcesPath,
+          packaged: app.isPackaged,
+          appPath: app.getAppPath(),
+          override: process.env.DESIGNPOD_SERVER_BUNDLE,
+        })
+      : null;
+
+  let hotUpdateManager: HotUpdateManager | undefined;
+  let bootRuntime: HotUpdateRuntime | undefined;
+  if (app.isPackaged && serverBundle?.dir && serverBundle.depsHash) {
+    const appUpdateYaml = await import("node:fs/promises")
+      .then((fs) => fs.readFile(path.join(process.resourcesPath, "app-update.yml"), "utf8"))
+      .catch(() => null);
+    const feedConfig = appUpdateYaml ? parseAppUpdateConfig(appUpdateYaml) : null;
+    if (feedConfig) {
+      hotUpdateManager = new HotUpdateManager({
+        hotUpdatesDir: path.join(userDataDir, "hot-updates"),
+        shellVersion: app.getVersion(),
+        bundledDepsHash: serverBundle.depsHash,
+        bundledServerDir: serverBundle.dir,
+        bundledWebDir: path.join(process.resourcesPath, "web"),
+        feedUrl: feedConfig.url,
+        fetchFn: (url, init) => net.fetch(url, init),
+      });
+      bootRuntime = await hotUpdateManager.resolveBootRuntime();
+      hotWebRootOverride = () => hotUpdateManager!.activeRuntime().webDir;
+    }
+  }
+
+  const reloadMainWindowFresh = async () => {
+    const win = desktop.mainWindow;
+    if (!win || win.isDestroyed()) return;
+    await win.webContents.session.clearCache();
+    await new Promise<void>((resolve) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve();
+      };
+      const timer = setTimeout(finish, 8_000);
+      timer.unref?.();
+      win.webContents.once("did-finish-load", finish);
+      win.webContents.once("did-fail-load", finish);
+      win.webContents.reloadIgnoringCache();
+    });
+  };
+
+  const hotUpdateBridge: HotUpdateBridge | undefined = hotUpdateManager
+    ? {
+        effectiveVersion: () => hotUpdateManager!.effectiveVersion(),
+        check: () => hotUpdateManager!.checkForHotUpdate(),
+        downloadAndStage: (manifest, onProgress) =>
+          hotUpdateManager!.downloadAndStageHotUpdate(manifest, onProgress),
+        apply: async (version) => {
+          const next = await hotUpdateManager!.activateHotUpdate(version);
+          try {
+            if (desktop.localStack instanceof NativeStackController) {
+              await desktop.localStack.hotSwapServerBundle({
+                dir: next.serverDir,
+                version: next.version,
+              });
+            }
+            await reloadMainWindowFresh();
+            await hotUpdateManager!.markBootHealthy();
+            return next;
+          } catch (error) {
+            const restored = await hotUpdateManager!.rollbackActiveHotUpdate(version);
+            if (desktop.localStack instanceof NativeStackController) {
+              await desktop.localStack
+                .hotSwapServerBundle({ dir: restored.serverDir, version: restored.version })
+                .catch(() => undefined);
+            }
+            await reloadMainWindowFresh().catch(() => undefined);
+            throw error;
+          }
+        },
+      }
+    : undefined;
+
   desktop.desktopUpdater = new DesktopUpdateController(
     updaterEnvironment,
     // Loaded only when a packaged build actually checks for updates.
@@ -606,7 +721,20 @@ app.whenReady().then(async () => {
     process.platform === "linux"
       ? (update) => verifyDownloadedLinuxUpdate(update, (url, signal) => net.fetch(url, { signal }))
       : undefined,
+    app.isPackaged
+      ? createGenericDownloadStager({
+          appUpdateConfigPath: path.join(process.resourcesPath, "app-update.yml"),
+          fetchFn: (url, init) => net.fetch(url, init),
+        })
+      : undefined,
+    hotUpdateBridge,
   );
+  app.on("browser-window-focus", () => {
+    void desktop.desktopUpdater?.checkIfStale();
+  });
+  powerMonitor.on("resume", () => {
+    void desktop.desktopUpdater?.checkIfStale();
+  });
   followUpdateState(() => installApplicationMenu());
   desktop.desktopUpdater.subscribe((update) => prefetchForUpdate(desktop.localStack, update));
   const screenDriver = screenDriverRelease(process.platform);
@@ -659,8 +787,8 @@ app.whenReady().then(async () => {
   const ocrHelper =
     process.platform === "darwin"
       ? app.isPackaged
-        ? path.join(process.resourcesPath, "ocr", "odb-ocr")
-        : path.join(app.getAppPath(), "build", "ocr", "odb-ocr")
+        ? path.join(process.resourcesPath, "ocr", "designpod-ocr")
+        : path.join(app.getAppPath(), "build", "ocr", "designpod-ocr")
       : undefined;
   hostScreen =
     screenDriver &&
@@ -720,8 +848,8 @@ app.whenReady().then(async () => {
   });
   const localWebUrl =
     process.env.DESIGNPOD_LOCAL_WEB_URL?.trim() || (await readStackWebUrl(userStackDir, LOCAL_WEB_URL));
-  const imageTag = resolveImageTag({
-    version: app.getVersion(),
+  const effectiveImageTag = resolveImageTag({
+    version: bootRuntime?.version ?? app.getVersion(),
     packaged: app.isPackaged,
     override: process.env.DESIGNPOD_IMAGE_TAG,
   });
@@ -734,30 +862,17 @@ app.whenReady().then(async () => {
     if (desktop.setupWindow !== null && !desktop.setupWindow.isDestroyed()) {
       desktop.setupWindow.webContents.send("desktop.setup.stack.changed", state);
     }
+    if (state.phase === "ready") {
+      void hotUpdateManager?.markBootHealthy();
+    }
     // A stack can start or stop without a server switch; its phase transitions refresh
     // the stop item.
     stopStackMenu.stackChanged(state.phase);
   };
-  const embeddedPostgres = resolveEmbeddedPostgres({
-    resourcesPath: process.resourcesPath,
-    appPath: app.getAppPath(),
-    override: process.env.DESIGNPOD_POSTGRES_DIR,
-    exists: existsSync,
-  });
-  const serverBundle =
-    embeddedPostgres !== null ||
-    nativeStackEligible({
-      platform: process.platform,
-      arch: process.arch,
-      release: os.release(),
-    })
-      ? await readServerBundle({
-          resourcesPath: process.resourcesPath,
-          packaged: app.isPackaged,
-          appPath: app.getAppPath(),
-          override: process.env.DESIGNPOD_SERVER_BUNDLE,
-        })
-      : null;
+  const effectiveServerBundle: ServerBundle | null =
+    serverBundle && bootRuntime?.isHot
+      ? { ...serverBundle, version: bootRuntime.version, dir: bootRuntime.serverDir }
+      : serverBundle;
   // Read again when the choice is settled later: Docker or either stack may have changed since.
   const stackFacts = async () => ({
     ...stackExists(userStackDir, existsSync),
@@ -766,7 +881,7 @@ app.whenReady().then(async () => {
     choice: await readStackChoice(userStackDir),
   });
   const decideStack = async () =>
-    chooseStack({ eligible: serverBundle !== null, ...(await stackFacts()) });
+    chooseStack({ eligible: effectiveServerBundle !== null, ...(await stackFacts()) });
   const choice = await decideStack();
   const moveDeps = {
     stackDir: userStackDir,
@@ -780,7 +895,7 @@ app.whenReady().then(async () => {
     stackDir: userStackDir,
     resourceDir,
     localWebUrl,
-    imageTag,
+    imageTag: effectiveImageTag,
     run: runDocker,
     exists: existsSync,
     probe,
@@ -811,7 +926,7 @@ app.whenReady().then(async () => {
       launchDockerApp: (binary) => launchDockerApp(process.platform, binary),
     });
   const useStack = async (selected: StackChoice) => {
-    const bundle = selected === "native" ? serverBundle : null;
+    const bundle = selected === "native" ? effectiveServerBundle : null;
     const moving = bundle !== null && moveAccepted(await stackFacts());
     // The stack can still run with local computer access disabled.
     desktop.hostComputer = await bestEffort(
@@ -908,8 +1023,8 @@ app.whenReady().then(async () => {
   if (process.platform === "darwin") {
     // Installed builds ship the helper as an extra resource; `pnpm build` compiles it for development.
     const helper = app.isPackaged
-      ? path.join(process.resourcesPath, "speech", "odb-speech")
-      : path.join(app.getAppPath(), "build", "speech", "odb-speech");
+      ? path.join(process.resourcesPath, "speech", "designpod-speech")
+      : path.join(app.getAppPath(), "build", "speech", "designpod-speech");
     const speech = createSystemSpeech(permissionTarget, (language) =>
       spawn(helper, [language], { stdio: "pipe" }),
     );
@@ -959,6 +1074,7 @@ app.whenReady().then(async () => {
     if (!(await appOpener.open(url))) return;
     commitPendingAppSwitch();
     destroySetupWindow();
+    void hotUpdateManager?.markBootHealthy();
   };
   // Register before startup awaits so macOS dock clicks during probe/open are handled.
   deepLinks?.registerActivate();
@@ -1019,6 +1135,13 @@ app.on("quit", (_event, exitCode) => {
 });
 app.on("before-quit", (event) => {
   desktop.quitting = true;
+  if (desktop.desktopUpdater?.isInstalling()) {
+    try {
+      writeFileSync(path.join(app.getPath("userData"), ".restarting-update"), String(Date.now()));
+    } catch {
+      // Best-effort splash marker for shell update restarts.
+    }
+  }
   // A stop from a server switch must settle before the updater can take over the quit.
   const waiting =
     leftBehindStopSettled() ??
@@ -1028,7 +1151,11 @@ app.on("before-quit", (event) => {
       : null);
   if (waiting) {
     event.preventDefault();
-    for (const window of BrowserWindow.getAllWindows()) window.hide();
+    if (desktop.desktopUpdater?.isInstalling()) {
+      showSetupWindow();
+    } else {
+      for (const window of BrowserWindow.getAllWindows()) window.hide();
+    }
     void waiting.then(() => app.quit());
     return;
   }

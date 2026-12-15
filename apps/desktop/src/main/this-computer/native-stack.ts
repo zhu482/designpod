@@ -252,9 +252,23 @@ export class NativeStackController extends StackLifecycle {
   private nextVersion: string | null = null;
   private prefetch: { done: Promise<void>; abort: AbortController } | null = null;
   private pruning: Promise<void> = Promise.resolve();
+  private activeServerBundle: ServerBundle;
+  private activeImageTag: string;
+  private activeRuntimeCli: string | null = null;
+  private activeRuntimeRoot: string[] = [];
+  private activeDatabasePort: number | null = null;
+  private activeDatabaseUrl: string | null = null;
+  private activeMigrationUrl: string | null = null;
+  private activeStackToken: string | null = null;
+  private activeStackEnv: Map<string, string> | null = null;
+  private activeApiPort: number | null = null;
+  private activeWebPort: number | null = null;
+  private activeServerDir: string | null = null;
 
   constructor(private readonly deps: NativeStackDeps) {
     super(deps.imageTag, deps.localWebUrl, deps.onState, deps);
+    this.activeServerBundle = deps.serverBundle;
+    this.activeImageTag = deps.imageTag;
   }
 
   /** True while any server process of this app is running, so quitting must stop them first. */
@@ -298,7 +312,7 @@ export class NativeStackController extends StackLifecycle {
     try {
       const probed = await this.deps.probe(this.currentWebUrl, AbortSignal.timeout(2_000), token);
       // A stop that began during the probe will end the server it answered from.
-      return probed === this.deps.imageTag && live();
+      return probed === this.activeImageTag && live();
     } catch {
       return false;
     }
@@ -409,7 +423,7 @@ export class NativeStackController extends StackLifecycle {
       try {
         server = await (installers.server ?? installServerBundle)(
           runtimeDeps,
-          this.deps.serverBundle,
+          this.activeServerBundle,
         );
       } catch (error) {
         if (signal.aborted) throw error;
@@ -419,7 +433,7 @@ export class NativeStackController extends StackLifecycle {
       }
     } else {
       const installs = [
-        (installers.server ?? installServerBundle)(runtimeDeps, this.deps.serverBundle),
+        (installers.server ?? installServerBundle)(runtimeDeps, this.activeServerBundle),
         (installers.containerRuntime ?? resolveContainerRuntime)({
           ...runtimeDeps,
           uid: this.deps.uid,
@@ -573,6 +587,93 @@ export class NativeStackController extends StackLifecycle {
     }
 
     const databaseUrl = at("odb_app", appPassword);
+    const migrationUrl = at(user, password);
+    ports.api = await choosePort(ports.api, portFree, allocate, [databasePort]);
+    await writePrivateFile(this.dir(NATIVE_PORTS_FILE), JSON.stringify(ports));
+    const webPort = Number(new URL(this.currentWebUrl).port);
+    const chosenWeb = await choosePort(webPort, portFree, allocate, [databasePort, ports.api]);
+    if (chosenWeb !== webPort) this.currentWebUrl = `http://127.0.0.1:${chosenWeb}`;
+    await writePrivateFile(this.dir(STACK_WEB_URL_FILE), this.currentWebUrl);
+
+    const runtimeRoot = runtime !== null ? await this.runtimeRoot(runtime.cli) : [];
+    this.activeRuntimeCli = runtime?.cli ?? null;
+    this.activeRuntimeRoot = runtimeRoot;
+    this.activeDatabasePort = databasePort;
+    this.activeDatabaseUrl = databaseUrl;
+    this.activeMigrationUrl = migrationUrl;
+    this.activeStackToken = stackToken;
+    this.activeStackEnv = stackEnv;
+    this.activeApiPort = ports.api;
+    this.activeWebPort = chosenWeb;
+
+    await this.runMigrationsAndStartAppServices(server, signal, true);
+  }
+
+  /**
+   * Hot-swaps only the Node services (`api`, `worker`, `web`) + database migrations onto a new
+   * compatible `serverDir` while keeping the running embedded Postgres warm and untouched.
+   */
+  async hotSwapServerBundle(next: { dir: string; version: string }): Promise<void> {
+    const manifest = JSON.parse(
+      await readFile(path.join(next.dir, "manifest.json"), "utf8"),
+    ) as ServerManifest;
+    for (const key of ["api", "worker", "web", "migrate"] as const) {
+      const rel = manifest.entrypoints?.[key];
+      const resolved = typeof rel === "string" ? path.resolve(next.dir, rel) : "";
+      if (!resolved.startsWith(`${next.dir}${path.sep}`)) {
+        throw new Error(`Invalid hot-swap entrypoint for ${key}`);
+      }
+    }
+
+    const nextTag = `v${next.version}`;
+    this.activeServerBundle = { version: next.version, dir: next.dir };
+    this.activeImageTag = nextTag;
+    this.current = { ...this.current, imageTag: nextTag };
+
+    const postgresAlive = this.services.some(
+      (service) => service.spec.name === "postgres" && service.alive,
+    );
+    if (
+      this.current.phase !== "ready" ||
+      !postgresAlive ||
+      this.activeDatabasePort === null ||
+      this.activeDatabaseUrl === null ||
+      this.activeMigrationUrl === null ||
+      this.activeStackToken === null ||
+      this.activeStackEnv === null ||
+      this.activeApiPort === null ||
+      this.activeWebPort === null
+    ) {
+      return;
+    }
+
+    const swapController = new AbortController();
+    await this.stopAppServicesOnly();
+    try {
+      await this.runMigrationsAndStartAppServices(
+        { dir: next.dir, manifest },
+        swapController.signal,
+        false,
+      );
+    } catch (error) {
+      await this.stopAppServicesOnly();
+      throw error;
+    }
+  }
+
+  private async runMigrationsAndStartAppServices(
+    server: { dir: string; manifest: ServerManifest },
+    signal: AbortSignal,
+    emitLifecyclePhases: boolean,
+  ): Promise<void> {
+    const databaseUrl = this.activeDatabaseUrl!;
+    const migrationUrl = this.activeMigrationUrl!;
+    const stackToken = this.activeStackToken!;
+    const stackEnv = this.activeStackEnv!;
+    const apiPort = this.activeApiPort!;
+    const chosenWeb = this.activeWebPort!;
+    const runtimeCli = this.activeRuntimeCli;
+
     const migrated = await this.deps.run(
       this.deps.nodeBinary,
       [path.join(server.dir, server.manifest.entrypoints.migrate)],
@@ -581,7 +682,7 @@ export class NativeStackController extends StackLifecycle {
         env: {
           ...this.nodeEnv(),
           DATABASE_URL: databaseUrl,
-          DATABASE_MIGRATION_URL: at(user, password),
+          DATABASE_MIGRATION_URL: migrationUrl,
           DESIGNPOD_DB_PACKAGE_DIR: path.join(server.dir, "packages", "db"),
         },
         timeoutMs: MIGRATE_TIMEOUT_MS,
@@ -591,20 +692,13 @@ export class NativeStackController extends StackLifecycle {
     );
     if (migrated.code !== 0) throw new StartFailure(servicesFailed());
 
-    ports.api = await choosePort(ports.api, portFree, allocate, [databasePort]);
-    await writePrivateFile(this.dir(NATIVE_PORTS_FILE), JSON.stringify(ports));
-    const webPort = Number(new URL(this.currentWebUrl).port);
-    const chosenWeb = await choosePort(webPort, portFree, allocate, [databasePort, ports.api]);
-    if (chosenWeb !== webPort) this.currentWebUrl = `http://127.0.0.1:${chosenWeb}`;
-    await writePrivateFile(this.dir(STACK_WEB_URL_FILE), this.currentWebUrl);
-
-    const computerImage = `${stackEnv.get("DESIGNPOD_COMPUTER_IMAGE") || COMPUTER_IMAGE}:${this.deps.imageTag}`;
+    const computerImage = `${stackEnv.get("DESIGNPOD_COMPUTER_IMAGE") || COMPUTER_IMAGE}:${this.activeImageTag}`;
     const appEnv = this.appEnv(stackEnv, {
       DATABASE_URL: databaseUrl,
-      ...(runtime !== null
+      ...(runtimeCli !== null
         ? {
             SANDBOX_PROVIDER: "local-vm",
-            LOCAL_VM_CLI: runtime.cli,
+            LOCAL_VM_CLI: runtimeCli,
             LOCAL_VM_COMPUTER_IMAGE: computerImage,
           }
         : {
@@ -626,7 +720,7 @@ export class NativeStackController extends StackLifecycle {
     const api = node("api", [entry("api")], {
       ...appEnv,
       API_HOST: "127.0.0.1",
-      API_PORT: String(ports.api),
+      API_PORT: String(apiPort),
       AUTH_PASSWORD_ENABLED: stackEnv.get("AUTH_PASSWORD_ENABLED") || "true",
       AUTH_BREACHED_PASSWORD_CHECK_ENABLED:
         stackEnv.get("AUTH_BREACHED_PASSWORD_CHECK_ENABLED") || "false",
@@ -641,7 +735,7 @@ export class NativeStackController extends StackLifecycle {
           return value ? [[name, value]] : [];
         }),
       ),
-      API_PROXY_TARGET: `http://127.0.0.1:${ports.api}`,
+      API_PROXY_TARGET: `http://127.0.0.1:${apiPort}`,
       SCREEN_PROXY_SECRET: stackEnv.get("SCREEN_PROXY_SECRET") ?? "",
       WEB_HOST: stackEnv.get("WEB_HOST") || "0.0.0.0",
       WEB_PORT: String(chosenWeb),
@@ -649,46 +743,56 @@ export class NativeStackController extends StackLifecycle {
         .filter(Boolean)
         .join(","),
       DESIGNPOD_DESKTOP_STACK_TOKEN: stackToken,
-      DESIGNPOD_IMAGE_TAG: this.deps.imageTag,
+      DESIGNPOD_IMAGE_TAG: this.activeImageTag,
     });
     for (const service of [api, worker, web]) service.start();
 
-    this.push({ type: "wait-start" });
+    if (emitLifecyclePhases) this.push({ type: "wait-start" });
     const sleep = this.deps.sleep ?? defaultSleep;
     const deadline = Date.now() + (this.deps.healthTimeoutMs ?? STACK_HEALTH_TIMEOUT_MS);
-    const crashed = () => this.services.find((service) => !service.alive);
+    const appServices = [api, worker, web];
+    const crashed = () => {
+      const deadApp = appServices.find((service) => !service.alive);
+      if (deadApp) return deadApp;
+      const deadDb = this.services.find(
+        (service) => service.spec.name === "postgres" && !service.alive,
+      );
+      return deadDb;
+    };
     let apiHealthy = false;
-    const runtimeRoot = runtime !== null ? await this.runtimeRoot(runtime.cli) : [];
     while (!signal.aborted) {
       const down = crashed();
       if (down)
         throw new StartFailure(servicesFailed(), [...down.tail, `${down.spec.name} exited`]);
       apiHealthy ||= await this.deps
-        .fetch(`http://127.0.0.1:${ports.api}/health`, { signal })
+        .fetch(`http://127.0.0.1:${apiPort}/health`, { signal })
         .then((response) => response.ok)
         .catch(() => false);
       if (
         apiHealthy &&
-        (await this.deps.probe(this.currentWebUrl, signal, stackToken)) === this.deps.imageTag
+        (await this.deps.probe(this.currentWebUrl, signal, stackToken)) === this.activeImageTag
       ) {
         // A service that exits while the probe resolves is not restarted, so fail, not report ready.
         const down = crashed();
         if (down)
           throw new StartFailure(servicesFailed(), [...down.tail, `${down.spec.name} exited`]);
-        this.push({ type: "ready" });
-        // A prefetch in flight keeps its partial files; the next start prunes instead.
-        if (this.prefetch === null) {
-          this.pruning = pruneRuntimes(this.dir("runtime"), [
-            ...(runtime !== null ? [`container-${CONTAINER_RUNTIME_VERSION}`] : []),
-            path.basename(path.dirname(server.dir)),
-            ...(this.nextVersion === null ? [] : [`server-${this.nextVersion}`]),
-            ...runtimeRoot,
-          ]).catch(() => undefined);
-          await this.pruning;
-        }
-        this.startPrefetch();
-        if (runtime !== null) {
-          this.pullComputerImage(runtime.cli, computerImage);
+        this.activeServerDir = server.dir;
+        if (emitLifecyclePhases) {
+          this.push({ type: "ready" });
+          // A prefetch in flight keeps its partial files; the next start prunes instead.
+          if (this.prefetch === null) {
+            this.pruning = pruneRuntimes(this.dir("runtime"), [
+              ...(runtimeCli !== null ? [`container-${CONTAINER_RUNTIME_VERSION}`] : []),
+              path.basename(path.dirname(server.dir)),
+              ...(this.nextVersion === null ? [] : [`server-${this.nextVersion}`]),
+              ...this.activeRuntimeRoot,
+            ]).catch(() => undefined);
+            await this.pruning;
+          }
+          this.startPrefetch();
+          if (runtimeCli !== null) {
+            this.pullComputerImage(runtimeCli, computerImage);
+          }
         }
         return;
       }
@@ -700,6 +804,13 @@ export class NativeStackController extends StackLifecycle {
       t("The stack started but the web app did not answer. Retry, and check the output below."),
       [...api.tail, ...web.tail].slice(-STACK_OUTPUT_LINES),
     );
+  }
+
+  private async stopAppServicesOnly() {
+    const database = this.services.filter((service) => service.spec.name === "postgres");
+    const appServices = this.services.filter((service) => !database.includes(service));
+    this.services = database;
+    await Promise.all(appServices.map((service) => service.stop()));
   }
 
   /** Our own runtime copy may be an older pinned version still running; keep its directory. */

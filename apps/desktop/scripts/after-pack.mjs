@@ -1,4 +1,4 @@
-// Copies the pre-unpacked `build/odb-server/` tree verbatim (preserving pnpm symlinks) and any
+// Copies the pre-unpacked `build/designpod-server/` tree verbatim (preserving pnpm symlinks) and any
 // locally staged `build/stack/.env.images.example` into the packaged macOS `.app/Contents/Resources/`,
 // then normalizes Helper bundle names and ad-hoc signs unsigned local macOS bundles so macOS
 // attribution and TCC permission prompts display DesignPod instead of "Electron".
@@ -72,9 +72,10 @@ export default async function afterPack(context) {
   const appPath = path.join(context.appOutDir, `${productName}.app`);
   const resourcesDir = path.join(appPath, "Contents", "Resources");
 
-  const sourceDir = path.join(desktopRoot, "build", "odb-server");
+  const sourceDir = path.join(desktopRoot, "build", "designpod-server");
+  await rm(path.join(resourcesDir, "odb-server"), { recursive: true, force: true });
   if (existsSync(path.join(sourceDir, "manifest.json"))) {
-    const targetDir = path.join(resourcesDir, "odb-server");
+    const targetDir = path.join(resourcesDir, "designpod-server");
     await rm(targetDir, { recursive: true, force: true });
     try {
       // APFS clonefile (`-c`) copies ~80k files with symlinks intact in seconds when on the same volume.
@@ -96,7 +97,7 @@ export default async function afterPack(context) {
 
   if (needsAdhocResign(appPath)) {
     const entitlementsPath = path.join(desktopRoot, "assets", "entitlements.mac.plist");
-    for (const relHelperBin of ["speech/odb-speech", "ocr/odb-ocr"]) {
+    for (const relHelperBin of ["speech/designpod-speech", "ocr/designpod-ocr"]) {
       const binPath = path.join(resourcesDir, relHelperBin);
       if (existsSync(binPath)) adhocSignTarget(binPath);
     }

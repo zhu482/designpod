@@ -172,7 +172,7 @@ describe("ensureEmbeddedPgData", () => {
 describe("readServerBundle with bundledFile", () => {
   it("resolves a locally bundled archive inside resources without requiring a remote URL", async () => {
     const resources = path.join(root, "resources");
-    const archiveRel = "server-bundle/odb-server-darwin-arm64-0.16.0.tar.xz";
+    const archiveRel = "server-bundle/designpod-server-darwin-arm64-0.16.0.tar.xz";
     await mkdir(path.join(resources, "server-bundle"), { recursive: true });
     await writeFile(path.join(resources, archiveRel), "fake-archive");
     await writeFile(
@@ -247,7 +247,7 @@ describe("NativeStackController with embedded Postgres (container-free)", () => 
       allocatePort: async () => ports.shift() ?? 41199,
       installers: {
         server: async () => ({
-          dir: path.join(stackDir, "runtime", "server-0.16.0", "odb-server"),
+          dir: path.join(stackDir, "runtime", "server-0.16.0", "designpod-server"),
           manifest: {
             version: "0.16.0",
             entrypoints: {
@@ -286,5 +286,116 @@ describe("NativeStackController with embedded Postgres (container-free)", () => 
 
     await controller.stop();
     expect(pgProc?.signals).toContain("SIGINT");
+  });
+
+  it("hot-swaps server bundle without stopping embedded Postgres and passes the new version tag", async () => {
+    const stackDir = path.join(root, "stack");
+    const resourceDir = path.join(root, "resources");
+    await mkdir(resourceDir, { recursive: true });
+    await writeFile(path.join(resourceDir, STACK_ENV_TEMPLATE), TEMPLATE);
+    const binary = await makeFakePgTree(path.join(root, "bundled-pg"));
+
+    const hotDir = path.join(root, "hot-updates", "0.16.2");
+    await mkdir(hotDir, { recursive: true });
+    await writeFile(
+      path.join(hotDir, "manifest.json"),
+      JSON.stringify({
+        version: "0.16.2",
+        entrypoints: {
+          api: "apps/api/dist/index.js",
+          worker: "apps/worker/dist/index.js",
+          web: "apps/web/dist-server/index.js",
+          migrate: "apps/api/dist/cli/migrate-database.js",
+        },
+      }),
+    );
+
+    const spawned: FakeChild[] = [];
+    const runCalls: { file: string; args: string[] }[] = [];
+    let nextPid = 6000;
+    let currentTag = "v0.16.0";
+
+    const run: RunDocker = async (file, args) => {
+      runCalls.push({ file, args });
+      if (file === binary.initdb) {
+        const dIndex = args.indexOf("-D");
+        if (dIndex >= 0 && args[dIndex + 1]) {
+          await writeFile(path.join(args[dIndex + 1]!, "PG_VERSION"), "16\n");
+        }
+      }
+      return { code: 0, stdout: "", stderr: "" };
+    };
+
+    const spawn: SpawnProcess = (command, args, options) => {
+      const child = new FakeChild(nextPid++, command, args, options.env);
+      spawned.push(child);
+      if (command === binary.postgres) {
+        queueMicrotask(() => {
+          child.stderr.write("LOG:  database system is ready to accept connections\n");
+        });
+      }
+      return child as unknown as ChildProcess;
+    };
+
+    const ports = [42100, 42101, 42102];
+    const controller = new NativeStackController({
+      stackDir,
+      resourceDir,
+      localWebUrl: "http://127.0.0.1:45174",
+      imageTag: "v0.16.0",
+      serverBundle: { version: "0.16.0", file: "/bundled/server.tar.xz" },
+      embeddedPostgres: binary,
+      nodeBinary: "/usr/local/bin/node",
+      env: {},
+      uid: 501,
+      run,
+      exists: existsSync,
+      fetch: async () => new Response("ok", { status: 200 }),
+      probe: async () => currentTag,
+      verifyAlias: async () => true,
+      randomHex: (n) => "ab".repeat(n),
+      spawn,
+      sleep: async () => undefined,
+      databaseAnswers: async () => undefined,
+      portFree: async () => true,
+      allocatePort: async () => ports.shift() ?? 42199,
+      installers: {
+        server: async () => ({
+          dir: path.join(stackDir, "runtime", "server-0.16.0", "designpod-server"),
+          manifest: {
+            version: "0.16.0",
+            entrypoints: {
+              api: "apps/api/dist/index.js",
+              worker: "apps/worker/dist/index.js",
+              web: "apps/web/dist-server/index.js",
+              migrate: "apps/api/dist/cli/migrate-database.js",
+            },
+          },
+        }),
+        containerRuntime: vi.fn(),
+      },
+    });
+
+    await controller.start();
+    const pgProcs = spawned.filter((p) => p.command === binary.postgres);
+    expect(pgProcs).toHaveLength(1);
+    const pgPid = pgProcs[0]!;
+
+    currentTag = "v0.16.2";
+    await controller.hotSwapServerBundle({ dir: hotDir, version: "0.16.2" });
+
+    // Postgres stayed running untouched (no SIGINT, no second postgres process).
+    expect(pgPid.signals).toEqual([]);
+    expect(spawned.filter((p) => p.command === binary.postgres)).toHaveLength(1);
+
+    // Migration + new api/worker/web processes were spawned from `hotDir` with `v0.16.2`.
+    const migrateCall = runCalls.find((c) => c.args.some((a) => a.startsWith(hotDir)));
+    expect(migrateCall).toBeDefined();
+    const newWeb = spawned
+      .filter((p) => p.args.some((a) => a.startsWith(path.join(hotDir, "apps/web"))))
+      .pop();
+    expect(newWeb?.env.DESIGNPOD_IMAGE_TAG).toBe("v0.16.2");
+
+    await controller.stop();
   });
 });

@@ -48,7 +48,7 @@ import {
   loadAppIcon,
 } from "../system/app-icon.js";
 import { reportDesktopError } from "../system/monitoring.js";
-import { LAUNCH_CHECK_DELAY_MS } from "../updates/auto-update.js";
+import { BACKGROUND_CHECK_INTERVAL_MS, LAUNCH_CHECK_DELAY_MS } from "../updates/auto-update.js";
 import type { AppDocumentState } from "./app-document-state.js";
 import { waitForMountedAppDocument } from "./app-document-state.js";
 import { syncAgentDockTarget } from "./agent-dock-window.js";
@@ -956,7 +956,10 @@ export function createWindow(
   if (!desktop.launchUpdateCheckScheduled) {
     desktop.launchUpdateCheckScheduled = true;
     setTimeout(() => void desktop.desktopUpdater.check(false), LAUNCH_CHECK_DELAY_MS).unref();
-    setInterval(() => void desktop.desktopUpdater.check(false), 60 * 60 * 1_000).unref();
+    setInterval(
+      () => void desktop.desktopUpdater.check(false),
+      BACKGROUND_CHECK_INTERVAL_MS,
+    ).unref();
   }
   const reveal = async () => {
     if (win.isDestroyed()) return;
@@ -1103,13 +1106,13 @@ export async function installBundledRenderer(
   targetSession: Session,
   partition: string | null,
   managedLocalStack: boolean,
+  getWebRoot: () => string = () => path.join(process.resourcesPath, "web"),
 ) {
   if (!app.isPackaged || process.env.DESIGNPOD_DISABLE_BUNDLED_RENDERER === "1") return;
   if (!servesBundledRenderer(targetUrl, managedLocalStack)) return;
   const webUrl = new URL(targetUrl);
   const installationKey = `${partition ?? "default"}:${webUrl.protocol}`;
   if (bundledRendererInstallations.has(installationKey)) return;
-  const root = path.join(process.resourcesPath, "web");
 
   await targetSession.protocol.handle(webUrl.protocol.slice(0, -1), async (request) => {
     const forward = () => {
@@ -1123,7 +1126,7 @@ export async function installBundledRenderer(
       return forward();
     }
     const acceptsHtml = request.headers.get("accept")?.includes("text/html") ?? false;
-    const candidates = bundledRendererCandidates(root, request.url, webUrl.origin, acceptsHtml);
+    const candidates = bundledRendererCandidates(getWebRoot(), request.url, webUrl.origin, acceptsHtml);
     if (!candidates) return forward();
     for (const file of candidates) {
       let body: Buffer | null = null;

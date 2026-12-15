@@ -23892,3 +23892,8 @@ msgstr "立即更新"
 #: apps/web/src/components/DesktopUpdates.tsx
 msgid "v{version} is ready"
 msgstr "v{version} 已就绪"
+
+#: apps/web/src/components/DesktopUpdates.tsx
+#: apps/web/src/pages/shell/sidebar/workspace-page-rail.tsx
+msgid "No updates available"
+msgstr "暂无更新"

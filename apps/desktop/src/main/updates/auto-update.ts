@@ -1,12 +1,17 @@
 import type { DesktopUpdateState } from "@designpod/contracts";
 import { t } from "../i18n.js";
 import { reportDesktopError } from "../system/monitoring.js";
+import type { HotUpdateBridge, HotUpdateManifest } from "./hot-update.js";
 import { SignatureUnreachableError } from "./linux-update-signature.js";
 
 /** Long enough that a cold launch is never competing with the update feed for bandwidth. */
 export const LAUNCH_CHECK_DELAY_MS = 8_000;
 /** A connected server drives the renderer, so a manual check cannot become a request loop. */
 export const MIN_CHECK_INTERVAL_MS = 60_000;
+/** Periodic background check interval while the desktop app stays open. */
+export const BACKGROUND_CHECK_INTERVAL_MS = 30 * 60_000;
+/** Cooldown before window-focus or system-resume triggers another background check. */
+export const FOCUS_CHECK_COOLDOWN_MS = 15 * 60_000;
 
 export interface UpdaterEnvironment {
   packaged: boolean;
@@ -18,6 +23,12 @@ export interface UpdaterEnvironment {
    * it quits instead of leaving that to the native updater, so it can skip a stale download.
    */
   installedVersion?: () => string | null;
+  /**
+   * When true, allows `electron-updater` to unpack & verify downloaded macOS updates in the
+   * background (`autoInstallOnAppQuit`) while `installBeforeQuit()` still guards against
+   * stale installs on quit.
+   */
+  prestageInBackground?: boolean;
 }
 
 /** Long enough for Squirrel.Mac to stage a local download, short enough that quitting never hangs. */
@@ -33,11 +44,14 @@ export function updaterSupport(env: UpdaterEnvironment): { supported: boolean; r
   return { supported: true, reason: "" };
 }
 
-export function initialUpdateState(env: UpdaterEnvironment): DesktopUpdateState {
+export function initialUpdateState(
+  env: UpdaterEnvironment,
+  currentVersionOverride?: string,
+): DesktopUpdateState {
   const support = updaterSupport(env);
   return {
     phase: support.supported ? "idle" : "unsupported",
-    currentVersion: env.version,
+    currentVersion: currentVersionOverride ?? env.version,
     availableVersion: null,
     percent: null,
     message: support.supported ? null : support.reason,
@@ -284,6 +298,12 @@ export interface DownloadedUpdate {
 /** Rejects to keep a downloaded update from ever installing. */
 export type DownloadVerifier = (update: DownloadedUpdate) => Promise<void>;
 
+export type DownloadStager = (
+  payload: unknown,
+  onProgress: (percent: number) => void,
+  options?: { forceResumable?: boolean },
+) => Promise<"staged" | "use-updater">;
+
 interface UpdateClock {
   now: () => number;
   iso: () => string;
@@ -330,6 +350,10 @@ export class DesktopUpdateController {
   private checkPromise: Promise<DesktopUpdateState> | null = null;
   private emittedCheckErrors: Set<unknown> | null = null;
   private downloadPromise: Promise<DesktopUpdateState> | null = null;
+  private availablePayload: unknown = null;
+  private fallbackInProgress = false;
+  private pendingHotManifest: HotUpdateManifest | null = null;
+  private readyHotVersion: string | null = null;
   private checkWasRequested = false;
   private installStarted = false;
   private quitInstallSettled: (() => void) | null = null;
@@ -341,12 +365,18 @@ export class DesktopUpdateController {
     private readonly clock: UpdateClock = systemClock,
     private readonly onInstallFailure?: () => void,
     private readonly verifyDownload?: DownloadVerifier,
+    private readonly stageDownload?: DownloadStager,
+    private readonly hotUpdater?: HotUpdateBridge,
   ) {
-    this.current = initialUpdateState(environment);
+    this.current = initialUpdateState(environment, hotUpdater?.effectiveVersion());
   }
 
   state() {
     return this.current;
+  }
+
+  isInstalling() {
+    return this.installStarted;
   }
 
   /** Calls `listener` after every state change, including download progress. */
@@ -393,7 +423,9 @@ export class DesktopUpdateController {
         // The updater would install on quit before an async verifier could finish, and
         // without first checking whether the app on disk was replaced.
         updater.autoInstallOnAppQuit =
-          this.verifyDownload === undefined && this.environment.installedVersion === undefined;
+          this.verifyDownload === undefined &&
+          (this.environment.installedVersion === undefined ||
+            (this.environment.prestageInBackground === true && !this.installedElsewhere()));
         updater.allowPrerelease = false;
         updater.allowDowngrade = false;
         updater.disableWebInstaller = true;
@@ -408,9 +440,16 @@ export class DesktopUpdateController {
             });
             return;
           }
+          this.availablePayload = payload;
           this.push({ type: "available", version });
+          // Automatically stage and download verified updates in the background so users only
+          // see a one-click restart prompt once the new build is ready.
+          void this.download();
         });
-        updater.on("update-not-available", () => this.push({ type: "not-available" }));
+        updater.on("update-not-available", () => {
+          this.availablePayload = null;
+          this.push({ type: "not-available" });
+        });
         updater.on("download-progress", (payload) => {
           const percent = percentFrom(payload);
           if (percent !== null) this.push({ type: "progress", percent });
@@ -425,6 +464,7 @@ export class DesktopUpdateController {
             });
             return;
           }
+          this.availablePayload = null;
           if (this.verifyDownload === undefined) {
             this.push({ type: "downloaded", version });
             return;
@@ -437,6 +477,9 @@ export class DesktopUpdateController {
         });
         updater.on("error", (error) => {
           this.emittedCheckErrors?.add(error);
+          if (this.fallbackInProgress && classifyUpdaterFailure(error).kind === "offline") {
+            return;
+          }
           this.fail(error);
         });
         this.loadedUpdater = updater;
@@ -474,6 +517,18 @@ export class DesktopUpdateController {
     return checking;
   }
 
+  /** Runs a background check when idle/errored and outside `cooldownMs` (focus/resume hooks). */
+  checkIfStale(cooldownMs = FOCUS_CHECK_COOLDOWN_MS) {
+    if (this.current.phase !== "idle" && this.current.phase !== "error") {
+      return Promise.resolve(this.current);
+    }
+    const now = this.clock.now();
+    if (this.lastCheck !== 0 && now - this.lastCheck < cooldownMs) {
+      return Promise.resolve(this.current);
+    }
+    return this.check(false);
+  }
+
   private async runCheck(userInitiated: boolean) {
     const checkOptions = {
       userInitiated,
@@ -504,6 +559,20 @@ export class DesktopUpdateController {
     now = this.clock.now();
     if (!shouldCheck(this.current, now, this.lastCheck, checkOptions)) return this.current;
     this.lastCheck = now;
+    if (this.hotUpdater) {
+      this.push({ type: "check-start" });
+      try {
+        const hot = await this.hotUpdater.check();
+        if (hot && hot.kind === "hot") {
+          this.pendingHotManifest = hot.manifest;
+          this.push({ type: "available", version: hot.version });
+          void this.download();
+          return this.current;
+        }
+      } catch {
+        // Fall through to standard electron-updater shell check.
+      }
+    }
     const emittedErrors = new Set<unknown>();
     this.emittedCheckErrors = emittedErrors;
     try {
@@ -535,9 +604,53 @@ export class DesktopUpdateController {
     if (this.current.phase !== "available") return this.current;
     const updater = await this.updater();
     if (updater === null || this.current.phase !== "available") return this.current;
+    if (this.hotUpdater && this.pendingHotManifest) {
+      const manifest = this.pendingHotManifest;
+      this.push({ type: "download-start" });
+      try {
+        await this.hotUpdater.downloadAndStage(manifest, (percent) =>
+          this.push({ type: "progress", percent }),
+        );
+        this.readyHotVersion = manifest.version;
+        this.pendingHotManifest = null;
+        this.push({ type: "downloaded", version: manifest.version });
+      } catch (error) {
+        this.pendingHotManifest = null;
+        if (this.state().phase === "downloading") {
+          this.push({ type: "failed", error, userInitiated: this.checkWasRequested });
+        }
+      }
+      return this.current;
+    }
     this.push({ type: "download-start" });
     try {
-      await updater.downloadUpdate();
+      if (this.stageDownload && this.availablePayload !== null) {
+        const onProgress = (percent: number) => this.push({ type: "progress", percent });
+        const mode = await this.stageDownload(this.availablePayload, onProgress);
+        if (mode === "staged") {
+          await updater.downloadUpdate();
+        } else {
+          let useUpdaterError: unknown = null;
+          this.fallbackInProgress = true;
+          try {
+            await updater.downloadUpdate();
+          } catch (error) {
+            useUpdaterError = error;
+          } finally {
+            this.fallbackInProgress = false;
+          }
+          if (useUpdaterError !== null) {
+            if (classifyUpdaterFailure(useUpdaterError).kind === "offline") {
+              await this.stageDownload(this.availablePayload, onProgress, { forceResumable: true });
+              await updater.downloadUpdate();
+            } else {
+              throw useUpdaterError;
+            }
+          }
+        }
+      } else {
+        await updater.downloadUpdate();
+      }
       await this.verification;
     } catch (error) {
       if (this.state().phase === "downloading") {
@@ -572,6 +685,34 @@ export class DesktopUpdateController {
 
   async install() {
     if (this.installStarted || this.current.phase !== "ready") return this.current;
+    if (this.hotUpdater && this.readyHotVersion) {
+      const targetVersion = this.readyHotVersion;
+      this.installStarted = true;
+      this.set({ ...this.current, message: null });
+      try {
+        await this.hotUpdater.apply(targetVersion);
+        this.readyHotVersion = null;
+        this.installStarted = false;
+        this.set({
+          phase: "idle",
+          currentVersion: this.hotUpdater.effectiveVersion(),
+          availableVersion: null,
+          percent: null,
+          message: null,
+          checkedAt: this.clock.iso(),
+        });
+      } catch (error) {
+        this.installStarted = false;
+        this.push({
+          type: "failed",
+          error,
+          userInitiated: true,
+          installFailed: true,
+        });
+        this.onInstallFailure?.();
+      }
+      return this.current;
+    }
     const updater = await this.updater();
     if (updater === null || this.installStarted || this.current.phase !== "ready") {
       return this.current;
@@ -592,6 +733,7 @@ export class DesktopUpdateController {
    * app itself once it is, and the promise settles if staging fails or takes too long.
    */
   installBeforeQuit(): Promise<void> | null {
+    if (this.readyHotVersion !== null) return null;
     const updater = this.loadedUpdater;
     if (this.environment.installedVersion === undefined || updater === null) return null;
     // One attempt per quit: a failed staging lets the app quit instead of trying again.
@@ -618,6 +760,7 @@ export class DesktopUpdateController {
 
   /** Stands in for the updater's own install-on-quit once a verifier has passed the download. */
   installOnQuit() {
+    if (this.readyHotVersion !== null) return;
     const updater = this.loadedUpdater;
     if (this.verifyDownload === undefined || updater === null) return;
     if (this.installStarted || this.current.phase !== "ready") return;

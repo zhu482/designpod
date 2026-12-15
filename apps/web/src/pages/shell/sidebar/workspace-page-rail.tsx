@@ -1602,7 +1602,7 @@ export function WorkspacePageRail({
                       openSettings("updates");
                       return;
                     }
-                    if (desktopUpdate.supported && !desktopUpdate.downloading) {
+                    if (desktopUpdate.supported && !desktopUpdate.downloading && !desktopUpdate.upToDate) {
                       desktopUpdate.check();
                     }
                     openSettings("updates");
@@ -1647,6 +1647,13 @@ export function WorkspacePageRail({
                       <Trans>Downloading update…</Trans>
                       <span className="ms-auto font-mono text-[12px] tabular-nums text-muted-foreground">
                         {Math.round(desktopUpdate.percent ?? 0)}%
+                      </span>
+                    </>
+                  ) : desktopUpdate.upToDate ? (
+                    <>
+                      <RefreshCw className="size-4 text-muted-foreground" />
+                      <span className="text-muted-foreground">
+                        <Trans>No updates available</Trans>
                       </span>
                     </>
                   ) : (

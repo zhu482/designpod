@@ -2,7 +2,7 @@
 // Stages the local offline runtime assets into apps/desktop/build/ so the packaged desktop app
 // boots with zero post-install downloads:
 //   1. build/postgres/       — stripped, relocatable native PostgreSQL 16 binaries (no container VM)
-//   2. build/server-bundle/  — locally built odb-server archive + build/server-bundle.json
+//   2. build/server-bundle/  — locally built designpod-server archive + build/server-bundle.json
 //
 // Usage:
 //   node scripts/prepare-local-bundle.mjs [--postgres-only | --server-only] [--force]
@@ -288,8 +288,9 @@ async function prepareServerBundle() {
   const version = JSON.parse(
     await readFile(path.join(desktopRoot, "package.json"), "utf8"),
   ).version;
-  const unpackedDir = path.join(buildRoot, "odb-server");
+  const unpackedDir = path.join(buildRoot, "designpod-server");
   const topDescriptorPath = path.join(buildRoot, "server-bundle.json");
+  await rm(path.join(buildRoot, "odb-server"), { recursive: true, force: true });
 
   if (
     !force &&
@@ -298,8 +299,8 @@ async function prepareServerBundle() {
   ) {
     try {
       const existing = JSON.parse(await readFile(topDescriptorPath, "utf8"));
-      if (existing.version === version && existing.bundledDir === "odb-server") {
-        process.stdout.write(`Server bundle ${version} already staged (odb-server/).\n`);
+      if (existing.version === version && existing.bundledDir === "designpod-server") {
+        process.stdout.write(`Server bundle ${version} already staged (designpod-server/).\n`);
         return;
       }
     } catch {
@@ -326,7 +327,7 @@ async function prepareServerBundle() {
   );
 
   if (!existsSync(path.join(unpackedDir, "manifest.json")) || !existsSync(topDescriptorPath)) {
-    throw new Error("Expected unpacked odb-server/ and server-bundle.json were not produced.");
+    throw new Error("Expected unpacked designpod-server/ and server-bundle.json were not produced.");
   }
   process.stdout.write(`Staged pre-unpacked server bundle -> ${unpackedDir}\n`);
 }

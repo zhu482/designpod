@@ -4,8 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 import { reportDesktopError } from "../system/monitoring.js";
 import type { ElectronAutoUpdater, UpdaterEvent } from "./auto-update.js";
 import {
+  BACKGROUND_CHECK_INTERVAL_MS,
   classifyUpdaterFailure,
   DesktopUpdateController,
+  FOCUS_CHECK_COOLDOWN_MS,
   INSTALL_BEFORE_QUIT_TIMEOUT_MS,
   initialUpdateState,
   MIN_CHECK_INTERVAL_MS,
@@ -979,6 +981,190 @@ describe("DesktopUpdateController", () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+  });
+
+  describe("resumable stager and focus/resume checks", () => {
+    it("only runs checkIfStale when idle or errored and past the 15-minute cooldown", async () => {
+      let now = 1_000;
+      let fake: ReturnType<typeof fakeUpdater>;
+      fake = fakeUpdater({
+        checkForUpdates: vi.fn(async () => {
+          fake.emit("checking-for-update");
+          fake.emit("update-not-available");
+        }),
+      });
+      const controller = new DesktopUpdateController(packaged, async () => fake.updater, {
+        now: () => now,
+        iso: () => NOW,
+      });
+
+      expect(BACKGROUND_CHECK_INTERVAL_MS).toBe(30 * 60_000);
+      expect(FOCUS_CHECK_COOLDOWN_MS).toBe(15 * 60_000);
+
+      // Initial stale check runs immediately because lastCheck is 0.
+      await controller.checkIfStale();
+      expect(fake.updater.checkForUpdates).toHaveBeenCalledTimes(1);
+
+      // Focus before cooldown elapses does not re-check.
+      now += FOCUS_CHECK_COOLDOWN_MS - 1;
+      await controller.checkIfStale();
+      expect(fake.updater.checkForUpdates).toHaveBeenCalledTimes(1);
+
+      // Focus after cooldown triggers background check.
+      now += 1;
+      await controller.checkIfStale();
+      expect(fake.updater.checkForUpdates).toHaveBeenCalledTimes(2);
+    });
+
+    it("falls back seamlessly to resumable staging when blockmap diff hits a transient failure", async () => {
+      let fake: ReturnType<typeof fakeUpdater>;
+      const downloadAttempts: number[] = [];
+      fake = fakeUpdater({
+        checkForUpdates: vi.fn(async () => {
+          fake.emit("checking-for-update");
+          fake.emit("update-available", { version: "0.2.0" });
+        }),
+        downloadUpdate: vi.fn(async () => {
+          downloadAttempts.push(downloadAttempts.length + 1);
+          if (downloadAttempts.length === 1) {
+            const offlineErr = new Error("net::ERR_CONNECTION_RESET");
+            fake.emit("error", offlineErr);
+            throw offlineErr;
+          }
+          fake.emit("update-downloaded", { version: "0.2.0" });
+        }),
+      });
+
+      const stageDownload = vi
+        .fn()
+        .mockResolvedValueOnce("use-updater" as const)
+        .mockImplementationOnce(async (_payload, onProgress) => {
+          onProgress(55);
+          onProgress(100);
+          return "staged" as const;
+        });
+
+      const phases: string[] = [];
+      const controller = new DesktopUpdateController(
+        packaged,
+        async () => fake.updater,
+        clock,
+        undefined,
+        undefined,
+        stageDownload,
+      );
+      controller.subscribe((state) => phases.push(`${state.phase}:${state.percent ?? "-"}`));
+
+      await controller.check(false);
+      await vi.waitFor(() => expect(controller.state().phase).toBe("ready"));
+
+      expect(stageDownload).toHaveBeenNthCalledWith(1, { version: "0.2.0" }, expect.any(Function));
+      expect(stageDownload).toHaveBeenNthCalledWith(
+        2,
+        { version: "0.2.0" },
+        expect.any(Function),
+        { forceResumable: true },
+      );
+      expect(fake.updater.downloadUpdate).toHaveBeenCalledTimes(2);
+      expect(phases).toContain("downloading:55");
+      expect(phases.some((p) => p.startsWith("error:") || p.startsWith("idle:"))).toBe(false);
+      expect(phases[phases.length - 1]).toBe("ready:100");
+    });
+
+    it("supports silent hot updates: check -> downloadAndStage -> apply -> resets to new currentVersion", async () => {
+      const fake = fakeUpdater();
+      let activeVersion = "0.16.1";
+      const hotManifest = {
+        version: "0.16.2",
+        minShellVersion: "0.16.1",
+        depsHash: "a".repeat(64),
+        url: "https://assets.bezier.top/releases/desktop/hot-update-0.16.2.tar.gz",
+        sha512: "sha512-value",
+        size: 1024,
+        releaseDate: "2026-12-15T00:00:00.000Z",
+        signature: "sig",
+      };
+      const hotUpdater = {
+        effectiveVersion: () => activeVersion,
+        check: vi.fn(async () => ({ kind: "hot" as const, version: "0.16.2", manifest: hotManifest })),
+        downloadAndStage: vi.fn(async (_manifest, onProgress: (p: number) => void) => {
+          onProgress(42);
+          onProgress(100);
+        }),
+        apply: vi.fn(async (ver: string) => {
+          activeVersion = ver;
+          return {
+            version: ver,
+            serverDir: "/tmp/hot/0.16.2",
+            webDir: "/tmp/hot/0.16.2/web",
+            isHot: true,
+          };
+        }),
+      };
+
+      const controller = new DesktopUpdateController(
+        packaged,
+        async () => fake.updater,
+        clock,
+        undefined,
+        undefined,
+        undefined,
+        hotUpdater,
+      );
+
+      expect(controller.state().currentVersion).toBe("0.16.1");
+      await controller.check(false);
+      await vi.waitFor(() => expect(controller.state().phase).toBe("ready"));
+      expect(fake.updater.checkForUpdates).not.toHaveBeenCalled();
+
+      // Quitting normally while a hot update is staged must NOT trigger Squirrel installBeforeQuit.
+      expect(controller.installBeforeQuit()).toBeNull();
+
+      await controller.install();
+      expect(hotUpdater.apply).toHaveBeenCalledWith("0.16.2");
+      expect(controller.state()).toMatchObject({
+        phase: "idle",
+        currentVersion: "0.16.2",
+        availableVersion: null,
+        percent: null,
+      });
+    });
+
+    it("falls through to shell updater when hotUpdater returns shell-required", async () => {
+      let fake: ReturnType<typeof fakeUpdater>;
+      fake = fakeUpdater({
+        checkForUpdates: vi.fn(async () => {
+          fake.emit("checking-for-update");
+          fake.emit("update-available", { version: "0.17.0" });
+        }),
+        downloadUpdate: vi.fn(async () => {
+          fake.emit("update-downloaded", { version: "0.17.0" });
+        }),
+      });
+      const hotUpdater = {
+        effectiveVersion: () => "0.16.1",
+        check: vi.fn(async () => ({ kind: "shell-required" as const })),
+        downloadAndStage: vi.fn(),
+        apply: vi.fn(),
+      };
+
+      const controller = new DesktopUpdateController(
+        { ...packaged, prestageInBackground: true, installedVersion: () => "0.1.0" },
+        async () => fake.updater,
+        clock,
+        undefined,
+        undefined,
+        undefined,
+        hotUpdater,
+      );
+
+      await controller.check(false);
+      await vi.waitFor(() => expect(controller.state().phase).toBe("ready"));
+      expect(hotUpdater.downloadAndStage).not.toHaveBeenCalled();
+      expect(fake.updater.checkForUpdates).toHaveBeenCalledTimes(1);
+      expect(fake.updater.autoInstallOnAppQuit).toBe(true);
+      expect(controller.state().availableVersion).toBe("0.17.0");
     });
   });
 });
