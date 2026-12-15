@@ -17,11 +17,11 @@
 </p>
 
 <p align="center">
-  <picture>
+  <a href="https://assets.bezier.top/readme/v37/hero-multibot-en-light.png"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/hero-multibot-en-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/hero-multibot-en-light.png" />
     <img src="https://assets.bezier.top/readme/v37/hero-multibot-en-light.png" width="49%" alt="DesignPod Multi-BOT Workspace: Create and Isolate Specialized Design BOTs, Group Chats, and Assistant Home per Business Line" />
-  </picture>
+  </picture></a>
   <a href="https://assets.bezier.top/readme/v37/hero-canvas-en-light.png"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/hero-canvas-en-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/hero-canvas-en-light.png" />
@@ -30,11 +30,11 @@
 </p>
 
 <p align="center">
-  <picture>
+  <a href="https://assets.bezier.top/readme/v37/hero-sub-editor-en-light.png"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/hero-sub-editor-en-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/hero-sub-editor-en-light.png" />
     <img src="https://assets.bezier.top/readme/v37/hero-sub-editor-en-light.png" width="49%" alt="DesignPod Visual Web Editor: Direct Element Selection, Inspector & Copy to Figma" />
-  </picture>
+  </picture></a>
   <a href="https://assets.bezier.top/readme/v37/hero-sub-graph-en-light.png"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/hero-sub-graph-en-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/hero-sub-graph-en-light.png" />
