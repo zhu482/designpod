@@ -1,22 +1,31 @@
 import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import type { LoomInspirationService } from "@designpod/studio-engine/inspiration/inspiration-service";
+import type { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
+import { parseReferenceStrategy, type ReferenceStrategy } from "@designpod/studio-engine/reference-hub";
 import { extractDesignSystemMediaDna } from "./brand-media-director.js";
 import {
+  type CreativeSparkResult,
   type PosterConceptCard,
   type PosterReferenceEssence,
   type PosterTrack,
   type PosterTrackHint,
-  primingCasesForPrompt,
-  runPosterIdeation,
+  runCreativeSpark,
+  runReferenceSelectionAndPrompt,
 } from "./poster-ideation.js";
 import {
+  buildMergedBanList,
   collectPosterCopy,
   composePosterEditPrompt,
   composePosterImagePrompt,
   composeReferenceAdaptationPrompt,
 } from "./poster-prompt.js";
 import { extractQuotedCopy, type PosterQaMode } from "./poster-qa.js";
-import { type PosterReference, searchPosterReferences } from "./poster-references.js";
+import {
+  buildReferenceContactSheet,
+  hydrateChosenReference,
+  type PosterReference,
+  searchPosterReferences,
+} from "./poster-references.js";
 
 export type PosterFastLane = "bypass" | "fast-director" | "layered-pure" | "none";
 export type PosterArchetype =
@@ -32,6 +41,7 @@ export interface PosterClassificationOptions {
   readonly editMode?: PosterEditMode | undefined;
   readonly forWebpage?: boolean | undefined;
   readonly hasAnchorImage?: boolean | undefined;
+  readonly userTurnPrompt?: string | undefined;
 }
 
 export interface PosterVisualPlan {
@@ -44,6 +54,7 @@ export interface PosterQaPlan {
   readonly mode: PosterQaMode;
   readonly track?: PosterTrack | undefined;
   readonly expectedCopy: readonly string[];
+  readonly allowedCopy?: readonly string[] | undefined;
   readonly concept?: PosterConceptCard | undefined;
   readonly referenceImage?: AgentInputImage | undefined;
   readonly referenceEssence?: PosterReferenceEssence | undefined;
@@ -51,6 +62,7 @@ export interface PosterQaPlan {
 
 export interface DirectPosterPromptInput {
   readonly prompt: string;
+  readonly userTurnPrompt?: string | undefined;
   readonly title?: string | undefined;
   readonly explicitAspectRatio?: string | undefined;
   readonly posterMode?: PosterMode | undefined;
@@ -60,10 +72,12 @@ export interface DirectPosterPromptInput {
   readonly designSystemMarkdown?: string | undefined;
   /** Number of user-supplied real assets already staged; they are sent first to the image model. */
   readonly userAssetCount?: number | undefined;
-  /** Preloaded candidate posters (bypassing gallery search, useful for user-supplied refs & tests). */
+  /** Preloaded candidate images (bypassing gallery search, useful for user-supplied refs & tests). */
   readonly preloadedCandidates?: readonly PosterReference[] | undefined;
   readonly anchorImage?: AgentInputImage | undefined;
   readonly inspirationService?: LoomInspirationService | undefined;
+  readonly personalAssetStore?: LoomPersonalAssetStore | undefined;
+  readonly referenceStrategy?: ReferenceStrategy | undefined;
   readonly runtime?: AgentRuntime | undefined;
   readonly runModel?: AgentRunModel | undefined;
   readonly botId?: string | undefined;
@@ -77,14 +91,16 @@ export interface DirectPosterPromptInput {
 export interface DirectPosterPromptResult {
   readonly lane: PosterFastLane;
   readonly track?: PosterTrack | undefined;
+  readonly referenceStrategy?: ReferenceStrategy | undefined;
+  readonly brief?: string | undefined;
+  readonly spark?: CreativeSparkResult | undefined;
   readonly prompt: string;
   readonly aspectRatio?: string | undefined;
   readonly archetype?: PosterArchetype | undefined;
-  /** Concept card from the ideation/routing stage (absent on bypass / edit / fallback). */
   readonly concept?: PosterConceptCard | undefined;
-  /** Number of candidate posters screened by ideation before selecting 1 (or 0). */
+  /** Number of candidate references screened in the 2×3 contact sheet (up to 6). */
   readonly candidateRefCount?: number | undefined;
-  /** Single chosen reference poster (0 or 1), to be appended after user assets in the image list. */
+  /** Single chosen & hydrated reference image (0 or 1), appended after user assets. */
   readonly references: readonly PosterReference[];
   readonly pureNoText: boolean;
   readonly qaPlan: PosterQaPlan | null;
@@ -98,20 +114,18 @@ const EXPLICIT_BYPASS_RE =
 const LAYERED_PURE_RE =
   /(?:纯图模式|只要纯图|无字底图|不要文字|不要字|无文字海报|纯背景图|透明抠图|抠图底图|可编辑文字|分层海报|留白自己加字|no\s*text|text-?free|clean\s*plate|layered\s*poster|cutout\s*only)/i;
 
-const POSTER_INTENT_RE =
-  /(?:海报|poster|主视觉|key\s*visual|\bkv\b|宣传图|封面|banner|战报|喜报|里程碑图|小红书|公众号头图|展板|易拉宝|电影海报|音乐节|新品发布|广告大片|社媒图|开屏图|邀请函)/i;
+/**
+ * Covers ALL 4 visual aesthetic domains (editorial posters/covers, product still-life/packaging/spaces,
+ * fashion portraits/character IP, and illustrations/3D icons/textures) — not only posters!
+ */
+const VISUAL_CREATIVE_INTENT_RE =
+  /(?:海报|poster|主视觉|key\s*visual|\bkv\b|宣传图|封面|banner|战报|喜报|里程碑图|小红书|公众号头图|展板|易拉宝|电影海报|音乐节|新品发布|广告大片|社媒图|开屏图|邀请函|产品图|产品摄影|静物|包装|礼盒|3d\s*图标|立体图标|图标|字效|艺术字|创意字体|盲盒|潮玩|吉祥物|ip\s*(?:形象|角色|公仔)|手办|插画|版画|时尚大片|人像大片|背景纹理|纹理图|画一[张只个幅]|生成一[张只个幅].*图|做一[张个幅].*图|设计一[张个只幅].*(?:图|图标|角色|海报|封面|包装))/i;
 
-// Concrete craft dimensions that indicate the user ALREADY wrote a detailed art-directed prompt
 const CRAFT_DIMENSION_PATTERNS: readonly RegExp[] = [
-  // Lighting / atmosphere
   /(?:逆光|侧光|顶光|伦勃朗光|柔光箱|硬光|轮廓光|自然光|晨雾|黄昏光|霓虹光|影棚打光|rim\s*light|backlit|softbox|chiaroscuro|golden\s*hour|volumetric\s*light|studio\s*lighting)/i,
-  // Camera / composition / framing
   /(?:广角|长焦|微距|俯拍|仰拍|特写|中景|景深|三分法|对称构图|居中构图|对角线构图|满幅|留白|负空间|35mm|50mm|85mm|105mm|macro|close-?up|low-?angle|bird'?s-?eye|symmetrical|negative\s*space|shallow\s*depth)/i,
-  // Material / medium / surface texture
   /(?:阳极氧化|磨砂|拉丝金属|哑光|岩彩|水墨|丝网印刷|版画|半调网点|纸纹|和纸|玻璃折射|冷凝水珠|陶瓷|油画|黏土|折纸|胶片颗粒|risograph|screen\s*print|halftone|anodized|brushed\s*metal|matte\s*paper|film\s*grain|frosted\s*glass|porcelain)/i,
-  // Explicit palette / hex colors
   /(?:#[0-9a-f]{6}\b|黑曜石|暖钛铜|松墨绿|克莱因蓝|朱红|陶土|暖米白|低饱和|撞色|双色调|三色印刷|duotone|monochrome|terracotta|obsidian|ivory|crimson|emerald|palette)/i,
-  // Explicit typography / quoted copy craft
   /(?:[“"「][^”"」]{2,24}[”"」]|宋体|黑体|书法字|手写体|衬线体|无衬线|立体字|金属字|液态字|typography|serif|sans-?serif|lettering|calligraphy)/i,
 ];
 
@@ -124,51 +138,91 @@ function computeWeightedPromptLength(text: string): number {
   return Math.round(score);
 }
 
-/**
- * Millisecond local router deciding whether a media request should:
- * - `"bypass"` (0ms overhead, pass user's detailed prompt verbatim),
- * - `"layered-pure"` (text-free plate / cutout for editable typography),
- * - `"fast-director"` (short poster/KV brief -> 1 fast multimodal look-and-elevate pass),
- * - `"none"` (ordinary non-poster image; skip poster director).
- */
+const ANAPHORIC_BRIEF_RE =
+  /(?:刚才|上面|前面|上一步|方案\s*[1-9一二三四]|第[1-9一二三四]个|按这个|照这个|用这个|继续|再来一[张个幅]|换一[张个幅]|重来|重新生成)/i;
+
+export function stripLoomTurnPrefixes(raw?: string): string {
+  if (!raw) return "";
+  return raw
+    .replace(
+      /^(?:\[(?:当前聚焦项目|聚焦项目|当前画布项目|当前聚焦画布卡片|聚焦画布卡片|旁问|画布上下文)[^\]]*\]\s*)+/g,
+      "",
+    )
+    .trim();
+}
+
+function isDetailedVisualPrompt(text: string): boolean {
+  const clean = text.trim();
+  if (!clean) return false;
+  const weightedLen = computeWeightedPromptLength(clean);
+  let matchedDimensions = 0;
+  for (const re of CRAFT_DIMENSION_PATTERNS) {
+    if (re.test(clean)) matchedDimensions += 1;
+  }
+  return (weightedLen >= 60 && matchedDimensions >= 2) || (weightedLen >= 140 && matchedDimensions >= 1);
+}
+
+function resolvePosterDirectorBrief(
+  toolPrompt: string,
+  userTurnPrompt?: string,
+  title?: string,
+): string {
+  const cleanTool = toolPrompt.trim();
+  const cleanUser = stripLoomTurnPrefixes(userTurnPrompt);
+  if (!cleanUser) return cleanTool;
+
+  if (isDetailedVisualPrompt(cleanTool) && !isDetailedVisualPrompt(cleanUser)) {
+    if (!ANAPHORIC_BRIEF_RE.test(cleanUser) && cleanUser.length >= 5 && VISUAL_CREATIVE_INTENT_RE.test(cleanUser)) {
+      return cleanUser;
+    }
+    return title?.trim()
+      ? `${cleanUser}（主题：${title.trim()}）\n补充上下文：${cleanTool.slice(0, 240)}`
+      : `${cleanUser}\n补充上下文：${cleanTool.slice(0, 240)}`;
+  }
+  return cleanTool;
+}
+
 export function classifyPosterFastLane(
   prompt: string,
   options: PosterClassificationOptions = {},
 ): PosterFastLane {
-  const clean = prompt.trim();
-  if (!clean || options.forWebpage) return "none";
+  const cleanTool = prompt.trim();
+  const cleanUser = stripLoomTurnPrefixes(options.userTurnPrompt);
+  if (!cleanTool || options.forWebpage) return "none";
 
-  if (options.posterMode === "bypass" || EXPLICIT_BYPASS_RE.test(clean)) {
+  if (
+    options.posterMode === "bypass" ||
+    EXPLICIT_BYPASS_RE.test(cleanTool) ||
+    (cleanUser && EXPLICIT_BYPASS_RE.test(cleanUser))
+  ) {
     return "bypass";
   }
-  if (options.posterMode === "layered" || LAYERED_PURE_RE.test(clean)) {
+  if (
+    options.posterMode === "layered" ||
+    LAYERED_PURE_RE.test(cleanTool) ||
+    (cleanUser && LAYERED_PURE_RE.test(cleanUser))
+  ) {
     return "layered-pure";
   }
   if (options.editMode === "refine" || options.editMode === "extend") {
     return "fast-director";
   }
 
-  const isPosterLike = options.posterMode === "direct" || POSTER_INTENT_RE.test(clean);
-  if (!isPosterLike) {
+  const isVisualCreative =
+    options.posterMode === "direct" ||
+    VISUAL_CREATIVE_INTENT_RE.test(cleanTool) ||
+    (Boolean(cleanUser) && VISUAL_CREATIVE_INTENT_RE.test(cleanUser));
+  if (!isVisualCreative) {
     return "none";
   }
 
-  // Zero-friction bypass when the user already wrote a rich, detailed visual prompt
-  const weightedLen = computeWeightedPromptLength(clean);
-  let matchedDimensions = 0;
-  for (const re of CRAFT_DIMENSION_PATTERNS) {
-    if (re.test(clean)) matchedDimensions += 1;
-  }
-  if ((weightedLen >= 60 && matchedDimensions >= 2) || weightedLen >= 115) {
+  if (isDetailedVisualPrompt(cleanUser || cleanTool)) {
     return "bypass";
   }
 
   return "fast-director";
 }
-/**
- * Infers aspect ratio and the coarse archetype (the archetype is only used for the clean fallback
- * look when ideation is unavailable).
- */
+
 export function inferPosterArchetypeAndPlan(
   prompt: string,
   explicitAspectRatio?: string,
@@ -182,7 +236,11 @@ export function inferPosterArchetypeAndPlan(
       aspectRatio = "16:9";
     } else if (/(?:9\s*[:：]\s*16|朋友圈|快拍|手机开屏|全屏竖版|手机壁纸)/i.test(text)) {
       aspectRatio = "9:16";
-    } else if (/(?:1\s*[:：]\s*1|方图|专辑封面|九宫格|主图方)/i.test(text)) {
+    } else if (/2\s*[:：]\s*3/i.test(text)) {
+      aspectRatio = "2:3";
+    } else if (/3\s*[:：]\s*2/i.test(text)) {
+      aspectRatio = "3:2";
+    } else if (/(?:1\s*[:：]\s*1|方图|专辑封面|九宫格|主图方|3d\s*图标|图标)/i.test(text)) {
       aspectRatio = "1:1";
     } else {
       aspectRatio = "3:4";
@@ -203,7 +261,6 @@ export function inferPosterArchetypeAndPlan(
   ) {
     archetype = "typography-editorial";
   } else if (
-    // Explicit commercial products win over place names (e.g. "京都抹茶新品海报").
     !/(?:新品|包装|瓶身|铝罐|易拉罐|冷萃|汽水|茶饮|咖啡豆|香水|香氛|护肤|精华|口红|耳机|音箱|手机|相机|主机|硬件|汽车|电动车|手表|腕表|球鞋|礼盒|单品|电商主图|product|bottle|packaging)/i.test(
       text,
     ) &&
@@ -216,14 +273,13 @@ export function inferPosterArchetypeAndPlan(
   return { archetype, aspectRatio };
 }
 
-/** Clean, label-free look used only when ideation is unavailable or times out. */
 const ARCHETYPE_FALLBACK_LOOK: Readonly<Record<PosterArchetype, string>> = {
   "object-hero":
-    "100mm 中长焦商业棚拍，单一主体占画幅约一半，清晰呈现材质细节与真实接触影，一束侧逆光勾出轮廓",
+    "100mm 中长焦商业棚拍，单一主体清晰呈现材质细节与真实接触影，一束侧逆光勾出轮廓",
   "typography-editorial":
     "以文字本身作为视觉主体，非对称网格构图，主标题字号远大于其它文字，哑光印刷质感",
   "cinematic-scene":
-    "35mm 胶片纪实质感，真实自然光与薄雾形成纵深，借墙面或天空自然留出标题空间",
+    "35mm 胶片纪实质感，真实自然光与薄雾形成纵深，借墙面或天空自然留出呼吸感",
   "concept-art":
     "锁定单一手工艺术媒介，围绕一个清晰的视觉隐喻展开，纸张肌理可见，色块干净",
 };
@@ -243,7 +299,7 @@ function buildFallbackPrompt(
       : "画面保留 35% 以上干净低纹理负空间作为标题安全区。";
     return `${base}。${look}${brandPaletteHint} ${clause} 画面内严格零文字、零字母、零数字、零水印。`;
   }
-  return `${base}。${look}${brandPaletteHint} 只用 2–3 个克制颜色，保留约三分之一干净留白；画面文字只保留一个短主标题与至多一句极短副标，不加边框、徽章和水印。`;
+  return `${base}。${look}${brandPaletteHint} 只用 2–3 个克制颜色，保留约三分之一干净留白，不加边框、徽章和水印。`;
 }
 
 function brandPaletteHintFor(markdown: string | undefined, prompt: string): string {
@@ -267,10 +323,13 @@ function quotedCopyQaPlan(prompt: string): PosterQaPlan | null {
 }
 
 /**
- * Poster direct-generation router.
- * - bypass / none: prompt untouched (0 s). Bypass still gets a text-only QA when it quotes copy.
- * - refine / extend: deterministic edit instruction against the anchor image.
- * - fast-director / layered-pure: ideation → live reference search → deterministic prompt assembly.
+ * Clean 4-Node Visual Generation Director:
+ *   Node 1: 0ms fast-lane classifier (bypass / refine / extend -> immediate exit)
+ *   Node 2: Beat-1 Creative Spark (~2s pure text) -> pure aesthetic search for 6 candidates
+ *           + composite into ONE numbered 2×3 contact sheet
+ *   Node 3: Beat-3 Vision 6-to-1 selector & targeted reference prompt (~5s, 1 contact sheet)
+ *           -> hydrate ONLY the chosen winner via Step-2 `/v1/items/{id}/payload` (`rawObject` + DPO)
+ *   Node 4: Returns deterministic prompt + single hi-res reference + `qaPlan` for P0 Sentinel.
  */
 export async function directPosterPrompt(
   input: DirectPosterPromptInput,
@@ -280,6 +339,7 @@ export async function directPosterPrompt(
     posterMode: input.posterMode,
     editMode: input.editMode,
     hasAnchorImage: Boolean(input.anchorImage),
+    userTurnPrompt: input.userTurnPrompt,
   });
 
   if (lane === "none" || lane === "bypass") {
@@ -295,12 +355,14 @@ export async function directPosterPrompt(
     };
   }
 
-  const plan = inferPosterArchetypeAndPlan(input.prompt, input.explicitAspectRatio);
-  const brandPaletteHint = brandPaletteHintFor(input.designSystemMarkdown, input.prompt);
+  const directorBrief = resolvePosterDirectorBrief(input.prompt, input.userTurnPrompt, input.title);
+  const plan = inferPosterArchetypeAndPlan(directorBrief, input.explicitAspectRatio);
+  const brandPaletteHint = brandPaletteHintFor(input.designSystemMarkdown, directorBrief);
 
   if (input.editMode) {
     return {
       lane,
+      brief: directorBrief,
       prompt: composePosterEditPrompt({
         mode: input.editMode,
         userPrompt: input.prompt,
@@ -319,65 +381,122 @@ export async function directPosterPrompt(
 
   const pureNoText = lane === "layered-pure";
   const userAssetCount = input.userAssetCount ?? 0;
+  const referenceStrategy = parseReferenceStrategy(input.referenceStrategy, "library_first");
   const canRunLlm =
     Boolean(input.runtime) &&
     Boolean(input.runModel) &&
     (!process.env.VITEST || Boolean(input.enableInTests)) &&
     !input.signal?.aborted;
 
-  const candidates: readonly PosterReference[] = !canRunLlm
-    ? []
-    : input.posterTrack === "concept"
-      ? []
-      : input.preloadedCandidates
-        ? input.preloadedCandidates.slice(0, 3)
-        : await searchPosterReferences({
-            inspirationService: input.inspirationService,
-            aspectRatio: plan.aspectRatio,
-            userPrompt: input.prompt,
-            archetype: plan.archetype,
-            maxRefs: 3,
-          });
-
-  const concept =
-    canRunLlm && input.runtime && input.runModel
-      ? await runPosterIdeation({
-          runtime: input.runtime,
-          runModel: input.runModel,
-          botId: input.botId ?? "poster-director",
-          spaceId: input.spaceId ?? "default",
-          userId: input.userId ?? "default",
-          traceId: input.traceId,
-          signal: input.signal,
-          userPrompt: input.prompt,
-          aspectRatio: plan.aspectRatio,
-          pureNoText,
-          brandPaletteHint,
-          userAssetCount,
-          cases: primingCasesForPrompt(input.prompt),
-          ...(input.posterTrack ? { trackHint: input.posterTrack } : {}),
-          ...(candidates.length > 0
-            ? {
-                candidateImages: candidates.map((c, idx) => ({
-                  ...c.image,
-                  name: `candidate-ref-${idx + 1}.jpg`,
-                })),
-              }
-            : {}),
-        })
-      : null;
-
-  if (!concept) {
+  if (!canRunLlm || !input.runtime || !input.runModel) {
     return {
       lane,
+      referenceStrategy,
+      brief: directorBrief,
       prompt: buildFallbackPrompt(
-        input.prompt,
+        directorBrief,
         plan,
         pureNoText,
         brandPaletteHint,
         Boolean(input.wantsCutout),
       ),
       aspectRatio: plan.aspectRatio,
+      archetype: plan.archetype,
+      candidateRefCount: 0,
+      references: [],
+      pureNoText,
+      qaPlan: { mode: pureNoText ? "plate" : "full", expectedCopy: [] },
+      usedIdeation: false,
+      latencyMs: Date.now() - t0,
+    };
+  }
+
+  // Beat 1: Pure-text Creative Spark (focused 100% on ingenuity & pure aesthetic search direction)
+  const spark = await runCreativeSpark({
+    runtime: input.runtime,
+    runModel: input.runModel,
+    botId: input.botId ?? "visual-director",
+    spaceId: input.spaceId ?? "default",
+    userId: input.userId ?? "default",
+    traceId: input.traceId,
+    signal: input.signal,
+    userPrompt: directorBrief,
+    explicitAspectRatio: input.explicitAspectRatio,
+    pureNoText,
+    brandPaletteHint,
+    userAssetCount,
+  });
+
+  const resolvedAspect = input.explicitAspectRatio?.trim() || spark?.aspectHint || plan.aspectRatio;
+  const wantsText = !pureNoText && (spark ? spark.wantsText : true);
+  const creativeIdea = spark?.creativeIdea || directorBrief;
+
+  // Beat 2: Search up to 6 pure-aesthetic candidates + composite ONE numbered 2×3 contact sheet
+  const candidates: readonly PosterReference[] =
+    input.posterTrack === "concept" || referenceStrategy === "off"
+      ? []
+      : input.preloadedCandidates
+        ? input.preloadedCandidates.slice(0, 6)
+        : await searchPosterReferences({
+            inspirationService: input.inspirationService,
+            personalAssetStore: input.personalAssetStore,
+            referenceStrategy,
+            aspectRatio: resolvedAspect,
+            userPrompt: directorBrief,
+            aestheticQuery: spark?.aestheticQuery,
+            domain: spark?.domain,
+            category: spark?.category,
+            tone: spark?.tone,
+            excludeWords: spark?.excludeWords,
+            archetype: plan.archetype,
+            maxRefs: 6,
+          });
+
+  const contactSheet = candidates.length > 0 ? await buildReferenceContactSheet(candidates) : null;
+
+  // Beat 3: Single multimodal call on the 2×3 contact sheet -> Pick 1 (or 0) + targeted reference prompt
+  const concept = await runReferenceSelectionAndPrompt({
+    runtime: input.runtime,
+    runModel: input.runModel,
+    botId: input.botId ?? "visual-director",
+    spaceId: input.spaceId ?? "default",
+    userId: input.userId ?? "default",
+    traceId: input.traceId,
+    signal: input.signal,
+    userPrompt: directorBrief,
+    aspectRatio: resolvedAspect,
+    pureNoText,
+    wantsText,
+    subjects: spark?.subjects ?? [],
+    creativeIdea,
+    brandPaletteHint,
+    userAssetCount,
+    ...(contactSheet ? { contactSheet } : {}),
+    candidateMeta: candidates.map((c) => ({
+      title: c.title,
+      origin: c.origin,
+      tone: c.tone,
+      style: c.style,
+      paletteSummary: c.paletteSummary,
+    })),
+    referenceStrategy,
+    ...(input.posterTrack ? { trackHint: input.posterTrack } : {}),
+  });
+
+  if (!concept) {
+    return {
+      lane,
+      referenceStrategy,
+      brief: directorBrief,
+      ...(spark ? { spark } : {}),
+      prompt: buildFallbackPrompt(
+        directorBrief,
+        { ...plan, aspectRatio: resolvedAspect },
+        pureNoText,
+        brandPaletteHint,
+        Boolean(input.wantsCutout),
+      ),
+      aspectRatio: resolvedAspect,
       archetype: plan.archetype,
       candidateRefCount: candidates.length,
       references: [],
@@ -388,23 +507,29 @@ export async function directPosterPrompt(
     };
   }
 
-  const chosenRef =
+  const rawChosen =
     concept.track === "adapt_reference" &&
     concept.selectedRefIndex >= 1 &&
     concept.selectedRefIndex <= candidates.length
       ? candidates[concept.selectedRefIndex - 1]
       : undefined;
 
+  // Hydrate ONLY the single chosen winner via Step-2 `/v1/items/{id}/payload` (`rawObject` + hi-res + DPO pick)
+  const chosenRef = rawChosen
+    ? await hydrateChosenReference(input.inspirationService, rawChosen)
+    : undefined;
+
   const track: PosterTrack = chosenRef ? "adapt_reference" : "original_concept";
   const references = chosenRef ? [chosenRef] : [];
 
   const promptCtx = {
-    aspectRatio: plan.aspectRatio,
+    aspectRatio: resolvedAspect,
     pureNoText,
     wantsCutout: Boolean(input.wantsCutout),
     brandPaletteHint,
     userAssetCount,
     referenceCount: references.length,
+    ...(chosenRef ? { chosenRef } : {}),
   };
 
   const prompt =
@@ -412,27 +537,59 @@ export async function directPosterPrompt(
       ? composeReferenceAdaptationPrompt(concept, promptCtx)
       : composePosterImagePrompt(concept, promptCtx);
 
-  const expectedCopy = pureNoText ? [] : collectPosterCopy(concept).all;
+  const effectiveNoText = pureNoText || !concept.wantsText;
+  const plannedCopy = effectiveNoText
+    ? { headline: "", subhead: "", micro: [], all: [] }
+    : collectPosterCopy(concept);
+  const commercialFactMicro = plannedCopy.micro.filter(
+    (m) => /[\d¥￥$%折元]/.test(m) || directorBrief.includes(m),
+  );
+  const expectedCopy = effectiveNoText
+    ? []
+    : [
+        ...new Set(
+          [
+            ...extractQuotedCopy(directorBrief),
+            plannedCopy.headline,
+            plannedCopy.subhead,
+            ...commercialFactMicro,
+          ].filter(Boolean),
+        ),
+      ];
+  const allowedCopy = effectiveNoText ? [] : [...new Set([...expectedCopy, ...plannedCopy.all])];
+
+  // Merge cloud `rawObject` into QA forbidden list so P0 Sentinel catches any leaked source objects!
+  const mergedForbidden = chosenRef ? buildMergedBanList(concept, chosenRef) : [];
+  const qaReferenceEssence: PosterReferenceEssence | undefined =
+    track === "adapt_reference"
+      ? {
+          borrowFromRef: concept.referenceEssence?.borrowFromRef ?? "",
+          banFromRef: concept.referenceEssence?.banFromRef ?? "",
+          forbiddenFromRef: mergedForbidden,
+        }
+      : undefined;
 
   return {
     lane,
     track,
+    referenceStrategy,
+    brief: directorBrief,
+    ...(spark ? { spark } : {}),
     prompt,
-    aspectRatio: plan.aspectRatio,
+    aspectRatio: resolvedAspect,
     archetype: plan.archetype,
     concept,
     candidateRefCount: candidates.length,
     references,
-    pureNoText,
+    pureNoText: effectiveNoText,
     qaPlan: {
-      mode: pureNoText ? "plate" : "full",
+      mode: effectiveNoText ? "plate" : "full",
       track,
       expectedCopy,
+      ...(allowedCopy.length > 0 ? { allowedCopy } : {}),
       concept,
       ...(chosenRef ? { referenceImage: chosenRef.image } : {}),
-      ...(track === "adapt_reference" && concept.referenceEssence
-        ? { referenceEssence: concept.referenceEssence }
-        : {}),
+      ...(qaReferenceEssence ? { referenceEssence: qaReferenceEssence } : {}),
     },
     usedIdeation: true,
     latencyMs: Date.now() - t0,

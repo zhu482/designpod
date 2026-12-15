@@ -184,6 +184,7 @@ export async function runArtifactAudit(input: {
   readonly referenceFidelityTarget?: ReferenceFidelityTarget | undefined;
   readonly deckMode?: DeckReadingMode | undefined;
   readonly slideOutline?: SlideOutline | undefined;
+  readonly isMobileApp?: boolean | undefined;
 }): Promise<ArtifactAuditSnapshot> {
   const previewDir = input.workspacePath
     ? path.join(input.workspacePath, ".loom", "artifact-previews")
@@ -229,10 +230,12 @@ export async function runArtifactAudit(input: {
     ...baseDir,
     ...(input.referenceFidelityTarget ? { referenceTarget: input.referenceFidelityTarget } : {}),
   });
-  const rawDesktop = loadPng(audit.desktopScreenshotPath ?? primary, "rendered-primary.png");
+  const rawDesktop = input.isMobileApp
+    ? undefined
+    : loadPng(audit.desktopScreenshotPath ?? primary, "rendered-primary.png");
   const rawMobile = loadPng(
     audit.mobileScreenshotPath ?? audit.tabletScreenshotPath ?? secondary,
-    "rendered-secondary.png",
+    input.isMobileApp ? "rendered-primary.png" : "rendered-secondary.png",
   );
   const screenshots = await sliceRenderedWebpageScreenshotsForVision({
     desktopBytes: rawDesktop?.data,
@@ -241,6 +244,8 @@ export async function runArtifactAudit(input: {
   return {
     issues: audit.issues,
     screenshots,
-    primaryShotPath: audit.desktopScreenshotPath ?? primary,
+    primaryShotPath: input.isMobileApp
+      ? (audit.mobileScreenshotPath ?? secondary ?? audit.desktopScreenshotPath ?? primary)
+      : (audit.desktopScreenshotPath ?? primary),
   };
 }

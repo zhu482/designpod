@@ -7,6 +7,9 @@ import {
   AgentImportManyInput,
   AgentImportPlanSchema,
   AgentImportPreviewInput,
+  LocalAgentImportReadInput,
+  LocalAgentImportReadOutput,
+  LocalAgentImportSourceSchema,
 } from "../integrations/agent-import.js";
 import {
   AgentImportSetupStateInput,
@@ -59,6 +62,8 @@ export const botsRpc = {
     listArchived: oc.output(z.array(ListedBotSchema)),
     get: oc.input(botId).output(BotSchema),
     create: oc.input(CreateBotInput).output(BotSchema),
+    importLocalSources: oc.output(z.array(LocalAgentImportSourceSchema)),
+    importLocalRead: oc.input(LocalAgentImportReadInput).output(LocalAgentImportReadOutput),
     importPreview: oc.input(AgentImportPreviewInput).output(AgentImportPlanSchema),
     importCreate: oc.input(AgentImportCreateInput).output(BotSchema),
     /** In input order; one agent that cannot be created does not stop the others. */

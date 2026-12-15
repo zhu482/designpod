@@ -190,6 +190,39 @@ describe("Loom AI Card Speed & Harness Stress Benchmarks", () => {
     expect(newP95).toBeLessThan(oldP50);
   });
 
+  it("Scenario A2: incremental SSE delta merges new upstream edges in real time and prunes dangling edges on delete", () => {
+    const baseState = buildLargeCanvasState(3);
+    const edgeDelta: LoomCanvasRefreshDelta = {
+      images: [
+        {
+          id: "img-revised-1",
+          title: "月饼海报 · 修正版",
+          projectFilePath: "outputs/images/mooncake-v2.png",
+          x: 680,
+          y: 120,
+          width: 360,
+          height: 540,
+        },
+      ],
+      edges: [{ id: "edge-qa-01", source: "basic-node-0", target: "img-revised-1" }],
+      loomLastAiEdit: { nodeIds: ["img-revised-1"], at: Date.now(), phase: "creating" },
+    };
+
+    const afterAdd = applyIncrementalCanvasDelta(baseState, edgeDelta);
+    expect(afterAdd.workbenchEdges).toContainEqual({
+      id: "edge-qa-01",
+      source: "basic-node-0",
+      target: "img-revised-1",
+    });
+
+    const afterRemove = applyIncrementalCanvasDelta(afterAdd, {
+      removedNodeIds: ["img-revised-1"],
+    });
+    expect(
+      (afterRemove.workbenchEdges as Array<{ id?: string }>).some((e) => e.id === "edge-qa-01"),
+    ).toBe(false);
+  });
+
   it("Scenario B (5 rounds x 200 live streaming frames): 0 disk writes mid-stream & sub-ms frame updates", async () => {
     const dataDir = makeDataDir();
     const events: Array<{ type: string; payload: Record<string, unknown> }> = [];

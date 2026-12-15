@@ -474,7 +474,7 @@ it("draws a reply's pictures in one row instead of one under another", async () 
     "Show b.png",
     "Show c.png",
   ]);
-  expect(new Set(tiles.map((tile) => tile.parentElement)).size).toBe(1);
+  expect(new Set(tiles.map((tile) => tile.parentElement?.parentElement)).size).toBe(1);
 });
 
 it("renders user context tags outside the bubble while hiding internal prompt metadata", () => {
@@ -516,4 +516,68 @@ it("renders focused canvas card tag above user bubble from hidden context envelo
   const bubble = container.querySelector('[data-testid="message-user-bubble"]');
   expect(bubble?.textContent).toBe("帮我搜索建筑设计的图，然后找五张");
   expect(bubble?.textContent).not.toContain("node_id");
+});
+
+it("renders user avatar image and initial fallback for teammates and optionally viewer", () => {
+  const teammateMessage: ThreadMessage = {
+    id: "m-teammate",
+    threadId: "thread",
+    seq: 1,
+    role: "user",
+    author: { id: "alice", name: "Alice", image: "https://cdn.example/alice.png" },
+    createdAt: new Date().toISOString(),
+    blocks: [{ kind: "text", text: "Check this layout" }],
+  };
+  renderView("user", teammateMessage.blocks, {
+    meId: "me",
+    message: teammateMessage,
+  });
+
+  const teammateBadge = container.querySelector('[data-testid="user-author-badge"]');
+  expect(teammateBadge?.querySelector("span.font-semibold")?.textContent).toBe("Alice");
+  expect(teammateBadge?.querySelector("img")?.getAttribute("src")).toBe(
+    "https://cdn.example/alice.png",
+  );
+  expect(container.querySelector('[data-testid="message-user-bubble"]')?.className).toContain(
+    "bg-muted",
+  );
+
+  const ownMessage: ThreadMessage = {
+    id: "m-own",
+    threadId: "thread",
+    seq: 2,
+    role: "user",
+    createdAt: new Date().toISOString(),
+    blocks: [{ kind: "text", text: "Looks good to me" }],
+  };
+  renderView("user", ownMessage.blocks, {
+    meId: "me",
+    message: ownMessage,
+    viewer: { id: "me", name: "Zzh", image: null },
+    showOwnAuthor: false,
+  });
+  expect(container.querySelector('[data-testid="user-author-badge"]')).toBeNull();
+
+  renderView("user", ownMessage.blocks, {
+    meId: "me",
+    message: ownMessage,
+    viewer: { id: "me", name: "Zzh", image: null },
+    showOwnAuthor: true,
+  });
+  const ownBadge = container.querySelector('[data-testid="user-author-badge"]');
+  expect(ownBadge?.querySelector("span.font-semibold")?.textContent).toBe("Zzh");
+  expect(ownBadge?.querySelector("img")).toBeNull();
+  expect(ownBadge?.querySelector('[data-initial="Z"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="message-user-bubble"]')?.className).toContain(
+    "bg-chat-user",
+  );
+
+  renderView("user", ownMessage.blocks, {
+    meId: "me",
+    message: ownMessage,
+    viewer: { id: "me", name: "Zzh", image: null },
+    showOwnAuthor: true,
+    hideSenderLabel: true,
+  });
+  expect(container.querySelector('[data-testid="user-author-badge"]')).toBeNull();
 });

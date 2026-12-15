@@ -125,6 +125,7 @@ describe("desktop preload bridge", () => {
     await bridge.update.download();
     await bridge.update.install();
     await bridge.server!.change();
+    await bridge.server!.connectInvite?.("http://172.16.88.182:45173/join/inv-123456");
     expect(invoke.mock.calls.map(([channel]) => channel)).toEqual([
       "desktop.agentDock.get",
       "desktop.agentDock.set",
@@ -152,6 +153,7 @@ describe("desktop preload bridge", () => {
       "desktop.update.download",
       "desktop.update.install",
       "desktop.server.change",
+      "desktop.server.connectInvite",
     ]);
   });
 

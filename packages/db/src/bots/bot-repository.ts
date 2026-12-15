@@ -4,6 +4,7 @@ import type {
   BotAvatarSet,
   BotSection,
   ListedBot,
+  MessageAuthor,
   MessageBlock,
   SpaceBot,
 } from "@designpod/contracts";
@@ -30,7 +31,7 @@ import { isUniqueViolation } from "../database/prisma-errors.js";
 import { BotSectionNameConflictError, IsolationError } from "../database/scope.js";
 import { withTransactionRetry } from "../database/transaction-retry.js";
 import { lockSpaceForContentCreation } from "../spaces/spaces.js";
-import { createThreadMessageInTransaction } from "../threads/messages.js";
+import { createThreadMessageInTransaction, loadMessageAuthors } from "../threads/messages.js";
 import { withNewestThreadMessages } from "../threads/preview-messages.js";
 import {
   activeRunSelection,
@@ -82,6 +83,66 @@ function rosterUpdatedAt(newestMessage: { createdAt: Date } | undefined, botUpda
   return newestMessage?.createdAt ?? botUpdatedAt;
 }
 
+const BOT_PARTICIPANTS_LIMIT = 5;
+
+/**
+ * Loads creator and active user speaker identities for a batch of bots in two flat queries
+ * (recent speakers via `message.groupBy`, then one batched `user.findMany`).
+ * Skips gracefully when partial test doubles omit `message.groupBy` or `user.findMany`.
+ */
+async function loadBotPeople(
+  prisma: PrismaClient,
+  bots: ReadonlyArray<{ id: string; userId?: string | null; thread: { id: string } | null }>,
+): Promise<{
+  createdByByBot: Map<string, MessageAuthor>;
+  participantsByThread: Map<string, MessageAuthor[]>;
+}> {
+  const createdByByBot = new Map<string, MessageAuthor>();
+  const participantsByThread = new Map<string, MessageAuthor[]>();
+  const userDb = prisma as {
+    user?: { findMany?: unknown };
+    message?: { groupBy?: unknown };
+  };
+  if (bots.length === 0 || typeof userDb.user?.findMany !== "function") {
+    return { createdByByBot, participantsByThread };
+  }
+  const threadIds = bots.flatMap((bot) => (bot.thread ? [bot.thread.id] : []));
+  const speakerRows =
+    threadIds.length > 0 && typeof userDb.message?.groupBy === "function"
+      ? await prisma.message.groupBy({
+          by: ["threadId", "authorUserId"],
+          where: {
+            threadId: { in: threadIds },
+            role: "user",
+            authorUserId: { not: null },
+          },
+          _max: { seq: true },
+        })
+      : [];
+  const sortedSpeakerRows = [...speakerRows].sort((a, b) => (b._max.seq ?? 0) - (a._max.seq ?? 0));
+  const authorIds = [
+    ...bots.map((bot) => bot.userId),
+    ...sortedSpeakerRows.map((row) => row.authorUserId),
+  ];
+  const authors = await loadMessageAuthors(prisma, authorIds);
+  for (const bot of bots) {
+    if (!bot.userId) continue;
+    const creator = authors.get(bot.userId);
+    if (creator) createdByByBot.set(bot.id, creator);
+  }
+  for (const row of sortedSpeakerRows) {
+    if (!row.authorUserId) continue;
+    const participant = authors.get(row.authorUserId);
+    if (!participant) continue;
+    const list = participantsByThread.get(row.threadId) ?? [];
+    if (list.length < BOT_PARTICIPANTS_LIMIT) {
+      list.push(participant);
+      participantsByThread.set(row.threadId, list);
+    }
+  }
+  return { createdByByBot, participantsByThread };
+}
+
 function mapBot(
   bot: {
     id: string;
@@ -121,6 +182,7 @@ function mapBot(
   runErrorId: string | null = null,
   updatedAt: Date = bot.updatedAt,
   incomingCall: Bot["incomingCall"] = null,
+  people?: { createdBy?: MessageAuthor; participants?: MessageAuthor[] },
 ): ListedBot {
   if (!bot.thread) {
     throw new IsolationError("Bot is missing its thread");
@@ -164,6 +226,8 @@ function mapBot(
     disabledBuiltinTools: [...disabledBuiltinToolSet(bot.disabledBuiltinTools)],
     webhookConfigured: Boolean(bot.webhookSecretId),
     spawnKey: bot.spawnKey ?? null,
+    ...(people?.createdBy ? { createdBy: people.createdBy } : {}),
+    ...(people?.participants ? { participants: people.participants } : {}),
     incomingCall,
   };
 }
@@ -207,6 +271,7 @@ export function createRepos(
       select: {
         id: true,
         spaceId: true,
+        userId: true,
         name: true,
         color: true,
         avatarSet: true,
@@ -220,10 +285,15 @@ export function createRepos(
       },
       orderBy: [{ pinned: "desc" }, { position: "asc" }, { createdAt: "asc" }],
     });
-    const bots = await withNewestThreadMessages(prisma, await withLatestBotRuns(prisma, rows), 1);
+    const [bots, people] = await Promise.all([
+      withNewestThreadMessages(prisma, await withLatestBotRuns(prisma, rows), 1),
+      loadBotPeople(prisma, rows),
+    ]);
     return bots.map((bot) => {
       if (!bot.thread) throw new IsolationError("Bot is missing its thread");
       const activeRun = primaryActiveRun(bot.runs);
+      const createdBy = people.createdByByBot.get(bot.id);
+      const participants = people.participantsByThread.get(bot.thread.id);
       return {
         id: bot.id,
         spaceId: bot.spaceId,
@@ -241,6 +311,8 @@ export function createRepos(
         status: activeRun?.status ?? "idle",
         threadStatus: threadRunStatus(bot.runs, bot.thread.id),
         runErrorId: rosterRunErrorId(bot.thread.runs[0], activeRun),
+        ...(createdBy ? { createdBy } : {}),
+        ...(participants ? { participants } : {}),
         updatedAt: rosterUpdatedAt(bot.thread.messages[0], bot.updatedAt).toISOString(),
       };
     });
@@ -291,7 +363,10 @@ export function createRepos(
           })
         : [];
     const callsByThread = new Map(callMessages.map((message) => [message.threadId, message]));
-    const { previews, newestAt } = await botThreadPreviews(prisma, threadIds);
+    const [{ previews, newestAt }, people] = await Promise.all([
+      botThreadPreviews(prisma, threadIds),
+      loadBotPeople(prisma, bots),
+    ]);
     return bots.map((bot) => {
       const threadId = bot.thread?.id;
       const activeRun = primaryActiveRun(bot.runs);
@@ -302,6 +377,10 @@ export function createRepos(
         rosterRunErrorId(bot.thread?.runs[0], activeRun),
         (threadId && newestAt.get(threadId)) || bot.updatedAt,
         ringingCall(threadId && callsByThread.has(threadId) ? [callsByThread.get(threadId)!] : []),
+        {
+          createdBy: people.createdByByBot.get(bot.id),
+          participants: threadId ? people.participantsByThread.get(threadId) : undefined,
+        },
       );
       return {
         ...mapped,

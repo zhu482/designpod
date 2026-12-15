@@ -1,6 +1,3 @@
-import { i18n } from "@lingui/core";
-import { plural, t } from "@lingui/core/macro";
-import { Trans, useLingui } from "@lingui/react/macro";
 import type { Bot, BotSection, Group, Me, Space, ThreadSnapshot } from "@designpod/contracts";
 import {
   BotAvatar,
@@ -17,6 +14,9 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@designpod/ui-web";
+import { i18n } from "@lingui/core";
+import { plural, t } from "@lingui/core/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import {
   ChevronDown,
   CircleAlert,
@@ -37,6 +37,7 @@ import type { BotsSidebarDensity } from "../../../lib/preferences/bots-sidebar-d
 import type { ChatMenuState } from "../chat/chat-context-menu";
 import { ChatMenu } from "../chat/chat-context-menu";
 import { useRedrawAtMidnight } from "../chat/use-redraw-at-midnight";
+import { BotPeopleRow } from "./bot-people-row";
 import type { RosterDropAction, RosterDropTarget } from "./roster-drop";
 import type { sidebarGroupsForSpaces } from "./space-sidebar";
 
@@ -185,17 +186,23 @@ export function SidebarRoster({
                     <span
                       className={`flex min-w-0 items-center gap-1.5 truncate ${settingsLabel ? "pe-7" : ""}`}
                     >
-                      {/* People from outside the organization are marked even in a lone Space. */}
+                      {/* People from outside the organization and shared spaces show their marker even in a lone Space. */}
                       {group.hasGuests ? (
                         <Globe size={11} aria-hidden="true" />
+                      ) : group.shared ? (
+                        <Users size={11} aria-hidden="true" />
                       ) : group.showLock ? (
-                        group.shared ? (
-                          <Users size={11} aria-hidden="true" />
-                        ) : (
-                          <Lock size={11} aria-hidden="true" />
-                        )
+                        <Lock size={11} aria-hidden="true" />
                       ) : null}
                       <span className="truncate">{group.title}</span>
+                      {group.shared && (group.memberCount ?? 0) > 1 ? (
+                        <span
+                          data-testid="space-member-count"
+                          className="shrink-0 text-label tabular-nums text-muted-foreground/80"
+                        >
+                          {group.memberCount}
+                        </span>
+                      ) : null}
                       {group.subtitle ? (
                         <span className="ms-0.5 truncate text-muted-foreground">
                           {group.subtitle}
@@ -446,7 +453,7 @@ export function SidebarRoster({
                             aria-hidden="true"
                             data-roster-waiting-dot={rowWaitingForReply ? "true" : undefined}
                             className={`absolute -bottom-0.5 -end-0.5 size-2.5 rounded-full ring-2 ring-card ${
-                              rowWaitingForReply ? "bg-amber-500" : "bg-[#2E9E5B]"
+                              rowWaitingForReply ? "bg-amber-500" : "bg-success"
                             }`}
                           />
                         ) : null}
@@ -548,6 +555,15 @@ export function SidebarRoster({
                             {rosterLine}
                           </div>
                         )}
+                        {!compact && item.kind === "bot" ? (
+                          <BotPeopleRow
+                            createdBy={item.chat.createdBy}
+                            participants={item.chat.participants}
+                            sharedSpace={group.shared}
+                            spaceMemberCount={group.memberCount}
+                            selected={selected}
+                          />
+                        ) : null}
                       </div>
                     ) : null}
                   </ContextMenuTrigger>

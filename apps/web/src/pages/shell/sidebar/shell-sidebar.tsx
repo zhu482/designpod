@@ -20,7 +20,6 @@ import { SpaceSearchResults } from "../../space/SpaceSearch";
 import { useAppRail } from "../app-rail";
 import { BotCreatePicker } from "../bots/bot-picker";
 import type { ChatMenuState } from "../chat/chat-context-menu";
-import type { Panel } from "../right-panel-state";
 import type { SettingsSection } from "../shell-overlay-url";
 import { ChatTopBarLeftSlot, useShellTopBar } from "../shell-topbar-context";
 import { SidebarFooter } from "./sidebar-footer";
@@ -69,11 +68,10 @@ export function ShellSidebar({
   groups,
   collapsedSidebarSections,
   toggleSidebarSection,
-  setPanel,
   navigate,
-  setNewSpaceOpen,
   openAgentImport,
   setCreateBotOpen,
+  setCreateGroupOpen,
   chatMenu,
   roster,
   archived,
@@ -101,11 +99,10 @@ export function ShellSidebar({
   groups: Group[];
   collapsedSidebarSections: ReadonlySet<string>;
   toggleSidebarSection: (key: string) => void;
-  setPanel: (panel: Panel) => void;
   navigate: (path: string) => void;
-  setNewSpaceOpen: (open: boolean) => void;
   openAgentImport: () => void;
   setCreateBotOpen: (open: boolean) => void;
+  setCreateGroupOpen: (open: boolean) => void;
   chatMenu: ChatMenuState;
   roster: ReactNode;
   archived: ReactNode;
@@ -160,11 +157,10 @@ export function ShellSidebar({
             setCreateMenuOpen={setCreateMenuOpen}
             setCollapsedPref={setCollapsedPref}
             setMobileSidebarOpen={setMobileOpen}
-            setPanel={setPanel}
             navigate={navigate}
-            setNewSpaceOpen={setNewSpaceOpen}
             openAgentImport={openAgentImport}
             setCreateBotOpen={setCreateBotOpen}
+            setCreateGroupOpen={setCreateGroupOpen}
             query={query}
             setQuery={setQuery}
             setSearchOpen={setSearchOpen}
@@ -229,11 +225,10 @@ export function ShellSidebar({
               setBotsSidebarCollapsedPref={setCollapsedPref}
               bots={bots}
               setMobileSidebarOpen={setMobileOpen}
-              setPanel={setPanel}
               navigate={navigate}
-              setNewSpaceOpen={setNewSpaceOpen}
               openAgentImport={openAgentImport}
               setCreateBotOpen={setCreateBotOpen}
+              setCreateGroupOpen={setCreateGroupOpen}
               topBarActive={!(hiddenForCanvas && !isMobile)}
             />
             <div
@@ -318,11 +313,10 @@ function CollapsedSidebarTrigger({
   setCreateMenuOpen,
   setCollapsedPref,
   setMobileSidebarOpen,
-  setPanel,
   navigate,
-  setNewSpaceOpen,
   openAgentImport,
   setCreateBotOpen,
+  setCreateGroupOpen,
   query,
   setQuery,
   setSearchOpen,
@@ -340,11 +334,10 @@ function CollapsedSidebarTrigger({
   setCreateMenuOpen: (open: boolean) => void;
   setCollapsedPref: (collapsed: boolean) => void;
   setMobileSidebarOpen: (open: boolean) => void;
-  setPanel: (panel: Panel) => void;
   navigate: (path: string) => void;
-  setNewSpaceOpen: (open: boolean) => void;
   openAgentImport: () => void;
   setCreateBotOpen: (open: boolean) => void;
+  setCreateGroupOpen: (open: boolean) => void;
   query: string;
   setQuery: (value: string) => void;
   setSearchOpen: (open: boolean) => void;
@@ -533,13 +526,7 @@ function CollapsedSidebarTrigger({
                         setCreateMenuOpen(false);
                         setHoverOpen(false);
                         setMobileSidebarOpen(false);
-                        setPanel("create-group");
-                      }}
-                      onCreateSpace={() => {
-                        setCreateMenuOpen(false);
-                        setHoverOpen(false);
-                        setMobileSidebarOpen(false);
-                        setNewSpaceOpen(true);
+                        setCreateGroupOpen(true);
                       }}
                     />
                   </PopoverContent>

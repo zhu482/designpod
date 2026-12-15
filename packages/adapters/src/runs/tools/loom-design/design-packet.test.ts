@@ -274,6 +274,25 @@ describe("Project Constitution, Design Packet & Design Director Protocol", () =>
     expect(
       autoPacket.existingAssets.some((a) => a.assetRef === `personal-asset:${styleRefOnly.id}`),
     ).toBe(false);
+    // style-reference-only personal asset is surfaced as a visual reference image, never as `<img src>` embed!
+    expect(autoPacket.personalStyleRefTitles).toContain("Coffee Editorial Reference Moodboard");
+    expect(
+      autoPacket.referenceImages.some((img) => img.name.startsWith("personal-styleref-")),
+    ).toBe(true);
+
+    // `off` strategy skips auto-recalling personal assets & style references cleanly.
+    const offPacket = await resolveDesignPacketForArtifact({
+      callArgs: { reference_strategy: "off" },
+      scopedKey: "space-1::bot-1",
+      agentId: "bot-1",
+      dataDir,
+      canvasStore,
+      personalAssetStore: personalStore,
+      inspirationService,
+      queryText: "帮我做一个极简手冲咖啡官网首页",
+    });
+    expect(offPacket.existingAssets).toEqual([]);
+    expect(offPacket.personalStyleRefTitles).toBeUndefined();
 
     personalStore.close();
   });
@@ -294,8 +313,8 @@ describe("Project Constitution, Design Packet & Design Director Protocol", () =>
     expect(protocol).toContain('<loom-design-director-protocol category="webpage">');
     expect(protocol).toContain("loom_search_library_assets");
     const visualProtocol = buildDesignDirectorProtocol("visual-media");
-    expect(visualProtocol).toContain("DesignPod Visual Direction");
-    expect(visualProtocol).toContain("跳过");
+    expect(visualProtocol).toContain("视觉生图统一闭环");
+    expect(visualProtocol).toContain("bypass");
     expect(buildDesignDirectorProtocol(null)).toBeUndefined();
   });
 });

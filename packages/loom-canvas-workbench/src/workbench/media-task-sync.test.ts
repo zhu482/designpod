@@ -8,6 +8,9 @@ import {
   submitCanvasCutout,
 } from "./canvas-cutout-submission";
 import { matchesNativeMediaTask, nativeMediaTaskAsImageTask } from "./model/workbench-model";
+import { commitCanvasImageEdit } from "./canvas-image-edit";
+import { applyCanvasImageReplacement } from "./canvas-image-replacement";
+import { resolveVideoFrameSize } from "./video-frame-size";
 
 describe("media task sync helpers", () => {
   it("matchesNativeMediaTask resolves both canonical scoped taskId and optimistic canvas-<clientRequestId>", () => {
@@ -170,5 +173,84 @@ describe("media task sync helpers", () => {
     expect(after).toHaveLength(1);
     expect(after[0]?.id).toBe("src-1");
     expect(after[0]?.cutoutTaskId).toBeUndefined();
+  });
+
+  it("resolveVideoFrameSize heals mismatched stored dimensions and supports 21:9", () => {
+    // 534x300 (16:9) placeholder holding a 9:16 portrait video snaps to portrait 169x300
+    expect(resolveVideoFrameSize(534, 300, "9:16")).toEqual({ width: 169, height: 300 });
+    // User-scaled matching 9:16 card keeps custom dimensions
+    expect(resolveVideoFrameSize(270, 480, "9:16")).toEqual({ width: 270, height: 480 });
+    // 21:9 ultrawide preset resolves cleanly
+    expect(resolveVideoFrameSize(534, 300, "21:9")).toEqual({ width: 560, height: 240 });
+  });
+
+  it("commitCanvasImageEdit and applyCanvasImageReplacement sync card dimensions when edits or replacements change aspect ratio", () => {
+    let list = [
+      {
+        id: "img-1",
+        name: "poster.png",
+        x: 0,
+        y: 0,
+        width: 270,
+        height: 360,
+        naturalWidth: 900,
+        naturalHeight: 1200,
+        status: "ready" as const,
+      },
+      {
+        id: "img-custom",
+        name: "scaled.png",
+        x: 400,
+        y: 0,
+        width: 540,
+        height: 720,
+        naturalWidth: 900,
+        naturalHeight: 1200,
+        status: "ready" as const,
+      },
+    ];
+    const history = { run: <T,>(fn: () => T) => fn() };
+    const setImages = (updater: unknown) => {
+      list = typeof updater === "function" ? (updater as (c: typeof list) => typeof list)(list) : (updater as typeof list);
+    };
+
+    // 90° rotation of 3:4 portrait -> 4:3 landscape snaps card frame to landscape display size
+    commitCanvasImageEdit(history, setImages as never, "img-1", {
+      src: "/rotated.png",
+      path: "rotated.png",
+      name: "rotated.png",
+      naturalWidth: 1200,
+      naturalHeight: 900,
+    });
+    expect(list[0]).toMatchObject({ width: 420, height: 315, naturalWidth: 1200, naturalHeight: 900 });
+
+    // Replacing a same-aspect image keeps user's custom 540x720 scaling intact
+    commitCanvasImageEdit(history, setImages as never, "img-custom", {
+      src: "/same-ratio.png",
+      path: "same-ratio.png",
+      name: "same-ratio.png",
+      naturalWidth: 750,
+      naturalHeight: 1000,
+    });
+    expect(list[1]).toMatchObject({ width: 540, height: 720 });
+
+    // Legacy replacement delivery onto a 4:3 placeholder with a 3:4 portrait result snaps card dimensions
+    const replaced = applyCanvasImageReplacement(
+      [
+        {
+          id: "rep-1",
+          name: "rep.png",
+          x: 0,
+          y: 0,
+          width: 320,
+          height: 240,
+          replacementRequestId: "req-9",
+          status: "generating",
+        },
+      ],
+      { imageId: "rep-1", requestId: "req-9" },
+      [{ path: "out.png", src: "/out.png", naturalWidth: 900, naturalHeight: 1200 }],
+    );
+    expect(replaced[0]).toMatchObject({ width: 270, height: 360, naturalWidth: 900, naturalHeight: 1200 });
   });
 });

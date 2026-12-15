@@ -56,6 +56,11 @@ import {
 } from "../../components/design-system/design-system-filters";
 import { resolveGalleryImageSources } from "../../lib/loom/gallery-image-url";
 import { loomDesignSystemsApi } from "../../lib/loom/loom-api-client";
+import {
+  GalleryCardBottomAction,
+  GalleryCardIconButton,
+  GalleryCardTopActions,
+} from "../shell/loom/LoomGalleryCardOverlay";
 
 type SourceFilter = "all" | "preset" | "custom";
 type ToneFilter = "all" | "light" | "dark";
@@ -178,7 +183,7 @@ const DesignSystemGalleryCard = memo(function DesignSystemGalleryCard({
   const coverSrc = useFallbackSrc ? coverSources.fallback : coverSources.primary;
   const eager = index < 12;
   const hasCover = Boolean(coverSrc) && !imgBroken;
-  const showDelete = !item.isPreset || scope === "market";
+  const showDelete = scope !== "market" && !item.isPreset;
 
   return (
     <article
@@ -239,89 +244,60 @@ const DesignSystemGalleryCard = memo(function DesignSystemGalleryCard({
           )}
         </button>
 
-        {/* Quiet Top-Right Utility Icons (Hover Only) */}
-        <div className="pointer-events-none absolute top-2.5 right-2.5 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">
-          <button
-            type="button"
+        {/* Unified Top-Right Utility Icons (Hover Only) */}
+        <GalleryCardTopActions>
+          {scope === "market" && item.isPreset ? (
+            <GalleryCardIconButton
+              disabled={isAdopting}
+              title={
+                isAdopted
+                  ? t`Saved to Library (click to save another copy)`
+                  : t`Save to my Library`
+              }
+              ariaLabel={t`Save ${item.name} to Library`}
+              onClick={() => onAdoptToLibrary(item)}
+            >
+              {isAdopting ? (
+                <LoaderCircle className="size-3.5 animate-spin" />
+              ) : isAdopted ? (
+                <BookmarkCheck className="size-3.5" />
+              ) : (
+                <BookmarkPlus className="size-3.5" />
+              )}
+            </GalleryCardIconButton>
+          ) : null}
+          <GalleryCardIconButton
             title={t`Export bundle`}
-            aria-label={t`Export ${item.name}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              onExport(item.id);
-            }}
-            className="pointer-events-auto flex size-7 items-center justify-center rounded-full bg-neutral-950/80 text-white ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-neutral-950"
+            ariaLabel={t`Export ${item.name}`}
+            onClick={() => onExport(item.id)}
           >
             <Download className="size-3.5" />
-          </button>
+          </GalleryCardIconButton>
           {showDelete ? (
-            <button
-              type="button"
+            <GalleryCardIconButton
               disabled={isDeleting}
-              title={
-                item.isPreset
-                  ? t`Remove from market (added to server sync deletion list)`
-                  : t`Delete design system`
-              }
-              aria-label={t`Delete ${item.name}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                onDelete(item);
-              }}
-              className="pointer-events-auto flex size-7 items-center justify-center rounded-full bg-neutral-950/80 text-white ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-destructive disabled:opacity-50"
+              tone="danger"
+              title={t`Delete design system`}
+              ariaLabel={t`Delete ${item.name}`}
+              onClick={() => onDelete(item)}
             >
               {isDeleting ? (
                 <LoaderCircle className="size-3.5 animate-spin" />
               ) : (
                 <Trash2 className="size-3.5" />
               )}
-            </button>
+            </GalleryCardIconButton>
           ) : null}
-        </div>
+        </GalleryCardTopActions>
 
-        {/* Clean Hover Primary Actions Scrim */}
-        {onUseInChat || (scope === "market" && item.isPreset) ? (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-end gap-1.5 bg-gradient-to-t from-black/60 via-black/20 to-transparent px-3 pt-8 pb-2.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">
-            {scope === "market" && item.isPreset ? (
-              <button
-                type="button"
-                disabled={isAdopting}
-                title={
-                  isAdopted
-                    ? t`Saved to Library (click to save another copy)`
-                    : t`Save to my Library`
-                }
-                aria-label={t`Save ${item.name} to Library`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onAdoptToLibrary(item);
-                }}
-                className="pointer-events-auto inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full bg-neutral-950/85 px-2.5 text-label font-medium text-white shadow-sm ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-neutral-950 disabled:opacity-60"
-              >
-                {isAdopting ? (
-                  <LoaderCircle className="size-3 animate-spin" />
-                ) : isAdopted ? (
-                  <BookmarkCheck className="size-3" />
-                ) : (
-                  <BookmarkPlus className="size-3" />
-                )}
-                <span>{isAdopted ? t`Saved` : t`Save`}</span>
-              </button>
-            ) : null}
-            {onUseInChat ? (
-              <button
-                type="button"
-                title={t`Use this design system in chat`}
-                aria-label={t`Use ${item.name} in chat`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onUseInChat(item);
-                }}
-                className="pointer-events-auto inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full bg-neutral-950 px-3 text-label font-medium text-white shadow-sm ring-1 ring-white/15 transition-colors hover:bg-neutral-900"
-              >
-                <span>{t`Use`}</span>
-              </button>
-            ) : null}
-          </div>
+        {/* Unified Bottom-Centered Primary Action */}
+        {onUseInChat ? (
+          <GalleryCardBottomAction
+            label={t`Add to canvas`}
+            title={t`Add to canvas`}
+            ariaLabel={t`Add ${item.name} to canvas`}
+            onClick={() => onUseInChat(item)}
+          />
         ) : null}
       </div>
 

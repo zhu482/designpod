@@ -4,7 +4,7 @@ import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { useEffect, useState } from "react";
 import { PagesList } from "../../components/pages/PagesList";
 import type { createSpaceRpc } from "../../lib/query/rpc";
-import { CreateGroupForm, GroupSettings } from "../space/GroupPanel";
+import { GroupSettings } from "../space/GroupPanel";
 import { BotSettings } from "./bots/bot-panel";
 import {
   BOT_SETTINGS_SUBVIEW_LABELS,
@@ -97,16 +97,6 @@ export function ShellSidePanel({
     }
   }, [panel, active?.id]);
 
-  async function createGroup(input: { name: string; botIds: string[] }) {
-    const group = await rpc.groups.create(input);
-    setGroups((current) =>
-      current.some((item) => item.id === group.id) ? current : [group, ...current],
-    );
-    navigate(`/app/g/${group.id}`);
-    setPanel(null);
-    await refreshBots().catch(() => undefined);
-  }
-
   return (
     <ResizableSidePanel
       open={open}
@@ -165,17 +155,6 @@ export function ShellSidePanel({
               onClose={() => setPanel(null)}
             />
             <div className="rk-scroll min-h-0 flex-1 overflow-y-auto px-5 pt-3.5 pb-[17px]">
-              {panel === "create-group" ? (
-                <CreateGroupForm
-                  bots={bots}
-                  onCancel={() => setPanel("workspace")}
-                  onCreate={(input) => createGroup(input)}
-                  onOpenBot={(botId) => {
-                    setPanel("workspace");
-                    openBot(botId);
-                  }}
-                />
-              ) : null}
               {panel === "group-settings" && activeGroup ? (
                 <GroupSettings
                   key={activeGroup.id}

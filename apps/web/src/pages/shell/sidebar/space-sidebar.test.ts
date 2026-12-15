@@ -38,6 +38,16 @@ describe("sidebarGroupsForSpaces", () => {
     expect(header).toMatchObject({ title: "Clients", hasGuests: true, showLock: false });
     const [plain] = sidebarGroupsForSpaces([space("space-1", "Personal")], "");
     expect(plain).toMatchObject({ hasGuests: false });
+    const [sharedLone] = sidebarGroupsForSpaces(
+      [{ ...space("space-1", "Studio Team"), shared: true, memberCount: 3 }],
+      "",
+    );
+    expect(sharedLone).toMatchObject({
+      title: "Studio Team",
+      shared: true,
+      memberCount: 3,
+      showLock: false,
+    });
     // A lone Space shown as its sections marks only the first of them.
     const sectioned = {
       ...space("space-1", "Clients"),

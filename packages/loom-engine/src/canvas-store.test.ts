@@ -845,4 +845,100 @@ describe("applyQueuedOp add-image layout", () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+
+  it("resizes mismatched generating image and video placeholders via update-card without breaking scaled cards", () => {
+    // 1. Streaming 320x240 generating placeholder updates to 3:4 aspect while generating, then exact pixels when ready
+    const preCreated = applyQueuedOp(
+      { workbenchBasicNodes: [], workbenchImages: [], workbenchEdges: [] },
+      { type: "add-image", id: "img-poster", title: "现代设计史", status: "generating" },
+    )!;
+    const preImg = (preCreated.workbenchImages as Array<{ width: number; height: number }>)[0]!;
+    expect(preImg).toMatchObject({ width: 320, height: 240 });
+
+    const updatedAspect = applyQueuedOp(preCreated, {
+      type: "update-card",
+      id: "img-poster",
+      status: "generating",
+      aspectRatio: "3:4",
+    })!;
+    const aspectImg = (updatedAspect.workbenchImages as Array<Record<string, unknown>>)[0]!;
+    expect(aspectImg).toMatchObject({ width: 270, height: 360, ratio: "3:4" });
+
+    const finalized = applyQueuedOp(preCreated, {
+      type: "update-card",
+      id: "img-poster",
+      status: "done",
+      file: "outputs/poster.png",
+      aspectRatio: "3:4",
+      naturalWidth: 896,
+      naturalHeight: 1200,
+    })!;
+    const readyImg = (finalized.workbenchImages as Array<Record<string, unknown>>)[0]!;
+    expect(readyImg).toMatchObject({
+      width: 269,
+      height: 360,
+      naturalWidth: 896,
+      naturalHeight: 1200,
+    });
+
+    // 2. Updating a ready image whose custom scale matches the output aspect preserves the user's size
+    const customScaled = applyQueuedOp(
+      {
+        workbenchBasicNodes: [],
+        workbenchImages: [
+          {
+            id: "img-scaled",
+            path: "outputs/v1.png",
+            status: "ready",
+            width: 540,
+            height: 720,
+            naturalWidth: 896,
+            naturalHeight: 1200,
+          },
+        ],
+        workbenchEdges: [],
+      },
+      {
+        type: "update-card",
+        id: "img-scaled",
+        status: "done",
+        file: "outputs/v2.png",
+        naturalWidth: 896,
+        naturalHeight: 1200,
+      },
+    )!;
+    expect((customScaled.workbenchImages as Array<Record<string, unknown>>)[0]).toMatchObject({
+      width: 540,
+      height: 720,
+    });
+
+    // 3. Pre-created 16:9 video placeholder updated to 9:16 or 21:9 resizes cleanly
+    const vidPlaceholder = applyQueuedOp(
+      { workbenchBasicNodes: [], workbenchImages: [], workbenchEdges: [] },
+      { type: "add-video", id: "vid-1", title: "竖版片", status: "generating" },
+    )!;
+    const vidPortrait = applyQueuedOp(vidPlaceholder, {
+      type: "update-card",
+      id: "vid-1",
+      status: "done",
+      file: "outputs/v.mp4",
+      aspectRatio: "9:16",
+    })!;
+    expect((vidPortrait.workbenchBasicNodes as Array<Record<string, unknown>>)[0]).toMatchObject({
+      width: 270,
+      height: 480,
+      videoAspect: "9:16",
+    });
+    const vidUltrawide = applyQueuedOp(vidPlaceholder, {
+      type: "update-card",
+      id: "vid-1",
+      status: "generating",
+      aspectRatio: "21:9",
+    })!;
+    expect((vidUltrawide.workbenchBasicNodes as Array<Record<string, unknown>>)[0]).toMatchObject({
+      width: 560,
+      height: 240,
+      videoAspect: "21:9",
+    });
+  });
 });

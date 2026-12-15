@@ -121,7 +121,10 @@ export interface AuthEnv {
   signupsEnabled: string | undefined;
   signupAllowlist: string | undefined;
   /** When set, only a request it accepts may create an account, whatever the signup policy. */
-  admitsSignup?: (headers: Headers | undefined) => boolean;
+  admitsSignup?: (
+    headers: Headers | undefined,
+    context?: { email?: string },
+  ) => boolean | Promise<boolean>;
   extraOrigins?: string[];
   /** SHA-256 signing certificate fingerprints of Android apps allowed to use this server's passkeys. */
   androidAppCertFingerprints?: string[];
@@ -246,9 +249,11 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
   };
   const discovery = env.oidc ? oidcDiscovery(env.oidc) : undefined;
   /** The signup policy as it applies to the request asking. */
-  const admission = (headers: Headers | undefined) => {
+  const admission = async (headers: Headers | undefined, context?: { email?: string }) => {
     const policy = signupPolicyFromEnv(env);
-    return env.admitsSignup && !env.admitsSignup(headers) ? { ...policy, enabled: false } : policy;
+    return env.admitsSignup && !(await env.admitsSignup(headers, context))
+      ? { ...policy, enabled: false }
+      : policy;
   };
   /** The directory provisioned this account, so it is admitted whatever the signup policy. */
   const provisioned = async (userId: string) =>
@@ -436,7 +441,7 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
         const email = String(user.email ?? "").toLowerCase();
         if (isMessagingEmail(email)) return { error: "EMAIL_NOT_AVAILABLE" };
         if (source.action === "create-user") {
-          const policy = admission(ctx?.headers);
+          const policy = await admission(ctx?.headers, { email });
           const bypassAllowlist = providerId === "oidc" && env.oidc?.allowSignupBypass;
           if (!policy.enabled) return { error: "REGISTRATION_CLOSED" };
           if (!bypassAllowlist && !emailAllowed(email, policy.allowlist))
@@ -656,7 +661,7 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
             .trim()
             .toLowerCase();
           if (!(await ctx.context.internalAdapter.findUserByEmail(email))) {
-            const policy = admission(ctx.headers);
+            const policy = await admission(ctx.headers, { email });
             if (!policy.enabled || !emailAllowed(email, policy.allowlist)) {
               if (ctx.path === SEND_SIGN_IN_CODE_PATH) return ctx.json({ success: true });
               throw new APIError("BAD_REQUEST", { code: "INVALID_OTP", message: "Invalid OTP" });
@@ -665,7 +670,9 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
         }
         let policy =
           ctx.path === "/sign-up/email"
-            ? admission(ctx.headers)
+            ? await admission(ctx.headers, {
+                email: typeof ctx.body?.email === "string" ? ctx.body.email : undefined,
+              })
             : ctx.path === "/sign-in/email"
               ? signupPolicyFromEnv(env)
               : undefined;
@@ -814,7 +821,7 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
           before: async (session, ctx) => {
             // The auth adapter can still be inside the signup transaction.
             const user = await ctx?.context.internalAdapter.findUserById(session.userId);
-            const policy = admission(ctx?.headers);
+            const policy = await admission(ctx?.headers, { email: user?.email });
             const oidcSignIn = isOidcCallback(ctx);
             const bypassAllowlist = oidcSignIn && env.oidc?.allowSignupBypass;
             if (!user || isMessagingEmail(user.email)) {
@@ -1006,8 +1013,7 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
             if (user.email && isMessagingEmail(user.email)) {
               throw new APIError("BAD_REQUEST", { message: "Email is not available" });
             }
-            const nextImage =
-              user.image === undefined ? undefined : sanitizeUserImage(user.image);
+            const nextImage = user.image === undefined ? undefined : sanitizeUserImage(user.image);
             return {
               data: {
                 ...user,
@@ -1023,7 +1029,7 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
   authContext = auth.$context;
   return Object.assign(auth, {
     emailCodeSignIn,
-    registrationOpen: (headers: Headers) => admission(headers).enabled,
+    registrationOpen: async (headers: Headers) => (await admission(headers)).enabled,
     /** Encrypts OAuth tokens stored before encryption was enabled. Safe to rerun. */
     encryptStoredOAuthTokens: async () => encryptStoredOAuthTokens(prisma, await tokenKey()),
     ssoAvailability: () => discovery?.availability(),

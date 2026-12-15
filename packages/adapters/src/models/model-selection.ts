@@ -1,4 +1,3 @@
-import { readDisabledCredentialIdsFromDisk } from "@designpod/studio-engine/workspace-settings-reader";
 import type { SecretStore } from "@designpod/adapter-kit";
 import { SecretStoreUnavailableError } from "@designpod/adapter-kit";
 import type { Actor, ModelSettings } from "@designpod/contracts";
@@ -17,7 +16,9 @@ import {
   GUEST_ROLE,
   modelCredentialProviderFilter,
   organizationForMember,
+  runAsSystem,
 } from "@designpod/db";
+import { readDisabledCredentialIdsFromDisk } from "@designpod/studio-engine/workspace-settings-reader";
 import { isLocalCliProvider } from "../cli-models/agent-clis.js";
 import { approvedModelCreditOffering, modelCreditOfferings } from "../model-credits/offerings.js";
 import { availableModelCreditOfferings } from "../model-credits/routing.js";
@@ -66,6 +67,7 @@ import type { StoredModelSecret } from "./model-secret.js";
 import { parseModelSecret } from "./model-secret.js";
 import { connectionModelSettings } from "./model-settings.js";
 import { catalogKnowsModel, modelAcceptsImageInput } from "./model-vision.js";
+import { findSpaceFallbackCredential } from "./space-model-fallback.js";
 
 export type ModelCredential = Awaited<ReturnType<typeof findModelCredential>>;
 
@@ -658,10 +660,11 @@ export type ConnectedModelResolution = {
   reads?: CatalogReads;
   /** Preview a connection save using the same runtime selection. */
   replacement?: { credentialId: string; secret: StoredModelSecret; defaultModel?: string | null };
+  /** When true, fall back to a Space owner/admin's matching credential if the caller has none. */
+  allowSpaceFallback?: boolean;
 };
 
-/** Keep space/model ownership first, then use another connection that explicitly enables the id. */
-export async function findConnectedModelCredential(
+async function findOwnConnectedModelCredential(
   prisma: PrismaClient,
   secretStore: Pick<SecretStore, "load">,
   actor: Pick<Actor, "userId" | "spaceId">,
@@ -724,6 +727,38 @@ export async function findConnectedModelCredential(
   return selectCompatibleModelCredential(preferred, candidates, id)?.credential ?? selected;
 }
 
+/** Keep space/model ownership first, optionally falling back to a Space owner's matching connection. */
+export async function findConnectedModelCredential(
+  prisma: PrismaClient,
+  secretStore: Pick<SecretStore, "load">,
+  actor: Pick<Actor, "userId" | "spaceId">,
+  provider: string,
+  modelId?: string | null,
+  resolution: ConnectedModelResolution = {},
+): Promise<ModelCredential> {
+  const own = await findOwnConnectedModelCredential(
+    prisma,
+    secretStore,
+    actor,
+    provider,
+    modelId,
+    resolution,
+  );
+  if (own || !resolution.allowSpaceFallback || resolution.credentialId || resolution.replacement) {
+    return own;
+  }
+  return findSpaceFallbackCredential(prisma, actor, (ownerId) =>
+    findOwnConnectedModelCredential(
+      prisma,
+      secretStore,
+      { userId: ownerId, spaceId: actor.spaceId },
+      provider,
+      modelId,
+      { ...resolution, allowSpaceFallback: false },
+    ),
+  );
+}
+
 /** Whether runtime selection finds a readable connection that does not require sign-in again. */
 export async function hasReadyModelCredential(
   prisma: PrismaClient,
@@ -744,13 +779,13 @@ export async function hasReadyModelCredential(
     lookup,
   );
   if (!credential) return false;
-  const secret = await loadModelSecret(
-    prisma,
-    secretStore,
-    actor.userId,
-    credential.secretId,
-    reads,
-  );
+  const credentialOwnerId = credential.userId ?? actor.userId;
+  const readSecret = () =>
+    loadModelSecret(prisma, secretStore, credentialOwnerId, credential.secretId, reads);
+  const secret =
+    credentialOwnerId !== actor.userId
+      ? await runAsSystem("read shared space model credential", readSecret)
+      : await readSecret();
   if (!secret || (secret.kind === "oauth" && secret.reconnectRequired)) return false;
   if (secret.kind === "openai_compatible") {
     try {
@@ -1063,19 +1098,26 @@ async function validateSelectedModelChoice(
 ) {
   if (!credential) return PINNED_PROVIDER_NOT_CONNECTED;
   if (!usableModelId(modelId)) return UNKNOWN_PROVIDER_MODEL;
+  const credentialOwnerId = credential.userId ?? actor.userId;
+  const runForOwner = <T>(fn: () => Promise<T>) =>
+    credentialOwnerId !== actor.userId
+      ? runAsSystem("validate shared space model credential", fn)
+      : fn();
   // Compatible catalog entries are placeholders, not evidence that this
   // connection enables that id. Only legacy connections keep that exception.
   if (provider !== OPENAI_COMPATIBLE_PROVIDER_ID) {
     return isCatalogModelChoice(provider, modelId) ||
-      (await credentialLiveListsModel(
-        prisma,
-        secretStore,
-        actor.userId,
-        credential.secretId,
-        provider,
-        modelId,
-        resolution.codexCatalog,
-        resolution.reads,
+      (await runForOwner(() =>
+        credentialLiveListsModel(
+          prisma,
+          secretStore,
+          credentialOwnerId,
+          credential.secretId,
+          provider,
+          modelId,
+          resolution.codexCatalog,
+          resolution.reads,
+        ),
       ))
       ? undefined
       : UNKNOWN_PROVIDER_MODEL;
@@ -1086,26 +1128,24 @@ async function validateSelectedModelChoice(
   );
   const savedChoice = requestedCredDisabled
     ? null
-    : await prisma.userModelPreference.findFirst({
-        where: {
-          userId: actor.userId,
-          modelId,
-          credential: { userId: actor.userId, provider },
-          ...(resolution.credentialId
-            ? { credentialId: resolution.credentialId }
-            : disabledIds.size > 0
-              ? { credentialId: { notIn: [...disabledIds] } }
-              : {}),
-        },
-        select: { credentialId: true },
-      });
+    : await runForOwner(() =>
+        prisma.userModelPreference.findFirst({
+          where: {
+            userId: credentialOwnerId,
+            modelId,
+            credential: { userId: credentialOwnerId, provider },
+            ...(resolution.credentialId
+              ? { credentialId: resolution.credentialId }
+              : disabledIds.size > 0
+                ? { credentialId: { notIn: [...disabledIds] } }
+                : {}),
+          },
+          select: { credentialId: true },
+        }),
+      );
   if (savedChoice && !disabledIds.has(savedChoice.credentialId)) return undefined;
-  const secret = await loadModelSecret(
-    prisma,
-    secretStore,
-    actor.userId,
-    credential.secretId,
-    resolution.reads,
+  const secret = await runForOwner(() =>
+    loadModelSecret(prisma, secretStore, credentialOwnerId, credential.secretId, resolution.reads),
   );
   if (secret?.kind === "openai_compatible" && secret.enabledModelIds === undefined)
     return undefined;

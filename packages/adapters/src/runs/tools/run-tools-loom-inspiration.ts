@@ -108,6 +108,11 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
 
   try {
     switch (action) {
+      case "get_schema": {
+        const schema = await inspirationService.getInspirationSchemaAsync();
+        return call.finish({ ok: true, action, ...schema });
+      }
+
       case "search_gallery": {
         if (!isLoomVisualGalleryEnabled()) {
           return call.finish({
@@ -124,13 +129,41 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
           1,
           Math.min(40, Math.round(optNumber(call.args.limit) ?? 12)),
         );
+        const excludeWords = stringList(call.args.exclude_words);
+        const colorsRaw = Array.isArray(call.args.colors)
+          ? call.args.colors
+              .filter(
+                (entry): entry is { hex: string; pct?: number } =>
+                  typeof entry === "object" &&
+                  entry !== null &&
+                  typeof (entry as { hex?: unknown }).hex === "string",
+              )
+              .map((entry) => ({
+                hex: entry.hex,
+                ...(typeof entry.pct === "number" ? { pct: entry.pct } : {}),
+              }))
+          : undefined;
+        const hasTextRaw = optString(call.args.has_text);
+        const hasText: "all" | "yes" | "no" | undefined =
+          hasTextRaw === "all" || hasTextRaw === "yes" || hasTextRaw === "no"
+            ? hasTextRaw
+            : undefined;
         const baseFilters = {
+          mode: "ai_reference" as const,
           ...(optString(call.args.source) ? { source: optString(call.args.source) } : {}),
           ...(optString(call.args.model) ? { model: optString(call.args.model) } : {}),
           ...(optString(call.args.tag) ? { tag: optString(call.args.tag) } : {}),
           ...(optString(call.args.purpose) ? { purpose: optString(call.args.purpose) } : {}),
+          ...(optString(call.args.domain) ? { domain: optString(call.args.domain) } : {}),
           ...(optString(call.args.style) ? { style: optString(call.args.style) } : {}),
           ...(optString(call.args.aspect) ? { aspect: optString(call.args.aspect) } : {}),
+          ...(optString(call.args.tone) ? { tone: optString(call.args.tone) } : {}),
+          ...(optString(call.args.density) ? { density: optString(call.args.density) } : {}),
+          ...(optString(call.args.skeleton) ? { skeleton: optString(call.args.skeleton) } : {}),
+          ...(hasText ? { hasText } : {}),
+          ...(optString(call.args.angle) ? { angle: optString(call.args.angle) } : {}),
+          ...(excludeWords?.length ? { excludeWords } : {}),
+          ...(colorsRaw?.length ? { colors: colorsRaw } : {}),
           ...(optString(call.args.cursor) ? { cursor: optString(call.args.cursor) } : {}),
         };
         const fetchLimit = Math.max(requestedLimit * 2, 24);
@@ -147,19 +180,21 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
               ? Date.now()
               : undefined;
 
-        const firstQuery = optString(call.args.q) ?? aiQueries[0];
+        const firstQuery = rawQuery ?? aiQueries[0];
         const res = await inspirationService.searchGallery({
           ...baseFilters,
           ...(firstQuery ? { q: firstQuery } : {}),
           ...(effectiveSort ? { sort: effectiveSort } : {}),
           ...(effectiveSeed !== undefined ? { seed: effectiveSeed } : {}),
-          limit: fetchLimit,
+          limit: inspirationService.cloudSearch.isConfigured() ? requestedLimit : fetchLimit,
         });
 
         let candidateItems = [...res.items];
-        // When AI provides multi-angle bilingual `queries[]`, fan out across all terms in parallel
-        // so both English prompts/tags and Chinese styles/domains get full coverage.
-        const extraAiTerms = aiQueries.filter((term) => term !== firstQuery).slice(0, 4);
+        const isCloudRanked = Boolean(res.searchId);
+        // Legacy local SQLite fallback fan-out (skipped when unified cloud aesthetic vector API answered).
+        const extraAiTerms = isCloudRanked
+          ? []
+          : aiQueries.filter((term) => term !== firstQuery).slice(0, 4);
         if (extraAiTerms.length > 0 && !optString(call.args.cursor)) {
           const extraResponses = await Promise.all(
             extraAiTerms.map((term) =>
@@ -181,7 +216,12 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
               }
             }
           }
-        } else if (rawQuery && candidateItems.length < 6 && !optString(call.args.cursor)) {
+        } else if (
+          !isCloudRanked &&
+          rawQuery &&
+          candidateItems.length < 6 &&
+          !optString(call.args.cursor)
+        ) {
           const expanded = tokenizeAndExpandDesignQuery(rawQuery);
           const fallbackTerms: string[] = [];
           for (const group of expanded.groups.slice(0, 3)) {
@@ -216,7 +256,7 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
           }
         }
 
-        if (candidateItems.length > 1 && sortRaw !== "latest") {
+        if (!isCloudRanked && candidateItems.length > 1 && sortRaw !== "latest") {
           const expanded = rawQuery ? tokenizeAndExpandDesignQuery(rawQuery) : null;
           const scored = candidateItems.map((item, idx) => {
             const baseScore = expanded
@@ -280,6 +320,77 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
         );
       }
 
+      case "similar_gallery": {
+        const chRaw = optString(call.args.channel)?.toLowerCase();
+        const seedId = optString(call.args.item_id);
+        if (!seedId) {
+          return call.finish({ error: "item_id is required for action='similar_gallery'." });
+        }
+        if (chRaw === "web" || chRaw === "slides" || chRaw === "dataviz") {
+          const simRes = await inspirationService.getSimilarChannelAsync(chRaw, {
+            seedId,
+            ...(optString(call.args.q) ? { q: optString(call.args.q) } : {}),
+            ...(optNumber(call.args.mix_alpha) !== undefined
+              ? { mixAlpha: optNumber(call.args.mix_alpha) }
+              : {}),
+            ...(optString(call.args.search_id) ? { searchId: optString(call.args.search_id) } : {}),
+            limit: Math.max(1, Math.min(20, Math.round(optNumber(call.args.limit) ?? 8))),
+          });
+          return call.finish({ ok: true, action, ...simRes });
+        }
+        if (!isLoomVisualGalleryEnabled()) {
+          return call.finish({
+            ok: false,
+            error: "Visual gallery is disabled in this environment.",
+          });
+        }
+        const limit = Math.max(1, Math.min(24, Math.round(optNumber(call.args.limit) ?? 8)));
+        const excludeWords = stringList(call.args.exclude_words);
+        const simRes = await inspirationService.getSimilarGallery({
+          seedId,
+          ...(optString(call.args.q) ? { q: optString(call.args.q) } : {}),
+          ...(optNumber(call.args.mix_alpha) !== undefined
+            ? { mixAlpha: optNumber(call.args.mix_alpha) }
+            : {}),
+          ...(optString(call.args.tone) ? { tone: optString(call.args.tone) } : {}),
+          ...(excludeWords?.length ? { excludeWords } : {}),
+          ...(optString(call.args.search_id) ? { searchId: optString(call.args.search_id) } : {}),
+          limit,
+        });
+        const itemsWithRef = simRes.items.map((item) => ({
+          ...item,
+          itemRef: `inspiration:gallery:${item.id}`,
+        }));
+        const previewImages: MultiToolImageInput[] = [];
+        if (ctx.computer?.modelSeesImages) {
+          const topBytes = await Promise.all(
+            itemsWithRef.slice(0, 4).map(async (item) => ({
+              item,
+              bytes: await loadInspirationItemImageBytes(inspirationService, {
+                kind: "gallery",
+                id: item.id,
+                thumbnailUrl: item.thumbnailUrl,
+              }),
+            })),
+          );
+          for (const entry of topBytes) {
+            if (!entry.bytes) continue;
+            previewImages.push({
+              label: `${entry.item.title || entry.item.id} (${entry.item.itemRef})`,
+              bytes: entry.bytes,
+            });
+          }
+        }
+        return call.finish(
+          await multiImageToolResult(
+            previewImages,
+            { ok: true, action, ...simRes, items: itemsWithRef },
+            Boolean(ctx.computer?.modelSeesImages),
+            { maxImages: 4, maxEdge: 1024 },
+          ),
+        );
+      }
+
       case "get_gallery_facets": {
         if (!isLoomVisualGalleryEnabled()) {
           return call.finish({
@@ -288,7 +399,7 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
               "Visual gallery is disabled in this environment. Use get_web_facets, search_web, or loom_design_system instead.",
           });
         }
-        const facets = inspirationService.getGalleryFacets({
+        const facets = await inspirationService.getGalleryFacetsAsync({
           ...(optString(call.args.q) ? { q: optString(call.args.q) } : {}),
           ...(optString(call.args.source) ? { source: optString(call.args.source) } : {}),
           ...(optString(call.args.model) ? { model: optString(call.args.model) } : {}),
@@ -338,7 +449,10 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
             ),
           );
         }
-        const item = inspirationService.getGalleryItem(rawId);
+        const item = await inspirationService.getGalleryItemAsync(
+          rawId,
+          optString(call.args.search_id),
+        );
         if (!item) {
           return call.finish({ error: `Inspiration item '${rawId}' not found.` });
         }
@@ -358,7 +472,7 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
             {
               ok: true,
               action,
-              origin: "local",
+              origin: item.origin === "cloud" ? "cloud" : "local",
               item: { ...item, itemRef: `inspiration:gallery:${item.id}` },
             },
             Boolean(ctx.computer?.modelSeesImages),
@@ -380,7 +494,7 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
         const itemId = optString(call.args.item_id);
         const galleryItem =
           itemId && !itemId.startsWith("jimeng:")
-            ? inspirationService.getGalleryItem(itemId)
+            ? await inspirationService.getGalleryItemAsync(itemId)
             : null;
         const title =
           optString(call.args.title) ||
@@ -554,7 +668,7 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
         const toneRaw = optString(call.args.tone);
         const scopeRaw = optString(call.args.scope);
         const carrierRaw = optString(call.args.carrier);
-        const web = inspirationService.searchWebInspiration({
+        const web = await inspirationService.searchWebInspirationAsync({
           ...(platformRaw === "web" || platformRaw === "mobile" || platformRaw === "all"
             ? { platform: platformRaw as "all" | "web" | "mobile" }
             : {}),
@@ -660,7 +774,9 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
         const res =
           call.args.refresh === true
             ? await inspirationService.refreshWebInspiration(query)
-            : inspirationService.searchWebInspiration(query, { diversify: sortRaw !== "latest" });
+            : await inspirationService.searchWebInspirationAsync(query, {
+                diversify: sortRaw !== "latest",
+              });
 
         // Unified Full-Site Bridge: All curated desktop full-sites now live in official Design
         // Systems (with audited DESIGN.md + cover + fullpage screenshots). When search_web targets
@@ -899,7 +1015,7 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
         const res =
           call.args.refresh === true
             ? await inspirationService.refreshDatavizInspiration(query)
-            : inspirationService.searchDatavizInspiration(query, {
+            : await inspirationService.searchDatavizInspirationAsync(query, {
                 diversify: sortRaw !== "latest",
               });
         const itemsWithRef = res.items.map((item) => ({
@@ -951,7 +1067,7 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
           .trim();
 
         if (mode === "anchor_set") {
-          const anchorRes = inspirationService.pickSlidesAnchorSet({
+          const anchorRes = await inspirationService.pickSlidesAnchorSetAsync({
             ...(optString(call.args.style) ? { style: optString(call.args.style) } : {}),
             ...(tone ? { tone } : {}),
             ...(mergedQ ? { q: mergedQ } : {}),
@@ -1021,7 +1137,7 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
         const res =
           call.args.refresh === true
             ? await inspirationService.refreshSlidesInspiration(query)
-            : inspirationService.searchSlidesInspiration(query, {
+            : await inspirationService.searchSlidesInspirationAsync(query, {
                 diversify: sortRaw !== "latest",
               });
         const itemsWithRef = res.items.map((item) => ({

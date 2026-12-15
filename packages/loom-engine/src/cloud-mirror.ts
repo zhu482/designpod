@@ -178,3 +178,35 @@ export function resolveCuratedAppsMirrorBase(env: NodeJS.ProcessEnv = process.en
   const assetsMirror = resolveLoomAssetsMirrorUrl(env);
   return assetsMirror ? `${assetsMirror}/curated-apps` : null;
 }
+
+export interface CloudSearchApiConfig {
+  readonly baseUrl: string;
+  readonly headers: Readonly<Record<string, string>>;
+}
+
+export const DEFAULT_CLOUD_SEARCH_API_URL = "https://search.bezier.top";
+
+/**
+ * Resolves the unified cloud aesthetic search & similar recommendation API endpoint.
+ * Defaults to the formal HTTPS domain (`https://search.bezier.top`, backed by Tencent Cloud + Cloudflare Tunnel)
+ * outside tests when unset, and can be overridden via `DESIGNPOD_SEARCH_API_URL`.
+ * Set `DESIGNPOD_SEARCH_API_URL=off` to disable.
+ */
+export function resolveCloudSearchApiConfig(
+  env: NodeJS.ProcessEnv = process.env,
+): CloudSearchApiConfig | null {
+  const raw = env.DESIGNPOD_SEARCH_API_URL?.trim();
+  let baseUrl: string | null = null;
+  if (raw) {
+    if (isDisabledFlag(raw)) return null;
+    baseUrl = normalizeHttpBase(raw);
+  } else if (!isTestRuntime(env)) {
+    baseUrl = DEFAULT_CLOUD_SEARCH_API_URL;
+  }
+  if (!baseUrl) return null;
+  const apiKey = env.DESIGNPOD_SEARCH_API_KEY?.trim();
+  return {
+    baseUrl,
+    headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
+  };
+}

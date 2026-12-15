@@ -1,3 +1,5 @@
+import { isCanvasCardAspectMismatched, resolveVideoAspectSize } from '@designpod/canvas-contracts/canvas-layout';
+
 export const VIDEO_FRAME_HEIGHT = 300;
 
 export const VIDEO_FRAME_SIZES: Record<string, { width: number; height: number }> = {
@@ -6,6 +8,7 @@ export const VIDEO_FRAME_SIZES: Record<string, { width: number; height: number }
   '4:3': { width: 400, height: VIDEO_FRAME_HEIGHT },
   '9:16': { width: 169, height: VIDEO_FRAME_HEIGHT },
   '16:9': { width: 534, height: VIDEO_FRAME_HEIGHT },
+  '21:9': { width: 560, height: 240 },
 };
 
 function greatestCommonDivisor(left: number, right: number): number {
@@ -33,7 +36,7 @@ const LEGACY_VIDEO_FRAME_SIZES = [
 ];
 
 export function getVideoFrameSize(aspect = '16:9') {
-  return VIDEO_FRAME_SIZES[aspect] ?? VIDEO_FRAME_SIZES['16:9']!;
+  return VIDEO_FRAME_SIZES[aspect] ?? resolveVideoAspectSize(aspect);
 }
 
 export function isLegacyVideoFrameSize(width?: number, height?: number) {
@@ -42,5 +45,9 @@ export function isLegacyVideoFrameSize(width?: number, height?: number) {
 }
 
 export function resolveVideoFrameSize(width?: number, height?: number, aspect = '16:9') {
-  return isLegacyVideoFrameSize(width, height) ? getVideoFrameSize(aspect) : { width: width!, height: height! };
+  const target = getVideoFrameSize(aspect);
+  if (isLegacyVideoFrameSize(width, height) || isCanvasCardAspectMismatched(width, height, target.width, target.height)) {
+    return target;
+  }
+  return { width: width!, height: height! };
 }

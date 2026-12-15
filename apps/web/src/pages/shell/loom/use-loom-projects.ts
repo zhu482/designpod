@@ -1,8 +1,9 @@
 import type { LoomProjectCoverPreview, LoomProjectSummary } from "@designpod/canvas-contracts/ipc";
 import { t as translate } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loomProjectsApi, resolveInspirationImageUrl } from "../../../lib/loom/loom-api-client";
+import { subscribeLoomProjectsChanged } from "../../../lib/query/space-changes";
 
 export interface UseLoomProjectsResult {
   agentId: string;
@@ -70,55 +71,156 @@ function normalizeProject(project: LoomProjectSummary, agentId: string): LoomPro
   return {
     ...project,
     title,
-    coverPreview: resolvedUrl ? { ...project.coverPreview, imageUrl: resolvedUrl } : project.coverPreview,
+    coverPreview: resolvedUrl
+      ? { ...project.coverPreview, imageUrl: resolvedUrl }
+      : project.coverPreview,
   };
 }
 
-export function useLoomProjects(agentId: string): UseLoomProjectsResult {
+export interface LoomProjectViewerScope {
+  readonly spaceId?: string | null | undefined;
+  readonly userId?: string | null | undefined;
+}
+
+function projectSelectionStorageKey(agentId: string, scope?: LoomProjectViewerScope): string {
+  const spacePart = scope?.spaceId?.trim() || "default";
+  const userPart = scope?.userId?.trim() || "anon";
+  return `designpod:loom-active-project:${spacePart}:${userPart}:${agentId}`;
+}
+
+function readStoredProjectId(key: string): string | null {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return null;
+    const raw = window.localStorage.getItem(key)?.trim();
+    return raw || null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredProjectId(key: string, projectId: string): void {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return;
+    window.localStorage.setItem(key, projectId);
+  } catch {
+    // Ignore storage quota or private browsing errors.
+  }
+}
+
+function resolvePreferredProjectId(
+  projects: readonly LoomProjectSummary[],
+  preferredId: string | null | undefined,
+  serverActiveId: string | null | undefined,
+): string {
+  if (preferredId && projects.some((p) => p.id === preferredId)) {
+    return preferredId;
+  }
+  if (serverActiveId && projects.some((p) => p.id === serverActiveId)) {
+    return serverActiveId;
+  }
+  return projects[0]?.id || "default";
+}
+
+export function useLoomProjects(
+  agentId: string,
+  scope?: LoomProjectViewerScope,
+): UseLoomProjectsResult {
   const { t } = useLingui();
+  const storageKey = projectSelectionStorageKey(agentId, scope);
   const [projects, setProjects] = useState<readonly LoomProjectSummary[]>([]);
-  const [activeProjectId, setActiveProjectId] = useState<string>("default");
+  const [activeProjectId, setActiveProjectId] = useState<string>(
+    () => readStoredProjectId(storageKey) ?? "default",
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const currentAgentIdRef = useRef(agentId);
+  currentAgentIdRef.current = agentId;
+  const storageKeyRef = useRef(storageKey);
+  storageKeyRef.current = storageKey;
+  const activeProjectIdRef = useRef(activeProjectId);
+  activeProjectIdRef.current = activeProjectId;
+
+  useEffect(() => {
+    const stored = readStoredProjectId(storageKey);
+    setActiveProjectId(stored ?? "default");
+  }, [storageKey]);
 
   const refreshProjects = useCallback(async () => {
     setLoading(true);
     setError(null);
+    const activeKey = storageKey;
     try {
       const res = await loomProjectsApi.listProjects(agentId);
-      setProjects(res.projects.map((p) => normalizeProject(p, agentId)));
-      setActiveProjectId(res.activeProjectId || res.projects[0]?.id || "default");
+      if (currentAgentIdRef.current !== agentId || storageKeyRef.current !== activeKey) return;
+      const normalized = res.projects.map((p) => normalizeProject(p, agentId));
+      setProjects(normalized);
+      const storedId = readStoredProjectId(activeKey);
+      const resolvedId = resolvePreferredProjectId(normalized, storedId, res.activeProjectId);
+      setActiveProjectId(resolvedId);
+      if (storedId && storedId !== resolvedId) {
+        writeStoredProjectId(activeKey, resolvedId);
+      }
     } catch (err) {
+      if (currentAgentIdRef.current !== agentId || storageKeyRef.current !== activeKey) return;
       setError(err instanceof Error ? err.message : t`Failed to load canvas projects`);
     } finally {
-      setLoading(false);
+      if (currentAgentIdRef.current === agentId && storageKeyRef.current === activeKey) {
+        setLoading(false);
+      }
     }
-  }, [agentId, t]);
+  }, [agentId, storageKey, t]);
+
+  const syncProjectsFromSignal = useCallback(async () => {
+    const activeKey = storageKey;
+    try {
+      const res = await loomProjectsApi.listProjects(agentId);
+      if (currentAgentIdRef.current !== agentId || storageKeyRef.current !== activeKey) return;
+      const normalized = res.projects.map((p) => normalizeProject(p, agentId));
+      setProjects(normalized);
+      // Keep the viewer's own selected project unless a teammate deleted it.
+      setActiveProjectId((current) => {
+        const storedId = readStoredProjectId(activeKey);
+        const preferred = normalized.some((p) => p.id === current) ? current : storedId;
+        const resolved = resolvePreferredProjectId(normalized, preferred, res.activeProjectId);
+        if (resolved !== current || (storedId && storedId !== resolved)) {
+          writeStoredProjectId(activeKey, resolved);
+        }
+        return resolved;
+      });
+    } catch {
+      // Background sync on remote project signal: retain the current project list.
+    }
+  }, [agentId, storageKey]);
 
   useEffect(() => {
     void refreshProjects();
   }, [refreshProjects]);
 
-  const selectProject = useCallback(
-    async (projectId: string) => {
-      setActiveProjectId(projectId);
-      try {
-        const res = await loomProjectsApi.selectProject(agentId, projectId);
-        setProjects(res.projects.map((p) => normalizeProject(p, agentId)));
-        setActiveProjectId(res.activeProjectId || projectId);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : t`Failed to switch project`);
-      }
-    },
-    [agentId, t],
+  useEffect(
+    () =>
+      subscribeLoomProjectsChanged(() => {
+        void syncProjectsFromSignal();
+      }),
+    [syncProjectsFromSignal],
   );
+
+  const selectProject = useCallback(async (projectId: string) => {
+    // Keep each teammate's viewed project local so switching boards never yanks other members.
+    setActiveProjectId(projectId);
+    writeStoredProjectId(storageKeyRef.current, projectId);
+  }, []);
 
   const createProject = useCallback(
     async (title?: string): Promise<LoomProjectSummary | null> => {
+      const activeKey = storageKeyRef.current;
       try {
-        const created = normalizeProject(await loomProjectsApi.createProject(agentId, title), agentId);
-        await refreshProjects();
+        const created = normalizeProject(
+          await loomProjectsApi.createProject(agentId, title),
+          agentId,
+        );
+        writeStoredProjectId(activeKey, created.id);
         setActiveProjectId(created.id);
+        await refreshProjects();
         return created;
       } catch (err) {
         setError(err instanceof Error ? err.message : t`Failed to create project`);
@@ -144,10 +246,17 @@ export function useLoomProjects(agentId: string): UseLoomProjectsResult {
 
   const deleteProject = useCallback(
     async (projectId: string) => {
+      const activeKey = storageKeyRef.current;
       try {
         const res = await loomProjectsApi.deleteProject(agentId, projectId);
-        setProjects(res.projects.map((p) => normalizeProject(p, agentId)));
-        setActiveProjectId(res.activeProjectId || res.projects[0]?.id || "default");
+        const normalized = res.projects.map((p) => normalizeProject(p, agentId));
+        setProjects(normalized);
+        const current = activeProjectIdRef.current;
+        if (current === projectId || !normalized.some((p) => p.id === current)) {
+          const fallback = resolvePreferredProjectId(normalized, null, res.activeProjectId);
+          setActiveProjectId(fallback);
+          writeStoredProjectId(activeKey, fallback);
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : t`Failed to delete project`);
       }

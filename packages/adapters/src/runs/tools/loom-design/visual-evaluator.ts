@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { WebpageAuditIssue } from "@designpod/studio-engine/web-design";
 import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
+import { APP_EVALUATOR_INSTRUCTIONS } from "./app-evaluator.prompt.js";
 import { DECK_EVALUATOR_INSTRUCTIONS, DECK_REPAIR_RULES } from "./deck-evaluator.prompt.js";
 
 export interface VisualEvaluationResult {
@@ -107,6 +108,7 @@ export async function evaluateRenderedArtifactVisually(input: {
   readonly traceId?: string;
   readonly parentSignal?: AbortSignal;
   readonly format: "webpage" | "presentation";
+  readonly isAppUi?: boolean;
   readonly title: string;
   readonly userPrompt: string;
   readonly designBrief?: string;
@@ -192,7 +194,11 @@ export async function evaluateRenderedArtifactVisually(input: {
         runId: evalRunId,
         model: input.runModel,
         instructions:
-          input.format === "presentation" ? DECK_EVALUATOR_INSTRUCTIONS : EVALUATOR_INSTRUCTIONS,
+          input.format === "presentation"
+            ? DECK_EVALUATOR_INSTRUCTIONS
+            : input.isAppUi
+              ? APP_EVALUATOR_INSTRUCTIONS
+              : EVALUATOR_INSTRUCTIONS,
         prompt: contextLines.join("\n\n"),
         currentTurnImages: combinedImages,
         history: [],
@@ -216,7 +222,7 @@ export async function evaluateRenderedArtifactVisually(input: {
       }
     }
     const raw = chunks.join("").trim() || doneText || "";
-    const minPassScore = 7.5;
+    const minPassScore = input.isAppUi ? 8.0 : 7.5;
     return parseVisualEvaluationJson(raw, { minPassScore });
   } catch {
     return { passed: true, score: 8, summary: "", topFixes: [], keep: [], skipped: true };

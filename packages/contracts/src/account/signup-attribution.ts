@@ -2,6 +2,8 @@ import { z } from "zod";
 
 export const SIGNUP_ATTRIBUTION_COOKIE = "odb_signup_attribution";
 export const SIGNUP_SURFACE_HEADER = "x-odb-signup-surface";
+/** Carries the in-app `/join/:id` or `/invite/:token` target during signup admission checks. */
+export const INVITE_SIGNUP_HEADER = "x-designpod-invite-next";
 export const SignupSurface = z.enum(["web", "desktop", "ios", "android"]);
 
 // Campaign labels only: never URLs, query strings, email addresses, or click identifiers.

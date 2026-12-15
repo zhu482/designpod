@@ -1,117 +1,248 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { LoomInspirationService } from "@designpod/studio-engine/inspiration/inspiration-service";
+import { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
 import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
 import {
   aspectBucketForRatio,
-  buildReferenceQueries,
+  buildReferenceContactSheet,
   collectFirstReferences,
-  extractBriefReferenceQueries,
-  isOffTopicNoiseTitle,
+  extractAntiCopyExcludeWords,
+  hydrateChosenReference,
   type PosterReference,
   searchPosterReferences,
 } from "./poster-references.js";
 
-const ref = (id: string): PosterReference => ({
+const makeRef = (id: string, buf?: Buffer): PosterReference => ({
   id,
-  title: id,
-  source: "odb-curated",
-  image: { name: `${id}.jpg`, mimeType: "image/jpeg", data: Buffer.from(id) },
+  title: `标题-${id}`,
+  source: "pinterest",
+  origin: "public-inspiration",
+  image: { name: `${id}.jpg`, mimeType: "image/jpeg", data: buf ?? Buffer.from(id) },
 });
 
-describe("reference search helpers", () => {
-  it("builds a looser-and-looser query ladder and maps aspect ratios to gallery buckets", () => {
-    expect(buildReferenceQueries(["极简", "巨字", "宋体"])).toEqual(["极简 巨字 宋体", "极简 巨字", "极简"]);
-    expect(buildReferenceQueries(["茶"])).toEqual(["茶"]);
-    expect(buildReferenceQueries([])).toEqual([]);
+async function makeColoredJpeg(r: number, g: number, b: number, w = 240, h = 320): Promise<Buffer> {
+  return await sharp({
+    create: { width: w, height: h, channels: 3, background: { r, g, b } },
+  })
+    .jpeg({ quality: 82 })
+    .toBuffer();
+}
+
+describe("poster-references (Phase B 6-candidate + 2x3 contact sheet + payload hydration)", () => {
+  it("maps aspect ratios and extracts fallback anti-copy exclude words", () => {
     expect(aspectBucketForRatio("3:4")).toBe("竖图");
     expect(aspectBucketForRatio("16:9")).toBe("横图");
     expect(aspectBucketForRatio("1:1")).toBe("方图");
+    expect(extractAntiCopyExcludeWords("高端中秋月饼礼盒与茶罐海报")).toEqual(["月饼", "茶罐"]);
   });
 
-  it("extracts domain-aware queries for commercial briefs and falls back to generic 海报", () => {
-    expect(extractBriefReferenceQueries("新中式桂花冰美式上新价19.9元买一送一")).toEqual(
-      expect.arrayContaining(["咖啡 海报", "饮品 海报", "活动 海报"]),
+  it("collectFirstReferences preserves rank order and never blocks on a hung host", async () => {
+    vi.useFakeTimers();
+    const hung = new Promise<PosterReference | null>(() => undefined);
+    const promise = collectFirstReferences(["a", "dead", "b"], 2, async (c) =>
+      c === "dead" ? hung : makeRef(c),
     );
-    expect(extractBriefReferenceQueries("旗舰降噪头戴式耳机新品发布")).toEqual(
-      expect.arrayContaining(["耳机", "科技 海报"]),
-    );
-    expect(extractBriefReferenceQueries("一张好看的海报")).toEqual(["海报"]);
+    await vi.advanceTimersByTimeAsync(10);
+    const out = await promise;
+    expect(out.map((r) => r.id)).toEqual(["a", "b"]);
+    vi.useRealTimers();
   });
 
-  it("filters out off-topic photo-studio, hiring, and fan-support noise unless requested", () => {
-    expect(isOffTopicNoiseTitle("100张海量入册乔迁拼团", "夏季夜跑派对招募")).toBe(true);
-    expect(isOffTopicNoiseTitle("WE'RE HIRING 招聘海报", "高端玻色因精华海报")).toBe(true);
-    expect(isOffTopicNoiseTitle("爱豆应援海报", "耳机新品发布")).toBe(true);
-    expect(isOffTopicNoiseTitle("WE'RE HIRING 招聘海报", "设计团队春季招聘海报")).toBe(false);
-    expect(isOffTopicNoiseTitle("咖啡冷萃海报", "桂花冰美式")).toBe(false);
-  });
-
-  it("passes a randomized seed and brief queries to searchGallery and rejects noisy items", async () => {
-    const tiny = await sharp({
-      create: { width: 32, height: 48, channels: 3, background: { r: 20, g: 30, b: 40 } },
-    })
-      .jpeg()
-      .toBuffer();
-    const seen: Array<Record<string, unknown>> = [];
+  it("searches 6 pure-aesthetic candidates using Creative Spark query, domain lock, tone, and excludeWords", async () => {
+    const tiny = await makeColoredJpeg(30, 60, 90, 120, 160);
+    const seenQueries: Array<Record<string, unknown>> = [];
     const mockService = {
       searchGallery: vi.fn(async (q: Record<string, unknown>) => {
-        seen.push(q);
+        seenQueries.push(q);
         return {
-          items: [
-            {
-              id: "noise-1",
-              source: "odb-curated",
-              title: "影楼海量入册活动",
-              thumbnailUrl: "https://example.test/n1.jpg",
-              url: "https://example.test/n1.jpg",
-            },
-            {
-              id: "keep-1",
-              source: "huaban",
-              title: "精品咖啡海报",
-              thumbnailUrl: "https://example.test/k1.jpg",
-              url: "https://example.test/k1.jpg",
-            },
-          ],
+          searchId: "srch_test_001",
+          items: Array.from({ length: 8 }, (_, idx) => ({
+            id: `cloud_${idx + 1}`,
+            source: "pinterest",
+            title: `纯美学参考 ${idx + 1}`,
+            thumbnailUrl: `https://assets.bezier.top/visual-gallery/images/cloud_${idx + 1}.webp`,
+            url: `https://assets.bezier.top/visual-gallery/images/cloud_${idx + 1}.webp`,
+            domain: "object_space",
+            tone: "light",
+            style: "摄影",
+            palette: [{ hex: "#F5F2EB", pct: 62 }],
+          })),
         };
       }),
       getOriginalImageBuffer: vi.fn(async () => ({ contentType: "image/jpeg", body: tiny })),
     } as unknown as LoomInspirationService;
 
-    const results = await searchPosterReferences({
+    const refs = await searchPosterReferences({
       inspirationService: mockService,
       aspectRatio: "3:4",
-      userPrompt: "桂花冰美式新品海报",
-      maxRefs: 3,
-      rng: () => 0.42,
+      userPrompt: "极简茶叶罐静物产品图",
+      aestheticQuery: "高调暖白宣纸大留白，中轴对称静物摄影，柔和侧窗光与细长斜影",
+      domain: "object_space",
+      tone: "light",
+      excludeWords: ["茶叶", "茶罐"],
+      maxRefs: 6,
+      rng: () => 0.25,
     });
 
-    expect(results.map((r) => r.id)).toEqual(["keep-1"]);
-    expect(seen[0]?.q).toBe("咖啡 海报");
-    expect(typeof seen[0]?.seed).toBe("number");
-    expect(seen[0]?.seed).toBeGreaterThan(1);
+    expect(refs).toHaveLength(6);
+    expect(seenQueries[0]).toMatchObject({
+      mode: "ai_reference",
+      domain: "object_space",
+      purpose: "product_still",
+      tone: "light",
+      aspect: "竖图",
+      excludeWords: ["茶叶", "茶罐"],
+    });
+    // Strictly preserve pure-aesthetic Top-6 order (no shuffling of ranks 3..10!)
+    expect(refs.map((r) => r.id)).toEqual([
+      "cloud_1",
+      "cloud_2",
+      "cloud_3",
+      "cloud_4",
+      "cloud_5",
+      "cloud_6",
+    ]);
+    expect(refs[0]?.searchId).toBe("srch_test_001");
+    expect(refs[0]?.rankPos).toBe(1);
+    expect(refs[0]?.paletteSummary).toBe("#F5F2EB(62%)");
   });
 
-  it("returns as soon as enough references load, without waiting for a hung host", async () => {
-    vi.useFakeTimers();
-    const hung = new Promise<PosterReference | null>(() => undefined);
-    const promise = collectFirstReferences(["a", "b", "dead"], 2, async (c) => (c === "dead" ? hung : ref(c)));
-    await vi.advanceTimersByTimeAsync(10);
-    const out = await promise;
-    expect(out.map((r) => r.id).sort()).toEqual(["a", "b"]);
-    vi.useRealTimers();
+  it("targets character_ip for toy/IP requests so human portraits do not drown out toys", async () => {
+    const tiny = await makeColoredJpeg(20, 30, 40, 120, 160);
+    const seenQueries: Array<Record<string, unknown>> = [];
+    const mockService = {
+      searchGallery: vi.fn(async (q: Record<string, unknown>) => {
+        seenQueries.push(q);
+        return {
+          searchId: "srch_ip_001",
+          items: Array.from({ length: 6 }, (_, idx) => ({
+            id: `ip_${idx + 1}`,
+            source: "pinterest",
+            title: `潮玩参考 ${idx + 1}`,
+            thumbnailUrl: `https://assets.bezier.top/visual-gallery/images/ip_${idx + 1}.webp`,
+            url: `https://assets.bezier.top/visual-gallery/images/ip_${idx + 1}.webp`,
+            domain: "portrait_char",
+            tone: "dark",
+            style: "3D渲染",
+          })),
+        };
+      }),
+      getOriginalImageBuffer: vi.fn(async () => ({ contentType: "image/jpeg", body: tiny })),
+    } as unknown as LoomInspirationService;
+
+    const refs = await searchPosterReferences({
+      inspirationService: mockService,
+      aspectRatio: "2:3",
+      userPrompt: "穿机能风冲锋衣的柴犬潮玩手办",
+      domain: "portrait_char",
+      tone: "dark",
+      maxRefs: 6,
+    });
+
+    expect(refs).toHaveLength(6);
+    expect(seenQueries[0]).toMatchObject({
+      domain: "portrait_char",
+      purpose: "character_ip",
+      tone: "dark",
+    });
   });
 
-  it("times out a hung download individually and still returns the rest", async () => {
-    vi.useFakeTimers();
-    const hung = new Promise<PosterReference | null>(() => undefined);
-    const promise = collectFirstReferences(["a", "dead"], 3, async (c) => (c === "dead" ? hung : ref(c)), 1000);
-    await vi.advanceTimersByTimeAsync(1100);
-    expect((await promise).map((r) => r.id)).toEqual(["a"]);
-    vi.useRealTimers();
+  it("composites 6 candidates into ONE crisp numbered 2x3 JPEG contact sheet", async () => {
+    const colors: Array<[number, number, number]> = [
+      [210, 50, 45],
+      [45, 110, 200],
+      [50, 150, 90],
+      [230, 180, 40],
+      [130, 70, 170],
+      [35, 35, 40],
+    ];
+    const refs = await Promise.all(
+      colors.map(async ([r, g, b], i) => makeRef(`c${i + 1}`, await makeColoredJpeg(r, g, b))),
+    );
+
+    const sheet = await buildReferenceContactSheet(refs);
+    expect(sheet).not.toBeNull();
+    expect(sheet?.mimeType).toBe("image/jpeg");
+    const meta = await sharp(Buffer.from(sheet!.data)).metadata();
+    // 3 cols x 2 rows contact sheet
+    expect(meta.width).toBe(1144);
+    expect(meta.height).toBe(808);
   });
 
-  it("returns an empty list for no candidates", async () => {
-    expect(await collectFirstReferences([], 3, async () => null)).toEqual([]);
+  it("hydrates ONLY the single chosen winner via Step-2 getGalleryItemAsync and upgrades to hi-res", async () => {
+    const hiRes = await makeColoredJpeg(10, 20, 30, 900, 1200);
+    const getGalleryItemAsync = vi.fn(async () => ({
+      id: "cloud_3",
+      source: "pinterest",
+      url: "https://assets.bezier.top/visual-gallery/images/cloud_3.webp",
+      title: "精选参考",
+      prompt: "极简中轴构图",
+      dnaZh: "高留白暖白纸底占65%，严格中轴对称，单束侧窗柔光。",
+      params: { rawObject: "青瓷花瓶, 枯枝, 书法题字", skeleton: "严格中轴对称" },
+      palette: [{ hex: "#F8F6F0", pct: 65 }],
+      imageUrls: ["https://assets.bezier.top/visual-gallery/images/cloud_3.webp"],
+      model: null,
+      tags: [],
+      thumbnailUrl: null,
+      author: null,
+      aspect: "3:4",
+      description: null,
+      publishedAt: null,
+      fetchedAt: null,
+    }));
+    const mockService = {
+      getGalleryItemAsync,
+      getOriginalImageBuffer: vi.fn(async () => ({ contentType: "image/jpeg", body: hiRes })),
+    } as unknown as LoomInspirationService;
+
+    const hydrated = await hydrateChosenReference(mockService, {
+      ...makeRef("cloud_3"),
+      imageUrl: "https://assets.bezier.top/visual-gallery/images/cloud_3.webp",
+      searchId: "srch_abc",
+      rankPos: 3,
+    });
+
+    expect(getGalleryItemAsync).toHaveBeenCalledTimes(1);
+    expect(getGalleryItemAsync).toHaveBeenCalledWith("cloud_3", "srch_abc", 3);
+    expect(hydrated.dnaZh).toContain("高留白暖白纸底占65%");
+    expect(hydrated.rawObject).toBe("青瓷花瓶, 枯枝, 书法题字");
+    const meta = await sharp(Buffer.from(hydrated.image.data)).metadata();
+    expect(meta.height).toBe(1024);
+  });
+
+  it("respects library_only strategy and never calls cloud public search", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "poster-ref-lib-"));
+    try {
+      const store = new LoomPersonalAssetStore(dir);
+      const tiny = await makeColoredJpeg(90, 90, 90);
+      store.create(
+        {
+          name: "品牌参考海报",
+          kind: "image",
+          tags: ["海报", "风格参考"],
+        },
+        { bytes: tiny, filename: "brand-ref.jpg", mime: "image/jpeg" },
+      );
+      const searchGallery = vi.fn();
+      const mockService = { searchGallery } as unknown as LoomInspirationService;
+
+      const refs = await searchPosterReferences({
+        inspirationService: mockService,
+        personalAssetStore: store,
+        referenceStrategy: "library_only",
+        aspectRatio: "3:4",
+        userPrompt: "品牌新品海报",
+        maxRefs: 6,
+      });
+
+      expect(refs).toHaveLength(1);
+      expect(refs[0]?.origin).toBe("personal-library");
+      expect(searchGallery).not.toHaveBeenCalled();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

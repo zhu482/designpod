@@ -222,4 +222,71 @@ describe("webpage-process-planner", () => {
     expect(causalRes.promptBlock).toContain("保留的原版首页区块");
     expect(causalRes.promptBlock).toContain("突出真实尺寸对照");
   });
+
+  it("forwards attached referenceImages to the planner model and parses heroImageSlot + reference DESIGN.md", async () => {
+    let seenImagesCount = 0;
+    const mockRun = vi.fn(async function* (req: { readonly currentTurnImages?: unknown[] }) {
+      seenImagesCount = req.currentTurnImages?.length ?? 0;
+      yield {
+        type: "done" as const,
+        text: JSON.stringify({
+          canvasMilestones: ["blueprint", "design-spec"],
+          positioning: "弥散柔光个人体征洞察工作台",
+          sections: [
+            {
+              title: "左侧无框羽化人像主区",
+              role: "hero",
+              layout: "borderless-figure",
+              copyHook: "体征浮标",
+            },
+            {
+              title: "右侧 2x3 柔光指标卡矩阵",
+              role: "metrics",
+              layout: "bento-6",
+              copyHook: "心率与睡眠",
+            },
+          ],
+          heroImageSlot: {
+            prompt:
+              "Minimalist studio wellness side profile portrait on pale #FAF9FC background, zero text",
+            aspectRatio: "3:4",
+            bgHex: "#FAF9FC",
+            treatment: "borderless-feathered",
+          },
+          designSpecMarkdown:
+            "# Visual Fidelity DESIGN.md\n- Canvas: #FAF9FC\n- Do NOT invent bottom CRUD table.",
+        }),
+      };
+    });
+
+    const res = await planWebpageProcessMilestones({
+      runtime: { run: mockRun } as never,
+      runModel: { provider: "openai", id: "gpt-5" } as never,
+      botId: "chief",
+      spaceId: "s",
+      userId: "u",
+      title: "Neka 健康洞察",
+      prompt: "做一个弥散柔光健康体征工作台",
+      track: "b-side-dashboard",
+      hasBoundLibraryDesignSystem: false,
+      referenceImages: [
+        {
+          name: "neka-ref.png",
+          mimeType: "image/png",
+          data: new Uint8Array([137, 80, 78, 71, 13, 10]),
+        },
+      ],
+      enableInTests: true,
+    });
+
+    expect(seenImagesCount).toBe(1);
+    expect(res.heroImageSlot).toEqual({
+      prompt:
+        "Minimalist studio wellness side profile portrait on pale #FAF9FC background, zero text",
+      aspectRatio: "3:4",
+      bgHex: "#FAF9FC",
+      treatment: "borderless-feathered",
+    });
+    expect(res.designSpecMarkdown).toContain("Do NOT invent bottom CRUD table");
+  });
 });

@@ -112,7 +112,7 @@ export async function requireSpaceOwner(
   if (!membership || !isOwnerRole(membership.role)) throw new SpaceOwnerRequiredError();
 }
 
-function hashInviteToken(token: string): string {
+export function hashInviteToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 

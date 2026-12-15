@@ -224,6 +224,59 @@ export function resolveImageAspectSize(
   return estimateCanvasImageDisplaySize(rw * 1000, rh * 1000);
 }
 
+/**
+ * Returns true when stored card dimensions are missing or noticeably off-aspect compared to
+ * the target media dimensions or aspect preset (e.g. a 320x240 placeholder holding a 3:4 poster).
+ */
+export function isCanvasCardAspectMismatched(
+  currentWidth: number | undefined,
+  currentHeight: number | undefined,
+  targetWidth: number,
+  targetHeight: number,
+  tolerance = 0.03,
+): boolean {
+  if (
+    typeof currentWidth !== "number" ||
+    !Number.isFinite(currentWidth) ||
+    currentWidth <= 0 ||
+    typeof currentHeight !== "number" ||
+    !Number.isFinite(currentHeight) ||
+    currentHeight <= 0 ||
+    !Number.isFinite(targetWidth) ||
+    targetWidth <= 0 ||
+    !Number.isFinite(targetHeight) ||
+    targetHeight <= 0
+  ) {
+    return true;
+  }
+  const currentRatio = currentWidth / currentHeight;
+  const targetRatio = targetWidth / targetHeight;
+  return Math.abs(currentRatio - targetRatio) / targetRatio > tolerance;
+}
+
+/**
+ * Resolves the authoritative canvas display size for an image card.
+ * Real pixel dimensions always win over requested aspect presets because models may output a
+ * slightly different ratio than requested.
+ */
+export function resolveCanonicalImageCardSize(input: {
+  readonly naturalWidth?: number | undefined;
+  readonly naturalHeight?: number | undefined;
+  readonly aspectRatio?: string | undefined;
+}): { width: number; height: number } | undefined {
+  if (
+    typeof input.naturalWidth === "number" &&
+    Number.isFinite(input.naturalWidth) &&
+    input.naturalWidth > 0 &&
+    typeof input.naturalHeight === "number" &&
+    Number.isFinite(input.naturalHeight) &&
+    input.naturalHeight > 0
+  ) {
+    return estimateCanvasImageDisplaySize(input.naturalWidth, input.naturalHeight);
+  }
+  return resolveImageAspectSize(input.aspectRatio);
+}
+
 export function resolveVideoAspectSize(aspectRatio?: string): { width: number; height: number } {
   if (!aspectRatio) return { ...CANVAS_CARD_DEFAULT_SIZES.video };
   const trimmed = aspectRatio.trim();

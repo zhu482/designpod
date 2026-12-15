@@ -1,32 +1,34 @@
-import { useLingui } from "@lingui/react/macro";
 import { buildPresentationScopedPrompt } from "@designpod/canvas-host/panels/presentation";
 import { buildWebPageScopedPrompt } from "@designpod/canvas-host/panels/webpage";
 import { onLoomCanvasEvent } from "@designpod/canvas-workbench/events";
 import type { AgentSkillCatalogEntry, Bot, Group, ThreadSnapshot } from "@designpod/contracts";
-import { messageAuthorName } from "@designpod/core";
+import { messageAuthorName, resolveComposerSendPlan } from "@designpod/core";
 import { toast } from "@designpod/ui-web";
+import { useLingui } from "@lingui/react/macro";
 import { Layers, Sparkles, Waypoints } from "lucide-react";
 import type { ComponentProps } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LoomChatDesignSystemPickerModal } from "../../../components/design-system/LoomChatDesignSystemPickerModal";
 import { TRANSCRIPT_CONTENT_PADDING } from "../../../lib/chat/transcript-layout";
-import type { QueuedComposerMessage } from "../../../lib/composer/composer-queue";
 import {
-  clearComposerQueue,
-  enqueueComposerMessage,
-  getComposerQueue,
-  removeComposerQueuedMessage,
-  reorderComposerQueuedMessages,
-  restoreComposerQueuedMessageFront,
-  setComposerQueuePaused,
-  shiftComposerQueuedMessage,
-  updateComposerQueuedMessageText,
+  replaceComposerQueueSnapshot,
   useComposerQueue,
 } from "../../../lib/composer/composer-queue";
+import type { SharedQueueTarget } from "../../../lib/composer/shared-composer-queue-api";
+import {
+  clearSharedComposerQueue,
+  enqueueSharedComposerMessage,
+  fetchSharedComposerQueue,
+  removeSharedComposerMessage,
+  reorderSharedComposerQueue,
+  sendNowSharedComposerMessage,
+  setSharedComposerQueuePaused,
+  updateSharedComposerMessageText,
+} from "../../../lib/composer/shared-composer-queue-api";
 import type { UserMessageContextTag } from "../../../lib/loom/chat-message-display";
 import {
-  encodeHiddenContextPrompt,
   DESIGNPOD_HIDDEN_CONTEXT_START,
+  encodeHiddenContextPrompt,
 } from "../../../lib/loom/chat-message-display";
 import {
   encodeLoomAgentFileUrl,
@@ -34,6 +36,7 @@ import {
   loomPersonalAssetsApi,
 } from "../../../lib/loom/loom-api-client";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
+import { subscribeComposerQueueChanged } from "../../../lib/query/space-changes";
 import type { Panel } from "../right-panel-state";
 import type { SettingsSection } from "../shell-overlay-url";
 import type { FocusedCanvasCard } from "./canvas-focus-context";
@@ -49,9 +52,9 @@ import { ComposerModelPicker } from "./composer-model-picker";
 import { ComposerQueueTray } from "./composer-queue-tray";
 import {
   buildLoomMentionContextBlock,
+  DESIGNPOD_SLASH_COMMANDS,
   extractMentionDesignSystemId,
   getLoomSlashCommands,
-  DESIGNPOD_SLASH_COMMANDS,
 } from "./loom-composer-ecosystem";
 import type { useComposerActions } from "./use-composer-actions";
 import type { WorkflowComposerScope } from "./workflow-focus-context";
@@ -257,14 +260,49 @@ export function ChatComposerArea({
 
   const effectiveDismissFocusedCanvasCard = onDismissFocusedCanvasCard ?? dismissLocalCanvasCard;
   const chatKey = inGroup ? `group:${groupId}` : `bot:${active?.id}`;
-  const { items: queuedMessages, paused: queuePaused } = useComposerQueue(chatKey);
-  const drainingQueueRef = useRef(false);
-  const prevRunningRef = useRef(running);
-  const prevDrainChatKeyRef = useRef(chatKey);
+  const queueTarget = useMemo<SharedQueueTarget | null>(() => {
+    if (inGroup && groupId) return { groupId };
+    if (active?.id) return { botId: active.id };
+    return null;
+  }, [active?.id, groupId, inGroup]);
+  const sharedQueueSnapshot = useComposerQueue(chatKey);
+  const {
+    items: queuedMessages,
+    paused: queuePaused,
+    activeRunUserId: snapshotActiveRunUserId,
+    canManageAll: queueCanManageAll = false,
+  } = sharedQueueSnapshot;
+  const activeRunUserId = activeSnapshot?.run?.userId ?? snapshotActiveRunUserId ?? null;
+  const stopBlockedByOther = Boolean(
+    running && activeRunUserId && meId && activeRunUserId !== meId && !queueCanManageAll,
+  );
+  const queueBusyRef = useRef(false);
+  const chatKeyRef = useRef(chatKey);
+  chatKeyRef.current = chatKey;
   useEffect(() => {
     setDraftText("");
     setStagedContexts([]);
   }, [chatKey]);
+
+  const syncSharedQueue = useCallback(async () => {
+    if (!queueTarget) return;
+    const targetChatKey = chatKey;
+    try {
+      const next = await fetchSharedComposerQueue(queueTarget);
+      if (chatKeyRef.current === targetChatKey) {
+        replaceComposerQueueSnapshot(targetChatKey, next);
+      }
+    } catch {
+      // Initial or background sync fails gracefully in offline/test contexts.
+    }
+  }, [chatKey, queueTarget]);
+
+  useEffect(() => {
+    void syncSharedQueue();
+    return subscribeComposerQueueChanged(() => {
+      void syncSharedQueue();
+    });
+  }, [syncSharedQueue]);
 
   useEffect(() => {
     const onStageContext = (event: Event) => {
@@ -402,158 +440,153 @@ export function ChatComposerArea({
       onRemove: () => setStagedContexts((prev) => prev.filter((item) => item.id !== ctx.id)),
     }));
   }, [stagedContexts, t]);
-  const dispatchQueuedItem = useCallback(
-    async (targetChatKey: string, item: QueuedComposerMessage) => {
-      const accepted = await composer.sendMessage(
-        item.payloadText,
-        item.mentions,
-        item.clientNonce,
-        item.imageHandling,
-        item.files,
-      );
-      if (accepted === false) {
-        restoreComposerQueuedMessageFront(targetChatKey, item);
-        setComposerQueuePaused(targetChatKey, true);
-      }
+  const applySharedQueueSnapshot = useCallback(
+    (snapshot: Awaited<ReturnType<typeof fetchSharedComposerQueue>>) => {
+      replaceComposerQueueSnapshot(chatKey, snapshot);
     },
-    [composer],
+    [chatKey],
   );
 
-  useEffect(() => {
-    const wasRunning = prevRunningRef.current;
-    const chatChanged = prevDrainChatKeyRef.current !== chatKey;
-    prevRunningRef.current = running;
-    prevDrainChatKeyRef.current = chatKey;
-    if (
-      !chatChanged &&
-      wasRunning &&
-      !running &&
-      (activeSnapshot?.run?.status === "failed" || Boolean(composer.displayedRunError))
-    ) {
-      if (queuedMessages.length > 0) {
-        setComposerQueuePaused(chatKey, true);
-      }
-      return;
-    }
-    if (
-      running ||
-      composer.sending ||
-      queuePaused ||
-      queuedMessages.length === 0 ||
-      drainingQueueRef.current ||
-      recordingSkill
-    ) {
-      return;
-    }
-    const next = shiftComposerQueuedMessage(chatKey);
-    if (!next) return;
-    drainingQueueRef.current = true;
-    void dispatchQueuedItem(chatKey, next).finally(() => {
-      drainingQueueRef.current = false;
-    });
-  }, [
-    activeSnapshot?.run?.status,
-    chatKey,
-    composer.displayedRunError,
-    composer.sending,
-    dispatchQueuedItem,
-    queuePaused,
-    queuedMessages.length,
-    recordingSkill,
-    running,
-  ]);
-
   const handleStopWithQueue = useCallback(async () => {
-    if (getComposerQueue(chatKey).length > 0) {
-      setComposerQueuePaused(chatKey, true);
+    if (queueTarget && queuedMessages.length > 0) {
+      try {
+        const next = await setSharedComposerQueuePaused(queueTarget, true);
+        applySharedQueueSnapshot(next);
+      } catch {
+        // Proceeding with stopping the run remains primary.
+      }
     }
     await composer.stopRun();
-  }, [chatKey, composer]);
+  }, [applySharedQueueSnapshot, composer, queueTarget, queuedMessages.length]);
 
   const handleSendQueuedNow = useCallback(
     async (id: string) => {
-      if (drainingQueueRef.current || composer.sending) return;
-      const item = removeComposerQueuedMessage(chatKey, id);
-      if (!item) return;
-      drainingQueueRef.current = true;
+      if (!queueTarget || queueBusyRef.current || composer.sending) return;
+      queueBusyRef.current = true;
       setSendingNow(true);
       try {
-        if (running) {
-          await composer.stopRun();
-        }
-        await dispatchQueuedItem(chatKey, item);
+        const next = await sendNowSharedComposerMessage(queueTarget, id);
+        applySharedQueueSnapshot(next);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : t`Could not send queued message`);
       } finally {
-        drainingQueueRef.current = false;
+        queueBusyRef.current = false;
         setSendingNow(false);
       }
     },
-    [chatKey, composer, dispatchQueuedItem, running],
+    [applySharedQueueSnapshot, composer.sending, queueTarget, t],
   );
 
   const handleUpdateQueuedText = useCallback(
-    (id: string, nextText: string) => {
-      updateComposerQueuedMessageText(chatKey, id, nextText);
+    async (id: string, nextText: string) => {
+      if (!queueTarget) return;
+      try {
+        const next = await updateSharedComposerMessageText(queueTarget, id, nextText);
+        applySharedQueueSnapshot(next);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : t`Could not update queued message`);
+      }
     },
-    [chatKey],
+    [applySharedQueueSnapshot, queueTarget, t],
   );
 
   const handleReorderQueued = useCallback(
-    (fromId: string, toId: string) => {
-      reorderComposerQueuedMessages(chatKey, fromId, toId);
+    async (fromId: string, toId: string) => {
+      if (!queueTarget) return;
+      try {
+        const next = await reorderSharedComposerQueue(queueTarget, fromId, toId);
+        applySharedQueueSnapshot(next);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : t`Could not reorder queued messages`);
+      }
     },
-    [chatKey],
+    [applySharedQueueSnapshot, queueTarget, t],
   );
 
   const handleRemoveQueued = useCallback(
-    (id: string) => {
-      removeComposerQueuedMessage(chatKey, id);
+    async (id: string) => {
+      if (!queueTarget) return;
+      try {
+        const next = await removeSharedComposerMessage(queueTarget, id);
+        applySharedQueueSnapshot(next);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : t`Could not remove queued message`);
+      }
     },
-    [chatKey],
+    [applySharedQueueSnapshot, queueTarget, t],
   );
 
-  const handleResumeQueue = useCallback(() => {
-    setComposerQueuePaused(chatKey, false);
-  }, [chatKey]);
+  const handleResumeQueue = useCallback(async () => {
+    if (!queueTarget) return;
+    try {
+      const next = await setSharedComposerQueuePaused(queueTarget, false);
+      applySharedQueueSnapshot(next);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t`Could not resume queue`);
+    }
+  }, [applySharedQueueSnapshot, queueTarget, t]);
 
-  const handleClearQueue = useCallback(() => {
-    clearComposerQueue(chatKey);
-  }, [chatKey]);
+  const handleClearQueue = useCallback(async () => {
+    if (!queueTarget) return;
+    try {
+      const next = await clearSharedComposerQueue(queueTarget, "mine");
+      applySharedQueueSnapshot(next);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t`Could not clear queue`);
+    }
+  }, [applySharedQueueSnapshot, queueTarget, t]);
 
   if (!active && !activeGroup) return null;
 
-  const enqueuePreparedMessage = (input: {
+  const enqueuePreparedMessage = async (input: {
     displayText: string;
     payloadText: string;
     mentions: Parameters<ComposerProps["onSend"]>[1];
     clientNonce: string;
     imageHandling?: "file";
     tags: readonly UserMessageContextTag[];
-  }) => {
+  }): Promise<boolean> => {
+    if (!queueTarget) return false;
     const files = composer.activePendingAttachments.map((attachment) => attachment.file);
     const contextLabels = Array.from(new Set(input.tags.map((tag) => tag.label).filter(Boolean)));
-    enqueueComposerMessage(chatKey, {
-      displayText: input.displayText || (files.length > 0 ? t`[${files.length} attachments]` : ""),
-      payloadText: input.payloadText,
+    const plan = resolveComposerSendPlan({
+      text: input.displayText,
       mentions: input.mentions,
-      clientNonce: input.clientNonce,
-      ...(input.imageHandling ? { imageHandling: input.imageHandling } : {}),
-      contextLabels,
-      files,
-      fileNames: files.map((file) => file.name),
+      hasAttachments: files.length > 0,
     });
-    const threadKey = inGroup ? groupId : active?.id;
-    if (files.length > 0 && threadKey) {
-      composer.discardThreadAttachments(threadKey);
+    try {
+      const artifactIds = files.length
+        ? await composer.uploadPendingAttachments(input.clientNonce)
+        : [];
+      const next = await enqueueSharedComposerMessage({
+        ...queueTarget,
+        displayText:
+          input.displayText || (files.length > 0 ? t`[${files.length} attachments]` : ""),
+        payloadText: input.payloadText,
+        mentions: plan.mentionPayload,
+        clientNonce: input.clientNonce,
+        ...(input.imageHandling ? { imageHandling: input.imageHandling } : {}),
+        contextLabels,
+        artifactIds,
+        fileNames: files.map((file) => file.name),
+        ...(composer.replyTarget?.id ? { replyToMessageId: composer.replyTarget.id } : {}),
+        ...(composer.replyQuote ? { replyQuote: composer.replyQuote } : {}),
+      });
+      applySharedQueueSnapshot(next);
+      const threadKey = inGroup ? groupId : active?.id;
+      if (files.length > 0 && threadKey) {
+        composer.discardThreadAttachments(threadKey);
+      }
+      if (canvasDetailScope) {
+        canvasDetailScope.onClearSelections();
+      }
+      if (stagedContexts.length > 0) setStagedContexts([]);
+      composer.clearReply();
+      return true;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t`Could not add message to queue`);
+      return false;
     }
-    if (canvasDetailScope) {
-      canvasDetailScope.onClearSelections();
-    }
-    if (stagedContexts.length > 0) setStagedContexts([]);
-    composer.clearReply();
-    if (running && queuePaused) {
-      setComposerQueuePaused(chatKey, false);
-    }
-    return true;
   };
 
   const sendWithProjectContext: ComposerProps["onSend"] = async (
@@ -890,6 +923,8 @@ export function ChatComposerArea({
         onRemoveAttachment={composer.removeAttachment}
         onSend={sendWithProjectContext}
         onStop={handleStopWithQueue}
+        stopDisabled={stopBlockedByOther}
+        stopTooltip={stopBlockedByOther ? t`Another member's task is running` : undefined}
         queueOnRunning={true}
         queueSlot={
           <ComposerQueueTray
@@ -897,12 +932,15 @@ export function ChatComposerArea({
             paused={queuePaused}
             running={running}
             busy={sendingNow || composer.sending}
+            meId={meId}
+            canManageAll={queueCanManageAll}
+            activeRunUserId={activeRunUserId}
             onSendNow={(id) => void handleSendQueuedNow(id)}
-            onUpdateText={handleUpdateQueuedText}
-            onReorder={handleReorderQueued}
-            onRemove={handleRemoveQueued}
-            onResume={handleResumeQueue}
-            onClear={handleClearQueue}
+            onUpdateText={(id, nextText) => void handleUpdateQueuedText(id, nextText)}
+            onReorder={(fromId, toId) => void handleReorderQueued(fromId, toId)}
+            onRemove={(id) => void handleRemoveQueued(id)}
+            onResume={() => void handleResumeQueue()}
+            onClear={() => void handleClearQueue()}
           />
         }
         onPickDesignSystem={workflowScope ? undefined : () => setDesignSystemPickerOpen(true)}

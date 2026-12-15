@@ -12,6 +12,7 @@ import {
   OPENAI_COMPATIBLE_PROVIDER_ID,
 } from "@designpod/contracts";
 import { MISSING_MODEL_RUN_ERROR, savedThinkingLevel } from "@designpod/core";
+import { runAsSystem } from "@designpod/db";
 import { isLocalCliProvider } from "../../cli-models/agent-clis.js";
 import {
   approvedModelCreditOffering,
@@ -365,6 +366,7 @@ async function resolveModelKeyMaterial(
     id: string;
     secretId: string;
     provider: string;
+    userId?: string;
     defaultModel?: string | null;
     thinkingLevel?: string | null;
     supportsImages?: boolean;
@@ -422,106 +424,136 @@ async function resolveModelKeyMaterial(
       throw new UnavailableModelForAuthError("Model connection does not match provider");
     if (!modelProviderAllowed(modelProviderAllowlist(), credential.provider))
       throw new UnavailableModelForAuthError(MODEL_PROVIDER_NOT_ALLOWED_ERROR);
-    return withModelCredentialLock(credential.secretId, async () => {
-      const row = await deps.prisma.secret.findFirst({
-        where: { id: credential.secretId, userId, spaceId: null },
-      });
-      if (!row) {
-        if (modelCreditOfferings() || (await modelCreditBillingEnabled(deps)))
-          throw new ModelConnectionGoneError("Connect that model provider again.");
-        if (requireStoredSecret)
-          throw new ModelConnectionGoneError("Backup model credential is no longer available");
-        if (credential.provider === OPENAI_COMPATIBLE_PROVIDER_ID) {
-          throw new UnavailableModelForAuthError(UNKNOWN_PROVIDER_MODEL);
+    const credentialOwnerId = credential.userId ?? userId;
+    const credentialScope = { userId: credentialOwnerId, spaceId };
+    const isSharedCredential = credentialOwnerId !== userId;
+    const inCredentialContext = <T>(fn: () => Promise<T>): Promise<T> =>
+      isSharedCredential ? runAsSystem("resolve shared space model credential", fn) : fn();
+    const resolveMaterial = () =>
+      withModelCredentialLock(credential.secretId, async () => {
+        const row = await deps.prisma.secret.findFirst({
+          where: { id: credential.secretId, userId: credentialOwnerId, spaceId: null },
+        });
+        if (!row) {
+          if (modelCreditOfferings() || (await modelCreditBillingEnabled(deps)))
+            throw new ModelConnectionGoneError("Connect that model provider again.");
+          if (requireStoredSecret)
+            throw new ModelConnectionGoneError("Backup model credential is no longer available");
+          if (credential.provider === OPENAI_COMPATIBLE_PROVIDER_ID) {
+            throw new UnavailableModelForAuthError(UNKNOWN_PROVIDER_MODEL);
+          }
+          cloudflareProviderEnv({ provider });
+          return { apiKey: operatorModelKey(deps, provider), redact: [] };
         }
-        cloudflareProviderEnv({ provider });
-        return { apiKey: operatorModelKey(deps, provider), redact: [] };
-      }
-      const plaintext = await deps.secretStore.load(row.ciphertext, row.id);
-      registerSecrets?.(secretValuesToRedact(parseModelSecret(plaintext)));
-      const retire = retireToReconnectMarker(
-        deps.prisma,
-        deps.secretStore,
-        { userId, spaceId },
-        credential,
-      );
-      const resolveAuth = () =>
-        resolveStoredModelAuth(
+        const plaintext = await deps.secretStore.load(row.ciphertext, row.id);
+        registerSecrets?.(secretValuesToRedact(parseModelSecret(plaintext)));
+        const retire = retireToReconnectMarker(
           deps.prisma,
           deps.secretStore,
-          { userId, spaceId },
+          credentialScope,
           credential,
-          plaintext,
-          credential.provider,
         );
-      let resolved: Awaited<ReturnType<typeof resolveAuth>> | undefined;
-      let liveCodex: Awaited<ReturnType<typeof codexLiveModel>> | undefined;
-      const authError = validateModelAuthAvailability(provider, modelId, plaintext);
-      if (authError) {
-        // A statically excluded Codex model may still run when the backend's
-        // per-account catalog lists it for this credential. The catalog path
-        // never refreshes or writes credentials, so resolve inside this lock
-        // first — rotating a stale token the way any run would — then ask.
-        if (deps.codexCatalog && parseModelSecret(plaintext).kind === "oauth") {
-          resolved = await resolveAuth();
-          liveCodex = await codexLiveModel(deps.codexCatalog, userId, resolved.secret, modelId, {
-            waitMs: CODEX_LIVE_RUN_WAIT_MS,
-          });
+        const resolveAuth = () =>
+          resolveStoredModelAuth(
+            deps.prisma,
+            deps.secretStore,
+            credentialScope,
+            credential,
+            plaintext,
+            credential.provider,
+          );
+        let resolved: Awaited<ReturnType<typeof resolveAuth>> | undefined;
+        let liveCodex: Awaited<ReturnType<typeof codexLiveModel>> | undefined;
+        const authError = validateModelAuthAvailability(provider, modelId, plaintext);
+        if (authError) {
+          // A statically excluded Codex model may still run when the backend's
+          // per-account catalog lists it for this credential. The catalog path
+          // never refreshes or writes credentials, so resolve inside this lock
+          // first — rotating a stale token the way any run would — then ask.
+          if (deps.codexCatalog && parseModelSecret(plaintext).kind === "oauth") {
+            resolved = await resolveAuth();
+            liveCodex = await codexLiveModel(
+              deps.codexCatalog,
+              credentialOwnerId,
+              resolved.secret,
+              modelId,
+              {
+                waitMs: CODEX_LIVE_RUN_WAIT_MS,
+              },
+            );
+          }
+          if (!liveCodex) throw new UnavailableModelForAuthError(authError);
         }
-        if (!liveCodex) throw new UnavailableModelForAuthError(authError);
-      }
-      resolved ??= await resolveAuth();
-      if (
-        !liveCodex &&
-        deps.codexCatalog &&
-        provider === CHATGPT_OAUTH_PROVIDER &&
-        resolved.secret.kind === "oauth"
-      ) {
-        liveCodex = await codexLiveModel(deps.codexCatalog, userId, resolved.secret, modelId, {
-          waitMs: CODEX_LIVE_RUN_WAIT_MS,
-        });
-      }
-      assertCompatibleModelEnabled(credential, resolved.secret, modelId);
-      const oauth = resolved.secret.kind === "oauth" ? resolved.secret.credential : undefined;
-      const fields = storedModelRunFields(deps, resolved.secret, provider, modelId, credential);
-      // The live catalog can describe models absent from the bundled catalog.
-      return {
-        ...fields,
-        apiKey: resolved.apiKey,
-        contextWindow: fields.contextWindow ?? liveCodex?.contextWindow,
-        reasoning: liveCodex?.reasoningEfforts.length ? true : fields.reasoning,
-        thinkingLevel: savedThinkingLevel(
-          fields.thinkingLevel,
-          { modelId: credential.defaultModel, thinkingLevel: credential.thinkingLevel },
-          modelId,
-        ),
-        acceptsImages: liveCodex?.supportsImages ?? fields.acceptsImages,
-        oauth,
-        persistOAuth: oauth
+        resolved ??= await resolveAuth();
+        if (
+          !liveCodex &&
+          deps.codexCatalog &&
+          provider === CHATGPT_OAUTH_PROVIDER &&
+          resolved.secret.kind === "oauth"
+        ) {
+          liveCodex = await codexLiveModel(
+            deps.codexCatalog,
+            credentialOwnerId,
+            resolved.secret,
+            modelId,
+            {
+              waitMs: CODEX_LIVE_RUN_WAIT_MS,
+            },
+          );
+        }
+        assertCompatibleModelEnabled(credential, resolved.secret, modelId);
+        const oauth = resolved.secret.kind === "oauth" ? resolved.secret.credential : undefined;
+        const fields = storedModelRunFields(deps, resolved.secret, provider, modelId, credential);
+        // The live catalog can describe models absent from the bundled catalog.
+        const persistRaw = oauth
           ? persistRefreshedModelCredential(
               deps.prisma,
               deps.secretStore,
-              { userId, spaceId },
+              credentialScope,
               credential.secretId,
             )
-          : undefined,
-        refreshOAuth: oauth
+          : undefined;
+        const refreshRaw = oauth
           ? refreshStoredModelCredential(
               deps.prisma,
               deps.secretStore,
-              { userId, spaceId },
+              credentialScope,
               credential,
               credential.provider,
             )
-          : undefined,
-        retireOAuth: retire,
-        ownCredential: true,
-        billing: modelBilling({ secret: resolved.secret }),
-        redact: [...secretValuesToRedact(resolved.secret), resolved.apiKey].filter(
-          (value): value is string => Boolean(value),
-        ),
-      };
-    });
+          : undefined;
+        return {
+          ...fields,
+          apiKey: resolved.apiKey,
+          contextWindow: fields.contextWindow ?? liveCodex?.contextWindow,
+          reasoning: liveCodex?.reasoningEfforts.length ? true : fields.reasoning,
+          thinkingLevel: savedThinkingLevel(
+            fields.thinkingLevel,
+            { modelId: credential.defaultModel, thinkingLevel: credential.thinkingLevel },
+            modelId,
+          ),
+          acceptsImages: liveCodex?.supportsImages ?? fields.acceptsImages,
+          oauth,
+          persistOAuth: persistRaw
+            ? (next: AgentModelOAuthCredential) => inCredentialContext(() => persistRaw(next))
+            : undefined,
+          refreshOAuth: refreshRaw
+            ? (held: AgentModelOAuthCredential, refresh: Parameters<typeof refreshRaw>[1]) =>
+                inCredentialContext(() => refreshRaw(held, refresh))
+            : undefined,
+          retireOAuth: (
+            reason: ModelCredentialRetireReason,
+            detail?: string,
+            failed?: ModelCredentialFailedState,
+          ) => inCredentialContext(() => retire(reason, detail, failed)),
+          ownCredential: true as const,
+          billing: modelBilling({ secret: resolved.secret }),
+          redact: [...secretValuesToRedact(resolved.secret), resolved.apiKey].filter(
+            (value): value is string => Boolean(value),
+          ),
+        };
+      });
+    return inCredentialContext(resolveMaterial);
   }
   if (requireStoredSecret)
     throw new ModelConnectionGoneError("Backup model credential is no longer available");
@@ -646,7 +678,12 @@ export async function resolveConnectedModelKey(
     scope,
     provider,
     modelId,
-    { hostedProvider, credentialId, codexCatalog: deps.codexCatalog },
+    {
+      hostedProvider,
+      credentialId,
+      codexCatalog: deps.codexCatalog,
+      allowSpaceFallback: !credentialId,
+    },
   );
   if (validationError === PINNED_PROVIDER_NOT_CONNECTED && !credentialId && !billingEnabled) {
     const adminSettings = await deps.prisma.deploymentSettings.findUnique({
@@ -673,7 +710,7 @@ export async function resolveConnectedModelKey(
     scope,
     provider,
     modelId,
-    { credentialId },
+    { credentialId, allowSpaceFallback: !credentialId },
   );
   if (credentialId && !credential) throw new Error(PINNED_PROVIDER_NOT_CONNECTED);
   if (!credential && provider !== hostedProvider && !approvedModelCreditOffering(provider, modelId))
@@ -744,6 +781,7 @@ export async function resolveRunModel(
           scope,
           override!.modelProvider!,
           override!.modelId,
+          { allowSpaceFallback: true },
         )
       : Promise.resolve(null),
     resolveMemberMainModel(deps, scope),

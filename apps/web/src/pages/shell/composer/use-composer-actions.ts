@@ -1,4 +1,3 @@
-import { useLingui } from "@lingui/react/macro";
 import type {
   Bot,
   ComputerStatus,
@@ -27,6 +26,7 @@ import {
   newClientId,
   resolveComposerSendPlan,
 } from "@designpod/core";
+import { useLingui } from "@lingui/react/macro";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readSeenRunErrorIds, rememberSeenRunErrorId } from "../../../lib/chat/run-error-storage";
@@ -402,6 +402,63 @@ export function useComposerActions({
       return current.filter((attachment) => !discarded.includes(attachment));
     });
   }, []);
+  const uploadPendingAttachments = useCallback(
+    async (clientNonce: string, extraFiles?: readonly File[]): Promise<string[]> => {
+      const initialBotTarget = activeBotId.current;
+      const initialGroupTarget = activeGroupId.current;
+      const originThreadKey = initialGroupTarget ?? initialBotTarget;
+      if (!originThreadKey) return [];
+      const extraPending: PendingAttachment[] = (extraFiles ?? []).map((file) => ({
+        id: newClientId(),
+        threadKey: originThreadKey,
+        file,
+      }));
+      const attachments = [
+        ...attachmentsForThread(pendingAttachments, originThreadKey),
+        ...extraPending,
+      ];
+      if (attachments.length === 0) return [];
+      const artifactIds: string[] = [];
+      const uploaded =
+        uploadedSendArtifacts.current.get(clientNonce) ?? new WeakMap<File, string>();
+      uploadedSendArtifacts.current.set(clientNonce, uploaded);
+      for (const pending of attachments) {
+        const existing = uploaded.get(pending.file);
+        if (existing) {
+          artifactIds.push(existing);
+          continue;
+        }
+        const mimeType = inferAttachmentMimeType(pending.file.name, pending.file.type);
+        if (!mimeType) {
+          throw new Error(t`Unsupported file type: ${pending.file.name}`);
+        }
+        const file = await prepareImage(pending.file);
+        const contentBase64 = await readFileAsBase64(file);
+        const uploadNonce = `attachment:${originThreadKey}:${pending.id}`;
+        const artifact = await rpc.artifacts.create(
+          initialGroupTarget
+            ? {
+                groupId: initialGroupTarget,
+                name: pending.file.name,
+                mimeType,
+                contentBase64,
+                clientNonce: uploadNonce,
+              }
+            : {
+                botId: initialBotTarget!,
+                name: pending.file.name,
+                mimeType,
+                contentBase64,
+                clientNonce: uploadNonce,
+              },
+        );
+        uploaded.set(pending.file, artifact.id);
+        artifactIds.push(artifact.id);
+      }
+      return artifactIds;
+    },
+    [pendingAttachments, t],
+  );
   const sendMessage = useCallback(
     async (
       draft: string,
@@ -737,6 +794,7 @@ export function useComposerActions({
     onAttachmentPick,
     removeAttachment,
     discardThreadAttachments,
+    uploadPendingAttachments,
     replyTarget: activeReplyTarget,
     replyQuote: activeReplyQuote,
     setReplyTarget,

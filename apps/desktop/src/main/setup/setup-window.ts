@@ -12,7 +12,12 @@ import type { LeftBehindStop } from "../this-computer/stop-local-stack.js";
 import type { createAppOpener } from "../windows/app-opener.js";
 import { markOnce, readSavedWindowBounds, windowIcon } from "../windows/app-window.js";
 import { setupWindowOptions } from "../windows/window-options.js";
-import { managedLocalOpenUrl, parseSetupInput, DESIGNPOD_CLOUD_URL } from "./setup-config.js";
+import {
+  DESIGNPOD_CLOUD_URL,
+  managedLocalOpenUrl,
+  parseSetupInput,
+  parseTeamInviteUrl,
+} from "./setup-config.js";
 import { writeSetup } from "./setup-store.js";
 
 let setupSaveInProgress = false;
@@ -255,7 +260,27 @@ export function registerSetupIpc({
     return saving;
   });
 
-  async function saveSetup(setup: DesktopSetup) {
+  handleIpc("desktop.server.connectInvite", (_event, rawUrl) => {
+    if (desktop.quitting || setupSaveInProgress || appOpener.busy())
+      return { ok: false, error: t("A connection attempt is already running.") };
+    const parsed = typeof rawUrl === "string" ? parseTeamInviteUrl(rawUrl) : null;
+    if (parsed === null) {
+      return {
+        ok: false,
+        error: t(
+          "Enter a valid server address. Public servers require HTTPS; a new local instance must use localhost.",
+        ),
+      };
+    }
+    const saving = saveSetup(
+      { mode: "existing", serverUrl: parsed.serverUrl },
+      { openUrl: parsed.inviteUrl },
+    );
+    trackLeftBehindWork(bestEffort("complete the server switch before quitting", saving));
+    return saving;
+  });
+
+  async function saveSetup(setup: DesktopSetup, options?: { openUrl?: string }) {
     setupSaveInProgress = true;
     desktop.setupError = null;
     const previousSetup = desktop.currentSetup;
@@ -284,7 +309,9 @@ export function registerSetupIpc({
 
       // Open before persisting so a failed renderer load keeps the last working setup.
       desktop.currentSetup = openSetup;
-      const opened = await appOpener.open(openSetup.serverUrl, { switching: true });
+      const opened = await appOpener.open(options?.openUrl ?? openSetup.serverUrl, {
+        switching: true,
+      });
       if (!opened) {
         desktop.currentSetup = previousSetup;
         configureHeaderSession(desktop.mainWindow?.webContents.session);

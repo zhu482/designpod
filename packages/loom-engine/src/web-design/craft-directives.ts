@@ -4,15 +4,17 @@ import { fileURLToPath } from "node:url";
 
 const WEB_DESIGN_REFS_REL = join("skills", "dp-web-design", "references");
 const APP_DESIGN_REFS_REL = join("skills", "dp-app-design", "references");
+const APP_DESIGN_COMPONENTS_REL = join("skills", "dp-app-design", "components");
 const HTML_CRAFT_CORE_FILE = "html-craft-core.md";
 const APP_CRAFT_CORE_FILE = "app-craft-core.md";
+const APP_PRESETS_CSS_FILE = "presets.css";
 const PLAY_TACTILE_FILE = "play-and-tactile-interaction.md";
 
 const PLAY_TACTILE_INTENT_RE =
   /(?:小游戏|抽奖|扭蛋|转盘|盲盒|开箱|刮刮乐|打卡养成|养成游戏|旋钮|拉杆|摇杆|合成器|鼓机|交互玩具|街机|mini-?game|gacha|slot\s*machine|lottery\s*wheel|tactile\s*(?:knob|lever|toy|synth)|arcade|playable\s*game)/i;
 
 const APP_UI_INTENT_RE =
-  /(?:后台|管理后台|管理系统|仪表盘|数据看板|监控台|工作台|控制台|数据表格|b\s*端|软件界面|应用界面|工作区|ai\s*副驾|审批流|看板|编辑器|播放器|设置页|移动端\s*(?:app|应用|界面)|app\s*(?:界面|ui|原型)|saas\s*(?:工作台|应用|控制台)|dashboard|admin\s*(?:panel|console)|back[- ]?office|workbench|copilot|kanban|media\s*player|settings\s*page)/i;
+  /(?:后台|管理后台|管理系统|仪表盘|数据看板|监控台|工作台|控制台|协作台|剪辑台|投放台|测算台|分析台|数据表格|b\s*端|软件界面|应用界面|工作区|ai\s*副驾|审批流|看板|编辑器|播放器|设置页|移动端\s*(?:app|应用|界面)|手机端|伴侣\s*app|app\s*(?:界面|ui|原型)|ios\b|android\b|mobile\s*(?:ui|app|screen)|saas\s*(?:工作台|应用|控制台)|dashboard|admin\s*(?:panel|console)|back[- ]?office|workbench|copilot|kanban|media\s*player|settings\s*page)/i;
 
 const EXPLICIT_MARKETING_SITE_RE =
   /(?:官网|品牌站|落地页|着陆页|宣传页|作品集|landing\s*page|brand\s*site|marketing\s*site|portfolio\s*site)/i;
@@ -25,6 +27,7 @@ interface CachedFileEntry {
 const fileCache = new Map<string, CachedFileEntry>();
 let resolvedRefsDirCache: string | null | undefined;
 let resolvedAppRefsDirCache: string | null | undefined;
+let resolvedAppComponentsDirCache: string | null | undefined;
 
 /**
  * Resolves a skill's `references/` directory across local dev workspaces, Vitest runs,
@@ -76,6 +79,19 @@ export function resolveAppDesignReferencesDir(explicitStartDir?: string): string
 }
 
 /**
+ * Resolves `skills/dp-app-design/components` across local dev workspaces, Vitest runs,
+ * and packaged Electron `odb-server/` bundles.
+ */
+export function resolveAppDesignComponentsDir(explicitStartDir?: string): string | undefined {
+  if (!explicitStartDir && resolvedAppComponentsDirCache !== undefined) {
+    return resolvedAppComponentsDirCache ?? undefined;
+  }
+  const found = resolveSkillReferencesDir(APP_DESIGN_COMPONENTS_REL, explicitStartDir);
+  if (!explicitStartDir) resolvedAppComponentsDirCache = found ?? null;
+  return found;
+}
+
+/**
  * Loads a Markdown handbook from `skills/dp-web-design/references/` with an `mtimeMs`-keyed
  * cache so runtime reads are instant while live edits to the Skill take effect immediately
  * without restarting the server.
@@ -118,6 +134,16 @@ export function loadAppCraftCoreDirective(refsDirOverride?: string): string | un
   const refsDir = refsDirOverride ?? resolveAppDesignReferencesDir();
   if (!refsDir) return undefined;
   return loadWebCraftReferenceMarkdown(APP_CRAFT_CORE_FILE, refsDir);
+}
+
+/**
+ * Loads the official 8-style App UI token presets (`skills/dp-app-design/components/presets.css`)
+ * so both Agent and Canvas Card generators inherit consistent surface tokens without tool reads.
+ */
+export function loadAppComponentPresetsCss(componentsDirOverride?: string): string | undefined {
+  const dir = componentsDirOverride ?? resolveAppDesignComponentsDir();
+  if (!dir) return undefined;
+  return loadWebCraftReferenceMarkdown(APP_PRESETS_CSS_FILE, dir);
 }
 
 /**
@@ -178,4 +204,26 @@ export function buildWebpageGeneratorInstructions(
   const craftCore = loadHtmlCraftCoreDirective(refsDirOverride);
   if (!craftCore) return baseInstructions;
   return `${baseInstructions}\n\n${craftCore}`;
+}
+
+/**
+ * Composes static system instructions for dedicated Software / App UI generator sub-models.
+ * Deliberately mounts `app-craft-core.md` INSTEAD of long-form marketing `html-craft-core.md`
+ * so website rules (e.g. `>= 14px` minimum micro-meta, no muted captions) never bloat App UI
+ * ticks, units, timestamps, or optical glass/aurora surfaces.
+ */
+export function buildAppGeneratorInstructions(
+  baseInstructions: string,
+  refsDirOverride?: string,
+): string {
+  const appCore = loadAppCraftCoreDirective(refsDirOverride);
+  const presetsCss = refsDirOverride ? undefined : loadAppComponentPresetsCss();
+  const parts = [baseInstructions];
+  if (appCore) parts.push(appCore);
+  if (presetsCss) {
+    parts.push(
+      `[官方 8 套应用视觉风格令牌预设（自动挂载自 skills/dp-app-design/components/${APP_PRESETS_CSS_FILE}；未绑定项目 DESIGN.md 时按需直接选用对应 data-preset 令牌）]\n\`\`\`css\n${presetsCss}\n\`\`\``,
+    );
+  }
+  return parts.join("\n\n");
 }

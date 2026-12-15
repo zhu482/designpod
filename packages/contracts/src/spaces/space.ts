@@ -28,9 +28,21 @@ export const SpaceBotSchema = ListedBotSchema.pick({
   status: true,
   threadStatus: true,
   runErrorId: true,
+  createdBy: true,
+  participants: true,
   updatedAt: true,
 });
 export type SpaceBot = z.infer<typeof SpaceBotSchema>;
+
+export const SpaceRoleSchema = z.enum(["owner", "member"]);
+
+export const SpaceMemberPreviewSchema = z.object({
+  userId: Id,
+  name: z.string(),
+  image: z.string().nullable(),
+  role: SpaceRoleSchema,
+});
+export type SpaceMemberPreview = z.infer<typeof SpaceMemberPreviewSchema>;
 
 export const SpaceGroupSchema = GroupSchema.pick({
   id: true,
@@ -62,14 +74,16 @@ export const SpaceSchema = z.object({
   hasGuests: z.boolean().optional(),
   /** Every bot deleting the space removes, archived and other members' included. */
   botCount: z.number().int().nonnegative().optional(),
+  /** Total number of members in this space. */
+  memberCount: z.number().int().nonnegative().optional(),
+  /** Preview of space members, owner first. */
+  members: z.array(SpaceMemberPreviewSchema).optional(),
   bots: z.array(SpaceBotSchema),
   groups: z.array(SpaceGroupSchema),
   externalConversations: z.array(ExternalConversationSchema),
   botSections: z.array(BotSectionSchema),
 });
 export type Space = z.infer<typeof SpaceSchema>;
-
-export const SpaceRoleSchema = z.enum(["owner", "member"]);
 
 export const SpaceMemberSchema = PersonSchema.extend({
   role: SpaceRoleSchema,
@@ -151,6 +165,8 @@ export const SpaceChangeKind = z.enum([
   "nativeCalendar",
   "preferences",
   "integrations",
+  "loomProjects",
+  "composerQueue",
 ]);
 export type SpaceChangeKind = z.infer<typeof SpaceChangeKind>;
 

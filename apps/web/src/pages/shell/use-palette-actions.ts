@@ -4,7 +4,6 @@ import {
   Download as Import,
   Keyboard,
   LayoutTemplate,
-  Lock,
   Monitor,
   Moon,
   Plug,
@@ -26,7 +25,6 @@ export function usePaletteActions({
   messagingEnabled,
   onNewBot,
   onNewGroup,
-  onNewSpace,
   onShortcuts,
   setOverlay,
   openSettings,
@@ -35,7 +33,6 @@ export function usePaletteActions({
   messagingEnabled: boolean;
   onNewBot: () => void;
   onNewGroup: () => void;
-  onNewSpace: () => void;
   onShortcuts: () => void;
   setOverlay: (overlay: ShellOverlay) => void;
   openSettings: (section: SettingsSection) => void;
@@ -60,12 +57,6 @@ export function usePaletteActions({
       label: t`New group chat`,
       icon: Users,
       onSelect: onNewGroup,
-    },
-    {
-      id: "new-space",
-      label: t`New private space`,
-      icon: Lock,
-      onSelect: onNewSpace,
     },
     {
       id: "integrations",

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_LOCAL_WEB_URL,
+  DESIGNPOD_CLOUD_URL,
   desktopStackImageTag,
   isLoopbackAliasOfManagedStack,
   isOdbHealth,
@@ -10,8 +11,8 @@ import {
   PROBE_RESPONSE_LIMIT_BYTES,
   parseSetupInput,
   parseStoredSetup,
+  parseTeamInviteUrl,
   probeFailureMessage,
-  DESIGNPOD_CLOUD_URL,
   readProbeJson,
   resolveStartupTarget,
   safeExternalUrl,
@@ -245,7 +246,45 @@ describe("startup target", () => {
       source: "local",
     });
     expect(resolveStartupTarget({ saved: null })).toMatchObject({ source: "local" });
-    expect(resolveStartupTarget({ saved: savedRemote })).toMatchObject({ source: "local" });
+  });
+
+  it("remembers a joined team host server across restarts even while Cloud mode is disabled", () => {
+    expect(resolveStartupTarget({ saved: savedRemote })).toEqual({
+      kind: "app",
+      url: "https://odb.example.com",
+      source: "saved",
+    });
+    expect(
+      resolveStartupTarget({
+        saved: { mode: "existing", serverUrl: "http://172.16.88.182:45173" },
+      }),
+    ).toEqual({
+      kind: "app",
+      url: "http://172.16.88.182:45173",
+      source: "saved",
+    });
+  });
+
+  describe("team invite URL parsing", () => {
+    it("accepts valid LAN HTTP and HTTPS team invite links", () => {
+      expect(parseTeamInviteUrl("http://172.16.88.182:45173/join/inv-123456/")).toEqual({
+        serverUrl: "http://172.16.88.182:45173",
+        path: "/join/inv-123456",
+        inviteUrl: "http://172.16.88.182:45173/join/inv-123456",
+      });
+      expect(parseTeamInviteUrl("https://team-demo.trycloudflare.com/invite/tok_abcdef")).toEqual({
+        serverUrl: "https://team-demo.trycloudflare.com",
+        path: "/invite/tok_abcdef",
+        inviteUrl: "https://team-demo.trycloudflare.com/invite/tok_abcdef",
+      });
+    });
+
+    it("rejects non-invite paths, public cleartext HTTP, and unsafe schemes", () => {
+      expect(parseTeamInviteUrl("https://team.example.com/app/bot-1")).toBeNull();
+      expect(parseTeamInviteUrl("http://team.example.com/join/inv-123456")).toBeNull();
+      expect(parseTeamInviteUrl("javascript:alert(1)")).toBeNull();
+      expect(parseTeamInviteUrl("")).toBeNull();
+    });
   });
 
   it("opens the saved local instance on later launches", () => {

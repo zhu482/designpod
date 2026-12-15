@@ -1,15 +1,11 @@
 // @vitest-environment jsdom
 
-import { i18n } from "@lingui/core";
-import type {
-  AgentSkillCatalogEntry,
-  BillingStatus,
-  ThreadMessage,
-} from "@designpod/contracts";
+import type { AgentSkillCatalogEntry, BillingStatus, ThreadMessage } from "@designpod/contracts";
 import type { ComposerMention } from "@designpod/core";
 import { MODEL_REQUIRED_SEND_ERROR, resolveComposerSendPlan } from "@designpod/core";
 import type { Deferred } from "@designpod/core/test-async";
 import { deferred } from "@designpod/core/test-async";
+import { i18n } from "@lingui/core";
 import type { ComponentProps, ReactNode } from "react";
 import { act, createRef } from "react";
 import type { Root } from "react-dom/client";
@@ -1017,9 +1013,7 @@ describe("Composer", () => {
     const draftKey = "bot:draft-restore-test";
     const first = renderComposer(onSend, { draftKey });
     type(first, "unsent thought");
-    expect(window.localStorage.getItem(`dp.composerDraft.${draftKey}`)).toBe(
-      "unsent thought",
-    );
+    expect(window.localStorage.getItem(`dp.composerDraft.${draftKey}`)).toBe("unsent thought");
     act(() => root?.unmount());
     container?.remove();
     const second = renderComposer(onSend, { draftKey });
@@ -1507,9 +1501,7 @@ it.each([
       expect(localStorage.getItem(`dp.composerDraft.${draftKey}`)).toBe(saved);
       expect(localStorage.getItem(`dp.composerBindings.${draftKey}`)).toBe(bindings);
       if (differentChat)
-        expect(localStorage.getItem("dp.composerDraft.bot:bot-1")).toBe(
-          "original draft",
-        );
+        expect(localStorage.getItem("dp.composerDraft.bot:bot-1")).toBe("original draft");
       act(() => root?.unmount());
       container?.remove();
       const reloaded = renderComposer(vi.fn(), { draftKey });
@@ -1572,9 +1564,7 @@ it("keeps a dictation still being transcribed in the chat it was recorded in", a
     act(() => onFinal("and a hotel"));
     await act(async () => {});
     expect(onSend).not.toHaveBeenCalled();
-    expect(localStorage.getItem("dp.composerDraft.bot:bot-1")).toBe(
-      "earlier draft and a hotel",
-    );
+    expect(localStorage.getItem("dp.composerDraft.bot:bot-1")).toBe("earlier draft and a hotel");
     expect(localStorage.getItem("dp.composerDraft.bot:bot-2")).toBeNull();
   } finally {
     state.mockRestore();
@@ -1609,9 +1599,7 @@ it("shows late dictated words in the chat's composer when the user came back fir
     expect(returned.value).toBe("and a hotel");
     // The next edit keeps the words instead of writing over them.
     type(returned, "and a hotel please");
-    expect(localStorage.getItem("dp.composerDraft.bot:bot-1")).toBe(
-      "and a hotel please",
-    );
+    expect(localStorage.getItem("dp.composerDraft.bot:bot-1")).toBe("and a hotel please");
   } finally {
     state.mockRestore();
     listen.mockRestore();
@@ -1672,9 +1660,7 @@ it("keeps the failed send's text with the late dictated words", async () => {
     act(() => root?.render(<Composer {...composerProps} key="bot:bot-2" draftKey="bot:bot-2" />));
     act(() => onFinal("new words"));
     await act(async () => finish.resolve(false));
-    expect(localStorage.getItem("dp.composerDraft.bot:bot-1")).toBe(
-      "not sent new words",
-    );
+    expect(localStorage.getItem("dp.composerDraft.bot:bot-1")).toBe("not sent new words");
   } finally {
     state.mockRestore();
     listen.mockRestore();
@@ -1713,9 +1699,7 @@ it("keeps late dictated words that landed during a send that then fails", async 
     await act(async () => finish.resolve(false));
     expect(returned.value).toBe("not sent new words");
     type(returned, "not sent new words please");
-    expect(localStorage.getItem("dp.composerDraft.bot:bot-1")).toBe(
-      "not sent new words please",
-    );
+    expect(localStorage.getItem("dp.composerDraft.bot:bot-1")).toBe("not sent new words please");
   } finally {
     state.mockRestore();
     listen.mockRestore();
@@ -2682,6 +2666,25 @@ it("stops the running reply on Escape, but lets Escape close the mention picker 
     ),
   );
   expect(onStop).toHaveBeenCalledTimes(1);
+});
+
+it("disables Stop and blocks Escape when another member's task is running", () => {
+  const onStop = vi.fn(async () => {});
+  const textarea = renderComposer(async () => true, {
+    running: true,
+    stopDisabled: true,
+    stopTooltip: "Another member's task is running",
+    onStop,
+  });
+  const stop = container?.querySelector<HTMLButtonElement>('button[aria-label="Stop"]');
+  expect(stop).not.toBeNull();
+  expect(stop?.disabled).toBe(true);
+  expect(stop?.title).toBe("Another member's task is running");
+  act(() => {
+    stop?.click();
+    textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  });
+  expect(onStop).not.toHaveBeenCalled();
 });
 
 it.each([10, -30, window.innerHeight - 10])(

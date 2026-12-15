@@ -29,9 +29,10 @@ export async function runPosterLlm(input: PosterLlmCallInput): Promise<string | 
     input.parentSignal.addEventListener("abort", onParentAbort, { once: true });
   }
   const timer = setTimeout(() => controller.abort(), input.timeoutMs);
-  const model: AgentRunModel = input.runModel.thinkingLevel
-    ? input.runModel
-    : { ...input.runModel, thinkingLevel: "low" };
+  // Director/QA helper calls are fast single-shot structured JSON stages; always cap
+  // thinkingLevel at "low" so medium/high chat reasoning modes (e.g. Grok 4.7 / Claude)
+  // don't burn 25–45s thinking and time out the reference pipeline.
+  const model: AgentRunModel = { ...input.runModel, thinkingLevel: "low" };
 
   try {
     const chunks: string[] = [];

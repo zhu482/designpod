@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { LoomCanvasRecord } from "@designpod/canvas-contracts/ipc";
 import { LoomCanvasStore } from "@designpod/studio-engine";
+import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RunContext } from "../assembly/run-context.js";
 import {
@@ -307,5 +308,49 @@ describe("unified canvas card hydration & lifecycle boundaries", () => {
       loomCanvas?: { delta?: { removedNodeIds?: string[] } };
     };
     expect(payload.loomCanvas?.delta?.removedNodeIds).toEqual([ghost.nodeId]);
+  });
+
+  it("reads real image dimensions on update-card and resizes a 320x240 generating image placeholder to match", async () => {
+    const store = makeCanvasStore();
+    const key = "agent-img-ratio-1";
+
+    const placeholder = await upsertNodeOnCanvas(store, key, {
+      title: "现代设计史",
+      kind: "image",
+      status: "generating",
+    });
+    const pngBytes = await sharp({
+      create: { width: 896, height: 1200, channels: 3, background: { r: 30, g: 60, b: 140 } },
+    })
+      .png()
+      .toBuffer();
+    await store.writeFile({
+      agentId: key,
+      path: "outputs/images/modern-design.png",
+      base64: pngBytes.toString("base64"),
+    });
+
+    const updated = await upsertNodeOnCanvas(store, key, {
+      projectId: placeholder.projectId,
+      cardId: placeholder.nodeId,
+      title: "现代设计史",
+      kind: "image",
+      filePath: "outputs/images/modern-design.png",
+      status: "done",
+      aspectRatio: "3:4",
+      phase: "updated",
+    });
+
+    const snap = await store.getCanvasState(key, updated.projectId);
+    const images = (snap.state as { workbenchImages: Array<Record<string, unknown>> })
+      .workbenchImages;
+    const card = images.find((img) => img.id === placeholder.nodeId);
+    expect(card).toMatchObject({
+      path: "outputs/images/modern-design.png",
+      naturalWidth: 896,
+      naturalHeight: 1200,
+      width: 269,
+      height: 360,
+    });
   });
 });

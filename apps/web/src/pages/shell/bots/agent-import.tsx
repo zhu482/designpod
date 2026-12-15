@@ -1,6 +1,6 @@
 import { t as coreT } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Bot } from "@designpod/contracts";
+import type { Bot, LocalAgentImportSource } from "@designpod/contracts";
 import {
   BOT_DESCRIPTION_MAX_LENGTH,
   GROK_BOT_EXPORT_PATH,
@@ -17,7 +17,7 @@ import {
 import { Button, CopyTextFallback, Spinner, Textarea, useCopyText } from "@designpod/ui-web";
 import { ArrowLeft, Check, ChevronRight, Copy, Sparkles, X } from "lucide-react";
 import type { ReactNode } from "react";
-import { useCallback, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useSpaceRpc } from "../../../lib/query/space-rpc";
 import { useEventListener } from "../../../lib/use-event-listener";
 import { AgentImportPlanReview } from "./agent-import-plan";
@@ -100,9 +100,9 @@ function originSubtitle(origin: Origin): string {
     case "grok_bot":
       return coreT`Copy a prompt to migrate a Grok bot`;
     case "hermes":
-      return coreT`Import ~/.hermes directory or backup`;
+      return coreT`Detected locally at ~/.hermes`;
     case "openclaw":
-      return coreT`Import ~/.openclaw directory or backup`;
+      return coreT`Detected locally at ~/.openclaw`;
     case "odb":
       return coreT`Import an exported DesignPod file`;
     case "another":
@@ -283,7 +283,7 @@ export function AgentImportForm({
   const { t } = useLingui();
   const ids = useId();
   const [origin, setOrigin] = useState<Origin | null>(null);
-  const [folderInput, setFolderInput] = useState<HTMLInputElement | null>(null);
+  const [localSources, setLocalSources] = useState<LocalAgentImportSource[]>([]);
   const rpc = useSpaceRpc();
   const source = useAgentImportSource();
   const {
@@ -302,8 +302,7 @@ export function AgentImportForm({
     error,
     setError,
     failure,
-    pickFolder,
-    pickArchive,
+    loadLocalSource,
     previewDocument,
     pickDocument,
     grokBots,
@@ -320,10 +319,20 @@ export function AgentImportForm({
     modelUsable,
     ready,
   } = source;
-  const [archiveInput, setArchiveInput] = useState<HTMLInputElement | null>(null);
   const [odbInput, setOdbInput] = useState<HTMLInputElement | null>(null);
-  useEventListener(folderInput, "cancel", stopReading);
-  useEventListener(archiveInput, "cancel", stopReading);
+  useEffect(() => {
+    const list = rpc.bots.importLocalSources;
+    if (!list) return;
+    let cancelled = false;
+    void list()
+      .then((items) => {
+        if (!cancelled) setLocalSources(items);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [rpc.bots]);
   const grokRows = useMemo(
     () =>
       grokBots.map((bot) => {
@@ -332,10 +341,6 @@ export function AgentImportForm({
       }),
     [grokBots],
   );
-  const folderRef = useCallback((node: HTMLInputElement | null) => {
-    node?.setAttribute("webkitdirectory", "");
-    setFolderInput(node);
-  }, []);
   const [reply, setReply] = useState("");
   const [grokReply, setGrokReply] = useState("");
   const [creating, setCreatingState] = useState(false);
@@ -387,27 +392,34 @@ export function AgentImportForm({
 
   function back() {
     setError(null);
-    // From one Bot's review, back to the Bots its export listed.
-    if (plan) {
+    // From one Bot's review, back to the Bots its export listed or the prompt step.
+    if (plan && (origin === "odb" || origin === "grok_bot" || origin === "another")) {
       cancelRead();
       setPlan(null);
     } else {
       stopReading();
+      setPlan(null);
       setOrigin(null);
     }
   }
 
   function step() {
     if (plan) return <AgentImportPlanReview ids={ids} plan={plan} source={source} />;
-    if (!origin)
+    if (!origin) {
+      const promptAssistants = AGENT_IMPORT_ASSISTANTS.filter(
+        (item) => item.id !== "hermes" && item.id !== "openclaw",
+      );
       return (
         <div data-testid="agent-import-choose" className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          {AGENT_IMPORT_ASSISTANTS.map((item) => (
+          {localSources.map((item) => (
             <OriginCard
               key={item.id}
               origin={item.id}
               name={item.name}
-              onClick={() => setOrigin(item.id)}
+              onClick={() => {
+                setOrigin(item.id);
+                void loadLocalSource(item.id);
+              }}
             />
           ))}
           <OriginCard origin="odb" name="DesignPod" onClick={() => setOrigin("odb")} />
@@ -416,45 +428,32 @@ export function AgentImportForm({
             name={t`Another assistant`}
             onClick={() => setOrigin("another")}
           />
+          {promptAssistants.map((item) => (
+            <OriginCard
+              key={item.id}
+              origin={item.id}
+              name={item.name}
+              onClick={() => setOrigin(item.id)}
+            />
+          ))}
         </div>
       );
-    if (assistant?.home) {
-      const { home } = assistant;
+    }
+    if (origin === "hermes" || origin === "openclaw") {
       return (
-        <section data-testid="agent-import-files">
-          <p className="text-body text-foreground">
-            <Trans>Choose your {home} folder, or a backup of it.</Trans>
-          </p>
-          <input
-            ref={folderRef}
-            type="file"
-            data-testid="agent-import-folder"
-            className="hidden"
-            onChange={(event) => {
-              void pickFolder(event.target.files);
-              event.target.value = "";
-            }}
-          />
-          <input
-            ref={setArchiveInput}
-            type="file"
-            accept=".zip,.tar.gz,.tgz,application/zip,application/gzip"
-            data-testid="agent-import-archive"
-            className="hidden"
-            onChange={(event) => {
-              void pickArchive(event.target.files?.[0]);
-              event.target.value = "";
-            }}
-          />
-          <div className="mt-3 flex items-center gap-2">
-            <Button disabled={busy} onClick={() => folderInput?.click()}>
-              <Trans>Choose folder</Trans>
+        <section data-testid="agent-import-local" className="flex items-center gap-2 py-2">
+          {busy ? (
+            <>
+              <Reading />
+              <span className="text-body-sm text-muted-foreground">
+                <Trans>Reading local files…</Trans>
+              </span>
+            </>
+          ) : (
+            <Button variant="outline" size="sm" onClick={() => void loadLocalSource(origin)}>
+              <Trans>Try again</Trans>
             </Button>
-            <Button variant="outline" disabled={busy} onClick={() => archiveInput?.click()}>
-              <Trans>Choose backup</Trans>
-            </Button>
-            {busy ? <Reading /> : null}
-          </div>
+          )}
         </section>
       );
     }

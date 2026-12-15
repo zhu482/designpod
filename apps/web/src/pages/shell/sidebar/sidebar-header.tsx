@@ -7,7 +7,6 @@ import { WindowChrome } from "../../../components/WindowChrome";
 import { desktopBridge, windowChromeKind } from "../../../lib/platform/desktop";
 import { useAppRail } from "../app-rail";
 import { BotCreatePicker } from "../bots/bot-picker";
-import type { Panel } from "../right-panel-state";
 import { ChatTopBarLeftSlot, useShellTopBar } from "../shell-topbar-context";
 
 const ICON = "size-4";
@@ -30,11 +29,10 @@ export function SidebarHeader({
   setBotsSidebarCollapsedPref,
   bots,
   setMobileSidebarOpen,
-  setPanel,
   navigate,
-  setNewSpaceOpen,
   openAgentImport,
   setCreateBotOpen,
+  setCreateGroupOpen,
   topBarActive = true,
 }: {
   mini?: boolean;
@@ -55,11 +53,10 @@ export function SidebarHeader({
   setBotsSidebarCollapsedPref: (collapsed: boolean) => void;
   bots: Bot[];
   setMobileSidebarOpen: (open: boolean) => void;
-  setPanel: (panel: Panel) => void;
   navigate: (path: string) => void;
-  setNewSpaceOpen: (open: boolean) => void;
   openAgentImport: () => void;
   setCreateBotOpen: (open: boolean) => void;
+  setCreateGroupOpen: (open: boolean) => void;
   topBarActive?: boolean;
 }) {
   const { t } = useLingui();
@@ -112,12 +109,7 @@ export function SidebarHeader({
             onCreateGroup={() => {
               setCreateMenuOpen(false);
               setMobileSidebarOpen(false);
-              setPanel("create-group");
-            }}
-            onCreateSpace={() => {
-              setCreateMenuOpen(false);
-              setMobileSidebarOpen(false);
-              setNewSpaceOpen(true);
+              setCreateGroupOpen(true);
             }}
           />
         </PopoverContent>

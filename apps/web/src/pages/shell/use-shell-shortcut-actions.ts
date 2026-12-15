@@ -26,6 +26,7 @@ export function useShellShortcutActions({
   selectBot,
   setCommandPaletteOpen,
   setCreateMenuOpen,
+  setCreateGroupOpen,
   setOverlay,
   panel,
   setPanel,
@@ -52,6 +53,7 @@ export function useShellShortcutActions({
   selectBot: (id: string) => void;
   setCommandPaletteOpen: Dispatch<SetStateAction<boolean>>;
   setCreateMenuOpen: (open: boolean) => void;
+  setCreateGroupOpen: (open: boolean) => void;
   setOverlay: (overlay: ShellOverlay) => void;
   panel: Panel;
   setPanel: (panel: Panel) => void;
@@ -148,9 +150,8 @@ export function useShellShortcutActions({
       if (hasOpenDialog(document, true)) return false;
       switch (shortcut.type) {
         case "new-group":
-          // A space without bots has nobody to add, and the side panel needs a chat to open in.
           if (!active && !activeGroup) return false;
-          setPanel("create-group");
+          setCreateGroupOpen(true);
           return true;
         case "integrations":
           setOverlay({ kind: "integrations" });

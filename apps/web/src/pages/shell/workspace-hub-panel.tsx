@@ -628,8 +628,6 @@ export function panelTitleFor(panel: Panel): string {
       return coreT`Bot settings`;
     case "group-settings":
       return coreT`Group settings`;
-    case "create-group":
-      return coreT`New group`;
     case "pages":
       return coreT`Pages`;
     default:

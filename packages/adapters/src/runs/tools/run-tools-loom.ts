@@ -16,6 +16,7 @@ import { readConfirmedLoomBotHabitDefaults } from "@designpod/studio-engine/bot-
 import type { LoomCanvasStore } from "@designpod/studio-engine/canvas-store";
 import { getLoomMediaModelsCatalog } from "@designpod/studio-engine/media/models";
 import { LoomNotificationChannelStore } from "@designpod/studio-engine/notification-channels";
+import { parseReferenceStrategy } from "@designpod/studio-engine/reference-hub";
 import { hydrateLoomIconsInHtml } from "@designpod/studio-engine/web-design";
 import {
   readWorkspaceBotDefaults,
@@ -38,7 +39,6 @@ import {
   type PosterQaPlan,
 } from "./loom-design/poster-director.js";
 import {
-  formatPosterQaReport,
   summarizePosterQuality,
   type PosterQualityOutcome,
 } from "./loom-design/poster-quality-loop.js";
@@ -619,6 +619,7 @@ async function placeMediaResultOnCanvas(
     aspectRatio?: string;
     prompt?: string;
     taskId?: string;
+    upstreamNodeId?: string;
     phase?: "creating" | "updated";
   },
 ) {
@@ -632,12 +633,64 @@ async function placeMediaResultOnCanvas(
     aspectRatio: options?.aspectRatio,
     prompt: options?.prompt,
     taskId: options?.taskId,
+    ...(options?.upstreamNodeId ? { upstreamNodeId: options.upstreamNodeId } : {}),
     phase: options?.phase ?? (options?.cardId ? "updated" : "creating"),
   });
 }
 
 const CHAT_MEDIA_GRACE_WAIT_MS = 45_000;
 // Wait briefly in-chat so fast images return directly; slower ones flip to background canvas tracking.
+
+function buildPosterDirectorSummary(
+  posterDirectorResult: DirectPosterPromptResult | undefined,
+  posterReferencePaths: readonly string[],
+) {
+  if (!posterDirectorResult || posterDirectorResult.lane === "none") return undefined;
+  const firstRef = posterDirectorResult.references[0];
+  const selectedRefOrigin =
+    firstRef?.origin ??
+    (firstRef
+      ? firstRef.source === "personal-library"
+        ? "personal-library"
+        : "public-inspiration"
+      : undefined);
+  return {
+    lane: posterDirectorResult.lane,
+    track: posterDirectorResult.track,
+    referenceStrategy: posterDirectorResult.referenceStrategy,
+    archetype: posterDirectorResult.archetype,
+    idea: posterDirectorResult.concept?.idea,
+    device: posterDirectorResult.concept?.device,
+    headline: posterDirectorResult.concept?.headline,
+    candidateRefCount: posterDirectorResult.candidateRefCount,
+    referenceCount: posterDirectorResult.references.length,
+    selectedRefId: firstRef?.id,
+    selectedRefSource: firstRef?.source,
+    selectedRefOrigin,
+    selectedRefTitle: firstRef?.title,
+    selectedRefPath: posterReferencePaths[0],
+    selectedRefReason: posterDirectorResult.concept?.selectedRefReason,
+    usedIdeation: posterDirectorResult.usedIdeation,
+    latencyMs: posterDirectorResult.latencyMs,
+  };
+}
+
+function appendPosterReferenceNote(
+  locale: Parameters<typeof pickLoomText>[0],
+  summary: ReturnType<typeof buildPosterDirectorSummary>,
+): string {
+  if (!summary?.selectedRefTitle) return "";
+  const isPersonal = summary.selectedRefOrigin === "personal-library";
+  return pickLoomText(
+    locale,
+    isPersonal
+      ? ` 本次海报已优先命中并绑定你个人资产库中的参考标杆「${summary.selectedRefTitle}」（候选 ${summary.candidateRefCount ?? 0} 张中选 1 张）；若用户询问参考图，请直接如实说明来自个人资产库。`
+      : ` 本次海报已自动检索公共灵感库并绑定参考标杆「${summary.selectedRefTitle}」（来源：${summary.selectedRefSource ?? "gallery"}，候选 ${summary.candidateRefCount ?? 0} 张中选 1 张）；若用户询问参考图，请直接如实说明。`,
+    isPersonal
+      ? ` Built-in poster director matched and bound reference poster "${summary.selectedRefTitle}" from the user's Personal Asset Library (1 of ${summary.candidateRefCount ?? 0} candidates); report this origin accurately if asked.`
+      : ` Built-in poster director retrieved ${summary.candidateRefCount ?? 0} gallery candidates and bound public inspiration reference "${summary.selectedRefTitle}" (source: ${summary.selectedRefSource ?? "gallery"}); report this reference accurately if asked.`,
+  );
+}
 
 async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
   const scoped = scopedKeyForRun(ctx);
@@ -715,6 +768,8 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
 
   let placeholderCardId: string | undefined = pre?.cardId;
   let resolvedProjectId = requestedProjectId;
+  let effectiveAspectRatio = aspectRatio;
+  let effectivePrompt = prompt;
 
   const markMediaCardFailed = async (errorMessage: string) => {
     if (!placeOnCanvas || !resolvedProjectId || !placeholderCardId) return;
@@ -725,8 +780,8 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
       kind,
       status: "failed",
       error: errorMessage,
-      aspectRatio,
-      prompt,
+      aspectRatio: effectiveAspectRatio,
+      prompt: effectivePrompt,
       phase: "failed",
     })
       .then((failedCard) =>
@@ -747,12 +802,27 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
       ? await resolveTargetProjectId(canvasStore, scoped.key, requestedProjectId)
       : requestedProjectId;
 
+    const rawReferenceInputs = Array.isArray(call.args.reference_images)
+      ? call.args.reference_images.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+      : [];
+    const hasExplicitInspirationRef = rawReferenceInputs.some((item) =>
+      item.trim().startsWith("inspiration:"),
+    );
+    const explicitReferenceStrategyArg =
+      typeof call.args.reference_strategy === "string" && call.args.reference_strategy.trim()
+        ? call.args.reference_strategy.trim()
+        : undefined;
+    const effectiveReferenceStrategy = explicitReferenceStrategyArg
+      ? parseReferenceStrategy(explicitReferenceStrategyArg, "library_first")
+      : hasExplicitInspirationRef
+        ? "off"
+        : "library_first";
+
     const resolvedReferenceImages: string[] = [];
-    if (Array.isArray(call.args.reference_images)) {
+    if (rawReferenceInputs.length > 0) {
       const personalAssetStore = getPersonalAssetStore(ctx.run.spaceId);
       const inspirationService = getInspirationService();
-      for (const rawItem of call.args.reference_images) {
-        if (typeof rawItem !== "string") continue;
+      for (const rawItem of rawReferenceInputs) {
         const item = rawItem.trim();
         if (!item) continue;
         const staged = await stageReferenceImageToWorkspace({
@@ -768,8 +838,6 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
       }
     }
 
-    let effectivePrompt = prompt;
-    let effectiveAspectRatio = aspectRatio;
     let posterDirectorResult: DirectPosterPromptResult | undefined;
     let posterQaPlan: PosterQaPlan | undefined;
     const posterReferencePaths: string[] = [];
@@ -836,6 +904,7 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
       try {
         posterDirectorResult = await directPosterPrompt({
           prompt,
+          userTurnPrompt: ctx.task?.prompt,
           title: cardTitle,
           explicitAspectRatio: effectiveAspectRatio,
           posterMode,
@@ -846,6 +915,8 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
           userAssetCount: editMode ? 0 : resolvedReferenceImages.length,
           anchorImage,
           inspirationService: getInspirationService(),
+          personalAssetStore: getPersonalAssetStore(ctx.run.spaceId),
+          referenceStrategy: effectiveReferenceStrategy,
           runtime: ctx.deps.runtime,
           runModel: ctx.runModel,
           botId: ctx.bot.id,
@@ -909,12 +980,17 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
       ...(resolvedProjectId ? { projectId: resolvedProjectId } : {}),
     };
 
+    const posterDirectorSummary = buildPosterDirectorSummary(
+      posterDirectorResult,
+      posterReferencePaths,
+    );
+
     // Independent poster QA (+ one anchored repair that never replaces the original).
     const posterQuality =
       posterQaPlan && ctx.deps.runtime && ctx.runModel && !process.env.VITEST
         ? createPosterQualityRunner({
             plan: posterQaPlan,
-            userPrompt: prompt,
+            userPrompt: posterDirectorResult?.brief || prompt,
             runtime: ctx.deps.runtime,
             runModel: ctx.runModel,
             botId: ctx.bot.id,
@@ -961,9 +1037,10 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
           outcome.repaired.path,
           `${cardTitle} · ${pickLoomText(locale, "修正版", "Revised")}`,
           {
-            aspectRatio,
-            prompt,
+            aspectRatio: effectiveAspectRatio,
+            prompt: effectivePrompt,
             taskId: outcome.repaired.taskId,
+            ...(placeholderCardId ? { upstreamNodeId: placeholderCardId } : {}),
             phase: "creating",
           },
         ).catch(() => undefined);
@@ -976,29 +1053,6 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
             kind,
             title: cardTitle,
             ...(repairedCard.delta ? { delta: repairedCard.delta } : {}),
-          }).catch(() => undefined);
-        }
-      }
-      // Results that stay imperfect get a visible report card, since this runs after the chat turn.
-      const report = formatPosterQaReport(outcome);
-      if (report && placeOnCanvas && resolvedProjectId) {
-        const reportCard = await upsertNodeOnCanvas(canvasStore, scoped.key, {
-          projectId: resolvedProjectId,
-          title: `${cardTitle} · ${pickLoomText(locale, report.title.zh, report.title.en)}`,
-          kind: "note",
-          content: pickLoomText(locale, report.body.zh, report.body.en),
-          status: "done",
-          phase: "creating",
-        }).catch(() => undefined);
-        if (reportCard) {
-          await notifyLoomCanvasUpdated(ctx, {
-            projectId: reportCard.projectId,
-            revision: reportCard.revision,
-            nodeIds: [reportCard.nodeId],
-            phase: "creating",
-            kind: "note",
-            title: cardTitle,
-            ...(reportCard.delta ? { delta: reportCard.delta } : {}),
           }).catch(() => undefined);
         }
       }
@@ -1016,8 +1070,8 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
         kind,
         status: "generating",
         statusText: defaultGeneratingStatusText(kind, locale),
-        aspectRatio,
-        prompt,
+        aspectRatio: effectiveAspectRatio,
+        prompt: effectivePrompt,
         taskId: task.taskId,
         phase: placeholderPhase,
       });
@@ -1055,8 +1109,8 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
               cardTitle,
               {
                 cardId: placeholderCardId,
-                aspectRatio,
-                prompt,
+                aspectRatio: effectiveAspectRatio,
+                prompt: effectivePrompt,
                 taskId: task.taskId,
                 phase: "updated",
               },
@@ -1087,8 +1141,8 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
               cardTitle,
               {
                 cardId: placeholderCardId,
-                aspectRatio,
-                prompt,
+                aspectRatio: effectiveAspectRatio,
+                prompt: effectivePrompt,
                 taskId: task.taskId,
                 phase: "updated",
               },
@@ -1131,17 +1185,19 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
             ...(placeholderCardId && resolvedProjectId
               ? { canvasCard: { nodeId: placeholderCardId, projectId: resolvedProjectId } }
               : {}),
-            note: placeOnCanvas
-              ? pickLoomText(
-                  locale,
-                  "已在画布上创建卡片并在后台继续生成，完成后会自动填入这张卡片。请直接告知用户卡片正在画布生成中并附上卡片链接，不要重复调用生成工具，也不要等待。",
-                  "A card has been created on the canvas and is generating in the background; it will update automatically once complete. Inform the user that the card is generating and share its link—do not re-call the tool or wait.",
-                )
-              : pickLoomText(
-                  locale,
-                  "后台仍在生成中，稍后可通过任务状态查看生成结果。",
-                  "Still generating in the background; check task status later for the result.",
-                ),
+            ...(posterDirectorSummary ? { posterDirector: posterDirectorSummary } : {}),
+            note:
+              (placeOnCanvas
+                ? pickLoomText(
+                    locale,
+                    "已在画布上创建卡片并在后台继续生成，完成后会自动填入这张卡片。请直接告知用户卡片正在画布生成中并附上卡片链接，不要重复调用生成工具，也不要等待。",
+                    "A card has been created on the canvas and is generating in the background; it will update automatically once complete. Inform the user that the card is generating and share its link—do not re-call the tool or wait.",
+                  )
+                : pickLoomText(
+                    locale,
+                    "后台仍在生成中，稍后可通过任务状态查看生成结果。",
+                    "Still generating in the background; check task status later for the result.",
+                  )) + appendPosterReferenceNote(locale, posterDirectorSummary),
           });
         }
         throw waitErr;
@@ -1166,8 +1222,8 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
               cardTitle,
               {
                 cardId: placeholderCardId,
-                aspectRatio,
-                prompt,
+                aspectRatio: effectiveAspectRatio,
+                prompt: effectivePrompt,
                 taskId: task.taskId,
                 phase: placeholderCardId ? "updated" : "creating",
               },
@@ -1191,24 +1247,7 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
         task: { ...finalTask, agentId: scoped.agentId },
         ...(filePath ? { path: filePath } : {}),
         ...(canvasCard ? { canvasCard } : {}),
-        ...(posterDirectorResult && posterDirectorResult.lane !== "none"
-          ? {
-              posterDirector: {
-                lane: posterDirectorResult.lane,
-                track: posterDirectorResult.track,
-                archetype: posterDirectorResult.archetype,
-                idea: posterDirectorResult.concept?.idea,
-                device: posterDirectorResult.concept?.device,
-                headline: posterDirectorResult.concept?.headline,
-                candidateRefCount: posterDirectorResult.candidateRefCount,
-                referenceCount: posterDirectorResult.references.length,
-                selectedRefTitle: posterDirectorResult.references[0]?.title,
-                selectedRefReason: posterDirectorResult.concept?.selectedRefReason,
-                usedIdeation: posterDirectorResult.usedIdeation,
-                latencyMs: posterDirectorResult.latencyMs,
-              },
-            }
-          : {}),
+        ...(posterDirectorSummary ? { posterDirector: posterDirectorSummary } : {}),
         ...(qualityOutcome ? { posterQuality: summarizePosterQuality(qualityOutcome) } : {}),
       });
     }
@@ -1223,16 +1262,18 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
       ...(placeholderCardId && resolvedProjectId
         ? { canvasCard: { nodeId: placeholderCardId, projectId: resolvedProjectId } }
         : {}),
+      ...(posterDirectorSummary ? { posterDirector: posterDirectorSummary } : {}),
       note:
         pickLoomText(
           locale,
           "状态为 pending（后台生成中）：加载中的卡片已经立刻出现在画布上，后台正在独立生成媒体，完成后会自动填入这张卡片。重要：严禁在回复中声称「已生成完成」，请如实告诉用户「已在画布上创建加载中的卡片，后台正在生成中，稍后会自动呈现」，然后同步写出配套说明和卡片链接，不要等待也不要重复调用。",
           "Status is pending (generating in background): a loading card is now on the canvas and will populate automatically when media generation finishes. Important: do NOT claim generation is complete; tell the user the card is generating in the background and share its link without waiting or calling the tool again.",
         ) +
+        appendPosterReferenceNote(locale, posterDirectorSummary) +
         (posterQuality
           ? pickLoomText(
               locale,
-              "该海报已开启独立质检：出图后会自动检查文字与成图质量，不合格时会在旁边多出一张「· 修正版」卡片，原图保留。可以如实告诉用户这一点，但不要声称已经通过质检。",
+              "该海报已开启 P0 硬伤检查：仅在检测到错字、参考图商标/人物泄漏或严重画面崩坏时，才会在原图旁边连线生成「· 修正版」卡片，原图保留且不产生多余报告卡。",
               " Independent poster QA is on: after generation the image is checked for text and quality, and if it fails a '· Revised' card appears next to it while the original is kept. You may tell the user this, but never claim it already passed QA.",
             )
           : ""),

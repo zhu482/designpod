@@ -1,6 +1,3 @@
-import type { MessageDescriptor } from "@lingui/core";
-import { msg, t as coreT } from "@lingui/core/macro";
-import { useLingui } from "@lingui/react/macro";
 import type {
   InspirationItem,
   PromptGalleryItem,
@@ -8,20 +5,21 @@ import type {
 } from "@designpod/canvas-contracts/inspiration";
 import type { LoomPersonalAssetSpace } from "@designpod/canvas-contracts/ipc";
 import { humanizeUiError, InlineFieldError, OptionSelect } from "@designpod/ui-web";
+import type { MessageDescriptor } from "@lingui/core";
+import { t as coreT, msg } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import {
   ArrowLeft,
   Bookmark as BookmarkCheck,
   Bookmark as BookmarkPlus,
   Check,
-  Copy,
-  ExternalLink,
-  EyeOff,
+  Flag,
   LoaderCircle,
+  Plus,
   PlusSquare,
-  Sparkles,
   Star,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   loomInspirationApi,
   loomPersonalAssetsApi,
@@ -62,15 +60,101 @@ function formatAspectLabel(aspect: string | null | undefined): string {
   if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return aspect;
   const ratio = w / h;
   const orient =
-    ratio >= 0.95 && ratio <= 1.05
-      ? coreT`Square`
-      : ratio < 1
-        ? coreT`Portrait`
-        : coreT`Landscape`;
+    ratio >= 0.95 && ratio <= 1.05 ? coreT`Square` : ratio < 1 ? coreT`Portrait` : coreT`Landscape`;
   if (w > 64 && h > 64) {
     return orient;
   }
   return `${aspect} ${orient}`;
+}
+
+function parseTileAspect(aspect: string | null | undefined): {
+  cssRatio: string;
+  heightWeight: number;
+} {
+  if (aspect) {
+    const match = /^\s*(\d+(?:\.\d+)?)\s*[:/x]\s*(\d+(?:\.\d+)?)\s*$/i.exec(aspect);
+    if (match) {
+      const w = Number(match[1]);
+      const h = Number(match[2]);
+      if (Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0) {
+        // Clamp extreme tall/wide outliers so masonry columns stay balanced and scannable
+        const ratio = Math.min(2.1, Math.max(0.55, h / w));
+        return { cssRatio: `${w} / ${h}`, heightWeight: ratio };
+      }
+    }
+  }
+  return { cssRatio: "3 / 4", heightWeight: 1.33 };
+}
+
+function SimilarMasonryTile({
+  sim,
+  isQuickAdding,
+  isQuickAdded,
+  addLabel,
+  onSelect,
+  onQuickAdd,
+}: {
+  sim: PromptGalleryListItem;
+  isQuickAdding: boolean;
+  isQuickAdded: boolean;
+  addLabel: string;
+  onSelect: () => void;
+  onQuickAdd: () => void;
+}) {
+  const [loaded, setLoaded] = useState(false);
+  const thumb = resolveInspirationImageUrl(sim.thumbnailUrl || sim.url);
+  const { cssRatio } = parseTileAspect(sim.aspect);
+
+  return (
+    <article
+      role="button"
+      tabIndex={0}
+      onClick={onSelect}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onSelect();
+        }
+      }}
+      style={{ aspectRatio: cssRatio }}
+      className="group relative w-full cursor-pointer overflow-hidden rounded-lg bg-muted/55 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <img
+        src={thumb}
+        alt={sim.title || sim.purpose || ""}
+        loading="lazy"
+        decoding="async"
+        onLoad={() => setLoaded(true)}
+        onError={() => setLoaded(true)}
+        className={`block size-full object-cover transition-[opacity,transform] duration-200 ease-out group-hover:scale-105 ${
+          loaded ? "opacity-100" : "opacity-0"
+        }`}
+      />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-1 bg-gradient-to-t from-black/65 via-black/20 to-transparent p-2 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
+        <span className="truncate text-caption font-medium text-white">
+          {sim.purpose || sim.style || ""}
+        </span>
+        <button
+          type="button"
+          aria-label={addLabel}
+          disabled={isQuickAdding}
+          onClick={(e) => {
+            e.stopPropagation();
+            onQuickAdd();
+          }}
+          className="pointer-events-auto flex size-6 shrink-0 items-center justify-center rounded-full bg-card/90 text-foreground shadow-sm transition-transform duration-150 hover:scale-105 hover:bg-card disabled:opacity-60"
+        >
+          {isQuickAdding ? (
+            <LoaderCircle className="size-3.5 animate-spin" />
+          ) : isQuickAdded ? (
+            <Check className="size-3.5 text-success" />
+          ) : (
+            <Plus className="size-3.5" />
+          )}
+        </button>
+      </div>
+    </article>
+  );
 }
 
 export interface InspirationActionPayload {
@@ -97,15 +181,19 @@ export interface InspirationActionPayload {
 
 export function LoomInspirationDetailModal({
   item,
+  searchId,
+  onSelectItem,
   onClose,
   onPrev,
   onNext,
-  onHide,
-  onRemix,
+  onHide: _onHide,
+  onRemix: _onRemix,
   onSaveToLibrary,
   onAddToCanvas,
 }: {
   item: PromptGalleryListItem | null;
+  searchId?: string | undefined;
+  onSelectItem?: ((nextItem: PromptGalleryListItem) => void) | undefined;
   onClose: () => void;
   onPrev: () => void;
   onNext: () => void;
@@ -116,17 +204,25 @@ export function LoomInspirationDetailModal({
 }) {
   const { t, i18n } = useLingui();
   const [detailItem, setDetailItem] = useState<PromptGalleryItem | InspirationItem | null>(null);
-  const [loadingDetail, setLoadingDetail] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [remixing, setRemixing] = useState(false);
+  const [similarItems, setSimilarItems] = useState<readonly PromptGalleryListItem[]>([]);
+  const [loadingSimilar, setLoadingSimilar] = useState(false);
+  const [quickAddingId, setQuickAddingId] = useState<string | null>(null);
+  const [quickAddedIds, setQuickAddedIds] = useState<Record<string, boolean>>({});
   const [savingLibrary, setSavingLibrary] = useState(false);
   const [savedLibrary, setSavedLibrary] = useState(false);
   const [addingCanvas, setAddingCanvas] = useState(false);
   const [addedCanvas, setAddedCanvas] = useState(false);
   const [naturalDim, setNaturalDim] = useState<{ w: number; h: number } | null>(null);
 
-  // Right panel mode: detail preview vs pre-filled save-to-library form
-  const [panelMode, setPanelMode] = useState<"detail" | "save">("detail");
+  // Right panel mode: detail preview vs save-to-library form vs copyright feedback form
+  const [panelMode, setPanelMode] = useState<"detail" | "save" | "copyright">("detail");
+  const [reportType, setReportType] = useState<"claim" | "takedown">("claim");
+  const [reportContact, setReportContact] = useState("");
+  const [reportProofUrl, setReportProofUrl] = useState("");
+  const [reportNote, setReportNote] = useState("");
+  const [submittingReport, setSubmittingReport] = useState(false);
+  const [reportSubmitted, setReportSubmitted] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
   const [spaces, setSpaces] = useState<readonly LoomPersonalAssetSpace[]>([]);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [nameDraft, setNameDraft] = useState("");
@@ -144,29 +240,48 @@ export function LoomInspirationDetailModal({
       return;
     }
     let cancelled = false;
-    setLoadingDetail(true);
     setDetailItem(null);
-    setCopied(false);
     setSavedLibrary(false);
     setAddedCanvas(false);
     setPanelMode("detail");
     setSaveError(null);
+    setReportSubmitted(false);
+    setReportError(null);
+    setReportContact("");
+    setReportProofUrl("");
+    setReportNote("");
     setNaturalDim(null);
+    setSimilarItems([]);
+    setQuickAddingId(null);
+    setQuickAddedIds({});
     loomInspirationApi
-      .getGalleryItem(item.id)
+      .getGalleryItem(item.id, searchId)
       .then((res) => {
         if (!cancelled) setDetailItem(res.item);
       })
       .catch(() => {
         if (!cancelled) setDetailItem(null);
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingDetail(false);
       });
+    if (!item.id.startsWith("jimeng:")) {
+      setLoadingSimilar(true);
+      loomInspirationApi
+        .similarGallery({ seedId: item.id, searchId, limit: 12 })
+        .then((res) => {
+          if (!cancelled) setSimilarItems(res.items);
+        })
+        .catch(() => {
+          if (!cancelled) setSimilarItems([]);
+        })
+        .finally(() => {
+          if (!cancelled) setLoadingSimilar(false);
+        });
+    } else {
+      setLoadingSimilar(false);
+    }
     return () => {
       cancelled = true;
     };
-  }, [item]);
+  }, [item, searchId]);
 
   useEffect(() => {
     if (panelMode !== "save" || spaces.length > 0) return;
@@ -184,39 +299,59 @@ export function LoomInspirationDetailModal({
     };
   }, [panelMode, spaces.length]);
 
+  const similarColumns = useMemo(() => {
+    const left: PromptGalleryListItem[] = [];
+    const right: PromptGalleryListItem[] = [];
+    let leftH = 0;
+    let rightH = 0;
+    for (const sim of similarItems.slice(0, 12)) {
+      const { heightWeight } = parseTileAspect(sim.aspect);
+      if (leftH <= rightH) {
+        left.push(sim);
+        leftH += heightWeight + 0.08;
+      } else {
+        right.push(sim);
+        rightH += heightWeight + 0.08;
+      }
+    }
+    return [left, right] as const;
+  }, [similarItems]);
+
   if (!item) return null;
 
   const isJimengDetail = detailItem && "images" in detailItem;
   const fullLocal = detailItem && !isJimengDetail ? (detailItem as PromptGalleryItem) : null;
   const jimengFull = isJimengDetail ? (detailItem as InspirationItem) : null;
 
-  const title =
-    (jimengFull?.title || fullLocal?.title || item.title || "").trim() ||
-    (item.prompt ? item.prompt.slice(0, 32) : t`Inspiration Work`);
-  const promptText = jimengFull?.prompt ?? fullLocal?.prompt ?? item.prompt ?? "";
+  const rawTitle = (jimengFull?.title || fullLocal?.title || item.title || "").trim();
   const descriptionText = fullLocal?.description?.trim() || "";
+  const isMeaningfulTitle = rawTitle.length >= 2 && /[\p{L}\p{N}]/u.test(rawTitle);
+  const fallbackDescTitle = descriptionText
+    ? descriptionText
+        .split(/[。！？\n]/)[0]
+        ?.trim()
+        .slice(0, 28) || ""
+    : "";
+  const title = (isMeaningfulTitle ? rawTitle : fallbackDescTitle) || t`Inspiration Work`;
+  const promptText = jimengFull?.prompt ?? fullLocal?.prompt ?? item.prompt ?? "";
   const sourceDescriptor = SOURCE_DISPLAY[item.source];
   const sourceLabel = sourceDescriptor ? i18n._(sourceDescriptor) : item.source;
   const modelLabel = jimengFull?.model || fullLocal?.model || item.model || "";
   const authorLabel = jimengFull?.author?.name || fullLocal?.author || item.author || "";
-  const categoryBadge = [item.style, item.purpose].filter(Boolean).join(" · ") || t`Reference`;
-  const tags = fullLocal?.tags?.length ? fullLocal.tags : item.tags;
+  const categoryBadge = [item.purpose, item.style].filter(Boolean).join(" · ") || t`Reference`;
+  const tags = (fullLocal?.tags?.length ? fullLocal.tags : item.tags).filter(Boolean);
   const rawImageUrl =
     jimengFull?.images?.[0]?.url || fullLocal?.imageUrls?.[0] || item.thumbnailUrl || "";
   const previewSrc = resolveInspirationImageUrl(item.thumbnailUrl || rawImageUrl);
-  const externalUrl = jimengFull?.sourceUrl || fullLocal?.url || item.url;
+  const isZh = i18n.locale.toLowerCase().startsWith("zh");
 
   const imgW = jimengFull?.images?.[0]?.width || naturalDim?.w || null;
   const imgH = jimengFull?.images?.[0]?.height || naturalDim?.h || null;
-  const dimLabel =
-    imgW && imgH ? `${imgW} × ${imgH}` : item.aspect ? item.aspect.replace(":", " × ") : undefined;
+  const dimLabel = imgW && imgH ? `${imgW} × ${imgH}` : undefined;
+  const aspectLabel = formatAspectLabel(item.aspect);
 
-  const stageBadgeLeft = [sourceLabel, modelLabel].filter(Boolean).join(" · ");
-  const subtitleSpecs = [
-    formatAspectLabel(item.aspect),
-    authorLabel ? t`by ${authorLabel}` : "",
-    item.style && item.purpose ? item.style : "",
-  ].filter(Boolean);
+  // Only show verified real metadata (dimensions + orientation); hide crawler source names and missing fields
+  const subtitleSpecs = [dimLabel, aspectLabel].filter(Boolean) as string[];
 
   const openSaveForm = () => {
     const prefillTags = [...new Set([sourceLabel, ...tags].filter(Boolean))];
@@ -258,6 +393,44 @@ export function LoomInspirationDetailModal({
     itemType: item.itemType,
   });
 
+  const buildPayloadForListItem = (target: PromptGalleryListItem): InspirationActionPayload => {
+    const targetSrcDesc = SOURCE_DISPLAY[target.source];
+    const targetSrcLabel = targetSrcDesc ? i18n._(targetSrcDesc) : target.source;
+    const targetRaw = target.thumbnailUrl || target.url || "";
+    return {
+      id: target.id,
+      title: (target.title || target.purpose || t`Inspiration Work`).trim(),
+      prompt: target.prompt ?? "",
+      source: target.source,
+      sourceLabel: targetSrcLabel,
+      style: target.style,
+      purpose: target.purpose,
+      aspect: target.aspect ?? undefined,
+      tags: target.tags.filter(Boolean),
+      imageUrl: resolveInspirationImageUrl(targetRaw),
+      originalUrl: targetRaw,
+      thumbnailRawUrl: target.thumbnailUrl || undefined,
+      itemId: target.source === "jimeng" ? target.id.replace(/^jimeng:/, "") : undefined,
+      itemType: target.itemType,
+    };
+  };
+
+  const handleQuickAddSimilar = async (sim: PromptGalleryListItem) => {
+    if (quickAddingId === sim.id) return;
+    setQuickAddingId(sim.id);
+    setSaveError(null);
+    try {
+      await onAddToCanvas(buildPayloadForListItem(sim));
+      setQuickAddedIds((prev) => ({ ...prev, [sim.id]: true }));
+    } catch (err) {
+      setSaveError(
+        err instanceof Error ? err.message : t`Failed to add to canvas, please try again later`,
+      );
+    } finally {
+      setQuickAddingId((cur) => (cur === sim.id ? null : cur));
+    }
+  };
+
   const handleConfirmSaveToLibrary = async () => {
     setSavingLibrary(true);
     setSaveError(null);
@@ -289,35 +462,82 @@ export function LoomInspirationDetailModal({
     }
   };
 
-  const handleCopyPrompt = () => {
-    if (!promptText) return;
-    navigator.clipboard?.writeText(promptText).catch(() => undefined);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1600);
+  const handleSubmitCopyrightReport = async () => {
+    if (!reportContact.trim()) {
+      setReportError(isZh ? "请填写联系邮箱或联系方式" : "Please enter your contact email");
+      return;
+    }
+    setSubmittingReport(true);
+    setReportError(null);
+    try {
+      await loomInspirationApi.submitCopyrightReport({
+        itemId: item.id,
+        reportType,
+        contact: reportContact.trim(),
+        proofUrl: reportProofUrl.trim() || undefined,
+        note: reportNote.trim() || undefined,
+      });
+      setReportSubmitted(true);
+    } catch (err) {
+      setReportError(
+        err instanceof Error
+          ? err.message
+          : isZh
+            ? "提交失败，请稍后重试"
+            : "Submission failed, please try again later",
+      );
+    } finally {
+      setSubmittingReport(false);
+    }
   };
 
   const isSaveMode = panelMode === "save";
+  const isCopyrightMode = panelMode === "copyright";
+  const isSubFormMode = isSaveMode || isCopyrightMode;
 
   return (
     <LoomAssetPreviewModal
       open
       itemKey={item.id}
-      title={isSaveMode ? t`Save to Personal Library` : title}
+      title={
+        isSaveMode
+          ? t`Save to Personal Library`
+          : isCopyrightMode
+            ? isZh
+              ? "版权与署名反馈"
+              : "Copyright & Attribution"
+            : title
+      }
       subtitleSpecs={
         isSaveMode
-          ? [
-              sourceLabel,
-              dimLabel || formatAspectLabel(item.aspect),
-              t`Metadata pre-filled`,
-            ].filter(Boolean)
-          : subtitleSpecs
+          ? [dimLabel || aspectLabel, t`Metadata pre-filled`].filter(Boolean)
+          : isCopyrightMode
+            ? [isZh ? "核实后 24 小时内人工处理" : "Reviewed manually within 24 hours"]
+            : subtitleSpecs
       }
-      categoryBadge={isSaveMode ? t`Save form` : categoryBadge}
-      stageBadgeLeft={stageBadgeLeft}
-      stageBadgeRight={dimLabel}
+      categoryBadge={
+        isSaveMode
+          ? t`Save form`
+          : isCopyrightMode
+            ? isZh
+              ? "版权反馈"
+              : "Copyright"
+            : categoryBadge
+      }
+      categoryBadgeVariant={isSubFormMode ? "pill" : "plain"}
+      actionDock={isSubFormMode ? "top" : "bottom"}
+      pinnedBody={!isSubFormMode}
+      headerExtra={
+        !isSubFormMode ? (
+          <>
+            <AssetTagPills tags={tags} limit={3} />
+            <InlineFieldError message={saveError ? humanizeUiError(saveError) : null} />
+          </>
+        ) : undefined
+      }
       stageMode="image"
-      onPrev={isSaveMode ? undefined : onPrev}
-      onNext={isSaveMode ? undefined : onNext}
+      onPrev={isSubFormMode ? undefined : onPrev}
+      onNext={isSubFormMode ? undefined : onNext}
       prevLabel={t`Previous inspiration (←)`}
       nextLabel={t`Next inspiration (→)`}
       onClose={onClose}
@@ -333,7 +553,7 @@ export function LoomInspirationDetailModal({
                 setNaturalDim({ w: el.naturalWidth, h: el.naturalHeight });
               }
             }}
-            className="block max-h-[min(520px,64vh)] w-auto max-w-full object-contain"
+            className="block max-h-[min(672px,84vh)] w-auto max-w-full object-contain"
           />
         ) : (
           <div className="flex h-64 w-80 items-center justify-center text-body-sm text-muted-foreground">
@@ -352,43 +572,51 @@ export function LoomInspirationDetailModal({
         ) : undefined
       }
       topRightActions={
-        isSaveMode ? (
+        isSubFormMode ? (
           <AssetIconButton label={t`Back to details`} onClick={() => setPanelMode("detail")}>
             <ArrowLeft className="size-[18px]" />
           </AssetIconButton>
         ) : (
-          <AssetIconButton label={t`Not interested / Hide`} onClick={() => onHide(item)}>
-            <EyeOff className="size-[18px]" />
-          </AssetIconButton>
-        )
-      }
-      primaryAction={
-        isSaveMode ? undefined : (
-          <AssetPrimaryButton
-            disabled={remixing}
-            onClick={async () => {
-              setRemixing(true);
-              try {
-                await onRemix(buildPayload());
-              } finally {
-                setRemixing(false);
-              }
+          <button
+            type="button"
+            onClick={() => {
+              setReportSubmitted(false);
+              setReportError(null);
+              setPanelMode("copyright");
             }}
+            className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-label font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
-            {remixing ? (
-              <LoaderCircle className="size-4 animate-spin" />
-            ) : (
-              <Sparkles className="size-4" />
-            )}
-            <span>{remixing ? t`Remixing…` : t`Remix Style`}</span>
-          </AssetPrimaryButton>
+            <Flag className="size-3.5" />
+            <span>{isZh ? "版权反馈" : "Copyright"}</span>
+          </button>
         )
       }
+      primaryAction={undefined}
       secondaryActions={
-        isSaveMode ? undefined : (
+        isSubFormMode ? undefined : (
           <>
             <AssetSecondaryButton
-              active={addedCanvas}
+              active={savedLibrary}
+              disabled={savingLibrary}
+              onClick={openSaveForm}
+              className="py-2.5 text-body-sm"
+            >
+              {savedLibrary ? (
+                <BookmarkCheck className="size-4 text-success" />
+              ) : (
+                <BookmarkPlus className="size-4" />
+              )}
+              <span>
+                {savedLibrary
+                  ? isZh
+                    ? "已收藏到灵感库"
+                    : t`Saved to library`
+                  : isZh
+                    ? "收藏到灵感库"
+                    : t`Save to library`}
+              </span>
+            </AssetSecondaryButton>
+            <AssetPrimaryButton
               disabled={addingCanvas}
               onClick={async () => {
                 setAddingCanvas(true);
@@ -408,11 +636,11 @@ export function LoomInspirationDetailModal({
               }}
             >
               {addingCanvas ? (
-                <LoaderCircle className="size-3.5 animate-spin" />
+                <LoaderCircle className="size-4 animate-spin" />
               ) : addedCanvas ? (
-                <Check className="size-3.5 text-success" />
+                <Check className="size-4" />
               ) : (
-                <PlusSquare className="size-3.5" />
+                <PlusSquare className="size-4" />
               )}
               <span>
                 {addingCanvas
@@ -421,29 +649,21 @@ export function LoomInspirationDetailModal({
                     ? t`Added to canvas`
                     : t`Add to canvas`}
               </span>
-            </AssetSecondaryButton>
-            <AssetSecondaryButton
-              active={savedLibrary}
-              disabled={savingLibrary}
-              onClick={openSaveForm}
-            >
-              {savedLibrary ? (
-                <BookmarkCheck className="size-3.5 text-success" />
-              ) : (
-                <BookmarkPlus className="size-3.5" />
-              )}
-              <span>{savedLibrary ? t`Saved to library` : t`Save to library`}</span>
-            </AssetSecondaryButton>
+            </AssetPrimaryButton>
           </>
         )
       }
       footerLeft={
         isSaveMode
           ? t`Access anytime in the Library from the left sidebar`
-          : t`External source · ${sourceLabel}`
+          : isCopyrightMode
+            ? isZh
+              ? "仅用于视觉灵感参考，版权归原作者所有"
+              : "For visual reference only; copyright belongs to original creators"
+            : undefined
       }
       footerRight={
-        isSaveMode ? (
+        isSubFormMode ? (
           <button
             type="button"
             onClick={() => setPanelMode("detail")}
@@ -452,20 +672,119 @@ export function LoomInspirationDetailModal({
             <ArrowLeft className="size-3.5" />
             <span>{t`Back to details`}</span>
           </button>
-        ) : externalUrl ? (
-          <a
-            href={externalUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-label font-medium text-foreground transition-colors hover:underline"
-          >
-            <span>{t`View on original site`}</span>
-            <ExternalLink className="size-3.5" />
-          </a>
-        ) : null
+        ) : undefined
       }
     >
-      {isSaveMode ? (
+      {isCopyrightMode ? (
+        reportSubmitted ? (
+          <div className="flex flex-col gap-3">
+            <AssetEditorialCard title={isZh ? "已收到反馈" : "Report Received"}>
+              <p className="text-body leading-relaxed text-muted-foreground">
+                {isZh
+                  ? "感谢反馈！该条记录已进入人工核实队列（不会自动误删），我们将在 24 小时内核实并处理。"
+                  : "Thank you. Your request has been queued for manual review and will be processed within 24 hours."}
+              </p>
+            </AssetEditorialCard>
+            <AssetSecondaryButton onClick={() => setPanelMode("detail")} className="w-full">
+              <span>{t`Back to details`}</span>
+            </AssetSecondaryButton>
+          </div>
+        ) : (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleSubmitCopyrightReport();
+            }}
+            className="flex flex-col gap-3"
+          >
+            <AssetEditorialCard title={isZh ? "反馈类型" : "Request Type"}>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setReportType("claim")}
+                  className={`rounded-lg border px-3 py-2 text-label font-medium transition-colors ${
+                    reportType === "claim"
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-card text-foreground hover:bg-muted"
+                  }`}
+                >
+                  {isZh ? "认领署名 / 补出处" : "Claim Attribution"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReportType("takedown")}
+                  className={`rounded-lg border px-3 py-2 text-label font-medium transition-colors ${
+                    reportType === "takedown"
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-card text-foreground hover:bg-muted"
+                  }`}
+                >
+                  {isZh ? "版权方申请下架" : "Request Takedown"}
+                </button>
+              </div>
+              <div className="mt-3 flex flex-col gap-2.5">
+                <input
+                  type="text"
+                  value={reportContact}
+                  onChange={(e) => setReportContact(e.target.value)}
+                  placeholder={isZh ? "联系邮箱或联系方式（必填）" : "Contact email (required)"}
+                  className="w-full rounded-lg border border-border bg-card px-3 py-2 text-body-sm text-foreground outline-none focus:border-primary"
+                />
+                <input
+                  type="text"
+                  value={reportProofUrl}
+                  onChange={(e) => setReportProofUrl(e.target.value)}
+                  placeholder={
+                    reportType === "claim"
+                      ? isZh
+                        ? "原作者主页或作品链接"
+                        : "Original portfolio or work URL"
+                      : isZh
+                        ? "版权证明链接（可选）"
+                        : "Proof of ownership URL (optional)"
+                  }
+                  className="w-full rounded-lg border border-border bg-card px-3 py-2 text-body-sm text-foreground outline-none focus:border-primary"
+                />
+                <textarea
+                  rows={3}
+                  value={reportNote}
+                  onChange={(e) => setReportNote(e.target.value)}
+                  placeholder={isZh ? "补充说明（可选）" : "Additional notes (optional)"}
+                  className="w-full resize-none rounded-lg border border-border bg-card px-3 py-2 text-body-sm text-foreground outline-none focus:border-primary"
+                />
+              </div>
+            </AssetEditorialCard>
+
+            <InlineFieldError message={reportError ? humanizeUiError(reportError) : null} />
+
+            <div className="flex flex-col gap-2">
+              <AssetPrimaryButton type="submit" disabled={submittingReport}>
+                {submittingReport ? (
+                  <LoaderCircle className="size-4 animate-spin" />
+                ) : (
+                  <Flag className="size-4" />
+                )}
+                <span>
+                  {submittingReport
+                    ? isZh
+                      ? "提交中…"
+                      : "Submitting…"
+                    : isZh
+                      ? "提交人工核实"
+                      : "Submit for Review"}
+                </span>
+              </AssetPrimaryButton>
+              <AssetSecondaryButton
+                disabled={submittingReport}
+                onClick={() => setPanelMode("detail")}
+                className="w-full"
+              >
+                <span>{t`Cancel and return`}</span>
+              </AssetSecondaryButton>
+            </div>
+          </form>
+        )
+      ) : isSaveMode ? (
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -605,44 +924,45 @@ export function LoomInspirationDetailModal({
             </AssetSecondaryButton>
           </div>
         </form>
-      ) : (
-        <>
-          <InlineFieldError message={saveError ? humanizeUiError(saveError) : null} />
+      ) : loadingSimilar || similarItems.length > 0 ? (
+        /* Clean Borderless Infinite Masonry Waterfall directly on card surface */
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="flex shrink-0 items-center justify-between gap-2 pb-2.5">
+            <span className="text-body-sm font-medium text-foreground">
+              {t`Similar aesthetics`}
+            </span>
+          </div>
 
-          {/* Editorial Prompt Card */}
-          <AssetEditorialCard
-            title={
-              item.source === "east-asian-graphics-archive"
-                ? t`Curatorial Note / Summary`
-                : t`Prompt`
-            }
-            action={
-              <button
-                type="button"
-                disabled={!promptText}
-                onClick={handleCopyPrompt}
-                className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-label font-medium text-foreground shadow-[0_1px_4px_rgba(20,21,24,0.06)] transition-colors hover:bg-muted disabled:opacity-40"
-              >
-                {copied ? (
-                  <Check className="size-3.5 text-success" />
-                ) : (
-                  <Copy className="size-3.5" />
-                )}
-                <span>{copied ? t`Copied` : t`Copy`}</span>
-              </button>
-            }
-          >
-            <p className="max-h-48 overflow-y-auto whitespace-pre-wrap text-body leading-relaxed text-muted-foreground text-pretty">
-              {loadingDetail && !promptText
-                ? t`Loading prompt…`
-                : promptText || t`No text prompt attached to this inspiration`}
-            </p>
-          </AssetEditorialCard>
-
-          {/* Tags */}
-          <AssetTagPills tags={tags} limit={12} />
-        </>
-      )}
+          <div className="rk-scroll flex-1 overflow-y-auto pe-1 pb-5">
+            {loadingSimilar && similarItems.length === 0 ? (
+              <div className="flex items-center gap-2 py-4 text-caption text-muted-foreground">
+                <LoaderCircle className="size-3.5 animate-spin" />
+                <span>{t`Finding similar visual references…`}</span>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 items-start gap-2.5">
+                {similarColumns.map((col, colIdx) => (
+                  <div key={colIdx} className="flex min-w-0 flex-col gap-2.5">
+                    {col.map((sim) => (
+                      <SimilarMasonryTile
+                        key={sim.id}
+                        sim={sim}
+                        isQuickAdding={quickAddingId === sim.id}
+                        isQuickAdded={Boolean(quickAddedIds[sim.id])}
+                        addLabel={t`Add to canvas`}
+                        onSelect={() => onSelectItem?.(sim)}
+                        onQuickAdd={() => {
+                          void handleQuickAddSimilar(sim);
+                        }}
+                      />
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      ) : null}
     </LoomAssetPreviewModal>
   );
 }

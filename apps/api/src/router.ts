@@ -45,6 +45,7 @@ import type {
 } from "@designpod/adapters";
 import { computerProviderRegistry, computerSignInClient } from "@designpod/adapters";
 import type { Auth } from "@designpod/auth";
+import { isLocalhostOrLoopbackIp } from "@designpod/contracts";
 import type { LabFeature, ModelCredential, NavLink } from "@designpod/contracts";
 import type { BoardEvents, PrismaClient, ThreadEvents } from "@designpod/db";
 import type { BillingService } from "./billing/billing.js";
@@ -196,6 +197,7 @@ export interface RouterDeps {
     integrationsCatalogUrl?: string;
     mcpAllowPrivateEndpoint?: boolean;
     desktopHostChoiceEnabled?: boolean;
+    localAgentImportEnabled?: boolean;
     computerSettingsEnabled?: boolean;
     /** The apps this deployment registered with computer providers, so accounts sign in to them. */
     computerSignInClients?: ComputerSignInClient[];
@@ -270,6 +272,7 @@ export function routerEnv(env: AppEnv): RouterDeps["env"] {
     integrationsCatalogUrl: env.integrationsCatalogUrl,
     mcpAllowPrivateEndpoint: env.mcpAllowPrivateEndpoint,
     desktopHostChoiceEnabled: Boolean(env.desktopStackToken),
+    localAgentImportEnabled: Boolean(env.desktopStackToken) || isLocalhostOrLoopbackIp(env.apiHost),
     computerSettingsEnabled: env.computerSettingsEnabled,
     computerSignInClients: computerProviderRegistry.flatMap(
       (provider) => computerSignInClient(provider.id, env.sandboxOptions) ?? [],

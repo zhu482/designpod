@@ -94,7 +94,7 @@ describe.skipIf(!enabled)("message authors (PostgreSQL)", () => {
       where: { threadId: target.threadId, type: "thread.message.created" },
       orderBy: { seq: "asc" },
     });
-    const ana = { id: actor.userId, name: "Ana" };
+    const ana = { id: actor.userId, name: "Ana", image: null };
     expect(created.map((event) => (event.payload as { author?: unknown }).author)).toEqual([
       ana,
       ana,

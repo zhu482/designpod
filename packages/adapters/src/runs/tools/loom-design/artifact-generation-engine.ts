@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
-import type { DesignSystemAsset, DesignSystemAssetSummary } from "@designpod/canvas-contracts/design-system";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import sharp from "sharp";
+import type {
+  DesignSystemAsset,
+  DesignSystemAssetSummary,
+} from "@designpod/canvas-contracts/design-system";
 import type { LoomCanvasRecord, LoomJsonValue } from "@designpod/canvas-contracts/ipc";
 import type { LoomCanvasStore } from "@designpod/studio-engine/canvas-store";
 import { applyQueuedOp } from "@designpod/studio-engine/canvas-store";
@@ -16,7 +22,9 @@ import type {
   WebDesignReferenceResolution,
   WebpageTrack,
 } from "@designpod/studio-engine/web-design";
+import type { ReferenceStrategy } from "@designpod/studio-engine/reference-hub";
 import {
+  buildAppGeneratorInstructions,
   buildArtDirectedImagePrompt,
   buildEmergencyGoldenSkeletonHtml,
   buildSlidesGeneratorInstructions,
@@ -34,7 +42,10 @@ import {
   shouldAttachAppUiCraft,
 } from "@designpod/studio-engine/web-design";
 import type { GeneratedImageSurfaceReport } from "./image-surface-probe.js";
-import { formatImageSurfaceDirective } from "./image-surface-probe.js";
+import {
+  formatImageSurfaceDirective,
+  inspectGeneratedImageSurface,
+} from "./image-surface-probe.js";
 import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import { getLogger } from "@designpod/logging";
 import { normalizeReferenceImageForModel } from "../../../media/tool-result-image.js";
@@ -84,6 +95,8 @@ export {
   planSlideOutline,
   type SlideOutline,
 } from "./slide-outline.js";
+import type { WebpageHeroImageSlot } from "./webpage-process-planner.js";
+
 export {
   formatWebpageBlueprintMarkdown,
   formatWebpageBlueprintPromptBlock,
@@ -93,6 +106,7 @@ export {
   type PlanWebpageProcessInput,
   planWebpageProcessMilestones,
   shouldSkipWebpageProcessPlanner,
+  type WebpageHeroImageSlot,
   type WebpageProcessPlanResult,
 } from "./webpage-process-planner.js";
 
@@ -334,25 +348,30 @@ function stripDuplicateTitleTextsFromSvg(svg: string, slideTitle?: string): stri
   if (!slideTitle || slideTitle.trim().length < 3) return svg;
   const normTitle = slideTitle.replace(/[\s，。！？：；、|｜·\-—/]+/g, "").toLowerCase();
   if (normTitle.length < 3) return svg;
-  return svg.replace(/<text\b([^>]*)>([\s\S]*?)<\/text>/gi, (full, attrs: string, inner: string) => {
-    const plain = inner
-      .replace(/<[^>]+>/g, "")
-      .replace(/[\s，。！？：；、|｜·\-—/]+/g, "")
-      .toLowerCase();
-    if (plain.length < 3) return full;
-    const yMatch = /\by\s*=\s*["'](\d+(?:\.\d+)?)["']/i.exec(attrs);
-    const fsMatch = /\bfont-size\s*=\s*["'](\d+(?:\.\d+)?)["']/i.exec(attrs);
-    const yVal = yMatch ? Number.parseFloat(yMatch[1]!) : 999;
-    const fsVal = fsMatch ? Number.parseFloat(fsMatch[1]!) : 14;
-    const overlapsTitle =
-      plain === normTitle ||
-      (plain.length >= 4 && normTitle.includes(plain) && plain.length / normTitle.length >= 0.45) ||
-      (normTitle.length >= 4 && plain.includes(normTitle));
-    if (overlapsTitle && (yVal <= 145 || fsVal >= 22)) {
-      return "";
-    }
-    return full;
-  });
+  return svg.replace(
+    /<text\b([^>]*)>([\s\S]*?)<\/text>/gi,
+    (full, attrs: string, inner: string) => {
+      const plain = inner
+        .replace(/<[^>]+>/g, "")
+        .replace(/[\s，。！？：；、|｜·\-—/]+/g, "")
+        .toLowerCase();
+      if (plain.length < 3) return full;
+      const yMatch = /\by\s*=\s*["'](\d+(?:\.\d+)?)["']/i.exec(attrs);
+      const fsMatch = /\bfont-size\s*=\s*["'](\d+(?:\.\d+)?)["']/i.exec(attrs);
+      const yVal = yMatch ? Number.parseFloat(yMatch[1]!) : 999;
+      const fsVal = fsMatch ? Number.parseFloat(fsMatch[1]!) : 14;
+      const overlapsTitle =
+        plain === normTitle ||
+        (plain.length >= 4 &&
+          normTitle.includes(plain) &&
+          plain.length / normTitle.length >= 0.45) ||
+        (normTitle.length >= 4 && plain.includes(normTitle));
+      if (overlapsTitle && (yVal <= 145 || fsVal >= 22)) {
+        return "";
+      }
+      return full;
+    },
+  );
 }
 
 /** Extracts and validates a balanced, high-craft standalone `<svg>` block from a dedicated SVG pass. */
@@ -1087,6 +1106,35 @@ export function buildStreamingPreviewHtml(
   return safeHtml;
 }
 
+const MOBILE_APP_UI_RE =
+  /(?:移动端|手机端|竖屏|390[×x]844|ios\b|android\b|mobile[- ]?(?:ui|app|screen|page))/i;
+
+const MODERN_APP_STYLE_RE =
+  /(?:soft-aurora|liquid-glass|tactile-skeuo|editorial|playful-pop|neobrutalism|弥散柔光|弥散|柔光|液态玻璃|轻拟物|纸感编辑|波普撞色|新粗野|B端C化|健康|体征|睡眠|冥想|音频|播放器|音乐|AI\s*副驾|空间音频|Neka)/i;
+
+export type AppPromptVariant = "mobile-ui" | "modern-app" | "precision-console";
+
+/**
+ * Splits App/Software HTML prompts into three distinct visual fidelity contracts so
+ * expressive B-end-to-C workbenches and portrait mobile apps are never flattened into
+ * rigid tabular enterprise admin chrome.
+ */
+export function resolveAppPromptVariant(input: {
+  readonly track: WebpageTrack | "mobile-ui";
+  readonly prompt: string;
+  readonly title: string;
+  readonly designSystemMarkdown?: string;
+}): AppPromptVariant {
+  const combined = `${input.title}\n${input.prompt}\n${input.designSystemMarkdown ?? ""}`;
+  if (input.track === "mobile-ui" || MOBILE_APP_UI_RE.test(combined)) {
+    return "mobile-ui";
+  }
+  if (MODERN_APP_STYLE_RE.test(combined) && !/precision-ui/i.test(combined)) {
+    return "modern-app";
+  }
+  return "precision-console";
+}
+
 export function buildLoomArtifactPrompt(input: {
   format: LoomArtifactFormat;
   title: string;
@@ -1137,6 +1185,19 @@ export function buildLoomArtifactPrompt(input: {
   const hasExplicitL0DesignSystem = Boolean(input.designSystem?.markdown?.trim());
   const isL1VisualRef = refResolution?.level === "L1-inspiration";
 
+  const isAppUiPrompt =
+    input.format === "webpage" && shouldAttachAppUiCraft(input.prompt, input.title);
+  const appVariant =
+    input.format === "webpage" &&
+    (isAppUiPrompt || (refResolution && refResolution.track !== "c-side-showcase"))
+      ? resolveAppPromptVariant({
+          track: refResolution?.track ?? "b-side-dashboard",
+          prompt: input.prompt,
+          title: input.title,
+          designSystemMarkdown: effectiveDesignSystem?.markdown,
+        })
+      : undefined;
+
   if (input.format === "presentation") {
     lines.push(
       ...buildDeckPromptHeader({
@@ -1149,14 +1210,34 @@ export function buildLoomArtifactPrompt(input: {
     lines.push(
       "输出形态：结构清晰、文风自然的完整 Markdown 文档/故事，直接输出正文（首行以 `# 标题` 开头），不附带多余解释。",
     );
-  } else if (refResolution && refResolution.track !== "c-side-showcase") {
+  } else if (appVariant === "mobile-ui") {
     lines.push(
-      "输出形态：高可读、零冗余装饰的企业级 B 端后台 / 数据观测单页 HTML 应用（严禁套用 C 端营销海报或 WebGL 背景着色器）。",
+      "输出形态：高还原度移动端竖屏单列 App 界面（390×844 优先，严禁套用桌面 B 端后台表格或多选批量栏）。",
+      [
+        "移动端核心工艺底线：",
+        "1. 参考图像素级还原优先：直接盯着所附参考图还原其全屏主视觉摄影/氛围光影、液态玻璃/悬浮控制件的明度与高光折射描边、主标题字阶比例与留白节奏；若参考图采用悬浮圆形/胶囊控键直接压在沉浸主视觉上，严禁再额外套一层厚重深灰外框盒遮挡画面。",
+        "2. 移动端人体工学：严格单列竖屏、0px 横向溢出、所有主要触控按钮 >= 44×44px、预留顶部状态栏与底部安全区；文字对比度 ≥ `4.5:1`。",
+        '3. 真交互与图标规范：静态图标用 `<i data-loom-icon="lucide:..." data-size="18" data-stroke="1.75"></i>`；任何由 JS 动态拼接渲染的图标必须从静态隐藏的 `<template id="ico-...">` 中读取，严禁在 `<script>` 字符串模板里直接写未水合的 `<i data-loom-icon>` 标签，严禁 Unicode/Emoji 图标。',
+      ].join("\n"),
+    );
+  } else if (appVariant === "modern-app") {
+    lines.push(
+      "输出形态：现代感 / B端C化高质感软件工作台与视觉洞察应用（严禁退化成呆板灰框 CRUD 后台，也严禁套用营销官网落地页）。",
+      [
+        "现代应用核心工艺底线：",
+        "1. 参考图视觉还原第一（零死板套框）：严格吸收参考图的表面材质、无框画布融合与留白张力——人物/产品主视觉直接用径向羽化（`mask-image: radial-gradient`）无框融入浅色/深色底面，悬浮数据标注用 `1px` 细指引线 + 微光点落在负空间，严禁把主视觉硬塞进带实线边框的方盒或用笨重白底胶囊盖住人脸/主体。",
+        "2. 卡片材质与排版对齐：若参考图采用通透柔和渐层洗色卡（薄荷绿/暖杏橙/淡粉光晕），严禁退回死白硬边框方盒；KPI 卡片主数字按参考图左对齐大字阶展示（32–44px、清晰半粗体 + `tabular-nums`），仅在真正的数据表格单元格内右对齐；微图表保持纤细克制（`1.25px` 顺滑曲线、细腻脉搏柱、弧形微表盘），严禁笨重实心粗柱条。",
+        '3. 真交互与图标规范：筛选、周期切换、标注/卡片点开右侧滑出抽屉（Esc 关闭）与 Toast 反馈必须真实联动；静态图标用 `<i data-loom-icon="lucide:...">`；JS 动态渲染图标必须克隆静态 `<template>` 内水合好的 SVG，严禁在 `<script>` 字符串模板中写 `<i data-loom-icon>`，严禁 Unicode/Emoji 图标。',
+      ].join("\n"),
+    );
+  } else if (appVariant === "precision-console") {
+    lines.push(
+      "输出形态：高可读、零冗余装饰的企业级精密控制台 / 数据观测单页 HTML 应用（严禁套用 C 端营销海报或 WebGL 背景着色器）。",
       [
         "核心工艺底线：",
-        "1. 信息效率优先：导航清晰、筛选明确、顶部主操作按钮唯一（其余降级为次按钮）、详情优先右侧非阻断抽屉、全部数值/单号右对齐等宽（`tabular-nums`）。",
+        "1. 信息效率与呼吸节奏：导航清晰、筛选明确、顶部主操作按钮唯一（其余降级为次按钮）、详情优先右侧非阻断抽屉、全部数值/单号右对齐等宽（`tabular-nums`）；1440×900 首屏靠明确明度阶差与 1px 细线立层次，严禁将过载多图与冗长表格死塞到毫无留白。",
         "2. 字体与对比度：全页无衬线 + 等宽字体（使用 `var(--loom-font-display)` / `var(--loom-font-body)` / `var(--loom-font-mono)`，禁文艺衬线）；状态标签用 10% 浅微底 + 高对比深字；文字对比度 ≥ `4.5:1`。",
-        '3. 真交互与响应式：筛选、搜索、多选批量栏、抽屉/排序/时间范围切换必须真实联动；图标用 `<i data-loom-icon="lucide:search" data-size="16" data-stroke="1.5"></i>`；390px 移动端表格支持独立横滚、外层 0px 溢出。',
+        '3. 真交互与图标规范：筛选、搜索、多选批量栏、抽屉/排序/时间范围切换必须真实联动；静态图标用 `<i data-loom-icon="lucide:search" data-size="16" data-stroke="1.5"></i>`，JS 动态渲染表格行图标必须复用静态隐藏 `<template id="ico-...">` 预水合好的 SVG（严禁在 `<script>` 字符串模板里写 `<i data-loom-icon>`）；390px 移动端表格支持独立横滚、外层 0px 溢出。',
       ].join("\n"),
     );
   } else {
@@ -1216,8 +1297,8 @@ export function buildLoomArtifactPrompt(input: {
     }
   }
 
-  const isAppUiPrompt =
-    input.format === "webpage" && shouldAttachAppUiCraft(input.prompt, input.title);
+  const isAppReference = isAppUiPrompt || Boolean(appVariant);
+
   const shouldInjectMotionRecipe =
     input.format === "presentation" ||
     (input.format === "webpage" &&
@@ -1305,7 +1386,9 @@ export function buildLoomArtifactPrompt(input: {
     const visualLines: string[] = [];
     if (input.designSystemReferenceLabels && input.designSystemReferenceLabels.length > 0) {
       visualLines.push(
-        `本次已同步附上「${input.designSystem.name}」的真实整站视觉参考图（请直接看图吸收首屏版式比例、中段区块节奏、卡片材质与页脚收口，仅替换品牌文案与业务数据，严禁照抄原图品牌/文案）：`,
+        isAppReference
+          ? `本次已同步附上「${input.designSystem.name}」的真实应用界面视觉参考图（请直接盯着附带的参考图逐项还原其画布底色、无框主视觉融合方式、卡片渐层/液态玻璃折射材质、字号对齐比例与微图表精细度；仅替换品牌名称与业务数据，绝不把通透的现代 App 退化成呆板硬边框后台）：`
+          : `本次已同步附上「${input.designSystem.name}」的真实整站视觉参考图（请直接看图吸收首屏版式比例、中段区块节奏、卡片材质与页脚收口，仅替换品牌文案与业务数据，严禁照抄原图品牌/文案）：`,
         ...input.designSystemReferenceLabels.map((lbl, idx) => `${idx + 1}. ${lbl}`),
       );
     }
@@ -1313,7 +1396,9 @@ export function buildLoomArtifactPrompt(input: {
       visualLines.push(input.designSystemCraftBrief);
     }
     if (visualLines.length > 0) {
-      lines.push(`[整站视觉与工艺落地锚点]\n${visualLines.join("\n")}`);
+      lines.push(
+        `[${isAppReference ? "应用界面视觉与工艺落地锚点" : "整站视觉与工艺落地锚点"}]\n${visualLines.join("\n")}`,
+      );
     }
   }
 
@@ -1347,6 +1432,133 @@ export function buildLoomArtifactPrompt(input: {
   }
 
   return lines.join("\n\n");
+}
+
+export interface PrepareEarlyWebpageHeroImageResult {
+  readonly generatedImageRef: GeneratedArtifactImageRef;
+  readonly visualImage?: AgentInputImage | undefined;
+  readonly surfaceReport?: GeneratedImageSurfaceReport | undefined;
+  readonly surfaceAuditBlock: string;
+}
+
+/**
+ * Generates the planner-identified hero photograph/artwork BEFORE streaming HTML,
+ * probes its actual pixels (edges, luminance, framing) via Sharp, and returns both
+ * the ready `<img src="...">` URL and normalized image bytes so the HTML generator
+ * sees the REAL hero image alongside the UI reference (never blind-positioning faces).
+ */
+export async function prepareEarlyWebpageHeroImage(input: {
+  readonly heroImageSlot: WebpageHeroImageSlot | undefined;
+  readonly mediaHost?: StreamingHtmlArtifactMediaHost | undefined;
+  readonly mediaCapabilities?: Partial<LoomMediaCapabilities> | undefined;
+  readonly effectiveMediaTier?: LoomMediaTierPreference | undefined;
+  readonly workspacePath?: string | undefined;
+  readonly designSystemMarkdown?: string | undefined;
+  readonly resolvedImages: Map<string, string>;
+  readonly onActivity?: (() => void) | undefined;
+  readonly signal?: AbortSignal | undefined;
+}): Promise<PrepareEarlyWebpageHeroImageResult | undefined> {
+  const slot = input.heroImageSlot;
+  if (
+    !slot ||
+    !input.mediaHost ||
+    !input.mediaCapabilities?.hasImage ||
+    input.effectiveMediaTier === "code-only" ||
+    input.signal?.aborted ||
+    process.env.VITEST
+  ) {
+    return undefined;
+  }
+
+  try {
+    await input.mediaHost.mediaReady;
+    const task = await input.mediaHost.mediaService.generate({
+      agentId: input.mediaHost.scopedKey,
+      surface: "image",
+      prompt: buildArtDirectedImagePrompt({
+        rawPrompt: slot.prompt,
+        bgHex: slot.bgHex,
+        designSystemText: input.designSystemMarkdown,
+        hasStyleReference: false,
+      }),
+      aspect: slot.aspectRatio,
+      ...(input.mediaHost.projectId ? { projectId: input.mediaHost.projectId } : {}),
+    });
+    const done = await input.mediaHost.mediaService.waitForTask(task.taskId, 0);
+    input.onActivity?.();
+    if (done.status !== "done" || !done.file?.name) {
+      return undefined;
+    }
+
+    const url = encodeWorkspaceFileUrl(input.mediaHost.agentId, done.file.name);
+    input.resolvedImages.set("hero-1", url);
+    const generatedImageRef: GeneratedArtifactImageRef = {
+      slot: "hero-1",
+      path: done.file.name,
+      url,
+      prompt: slot.prompt,
+    };
+
+    let visualImage: AgentInputImage | undefined;
+    let surfaceReport: GeneratedImageSurfaceReport | undefined;
+    const diskPath = input.workspacePath ? path.join(input.workspacePath, done.file.name) : "";
+    if (diskPath && existsSync(diskPath)) {
+      try {
+        const bytes = readFileSync(diskPath);
+        if (bytes.byteLength > 0) {
+          surfaceReport = await inspectGeneratedImageSurface(bytes, slot.bgHex).catch(
+            () => undefined,
+          );
+          const jpegBuf = await sharp(bytes)
+            .resize({ width: 768, height: 768, fit: "inside", withoutEnlargement: true })
+            .jpeg({ quality: 80 })
+            .toBuffer()
+            .catch(() => null);
+          if (jpegBuf && jpegBuf.byteLength > 0) {
+            visualImage = {
+              name: "early-hero-generated.jpg",
+              mimeType: "image/jpeg",
+              data: new Uint8Array(jpegBuf),
+            };
+          }
+        }
+      } catch {
+        // Non-blocking: URL is still ready even if local pixel probe fails
+      }
+    }
+
+    const treatmentNote =
+      slot.treatment === "borderless-feathered"
+        ? "融合方式：无框径向羽化直接融入页面底色（使用 `mask-image: radial-gradient(...)`），严禁给人物/主体套实线边框方盒，悬浮标注用 1px 细指引线落在主体周围负空间，绝不遮挡面部。"
+        : slot.treatment === "full-bleed-editorial"
+          ? "融合方式：全幅边到边沉浸铺底（`object-fit: cover`），悬浮控制件直接压在摄影之上，仅底部用柔和透明暗角衬字，严禁套厚重不透明深灰外框盒。"
+          : "融合方式：干净无裁切主体展示，确保文字与标签落在干净负空间。";
+
+    const auditLines = [
+      "<generated-hero-image-audit>",
+      `【已提前生成的真实主视觉图（第 1 张附带图，URL：\`${url}\`）】`,
+      '请直接以 `<img src="' +
+        url +
+        '">` 嵌入主视觉区域（不要重复声明 `data-loom-image-prompt` 重新生成同一张主图），并亲眼盯着第 1 张附带图的真实主体位置、人物朝向与光影写 CSS `object-position`、蒙版与标注坐标：',
+      `- ${treatmentNote}`,
+      ...(surfaceReport
+        ? [`- 实测像素分析：${formatImageSurfaceDirective(surfaceReport, slot.bgHex)}`]
+        : []),
+      "</generated-hero-image-audit>",
+    ];
+
+    return {
+      generatedImageRef,
+      ...(visualImage ? { visualImage } : {}),
+      ...(surfaceReport ? { surfaceReport } : {}),
+      surfaceAuditBlock: auditLines.join("\n"),
+    };
+  } catch (err) {
+    getLogger().warn("loom_webpage.early_hero_image_failed", {
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return undefined;
+  }
 }
 
 export interface StreamingHtmlArtifactMediaHost {
@@ -1630,9 +1842,15 @@ export async function runStreamingHtmlArtifactGeneration(
     });
   };
 
+  const isAppUiStream =
+    input.format === "webpage" &&
+    ((input.webpageTrack !== undefined && input.webpageTrack !== "c-side-showcase") ||
+      shouldAttachAppUiCraft(input.prompt, input.title));
   const instructions =
     input.format === "webpage"
-      ? buildWebpageGeneratorInstructions(HTML_GENERATOR_INSTRUCTIONS)
+      ? isAppUiStream
+        ? buildAppGeneratorInstructions(HTML_GENERATOR_INSTRUCTIONS)
+        : buildWebpageGeneratorInstructions(HTML_GENERATOR_INSTRUCTIONS)
       : buildSlidesGeneratorInstructions();
   const allowVision = input.allowVisionInput ?? true;
   const maxRefImages = input.format === "presentation" ? 5 : 4;
@@ -1685,13 +1903,17 @@ export async function runStreamingHtmlArtifactGeneration(
       withImages.length > 0 ? `${genRunId}${suffix}` : `${genRunId}${suffix}-textfallback`;
     const startedAt = Date.now();
     const eventCounts: Record<string, number> = {};
-    // Zero-tool HTML generation already has an outline & design spec; when Grok CLI has no explicit
-    // thinkingLevel, pin to "low" so reasoning stays crisp instead of burning >5 minutes before
-    // emitting the first HTML token.
-    const effectiveGeneratorModel: AgentRunModel =
-      input.runModel.provider === "grok-cli" && !input.runModel.thinkingLevel
-        ? { ...input.runModel, thinkingLevel: "low" }
-        : input.runModel;
+    const needsCrispReasoning =
+      input.runModel.provider === "grok-cli" ||
+      (input.runModel.provider === "openai-codex" && withImages.length >= 2);
+    const shouldCapThinkingLow =
+      needsCrispReasoning &&
+      input.runModel.thinkingLevel !== "off" &&
+      input.runModel.thinkingLevel !== "minimal" &&
+      input.runModel.thinkingLevel !== "low";
+    const effectiveGeneratorModel: AgentRunModel = shouldCapThinkingLow
+      ? { ...input.runModel, thinkingLevel: "low" }
+      : input.runModel;
     for await (const event of input.runtime.run(
       {
         botId: input.botId,
@@ -1820,15 +2042,35 @@ export async function runStreamingHtmlArtifactGeneration(
       slide1RefImages.push(r);
     }
   }
-  const firstPass = await runGeneratorPass(
-    slide1RefImages,
-    primaryPrompt,
-    shouldPerSlideDeck
-      ? { runIdSuffix: "slide1", streamPreview: true }
-      : shouldBatchDeck
-        ? { runIdSuffix: "batch1", streamPreview: true }
-        : undefined,
-  );
+  const firstPassOpts = shouldPerSlideDeck
+    ? { runIdSuffix: "slide1", streamPreview: true }
+    : shouldBatchDeck
+      ? { runIdSuffix: "batch1", streamPreview: true }
+      : undefined;
+  const isTransientStreamErr = (err: unknown): boolean => {
+    const msg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+    return /TransientModelError|UND_ERR_SOCKET|other side closed|ECONNRESET|terminated/i.test(msg);
+  };
+  let firstPass: { readonly rawOutput: string; readonly diag: GeneratorPassDiag };
+  try {
+    firstPass = await runGeneratorPass(slide1RefImages, primaryPrompt, firstPassOpts);
+  } catch (err) {
+    if (!input.signal?.aborted && isTransientStreamErr(err)) {
+      getLogger().warn("loom_artifact.first_pass_transient_retry", {
+        format: input.format,
+        model: `${input.runModel.provider}/${input.runModel.id}`,
+        imageCount: slide1RefImages.length,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      await new Promise((r) => setTimeout(r, 1500));
+      firstPass = await runGeneratorPass(slide1RefImages, primaryPrompt, {
+        ...firstPassOpts,
+        runIdSuffix: `${firstPassOpts?.runIdSuffix ?? "gen"}-retry1`,
+      });
+    } else {
+      throw err;
+    }
+  }
   passDiags.push(firstPass.diag);
   let rawOutput = firstPass.rawOutput;
   let rawExtractedHtml = extractGeneratedArtifactHtml(rawOutput);
@@ -2398,6 +2640,7 @@ export async function selectAutoDesignSystemForArtifact(input: {
   readonly botId?: string;
   readonly userId?: string;
   readonly signal?: AbortSignal;
+  readonly referenceStrategy?: ReferenceStrategy | undefined;
   readonly enableLlmInTests?: boolean;
 }): Promise<DesignSystemAssetSummary | undefined> {
   const shortlist = buildV4DesignSystemShortlist({
@@ -2406,6 +2649,7 @@ export async function selectAutoDesignSystemForArtifact(input: {
     prompt: input.prompt,
     title: input.title,
     track: input.track,
+    referenceStrategy: input.referenceStrategy,
     limit: 16,
   });
   if (shortlist.length === 0) return undefined;

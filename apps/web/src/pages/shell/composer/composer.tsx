@@ -125,6 +125,8 @@ const ComposerBody = memo(function Composer({
   onRemoveAttachment,
   onSend,
   onStop,
+  stopDisabled = false,
+  stopTooltip,
   phoneCallsEnabled,
   dictationTranscribe,
   replyTarget,
@@ -182,6 +184,10 @@ const ComposerBody = memo(function Composer({
     imageHandling?: "file",
   ) => Promise<boolean>;
   onStop: () => Promise<void>;
+  /** Disables stopping an active run (e.g. when another team member owns it). */
+  stopDisabled?: boolean;
+  /** Optional tooltip shown on the Stop button when disabled or customized. */
+  stopTooltip?: string;
   phoneCallsEnabled?: boolean;
   /** Hold-to-talk falls back to the voice provider's transcription; undefined while unknown. */
   dictationTranscribe?: boolean;
@@ -2084,7 +2090,7 @@ const ComposerBody = memo(function Composer({
                     event.altKey
                   )
                     return;
-                  if (running && !sending && !talk.recording?.locked) {
+                  if (running && !sending && !stopDisabled && !talk.recording?.locked) {
                     event.preventDefault();
                     void onStop();
                   }
@@ -2196,7 +2202,8 @@ const ComposerBody = memo(function Composer({
               showTalk={Boolean(phoneCallsEnabled) && plainDraftWithoutTokens.trim().length === 0}
               talkDisabled={disabled || onCall}
               sendDisabled={sending || !canSend || disabled}
-              stopDisabled={sending}
+              stopDisabled={Boolean(sending || stopDisabled)}
+              stopTitle={stopTooltip}
               sendColors={sendColors}
               modelPicker={modelPicker}
               onSend={() => void send()}

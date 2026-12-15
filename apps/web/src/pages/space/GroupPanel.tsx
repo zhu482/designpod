@@ -1,7 +1,18 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Bot, Group } from "@designpod/contracts";
 import { GROUP_MEMBER_MAX, GROUP_MEMBER_MIN, GROUP_NAME_MAX_LENGTH } from "@designpod/contracts";
-import { BotAvatar, Button, Checkbox, Input, SectionHeading } from "@designpod/ui-web";
+import {
+  BotAvatar,
+  Button,
+  Checkbox,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  SectionHeading,
+} from "@designpod/ui-web";
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -72,6 +83,7 @@ function MemberPicker({
           <Trans>Members ({selected.length})</Trans>
         </span>
         <Button
+          type="button"
           variant="text"
           aria-expanded={expanded}
           aria-controls={listId}
@@ -97,7 +109,7 @@ function MemberPicker({
           </p>
         </>
       ) : null}
-      <div id={listId} className="mt-2 min-h-0 flex-1 space-y-1 overflow-y-auto">
+      <div id={listId} className="loom-no-scrollbar mt-2 min-h-0 flex-1 space-y-1 overflow-x-hidden overflow-y-auto">
         {visible.map((bot) => {
           const checked = selected.includes(bot.id);
           return (
@@ -119,7 +131,7 @@ function MemberPicker({
                   size={32}
                   status={bot.status}
                 />
-                <span className="flex-1 text-body-lg text-foreground" dir="auto">
+                <span className="min-w-0 flex-1 truncate text-body-lg text-foreground" dir="auto">
                   {bot.name}
                 </span>
               </button>
@@ -143,7 +155,8 @@ function MemberPicker({
   );
 }
 
-export function CreateGroupForm({
+/** Mounted only while open; the parent unmounts it from `onCancel` or after `onCreate`. */
+export function CreateGroupDialog({
   bots,
   onCancel,
   onCreate,
@@ -156,6 +169,7 @@ export function CreateGroupForm({
 }) {
   const { t } = useLingui();
   const nameId = useId();
+  const nameRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -175,52 +189,66 @@ export function CreateGroupForm({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="mb-4 flex items-center justify-between">
-        <span className="text-body text-muted-foreground">
-          <Trans>New group</Trans>
-        </span>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={t`Cancel new group`}
-          onClick={onCancel}
-          className="text-muted-foreground"
-        >
-          <X className="size-4.5" />
-        </Button>
-      </div>
-      {error ? (
-        <p role="alert" className="mb-3 text-body text-destructive">
-          {error}
-        </p>
-      ) : null}
-      <label htmlFor={nameId} className="block text-body text-muted-foreground">
-        <Trans>Name</Trans>
-        <Input
-          id={nameId}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder={t`Name this group`}
-          maxLength={GROUP_NAME_MAX_LENGTH}
-          className="mt-2"
-        />
-      </label>
-      <MemberPicker
-        bots={bots}
-        selected={selected}
-        onChange={setSelected}
-        onOpenBot={onOpenBot}
-        initiallyExpanded
-      />
-      <Button
-        className="mt-5 w-full"
-        disabled={submitting || !validSelection(name, selected)}
-        onClick={() => void create()}
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !submitting) onCancel();
+      }}
+    >
+      <DialogContent
+        showCloseButton={false}
+        aria-describedby={undefined}
+        initialFocus={nameRef}
+        className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-w-[440px]"
+        data-testid="create-group-dialog"
       >
-        {submitting ? <Trans>Creating…</Trans> : <Trans>Create group</Trans>}
-      </Button>
-    </div>
+        <form
+          className="flex min-h-0 flex-1 flex-col"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void create();
+          }}
+        >
+          <DialogHeader className="pr-0">
+            <DialogTitle className="text-center">
+              <Trans>New group chat</Trans>
+            </DialogTitle>
+          </DialogHeader>
+          {error ? (
+            <p role="alert" className="mt-3 text-body text-destructive">
+              {error}
+            </p>
+          ) : null}
+          <label htmlFor={nameId} className="mt-4 block text-body text-muted-foreground">
+            <Trans>Name</Trans>
+            <Input
+              ref={nameRef}
+              id={nameId}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={t`Name this group`}
+              maxLength={GROUP_NAME_MAX_LENGTH}
+              className="mt-2"
+            />
+          </label>
+          <MemberPicker
+            bots={bots}
+            selected={selected}
+            onChange={setSelected}
+            onOpenBot={onOpenBot}
+            initiallyExpanded
+          />
+          <DialogFooter className="mt-5 shrink-0">
+            <Button type="button" variant="outline" disabled={submitting} onClick={onCancel}>
+              <Trans>Cancel</Trans>
+            </Button>
+            <Button type="submit" disabled={submitting || !validSelection(name, selected)}>
+              {submitting ? <Trans>Creating…</Trans> : <Trans>Create group</Trans>}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 

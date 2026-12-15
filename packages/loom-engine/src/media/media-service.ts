@@ -6,6 +6,9 @@ import {
   computeCreationZonePlacement,
   estimateCanvasImageDisplaySize,
   extractCanvasViewportHint,
+  isCanvasCardAspectMismatched,
+  resolveCanonicalImageCardSize,
+  resolveVideoAspectSize,
 } from "@designpod/canvas-contracts/canvas-layout";
 import type {
   LoomCanvasJsonValue,
@@ -2067,6 +2070,15 @@ export class LoomMediaService {
         );
       }
       const fileUrl = buildLoomFileUrl(agentId, outputPath);
+      const displaySize = resolveCanonicalImageCardSize({ naturalWidth, naturalHeight });
+      const targetW = typeof target.width === "number" ? target.width : undefined;
+      const targetH = typeof target.height === "number" ? target.height : undefined;
+      const wasGeneratingOrEmpty =
+        target.status === "generating" || typeof target.path !== "string" || !target.path;
+      const shouldSyncSize =
+        displaySize !== undefined &&
+        (wasGeneratingOrEmpty ||
+          isCanvasCardAspectMismatched(targetW, targetH, displaySize.width, displaySize.height));
       const nextPatch: LoomCanvasRecord = {
         path: outputPath,
         src: fileUrl,
@@ -2075,6 +2087,7 @@ export class LoomMediaService {
         taskId,
         ...(naturalWidth ? { naturalWidth } : {}),
         ...(naturalHeight ? { naturalHeight } : {}),
+        ...(shouldSyncSize ? { width: displaySize.width, height: displaySize.height } : {}),
       };
       const cleanTarget = buildUpdatedCanvasTarget(target, nextPatch, [
         "error",
@@ -2124,10 +2137,28 @@ export class LoomMediaService {
       const current = await this.#canvas.getCanvasState(agentId, projectId);
       const basicNodes = asLoomList(current.state.workbenchBasicNodes);
       if (!basicNodes.some((item) => item.id === nodeId)) return;
+      const targetVideoSize = meta.aspect ? resolveVideoAspectSize(meta.aspect) : undefined;
       const nextNodes = basicNodes.map((item) => {
         if (item.id !== nodeId) return item;
+        const prevW = typeof item.width === "number" ? item.width : undefined;
+        const prevH = typeof item.height === "number" ? item.height : undefined;
+        const shouldSyncSize =
+          targetVideoSize !== undefined &&
+          (item.status === "generating" ||
+            typeof item.projectFilePath !== "string" ||
+            !item.projectFilePath ||
+            isCanvasCardAspectMismatched(
+              prevW,
+              prevH,
+              targetVideoSize.width,
+              targetVideoSize.height,
+            ));
         return {
           ...item,
+          ...(meta.aspect ? { videoAspect: meta.aspect } : {}),
+          ...(shouldSyncSize
+            ? { width: targetVideoSize.width, height: targetVideoSize.height }
+            : {}),
           videoTask: {
             id: taskId,
             status: "running",
@@ -2233,10 +2264,28 @@ export class LoomMediaService {
         length: meta.length,
         resolution: meta.resolution,
       };
+      const targetVideoSize = meta.aspect ? resolveVideoAspectSize(meta.aspect) : undefined;
       const nextNodes = basicNodes.map((item) => {
         if (item.id !== nodeId) return item;
+        const prevW = typeof item.width === "number" ? item.width : undefined;
+        const prevH = typeof item.height === "number" ? item.height : undefined;
+        const shouldSyncSize =
+          targetVideoSize !== undefined &&
+          (item.status === "generating" ||
+            typeof item.projectFilePath !== "string" ||
+            !item.projectFilePath ||
+            isCanvasCardAspectMismatched(
+              prevW,
+              prevH,
+              targetVideoSize.width,
+              targetVideoSize.height,
+            ));
         return {
           ...item,
+          ...(meta.aspect ? { videoAspect: meta.aspect } : {}),
+          ...(shouldSyncSize
+            ? { width: targetVideoSize.width, height: targetVideoSize.height }
+            : {}),
           projectFilePath: outputPath,
           sourceMime: mime,
           activeVideoResultId: taskId,
@@ -2473,8 +2522,7 @@ export class LoomMediaService {
     const imageGroups = asLoomList(current.state.workbenchImageGroups);
     const edges = asLoomList(current.state.workbenchEdges);
     const aspect = task.aspect ?? "16:9";
-    const width = aspect === "9:16" ? 270 : aspect === "1:1" ? 360 : 480;
-    const height = aspect === "9:16" ? 480 : aspect === "1:1" ? 360 : 270;
+    const { width, height } = resolveVideoAspectSize(aspect);
     const { x, y } = computeCreationZonePlacement(
       { basicNodes, images: baseImages, instances, organizationGroups, imageGroups, edges },
       { width, height },

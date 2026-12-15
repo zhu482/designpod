@@ -2,9 +2,16 @@ import { lookup as dnsLookup } from "node:dns/promises";
 import { readFile } from "node:fs/promises";
 import { isIP } from "node:net";
 import { join } from "node:path";
-import { normalizeFigmaNodeId, parseFigmaShareUrl } from "@designpod/canvas-contracts/figma-clipboard";
+import {
+  normalizeFigmaNodeId,
+  parseFigmaShareUrl,
+} from "@designpod/canvas-contracts/figma-clipboard";
 import type { LoomFigmaTokenStatus } from "@designpod/canvas-contracts/ipc";
-import { importFigmaFromBytes, importFigmaFromUrl } from "@designpod/studio-engine/figma/figma-import";
+import type { Actor } from "@designpod/contracts";
+import {
+  importFigmaFromBytes,
+  importFigmaFromUrl,
+} from "@designpod/studio-engine/figma/figma-import";
 import type { FigmaFetch } from "@designpod/studio-engine/figma/figma-rest-import";
 import {
   FigmaRestError,
@@ -13,7 +20,6 @@ import {
 } from "@designpod/studio-engine/figma/figma-rest-import";
 import { writeFileAtomically } from "@designpod/studio-engine/fs-utils";
 import type { LoomMediaSecretCipher } from "@designpod/studio-engine/media/config-store";
-import type { Actor } from "@designpod/contracts";
 import type { Context, Hono } from "hono";
 import { scheduleFigmaSnapshotThumbnail } from "./loom-figma-context.js";
 import { bakeFigmaGlyphOutlines } from "./loom-figma-glyphs.js";
@@ -34,6 +40,11 @@ export type FigmaTokenSaveResult =
   | { ok: true; status: LoomFigmaTokenStatus }
   | { ok: false; status: number; error: string };
 
+export interface LoomFigmaTokenStoreOptions {
+  /** Returns owner userIds for a Space so teammates can inherit the host owner's Figma token. */
+  readonly resolveSpaceOwnerUserIds?: (spaceId: string) => Promise<readonly string[]>;
+}
+
 /**
  * One encrypted Figma Personal Access Token per user, kept under the engine data root.
  * Settings, onboarding, the marketplace card and canvas paste all read and write this store, so
@@ -41,14 +52,17 @@ export type FigmaTokenSaveResult =
  */
 export class LoomFigmaTokenStore {
   private readonly file: string;
+  private readonly resolveSpaceOwnerUserIds?: (spaceId: string) => Promise<readonly string[]>;
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(
     engineDataRoot: string,
     private readonly cipher: LoomMediaSecretCipher,
     private readonly fetchImpl?: FigmaFetch,
+    options?: LoomFigmaTokenStoreOptions,
   ) {
     this.file = join(engineDataRoot, "figma-tokens.json");
+    this.resolveSpaceOwnerUserIds = options?.resolveSpaceOwnerUserIds;
   }
 
   private async read(): Promise<FigmaTokenFile> {
@@ -78,8 +92,27 @@ export class LoomFigmaTokenStore {
     return value || undefined;
   }
 
+  private async findSharedSpaceEntry(
+    state: FigmaTokenFile,
+    actor: Actor,
+  ): Promise<StoredFigmaToken | null> {
+    if (!this.resolveSpaceOwnerUserIds || !actor.spaceId) return null;
+    try {
+      const ownerIds = await this.resolveSpaceOwnerUserIds(actor.spaceId);
+      for (const ownerId of ownerIds) {
+        if (!ownerId || ownerId === actor.userId) continue;
+        const entry = state.users[ownerId];
+        if (entry) return entry;
+      }
+    } catch {
+      // Owner lookup failure must never block personal or env token usage.
+    }
+    return null;
+  }
+
   async status(actor: Actor): Promise<LoomFigmaTokenStatus> {
-    const entry = (await this.read()).users[actor.userId];
+    const state = await this.read();
+    const entry = state.users[actor.userId];
     if (entry) {
       return {
         configured: true,
@@ -89,20 +122,42 @@ export class LoomFigmaTokenStore {
         ...(entry.accountLabel ? { accountLabel: entry.accountLabel } : {}),
       };
     }
+    const shared = await this.findSharedSpaceEntry(state, actor);
+    if (shared) {
+      return {
+        configured: true,
+        origin: "space",
+        maskedToken: shared.maskedToken,
+        configuredAt: shared.configuredAt,
+        ...(shared.accountLabel ? { accountLabel: shared.accountLabel } : {}),
+      };
+    }
     const env = this.envToken();
     return env
       ? { configured: true, origin: "env", maskedToken: maskFigmaToken(env) }
       : { configured: false };
   }
 
-  /** The token to use for this user's requests: their own first, then the server's env key. */
+  /**
+   * The token to use for this user's requests: their own first, then the Space owner's
+   * host-shared token, then the server's env key.
+   */
   async resolve(actor: Actor): Promise<string | undefined> {
-    const entry = (await this.read()).users[actor.userId];
+    const state = await this.read();
+    const entry = state.users[actor.userId];
     if (entry) {
       try {
         return this.cipher.decrypt(Buffer.from(entry.ciphertext, "base64"));
       } catch {
-        return this.envToken();
+        // Fall through to shared or env token if personal ciphertext cannot be opened.
+      }
+    }
+    const shared = await this.findSharedSpaceEntry(state, actor);
+    if (shared) {
+      try {
+        return this.cipher.decrypt(Buffer.from(shared.ciphertext, "base64"));
+      } catch {
+        // Fall through to env token if shared ciphertext cannot be opened.
       }
     }
     return this.envToken();

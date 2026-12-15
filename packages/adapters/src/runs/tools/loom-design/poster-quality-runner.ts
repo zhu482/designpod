@@ -2,6 +2,7 @@ import type { AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import type { PosterQaPlan } from "./poster-director.js";
 import {
   evaluatePoster,
+  isRepairVisuallyIdentical,
   normalizePosterForQa,
   type PosterQaContext,
 } from "./poster-qa.js";
@@ -41,11 +42,11 @@ export function createPosterQualityRunner(
           mode: deps.plan.mode,
           userPrompt: deps.userPrompt,
           expectedCopy: deps.plan.expectedCopy,
+          ...(deps.plan.allowedCopy ? { allowedCopy: deps.plan.allowedCopy } : {}),
           concept: deps.plan.concept
             ? {
                 idea: deps.plan.concept.idea,
-                objects: deps.plan.concept.objects,
-                titleInterlock: deps.plan.concept.titleInterlock,
+                subjectScene: deps.plan.concept.subjectScene,
               }
             : undefined,
           referenceImage: deps.plan.referenceImage,
@@ -71,6 +72,14 @@ export function createPosterQualityRunner(
           },
           repair: ({ originalPath: anchorPath, prompt }) =>
             deps.generateRepair({ anchorPath, prompt }),
+          isVisuallyUnchanged: async ({ originalPath: origPath, repairedPath }) => {
+            const [origBytes, repBytes] = await Promise.all([
+              deps.readFile(origPath),
+              deps.readFile(repairedPath),
+            ]);
+            if (!origBytes || !repBytes) return false;
+            return isRepairVisuallyIdentical(origBytes, repBytes);
+          },
         },
       );
     } catch {

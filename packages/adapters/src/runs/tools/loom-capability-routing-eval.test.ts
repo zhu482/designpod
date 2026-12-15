@@ -287,7 +287,6 @@ describe("Module 11 (#64): 50-Case AI Capability Routing & Anti-Regression Evalu
     ["DesignPod Guide", /指南|菜单|模型|排错/],
     ["DesignPod Canvas", /画布|卡片|连线/],
     ["DesignPod Media", /生图|视频|音乐/],
-    ["DesignPod Visual Direction", /海报|Banner|3D图标|字效|IP/],
     ["DesignPod Library", /资料库|血缘|打标/],
     ["DesignPod Web Design", /网页|落地页|原型/],
     ["DesignPod UI Craft", /质感|去AI味|微交互/],

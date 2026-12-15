@@ -165,6 +165,10 @@ export const ipcChannels = {
   "desktop.pageApps.uninstall": appPage<Desktop["pageApps"]["uninstall"]>(false),
   "desktop.passkeys.rpIds": appPage<Desktop["passkeys"]["rpIds"]>([]),
   "desktop.server.change": appPage<Desktop["server"]["change"]>(undefined),
+  "desktop.server.connectInvite": appPage<NonNullable<Desktop["server"]["connectInvite"]>>({
+    ok: false,
+    error: "Server switching is unavailable.",
+  }),
   "desktop.speech.abort": appPage<Desktop["speech"]["abort"]>(undefined),
   "desktop.speech.start": appPage<Desktop["speech"]["start"]>(false),
   "desktop.speech.stop": appPage<Desktop["speech"]["stop"]>(undefined),

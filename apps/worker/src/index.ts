@@ -10,8 +10,8 @@ await unwrapEnvFromKeyManager();
 
 import {
   apnsVoipConfig,
-  clearWarmAcpPool,
   CodexCatalogCache,
+  clearWarmAcpPool,
   closeServerFoundation,
   configuredBotEmailProvider,
   configuredEmailProvider,
@@ -34,23 +34,25 @@ import {
   createRunRuntime,
   createRunSandbox,
   createTicketChangeNotifier,
+  disposeLoomServices,
   drainRuns,
   emailProviderConfigFromEnv,
   GraphileJobPublisher,
   homeStorageSweeper,
   InMemoryJobQueue,
+  LOOM_CANVAS_REVISION_TOPIC,
   machineCleanupRecords,
   messagingEnvFromProcess,
   openAiCompatAllowPublicHosts,
   PiAgentRuntime,
-  disposeLoomServices,
-  registerLoomMediaCredentialResolver,
-  resolveInheritedMediaCredentials,
   PostgresRealtimeFanout,
   RUN_DRAIN_MS,
   RunJobPublisher,
   RunStarter,
   RunWorkerHost,
+  registerLoomCanvasChangePublisher,
+  registerLoomMediaCredentialResolver,
+  resolveInheritedMediaCredentials,
   resolvePiSessionRoot,
   resolveSandboxProvider,
   runRuntimeEnvFromProcess,
@@ -71,10 +73,7 @@ import {
   MAX_SANDBOX_COMMAND_TIMEOUT_MS,
   sandboxCommandTimeoutExceedsMax,
 } from "@designpod/core/node/sandbox-command";
-import {
-  resolveEncryptionKey,
-  resolveSupervisorToken,
-} from "@designpod/core/node/secrets-guard";
+import { resolveEncryptionKey, resolveSupervisorToken } from "@designpod/core/node/secrets-guard";
 import {
   createBoardEvents,
   createDb,
@@ -127,6 +126,9 @@ async function main() {
   registerLoomMediaCredentialResolver(env.dataDir, () =>
     resolveInheritedMediaCredentials(prisma, secrets, env.dataDir),
   );
+  registerLoomCanvasChangePublisher(env.dataDir, (event) => {
+    void realtime.publish(LOOM_CANVAS_REVISION_TOPIC, JSON.stringify(event)).catch(() => undefined);
+  });
   // Read per request by model connections; refuse a bad value at boot like the API does.
   openAiCompatAllowPublicHosts();
   const boardEvents = createBoardEvents(realtime);

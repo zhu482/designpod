@@ -48,13 +48,42 @@ const READS: Record<ReadChangeKind, readonly Procedure[]> = {
     ["pageReviews", "comments"],
     ["pageReviews", "draft"],
   ],
+  loomProjects: [],
+  composerQueue: [],
 };
+
+const loomProjectListeners = new Set<() => void>();
+const composerQueueListeners = new Set<() => void>();
+
+/** Subscribes active Canvas views to remote project list changes pushed over `notifications.subscribe`. */
+export function subscribeLoomProjectsChanged(listener: () => void): () => void {
+  loomProjectListeners.add(listener);
+  return () => {
+    loomProjectListeners.delete(listener);
+  };
+}
+
+/** Subscribes open chat composers to remote shared queue changes pushed over `notifications.subscribe`. */
+export function subscribeComposerQueueChanged(listener: () => void): () => void {
+  composerQueueListeners.add(listener);
+  return () => {
+    composerQueueListeners.delete(listener);
+  };
+}
 
 export const isReadChangeKind = (kind: string): kind is ReadChangeKind =>
   Object.hasOwn(READS, kind);
 
 /** Reads again what the server says may have changed; only screens showing it refetch. */
 export function spaceChanged(kind: ReadChangeKind, client = queryClient): Promise<void> {
+  if (kind === "loomProjects") {
+    for (const listener of loomProjectListeners) listener();
+    return Promise.resolve();
+  }
+  if (kind === "composerQueue") {
+    for (const listener of composerQueueListeners) listener();
+    return Promise.resolve();
+  }
   const procedures = READS[kind].map((procedure) => procedure.join("."));
   const filters: QueryFilters = {
     predicate: ({ queryKey: [path] }) => {

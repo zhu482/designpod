@@ -34,7 +34,6 @@ describe("right panel preferences", () => {
     "[]",
     '{"panel":"unknown"}',
     '{"panel":{}}',
-    '{"panel":"create-group"}',
   ])("ignores malformed preference %s", (value) => {
     vi.stubGlobal("localStorage", { getItem: () => value });
     expect(readRightPanelState("state")).toEqual({ panel: null });
@@ -51,16 +50,8 @@ describe("right panel preferences", () => {
     expect(readRightPanelState("state")).toEqual({ panel: null });
     expect(() => writeRightPanelState("state", "settings")).not.toThrow();
   });
-  it("skips the ephemeral create-group panel and builds scoped keys", () => {
-    const entries = new Map<string, string>();
-    vi.stubGlobal("localStorage", {
-      getItem: (key: string) => entries.get(key) ?? null,
-      setItem: (key: string, value: string) => entries.set(key, value),
-    });
+  it("builds scoped storage keys", () => {
     const key = rightPanelStorageKey("user-a", "space-a", "bot", "bot-a");
     expect(key).toBe("odb:right-panel-state-v2:user-a:space-a:bot:bot-a");
-    writeRightPanelState(key, "settings");
-    writeRightPanelState(key, "create-group");
-    expect(readRightPanelState(key)).toEqual({ panel: "settings" });
   });
 });

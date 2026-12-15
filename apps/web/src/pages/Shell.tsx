@@ -4,7 +4,7 @@ import {
   tagFileWithCanvasNode,
 } from "@designpod/canvas-workbench";
 import type { CanvasCardRef } from "@designpod/chat-ui/web";
-import type { Bot } from "@designpod/contracts";
+import type { Bot, MessageAuthor } from "@designpod/contracts";
 import { DEFAULT_NEW_BOT_AVATAR_SET } from "@designpod/contracts";
 import { chatWoke, liveActivityLine } from "@designpod/core";
 import { bestEffort } from "@designpod/logging/best-effort";
@@ -31,6 +31,7 @@ import { IncomingCall } from "../components/call/IncomingCall";
 import { ComputerUpdateProgress } from "../components/computers/ComputerUpdateProgress";
 import { PageLoading } from "../components/PageLoading";
 import { PageViewHost } from "../components/pages/PageViewHost";
+import { HostConnectionBanner } from "../components/shell/HostConnectionBanner";
 import { authClient } from "../lib/auth/auth";
 import { toolActivityPreference } from "../lib/chat/tool-activity-preference";
 import { composerEnterToSendPreference } from "../lib/composer/composer-enter-to-send-pref";
@@ -432,7 +433,10 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
   const { inGroup, routeChat, active, activeGroup, activeBotId, activeGroupId, userBubble } =
     useActiveChat({ botId, groupId, startChat, bots, groups, now: snoozeNow });
   const loomAgentId = activeGroup ? `group-${activeGroup.id}` : (active?.id ?? "default");
-  const loom = useLoomProjects(loomAgentId);
+  const loom = useLoomProjects(loomAgentId, {
+    spaceId: shellSpaceId || me?.spaceId,
+    userId: userId ?? me?.userId,
+  });
   useEffect(() => {
     if (workspaceMode !== "chat" || !canvasMounted) return;
     if (loom.projects.length === 0) {
@@ -599,6 +603,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     selectBot,
     setCommandPaletteOpen: dialogs.setCommandPaletteOpen,
     setCreateMenuOpen,
+    setCreateGroupOpen: dialogs.setCreateGroupOpen,
     setOverlay,
     panel,
     setPanel,
@@ -877,8 +882,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     me: bootstrapMe,
     messagingEnabled: messagingSurfaceEnabled,
     onNewBot: () => dialogs.setCreateBotOpen(true),
-    onNewGroup: () => setPanel("create-group"),
-    onNewSpace: () => dialogs.setNewSpaceOpen(true),
+    onNewGroup: () => dialogs.setCreateGroupOpen(true),
     onShortcuts: () => setShortcutsOpen(true),
     setOverlay,
     openSettings,
@@ -905,6 +909,17 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     dialogs.setCreateBotOpen(false);
     await composer.startFocusPrompt(bot.id, isFirstBot);
     await bestEffort("refresh bots after creating one", refreshBots());
+  }
+
+  async function createGroup(input: { name: string; botIds: string[] }) {
+    const group = await rpc.groups.create(input);
+    setGroups((current) =>
+      current.some((item) => item.id === group.id) ? current : [group, ...current],
+    );
+    navigate(`/app/g/${group.id}`);
+    dialogs.setCreateGroupOpen(false);
+    setPanel(null);
+    await bestEffort("refresh bots after creating a group", refreshBots());
   }
 
   const chatMenu = useChatMenu({
@@ -1052,6 +1067,16 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     [active, bootstrapMe?.phoneCallsEnabled, callBot, inGroup],
   );
 
+  const transcriptViewer = useMemo<MessageAuthor | undefined>(() => {
+    const user = session.data?.user;
+    if (!user?.id) return undefined;
+    return {
+      id: user.id,
+      name: user.name || user.email || "",
+      image: user.image ?? null,
+    };
+  }, [session.data?.user]);
+
   const renderSharedTranscript = (
     scrollRef: RefObject<HTMLDivElement | null>,
     options?: { showTimelineScrubber?: boolean },
@@ -1059,6 +1084,8 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     <Transcript
       key={activeSnapshot?.threadId}
       meId={userId}
+      viewer={transcriptViewer}
+      showOwnAuthor
       scrollRef={scrollRef}
       scrollRequest={scrollRequest}
       onScrollRequestHandled={clearScrollRequest}
@@ -2286,6 +2313,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
               }
               {...swipeHandlers}
             >
+              <HostConnectionBanner />
               <ComputerUpdateProgress
                 onCompleted={() => {
                   if (active) void refreshThread(active.id);
@@ -2324,10 +2352,9 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                 groups={groups}
                 collapsedSidebarSections={collapsedSidebarSections}
                 toggleSidebarSection={toggleSidebarSection}
-                setPanel={setPanel}
                 navigate={navigate}
-                setNewSpaceOpen={dialogs.setNewSpaceOpen}
                 setCreateBotOpen={dialogs.setCreateBotOpen}
+                setCreateGroupOpen={dialogs.setCreateGroupOpen}
                 chatMenu={chatMenu}
                 roster={
                   <SidebarRoster
@@ -2725,6 +2752,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                   refreshBots={refreshBots}
                   closeMobileSidebar={() => setMobileSidebarOpen(false)}
                   createBot={createBot}
+                  createGroup={createGroup}
                   botAvatarSet={bootstrapMe?.botAvatarSet ?? DEFAULT_NEW_BOT_AVATAR_SET}
                   discardChatAttachments={composer.discardThreadAttachments}
                   clearOpenThread={thread.clearOpenThread}

@@ -201,6 +201,7 @@ export async function botsRunOwnModels(deps: RouterDeps, actor: Actor, botIds: s
             actor,
             bot.modelProvider,
             bot.modelId,
+            { allowSpaceFallback: true },
           )
         : null;
       return Boolean(

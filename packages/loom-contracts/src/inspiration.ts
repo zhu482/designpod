@@ -66,6 +66,11 @@ export type InspirationErrorCode =
   | "BUSY"
   | "NOT_FOUND";
 
+export interface PromptGalleryPaletteSwatch {
+  readonly hex: string;
+  readonly pct: number;
+}
+
 export interface PromptGalleryListItem {
   readonly id: string;
   readonly source: string;
@@ -79,8 +84,17 @@ export interface PromptGalleryListItem {
   readonly aspect: string | null;
   readonly purpose?: string | undefined;
   readonly style?: string | undefined;
-  readonly origin?: "local" | "jimeng" | undefined;
+  readonly origin?: "local" | "jimeng" | "cloud" | undefined;
   readonly itemType?: number | undefined;
+  readonly domain?: string | undefined;
+  readonly tone?: string | undefined;
+  readonly hue?: string | undefined;
+  readonly density?: string | undefined;
+  readonly palette?: readonly PromptGalleryPaletteSwatch[] | undefined;
+  readonly dnaZh?: string | undefined;
+  readonly dnaEn?: string | undefined;
+  readonly attributionUrl?: string | null | undefined;
+  readonly attributionLabel?: string | null | undefined;
 }
 
 export interface PromptGalleryItem extends PromptGalleryListItem {
@@ -95,6 +109,7 @@ export interface PromptGallerySearchResponse {
   readonly items: readonly PromptGalleryListItem[];
   readonly nextCursor: string | null;
   readonly totalCount?: number | undefined;
+  readonly searchId?: string | undefined;
 }
 
 export interface PromptGalleryFacetValue {
@@ -110,20 +125,56 @@ export interface PromptGalleryFacetsResponse {
   readonly purposes?: readonly PromptGalleryFacetValue[] | undefined;
   readonly styles?: readonly PromptGalleryFacetValue[] | undefined;
   readonly aspects?: readonly PromptGalleryFacetValue[] | undefined;
+  readonly tones?: readonly PromptGalleryFacetValue[] | undefined;
+  readonly hues?: readonly PromptGalleryFacetValue[] | undefined;
+  readonly domains?: readonly PromptGalleryFacetValue[] | undefined;
 }
 
 export interface PromptGallerySearchInput {
   readonly q?: string | undefined;
+  readonly mode?: "gallery" | "ai_reference" | undefined;
   readonly source?: string | undefined;
   readonly model?: string | undefined;
   readonly tag?: string | undefined;
   readonly purpose?: string | undefined;
+  readonly domain?: string | undefined;
   readonly style?: string | undefined;
   readonly aspect?: string | undefined;
-  readonly sort?: "latest" | "random" | undefined;
+  readonly tone?: string | undefined;
+  readonly hue?: string | undefined;
+  readonly density?: string | undefined;
+  readonly skeleton?: string | undefined;
+  readonly hasText?: "all" | "yes" | "no" | undefined;
+  readonly angle?: string | undefined;
+  readonly excludeWords?: readonly string[] | undefined;
+  readonly colors?:
+    | ReadonlyArray<{ readonly hex: string; readonly pct?: number | undefined }>
+    | undefined;
+  readonly sort?: "score" | "latest" | "random" | undefined;
   readonly seed?: number | undefined;
   readonly cursor?: string | undefined;
   readonly limit?: number | undefined;
+}
+
+export interface PromptGallerySimilarInput {
+  readonly seedId: string;
+  readonly q?: string | undefined;
+  readonly negQuery?: string | undefined;
+  readonly mixAlpha?: number | undefined;
+  readonly sameDomain?: boolean | undefined;
+  readonly tone?: string | undefined;
+  readonly excludeWords?: readonly string[] | undefined;
+  readonly searchId?: string | undefined;
+  readonly rankPos?: number | undefined;
+  readonly limit?: number | undefined;
+}
+
+export interface PromptGallerySimilarResponse {
+  readonly seedId: string;
+  readonly seedDomain?: string | undefined;
+  readonly remixQuery?: string | null | undefined;
+  readonly items: readonly PromptGalleryListItem[];
+  readonly latencyMs?: number | undefined;
 }
 
 export interface PromptGalleryFacetsInput {
@@ -134,6 +185,8 @@ export interface PromptGalleryFacetsInput {
   readonly purpose?: string | undefined;
   readonly style?: string | undefined;
   readonly aspect?: string | undefined;
+  readonly tone?: string | undefined;
+  readonly hue?: string | undefined;
 }
 
 export const PROMPT_GALLERY_COLLECT_SOURCES = [
@@ -639,7 +692,7 @@ export interface WebInspirationQueryInput {
   readonly appStyle?: string | undefined;
   readonly viewType?: string | undefined;
   readonly q?: string | undefined;
-  readonly sort?: "latest" | "random" | undefined;
+  readonly sort?: "score" | "latest" | "random" | undefined;
   readonly seed?: number | undefined;
   readonly offset?: number | undefined;
   readonly limit?: number | undefined;
@@ -683,10 +736,13 @@ export interface WebInspirationResponse {
     readonly livePage: number;
     readonly screenshot: number;
   };
+  readonly searchId?: string | undefined;
   readonly categories?: readonly PromptGalleryFacetValue[] | undefined;
   readonly fullSiteCategories: readonly PromptGalleryFacetValue[];
   readonly moduleCategories: readonly PromptGalleryFacetValue[];
   readonly styles: readonly PromptGalleryFacetValue[];
+  readonly tones?: readonly PromptGalleryFacetValue[] | undefined;
+  readonly hues?: readonly PromptGalleryFacetValue[] | undefined;
   readonly industries?: readonly PromptGalleryFacetValue[] | undefined;
   readonly sources: readonly WebInspirationSourceStat[];
   readonly updatedAt: string | null;

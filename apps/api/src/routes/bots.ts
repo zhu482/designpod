@@ -70,6 +70,10 @@ import {
   createImportedBots,
   previewAgentImport,
 } from "../bots/agent-import.js";
+import {
+  detectLocalAgentImportSources,
+  readLocalAgentImportSource,
+} from "../bots/agent-import-local.js";
 import { deleteAgentSecret, listAgentSecrets, putAgentSecret } from "../bots/agent-secrets.js";
 import { loadBotForRemoval } from "../bots/bot-removal.js";
 import { createBotFromTemplate, listBotTemplates } from "../bots/bot-templates.js";
@@ -379,6 +383,14 @@ export function botsRoutes(ctx: RouterContext) {
         });
         return bot;
       }),
+      importLocalSources: authed.bots.importLocalSources.handler(async () =>
+        detectLocalAgentImportSources({ enabled: Boolean(deps.env.localAgentImportEnabled) }),
+      ),
+      importLocalRead: authed.bots.importLocalRead.handler(async ({ context, input }) =>
+        readLocalAgentImportSource(agentImportServices as AgentImportServices, context.actor, input, {
+          enabled: Boolean(deps.env.localAgentImportEnabled),
+        }),
+      ),
       importPreview: authed.bots.importPreview.handler(async ({ context, input }) =>
         previewAgentImport(agentImportServices as AgentImportServices, context.actor, input),
       ),

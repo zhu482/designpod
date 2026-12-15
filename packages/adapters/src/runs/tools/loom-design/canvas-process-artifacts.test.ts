@@ -5,6 +5,7 @@ import type { LoomCanvasRecord } from "@designpod/canvas-contracts/ipc";
 import { LoomCanvasStore } from "@designpod/studio-engine/canvas-store";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  computeMoodboardGroupGeometry,
   computeUpstreamProcessLayout,
   inspectTargetUpstreamProcessState,
   sanitizeProcessMilestoneRoles,
@@ -731,5 +732,22 @@ describe("canvas-process-artifacts", () => {
       Math.round((Number(webNode.x) + (Number(webNode.x) + 640)) / 2 - 860 / 2),
     );
     expect(Number(dsNode.y) + Number(dsNode.height)).toBe(-60);
+  });
+
+  it("computeMoodboardGroupGeometry preserves default 204x116 without dims and fits portrait dims proportionally", () => {
+    const def = computeMoodboardGroupGeometry(0, 0, 2);
+    expect(def.memberBoxes).toEqual([
+      { x: 22, y: 46, width: 204, height: 116 },
+      { x: 238, y: 46, width: 204, height: 116 },
+    ]);
+    expect(def.groupBox).toEqual({ x: 0, y: 0, width: 464, height: 184 });
+
+    const portrait = computeMoodboardGroupGeometry(0, 0, 2, [
+      { width: 896, height: 1200 },
+      { width: 1600, height: 900 },
+    ]);
+    expect(portrait.memberBoxes[0]).toEqual({ x: 22, y: 46, width: 194, height: 260 });
+    expect(portrait.memberBoxes[1]).toEqual({ x: 238, y: 46, width: 204, height: 115 });
+    expect(portrait.groupBox).toEqual({ x: 0, y: 0, width: 464, height: 328 });
   });
 });

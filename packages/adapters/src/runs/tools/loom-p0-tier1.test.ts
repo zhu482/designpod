@@ -34,6 +34,7 @@ function makeFakeContext(options: {
   dataDir: string;
   events: Array<{ type: string; payload: Record<string, unknown> }>;
   runtime?: AgentRuntime;
+  taskPrompt?: string;
 }): RunContext {
   return {
     deps: {
@@ -46,6 +47,7 @@ function makeFakeContext(options: {
       },
     },
     run: { spaceId: "space-p0", userId: "user-p0" },
+    task: { prompt: options.taskPrompt ?? "" },
     runId: "run-p0",
     bot: { id: "bot-p0" },
     thread: { id: "thread-p0", groupId: null },
@@ -474,6 +476,60 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
       expect(endImages[0]?.id).toBe(cardId);
       expect(endImages[0]?.status).toBe("ready");
       expect(endImages[0]?.path).toBe("outputs/media/coffee-poster.png");
+      expect(res.posterDirector).toMatchObject({ lane: "fast-director" });
+    } finally {
+      genSpy.mockRestore();
+      waitSpy.mockRestore();
+    }
+  });
+
+  it("Scenario 4c-2: loom_generate_media exposes poster schema params and stops Chief expansion from bypassing short user poster prompts", async () => {
+    const mediaToolDef = loomTools.find((t) => t.name === "loom_generate_media");
+    const props = (mediaToolDef?.inputSchema as { properties?: Record<string, unknown> })?.properties;
+    expect(props).toHaveProperty("poster_mode");
+    expect(props).toHaveProperty("poster_track");
+    expect(props).toHaveProperty("edit_mode");
+    expect(props).toHaveProperty("reference_strategy");
+    const artifactToolDef = loomTools.find((t) => t.name === "loom_generate_artifact");
+    const artifactProps = (artifactToolDef?.inputSchema as { properties?: Record<string, unknown> })
+      ?.properties;
+    expect(artifactProps).toHaveProperty("reference_strategy");
+
+    const dataDir = makeDataDir();
+    const events: Array<{ type: string; payload: Record<string, unknown> }> = [];
+    const ctx = makeFakeContext({
+      dataDir,
+      events,
+      taskPrompt: "[当前聚焦项目：未命名项目 1 (project_id: p1)]\n生成一个 月饼的海报",
+    });
+    const { mediaService } = getLoomServices(dataDir);
+    const genSpy = vi.spyOn(mediaService, "generate").mockResolvedValue({
+      taskId: "media-task-mooncake-1",
+      kind: "image",
+      status: "running",
+      prompt: "ok",
+    } as never);
+    const waitSpy = vi
+      .spyOn(mediaService, "waitForTask")
+      .mockImplementation(() => new Promise(() => {}) as never);
+
+    try {
+      const chiefVerbosePrompt =
+        "创作一张 2:3 竖版中秋月饼食品海报，主图是新鲜烘烤的广式月饼置于墨蓝哑光石面，左侧暖柔侧光打亮金棕酥皮，冷蓝环境光拉开层次，极简高级。";
+      const res = await runTool("loom_generate_media", ctx, {
+        kind: "image",
+        title: "月满一席 · 中秋月饼",
+        aspect_ratio: "2:3",
+        prompt: chiefVerbosePrompt,
+      });
+
+      expect(res.ok).toBe(true);
+      expect(res.pending).toBe(true);
+      expect(res.posterDirector).toMatchObject({ lane: "fast-director" });
+      expect(genSpy).toHaveBeenCalledTimes(1);
+      const sentPrompt = (genSpy.mock.calls[0]?.[0] as { prompt?: string })?.prompt ?? "";
+      expect(sentPrompt).not.toBe(chiefVerbosePrompt);
+      expect(sentPrompt).toContain("生成一个 月饼的海报");
     } finally {
       genSpy.mockRestore();
       waitSpy.mockRestore();

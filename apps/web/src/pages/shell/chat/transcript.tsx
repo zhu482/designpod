@@ -1,10 +1,9 @@
-import { i18n } from "@lingui/core";
-import { useLingui } from "@lingui/react/macro";
 import { useTimeout } from "@designpod/chat-ui/hooks";
 import type {
   BotAvatarSet,
   ComputerReleaseReason,
   LoginFieldInput,
+  MessageAuthor,
   MessageReaction,
   ThreadMessage,
 } from "@designpod/contracts";
@@ -26,6 +25,8 @@ import {
 } from "@designpod/core";
 import type { GroupAvatarMember } from "@designpod/ui-web";
 import { Button, cn, Spinner } from "@designpod/ui-web";
+import { i18n } from "@lingui/core";
+import { useLingui } from "@lingui/react/macro";
 import { ArrowDown } from "lucide-react";
 import type { CSSProperties, RefObject } from "react";
 import {
@@ -87,6 +88,8 @@ export const Transcript = memo(function Transcript({
   artifactTarget,
   transcript,
   meId,
+  viewer,
+  showOwnAuthor = false,
   showToolActivity,
   olderCursor,
   unreadAfterSeq,
@@ -134,6 +137,8 @@ export const Transcript = memo(function Transcript({
   artifactTarget: ArtifactTarget;
   transcript: FoldedTranscript<ThreadMessage>;
   meId?: string;
+  viewer?: MessageAuthor;
+  showOwnAuthor?: boolean;
   showToolActivity: boolean;
   olderCursor: number | null;
   /** The seq read up to when this chat opened; null when nothing was unread. */
@@ -323,7 +328,29 @@ export const Transcript = memo(function Transcript({
       item.kind === "voiceChat" || messageHasVisibleBlocks(item.message.blocks, showToolActivity),
   );
   const shownItems = showTail ? items.slice(-FIRST_FRAME_ROWS) : items;
-  const continuedSenderIds = continuedSenderMessageIds(shownItems, separatorIds, unreadDividerId);
+  const continuedSenderItems =
+    showOwnAuthor && meId
+      ? shownItems.map((item) =>
+          item.kind === "voiceChat" || item.message.role !== "user" || item.message.author
+            ? item
+            : {
+                ...item,
+                message: {
+                  ...item.message,
+                  author: {
+                    id: meId,
+                    name: viewer?.name ?? "",
+                    ...(viewer?.image !== undefined ? { image: viewer.image } : {}),
+                  },
+                },
+              },
+        )
+      : shownItems;
+  const continuedSenderIds = continuedSenderMessageIds(
+    continuedSenderItems,
+    separatorIds,
+    unreadDividerId,
+  );
   const hasPendingSend = messages.some((message) => message.id.startsWith("pending:"));
   const isComposingReply = messages.some(
     (message) => message.id.startsWith("progress:") && liveMessageComposing(message.blocks),
@@ -929,6 +956,8 @@ export const Transcript = memo(function Transcript({
                           message={message}
                           separateAnswers={separateAnswers.get(message.id)}
                           meId={meId}
+                          viewer={viewer}
+                          showOwnAuthor={showOwnAuthor}
                           markedUnread={message.id === markedUnreadMessageId}
                           mentions={mentionView.mentions.get(message.id)}
                           pages={pageView.pages.get(message.id)}

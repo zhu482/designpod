@@ -12,6 +12,7 @@ import type { DesignSystemAsset } from "@designpod/canvas-contracts/design-syste
 import type { LoomCanvasRecord } from "@designpod/canvas-contracts/ipc";
 import type { LoomCanvasStore } from "@designpod/studio-engine/canvas-store";
 import { auditDesignSystemMarkdown, summarizeAsset } from "@designpod/studio-engine/design-system";
+import { imageSizeOfBytes } from "@designpod/studio-engine/image-size";
 import type { AgentInputImage } from "@designpod/adapter-kit";
 import { detectImageMimeType } from "../../../media/image-mime-type.js";
 
@@ -479,15 +480,39 @@ const INSIGHT_WIDTH = 448;
 const INSIGHT_HEIGHT = 300;
 const THUMB_WIDTH = 204;
 const THUMB_HEIGHT = 116;
+const THUMB_MAX_HEIGHT = 260;
 const THUMB_GAP = 12;
 const GROUP_PAD_X = 22;
 const GROUP_PAD_TOP = 46;
 const GROUP_PAD_BOTTOM = 22;
 
+export interface MoodboardMemberDimension {
+  readonly width: number;
+  readonly height: number;
+}
+
+function fitMoodboardThumbBox(dim?: MoodboardMemberDimension): { width: number; height: number } {
+  if (
+    !dim ||
+    !Number.isFinite(dim.width) ||
+    dim.width <= 0 ||
+    !Number.isFinite(dim.height) ||
+    dim.height <= 0
+  ) {
+    return { width: THUMB_WIDTH, height: THUMB_HEIGHT };
+  }
+  const scale = Math.min(THUMB_WIDTH / dim.width, THUMB_MAX_HEIGHT / dim.height);
+  return {
+    width: Math.max(72, Math.round(dim.width * scale)),
+    height: Math.max(72, Math.round(dim.height * scale)),
+  };
+}
+
 export function computeMoodboardGroupGeometry(
   groupX: number,
   groupY: number,
   imageCount: number,
+  memberDimensions?: readonly (MoodboardMemberDimension | undefined)[],
 ): {
   readonly groupBox: Box;
   readonly memberBoxes: readonly Box[];
@@ -495,20 +520,40 @@ export function computeMoodboardGroupGeometry(
   const count = Math.max(1, Math.min(4, imageCount));
   const cols = count === 1 ? 1 : 2;
   const rows = Math.ceil(count / cols);
+  const thumbSizes = Array.from({ length: count }, (_, idx) =>
+    fitMoodboardThumbBox(memberDimensions?.[idx]),
+  );
+  const rowHeights: number[] = [];
+  for (let row = 0; row < rows; row += 1) {
+    let maxH = THUMB_HEIGHT;
+    const rowItems: number[] = [];
+    for (let col = 0; col < cols; col += 1) {
+      const idx = row * cols + col;
+      if (idx < count) rowItems.push(thumbSizes[idx]!.height);
+    }
+    maxH = rowItems.length > 0 ? Math.max(...rowItems) : THUMB_HEIGHT;
+    rowHeights.push(maxH);
+  }
   const innerW = cols * THUMB_WIDTH + (cols - 1) * THUMB_GAP;
-  const innerH = rows * THUMB_HEIGHT + (rows - 1) * THUMB_GAP;
+  const innerH =
+    rowHeights.reduce((sum, h) => sum + h, 0) + Math.max(0, rows - 1) * THUMB_GAP;
   const width = innerW + GROUP_PAD_X * 2;
   const height = innerH + GROUP_PAD_TOP + GROUP_PAD_BOTTOM;
   const memberBoxes: Box[] = [];
-  for (let i = 0; i < count; i += 1) {
-    const col = i % cols;
-    const row = Math.floor(i / cols);
-    memberBoxes.push({
-      x: Math.round(groupX + GROUP_PAD_X + col * (THUMB_WIDTH + THUMB_GAP)),
-      y: Math.round(groupY + GROUP_PAD_TOP + row * (THUMB_HEIGHT + THUMB_GAP)),
-      width: THUMB_WIDTH,
-      height: THUMB_HEIGHT,
-    });
+  let cursorY = Math.round(groupY + GROUP_PAD_TOP);
+  for (let row = 0; row < rows; row += 1) {
+    for (let col = 0; col < cols; col += 1) {
+      const idx = row * cols + col;
+      if (idx >= count) break;
+      const size = thumbSizes[idx]!;
+      memberBoxes.push({
+        x: Math.round(groupX + GROUP_PAD_X + col * (THUMB_WIDTH + THUMB_GAP)),
+        y: cursorY,
+        width: size.width,
+        height: size.height,
+      });
+    }
+    cursorY += rowHeights[row]! + THUMB_GAP;
   }
   return {
     groupBox: { x: Math.round(groupX), y: Math.round(groupY), width, height },
@@ -575,6 +620,7 @@ export function computeUpstreamProcessLayout(input: {
   readonly targetCardId: string;
   readonly roles: ReadonlySet<ProcessArtifactRole>;
   readonly moodboardImageCount?: number | undefined;
+  readonly moodboardImageDimensions?: readonly (MoodboardMemberDimension | undefined)[] | undefined;
   readonly allowTargetShift?: boolean | undefined;
 }): UpstreamProcessLayoutPlan {
   const basicNodes = asRecordArray(input.state.workbenchBasicNodes);
@@ -628,7 +674,32 @@ export function computeUpstreamProcessLayout(input: {
         3,
     ),
   );
-  const sampleMoodboard = computeMoodboardGroupGeometry(0, 0, moodboardCount).groupBox;
+  const existingMemberDimensions: (MoodboardMemberDimension | undefined)[] =
+    input.moodboardImageDimensions && input.moodboardImageDimensions.length > 0
+      ? [...input.moodboardImageDimensions]
+      : [...ownedGroupMemberIds].map((mid) => {
+          const img = images.find((item) => item.id === mid);
+          if (!img) return undefined;
+          const w =
+            typeof img.naturalWidth === "number" && img.naturalWidth > 0
+              ? img.naturalWidth
+              : typeof img.width === "number" && img.width > 0
+                ? img.width
+                : 0;
+          const h =
+            typeof img.naturalHeight === "number" && img.naturalHeight > 0
+              ? img.naturalHeight
+              : typeof img.height === "number" && img.height > 0
+                ? img.height
+                : 0;
+          return w > 0 && h > 0 ? { width: w, height: h } : undefined;
+        });
+  const sampleMoodboard = computeMoodboardGroupGeometry(
+    0,
+    0,
+    moodboardCount,
+    existingMemberDimensions,
+  ).groupBox;
 
   const col1Width =
     Math.max(
@@ -661,7 +732,12 @@ export function computeUpstreamProcessLayout(input: {
       };
       col1CursorY += DESIGN_SPEC_HEIGHT + ROW_GAP_Y;
     } else if (hasMoodboard && !hasCol2) {
-      moodboardPlan = computeMoodboardGroupGeometry(col1X + dx, col1CursorY, moodboardCount);
+      moodboardPlan = computeMoodboardGroupGeometry(
+        col1X + dx,
+        col1CursorY,
+        moodboardCount,
+        existingMemberDimensions,
+      );
       col1CursorY += moodboardPlan.groupBox.height + ROW_GAP_Y;
     }
 
@@ -685,7 +761,12 @@ export function computeUpstreamProcessLayout(input: {
     if (hasCol2) {
       if (hasMoodboard) {
         const gy = designSpecBox ? designSpecBox.y : baseY;
-        moodboardPlan = computeMoodboardGroupGeometry(col2X + dx, gy, moodboardCount);
+        moodboardPlan = computeMoodboardGroupGeometry(
+          col2X + dx,
+          gy,
+          moodboardCount,
+          existingMemberDimensions,
+        );
       }
       if (hasInsight) {
         const minY = moodboardPlan
@@ -1353,11 +1434,16 @@ export async function syncProcessMilestoneOnCanvas(input: {
       }
 
       const cappedImages = milestone.images.slice(0, 3);
+      const probedDimensions = cappedImages.map((entry) => {
+        const measured = imageSizeOfBytes(Buffer.from(entry.image.data));
+        return measured ? { width: measured.width, height: measured.height } : undefined;
+      });
       const layout = computeUpstreamProcessLayout({
         state,
         targetCardId,
         roles: plannedRoles,
         moodboardImageCount: cappedImages.length,
+        moodboardImageDimensions: probedDimensions,
       });
       const baseGroupX = layout.targetShift
         ? (layout.moodboard?.groupBox.x ?? finiteNum(existingGroup?.x, 80))
@@ -1365,7 +1451,12 @@ export async function syncProcessMilestoneOnCanvas(input: {
       const baseGroupY = layout.targetShift
         ? (layout.moodboard?.groupBox.y ?? finiteNum(existingGroup?.y, 120))
         : finiteNum(existingGroup?.y, layout.moodboard?.groupBox.y ?? 120);
-      const geo = computeMoodboardGroupGeometry(baseGroupX, baseGroupY, cappedImages.length);
+      const geo = computeMoodboardGroupGeometry(
+        baseGroupX,
+        baseGroupY,
+        cappedImages.length,
+        probedDimensions,
+      );
 
       const writtenPaths: string[] = [];
       const memberIds: string[] = [];
@@ -1382,6 +1473,7 @@ export async function syncProcessMilestoneOnCanvas(input: {
         });
         const imgId = `proc-anchor-${token}-${idx + 1}`;
         const box = geo.memberBoxes[idx]!;
+        const dims = probedDimensions[idx];
         const label = entry.label?.trim() || `风格锚点 ${idx + 1}`;
         writtenPaths.push(normalizeRelPath(relPath));
         memberIds.push(imgId);
@@ -1391,10 +1483,10 @@ export async function syncProcessMilestoneOnCanvas(input: {
           name: label,
           title: label,
           prompt: "",
-          ratio: "16:9",
           status: "ready",
           chatSyncZone: "creation",
           processForCardId: targetCardId,
+          ...(dims ? { naturalWidth: dims.width, naturalHeight: dims.height } : {}),
           x: box.x,
           y: box.y,
           width: box.width,

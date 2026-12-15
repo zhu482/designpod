@@ -1,11 +1,10 @@
-import { plural } from "@lingui/core/macro";
-import { Trans, useLingui } from "@lingui/react/macro";
 import type { CanvasCardRef } from "@designpod/chat-ui/web";
 import { ChatMarkdown, LinkifiedText, withBlockMentions } from "@designpod/chat-ui/web";
 import type {
   BotAvatarSet,
   ComputerReleaseReason,
   LoginFieldInput,
+  MessageAuthor,
   MessageBlock,
   MessageReaction,
   ThreadMessage,
@@ -19,6 +18,8 @@ import {
   otherAuthor,
 } from "@designpod/core";
 import { BotAvatar, cn, resolvePersonaColorDef } from "@designpod/ui-web";
+import { plural } from "@lingui/core/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { ArrowRight, Check, User as UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 import { memo, useCallback, useMemo } from "react";
@@ -27,11 +28,8 @@ import { BuiCard } from "../../../components/ai/primitives";
 import { ComputerCard } from "../../../components/computers/ComputerCard";
 import { ArtifactFileCard } from "../../../components/messages/ArtifactFileCard";
 import { AskCard } from "../../../components/messages/AskCard";
-import {
-  ChatEntityPill,
-  entityPrefixLabel,
-  type ChatEntityKind,
-} from "../../../components/messages/ChatEntityPill";
+import type { ChatEntityKind } from "../../../components/messages/ChatEntityPill";
+import { ChatEntityPill, entityPrefixLabel } from "../../../components/messages/ChatEntityPill";
 import { CloudAgentCard } from "../../../components/messages/CloudAgentCard";
 import {
   deriveExecutionReceipts,
@@ -59,15 +57,12 @@ import {
   toolStepCount,
 } from "../../../lib/chat/tool-activity-view";
 import { messageProviderLabel } from "../../../lib/integrations/messaging";
+import type { UserMessageContextTagKind } from "../../../lib/loom/chat-message-display";
 import {
   parseInlineUserMentions,
   parseUserMessageDisplay,
-  type UserMessageContextTagKind,
 } from "../../../lib/loom/chat-message-display";
-import {
-  useLoomCanvasContext,
-  useSendToCanvas,
-} from "../../../lib/loom/loom-canvas-navigation";
+import { useLoomCanvasContext, useSendToCanvas } from "../../../lib/loom/loom-canvas-navigation";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
 import type { PageBlock } from "../../../lib/pages/page-cards";
 import { useOpenPage } from "../../../lib/pages/pages";
@@ -87,6 +82,7 @@ import {
 } from "./message-cards";
 import { MessageHoverActions } from "./message-hover-actions";
 import { RoutineEventRow } from "./routine-event-row";
+import { UserAuthorBadge } from "./user-author-badge";
 
 export const MessageView = memo(function MessageView({
   artifactTarget,
@@ -95,6 +91,8 @@ export const MessageView = memo(function MessageView({
   canDismiss,
   message,
   meId,
+  viewer,
+  showOwnAuthor = false,
   mentions,
   pages,
   isPageSuperseded,
@@ -133,6 +131,10 @@ export const MessageView = memo(function MessageView({
   message: ThreadMessage;
   /** The signed-in person; anyone else's message is named and set apart. */
   meId?: string;
+  /** Signed-in viewer profile used to label own messages when `showOwnAuthor` is enabled. */
+  viewer?: MessageAuthor;
+  /** Show sender name and avatar on the signed-in viewer's own user messages as well. */
+  showOwnAuthor?: boolean;
   /** Bots this reply announces, named inline in its text. */
   mentions?: readonly ChildBotBlock[];
   /** Pages saved just before this reply, drawn under its text. */
@@ -245,6 +247,11 @@ export const MessageView = memo(function MessageView({
     [mentions, onOpenBot, peerBot],
   );
   const author = message.role === "user" ? otherAuthor(message.author, meId) : undefined;
+  const ownAuthor =
+    message.role === "user" && !author && showOwnAuthor
+      ? (message.author ?? (meId && viewer?.id === meId ? viewer : undefined))
+      : undefined;
+  const displayedUserAuthor = author ?? ownAuthor;
   const speakerBot = message.botId ? peerBot?.(message.botId) : undefined;
   const speakerColorDef = useMemo(
     () => resolvePersonaColorDef(message.botId ?? "bot", speakerBot?.color),
@@ -266,13 +273,8 @@ export const MessageView = memo(function MessageView({
           />
           {speakerName}
         </div>
-      ) : author ? (
-        <div
-          className="mb-1.5 text-end text-body-sm font-semibold tracking-tight text-muted-foreground"
-          dir="auto"
-        >
-          {author.name}
-        </div>
+      ) : displayedUserAuthor ? (
+        <UserAuthorBadge author={displayedUserAuthor} />
       ) : null}
       <ReplyLine
         target={artifactTarget}
@@ -403,9 +405,7 @@ export const MessageView = memo(function MessageView({
           message.role === "user" && !peerReceipt && "items-end",
         )}
       >
-        {hasBotReceipts ? (
-          <ExecutionReceiptStrip blocks={message.blocks} live={isLive} />
-        ) : null}
+        {hasBotReceipts ? <ExecutionReceiptStrip blocks={message.blocks} live={isLive} /> : null}
         {blocks.map((block, i) => {
           if (block.kind === "steps" && shouldRenderToolCard(block, showToolActivity)) {
             return (
@@ -425,7 +425,7 @@ export const MessageView = memo(function MessageView({
             return (
               <div
                 key={i}
-                className="flex flex-wrap items-center gap-2 rounded-xl border border-border/75 bg-[#F5F5F7] px-3.5 py-2 text-[13px] text-foreground dark:bg-muted/75"
+                className="flex flex-wrap items-center gap-2 rounded-xl border border-border/75 bg-muted/80 px-3.5 py-2 text-[13px] text-foreground dark:bg-muted/75"
               >
                 <span className="font-medium">{from}</span>
                 <ArrowRight
@@ -810,7 +810,11 @@ export const MessageView = memo(function MessageView({
                 <div className="flex flex-col gap-2 rounded-2xl bg-muted px-5 py-4">
                   {block.lines.map((line) => (
                     <div key={line.k} className="flex items-center gap-2.5 text-body-lg">
-                      <Check className="size-4 shrink-0 text-success" strokeWidth={1.75} aria-hidden="true" />
+                      <Check
+                        className="size-4 shrink-0 text-success"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
                       <span className="font-semibold text-foreground">{line.k}</span>
                       <span className="text-muted-foreground">→</span>
                       <span>{line.v}</span>

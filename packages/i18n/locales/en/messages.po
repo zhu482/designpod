@@ -23795,3 +23795,11 @@ msgstr "Zoom in: {0}"
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Zoom out"
 msgstr "Zoom out"
+
+#: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
+msgid "Finding similar visual references…"
+msgstr "Finding similar visual references…"
+
+#: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
+msgid "Similar aesthetics"
+msgstr "Similar aesthetics"

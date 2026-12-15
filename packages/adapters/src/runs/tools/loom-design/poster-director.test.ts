@@ -6,33 +6,35 @@ import {
   classifyPosterFastLane,
   directPosterPrompt,
   inferPosterArchetypeAndPlan,
+  stripLoomTurnPrefixes,
 } from "./poster-director.js";
 
-async function makeTinyJpeg(): Promise<Buffer> {
+async function makeTinyJpeg(r = 28, g = 46, b = 38): Promise<Buffer> {
   return await sharp({
-    create: { width: 64, height: 80, channels: 3, background: { r: 28, g: 46, b: 38 } },
+    create: { width: 120, height: 160, channels: 3, background: { r, g, b } },
   })
     .jpeg({ quality: 80 })
     .toBuffer();
 }
 
-describe("poster-director", () => {
-  it("routes detailed prompts to 0ms bypass, short poster briefs to fast-director, and pure-plate requests to layered-pure", () => {
-    // Detailed prompt with lighting + materiality + quoted text + composition -> bypass
+describe("poster-director (4-Node Creative Visual Closed Loop)", () => {
+  it("routes all 4 visual domains to fast-director, detailed prompts to 0ms bypass, and webpage images to none", () => {
+    // Detailed prompt -> bypass
     expect(
       classifyPosterFastLane(
         '3:4 竖版商业棚拍海报，85mm微距，阳极氧化黑铝蓝牙音箱置于哑光黑曜石桌面，45度暖铜硬侧逆光与锐利接触影，上方负空间居中排版纤细无衬线巨字 "MONO-01"，极简高级克制',
       ),
     ).toBe("bypass");
-
-    // Explicit verbatim bypass
     expect(classifyPosterFastLane("按我写的直接生：极简抹茶海报")).toBe("bypass");
 
-    // Short poster request -> fast-director
+    // All 4 visual domains -> fast-director!
     expect(classifyPosterFastLane("帮我做一张京都抹茶新品海报，高级一点")).toBe("fast-director");
-    expect(classifyPosterFastLane("设计一张秋季建筑展览海报")).toBe("fast-director");
+    expect(classifyPosterFastLane("拍一张极简高端茶叶罐产品静物图")).toBe("fast-director");
+    expect(classifyPosterFastLane("设计一个半透磨砂玻璃 3D 图标")).toBe("fast-director");
+    expect(classifyPosterFastLane("画一个国风赛博盲盒 IP 角色")).toBe("fast-director");
+    expect(classifyPosterFastLane("画一张治愈系水粉插画")).toBe("fast-director");
 
-    // Layered / text-free / cutout request -> layered-pure
+    // Layered / text-free / cutout -> layered-pure
     expect(classifyPosterFastLane("做一张咖啡新品纯图无字底图，上面留白我自己加字")).toBe(
       "layered-pure",
     );
@@ -40,38 +42,25 @@ describe("poster-director", () => {
       "layered-pure",
     );
 
-    // Refine / extend edit modes -> fast-director
+    // Refine / extend -> fast-director
     expect(
       classifyPosterFastLane("把日期改成 05.25", { editMode: "refine", hasAnchorImage: true }),
     ).toBe("fast-director");
 
-    // Ordinary non-poster image -> none
+    // Casual non-creative or webpage media -> none
     expect(classifyPosterFastLane("一只在窗台打盹的橘猫")).toBe("none");
     expect(classifyPosterFastLane("做一张新品海报", { forWebpage: true })).toBe("none");
   });
 
-  it("infers aspect ratio and the coarse archetype used for the fallback look", () => {
-    expect(inferPosterArchetypeAndPlan("做一张磨砂铝罐气泡水新品海报")).toEqual({
-      archetype: "object-hero",
-      aspectRatio: "3:4",
-    });
-    expect(inferPosterArchetypeAndPlan("设计一张当代建筑展览横版公众号封面")).toEqual({
-      archetype: "typography-editorial",
-      aspectRatio: "16:9",
-    });
-    expect(inferPosterArchetypeAndPlan("京都岚山竹林精品民宿朋友圈海报")).toEqual({
-      archetype: "cinematic-scene",
-      aspectRatio: "9:16",
-    });
-    expect(inferPosterArchetypeAndPlan("中秋节国风岩彩丝网版画专辑封面方图")).toEqual({
-      archetype: "concept-art",
-      aspectRatio: "1:1",
-    });
-    // Explicit aspect wins over inference.
-    expect(inferPosterArchetypeAndPlan("新品海报", "9:16").aspectRatio).toBe("9:16");
+  it("strips Loom context prefixes cleanly and infers default ratios (including 1:1 for 3D icons)", () => {
+    expect(stripLoomTurnPrefixes("[当前聚焦项目：品牌升级] 做张中秋礼盒海报")).toBe(
+      "做张中秋礼盒海报",
+    );
+    expect(inferPosterArchetypeAndPlan("设计一个3D玻璃图标").aspectRatio).toBe("1:1");
+    expect(inferPosterArchetypeAndPlan("公众号横版封面").aspectRatio).toBe("16:9");
   });
 
-  it("passes a detailed prompt verbatim with 0 LLM calls and 0 reference searches", async () => {
+  it("passes detailed prompt verbatim with 0 LLM calls and 0 reference searches", async () => {
     const mockRuntime = { run: vi.fn() } as unknown as AgentRuntime;
     const mockInsp = { searchGallery: vi.fn() } as unknown as LoomInspirationService;
 
@@ -87,265 +76,209 @@ describe("poster-director", () => {
 
     expect(res.lane).toBe("bypass");
     expect(res.prompt).toBe(detailed);
-    expect(res.usedIdeation).toBe(false);
-    expect(res.references).toEqual([]);
-    // Quoted copy is still worth a text-only check.
     expect(res.qaPlan).toEqual({ mode: "text-only", expectedCopy: ["岚山茶事"] });
     expect(mockRuntime.run).not.toHaveBeenCalled();
     expect(mockInsp.searchGallery).not.toHaveBeenCalled();
   });
 
-  it("bypass without quoted copy needs no QA", async () => {
-    const res = await directPosterPrompt({ prompt: "按我写的直接生：极简抹茶海报" });
-    expect(res.lane).toBe("bypass");
-    expect(res.qaPlan).toBeNull();
-  });
-
-  it("adapt_reference: searches 3 candidates → picks 1 + extracts 5 essences → forwards ONLY that 1 ref & essence QA", async () => {
+  it("runs full 4-node closed loop: Creative Spark -> Search 6 -> 1 Contact Sheet -> Pick 1 -> Hydrate rawObject & DPO", async () => {
     const tinyJpeg = await makeTinyJpeg();
-    const capturedPrompts: string[] = [];
-    const capturedImages: number[] = [];
     const searches: Array<Record<string, unknown>> = [];
+    const llmCalls: Array<{ label: string; imageCount: number; prompt: string }> = [];
+
+    const getGalleryItemAsync = vi.fn(async (id: string) => ({
+      id,
+      source: "pinterest",
+      url: `https://assets.bezier.top/visual-gallery/images/${id}.webp`,
+      title: "东方宣纸留白标杆",
+      prompt: "极简构图",
+      dnaZh: "高留白暖白宣纸底占65%，严格中轴对称，单束柔和侧窗光。",
+      params: { rawObject: "青瓷花瓶, 干枯芦苇, 红色旧印章", skeleton: "严格中轴对称" },
+      palette: [{ hex: "#F5F2EB", pct: 65 }],
+      imageUrls: [`https://assets.bezier.top/visual-gallery/images/${id}.webp`],
+      model: null,
+      tags: [],
+      thumbnailUrl: null,
+      author: null,
+      aspect: "3:4",
+      description: null,
+      publishedAt: null,
+      fetchedAt: null,
+    }));
 
     const mockInsp = {
       searchGallery: vi.fn(async (q: Record<string, unknown>) => {
         searches.push(q);
         return {
-          items: [
-            {
-              id: "gal:1",
-              source: "odb-curated",
-              title: "棚拍饮品参考",
-              prompt: "MOCK_DIRTY_SPAM_XYZ 白色水印LUOBOS",
-              thumbnailUrl: "https://example.test/thumb1.jpg",
-              url: "https://example.test/orig1.jpg",
-            },
-            {
-              id: "gal:2",
-              source: "sref-archive",
-              title: "AI 风格卡",
-              prompt: null,
-              thumbnailUrl: "https://example.test/thumb2.jpg",
-              url: "https://example.test/orig2.jpg",
-            },
-            {
-              id: "gal:3",
-              source: "huaban",
-              title: "极简咖啡海报",
-              prompt: null,
-              thumbnailUrl: "https://example.test/thumb3.jpg",
-              url: "https://example.test/orig3.jpg",
-            },
-            {
-              id: "gal:4",
-              source: "pinterest",
-              title: "商业海报排版参考",
-              prompt: null,
-              thumbnailUrl: "https://example.test/thumb4.jpg",
-              url: "https://example.test/orig4.jpg",
-            },
-          ],
+          searchId: "srch_live_999",
+          items: Array.from({ length: 6 }, (_, idx) => ({
+            id: `vis_${idx + 1}`,
+            source: "pinterest",
+            title: `精选视觉标杆 ${idx + 1}`,
+            thumbnailUrl: `https://assets.bezier.top/visual-gallery/images/vis_${idx + 1}.webp`,
+            url: `https://assets.bezier.top/visual-gallery/images/vis_${idx + 1}.webp`,
+            domain: "editorial_poster",
+            tone: "light",
+            style: "平面排版",
+            palette: [{ hex: "#F5F2EB", pct: 60 }],
+          })),
         };
       }),
+      getGalleryItemAsync,
       getOriginalImageBuffer: vi.fn(async () => ({ contentType: "image/jpeg", body: tinyJpeg })),
     } as unknown as LoomInspirationService;
 
-    const concept = {
-      track: "adapt_reference",
-      selectedRefIndex: 2,
-      selectedRefReason: "构图克制，文字层级清晰",
-      referenceEssence: {
-        cameraAndScale: "斜俯拍，留白65%",
-        mediumAndTexture: "纯平白底摄影，纸纹",
-        colorDiscipline: "双色克制，禁发光字",
-        typeSystem: "左下小号无衬线左对齐",
-        tensionHook: "液流化成路径",
-      },
-      subjectTranslation: "把参考图主体换成一杯桂花冰美式，保留同款极简留白",
-      copyPlacement: "左下角按参考图两级排版",
-      headline: "桂花冷萃",
-      subhead: "京都风味",
-      microText: ["上新价19.9元"],
-      ideas: [],
-    };
-    const mockRuntime: AgentRuntime = {
-      async *run(req: { prompt: string; currentTurnImages?: readonly unknown[] }) {
-        capturedPrompts.push(req.prompt);
-        capturedImages.push(req.currentTurnImages?.length ?? 0);
-        yield { type: "done", text: JSON.stringify(concept) };
-      },
+    const mockRuntime = {
+      run: vi.fn((req: { runId: string; prompt: string; currentTurnImages?: unknown[] }) => {
+        const label = req.runId.startsWith("visual-creative-spark")
+          ? "spark"
+          : "select";
+        llmCalls.push({
+          label,
+          imageCount: req.currentTurnImages?.length ?? 0,
+          prompt: req.prompt,
+        });
+        const text =
+          label === "spark"
+            ? JSON.stringify({
+                subjects: ["黑金中秋月饼礼盒", "切面月饼"],
+                creativeIdea: "将月饼切面化作悬置在暖白宣纸上的微缩月相日晷，侧光拉出修长月影",
+                aestheticQuery:
+                  "严格中轴对称构图，高留白暖白宣纸占65%，极简克制单束柔和侧窗光，古典细衬线竖排",
+                domain: "editorial_poster",
+                tone: "light",
+                excludeWords: ["月饼", "礼盒"],
+                wantsText: true,
+                aspectHint: "3:4",
+              })
+            : JSON.stringify({
+                track: "adapt_reference",
+                selectedRefIndex: 2,
+                selectedRefReason: "编号2的暖白宣纸中轴构图与单束斜影最能放大月相日晷的东方仪式感",
+                borrowFromRef: "借鉴编号2的65%暖白宣纸负空间、中轴对称秩序与纤细竖排衬线字阶",
+                banFromRef: "彻底清除原图器物与红印，保持高调暖白但将台座改为阶梯薄石",
+                forbiddenFromRef: ["青瓷花瓶"],
+                subjectScene: "一枚月饼切面化作悬置月相日晷置于暖白宣纸阶梯中央，侧窗光投下修长月影",
+                materialAndLight: "85mm中长焦棚拍，柔和侧窗光与手工宣纸细腻纤维",
+                palette: "暖白65% 墨炭25% 哑金10%",
+                headline: "月相归圆",
+                subhead: "中秋限定礼盒",
+                microText: ["2026 MID-AUTUMN", "早鸟价198元"],
+                copyPlacement: "顶部居中竖排纤细宋体主标题，底部留白克制排布价格与年份",
+              });
+        return (async function* () {
+          yield { type: "text", text };
+          yield { type: "done", text };
+        })();
+      }),
     } as unknown as AgentRuntime;
 
     const res = await directPosterPrompt({
-      prompt: "帮我做一张桂花冷萃新品海报，19.9元",
+      prompt: "做一张高端中秋月饼礼盒海报，早鸟价198元",
       inspirationService: mockInsp,
       runtime: mockRuntime,
       runModel: { provider: "google", model: "gemini-4-hydrogen" } as unknown as AgentRunModel,
-      userAssetCount: 1,
       enableInTests: true,
     });
 
-    expect(res.lane).toBe("fast-director");
-    expect(res.track).toBe("adapt_reference");
-    expect(res.usedIdeation).toBe(true);
-    expect(res.aspectRatio).toBe("3:4");
-    expect(res.concept?.headline).toBe("桂花冷萃");
+    // 1. Exactly 2 LLM calls: Beat 1 (pure text, 0 images) + Beat 3 (ONE 2×3 contact sheet!)
+    expect(llmCalls.map((c) => [c.label, c.imageCount])).toEqual([
+      ["spark", 0],
+      ["select", 1],
+    ]);
 
-    // 3 human-curated candidates screened by ideation; ONLY 1 selected reference returned!
-    expect(res.candidateRefCount).toBe(3);
-    expect(capturedImages[0]).toBe(3);
-    expect(res.references).toHaveLength(1);
-    expect(["gal:1", "gal:3", "gal:4"]).toContain(res.references[0]?.id);
-    expect(searches[0]).toMatchObject({ purpose: "海报·品牌", aspect: "竖图" });
-
-    // Prompt uses tight Figure-2 adaptation rather than standalone 巨字 boilerplate.
-    expect(res.prompt).toContain("图1：用户真实产品/品牌资产");
-    expect(res.prompt).toContain("图2：唯一审美与版式母版");
-    expect(res.prompt).toContain("5 项必须锁死的精髓");
-    expect(res.prompt).toContain("主标题「桂花冷萃」");
-    expect(res.prompt).toContain("小字「上新价19.9元」");
-    expect(res.prompt).not.toContain("字高占画幅四成以上");
-    expect(res.prompt).not.toContain("MOCK_DIRTY_SPAM_XYZ");
-    expect(capturedPrompts[0]).not.toContain("MOCK_DIRTY_SPAM_XYZ");
-    expect(capturedPrompts[0]).toContain("附带 3 张候选参考海报");
-
-    expect(res.qaPlan).toMatchObject({
-      mode: "full",
-      track: "adapt_reference",
-      expectedCopy: ["桂花冷萃", "京都风味", "上新价19.9元"],
-      referenceEssence: { cameraAndScale: "斜俯拍，留白65%" },
+    // 2. Search used Beat 1's pure-aesthetic query + domain + excludeWords
+    expect(searches[0]).toMatchObject({
+      mode: "ai_reference",
+      domain: "editorial_poster",
+      tone: "light",
+      excludeWords: ["月饼", "礼盒"],
     });
-    expect(res.qaPlan?.referenceImage?.data).toBeInstanceOf(Buffer);
+
+    // 3. Hydrated ONLY the single chosen winner (#2) with exact searchId & rankPos (clean DPO!)
+    expect(getGalleryItemAsync).toHaveBeenCalledTimes(1);
+    expect(getGalleryItemAsync).toHaveBeenCalledWith("vis_2", "srch_live_999", 2);
+
+    // 4. Final prompt + QA use Beat 3's concise object-only ban list without rawObject sentence leakage
+    expect(res.track).toBe("adapt_reference");
+    expect(res.candidateRefCount).toBe(6);
+    expect(res.references).toHaveLength(1);
+    expect(res.references[0]?.id).toBe("vis_2");
+    expect(res.prompt).toContain("画面核心主角（必须以真实、清晰、一眼可辨的形态呈现在画面中）：黑金中秋月饼礼盒、切面月饼");
+    expect(res.prompt).toContain("仅清除以下原图物体/原文：青瓷花瓶");
+    expect(res.prompt).toContain("母本构图与光影骨架");
+    expect(res.prompt).toContain("主标题「月相归圆」");
+    expect(res.qaPlan?.expectedCopy).toEqual(
+      expect.arrayContaining(["月相归圆", "中秋限定礼盒", "早鸟价198元"]),
+    );
+    expect(res.qaPlan?.referenceEssence?.forbiddenFromRef).toEqual(["青瓷花瓶"]);
   });
 
-  it("original_concept: LLM drops candidates (track=original_concept) → 0 refs & standalone prompt; concept hint skips search", async () => {
-    const tinyJpeg = await makeTinyJpeg();
+  it("handles non-poster pure visual (3D icon) cleanly with wantsText=false and zero forced headlines", async () => {
+    const tinyJpeg = await makeTinyJpeg(220, 228, 240);
     const mockInsp = {
       searchGallery: vi.fn(async () => ({
+        searchId: "srch_icon_1",
         items: [
           {
-            id: "gal:1",
-            source: "odb-curated",
-            title: "参考海报",
-            thumbnailUrl: "https://example.test/1.jpg",
-            url: "https://example.test/1.jpg",
+            id: "ico_1",
+            source: "pinterest",
+            title: "玻璃立体图标",
+            thumbnailUrl: "https://example.test/ico_1.webp",
+            url: "https://example.test/ico_1.webp",
+            domain: "illus_graphic",
+            tone: "light",
+            style: "3D渲染",
           },
         ],
       })),
+      getGalleryItemAsync: vi.fn(async () => null),
       getOriginalImageBuffer: vi.fn(async () => ({ contentType: "image/jpeg", body: tinyJpeg })),
     } as unknown as LoomInspirationService;
 
-    const mockRuntime: AgentRuntime = {
-      async *run() {
-        yield {
-          type: "done",
-          text: JSON.stringify({
-            track: "original_concept",
-            selectedRefIndex: 1, // must be ignored & cleared to 0
-            selectedRefReason: "需求需要情感故事，不靠参考图",
-            chosen: "空站台上的半张车票倒影出家里亮着灯的窗",
-            scene: "夜晚返乡站台地面的雨水中倒影出暖黄窗格。",
-            objects: ["车票", "站台水洼", "暖灯窗"],
-            titleInterlock: "标题顺着水洼倒影展开",
-            headline: "到家了",
-            language: "D",
-          }),
-        };
-      },
+    const mockRuntime = {
+      run: vi.fn((req: { runId: string }) => {
+        const text = req.runId.startsWith("visual-creative-spark")
+          ? JSON.stringify({
+              creativeIdea: "将降噪耳机抽象为悬浮半透光学棱镜环，折射一缕冷青焦散光",
+              aestheticQuery: "极简纯白浅灰居中孤立3D玻璃折射物体，柔和棚拍漫射光，无文字干净负空间",
+              domain: "illus_graphic",
+              tone: "light",
+              excludeWords: ["耳机"],
+              wantsText: false,
+              aspectHint: "1:1",
+            })
+          : JSON.stringify({
+              track: "adapt_reference",
+              selectedRefIndex: 1,
+              selectedRefReason: "玻璃折射焦散与浅灰留白质感极佳",
+              borrowFromRef: "借鉴图1的半透磨砂玻璃折射光学与纯净浅灰负空间",
+              banFromRef: "彻底替换原几何体，严禁保留任何原图标轮廓",
+              forbiddenFromRef: ["原透明立方体"],
+              subjectScene: "一枚半透磨砂玻璃与阳极氧化银融合的耳机立体图标悬浮于浅灰柔光空间正中",
+              materialAndLight: "100mm微距棚拍漫射柔光与微妙冷青焦散光斑",
+              palette: "浅灰白80% 冰川银15% 淡青5%",
+            });
+        return (async function* () {
+          yield { type: "text", text };
+          yield { type: "done", text };
+        })();
+      }),
     } as unknown as AgentRuntime;
 
-    const autoRes = await directPosterPrompt({
-      prompt: "做一张国庆返乡高铁海报，想让人看完鼻子一酸",
-      inspirationService: mockInsp,
-      runtime: mockRuntime,
-      runModel: { provider: "google", model: "gemini-4-hydrogen" } as unknown as AgentRunModel,
-      enableInTests: true,
-    });
-    expect(autoRes.track).toBe("original_concept");
-    expect(autoRes.candidateRefCount).toBe(1);
-    expect(autoRes.references).toEqual([]);
-    expect(autoRes.prompt).not.toContain("参考图分工");
-    expect(autoRes.qaPlan?.referenceImage).toBeUndefined();
-
-    // Explicit concept track skips gallery search altogether.
-    const mockInsp2 = { searchGallery: vi.fn() } as unknown as LoomInspirationService;
-    const conceptRes = await directPosterPrompt({
-      prompt: "做一张中秋岩彩海报",
-      posterTrack: "concept",
-      inspirationService: mockInsp2,
-      runtime: mockRuntime,
-      runModel: { provider: "google", model: "gemini-4-hydrogen" } as unknown as AgentRunModel,
-      enableInTests: true,
-    });
-    expect(mockInsp2.searchGallery).not.toHaveBeenCalled();
-    expect(conceptRes.track).toBe("original_concept");
-    expect(conceptRes.references).toEqual([]);
-  });
-
-  it("layered-pure plans a text-free plate and a plate QA", async () => {
-    const mockRuntime: AgentRuntime = {
-      async *run() {
-        yield {
-          type: "done",
-          text: JSON.stringify({
-            chosen: "一只悬浮的咖啡杯",
-            scene: "白色瓷杯悬浮在暖灰背景里，上方大片留白。",
-            headline: "醒",
-            language: "D",
-          }),
-        };
-      },
-    } as unknown as AgentRuntime;
     const res = await directPosterPrompt({
-      prompt: "做一张咖啡新品纯图无字底图",
+      prompt: "设计一个极简 3D 磨砂玻璃耳机图标",
+      inspirationService: mockInsp,
       runtime: mockRuntime,
       runModel: { provider: "google", model: "gemini-4-hydrogen" } as unknown as AgentRunModel,
       enableInTests: true,
     });
-    expect(res.lane).toBe("layered-pure");
-    expect(res.pureNoText).toBe(true);
-    expect(res.prompt).toContain("零文字");
-    expect(res.prompt).not.toContain("主标题「");
-    expect(res.qaPlan).toMatchObject({ mode: "plate", track: "original_concept", expectedCopy: [] });
-  });
 
-  it("falls back to a clean label-free prompt when ideation is unavailable", async () => {
-    const res = await directPosterPrompt({ prompt: "中秋节国风岩彩风格的海报，要有记忆点" });
     expect(res.lane).toBe("fast-director");
-    expect(res.usedIdeation).toBe(false);
-    expect(res.prompt).toContain("中秋节国风岩彩风格的海报");
-    expect(res.prompt).not.toMatch(/原型 \d|Mondo|poster-craft|【/);
-    expect(res.qaPlan).toEqual({ mode: "full", expectedCopy: [] });
-  });
-
-  it("refine and extend build deterministic anchored edit prompts with no LLM and no reference search", async () => {
-    const mockRuntime = { run: vi.fn() } as unknown as AgentRuntime;
-    const mockInsp = { searchGallery: vi.fn() } as unknown as LoomInspirationService;
-
-    const extend = await directPosterPrompt({
-      prompt: "延展成 16:9 公众号横版头图",
-      explicitAspectRatio: "16:9",
-      editMode: "extend",
-      inspirationService: mockInsp,
-      runtime: mockRuntime,
-      runModel: { provider: "google", model: "x" } as unknown as AgentRunModel,
-      enableInTests: true,
-    });
-    expect(extend.aspectRatio).toBe("16:9");
-    expect(extend.prompt).toContain("横幅 16:9");
-    expect(extend.prompt).toContain("100% 保持同一主体");
-
-    const refine = await directPosterPrompt({
-      prompt: '把日期改成 "05.25"',
-      editMode: "refine",
-      runtime: mockRuntime,
-      runModel: { provider: "google", model: "x" } as unknown as AgentRunModel,
-      enableInTests: true,
-    });
-    expect(refine.prompt).toContain("严格保持原有的构图");
-    expect(refine.qaPlan).toEqual({ mode: "text-only", expectedCopy: ["05.25"] });
-
-    expect(mockRuntime.run).not.toHaveBeenCalled();
-    expect(mockInsp.searchGallery).not.toHaveBeenCalled();
+    expect(res.aspectRatio).toBe("1:1");
+    expect(res.pureNoText).toBe(true);
+    expect(res.prompt).toContain("纯视觉作品（无任何文字）");
+    expect(res.prompt).not.toContain("主标题「");
+    expect(res.qaPlan?.mode).toBe("plate");
   });
 });

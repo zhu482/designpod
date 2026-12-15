@@ -3,9 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as zlib from "node:zlib";
 import type { LoomFigmaImportResult } from "@designpod/canvas-contracts/ipc";
+import type { Actor } from "@designpod/contracts";
 import type { KiwiSchema } from "@designpod/studio-engine/figma/kiwi-decode";
 import { encodeKiwiMessage, KiwiByteBuffer } from "@designpod/studio-engine/figma/kiwi-decode";
-import type { Actor } from "@designpod/contracts";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isBlockedProxyIp } from "./loom-figma-routes.js";
@@ -357,6 +357,118 @@ describe("Figma token + official REST import routes", () => {
       status: { configured: boolean };
     };
     expect(status.status.configured).toBe(false);
+  });
+
+  it("lets Space teammates inherit the owner's Figma token while isolating outsiders and keeping owner config intact", async () => {
+    const owner: Actor = {
+      userId: "owner-1",
+      spaceId: "shared-space",
+      email: "owner@example.com",
+      isDeploymentOwner: true,
+    };
+    const teammate: Actor = {
+      userId: "teammate-1",
+      spaceId: "shared-space",
+      email: "teammate@example.com",
+    };
+    const outsider: Actor = {
+      userId: "outsider-1",
+      spaceId: "other-space",
+      email: "outsider@example.com",
+    };
+    let currentActor: Actor = owner;
+    const sharedDir = mkdtempSync(join(tmpdir(), "odb-api-figma-shared-"));
+    const sharedApp = new Hono();
+    const mounted = mountLoomRoutes(sharedApp, {
+      dataDir: sharedDir,
+      encryptionKey: "test-encryption-key-32-bytes-long",
+      sessionActor: async () => currentActor,
+      prisma: {
+        spaceMember: {
+          findMany: async ({ where }: { where: { spaceId: string } }) =>
+            where.spaceId === "shared-space" ? [{ userId: "owner-1" }] : [{ userId: "outsider-1" }],
+        },
+      } as never,
+    });
+
+    const postAs = (actor: Actor, path: string, body: unknown) => {
+      currentActor = actor;
+      return sharedApp.request(path, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    };
+
+    try {
+      await postAs(owner, "/api/loom/figma/token", { token: TOKEN });
+
+      currentActor = teammate;
+      const teammateStatus = (await (
+        await sharedApp.request("/api/loom/figma/token-status")
+      ).json()) as {
+        status: { configured: boolean; origin?: string; maskedToken?: string };
+      };
+      expect(teammateStatus.status).toEqual(
+        expect.objectContaining({
+          configured: true,
+          origin: "space",
+          maskedToken: "figd_••••9876",
+        }),
+      );
+      expect(JSON.stringify(teammateStatus)).not.toContain(TOKEN);
+
+      const imported = await postAs(teammate, "/api/loom/figma/import-url", {
+        agentId: "bot-1",
+        url: "https://www.figma.com/design/AbC123/Landing?node-id=1-2",
+      });
+      expect(imported.status).toBe(200);
+
+      // Outsider in another Space never inherits owner's token.
+      currentActor = outsider;
+      const outsiderStatus = (await (
+        await sharedApp.request("/api/loom/figma/token-status")
+      ).json()) as {
+        status: { configured: boolean };
+      };
+      expect(outsiderStatus.status.configured).toBe(false);
+
+      // Teammate DELETE only clears their own personal override and leaves owner's token intact.
+      currentActor = teammate;
+      await sharedApp.request("/api/loom/figma/token", { method: "DELETE" });
+      currentActor = owner;
+      const ownerStatusAfter = (await (
+        await sharedApp.request("/api/loom/figma/token-status")
+      ).json()) as {
+        status: { configured: boolean; origin?: string };
+      };
+      expect(ownerStatusAfter.status).toEqual(
+        expect.objectContaining({ configured: true, origin: "user" }),
+      );
+
+      // Teammate saving a personal override shows origin=user and reverts to origin=space on DELETE.
+      const memberToken = "figd_member_personal_override_1234";
+      const overrideRes = await postAs(teammate, "/api/loom/figma/token", { token: memberToken });
+      expect((await overrideRes.json()).status).toEqual(
+        expect.objectContaining({ configured: true, origin: "user", maskedToken: "figd_••••1234" }),
+      );
+      currentActor = teammate;
+      const reverted = (await (
+        await sharedApp.request("/api/loom/figma/token", { method: "DELETE" })
+      ).json()) as {
+        status: { configured: boolean; origin?: string; maskedToken?: string };
+      };
+      expect(reverted.status).toEqual(
+        expect.objectContaining({
+          configured: true,
+          origin: "space",
+          maskedToken: "figd_••••9876",
+        }),
+      );
+    } finally {
+      mounted.close();
+      rmSync(sharedDir, { recursive: true, force: true });
+    }
   });
 
   it("blocks private/loopback SSRF targets and proxies valid external images safely", async () => {

@@ -1,20 +1,3 @@
-import { t } from "@lingui/core/macro";
-import type {
-  LoomCanvasBackend,
-  LoomCanvasFileInfo,
-  LoomCanvasFileStatInfo,
-  LoomCanvasStateRecord,
-  LoomCollectorBrowserEvent,
-  LoomCollectorBrowserState,
-  LoomPersonalAssetItem,
-  LoomPersonalAssetKind,
-  LoomPersonalAssetSpaceItem,
-  LoomPresentationWorkspacePort,
-  LoomReasoningWritePort,
-  LoomVideoWorkspacePort,
-  LoomWorkspaceFileSyncPort,
-} from "@designpod/canvas-host";
-import { emitLoomCanvasEvent } from "@designpod/canvas-workbench/events";
 import type {
   DesignSystemAsset,
   DesignSystemExportBundle,
@@ -50,7 +33,10 @@ import type {
   PromptGallerySafetyResponse,
   PromptGallerySearchInput,
   PromptGallerySearchResponse,
+  PromptGallerySimilarInput,
+  PromptGallerySimilarResponse,
   UpdatePromptGallerySafetyInput,
+  WebInspirationItem,
   WebInspirationQueryInput,
   WebInspirationResponse,
 } from "@designpod/canvas-contracts/inspiration";
@@ -96,13 +82,30 @@ import type {
   LoomWorkflowSummary,
   LoomWorkflowUpdateInput,
 } from "@designpod/canvas-contracts/workflow-graph";
+import type {
+  LoomCanvasBackend,
+  LoomCanvasFileInfo,
+  LoomCanvasFileStatInfo,
+  LoomCanvasStateRecord,
+  LoomCollectorBrowserEvent,
+  LoomCollectorBrowserState,
+  LoomPersonalAssetItem,
+  LoomPersonalAssetKind,
+  LoomPersonalAssetSpaceItem,
+  LoomPresentationWorkspacePort,
+  LoomReasoningWritePort,
+  LoomVideoWorkspacePort,
+  LoomWorkspaceFileSyncPort,
+} from "@designpod/canvas-host";
+import { emitLoomCanvasEvent } from "@designpod/canvas-workbench/events";
 import type { Bot } from "@designpod/contracts";
 import type { CuratedAppCatalogEntry } from "@designpod/core";
+import { t } from "@lingui/core/macro";
 import { desktopBridge } from "../platform/desktop";
 import { clearSpaceSelection, selectedSpaceId, withSpaceHeaders } from "../query/rpc";
 import type { LoomCuratedAssistant, LoomCuratedSkill } from "./loom-marketplace-catalog";
 import { localizeLoomCuratedSkill } from "./loom-marketplace-catalog";
-import { invalidateLoomCache, DESIGNPOD_QUERY_KEYS } from "./loom-query-keys";
+import { DESIGNPOD_QUERY_KEYS, invalidateLoomCache } from "./loom-query-keys";
 
 export const DESIGNPOD_PERSONAL_ASSETS_CHANGED_EVENT = "loom:personal-assets-changed";
 
@@ -811,18 +814,52 @@ export const loomInspirationApi = {
   searchGallery(input: PromptGallerySearchInput = {}): Promise<PromptGallerySearchResponse> {
     const params = new URLSearchParams();
     if (input.q) params.set("q", input.q);
+    if (input.mode) params.set("mode", input.mode);
     if (input.source) params.set("source", input.source);
     if (input.model) params.set("model", input.model);
     if (input.tag) params.set("tag", input.tag);
     if (input.purpose) params.set("purpose", input.purpose);
+    if (input.domain) params.set("domain", input.domain);
     if (input.style) params.set("style", input.style);
     if (input.aspect) params.set("aspect", input.aspect);
+    if (input.tone) params.set("tone", input.tone);
+    if (input.hue) params.set("hue", input.hue);
+    if (input.density) params.set("density", input.density);
+    if (input.skeleton) params.set("skeleton", input.skeleton);
+    if (input.hasText) params.set("has_text", input.hasText);
+    if (input.angle) params.set("angle", input.angle);
+    if (input.excludeWords?.length) params.set("exclude_words", input.excludeWords.join(","));
     if (input.sort) params.set("sort", input.sort);
     if (input.seed !== undefined) params.set("seed", String(input.seed));
     if (input.cursor) params.set("cursor", input.cursor);
     if (input.limit !== undefined) params.set("limit", String(input.limit));
     const qs = params.toString();
     return loomJsonFetch(`/api/loom/inspiration/gallery/search${qs ? `?${qs}` : ""}`);
+  },
+  similarGallery(input: PromptGallerySimilarInput): Promise<PromptGallerySimilarResponse> {
+    return loomJsonFetch("/api/loom/inspiration/gallery/similar", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+  similarChannel(input: {
+    readonly channel: "web" | "slides" | "dataviz";
+    readonly seedId: string;
+    readonly q?: string | undefined;
+    readonly mixAlpha?: number | undefined;
+    readonly sameDomain?: boolean | undefined;
+    readonly searchId?: string | undefined;
+    readonly limit?: number | undefined;
+  }): Promise<{
+    readonly channel: string;
+    readonly seedId: string;
+    readonly items: readonly WebInspirationItem[];
+    readonly latencyMs?: number | undefined;
+  }> {
+    return loomJsonFetch("/api/loom/inspiration/channel/similar", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
   },
   getGalleryFacets(input: PromptGalleryFacetsInput = {}): Promise<PromptGalleryFacetsResponse> {
     const params = new URLSearchParams();
@@ -838,8 +875,25 @@ export const loomInspirationApi = {
   },
   getGalleryItem(
     id: string,
-  ): Promise<{ item: PromptGalleryItem | InspirationDetail["item"]; origin: "local" | "jimeng" }> {
-    return loomJsonFetch(`/api/loom/inspiration/gallery/item/${encodeURIComponent(id)}`);
+    searchId?: string,
+  ): Promise<{
+    item: PromptGalleryItem | InspirationDetail["item"];
+    origin: "local" | "jimeng" | "cloud";
+  }> {
+    const qs = searchId ? `?searchId=${encodeURIComponent(searchId)}` : "";
+    return loomJsonFetch(`/api/loom/inspiration/gallery/item/${encodeURIComponent(id)}${qs}`);
+  },
+  submitCopyrightReport(input: {
+    readonly itemId: string;
+    readonly reportType: "claim" | "takedown";
+    readonly contact: string;
+    readonly proofUrl?: string | undefined;
+    readonly note?: string | undefined;
+  }): Promise<{ ok: boolean; id: number; status: "pending" }> {
+    return loomJsonFetch("/api/loom/inspiration/gallery/copyright-report", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
   },
   getCollectStatus(): Promise<PromptGalleryCollectStatus> {
     return loomJsonFetch("/api/loom/inspiration/gallery/collect/status");

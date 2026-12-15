@@ -35,6 +35,7 @@ import {
   computeDownwardPushShifts,
   extractCanvasObstacleBoxes,
   inferArtifactGroupFromNodeKind,
+  isCanvasCardAspectMismatched,
   placeBatchCardsInGrid,
   resolveCanvasCardDefaultSize,
 } from "@designpod/canvas-contracts/canvas-layout";
@@ -6625,15 +6626,21 @@ function FlowHome({
       if (isShotVersion || isAssetVersion) {
         // Storyboard edits belong to the existing linked version workflow above.
         // Do not introduce an image-only undo that leaves its selected path stale.
+        const nextDisplay = getImageDisplaySize(meta.width, meta.height);
         setImages((current) =>
           current.map((image) =>
             image.id === id
-              ? withCanvasResultHistory(image, { ...patch, replacementRequestId: undefined }, [
-                  "path",
-                  "src",
-                  "naturalWidth",
-                  "naturalHeight",
-                ])
+              ? withCanvasResultHistory(
+                  image,
+                  {
+                    ...patch,
+                    ...(isCanvasCardAspectMismatched(image.width, image.height, meta.width, meta.height)
+                      ? { width: nextDisplay.width, height: nextDisplay.height }
+                      : {}),
+                    replacementRequestId: undefined,
+                  },
+                  ["path", "src", "naturalWidth", "naturalHeight"],
+                )
               : image,
           ),
         );
@@ -6669,9 +6676,10 @@ function FlowHome({
         width: sourceDisplay.width,
         height: sourceDisplay.height,
       };
+      const derivativeDisplay = getImageDisplaySize(meta.width, meta.height);
       const placed = placeChildCardBesideParent({
         parent: parentAnchor,
-        size: getImageDisplaySize(meta.width, meta.height),
+        size: derivativeDisplay,
         obstacles: collectVisibleCanvasObstacles(scene),
       });
       const targetX = placed.x;
@@ -6687,6 +6695,8 @@ function FlowHome({
         name: uploaded.name,
         x: targetX,
         y: targetY,
+        width: derivativeDisplay.width,
+        height: derivativeDisplay.height,
         naturalWidth: meta.width,
         naturalHeight: meta.height,
         status: "ready",
@@ -7626,6 +7636,46 @@ function FlowHome({
     return next;
   }, [images]);
 
+  function syncImageNaturalSize(
+    imageId: string,
+    width: number,
+    height: number,
+    fallbackImage?: WorkbenchImage,
+  ) {
+    if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(height) || height <= 0) return;
+    const roundedW = Math.round(width);
+    const roundedH = Math.round(height);
+    const patchImage = (image: WorkbenchImage): WorkbenchImage => {
+      const display = isCanvasCardAspectMismatched(image.width, image.height, roundedW, roundedH)
+        ? getImageDisplaySize(roundedW, roundedH)
+        : undefined;
+      return {
+        ...image,
+        naturalWidth: roundedW,
+        naturalHeight: roundedH,
+        ...(display ? { width: display.width, height: display.height } : {}),
+      };
+    };
+    setImages((current) => {
+      const list = Array.isArray(current) ? current : [];
+      if (!list.some((image) => image.id === imageId)) {
+        return fallbackImage ? [...list, patchImage(fallbackImage)] : current;
+      }
+      let changed = false;
+      const next = list.map((image) => {
+        if (image.id !== imageId) return image;
+        const needsUpdate =
+          image.naturalWidth !== roundedW ||
+          image.naturalHeight !== roundedH ||
+          isCanvasCardAspectMismatched(image.width, image.height, roundedW, roundedH);
+        if (!needsUpdate) return image;
+        changed = true;
+        return patchImage(image);
+      });
+      return changed ? next : current;
+    });
+  }
+
   const imageCallbacksHandlersRef = React.useRef({
     uploadImageFile,
     setImages,
@@ -7642,6 +7692,7 @@ function FlowHome({
     duplicateImage,
     retryImage,
     addConnectedNode,
+    syncImageNaturalSize,
   });
   imageCallbacksHandlersRef.current = {
     uploadImageFile,
@@ -7659,6 +7710,7 @@ function FlowHome({
     duplicateImage,
     retryImage,
     addConnectedNode,
+    syncImageNaturalSize,
   };
 
   // Ref-backed handlers keep object identity stable across renders while always reading latest state.
@@ -8134,7 +8186,7 @@ function FlowHome({
           status,
           taskId: task.id,
           slotId: slot.slotId,
-          ratio: slot.ratio || task.ratio || task.ratios?.[0] || "9:16",
+          ratio: (slot.ratio || task.ratio || task.ratios?.[0] || existing?.ratio) as WorkbenchImage["ratio"],
           model: slot.model,
           variant: slot.variant,
           outputIndex: slot.outputIndex,
@@ -9272,18 +9324,11 @@ function FlowHome({
                             }
                           : {}),
                       onNaturalSize: (width: number, height: number) =>
-                        setImages((current) =>
-                          current.some((image) => image.id === selectedImage.id)
-                            ? current.map((image) =>
-                                image.id === selectedImage.id &&
-                                (image.naturalWidth !== width || image.naturalHeight !== height)
-                                  ? { ...image, naturalWidth: width, naturalHeight: height }
-                                  : image,
-                              )
-                            : [
-                                ...current,
-                                { ...selectedImage, naturalWidth: width, naturalHeight: height },
-                              ],
+                        imageCallbacksHandlersRef.current.syncImageNaturalSize(
+                          selectedImage.id,
+                          width,
+                          height,
+                          selectedImage,
                         ),
                     }
                   : undefined,
@@ -9410,6 +9455,8 @@ function FlowHome({
           linkedAttachments: linkedByImageTarget.get(image.id),
           callbacks: {
             ...imageCallbacks,
+            onNaturalSize: (width: number, height: number) =>
+              imageCallbacksHandlersRef.current.syncImageNaturalSize(image.id, width, height),
             onTogglePrompt: (id: string) => {
               void toggleImagePrompt(id);
             },

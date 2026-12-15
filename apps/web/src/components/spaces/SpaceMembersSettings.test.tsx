@@ -10,7 +10,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { QueryUserProvider } from "../../lib/query/query";
 import { SpaceMembersSettings } from "./SpaceMembersSettings";
 
-const { rpc, toast } = vi.hoisted(() => ({
+const { rpc, toast, fetchLoomLocalShareStatus, setLoomLocalShareMode } = vi.hoisted(() => ({
   rpc: {
     spaces: {
       members: { list: vi.fn(), add: vi.fn(), remove: vi.fn(), leave: vi.fn() },
@@ -18,6 +18,32 @@ const { rpc, toast } = vi.hoisted(() => ({
     },
   },
   toast: vi.fn(),
+  fetchLoomLocalShareStatus: vi.fn(async () => ({
+    enabled: false,
+    mode: "lan" as const,
+    activeOrigin: "http://127.0.0.1:45173",
+    lanOrigin: "http://127.0.0.1:45173",
+    tunnelOrigin: null as string | null,
+    tunnelStatus: "idle" as const,
+    tunnelAvailable: false,
+    tunnelError: null as string | null,
+  })),
+  setLoomLocalShareMode: vi.fn(async (mode: "lan" | "tunnel") => ({
+    enabled: true,
+    mode,
+    activeOrigin:
+      mode === "tunnel" ? "https://dp-team.trycloudflare.com" : "http://192.168.1.20:45173",
+    lanOrigin: "http://192.168.1.20:45173",
+    tunnelOrigin: mode === "tunnel" ? "https://dp-team.trycloudflare.com" : null,
+    tunnelStatus: mode === "tunnel" ? ("running" as const) : ("idle" as const),
+    tunnelAvailable: true,
+    tunnelError: null as string | null,
+  })),
+}));
+
+vi.mock("../../lib/loom/loom-api-client", () => ({
+  fetchLoomLocalShareStatus,
+  setLoomLocalShareMode,
 }));
 
 vi.mock("@lingui/react/macro", () => ({
@@ -636,4 +662,49 @@ it("shows an action's failure over a failed re-read of the list", async () => {
   rpc.spaces.invites.create.mockRejectedValueOnce(new Error("link failed"));
   await act(async () => buttonNamed("Copy invite link")?.click());
   await vi.waitFor(() => expect(host.textContent).toContain("link failed"));
+});
+
+it("shows the local/tunnel share bar for space managers and toggles reachability mode", async () => {
+  fetchLoomLocalShareStatus.mockResolvedValue({
+    enabled: true,
+    mode: "lan",
+    activeOrigin: "http://192.168.1.20:45173",
+    lanOrigin: "http://192.168.1.20:45173",
+    tunnelOrigin: null,
+    tunnelStatus: "idle",
+    tunnelAvailable: true,
+    tunnelError: null,
+  });
+
+  await renderWith({ spaceName: "Home", members: [owner, member], canManage: true });
+  await vi.waitFor(() =>
+    expect(host.querySelector('[data-testid="local-invite-share-bar"]')).not.toBeNull(),
+  );
+  const initialReads = rpc.spaces.members.list.mock.calls.length;
+
+  const remoteRadio = [...host.querySelectorAll<HTMLButtonElement>('[role="radio"]')][1];
+  expect(remoteRadio).toBeDefined();
+  await act(async () => remoteRadio?.click());
+
+  await vi.waitFor(() => expect(setLoomLocalShareMode).toHaveBeenCalledWith("tunnel"));
+  await vi.waitFor(() =>
+    expect(rpc.spaces.members.list.mock.calls.length).toBeGreaterThan(initialReads),
+  );
+});
+
+it("hides the local/tunnel share bar for non-manager space members", async () => {
+  fetchLoomLocalShareStatus.mockResolvedValue({
+    enabled: true,
+    mode: "lan",
+    activeOrigin: "http://192.168.1.20:45173",
+    lanOrigin: "http://192.168.1.20:45173",
+    tunnelOrigin: null,
+    tunnelStatus: "idle",
+    tunnelAvailable: true,
+    tunnelError: null,
+  });
+
+  await renderWith({ spaceName: "Home", members: [owner, member], canManage: false });
+  await act(async () => {});
+  expect(host.querySelector('[data-testid="local-invite-share-bar"]')).toBeNull();
 });

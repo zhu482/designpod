@@ -479,4 +479,149 @@ describe("WebInspirationService App taxonomy & relocations", () => {
       "curated-app-5k:app_tactile_1",
     );
   });
+
+  it("filters out wide landscape mockups for default portrait mobile searches when portrait items exist", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "web-insp-mobile-aspect-"));
+    tempDirs.push(dir);
+    const jsonPath = path.join(dir, "web-inspiration.json");
+
+    const landscapeVideo = makeItem({
+      id: "curated-app-5k:mobile_landscape_video",
+      sourceId: "curated-app-5k-pinterest",
+      title: "横屏视频播放浮层",
+      platform: "mobile",
+      scope: "module",
+      category: "社交影音",
+      imageWidth: 1200,
+      imageHeight: 700,
+      taxonomy: {
+        taxonomyVersion: 1,
+        kind: "web",
+        tone: "dark",
+        colorHue: "blue",
+        domain: ["media"],
+        style: ["glass-3d"],
+        density: "airy",
+        aestheticScore: 9,
+        surfaceScope: "mobile-ui",
+        pageType: "media-entertainment",
+        heroMedium: "photography",
+        layout: "full-bleed",
+        surfaceCraft: "frosted-glass",
+        fontStyle: "sans",
+        appStyle: "liquid-glass",
+        viewType: "media-stage",
+        components: ["媒体播放器"],
+        visualSummary: "横屏视频播放器界面。",
+      },
+    });
+    const portraitAudio1 = makeItem({
+      id: "curated-app-5k:mobile_portrait_audio_1",
+      sourceId: "curated-app-5k-pinterest",
+      title: "竖屏空间冥想播放器",
+      platform: "mobile",
+      scope: "module",
+      category: "社交影音",
+      imageWidth: 800,
+      imageHeight: 1350,
+      taxonomy: {
+        taxonomyVersion: 1,
+        kind: "web",
+        tone: "dark",
+        colorHue: "neutral",
+        domain: ["media"],
+        style: ["glass-3d"],
+        density: "airy",
+        aestheticScore: 9,
+        surfaceScope: "mobile-ui",
+        pageType: "media-entertainment",
+        heroMedium: "photography",
+        layout: "full-bleed",
+        surfaceCraft: "frosted-glass",
+        fontStyle: "sans",
+        appStyle: "liquid-glass",
+        viewType: "media-stage",
+        components: ["媒体播放器"],
+        visualSummary: "竖屏全屏摄影配液态玻璃控制钮的音乐播放器。",
+      },
+    });
+    const portraitAudio2 = makeItem({
+      id: "curated-app-5k:mobile_portrait_audio_2",
+      sourceId: "curated-app-5k-pinterest",
+      title: "竖屏播客声景页",
+      platform: "mobile",
+      scope: "module",
+      category: "社交影音",
+      imageWidth: 780,
+      imageHeight: 1400,
+      taxonomy: {
+        taxonomyVersion: 1,
+        kind: "web",
+        tone: "dark",
+        colorHue: "blue",
+        domain: ["media"],
+        style: ["glass-3d"],
+        density: "airy",
+        aestheticScore: 8,
+        surfaceScope: "mobile-ui",
+        pageType: "media-entertainment",
+        heroMedium: "photography",
+        layout: "full-bleed",
+        surfaceCraft: "frosted-glass",
+        fontStyle: "sans",
+        appStyle: "liquid-glass",
+        viewType: "media-stage",
+        components: ["媒体播放器"],
+        visualSummary: "竖屏播客声景页。",
+      },
+    });
+    const portraitAudio3 = makeItem({
+      id: "curated-app-5k:mobile_portrait_audio_3",
+      sourceId: "curated-app-5k-pinterest",
+      title: "竖屏睡眠助眠音频页",
+      platform: "mobile",
+      scope: "module",
+      category: "社交影音",
+      imageWidth: 750,
+      imageHeight: 1334,
+      taxonomy: {
+        taxonomyVersion: 1,
+        kind: "web",
+        tone: "dark",
+        colorHue: "purple",
+        domain: ["media"],
+        style: ["glass-3d"],
+        density: "airy",
+        aestheticScore: 8,
+        surfaceScope: "mobile-ui",
+        pageType: "media-entertainment",
+        heroMedium: "photography",
+        layout: "full-bleed",
+        surfaceCraft: "frosted-glass",
+        fontStyle: "sans",
+        appStyle: "liquid-glass",
+        viewType: "media-stage",
+        components: ["媒体播放器"],
+        visualSummary: "竖屏睡眠助眠音频播放页。",
+      },
+    });
+
+    fs.writeFileSync(
+      jsonPath,
+      JSON.stringify({
+        updatedAt: new Date().toISOString(),
+        items: [landscapeVideo, portraitAudio1, portraitAudio2, portraitAudio3],
+        sourceStatus: {},
+      }),
+      "utf8",
+    );
+
+    const service = new WebInspirationService(dir);
+    const res = service.search(
+      { platform: "mobile", appStyle: "liquid-glass", viewType: "media-stage", limit: 3 },
+      { triggerAutoRefresh: false, diversify: true },
+    );
+    expect(res.items.map((x) => x.id)).not.toContain("curated-app-5k:mobile_landscape_video");
+    expect(res.items[0]?.id).toMatch(/^curated-app-5k:mobile_portrait_audio_/);
+  });
 });

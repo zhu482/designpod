@@ -29,11 +29,14 @@ import {
 import { compileDesignSystemSpec } from "../design-system/compiler.js";
 import type { BuiltInDesignSystemPreset } from "../design-system/presets.js";
 import { BUILT_IN_DESIGN_SYSTEM_PRESETS } from "../design-system/presets.js";
+import { CloudAestheticSearchClient } from "../inspiration/cloud-search-client.js";
 import { assertOutboundHttpUrl } from "../inspiration/public-fetch.js";
 import {
   buildWebDiversityStyleKey,
   buildWebReferenceCraftBrief,
 } from "../inspiration/web-grounding-core.js";
+import type { ReferenceOrigin, ReferenceStrategy } from "../reference-hub.js";
+import { parseReferenceStrategy } from "../reference-hub.js";
 
 export type WebpageTrack = "c-side-showcase" | "b-side-admin" | "b-side-dashboard";
 
@@ -81,6 +84,8 @@ export interface MatchedV4DesignSystem {
   readonly coverImageUrl?: string;
   readonly liveUrl?: string;
   readonly score: number;
+  readonly isCustom?: boolean;
+  readonly origin?: ReferenceOrigin;
 }
 
 export interface WebDesignReferenceResolution {
@@ -123,12 +128,12 @@ export function classifyWebpageTrack(prompt: string, designSystemText?: string):
   const hay = raw.toLowerCase();
 
   const isDashboard =
-    /(?:仪表盘|监控台|监控大屏|数据看板|观测视图|实时监控|集群监控|指标看板|bi\s*看板|数据大屏|dashboard|telemetry|observability|analytics\s+panel|metrics\s+console|monitoring\s+ui|ops\s+console)/i.test(
+    /(?:仪表盘|监控台|监控大屏|数据看板|观测视图|实时监控|集群监控|指标看板|bi\s*看板|数据大屏|毛利测算|投放台|分析台|dashboard|telemetry|observability|analytics\s+panel|metrics\s+console|monitoring\s+ui|ops\s+console)/i.test(
       hay,
     );
 
   const isAdmin =
-    /(?:b\s*端|后台管理|管理后台|管理系统|后台页面|运营后台|订单履约|库存调度|仓储|wms|erp|crm|oa\s*系统|工单系统|审批流|权限管理|数据表格|批量操作|调拨单|控制台页面|admin\s+panel|admin\s+console|backoffice|back-office|management\s+console|order\s+management|inventory\s+console)/i.test(
+    /(?:b\s*端|后台管理|管理后台|管理系统|后台页面|运营后台|订单履约|库存调度|仓储|wms|erp|crm|oa\s*系统|工单系统|审批流|权限管理|数据表格|批量操作|调拨单|控制台页面|工作台|协作台|剪辑台|软件界面|应用界面|工作区|ai\s*副驾|编辑器|播放器|设置页|移动端\s*(?:app|应用|界面)|手机端|伴侣\s*app|app\s*(?:界面|ui|原型)|ios\b|android\b|mobile\s*(?:ui|app|screen)|admin\s+panel|admin\s+console|backoffice|back-office|management\s+console|order\s+management|inventory\s+console|workbench|copilot|kanban|editor\s+ui|media\s+player|settings\s+page)/i.test(
       hay,
     );
 
@@ -706,9 +711,7 @@ function pickLocalInspirationRefs(
   return selected;
 }
 
-function readV4SummariesFromIndex(
-  candidate: string,
-): {
+function readV4SummariesFromIndex(candidate: string): {
   filePath: string;
   mtimeMs: number;
   size: number;
@@ -727,6 +730,58 @@ function readV4SummariesFromIndex(
   } catch {
     return null;
   }
+}
+
+function readCustomSummariesFromIndex(candidate: string): DesignSystemAssetSummary[] {
+  try {
+    if (!existsSync(candidate)) return [];
+    const parsed = JSON.parse(readFileSync(candidate, "utf8")) as {
+      summaries?: DesignSystemAssetSummary[];
+    };
+    return Array.isArray(parsed.summaries)
+      ? parsed.summaries
+          .filter((s) => Boolean(s && !s.isPreset && s.id && s.name))
+          .map((s) => ({
+            ...s,
+            tags: Array.isArray(s.tags) ? s.tags : [],
+            previewSwatches: Array.isArray(s.previewSwatches) ? s.previewSwatches : [],
+          }))
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Loads user-created (custom, `!isPreset`) Design Systems strictly from the active space.
+ * Never leaks custom Design Systems from other spaces.
+ */
+export function loadLocalCustomDesignSystems(
+  dataDir?: string,
+  spaceId?: string,
+): readonly DesignSystemAssetSummary[] {
+  const cleanSpace = spaceId?.trim() || "default";
+  const candidates: string[] = [];
+  if (dataDir) {
+    candidates.push(
+      path.join(dataDir, "loom-engine", "design-systems", cleanSpace, "index.json"),
+      path.join(dataDir, "design-systems", cleanSpace, "index.json"),
+    );
+  } else {
+    candidates.push(
+      path.resolve(process.cwd(), "data/loom-engine/design-systems", cleanSpace, "index.json"),
+    );
+  }
+  const seen = new Set<string>();
+  const out: DesignSystemAssetSummary[] = [];
+  for (const filePath of candidates) {
+    for (const item of readCustomSummariesFromIndex(filePath)) {
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      out.push(item);
+    }
+  }
+  return out;
 }
 
 export function loadLocalV4DesignSystems(
@@ -986,9 +1041,42 @@ export function pickMatchingV4DesignSystem(
   };
 }
 
+function pickMatchingCustomDesignSystem(
+  summaries: readonly DesignSystemAssetSummary[],
+  prompt: string,
+  track: WebpageTrack,
+  strategy: ReferenceStrategy,
+): MatchedV4DesignSystem | undefined {
+  if (summaries.length === 0 || !prompt.trim()) return undefined;
+  const ctx = createV4ScoreContext(prompt, track);
+  const candidates: Array<{ summary: DesignSystemAssetSummary; score: number }> = [];
+  for (const s of summaries) {
+    const hit = scoreV4Summary(s, ctx, false);
+    const minThreshold = strategy === "library_only" ? 4 : 10;
+    const minDomains = strategy === "library_only" ? 0 : 1;
+    if (!hit.excluded && hit.score >= minThreshold && hit.domainHits >= minDomains) {
+      candidates.push({ summary: s, score: hit.score });
+    }
+  }
+  if (candidates.length === 0) return undefined;
+  candidates.sort((a, b) => b.score - a.score);
+  const best = candidates[0]!;
+  return {
+    id: best.summary.id,
+    name: best.summary.name,
+    ...(best.summary.coverImageUrl ? { coverImageUrl: best.summary.coverImageUrl } : {}),
+    ...(best.summary.liveUrl ? { liveUrl: best.summary.liveUrl } : {}),
+    score: best.score,
+    isCustom: true,
+    origin: "personal-library",
+  };
+}
+
 /**
- * Builds a diverse, always-non-empty shortlist of v4 design systems for semantic LLM selection.
- * Never returns `[]` as long as a non-empty v4 library exists, even for novel prompts with 0 keyword hits.
+ * Builds a diverse shortlist of design systems for semantic LLM selection.
+ * Under `library_first` (default), relevant active-space custom Design Systems rank above official
+ * v4 presets; `library_only` restricts to custom DS; `inspiration_only` uses official presets only;
+ * `off` returns `[]`.
  */
 export function buildV4DesignSystemShortlist(input: {
   readonly dataDir?: string;
@@ -997,8 +1085,20 @@ export function buildV4DesignSystemShortlist(input: {
   readonly title?: string;
   readonly track: WebpageTrack;
   readonly limit?: number;
+  readonly referenceStrategy?: ReferenceStrategy | undefined;
 }): readonly DesignSystemAssetSummary[] {
-  const summaries = loadLocalV4DesignSystems(input.dataDir, input.spaceId);
+  const strategy = parseReferenceStrategy(input.referenceStrategy, "library_first");
+  if (strategy === "off") return [];
+
+  const customSummaries =
+    strategy === "library_first" || strategy === "library_only"
+      ? loadLocalCustomDesignSystems(input.dataDir, input.spaceId)
+      : [];
+  const presetSummaries =
+    strategy === "library_first" || strategy === "inspiration_only"
+      ? loadLocalV4DesignSystems(input.dataDir, input.spaceId)
+      : [];
+  const summaries = [...customSummaries, ...presetSummaries];
   if (summaries.length === 0) return [];
 
   const limit = Math.max(1, Math.min(32, Math.round(input.limit ?? 16)));
@@ -1008,12 +1108,19 @@ export function buildV4DesignSystemShortlist(input: {
   const scorePass = (allowExclude: boolean) => {
     const list: Array<{ summary: DesignSystemAssetSummary; score: number }> = [];
     for (const s of summaries) {
-      const hit = scoreV4Summary(s, ctx, allowExclude);
+      const isCustom = !s.isPreset;
+      const hit = scoreV4Summary(s, ctx, isCustom ? false : allowExclude);
       if (hit.excluded) continue;
+      // Under `library_first`, only promote custom Design Systems that actually relate to the query
+      // so an unrelated personal spec does not hijack a fresh topic.
+      if (isCustom && strategy === "library_first" && hit.score <= 0) continue;
       const tax = s.taxonomy ?? projectDesignSystemToWebTaxonomy(s);
       const isDark = s.previewTheme?.isDark === true;
       let softScore = hit.score + (s.auditPassed ? 3 : 0) + (s.coverImageUrl ? 2 : 0);
       softScore += Math.max(0, Math.min(10, tax.aestheticScore ?? 7)) * 0.5;
+      if (isCustom) {
+        softScore += 18;
+      }
       // Unless dark mode is requested on showcase pages, favor clean light/editorial systems
       // so fallback candidates suit reading, history, and general editorial experiences cleanly.
       if (input.track === "c-side-showcase" && !ctx.wantsDark && !ctx.wantsLight) {
@@ -1065,10 +1172,12 @@ export function retrieveWebDesignReference(input: {
   explicitDesignSystem?: { readonly name: string; readonly markdown: string };
   fastMode?: boolean;
   excludePresetIds?: readonly string[];
+  referenceStrategy?: ReferenceStrategy | undefined;
 }): WebDesignReferenceResolution {
   const start = Date.now();
   const fullQuery = `${input.title ?? ""}\n${input.prompt}`.trim();
   const track = classifyWebpageTrack(fullQuery, input.explicitDesignSystem?.markdown);
+  const strategy = parseReferenceStrategy(input.referenceStrategy, "library_first");
 
   // L0: User explicitly attached or recalled a DESIGN.md
   if (input.explicitDesignSystem?.markdown?.trim()) {
@@ -1088,16 +1197,47 @@ export function retrieveWebDesignReference(input: {
   const preset = selectPresetForTrackAndPrompt(track, fullQuery, input.excludePresetIds);
   const presetMarkdown = compileDesignSystemSpec(preset.ir).markdown;
   const compactTokensBlock = formatCompactPresetTokens(preset);
-  const v4Summaries = input.fastMode ? [] : loadLocalV4DesignSystems(input.dataDir, input.spaceId);
-  const matchedDesignSystem = input.fastMode
-    ? undefined
-    : pickMatchingV4DesignSystem(v4Summaries, fullQuery, track);
+
+  if (strategy === "off") {
+    return {
+      track,
+      level: "L2-preset",
+      presetId: preset.presetId,
+      presetName: preset.ir.name,
+      presetMarkdown,
+      compactTokensBlock,
+      inspirationRefs: [],
+      promptBlock: compactTokensBlock,
+      retrievalMs: Date.now() - start,
+    };
+  }
+
+  const customSummaries =
+    !input.fastMode && (strategy === "library_first" || strategy === "library_only")
+      ? loadLocalCustomDesignSystems(input.dataDir, input.spaceId)
+      : [];
+  const matchedCustom = pickMatchingCustomDesignSystem(customSummaries, fullQuery, track, strategy);
+
+  const v4Summaries =
+    !input.fastMode &&
+    !matchedCustom &&
+    (strategy === "library_first" || strategy === "inspiration_only")
+      ? loadLocalV4DesignSystems(input.dataDir, input.spaceId)
+      : [];
+  const matchedPreset = !matchedCustom
+    ? pickMatchingV4DesignSystem(v4Summaries, fullQuery, track)
+    : undefined;
+  const matchedDesignSystem: MatchedV4DesignSystem | undefined =
+    matchedCustom ??
+    (matchedPreset ? { ...matchedPreset, origin: "public-inspiration" } : undefined);
   const matchedDsLine = matchedDesignSystem
-    ? `[官方 v4.0 设计系统自动匹配：${matchedDesignSystem.name}（id: ${matchedDesignSystem.id}）${matchedDesignSystem.coverImageUrl ? " · 已附带真实视觉封面截图参考" : ""}]`
+    ? matchedDesignSystem.isCustom
+      ? `[用户自建设计规范优先匹配：${matchedDesignSystem.name}（id: ${matchedDesignSystem.id}）${matchedDesignSystem.coverImageUrl ? " · 已附带封面截图参考" : ""}]`
+      : `[官方 v4.0 设计系统自动匹配：${matchedDesignSystem.name}（id: ${matchedDesignSystem.id}）${matchedDesignSystem.coverImageUrl ? " · 已附带真实视觉封面截图参考" : ""}]`
     : undefined;
 
-  // B-side admin & dashboard go straight to L2 B-side shared presets (plus optional matched v4 spec)
-  if (track !== "c-side-showcase" || input.fastMode) {
+  // B-side admin & dashboard or `library_only` skip L1 public web inspiration
+  if (track !== "c-side-showcase" || input.fastMode || strategy === "library_only") {
     return {
       track,
       level: "L2-preset",
@@ -1149,6 +1289,99 @@ export function retrieveWebDesignReference(input: {
     promptBlock: matchedDsLine ? `${matchedDsLine}\n\n${compactTokensBlock}` : compactTokensBlock,
     retrievalMs: Date.now() - start,
   };
+}
+
+const cloudWebRetriever = new CloudAestheticSearchClient();
+
+/**
+ * Cloud-first async variant of `retrieveWebDesignReference`:
+ * Uses the unified cloud inspiration API (`/v1/search`, `channel: "web"`) for L1 references
+ * instead of reading local `web-inspiration.json` from disk, falling back cleanly when offline.
+ */
+export async function retrieveWebDesignReferenceAsync(input: {
+  prompt: string;
+  title?: string;
+  dataDir?: string;
+  spaceId?: string;
+  explicitDesignSystem?: { readonly name: string; readonly markdown: string };
+  fastMode?: boolean;
+  excludePresetIds?: readonly string[];
+  referenceStrategy?: ReferenceStrategy | undefined;
+}): Promise<WebDesignReferenceResolution> {
+  const start = Date.now();
+  const base = retrieveWebDesignReference({ ...input, fastMode: true });
+  if (
+    base.level === "L0-explicit" ||
+    input.fastMode ||
+    input.referenceStrategy === "off" ||
+    input.referenceStrategy === "library_only"
+  ) {
+    return base;
+  }
+
+  // Re-run full sync resolution only for local custom/v4 DS matching + preset baseline when not fastMode
+  const strategy = parseReferenceStrategy(input.referenceStrategy, "library_first");
+  const fullQuery = `${input.title ?? ""}\n${input.prompt}`.trim();
+  const track = base.track;
+  if (track !== "c-side-showcase" || !cloudWebRetriever.isConfigured()) {
+    return retrieveWebDesignReference(input);
+  }
+
+  const customSummaries =
+    strategy === "library_first" ? loadLocalCustomDesignSystems(input.dataDir, input.spaceId) : [];
+  const matchedCustom = pickMatchingCustomDesignSystem(customSummaries, fullQuery, track, strategy);
+  const v4Summaries = !matchedCustom ? loadLocalV4DesignSystems(input.dataDir, input.spaceId) : [];
+  const matchedPreset = !matchedCustom
+    ? pickMatchingV4DesignSystem(v4Summaries, fullQuery, track)
+    : undefined;
+  const matchedDesignSystem: MatchedV4DesignSystem | undefined =
+    matchedCustom ??
+    (matchedPreset ? { ...matchedPreset, origin: "public-inspiration" } : undefined);
+  const matchedDsLine = matchedDesignSystem
+    ? matchedDesignSystem.isCustom
+      ? `[用户自建设计规范优先匹配：${matchedDesignSystem.name}（id: ${matchedDesignSystem.id}）${matchedDesignSystem.coverImageUrl ? " · 已附带封面截图参考" : ""}]`
+      : `[官方 v4.0 设计系统自动匹配：${matchedDesignSystem.name}（id: ${matchedDesignSystem.id}）${matchedDesignSystem.coverImageUrl ? " · 已附带真实视觉封面截图参考" : ""}]`
+    : undefined;
+
+  try {
+    const cloudRes = await cloudWebRetriever.searchChannel("web", {
+      q: fullQuery.slice(0, 260),
+      platform: "web",
+      limit: 4,
+    });
+    const refs: RetrievedInspirationRef[] = cloudRes.items.slice(0, 3).map((item) => ({
+      id: item.id,
+      title: item.title,
+      scope: item.scope === "full-site" ? "full-site" : "module",
+      category: item.category,
+      styles: item.styles ?? [],
+      description: (item.description ?? "").trim().slice(0, 220),
+      ...(item.thumbnailUrl ? { thumbnailUrl: item.thumbnailUrl } : {}),
+      ...(item.liveUrl ? { liveUrl: item.liveUrl } : {}),
+      ...(item.detailUrl ? { detailUrl: item.detailUrl } : {}),
+      ...(item.sourceName ? { sourceName: item.sourceName } : {}),
+      ...(item.taxonomy ? { taxonomy: item.taxonomy } : {}),
+    }));
+    if (refs.length > 0) {
+      return {
+        ...base,
+        level: "L1-inspiration",
+        ...(matchedDesignSystem ? { matchedDesignSystem } : {}),
+        inspirationRefs: refs,
+        promptBlock: [
+          ...(matchedDsLine ? [matchedDsLine, ""] : []),
+          formatReferenceSummaryBlock(refs),
+          "",
+          base.compactTokensBlock ?? base.promptBlock,
+        ].join("\n"),
+        retrievalMs: Date.now() - start,
+      };
+    }
+  } catch {
+    // Non-blocking: fall back to sync preset/local resolution below.
+  }
+
+  return retrieveWebDesignReference(input);
 }
 
 function formatReferenceSummaryBlock(refs: readonly RetrievedInspirationRef[]): string {

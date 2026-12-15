@@ -124,7 +124,9 @@ describe("ComposerQueueTray", () => {
     act(() => {
       rows[0]!.querySelector<HTMLButtonElement>('[data-testid="queue-item-edit"]')!.click();
     });
-    const editInput = host.querySelector<HTMLInputElement>('[data-testid="queue-item-edit-input"]')!;
+    const editInput = host.querySelector<HTMLInputElement>(
+      '[data-testid="queue-item-edit-input"]',
+    )!;
     expect(editInput.value).toBe("打开百度搜索建筑图");
     act(() => {
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
@@ -156,5 +158,85 @@ describe("ComposerQueueTray", () => {
       host.querySelector<HTMLButtonElement>('[data-testid="queue-clear-btn"]')!.click();
     });
     expect(onClear).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows sender avatars/names, hides teammate mutation controls for non-owners, and locks send-now during a teammate run", () => {
+    const zzh = { id: "user-zzh", name: "zzh", image: "https://cdn.example/zzh.png" };
+    const alice = { id: "user-alice", name: "Alice", image: null };
+    const sharedItems: QueuedComposerMessage[] = [
+      makeItem("q-own", "帮我看看百度", { author: zzh, contextLabels: ["未命名项目 1"] }),
+      makeItem("q-alice", "调整首页网格间距", { author: alice }),
+    ];
+
+    act(() =>
+      root.render(
+        <ComposerQueueTray
+          items={sharedItems}
+          paused={false}
+          running={true}
+          meId={zzh.id}
+          canManageAll={false}
+          activeRunUserId={alice.id}
+          onSendNow={vi.fn()}
+          onUpdateText={vi.fn()}
+          onReorder={vi.fn()}
+          onRemove={vi.fn()}
+          onResume={vi.fn()}
+          onClear={vi.fn()}
+        />,
+      ),
+    );
+
+    const rows = host.querySelectorAll('[data-testid="composer-queue-item"]');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.getAttribute("data-own-item")).toBe("true");
+    expect(rows[0]!.getAttribute("draggable")).toBe("true");
+    expect(rows[0]!.querySelector('[data-testid="queue-item-author"]')?.textContent).toContain(
+      "zzh",
+    );
+    expect(
+      rows[0]!.querySelector('[data-testid="queue-item-author"] img')?.getAttribute("src"),
+    ).toBe("https://cdn.example/zzh.png");
+    const sendNowBtn = rows[0]!.querySelector<HTMLButtonElement>(
+      '[data-testid="queue-item-send-now"]',
+    )!;
+    expect(sendNowBtn.disabled).toBe(true);
+    expect(sendNowBtn.title).toContain("Another member's task is running");
+
+    // Teammate row for non-owner: author badge rendered, zero mutation actions, non-draggable.
+    expect(rows[1]!.getAttribute("data-own-item")).toBe("false");
+    expect(rows[1]!.getAttribute("draggable")).toBe("false");
+    expect(rows[1]!.querySelector('[data-testid="queue-item-author"]')?.textContent).toContain(
+      "Alice",
+    );
+    expect(rows[1]!.querySelector('[data-testid="queue-item-send-now"]')).toBeNull();
+    expect(rows[1]!.querySelector('[data-testid="queue-item-edit"]')).toBeNull();
+    expect(rows[1]!.querySelector('[data-testid="queue-item-remove"]')).toBeNull();
+    expect(host.querySelector('[data-testid="queue-clear-btn"]')).not.toBeNull();
+
+    // When space owner views teammate row (and has no own items): Clear is hidden, teammate row allows drag + remove (not edit/send-now).
+    act(() =>
+      root.render(
+        <ComposerQueueTray
+          items={[makeItem("q-alice-only", "调整首页网格间距", { author: alice })]}
+          paused={false}
+          running={false}
+          meId={zzh.id}
+          canManageAll={true}
+          onSendNow={vi.fn()}
+          onUpdateText={vi.fn()}
+          onReorder={vi.fn()}
+          onRemove={vi.fn()}
+          onResume={vi.fn()}
+          onClear={vi.fn()}
+        />,
+      ),
+    );
+    expect(host.querySelector('[data-testid="queue-clear-btn"]')).toBeNull();
+    const ownerViewRow = host.querySelector('[data-testid="composer-queue-item"]')!;
+    expect(ownerViewRow.getAttribute("draggable")).toBe("true");
+    expect(ownerViewRow.querySelector('[data-testid="queue-item-remove"]')).not.toBeNull();
+    expect(ownerViewRow.querySelector('[data-testid="queue-item-edit"]')).toBeNull();
+    expect(ownerViewRow.querySelector('[data-testid="queue-item-send-now"]')).toBeNull();
   });
 });

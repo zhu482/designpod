@@ -26,6 +26,8 @@ import {
   extractCanvasObstacleBoxes,
   extractCanvasViewportHint,
   inferArtifactGroupFromNodeKind,
+  isCanvasCardAspectMismatched,
+  resolveCanonicalImageCardSize,
   resolveCanvasCardDefaultSize,
   resolveImageAspectSize,
   resolveVideoAspectSize,
@@ -1825,20 +1827,7 @@ function resolveOpCardStatus(
   return undefined;
 }
 
-const IMAGE_ASPECT_SIZES: Record<string, { width: number; height: number }> = {
-  "1:1": { width: 320, height: 320 },
-  "2:3": { width: 240, height: 360 },
-  "3:2": { width: 420, height: 280 },
-  "3:4": { width: 270, height: 360 },
-  "4:3": { width: 420, height: 315 },
-  "4:5": { width: 288, height: 360 },
-  "5:4": { width: 400, height: 320 },
-  "9:16": { width: 203, height: 360 },
-  "16:9": { width: 420, height: 236 },
-  "21:9": { width: 462, height: 198 },
-};
-
-const VALID_VIDEO_ASPECTS = new Set(["16:9", "9:16", "1:1", "4:3", "3:4"]);
+const VALID_VIDEO_ASPECTS = new Set(["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"]);
 
 function omitRecordKey(record: LoomCanvasRecord, key: string): LoomCanvasRecord {
   if (!Object.hasOwn(record, key)) return record;
@@ -2330,7 +2319,25 @@ export function applyQueuedOp(
         const prevTask = isDynamicRecord(item.videoTask) ? toCanvasRecord(item.videoTask) : {};
         const validAspect =
           aspectRatio && VALID_VIDEO_ASPECTS.has(aspectRatio) ? aspectRatio : undefined;
-        if (validAspect) updated.videoAspect = validAspect;
+        if (validAspect) {
+          updated.videoAspect = validAspect;
+          if (typeof rawOp.width !== "number" && typeof rawOp.height !== "number") {
+            const targetSize = resolveVideoAspectSize(validAspect);
+            const prevW = typeof item.width === "number" ? item.width : undefined;
+            const prevH = typeof item.height === "number" ? item.height : undefined;
+            const wasGeneratingOrEmpty =
+              item.status === "generating" ||
+              typeof item.projectFilePath !== "string" ||
+              !item.projectFilePath;
+            if (
+              wasGeneratingOrEmpty ||
+              isCanvasCardAspectMismatched(prevW, prevH, targetSize.width, targetSize.height)
+            ) {
+              updated.width = targetSize.width;
+              updated.height = targetSize.height;
+            }
+          }
+        }
         if (promptText !== undefined) updated.videoPrompt = promptText;
         if (status === "generating") {
           updated.status = "generating";
@@ -2498,9 +2505,60 @@ export function applyQueuedOp(
       return stampAiTouched(nextState, [id], phase);
     }
 
+    const opNaturalWidth =
+      typeof rawOp.naturalWidth === "number" &&
+      Number.isFinite(rawOp.naturalWidth) &&
+      rawOp.naturalWidth > 0
+        ? Math.round(rawOp.naturalWidth)
+        : undefined;
+    const opNaturalHeight =
+      typeof rawOp.naturalHeight === "number" &&
+      Number.isFinite(rawOp.naturalHeight) &&
+      rawOp.naturalHeight > 0
+        ? Math.round(rawOp.naturalHeight)
+        : undefined;
     const nextImages = images.map((item) => {
       if (item.id !== id) return item;
       changed = true;
+      const replacedFileWithoutNewDims =
+        Boolean(file) &&
+        file !== item.path &&
+        (opNaturalWidth === undefined || opNaturalHeight === undefined);
+      const effectiveNaturalWidth =
+        opNaturalWidth ??
+        (replacedFileWithoutNewDims ||
+        typeof item.naturalWidth !== "number" ||
+        !Number.isFinite(item.naturalWidth) ||
+        item.naturalWidth <= 0
+          ? undefined
+          : Math.round(item.naturalWidth));
+      const effectiveNaturalHeight =
+        opNaturalHeight ??
+        (replacedFileWithoutNewDims ||
+        typeof item.naturalHeight !== "number" ||
+        !Number.isFinite(item.naturalHeight) ||
+        item.naturalHeight <= 0
+          ? undefined
+          : Math.round(item.naturalHeight));
+      const effectiveAspectRatio =
+        aspectRatio || (typeof item.ratio === "string" ? item.ratio.trim() : undefined);
+      const canonicalSize =
+        typeof rawOp.width !== "number" && typeof rawOp.height !== "number"
+          ? resolveCanonicalImageCardSize({
+              naturalWidth: effectiveNaturalWidth,
+              naturalHeight: effectiveNaturalHeight,
+              aspectRatio: effectiveAspectRatio,
+            })
+          : undefined;
+      const prevW = typeof item.width === "number" ? item.width : undefined;
+      const prevH = typeof item.height === "number" ? item.height : undefined;
+      const wasGeneratingOrEmpty =
+        item.status === "generating" || typeof item.path !== "string" || !item.path;
+      const shouldSyncAspectSize =
+        canonicalSize !== undefined &&
+        (wasGeneratingOrEmpty ||
+          isCanvasCardAspectMismatched(prevW, prevH, canonicalSize.width, canonicalSize.height));
+
       let nextImage: LoomCanvasRecord = {
         ...item,
         ...(typeof rawOp.title === "string"
@@ -2514,15 +2572,24 @@ export function applyQueuedOp(
         ...(aspectRatio ? { ratio: aspectRatio } : {}),
         ...(taskId ? { taskId } : {}),
         ...(file ? { path: file } : {}),
+        ...(opNaturalWidth ? { naturalWidth: opNaturalWidth } : {}),
+        ...(opNaturalHeight ? { naturalHeight: opNaturalHeight } : {}),
         ...(typeof rawOp.x === "number" && Number.isFinite(rawOp.x) ? { x: rawOp.x } : {}),
         ...(typeof rawOp.y === "number" && Number.isFinite(rawOp.y) ? { y: rawOp.y } : {}),
         ...(typeof rawOp.width === "number" && Number.isFinite(rawOp.width)
           ? { width: rawOp.width }
-          : {}),
+          : shouldSyncAspectSize
+            ? { width: canonicalSize.width }
+            : {}),
         ...(typeof rawOp.height === "number" && Number.isFinite(rawOp.height)
           ? { height: rawOp.height }
-          : {}),
+          : shouldSyncAspectSize
+            ? { height: canonicalSize.height }
+            : {}),
       };
+      if (replacedFileWithoutNewDims) {
+        nextImage = omitRecordKey(omitRecordKey(nextImage, "naturalWidth"), "naturalHeight");
+      }
       if (status === "generating") {
         nextImage.status = "generating";
         nextImage.generatingStartedAt = Date.now();
@@ -3023,9 +3090,7 @@ export function applyQueuedOp(
         : typeof rawOp.ratio === "string"
           ? rawOp.ratio.trim()
           : "";
-    const ratioSize = ratioRaw
-      ? (IMAGE_ASPECT_SIZES[ratioRaw] ?? resolveImageAspectSize(ratioRaw))
-      : undefined;
+    const ratioSize = ratioRaw ? resolveImageAspectSize(ratioRaw) : undefined;
     const naturalWidth =
       typeof rawOp.naturalWidth === "number" &&
       Number.isFinite(rawOp.naturalWidth) &&
@@ -3038,12 +3103,13 @@ export function applyQueuedOp(
       rawOp.naturalHeight > 0
         ? Math.round(rawOp.naturalHeight)
         : undefined;
-    const naturalDisplay =
-      naturalWidth && naturalHeight
-        ? estimateCanvasImageDisplaySize(naturalWidth, naturalHeight)
-        : undefined;
-    const width = finiteNumber(rawOp.width, naturalDisplay?.width ?? ratioSize?.width ?? 320);
-    const height = finiteNumber(rawOp.height, naturalDisplay?.height ?? ratioSize?.height ?? 240);
+    const canonicalSize = resolveCanonicalImageCardSize({
+      naturalWidth,
+      naturalHeight,
+      aspectRatio: ratioRaw,
+    });
+    const width = finiteNumber(rawOp.width, canonicalSize?.width ?? 320);
+    const height = finiteNumber(rawOp.height, canonicalSize?.height ?? 240);
     const upstreamNodeId = resolveUpstreamNodeId(rawOp);
     const fallback = computeNextGridPosition(
       basicNodes,

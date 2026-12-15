@@ -1,6 +1,5 @@
-import { ORPCError } from "@orpc/server";
 import { spaceInvitationEmail } from "@designpod/auth";
-import type { Actor, SpaceNavigation } from "@designpod/contracts";
+import type { Actor, SpaceMemberPreview, SpaceNavigation } from "@designpod/contracts";
 import type { createGroupRepos, createRepos, PrismaClient } from "@designpod/db";
 import {
   acceptSpaceInvite,
@@ -28,6 +27,7 @@ import {
   setSpaceSettingOverride,
   spaceSettingOverrides,
 } from "@designpod/db";
+import { ORPCError } from "@orpc/server";
 import { hasChatHistory } from "../account/first-bot.js";
 import { otherSpaceOfBot, otherSpaceOfGroup } from "../bots/bot-space.js";
 import { invitationRecipientKey, sendInvitationEmail } from "../email/invitation-email.js";
@@ -407,6 +407,7 @@ async function memberSpaceNavigation(
     contentGroups,
     deletedBots,
     guestSpaces,
+    spaceMemberRows,
   ] = await Promise.all([
     repos.listBots(actor),
     groupRepos.listGroups(actor),
@@ -439,8 +440,33 @@ async function memberSpaceNavigation(
       select: { spaceId: true },
       distinct: ["spaceId"],
     }),
+    deps.prisma.spaceMember.findMany({
+      where: { spaceId: { in: spaceIds } },
+      select: {
+        spaceId: true,
+        userId: true,
+        role: true,
+        member: { select: { user: { select: { name: true, image: true } } } },
+      },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    }),
   ]);
   const withGuests = new Set(guestSpaces.map((row) => row.spaceId));
+  const membersBySpace = new Map<string, SpaceMemberPreview[]>();
+  for (const row of spaceMemberRows) {
+    const list = membersBySpace.get(row.spaceId) ?? [];
+    list.push({
+      userId: row.userId,
+      name: row.member.user.name,
+      image: row.member.user.image ?? null,
+      role: isOwnerRole(row.role) ? "owner" : "member",
+    });
+    membersBySpace.set(row.spaceId, list);
+  }
+  for (const [spaceId, list] of membersBySpace) {
+    list.sort((a, b) => Number(b.role === "owner") - Number(a.role === "owner"));
+    if (list.length > 6) membersBySpace.set(spaceId, list.slice(0, 6));
+  }
   const botCounts = new Map(contentBots.map((row) => [row.spaceId, row._count._all]));
   const spacesWithContent = new Set([
     ...contentBots.map((row) => row.spaceId),
@@ -485,6 +511,8 @@ async function memberSpaceNavigation(
         shared: membership.space._count.memberships > 1,
         hasGuests: withGuests.has(membership.spaceId),
         botCount: botCounts.get(membership.spaceId) ?? 0,
+        memberCount: membership.space._count.memberships,
+        members: membersBySpace.get(membership.spaceId) ?? [],
         canRename: owner && membership.space.deletingAt === null,
         canDelete:
           owner &&
@@ -508,6 +536,8 @@ async function memberSpaceNavigation(
           status: bot.status,
           threadStatus: bot.threadStatus,
           runErrorId: bot.runErrorId,
+          ...(bot.createdBy ? { createdBy: bot.createdBy } : {}),
+          ...(bot.participants ? { participants: bot.participants } : {}),
           updatedAt: bot.updatedAt,
         })),
         groups: spaceGroups.map((group) => ({

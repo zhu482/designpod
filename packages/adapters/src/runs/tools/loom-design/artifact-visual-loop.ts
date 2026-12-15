@@ -6,7 +6,10 @@ import type {
   WebpageAuditIssue,
   WebpageTrack,
 } from "@designpod/studio-engine/web-design";
-import { postProcessGeneratedWebpageHtml } from "@designpod/studio-engine/web-design";
+import {
+  postProcessGeneratedWebpageHtml,
+  shouldAttachAppUiCraft,
+} from "@designpod/studio-engine/web-design";
 import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import { runArtifactAudit } from "./artifact-audit-runner.js";
 import type { SlideOutline } from "./slide-outline.js";
@@ -37,6 +40,16 @@ export { buildVisualRepairPrompt, evaluateRenderedArtifactVisually } from "./vis
 
 /** Decks get one extra merged repair round when blocking errors survive the first pass. */
 const MAX_DECK_REPAIR_ROUNDS = 2;
+
+const REFERENCE_FIDELITY_REWRITE_INSTRUCTIONS = [
+  "You are an Apple Design Award / Figma Principal Visual Designer performing an optical-grade reference-fidelity polish on an HTML5 webpage/App with NO tools.",
+  "Compare Image #1 (the Reference UI) against the rendered screenshot(s) and eliminate every 'CSS knockoff / imitation' flaw listed in the prompt:",
+  "  - Liquid Glass: REPLACE thick uniform white borders (`border: 1px solid #fff`) with directional gradient-mask rims (`::before` linear-gradient 145deg from rgba(255,255,255,0.6) to 0.03 + mask-composite: exclude), make top preview mini-cards borderless fading into the background, and remove opaque dark gray dock boxes.",
+  "  - Soft Aurora & Micro-Charts: Upgrade muddy desaturated washes into clean luminous pastel light (#C7F2D0 mint / #FFD4AE peach / #FAD9E5 blush blending smoothly into #FFFFFF), replace crude 4-arc Wi-Fi or jagged lines with layered translucent SVG curves + soft glow dots + rounded gradient bars, and replace any raw browser `<select>` dropdowns with minimal text/pill triggers.",
+  "  - Typography Restraint: Recede micro-meta (axis ticks, units, timestamps, corner labels) to crisp 11-12px muted ink and keep CJK display headings/numbers at light-crisp 400-500 weight.",
+  "Output ONLY the complete polished HTML5 document starting with <!DOCTYPE html> and ending with </html> (no markdown commentary).",
+  'CRITICAL CONSTRAINTS: Preserve every existing embedded asset URL verbatim (`<img src="...">`), preserve interactive JS behavior cleanly, use `<i data-loom-icon="lucide:...">` for static icons (and static `<template>` for any JS-rendered icons), and keep 0px horizontal overflow.',
+].join("\n");
 
 /** High-signal typography & layout warnings that warrant webpage polish when 2+ co-occur. */
 const ACTIONABLE_WEBPAGE_CRAFT_WARNINGS: ReadonlySet<WebpageAuditIssue["code"]> = new Set([
@@ -137,6 +150,16 @@ export async function auditAndPolishRenderedArtifact(
 
   await input.onPhase?.("auditing");
 
+  const isAppUi =
+    input.format === "webpage" &&
+    ((input.webpageTrack !== undefined && input.webpageTrack !== "c-side-showcase") ||
+      shouldAttachAppUiCraft(input.userPrompt, input.title));
+  const isMobileApp =
+    isAppUi &&
+    /(?:移动端|手机端|小程序|ios\b|android\b|mobile\s*(?:ui|app|screen)|390\s*[×x]\s*844|竖屏|伴侣\s*app|手机\s*app)/i.test(
+      `${input.title}\n${input.userPrompt}`,
+    );
+
   const auditArgs = {
     format: input.format,
     cardKey: input.cardId,
@@ -144,6 +167,7 @@ export async function auditAndPolishRenderedArtifact(
     referenceFidelityTarget: input.referenceFidelityTarget,
     deckMode: input.deckMode,
     slideOutline: input.slideOutline,
+    ...(isMobileApp ? { isMobileApp: true } : {}),
   } as const;
   const before = await runArtifactAudit({ ...auditArgs, html: input.html });
   const renderedScreenshots = [...before.screenshots];
@@ -159,6 +183,7 @@ export async function auditAndPolishRenderedArtifact(
       traceId: input.traceId,
       parentSignal: signal,
       format: input.format,
+      isAppUi,
       title: input.title,
       userPrompt: input.userPrompt,
       designBrief: input.designBrief,
@@ -216,6 +241,12 @@ export async function auditAndPolishRenderedArtifact(
       embeddedAssetUrls,
     });
 
+    const rewriteScoreCeiling = isAppUi ? 8.0 : 7.0;
+    const useStructuralReferenceRewrite =
+      input.format === "webpage" &&
+      referenceCompareImages.length > 0 &&
+      Boolean(visualReview && !visualReview.skipped && visualReview.score < rewriteScoreCeiling);
+
     const repairChunks: string[] = [];
     let repairDone: string | undefined;
     const repairRunId = `loom-artifact-repair-${randomUUID()}`;
@@ -225,7 +256,9 @@ export async function auditAndPolishRenderedArtifact(
         threadId: repairRunId,
         runId: repairRunId,
         model: input.runModel,
-        instructions: SURGICAL_PATCH_INSTRUCTIONS,
+        instructions: useStructuralReferenceRewrite
+          ? REFERENCE_FIDELITY_REWRITE_INSTRUCTIONS
+          : SURGICAL_PATCH_INSTRUCTIONS,
         prompt: repairPrompt,
         ...(repairImages.length > 0 ? { currentTurnImages: repairImages } : {}),
         history: [],

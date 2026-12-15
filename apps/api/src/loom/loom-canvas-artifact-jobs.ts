@@ -1,7 +1,37 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
+import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
+import type {
+  ArtifactImageSpec,
+  PresentationPipelineResult,
+  ProcessMilestonePayload,
+  SlideOutline,
+} from "@designpod/adapters/loom-artifact-engine";
+import {
+  buildLoomArtifactPrompt,
+  detectLoomMediaCapabilities,
+  encodeWorkspaceFileUrl,
+  ensureDesignSystemCardLinkedOnCanvas,
+  extractGeneratedArtifactHtml,
+  injectResolvedImageSlotsIntoHtml,
+  inspectTargetUpstreamProcessState,
+  orchestrateWebpageProcessMilestones,
+  prepareEarlyWebpageHeroImage,
+  preparePresentationDeckContext,
+  runStreamingHtmlArtifactGeneration,
+  selectAutoDesignSystemForArtifact,
+  stampTargetLastGeneratedInputsHash,
+  stripAppendedCanvasAttachmentBlocks,
+  syncProcessMilestoneOnCanvas,
+} from "@designpod/adapters/loom-artifact-engine";
+import {
+  auditAndPolishRenderedArtifact,
+  formatProjectConstitutionPromptBlock,
+  loadProjectConstitution,
+} from "@designpod/adapters/loom-design-loop";
 import type { DesignSystemAsset } from "@designpod/canvas-contracts/design-system";
+import type { Actor } from "@designpod/contracts";
 import type { LoomLocale } from "@designpod/studio-engine";
 import { pickLoomText, resolveRequestLocale } from "@designpod/studio-engine";
 import { readConfirmedLoomBotHabitsPrompt } from "@designpod/studio-engine/bot-habits";
@@ -20,37 +50,9 @@ import {
   auditAiSlopSignals,
   hydrateInspirationReferences,
   postProcessGeneratedWebpageHtml,
-  retrieveWebDesignReference,
+  retrieveWebDesignReferenceAsync,
+  shouldAttachAppUiCraft,
 } from "@designpod/studio-engine/web-design";
-import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
-import type {
-  ArtifactImageSpec,
-  PresentationPipelineResult,
-  ProcessMilestonePayload,
-  SlideOutline,
-} from "@designpod/adapters/loom-artifact-engine";
-import {
-  buildLoomArtifactPrompt,
-  detectLoomMediaCapabilities,
-  encodeWorkspaceFileUrl,
-  ensureDesignSystemCardLinkedOnCanvas,
-  extractGeneratedArtifactHtml,
-  injectResolvedImageSlotsIntoHtml,
-  inspectTargetUpstreamProcessState,
-  orchestrateWebpageProcessMilestones,
-  preparePresentationDeckContext,
-  runStreamingHtmlArtifactGeneration,
-  selectAutoDesignSystemForArtifact,
-  stampTargetLastGeneratedInputsHash,
-  stripAppendedCanvasAttachmentBlocks,
-  syncProcessMilestoneOnCanvas,
-} from "@designpod/adapters/loom-artifact-engine";
-import {
-  auditAndPolishRenderedArtifact,
-  formatProjectConstitutionPromptBlock,
-  loadProjectConstitution,
-} from "@designpod/adapters/loom-design-loop";
-import type { Actor } from "@designpod/contracts";
 import type { Hono } from "hono";
 import { isOfficialFigmaSvgHtml, resolveUpstreamFigmaContext } from "./loom-figma-context.js";
 
@@ -124,6 +126,8 @@ interface LiveArtifactStreamState {
 export interface MountLoomCanvasArtifactJobRoutesDeps {
   readonly dataDir: string;
   readonly sessionActor: (request: Request, spaceId?: string | null) => Promise<Actor | null>;
+  /** Shared canvas store so background artifact writes wake Canvas WebSocket peers immediately. */
+  readonly canvasStore?: LoomCanvasStore;
   readonly runPersonalAssetPrompt?: (
     scope: { userId: string; spaceId: string },
     prompt: string,
@@ -222,6 +226,7 @@ export function buildBackgroundArtifactPrompt(input: {
   designPacketBlock?: string;
   habitsPrompt?: string;
   mediaCapabilities?: Partial<LoomMediaCapabilities>;
+  generatedImages?: Parameters<typeof buildLoomArtifactPrompt>[0]["generatedImages"];
   pendingImageSlots?: readonly ArtifactImageSpec[];
   slideOutlineBlock?: string;
   deckMode?: DeckReadingMode;
@@ -250,6 +255,7 @@ export function buildBackgroundArtifactPrompt(input: {
     ...(input.hydratedRefs ? { hydratedRefs: input.hydratedRefs } : {}),
     ...(input.existingHtml ? { existingContent: input.existingHtml } : {}),
     ...(input.mediaCapabilities ? { mediaCapabilities: input.mediaCapabilities } : {}),
+    ...(input.generatedImages?.length ? { generatedImages: input.generatedImages } : {}),
     ...(input.pendingImageSlots?.length ? { pendingImageSlots: input.pendingImageSlots } : {}),
     ...(input.slideOutlineBlock ? { slideOutlineBlock: input.slideOutlineBlock } : {}),
     ...(input.deckMode ? { deckMode: input.deckMode } : {}),
@@ -432,16 +438,18 @@ export function mountLoomCanvasArtifactJobRoutes(
   mkdirSync(workspacesRoot, { recursive: true });
   mkdirSync(engineDataRoot, { recursive: true });
 
-  const canvasStore = new LoomCanvasStore((compositeKey: string): string | null => {
-    const sep = compositeKey.indexOf("::");
-    if (sep <= 0) return null;
-    const spaceKey = sanitizeSegment(compositeKey.slice(0, sep));
-    const agentKey = sanitizeSegment(compositeKey.slice(sep + 2));
-    if (!spaceKey || !agentKey) return null;
-    const dir = join(workspacesRoot, spaceKey, agentKey);
-    mkdirSync(dir, { recursive: true });
-    return dir;
-  });
+  const canvasStore =
+    deps.canvasStore ??
+    new LoomCanvasStore((compositeKey: string): string | null => {
+      const sep = compositeKey.indexOf("::");
+      if (sep <= 0) return null;
+      const spaceKey = sanitizeSegment(compositeKey.slice(0, sep));
+      const agentKey = sanitizeSegment(compositeKey.slice(sep + 2));
+      if (!spaceKey || !agentKey) return null;
+      const dir = join(workspacesRoot, spaceKey, agentKey);
+      mkdirSync(dir, { recursive: true });
+      return dir;
+    });
 
   const storePath = join(engineDataRoot, "loom-canvas-artifact-jobs.json");
   const jobs = loadJobsFromDisk(storePath);
@@ -805,7 +813,7 @@ export function mountLoomCanvasArtifactJobRoutes(
         // Webpage-only auto-match DESIGN.md (NEVER hijack presentations with website DESIGN.md!).
         const preResolvedRef =
           format === "html"
-            ? retrieveWebDesignReference({
+            ? await retrieveWebDesignReferenceAsync({
                 prompt,
                 title: effectiveTitle,
                 dataDir: deps.dataDir,
@@ -1021,6 +1029,11 @@ export function mountLoomCanvasArtifactJobRoutes(
         }
 
         let webpageBlueprintBlock: string | undefined;
+        let earlyWebHeroAuditBlock: string | undefined;
+        let earlyWebHeroVisual: AgentInputImage | undefined;
+        const earlyWebGeneratedImages: Array<
+          NonNullable<Parameters<typeof buildLoomArtifactPrompt>[0]["generatedImages"]>[number]
+        > = [];
         if (format === "html") {
           const hasBoundLibraryDs = Boolean(
             designSystemAsset ||
@@ -1050,6 +1063,8 @@ export function mountLoomCanvasArtifactJobRoutes(
             designSystem,
             designSystemName: designSystem?.name,
             hydratedInspirationImages: hydratedImgObjs,
+            referenceImages: baseReferenceImages,
+            allowVisionInput: true,
             upstreamProcessState,
             preserveUnchangedUpstream: Boolean(upstreamProcessState?.hasAnyProcessNodes),
             shouldEmitProcessMilestones,
@@ -1059,6 +1074,28 @@ export function mountLoomCanvasArtifactJobRoutes(
           webpageBlueprintBlock = webOrchestrated.promptBlock;
           if (webOrchestrated.designSystem) {
             designSystem = webOrchestrated.designSystem;
+          }
+          if (webOrchestrated.heroImageSlot && deps.mediaService && !liveState.stopAfterPlan) {
+            const earlyHero = await prepareEarlyWebpageHeroImage({
+              heroImageSlot: webOrchestrated.heroImageSlot,
+              mediaHost: {
+                mediaService: deps.mediaService,
+                mediaReady: deps.mediaReady,
+                scopedKey: compositeKey,
+                agentId: cleanAgent,
+                projectId: resolvedProjectId,
+                writeFile: (args) => canvasStore.writeFile(args),
+              },
+              mediaCapabilities,
+              workspacePath,
+              designSystemMarkdown: designSystem?.markdown,
+              resolvedImages: earlyResolvedImages,
+            });
+            if (earlyHero) {
+              earlyWebGeneratedImages.push(earlyHero.generatedImageRef);
+              earlyWebHeroAuditBlock = earlyHero.surfaceAuditBlock;
+              earlyWebHeroVisual = earlyHero.visualImage;
+            }
           }
         }
 
@@ -1124,6 +1161,7 @@ export function mountLoomCanvasArtifactJobRoutes(
           upstreamFigma?.promptBlock,
           deckContext?.promptContextBlock,
           webpageBlueprintBlock,
+          earlyWebHeroAuditBlock,
         ]
           .filter((part): part is string => Boolean(part?.trim()))
           .join("\n\n")
@@ -1143,6 +1181,9 @@ export function mountLoomCanvasArtifactJobRoutes(
           ...(designSystem ? { designSystem } : {}),
           ...(habitsPrompt ? { habitsPrompt } : {}),
           mediaCapabilities,
+          ...(earlyWebGeneratedImages.length > 0
+            ? { generatedImages: earlyWebGeneratedImages }
+            : {}),
           ...(deckContext?.earlyImageSpecs.length
             ? { pendingImageSlots: deckContext.earlyImageSpecs }
             : {}),
@@ -1159,10 +1200,17 @@ export function mountLoomCanvasArtifactJobRoutes(
         const referenceImages =
           format === "presentation" && deckContext
             ? [...deckContext.referenceTurnImages]
-            : baseReferenceImages;
-        const styleReferenceCandidate =
-          (dsCoverPath ? loadReferenceImagesFromPaths([dsCoverPath], 1)[0] : undefined) ??
-          referenceImages[0];
+            : earlyWebHeroVisual
+              ? [earlyWebHeroVisual, ...baseReferenceImages]
+              : baseReferenceImages;
+        const isAppSurface =
+          format === "html" &&
+          (htmlTrack !== "c-side-showcase" ||
+            shouldAttachAppUiCraft(effectivePrompt, effectiveTitle));
+        const styleReferenceCandidate = isAppSurface
+          ? undefined
+          : ((dsCoverPath ? loadReferenceImagesFromPaths([dsCoverPath], 1)[0] : undefined) ??
+            referenceImages[0]);
 
         liveState.streamingStarted = true;
         updateProgress(

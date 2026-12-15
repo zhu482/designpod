@@ -1,5 +1,6 @@
+import { isCanvasCardAspectMismatched } from '@designpod/canvas-contracts/canvas-layout';
 import type { Dispatch, SetStateAction } from 'react';
-import type { WorkbenchImage } from './ImageAssetNode';
+import { getImageDisplaySize, type WorkbenchImage } from './ImageAssetNode';
 
 type ImageEdit = Pick<WorkbenchImage, 'src' | 'path' | 'name' | 'naturalWidth' | 'naturalHeight'>;
 type HistoryTransaction = { run: <T>(action: () => T) => T };
@@ -14,7 +15,27 @@ export function commitCanvasImageEdit(
   id: string,
   patch: ImageEdit,
 ) {
-  history.run(() => setImages(current => current.map(image => image.id === id
-    ? { ...image, ...patch, replacementRequestId: undefined }
-    : image)));
+  history.run(() =>
+    setImages((current) =>
+      current.map((image) => {
+        if (image.id !== id) return image;
+        const hasNewDims =
+          typeof patch.naturalWidth === 'number' &&
+          patch.naturalWidth > 0 &&
+          typeof patch.naturalHeight === 'number' &&
+          patch.naturalHeight > 0;
+        const display =
+          hasNewDims &&
+          isCanvasCardAspectMismatched(image.width, image.height, patch.naturalWidth!, patch.naturalHeight!)
+            ? getImageDisplaySize(patch.naturalWidth, patch.naturalHeight)
+            : undefined;
+        return {
+          ...image,
+          ...patch,
+          ...(display ? { width: display.width, height: display.height } : {}),
+          replacementRequestId: undefined,
+        };
+      }),
+    ),
+  );
 }

@@ -45,8 +45,8 @@ export function detectDesignIntent(promptText: string): DesignIntentCategory | n
 
 const SHARED_DESIGN_DIRECTOR_LOOP = [
   "1. **先用设计师视角破题**：先定谁看、第一眼记住什么、唯一主动作是什么，以及该删掉什么噪音；若缺少决定大方向的核心前提（如受众、品牌气质、单页还是多卡），先反问 1–2 个高杠杆问题并附默认推荐；方向够清直接先出强 v1。",
-  "2. **真图勘察（Beat 1）**：并行查缺口——`loom_search_library_assets`（复用个人库真产品图/Logo）、`loom_design_system`（绑定或检索 `DESIGN.md`）与 `loom_inspiration`（网页/品牌/画廊视觉标杆），直接看图定调，不瞎猜风格。",
-  "3. **Stitch 4 段结构化蓝图再发单**：绝不把用户的一句大白话直接丢进生成器；调 `loom_generate_artifact` 前把 `design_brief` 收敛为 4 段：(a) 平台与页面形态；(b) 视觉锚点（`DESIGN.md` / 极性 / 主底色与唯一强调色 / 真实视觉介质，清洗冲突随口形容词）；(c) 编号区块清单（`1. 顶栏 → 2. 首屏主角骨架 → 3..N 核心区块 → 页脚`）；(d) 关键交互态与禁区。",
+  "2. **真图勘察（Beat 1 · 个人资产库优先）**：需要主动挑参考时，优先查用户资产库（`loom_search_library_assets` / `loom_design_system` 复用真产品图、Logo、收藏参考与自建规范），不足时再用 `loom_inspiration` 补位；若已挑好参考直接传给生成工具（`reference_images` / `inspiration_ids` / `design_system_id`），底层 100% 尊重不覆盖；用户说「只用我的资产库」时传 `reference_strategy: \"library_only\"`。",
+  "3. **结构化蓝图与直通分工**：生成网页或演示文稿调 `loom_generate_artifact` 前，绝不把一句大白话直接丢进生成器，先收敛为 4 段 `design_brief`：(a) 平台与页面形态；(b) 视觉锚点（`DESIGN.md` / 极性 / 主底色与唯一强调色 / 真实视觉介质）；(c) 编号区块清单（`1. 顶栏 → 2. 首屏主角骨架 → 3..N 核心区块 → 页脚`）；(d) 关键交互态与禁区。若是**海报/视觉单图**简短需求，直接调 `loom_generate_media` 传简洁主题与文案诉求（并设 `poster_mode: \"direct\"`），不要替用户自行脑补扩写成一大段常规摄影描述，把搜参考图与立意交给内置海报导演。",
   "4. **全量交接 + 看图验收（Beat 2）**：一次性传透 `design_brief`、`design_system_id`、`existing_assets`、`reference_images` 与 `inspiration_ids`；后续修改先看实机图，保住已认可结构只做定点精修。",
 ].join("\n");
 
@@ -56,7 +56,7 @@ const CATEGORY_CRAFT_GUIDANCE: Readonly<Record<DesignIntentCategory, string>> = 
   presentation:
     '**演示文稿专项工艺**：先问场合定密度（演讲型少字靠画面，传阅型信息完整；缺场合、受众、页数、气质中两项以上时最多问 3 题并附推荐项，用户说「直接做」就不问）。`loom_generate_artifact(format: "presentation")` 已内置「先写大纲、逐页生成、逐页体检并一轮修补」，你只需一次传全 `slides`、`design_brief`、`design_system_id`、`existing_assets`；要求标题串起来就是故事、每页只讲 1 个观点、相邻页版式不重样、数据只用用户给的；返回 `visualQaCompleted: true` 后直接交付，改单页用 `update_slide`。',
   "visual-media":
-    '**视觉/海报专项工艺（`dp-poster-design` · DesignPod Visual Direction 直出闭环）**：直出为主力、按需纯图分层；① 若用户已写详细视觉提示词或已有明确参考图，直接跳过扩写、原样直通调用 `loom_generate_media`（`poster_mode: "bypass"`，零打扰）；② 若用户只给简短一句话需求，`loom_generate_media` 内置闪电导演（2–3 秒自动看 1.5 万图库标杆图不抄脏词 + 套 1+4 正交原型与升维点 + 引号锁死短狠汉字）；③ 个人库已有真产品/人物/Logo 必传 `reference_images`（`personal-asset:<id>`）并绑定 `design_system_id`；④ 修改上版成图或延展多尺寸/同系列时，务必把满意主图传进 `reference_images` 并指定 `edit_mode: "refine"`（保构图定点改字/改色）或 `edit_mode: "extend"`（主图锚定延展 16:9 / 9:16 / 1:1），绝不盲重抽；⑤ 要无字底图或透明抠图时传 `poster_mode: "layered"`（或 `operation: "cutout"`）。',
+    '**视觉生图统一闭环（覆盖海报/产品静物/包装/人像IP/3D图标/插画 4 大视觉域）**：① 用户已写详细画面提示词或要求原样直出时，传 `poster_mode: "bypass"` 原样直通；② 用户给简短开放需求（如「做张高级中秋礼盒海报」「画个极简3D玻璃耳机图标」），**切忌自己扩写 200 字平庸词，也不要在外面重复查库**——直接把简洁主题、文案与个人库真实产品/Logo（`reference_images: ["personal-asset:<id>"]`）和 `design_system_id` 传进 `loom_generate_media`，由内置视觉导演自动完成「轻创意起意 → 云端纯美学搜 6 拼图选 1 → 定向写参考词直出 → P0 硬伤哨兵」；③ 只有用户明确说「先找几张参考图给我挑」时，才先调 `loom_inspiration` 展示候选；④ 局部修改或延展多尺寸时传上一版主图 + `edit_mode: "refine"` / `"extend"`；要无字底图或透明抠图传 `poster_mode: "layered"` / `operation: "cutout"`；⑤ 若返回 `posterDirector.selectedRefTitle`，如实告知来自「个人资产库」还是「公共灵感库」。',
   storyboard:
     "**分镜专项工艺**：先定角色/场景设定表并绑定参考资产（`personal-asset:<id>`），再按镜头语言（景别、运镜、光影、台词与时长）逐镜生成，确保全片人物服装、产品外观与色调连贯。",
   "brand-campaign":

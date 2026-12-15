@@ -9,6 +9,7 @@ import type { Actor, MessageBlock } from "@designpod/contracts";
 import {
   ACTIVE_RUN_STATUSES,
   BACKGROUND_HELPER_TRIGGER,
+  ClientError,
   parseMessagingCommand,
 } from "@designpod/core";
 import type { Prisma, PrismaClient, ThreadEvents } from "@designpod/db";
@@ -22,6 +23,7 @@ import {
   transientRunEventsWhere,
 } from "@designpod/db";
 import { getLogger } from "@designpod/logging";
+import { isSpaceOrOrgManager } from "../auth/host-manager.js";
 import type { ThreadTarget } from "./thread-target.js";
 
 /** A bare "stop" or "stop now" with nothing attached: the owner's Stop, sent as text. */
@@ -46,8 +48,12 @@ export async function stopThreadRuns(
   /** Stop only the background helper behind this card in the chat. */
   helperMessageId?: string,
 ) {
+  const canStopOthers = await isSpaceOrOrgManager(deps.prisma, actor);
   const stop = await deps.prisma.$transaction(
-    cancelThreadRuns(actor, target, undefined, helperMessageId),
+    cancelThreadRuns(actor, target, undefined, helperMessageId, {
+      canStopOthers,
+      actorUserId: actor.userId,
+    }),
     THREAD_LOCK_TRANSACTION_OPTIONS,
   );
   await finishThreadStop(deps, actor, target, stop);
@@ -66,6 +72,7 @@ export function cancelThreadRuns(
     | { kind: "group"; memberBotIds: string[]; threadId: string },
   note?: { botId: string },
   helperMessageId?: string,
+  options?: { canStopOthers?: boolean; actorUserId?: string },
 ) {
   // Background helpers this chat started work in threads of their own.
   const helpers = {
@@ -74,13 +81,38 @@ export function cancelThreadRuns(
   };
   return async (tx: Prisma.TransactionClient) => {
     await tx.$queryRaw`SELECT id FROM threads WHERE id = ${target.threadId} FOR UPDATE`;
+    const baseWhere = helperMessageId
+      ? { ...helpers, sourceMessageId: helperMessageId }
+      : conversationRunsWhere(target.threadId);
+    const restrictToActor = options?.canStopOthers === false && Boolean(options.actorUserId);
+    if (restrictToActor && options.actorUserId) {
+      const activeRuns = await tx.run.findMany({
+        where: { ...baseWhere, status: { in: [...ACTIVE_RUN_STATUSES] } },
+        select: { id: true, userId: true },
+      });
+      const stoppable = activeRuns.filter((run) => run.userId === options.actorUserId);
+      if (activeRuns.length > 0 && stoppable.length === 0) {
+        throw new ClientError(
+          "FORBIDDEN",
+          "Only the task starter or a space owner can stop this running task.",
+        );
+      }
+    }
+    const cancelWhere: Prisma.RunWhereInput =
+      restrictToActor && options?.actorUserId
+        ? {
+            AND: [
+              baseWhere,
+              { userId: options.actorUserId },
+              { status: { in: [...ACTIVE_RUN_STATUSES] } },
+            ],
+          }
+        : {
+            ...baseWhere,
+            status: { in: [...ACTIVE_RUN_STATUSES] },
+          };
     const cancelled = await tx.run.updateManyAndReturn({
-      where: {
-        ...(helperMessageId
-          ? { ...helpers, sourceMessageId: helperMessageId }
-          : conversationRunsWhere(target.threadId)),
-        status: { in: [...ACTIVE_RUN_STATUSES] },
-      },
+      where: cancelWhere,
       data: { status: "cancelled", completedAt: new Date() },
       select: {
         id: true,
@@ -100,7 +132,12 @@ export function cancelThreadRuns(
       await tx.steeringMessage.deleteMany({
         where: {
           botId: { in: target.kind === "bot" ? [target.botId] : target.memberBotIds },
-          message: { threadId: target.threadId },
+          message: {
+            threadId: target.threadId,
+            ...(restrictToActor && options?.actorUserId
+              ? { authorUserId: options.actorUserId }
+              : {}),
+          },
         },
       });
     }

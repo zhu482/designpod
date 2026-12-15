@@ -721,13 +721,13 @@ describePostgres("organization members and invitations (PostgreSQL)", () => {
     const ownSpaceId = accepted.json.spaceId as string;
     expect(syncSeats).toHaveBeenCalledWith(organizationId);
     await expect(role(organizationId, invitee.id)).resolves.toEqual({ role: "member" });
-    // They see none of the owner's Spaces, only one of their own.
+    // They land directly in the organization's default shared Space as a member.
     const memberships = await system.spaceMember.findMany({
       where: { organizationId, userId: invitee.id },
       select: { spaceId: true, role: true, space: { select: { isDefault: true } } },
     });
     expect(memberships).toEqual([
-      { spaceId: ownSpaceId, role: "owner", space: { isDefault: false } },
+      { spaceId: ownSpaceId, role: "member", space: { isDefault: true } },
     ]);
 
     expect(
@@ -965,7 +965,9 @@ describePostgres("organization members and invitations (PostgreSQL)", () => {
     const outsider = await person("outsider");
     const organizationId = owner.organizationId;
     const memberActor = await join(owner, member);
-    const ownSpaceId = memberActor.spaceId;
+    const createdOwn = await call(memberActor, "spaces/create", { name: "Personal" });
+    expect(createdOwn.status).toBe(200);
+    const ownSpaceId = createdOwn.json.id as string;
     const team = await sharedSpace(owner, "Team");
     const ownerInTeam = { ...owner.actor, spaceId: team };
 
@@ -1119,10 +1121,11 @@ describePostgres("organization members and invitations (PostgreSQL)", () => {
     ).toBe(403);
 
     // Past the address's daily limit the owner still gets a link, to share by hand.
+    const laterEmail = `later-${randomUUID()}@example.test`;
     for (const emailed of [true, true, true, false]) {
       const again = await call(ownerIn, "spaces/invites/create", {
         spaceId: clients,
-        email: "later@example.test",
+        email: laterEmail,
       });
       expect(again).toMatchObject({ status: 200, json: { emailed } });
     }
@@ -1138,7 +1141,10 @@ describePostgres("organization members and invitations (PostgreSQL)", () => {
       where: { organizationId_userId: { organizationId, userId: admin.id } },
       data: { role: "admin" },
     });
-    const { spaceId: ownSpaceId } = await join(owner, member);
+    const memberActor = await join(owner, member);
+    const createdOwn = await call(memberActor, "spaces/create", { name: "Notes" });
+    expect(createdOwn.status).toBe(200);
+    const ownSpaceId = createdOwn.json.id as string;
 
     await revokeOrganizationMember(system, {
       organizationId,
@@ -1187,7 +1193,10 @@ describePostgres("organization members and invitations (PostgreSQL)", () => {
     const owner = await person("owner");
     const member = await person("member");
     const organizationId = owner.organizationId;
-    const memberActor = await join(owner, member);
+    const joinedActor = await join(owner, member);
+    const createdOwn = await call(joinedActor, "spaces/create", { name: "Private" });
+    expect(createdOwn.status).toBe(200);
+    const memberActor = { ...joinedActor, spaceId: createdOwn.json.id as string };
 
     // A link they made to their own Space before the removal.
     const saved = await call(memberActor, "spaces/invites/create", {

@@ -1,19 +1,19 @@
-import type { MessageDescriptor } from "@lingui/core";
-import { t as coreT, msg } from "@lingui/core/macro";
-import { useLingui } from "@lingui/react/macro";
-import { emitLoomCanvasEvent } from "@designpod/canvas-workbench/events";
 import type { DesignSystemAssetSummary } from "@designpod/canvas-contracts/design-system";
 import type {
   DailyReport,
   DailyReportKind,
   DailyReportListEntry,
-  PromptGalleryCollectStatus,
+  PromptGalleryFacetsResponse,
   PromptGalleryListItem,
   WebInspirationItem,
 } from "@designpod/canvas-contracts/inspiration";
+import { emitLoomCanvasEvent } from "@designpod/canvas-workbench/events";
 import type { Bot } from "@designpod/contracts";
 import type { connectedAppMarks } from "@designpod/core";
 import { humanizeUiError, ListSearchInput, toast } from "@designpod/ui-web";
+import type { MessageDescriptor } from "@lingui/core";
+import { t as coreT, msg } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import {
   LayoutGrid as Blocks,
   Bot as BotIcon,
@@ -36,7 +36,16 @@ import {
   Wand2,
   X,
 } from "lucide-react";
-import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  type ReactNode,
+  startTransition,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useConfirm } from "../../../components/ConfirmDialog";
 import type { DesignSystemFilterState } from "../../../components/design-system/design-system-filters";
 import {
@@ -71,6 +80,7 @@ import {
   LoomExploreFilterSidebar,
   resolveExploreLabel,
 } from "./LoomExploreFilterSidebar";
+import { GalleryCardBottomAction } from "./LoomGalleryCardOverlay";
 import { LoomInspirationConfigModal } from "./LoomInspirationConfigModal";
 import type { InspirationActionPayload } from "./LoomInspirationDetailModal";
 import { LoomInspirationDetailModal } from "./LoomInspirationDetailModal";
@@ -209,54 +219,92 @@ function loadVisibleTabs(
   }
 }
 
-const PURPOSE_BUCKET_LABELS: Record<string, MessageDescriptor> = {
-  海报·品牌: msg`Poster · Brand`,
-  电商·产品: msg`E-commerce · Product`,
-  人像·时尚: msg`Portrait · Fashion`,
-  角色·IP: msg`Character · IP`,
-  场景·空间: msg`Scene · Space`,
-  自然·静物: msg`Nature · Still Life`,
-  图形·元素: msg`Graphics · Elements`,
-  图标·UI: msg`Icons · UI`,
-  其他: msg`Other`,
+const PURPOSE_BUCKET_META: Record<string, { label: MessageDescriptor; zh: string }> = {
+  商业海报: {
+    label: msg({ id: "gallery.purpose.commercial_poster", message: "Commercial Poster" }),
+    zh: "商业海报",
+  },
+  文化海报: {
+    label: msg({ id: "gallery.purpose.cultural_poster", message: "Cultural Poster" }),
+    zh: "文化海报",
+  },
+  媒体封面: {
+    label: msg({ id: "gallery.purpose.media_cover", message: "Media Cover" }),
+    zh: "媒体封面",
+  },
+  字效字体: {
+    label: msg({ id: "gallery.purpose.typography_art", message: "Typography" }),
+    zh: "字效字体",
+  },
+  Logo·VI: {
+    label: msg({ id: "gallery.purpose.brand_vi_logo", message: "Logo & VI" }),
+    zh: "Logo·VI",
+  },
+  包装设计: {
+    label: msg({ id: "gallery.purpose.packaging", message: "Packaging" }),
+    zh: "包装设计",
+  },
+  角色·IP: {
+    label: msg({ id: "gallery.purpose.character_ip", message: "Character & IP" }),
+    zh: "角色·IP",
+  },
+  人像·时尚: {
+    label: msg({ id: "gallery.purpose.portrait_fashion", message: "Portrait & Fashion" }),
+    zh: "人像·时尚",
+  },
+  产品静物: {
+    label: msg({ id: "gallery.purpose.product_still", message: "Product & Still" }),
+    zh: "产品静物",
+  },
+  场景·空间: {
+    label: msg({ id: "gallery.purpose.scene_space", message: "Scene & Space" }),
+    zh: "场景·空间",
+  },
+  艺术插画: {
+    label: msg({ id: "gallery.purpose.illustration_art", message: "Illustration Art" }),
+    zh: "艺术插画",
+  },
+  元素纹理: {
+    label: msg({ id: "gallery.purpose.elements_bg", message: "Elements & Texture" }),
+    zh: "元素纹理",
+  },
+  其他: { label: msg({ id: "gallery.purpose.other", message: "Other" }), zh: "其他" },
 };
 
-const STYLE_BUCKET_LABELS: Record<string, MessageDescriptor> = {
-  摄影写实: msg`Photorealistic`,
-  "3D·CG": msg`3D · CG`,
-  插画·绘画: msg`Illustration`,
-  动漫·卡通: msg`Anime · Cartoon`,
-  国风·东方: msg`Eastern · Ink`,
-  平面·极简: msg`Flat · Minimal`,
-  复古·印刷: msg`Vintage · Print`,
-  奇幻·科幻: msg`Fantasy · Sci-Fi`,
-  其他: msg`Other`,
+const STYLE_BUCKET_META: Record<string, { label: MessageDescriptor; zh: string }> = {
+  摄影: { label: msg({ id: "gallery.medium.photography", message: "Photography" }), zh: "摄影" },
+  "3D渲染": { label: msg({ id: "gallery.medium.render_3d", message: "3D Render" }), zh: "3D渲染" },
+  平面排版: {
+    label: msg({ id: "gallery.medium.graphic_2d", message: "Graphic & Type" }),
+    zh: "平面排版",
+  },
+  插画绘画: {
+    label: msg({ id: "gallery.medium.illustration", message: "Illustration" }),
+    zh: "插画绘画",
+  },
+  综合媒介: {
+    label: msg({ id: "gallery.medium.mixed_media", message: "Mixed Media" }),
+    zh: "综合媒介",
+  },
+  超现实数字: {
+    label: msg({ id: "gallery.medium.surreal_digital", message: "Surreal Digital" }),
+    zh: "超现实数字",
+  },
+  其他: { label: msg({ id: "gallery.medium.other", message: "Other" }), zh: "其他" },
 };
 
-const DEFAULT_PURPOSES: readonly { value: string; label: MessageDescriptor }[] = [
-  { value: "海报·品牌", label: PURPOSE_BUCKET_LABELS["海报·品牌"]! },
-  { value: "电商·产品", label: PURPOSE_BUCKET_LABELS["电商·产品"]! },
-  { value: "人像·时尚", label: PURPOSE_BUCKET_LABELS["人像·时尚"]! },
-  { value: "角色·IP", label: PURPOSE_BUCKET_LABELS["角色·IP"]! },
-  { value: "场景·空间", label: PURPOSE_BUCKET_LABELS["场景·空间"]! },
-  { value: "自然·静物", label: PURPOSE_BUCKET_LABELS["自然·静物"]! },
-  { value: "图形·元素", label: PURPOSE_BUCKET_LABELS["图形·元素"]! },
-];
+const PURPOSE_BUCKET_LABELS: Record<string, MessageDescriptor> = Object.fromEntries(
+  Object.entries(PURPOSE_BUCKET_META).map(([k, v]) => [k, v.label]),
+);
 
-const DEFAULT_STYLES: readonly { value: string; label: MessageDescriptor }[] = [
-  { value: "摄影写实", label: STYLE_BUCKET_LABELS["摄影写实"]! },
-  { value: "3D·CG", label: STYLE_BUCKET_LABELS["3D·CG"]! },
-  { value: "插画·绘画", label: STYLE_BUCKET_LABELS["插画·绘画"]! },
-  { value: "动漫·卡通", label: STYLE_BUCKET_LABELS["动漫·卡通"]! },
-  { value: "国风·东方", label: STYLE_BUCKET_LABELS["国风·东方"]! },
-  { value: "平面·极简", label: STYLE_BUCKET_LABELS["平面·极简"]! },
-  { value: "复古·印刷", label: STYLE_BUCKET_LABELS["复古·印刷"]! },
-  { value: "奇幻·科幻", label: STYLE_BUCKET_LABELS["奇幻·科幻"]! },
-];
+const STYLE_BUCKET_LABELS: Record<string, MessageDescriptor> = Object.fromEntries(
+  Object.entries(STYLE_BUCKET_META).map(([k, v]) => [k, v.label]),
+);
 
-const ASPECT_OPTIONS: readonly ExploreSegmentedOption<"方图" | "竖图" | "横图">[] = [
-  {
-    id: "方图",
+const ASPECT_DECORATORS: Readonly<
+  Record<string, { readonly label: MessageDescriptor; readonly icon: ReactNode }>
+> = {
+  方图: {
     label: msg`Square`,
     icon: (
       <svg
@@ -271,8 +319,7 @@ const ASPECT_OPTIONS: readonly ExploreSegmentedOption<"方图" | "竖图" | "横
       </svg>
     ),
   },
-  {
-    id: "竖图",
+  竖图: {
     label: msg`Portrait`,
     icon: (
       <svg
@@ -287,8 +334,7 @@ const ASPECT_OPTIONS: readonly ExploreSegmentedOption<"方图" | "竖图" | "横
       </svg>
     ),
   },
-  {
-    id: "横图",
+  横图: {
     label: msg`Landscape`,
     icon: (
       <svg
@@ -303,7 +349,7 @@ const ASPECT_OPTIONS: readonly ExploreSegmentedOption<"方图" | "竖图" | "横
       </svg>
     ),
   },
-];
+};
 
 const SOURCE_LABELS: Record<string, MessageDescriptor> = {
   "odb-curated": msg`Curated`,
@@ -346,19 +392,13 @@ function parseAspectMeta(aspect: string | null | undefined): {
 const GalleryCard = memo(function GalleryCard({
   item,
   eager = false,
-  isCopied,
   onSelect,
-  onHide,
-  onRemix,
-  onCopyPrompt,
+  onAddToCanvas,
 }: {
   item: PromptGalleryListItem;
   eager?: boolean;
-  isCopied: boolean;
   onSelect: (item: PromptGalleryListItem) => void;
-  onHide: (item: PromptGalleryListItem) => void;
-  onRemix: (item: PromptGalleryListItem) => void;
-  onCopyPrompt: (item: PromptGalleryListItem) => void;
+  onAddToCanvas: (item: PromptGalleryListItem) => void;
 }) {
   const { t, i18n } = useLingui();
   const [broken, setBroken] = useState(false);
@@ -418,51 +458,7 @@ const GalleryCard = memo(function GalleryCard({
         </div>
       )}
 
-      <button
-        type="button"
-        aria-label={t`Hide`}
-        onClick={(e) => {
-          e.stopPropagation();
-          onHide(item);
-        }}
-        className="absolute right-2.5 top-2.5 flex size-6 items-center justify-center rounded-full bg-foreground/65 text-background opacity-0 transition-opacity group-hover:opacity-100 hover:bg-foreground/85"
-      >
-        <X className="size-3.5" />
-      </button>
-
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col justify-end gap-2 bg-gradient-to-t from-black/80 via-black/45 to-transparent p-3 pt-10 opacity-0 transition-opacity duration-150 group-hover:opacity-100">
-        {item.prompt ? (
-          <p className="line-clamp-2 text-body-sm leading-snug text-white">{item.prompt}</p>
-        ) : null}
-        <div className="pointer-events-auto flex items-center justify-between gap-1.5">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onRemix(item);
-            }}
-            className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-card px-3 py-1 text-label font-medium text-foreground shadow-[0_2px_8px_rgba(20,21,24,0.16)] transition-colors hover:bg-card/90"
-          >
-            <Sparkles className="size-3.5" />
-            <span>{t`Remix Style`}</span>
-          </button>
-          <button
-            type="button"
-            aria-label={t`Copy prompt`}
-            onClick={(e) => {
-              e.stopPropagation();
-              onCopyPrompt(item);
-            }}
-            className="flex size-7 items-center justify-center rounded-full bg-white/20 text-white transition-colors hover:bg-white/30"
-          >
-            {isCopied ? (
-              <Check className="size-3.5 text-emerald-300" />
-            ) : (
-              <Copy className="size-3.5" />
-            )}
-          </button>
-        </div>
-      </div>
+      <GalleryCardBottomAction label={t`Add to canvas`} onClick={() => onAddToCanvas(item)} />
     </article>
   );
 });
@@ -470,17 +466,11 @@ const GalleryCard = memo(function GalleryCard({
 const MasonryColumn = memo(function MasonryColumn({
   items,
   onSelect,
-  onHide,
-  onRemix,
-  onCopyPrompt,
-  copiedId,
+  onAddToCanvas,
 }: {
   items: readonly PromptGalleryListItem[];
   onSelect: (item: PromptGalleryListItem) => void;
-  onHide: (item: PromptGalleryListItem) => void;
-  onRemix: (item: PromptGalleryListItem) => void;
-  onCopyPrompt: (item: PromptGalleryListItem) => void;
-  copiedId: string | null;
+  onAddToCanvas: (item: PromptGalleryListItem) => void;
 }) {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-3">
@@ -489,11 +479,8 @@ const MasonryColumn = memo(function MasonryColumn({
           key={item.id}
           item={item}
           eager={idx < 4}
-          isCopied={copiedId === item.id}
           onSelect={onSelect}
-          onHide={onHide}
-          onRemix={onRemix}
-          onCopyPrompt={onCopyPrompt}
+          onAddToCanvas={onAddToCanvas}
         />
       ))}
     </div>
@@ -594,7 +581,7 @@ export function LoomInspirationView({
     [visualGalleryEnabled],
   );
   const [webSearchInput, setWebSearchInput] = useState("");
-  const [webSort, setWebSort] = useState<"latest" | "random">("latest");
+  const [webSort, setWebSort] = useState<"score" | "latest" | "random">("score");
   const [webSeed, setWebSeed] = useState<number>(() => Math.floor(Math.random() * 100000));
   const [webRefreshSignal, setWebRefreshSignal] = useState(0);
   const [webRefreshing, setWebRefreshing] = useState(false);
@@ -774,10 +761,13 @@ export function LoomInspirationView({
   const [purpose, setPurpose] = useState<string | undefined>(undefined);
   const [style, setStyle] = useState<string | undefined>(undefined);
   const [aspect, setAspect] = useState<string | undefined>(undefined);
-  const [sort, setSort] = useState<"latest" | "random">("latest");
+  const [tone, setTone] = useState<"all" | "light" | "dark">("all");
+  const [hue, setHue] = useState<string>("");
+  const [sort, setSort] = useState<"score" | "latest" | "random">("score");
   const [seed, setSeed] = useState<number>(() => Math.floor(Math.random() * 100000));
 
   const [items, setItems] = useState<PromptGalleryListItem[]>([]);
+  const [visualFacets, setVisualFacets] = useState<PromptGalleryFacetsResponse | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingGallery, setLoadingGallery] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -796,9 +786,10 @@ export function LoomInspirationView({
   itemsRef.current = items;
   nextCursorRef.current = nextCursor;
 
-  const [collectStatus, setCollectStatus] = useState<PromptGalleryCollectStatus | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+  const [detailOverrideItem, setDetailOverrideItem] = useState<PromptGalleryListItem | null>(null);
+  const [lastSearchId, setLastSearchId] = useState<string | undefined>(undefined);
   const [configOpen, setConfigOpen] = useState(false);
 
   // --- Daily report state (Design & AI reports switched via top tab) ---
@@ -817,6 +808,8 @@ export function LoomInspirationView({
         p: purpose || "",
         st: style || "",
         a: aspect || "",
+        tn: tone,
+        hu: hue,
         so: sort,
         sd: sort === "random" ? seed : 0,
       });
@@ -853,6 +846,8 @@ export function LoomInspirationView({
           purpose,
           style,
           aspect,
+          tone: tone !== "all" ? tone : undefined,
+          hue: hue || undefined,
           sort,
           seed: sort === "random" ? seed : undefined,
           cursor: append ? (cursorOverride ?? nextCursorRef.current ?? undefined) : undefined,
@@ -868,6 +863,7 @@ export function LoomInspirationView({
           }
           setItems(nextList);
           setNextCursor(res.nextCursor);
+          setLastSearchId(res.searchId);
           galleryScrollRef.current?.scrollTo({ top: 0 });
         } else {
           startTransition(() => {
@@ -891,7 +887,7 @@ export function LoomInspirationView({
         }
       }
     },
-    [aspect, committedQuery, purpose, seed, showToast, sort, style],
+    [aspect, committedQuery, hue, purpose, seed, showToast, sort, style, tone],
   );
 
   useEffect(() => {
@@ -901,10 +897,16 @@ export function LoomInspirationView({
 
   useEffect(() => {
     if (!visualGalleryEnabled) return;
+    let cancelled = false;
     loomInspirationApi
-      .getCollectStatus()
-      .then((res) => setCollectStatus(res))
+      .getGalleryFacets({})
+      .then((res) => {
+        if (!cancelled) setVisualFacets(res);
+      })
       .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
   }, [visualGalleryEnabled]);
 
   // Responsive masonry column count synced to container width
@@ -971,24 +973,6 @@ export function LoomInspirationView({
     loadingGallery,
     nextCursor,
   ]);
-
-  useEffect(() => {
-    if (!active || collectStatus?.state !== "running") return;
-    const timer = window.setInterval(() => {
-      if (typeof document !== "undefined" && document.hidden) return;
-      loomInspirationApi
-        .getCollectStatus()
-        .then((next) => {
-          setCollectStatus(next);
-          if (next.state !== "running") {
-            queryCacheRef.current.clear();
-            void fetchGallery(false, undefined, true);
-          }
-        })
-        .catch(() => undefined);
-    }, 2000);
-    return () => window.clearInterval(timer);
-  }, [active, collectStatus?.state, fetchGallery]);
 
   const loadDailyData = useCallback(
     async (kind: DailyReportKind, date?: string) => {
@@ -1141,11 +1125,11 @@ export function LoomInspirationView({
     if (idx >= 0) setSelectedIdx(idx);
   }, []);
 
-  const handleRemixItem = useCallback(
+  const handleAddCardToCanvas = useCallback(
     (item: PromptGalleryListItem) => {
-      onRemix(toActionPayload(item));
+      void onAddToCanvas(toActionPayload(item));
     },
-    [onRemix, toActionPayload],
+    [onAddToCanvas, toActionPayload],
   );
 
   const handleCopyCardPrompt = useCallback(
@@ -1177,23 +1161,8 @@ export function LoomInspirationView({
     [showToast],
   );
 
-  const handleToggleCollect = async () => {
-    try {
-      if (collectStatus?.state === "running") {
-        const next = await loomInspirationApi.pauseCollect();
-        setCollectStatus(next);
-        showToast(t`Collection paused`);
-      } else {
-        const next = await loomInspirationApi.startCollect();
-        setCollectStatus(next);
-        showToast(t`Inspiration collection started`);
-      }
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : t`Failed to update collection task`);
-    }
-  };
-
-  const selectedItem = selectedIdx !== null && items[selectedIdx] ? items[selectedIdx]! : null;
+  const selectedItem =
+    detailOverrideItem ?? (selectedIdx !== null && items[selectedIdx] ? items[selectedIdx]! : null);
 
   return (
     <div className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-transparent">
@@ -1441,50 +1410,59 @@ export function LoomInspirationView({
                 surface="muted"
               />
             </form>
-            <button
-              type="button"
-              onClick={() => setSort("latest")}
-              className={`inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-label font-medium transition-colors duration-120 ${
-                sort === "latest"
-                  ? "bg-secondary text-foreground"
-                  : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-              }`}
-            >
-              <Clock className="size-3.5" />
-              <span>{t`Latest`}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSort("random");
-                setSeed(Math.floor(Math.random() * 100000));
-              }}
-              className={`inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-label font-medium transition-colors duration-120 ${
-                sort === "random"
-                  ? "bg-secondary text-foreground"
-                  : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-              }`}
-            >
-              <Shuffle className="size-3.5" />
-              <span>{t`Shuffle`}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleToggleCollect()}
-              className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3.5 text-label font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
-            >
-              {collectStatus?.state === "running" ? (
-                <>
-                  <Pause className="size-3.5" />
-                  <span>{t`Collecting…`}</span>
-                </>
-              ) : (
-                <>
-                  <RefreshCw className="size-3.5" />
-                  <span>{t`Collect`}</span>
-                </>
-              )}
-            </button>
+            <div className="inline-flex items-center gap-0.5 rounded-full bg-secondary/70 p-0.5">
+              <button
+                type="button"
+                onClick={() => setSort("score")}
+                className={`inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-label font-medium transition-colors duration-120 ${
+                  sort === "score"
+                    ? "bg-card text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Sparkles className="size-3.5" />
+                <span>
+                  {resolveExploreLabel(
+                    msg({ id: "gallery.sort.score", message: "Top Rated" }),
+                    "精选推荐",
+                    i18n,
+                  )}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSort("latest")}
+                className={`inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-label font-medium transition-colors duration-120 ${
+                  sort === "latest"
+                    ? "bg-card text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Clock className="size-3.5" />
+                <span>{t`Latest`}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSort("random");
+                  setSeed(Math.floor(Math.random() * 100000));
+                }}
+                className={`inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-label font-medium transition-colors duration-120 ${
+                  sort === "random"
+                    ? "bg-card text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Shuffle className="size-3.5" />
+                <span>
+                  {resolveExploreLabel(
+                    msg({ id: "gallery.sort.random", message: "Discover" }),
+                    "随机漫游",
+                    i18n,
+                  )}
+                </span>
+              </button>
+            </div>
           </div>
         ) : activeTab === "gallery" &&
           (galleryChannel === "web" ||
@@ -1517,46 +1495,59 @@ export function LoomInspirationView({
               surface="muted"
               className="w-56"
             />
-            <button
-              type="button"
-              onClick={() => setWebSort("latest")}
-              className={`inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-label font-medium transition-colors duration-120 ${
-                webSort === "latest"
-                  ? "bg-secondary text-foreground"
-                  : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-              }`}
-            >
-              <Clock className="size-3.5" />
-              <span>{t`Featured`}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setWebSort("random");
-                setWebSeed(Math.floor(Math.random() * 100000));
-              }}
-              className={`inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-label font-medium transition-colors duration-120 ${
-                webSort === "random"
-                  ? "bg-secondary text-foreground"
-                  : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-              }`}
-            >
-              <Shuffle className="size-3.5" />
-              <span>{t`Shuffle`}</span>
-            </button>
-            <button
-              type="button"
-              disabled={webRefreshing}
-              onClick={() => setWebRefreshSignal((n) => n + 1)}
-              className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3.5 text-label font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 disabled:opacity-60"
-            >
-              {webRefreshing ? (
-                <LoaderCircle className="size-3.5 animate-spin" />
-              ) : (
-                <RefreshCw className="size-3.5" />
-              )}
-              <span>{webRefreshing ? t`Syncing…` : t`Sync`}</span>
-            </button>
+            <div className="inline-flex items-center gap-0.5 rounded-full bg-secondary/70 p-0.5">
+              <button
+                type="button"
+                onClick={() => setWebSort("score")}
+                className={`inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-label font-medium transition-colors duration-120 ${
+                  webSort === "score"
+                    ? "bg-card text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Sparkles className="size-3.5" />
+                <span>
+                  {resolveExploreLabel(
+                    msg({ id: "gallery.sort.score", message: "Top Rated" }),
+                    "精选推荐",
+                    i18n,
+                  )}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setWebSort("latest")}
+                className={`inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-label font-medium transition-colors duration-120 ${
+                  webSort === "latest"
+                    ? "bg-card text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Clock className="size-3.5" />
+                <span>{t`Latest`}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setWebSort("random");
+                  setWebSeed(Math.floor(Math.random() * 100000));
+                }}
+                className={`inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-label font-medium transition-colors duration-120 ${
+                  webSort === "random"
+                    ? "bg-card text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Shuffle className="size-3.5" />
+                <span>
+                  {resolveExploreLabel(
+                    msg({ id: "gallery.sort.random", message: "Discover" }),
+                    "随机漫游",
+                    i18n,
+                  )}
+                </span>
+              </button>
+            </div>
           </div>
         ) : activeTab === "gallery" && galleryChannel === "design-system" ? (
           <div className="app-no-drag flex shrink-0 items-center gap-2">
@@ -1690,7 +1681,11 @@ export function LoomInspirationView({
               />
             </ExploreFilterSection>
 
-            <ExploreFilterSection title={t`Brand Hue`}>
+            <ExploreFilterSection
+              title={t`Brand Hue`}
+              actionLabel={dsFilters.colorHue ? t`All` : undefined}
+              onAction={() => setDsFilters((prev) => ({ ...prev, colorHue: "" }))}
+            >
               <ExploreBrandHueRow
                 ariaLabel={t`Brand Hue`}
                 options={DESIGN_SYSTEM_HUE_OPTIONS}
@@ -1708,6 +1703,12 @@ export function LoomInspirationView({
 
             <ExploreFilterSection title={t`Visual Style`}>
               <ExploreFilterGrid>
+                <ExploreFilterPill
+                  active={!dsFilters.style}
+                  onClick={() => setDsFilters((prev) => ({ ...prev, style: "" }))}
+                >
+                  <span className="truncate">{t`All`}</span>
+                </ExploreFilterPill>
                 {DESIGN_SYSTEM_STYLE_OPTIONS.map((opt) => {
                   const active = dsFilters.style === opt.id;
                   const optLabel = i18n._(opt.label);
@@ -1733,6 +1734,12 @@ export function LoomInspirationView({
 
             <ExploreFilterSection title={t`Layout Structure`}>
               <ExploreFilterGrid>
+                <ExploreFilterPill
+                  active={!dsFilters.layout}
+                  onClick={() => setDsFilters((prev) => ({ ...prev, layout: "" }))}
+                >
+                  <span className="truncate">{t`All`}</span>
+                </ExploreFilterPill>
                 {DESIGN_SYSTEM_LAYOUT_OPTIONS.map((opt) => {
                   const active = dsFilters.layout === opt.id;
                   const optLabel = i18n._(opt.label);
@@ -1756,7 +1763,11 @@ export function LoomInspirationView({
               </ExploreFilterGrid>
             </ExploreFilterSection>
 
-            <ExploreFilterSection title={t`Typography`}>
+            <ExploreFilterSection
+              title={t`Typography`}
+              actionLabel={dsFilters.fontStyle ? t`All` : undefined}
+              onAction={() => setDsFilters((prev) => ({ ...prev, fontStyle: "" }))}
+            >
               <ExploreSegmentedBar
                 ariaLabel={t`Typography`}
                 columns={3}
@@ -1879,7 +1890,9 @@ export function LoomInspirationView({
               });
               return true;
             } catch (error) {
-              toast.error(humanizeUiError(error, t`Failed to add to canvas, please try again later`));
+              toast.error(
+                humanizeUiError(error, t`Failed to add to canvas, please try again later`),
+              );
               return false;
             }
           }}
@@ -1897,69 +1910,175 @@ export function LoomInspirationView({
               onSelect={handleSelectGalleryChannel}
             />
 
-            {/* 2. Scene / Purpose (Equal-Width 2-Column Borderless Mist Pills) */}
-            <ExploreFilterSection
-              title={t`Subject`}
-              actionLabel={purpose || style || aspect ? t`Reset` : undefined}
-              onAction={() => {
-                setPurpose(undefined);
-                setStyle(undefined);
-                setAspect(undefined);
-              }}
-            >
-              <ExploreFilterGrid>
-                <ExploreFilterPill
-                  active={purpose === undefined}
-                  onClick={() => setPurpose(undefined)}
-                >
-                  <span className="truncate">{t`All Inspiration`}</span>
-                </ExploreFilterPill>
-                {DEFAULT_PURPOSES.map((bucket) => {
-                  const active = purpose === bucket.value;
-                  const bucketLabel = i18n._(bucket.label);
-                  return (
-                    <ExploreFilterPill
-                      key={bucket.value}
-                      title={bucketLabel}
-                      active={active}
-                      onClick={() => setPurpose(active ? undefined : bucket.value)}
-                    >
-                      <span className="truncate">{bucketLabel}</span>
-                    </ExploreFilterPill>
-                  );
-                })}
-              </ExploreFilterGrid>
-            </ExploreFilterSection>
+            {/* 2. Subject / Purpose — 100% online API driven */}
+            {(visualFacets?.purposes?.length ?? 0) > 0 ? (
+              <ExploreFilterSection
+                title={t`Subject`}
+                actionLabel={
+                  purpose || style || aspect || tone !== "all" || hue ? t`Reset` : undefined
+                }
+                onAction={() => {
+                  setPurpose(undefined);
+                  setStyle(undefined);
+                  setAspect(undefined);
+                  setTone("all");
+                  setHue("");
+                }}
+              >
+                <ExploreFilterGrid>
+                  <ExploreFilterPill
+                    active={purpose === undefined}
+                    onClick={() => setPurpose(undefined)}
+                  >
+                    <span className="truncate">{t`All Inspiration`}</span>
+                  </ExploreFilterPill>
+                  {(visualFacets?.purposes ?? []).map((entry) => {
+                    const active = purpose === entry.value;
+                    const meta = PURPOSE_BUCKET_META[entry.value];
+                    const bucketLabel = meta
+                      ? resolveExploreLabel(meta.label, meta.zh, i18n)
+                      : entry.value;
+                    return (
+                      <ExploreFilterPill
+                        key={entry.value}
+                        title={`${bucketLabel} (${entry.count})`}
+                        active={active}
+                        onClick={() => setPurpose(active ? undefined : entry.value)}
+                      >
+                        <span className="truncate">{bucketLabel}</span>
+                      </ExploreFilterPill>
+                    );
+                  })}
+                </ExploreFilterGrid>
+              </ExploreFilterSection>
+            ) : null}
 
-            {/* 3. Visual Style (Equal-Width 2-Column Borderless Mist Pills) */}
-            <ExploreFilterSection title={t`Visual Style`}>
-              <ExploreFilterGrid>
-                {DEFAULT_STYLES.map((bucket) => {
-                  const active = style === bucket.value;
-                  const bucketLabel = i18n._(bucket.label);
-                  return (
-                    <ExploreFilterPill
-                      key={bucket.value}
-                      title={bucketLabel}
-                      active={active}
-                      onClick={() => setStyle(active ? undefined : bucket.value)}
-                    >
-                      <span className="truncate">{bucketLabel}</span>
-                    </ExploreFilterPill>
-                  );
-                })}
-              </ExploreFilterGrid>
-            </ExploreFilterSection>
+            {/* 3. Medium — 100% online API driven */}
+            {(visualFacets?.styles?.length ?? 0) > 0 ? (
+              <ExploreFilterSection
+                title={resolveExploreLabel(
+                  msg({ id: "gallery.section.medium", message: "Medium" }),
+                  "制作媒介",
+                  i18n,
+                )}
+              >
+                <ExploreFilterGrid>
+                  <ExploreFilterPill
+                    active={style === undefined}
+                    onClick={() => setStyle(undefined)}
+                  >
+                    <span className="truncate">{t`All`}</span>
+                  </ExploreFilterPill>
+                  {(visualFacets?.styles ?? []).map((entry) => {
+                    const active = style === entry.value;
+                    const meta = STYLE_BUCKET_META[entry.value];
+                    const bucketLabel = meta
+                      ? resolveExploreLabel(meta.label, meta.zh, i18n)
+                      : entry.value;
+                    return (
+                      <ExploreFilterPill
+                        key={entry.value}
+                        title={`${bucketLabel} (${entry.count})`}
+                        active={active}
+                        onClick={() => setStyle(active ? undefined : entry.value)}
+                      >
+                        <span className="truncate">{bucketLabel}</span>
+                      </ExploreFilterPill>
+                    );
+                  })}
+                </ExploreFilterGrid>
+              </ExploreFilterSection>
+            ) : null}
 
-            {/* 4. Aspect Ratio (Unified Segmented Geometric Bar) */}
-            <ExploreFilterSection title={t`Aspect Ratio`}>
-              <ExploreSegmentedBar
-                ariaLabel={t`Aspect Ratio`}
-                options={ASPECT_OPTIONS}
-                activeId={aspect as "方图" | "竖图" | "横图" | undefined}
-                onSelect={(id) => setAspect(aspect === id ? undefined : id)}
-              />
-            </ExploreFilterSection>
+            {/* 3.5 Color Polarity — 100% online API driven */}
+            {(visualFacets?.tones?.length ?? 0) > 0 ? (
+              <ExploreFilterSection title={t`Theme Tone`}>
+                <ExploreSegmentedBar
+                  ariaLabel={t`Theme Tone`}
+                  columns={
+                    (visualFacets?.tones?.length ?? 2) === 1
+                      ? 2
+                      : (visualFacets?.tones?.length ?? 2) >= 3
+                        ? 4
+                        : 3
+                  }
+                  options={[
+                    { id: "all" as const, label: msg`All` },
+                    ...(visualFacets?.tones ?? [])
+                      .filter(
+                        (entry): entry is { readonly value: "light" | "dark"; readonly count: number } =>
+                          entry.value === "light" || entry.value === "dark",
+                      )
+                      .map((entry) => {
+                        const preset = DESIGN_SYSTEM_TONE_OPTIONS.find((o) => o.id === entry.value);
+                        return {
+                          id: entry.value,
+                          label: preset?.label ?? msg`${entry.value}`,
+                          title: `${preset ? i18n._(preset.label) : entry.value} (${entry.count})`,
+                        };
+                      }),
+                  ]}
+                  activeId={tone}
+                  onSelect={setTone}
+                />
+              </ExploreFilterSection>
+            ) : null}
+
+            {/* 3.6 Dominant Color Hue — 100% online API driven */}
+            {(visualFacets?.hues?.length ?? 0) > 0 ? (
+              <ExploreFilterSection
+                title={resolveExploreLabel(
+                  msg({ id: "gallery.section.color_hue", message: "Color Hue" }),
+                  "主色系",
+                  i18n,
+                )}
+                actionLabel={hue ? t`All` : undefined}
+                onAction={() => setHue("")}
+              >
+                <ExploreBrandHueRow
+                  ariaLabel={t`Color Hue`}
+                  options={(visualFacets?.hues ?? [])
+                    .map((entry) => DESIGN_SYSTEM_HUE_OPTIONS.find((o) => o.id === entry.value))
+                    .filter((o): o is (typeof DESIGN_SYSTEM_HUE_OPTIONS)[number] => Boolean(o))}
+                  counts={Object.fromEntries(
+                    (visualFacets?.hues ?? []).map((entry) => [entry.value, entry.count]),
+                  )}
+                  showCounts
+                  activeId={hue}
+                  onSelect={(nextHue) => setHue(nextHue)}
+                />
+              </ExploreFilterSection>
+            ) : null}
+
+            {/* 4. Aspect Ratio — 100% online API driven */}
+            {(visualFacets?.aspects?.length ?? 0) > 0 ? (
+              <ExploreFilterSection title={t`Aspect Ratio`}>
+                <ExploreSegmentedBar
+                  ariaLabel={t`Aspect Ratio`}
+                  columns={
+                    (visualFacets?.aspects?.length ?? 3) <= 1
+                      ? 2
+                      : (visualFacets?.aspects?.length ?? 3) === 2
+                        ? 3
+                        : 4
+                  }
+                  options={[
+                    { id: "all", label: msg`All`, zhFallback: "全部" },
+                    ...(visualFacets?.aspects ?? []).map((entry) => {
+                      const dec = ASPECT_DECORATORS[entry.value];
+                      return {
+                        id: entry.value,
+                        label: dec?.label ?? msg`${entry.value}`,
+                        icon: dec?.icon,
+                        title: `${dec ? i18n._(dec.label) : entry.value} (${entry.count})`,
+                      };
+                    }),
+                  ]}
+                  activeId={aspect ?? "all"}
+                  onSelect={(id) => setAspect(id === "all" || aspect === id ? undefined : id)}
+                />
+              </ExploreFilterSection>
+            ) : null}
           </LoomExploreFilterSidebar>
 
           {/* Main Gallery Grid — 100% pure full-bleed waterfall with zero top filter clutter */}
@@ -2031,10 +2150,7 @@ export function LoomInspirationView({
                       key={colIdx}
                       items={colItems}
                       onSelect={handleSelectItem}
-                      onHide={handleHideItem}
-                      onRemix={handleRemixItem}
-                      onCopyPrompt={handleCopyCardPrompt}
-                      copiedId={copiedId}
+                      onAddToCanvas={handleAddCardToCanvas}
                     />
                   ))}
                 </div>
@@ -2107,18 +2223,34 @@ export function LoomInspirationView({
       {/* Detail Lightbox Modal */}
       <LoomInspirationDetailModal
         item={selectedItem}
-        onClose={() => setSelectedIdx(null)}
+        searchId={lastSearchId}
+        onSelectItem={(nextItem) => {
+          const foundIdx = items.findIndex((x) => x.id === nextItem.id);
+          if (foundIdx >= 0) {
+            setDetailOverrideItem(null);
+            setSelectedIdx(foundIdx);
+          } else {
+            setDetailOverrideItem(nextItem);
+          }
+        }}
+        onClose={() => {
+          setDetailOverrideItem(null);
+          setSelectedIdx(null);
+        }}
         onPrev={() => {
+          setDetailOverrideItem(null);
           if (selectedIdx === null || items.length === 0) return;
           setSelectedIdx((selectedIdx - 1 + items.length) % items.length);
         }}
         onNext={() => {
+          setDetailOverrideItem(null);
           if (selectedIdx === null || items.length === 0) return;
           setSelectedIdx((selectedIdx + 1) % items.length);
         }}
         onHide={(it) => void handleHideItem(it)}
         onRemix={async (payload) => {
           await onRemix(payload);
+          setDetailOverrideItem(null);
           setSelectedIdx(null);
         }}
         onSaveToLibrary={async (payload) => {
@@ -2126,6 +2258,7 @@ export function LoomInspirationView({
         }}
         onAddToCanvas={async (payload) => {
           await onAddToCanvas(payload);
+          setDetailOverrideItem(null);
           setSelectedIdx(null);
         }}
       />

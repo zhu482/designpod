@@ -113,6 +113,7 @@ function sameValue(previous: unknown, next: unknown): boolean {
 export interface LoomCanvasRefreshDelta {
   basicNodes?: ReadonlyArray<Record<string, unknown>>;
   images?: ReadonlyArray<Record<string, unknown>>;
+  edges?: ReadonlyArray<Record<string, unknown>>;
   removedNodeIds?: readonly string[];
   loomLastAiEdit?: Record<string, unknown>;
 }
@@ -207,6 +208,17 @@ export function applyIncrementalCanvasDelta(
   }
   if ((Array.isArray(delta.images) && delta.images.length > 0) || removedSet) {
     next.workbenchImages = upsertById(previous.workbenchImages, delta.images ?? [], removedSet);
+    changed = true;
+  }
+  if ((Array.isArray(delta.edges) && delta.edges.length > 0) || removedSet) {
+    const mergedEdges = upsertById(previous.workbenchEdges, delta.edges ?? []);
+    next.workbenchEdges = removedSet
+      ? mergedEdges.filter((edge) => {
+          const source = typeof edge.source === "string" ? edge.source : "";
+          const target = typeof edge.target === "string" ? edge.target : "";
+          return !removedSet.has(source) && !removedSet.has(target);
+        })
+      : mergedEdges;
     changed = true;
   }
   if (delta.loomLastAiEdit && typeof delta.loomLastAiEdit === "object") {

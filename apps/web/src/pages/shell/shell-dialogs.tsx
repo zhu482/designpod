@@ -7,6 +7,7 @@ import { PAGE_PARAM } from "../../lib/pages/pages";
 import { useSpaceQueries } from "../../lib/query/query";
 import type { createSpaceRpc, RpcClient } from "../../lib/query/rpc";
 import { selectSpace } from "../../lib/query/rpc";
+import { CreateGroupDialog } from "../space/GroupPanel";
 import type { CreateBotDialogInput } from "./bots/create-bot-dialog";
 import { CreateBotDialog } from "./bots/create-bot-dialog";
 import type { CommandPaletteAction } from "./command-palette";
@@ -34,6 +35,7 @@ export function useShellDialogs() {
   const [deleteSectionTarget, setDeleteSectionTarget] = useState<SectionTarget | null>(null);
   const [newSpaceOpen, setNewSpaceOpen] = useState(false);
   const [createBotOpen, setCreateBotOpen] = useState(false);
+  const [createGroupOpen, setCreateGroupOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   return {
     deleteTarget,
@@ -52,6 +54,8 @@ export function useShellDialogs() {
     setNewSpaceOpen,
     createBotOpen,
     setCreateBotOpen,
+    createGroupOpen,
+    setCreateGroupOpen,
     commandPaletteOpen,
     setCommandPaletteOpen,
   };
@@ -72,6 +76,7 @@ export function ShellDialogs({
   refreshBots,
   closeMobileSidebar,
   createBot,
+  createGroup,
   botAvatarSet,
   clearOpenThread,
   discardChatAttachments,
@@ -88,6 +93,7 @@ export function ShellDialogs({
   refreshBots: (includeArchived?: boolean) => Promise<void>;
   closeMobileSidebar: () => void;
   createBot: (input: CreateBotDialogInput, client: RpcClient) => Promise<void>;
+  createGroup: (input: { name: string; botIds: string[] }) => Promise<void>;
   /** The account's set, which a new bot takes. */
   botAvatarSet: BotAvatarSet;
   clearOpenThread: () => void;
@@ -112,6 +118,8 @@ export function ShellDialogs({
     setNewSpaceOpen,
     createBotOpen,
     setCreateBotOpen,
+    createGroupOpen,
+    setCreateGroupOpen,
     commandPaletteOpen,
     setCommandPaletteOpen,
   } = dialogs;
@@ -234,6 +242,18 @@ export function ShellDialogs({
           avatarSet={botAvatarSet}
           onCancel={() => setCreateBotOpen(false)}
           onCreate={createBot}
+        />
+      ) : null}
+
+      {createGroupOpen ? (
+        <CreateGroupDialog
+          bots={bots}
+          onCancel={() => setCreateGroupOpen(false)}
+          onCreate={createGroup}
+          onOpenBot={(id) => {
+            setCreateGroupOpen(false);
+            navigate(`/app/${id}`);
+          }}
         />
       ) : null}
 

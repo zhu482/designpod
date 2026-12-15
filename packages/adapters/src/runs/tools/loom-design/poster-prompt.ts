@@ -1,20 +1,14 @@
-import type { PosterConceptCard, PosterLanguage } from "./poster-ideation.js";
+import type { PosterConceptCard } from "./poster-ideation.js";
+import type { PosterReference } from "./poster-references.js";
 
 /**
- * Deterministic prompt assembly for both tracks:
- * - `composeReferenceAdaptationPrompt` (adapt_reference): tight Figure-N-anchored replacement
- *   locking the reference's 5 visual essences with zero conflicting boilerplate.
- * - `composePosterImagePrompt` (original_concept): standalone visual-metaphor prompt with 0 refs.
+ * Clean deterministic prompt assembly for visual image generation:
+ * - `composeReferenceAdaptationPrompt`: explicit Figure-N-anchored instructions telling the
+ *   image model exactly WHAT to borrow from the chosen reference, WHAT to ban (augmented with
+ *   cloud pre-extracted `rawObject`), and HOW to render the user's new creative subject & copy.
+ * - `composeCreativeVisualPrompt`: standalone prompt when 0 external references are used.
+ * - `composePosterEditPrompt`: surgical refine / aspect-extension against an approved anchor.
  */
-
-const LANGUAGE_TYPE_DIRECTION: Readonly<Record<PosterLanguage, string>> = {
-  A: "巨字主导：主标题就是画面主角，超大字号占画幅四成以上，可被主体物象遮挡穿插；每个字必须完整可辨，四边留出安全边距，不得被画框切掉任何笔画（出血的是图形，不是字）",
-  B: "拼贴构成：撕纸与剪切的碎片、不同字体的字块错位叠压，粗糙边缘与胶带，层次丰富但主体一眼可辨",
-  C: "瑞士网格：非对称网格，一个超大字或数字做视觉锚点，其余文字极小并对齐同一基线，大色块与大面积留白",
-  D: "摄影封面：整幅摄影为底，标题像杂志刊头一样的大字，与画面主体前后穿插，小字沿边缘排布",
-  E: "插画图形：扁平或半调的几何图形与大色块构成主图，标题嵌入图形之中，印刷套色质感",
-  F: "版画媒介：丝网版画或木刻套色，2–4 种专色，纸纹与轻微错版，手工字形",
-};
 
 export interface PosterPromptContext {
   readonly aspectRatio: string;
@@ -23,8 +17,10 @@ export interface PosterPromptContext {
   readonly brandPaletteHint?: string | undefined;
   /** Count of user-supplied real assets passed first in the image list. */
   readonly userAssetCount: number;
-  /** Count of searched reference posters passed after the user assets. */
+  /** Count of searched reference images passed after user assets (0 or 1). */
   readonly referenceCount: number;
+  /** Hydrated winner reference (carries cloud `rawObject`, `dnaZh`, `paletteSummary`). */
+  readonly chosenRef?: PosterReference | undefined;
 }
 
 export function describeAspect(aspectRatio: string): string {
@@ -41,35 +37,6 @@ export function describeAspect(aspectRatio: string): string {
   }
 }
 
-function imageRoleLines(ctx: PosterPromptContext, card: PosterConceptCard): string[] {
-  const lines: string[] = [];
-  let n = 0;
-  for (let i = 0; i < ctx.userAssetCount; i += 1) {
-    n += 1;
-    lines.push(
-      `图${n}：用户提供的真实产品/品牌资产——外观、比例、Logo 必须忠实保留，并成为画面主体的一部分，不得另画替代品。`,
-    );
-  }
-  for (let i = 0; i < ctx.referenceCount; i += 1) {
-    n += 1;
-    if (ctx.referenceCount === 1) {
-      const focus = card.selectedRefReason
-        ? `（重点借鉴：${card.selectedRefReason.trim().replace(/[。.；;，,！!\s]+$/u, "")}）`
-        : "";
-      lines.push(
-        `图${n}：唯一选定的版式与平面设计参考海报——借鉴它的版面骨架、字号反差、信息层级、平面构成细节与印刷质感${focus}；但画面主体、场景、文字、人物与品牌 100% 换成下方新主题，参考图上的任何原有文字、人物、品牌一律不得出现。`,
-      );
-    } else {
-      lines.push(
-        i === 0
-          ? `图${n}：版式参考海报——只借用它的版面骨架、字号反差、留白比例与印刷质感；其上的文字、人物、品牌、产品一律不得出现在成品里。`
-          : `图${n}：风格参考——只借用色彩气质与材质肌理，不借用版面与内容；其上的文字、人物、品牌一律不得出现。`,
-      );
-    }
-  }
-  return lines;
-}
-
 export function collectPosterCopy(card: PosterConceptCard): {
   readonly headline: string;
   readonly subhead: string;
@@ -80,7 +47,6 @@ export function collectPosterCopy(card: PosterConceptCard): {
   return { headline: card.headline, subhead: card.subhead, micro: card.microText, all };
 }
 
-/** Ends a clause with exactly one full stop (model fields often already end with 。). */
 function sentence(text: string): string {
   return `${text.trim().replace(/[。.；;，,！!\s]+$/u, "")}。`;
 }
@@ -92,151 +58,207 @@ function cleanClause(text: string): string {
 function buildCopyLines(card: PosterConceptCard): string[] {
   const copy = collectPosterCopy(card);
   return [
-    `主标题「${copy.headline}」`,
+    copy.headline ? `主标题「${copy.headline}」` : "",
     copy.subhead ? `副标题「${copy.subhead}」` : "",
     ...copy.micro.map((m) => `小字「${m}」`),
   ].filter(Boolean);
 }
 
 /**
- * Tight Figure-N-anchored adaptation prompt for `track === "adapt_reference"`.
- * Locks the chosen reference's 5 visual essences and avoids injecting conflicting boilerplate.
+ * Builds the concrete-object ban list for reference adaptation and QA anti-copy checks.
+ *
+ * IMPORTANT: Only uses concise concrete object/brand/text nouns extracted by the multimodal
+ * director in `forbiddenFromRef`. We intentionally DO NOT split and dump cloud `rawObject`
+ * sentences here because `rawObject` often embeds lighting, camera angle, shadows, and layout
+ * clauses (e.g. "两侧上方射下两道冷青白聚光灯束"), which previously caused the image model to
+ * ban the very lighting and composition we wanted to inherit.
+ */
+const VISUAL_CRAFT_TERM_RE =
+  /(?:聚光灯|光束|光锥|投影|阴影|逆光|侧光|硬光|柔光|俯拍|仰拍|平视|微距|广角|构图|留白|排版|字阶|负空间)/;
+
+export function buildMergedBanList(
+  card: PosterConceptCard,
+  _chosenRef?: PosterReference,
+): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of card.referenceEssence?.forbiddenFromRef ?? []) {
+    const clean = raw.trim();
+    if (!clean || clean.length > 24 || VISUAL_CRAFT_TERM_RE.test(clean)) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(clean);
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+
+/**
+ * Targeted Figure-N reference adaptation prompt (`track === "adapt_reference"`).
  */
 export function composeReferenceAdaptationPrompt(
   card: PosterConceptCard,
   ctx: PosterPromptContext,
 ): string {
   const refNum = ctx.userAssetCount + Math.max(1, ctx.referenceCount);
+  const noText = ctx.pureNoText || !card.wantsText;
   const parts: string[] = [];
 
   parts.push(
-    ctx.pureNoText
-      ? `生成一张${describeAspect(ctx.aspectRatio)}无字海报底版。`
-      : `生成一张${describeAspect(ctx.aspectRatio)}成品商业平面海报。`,
+    noText
+      ? `生成一张${describeAspect(ctx.aspectRatio)}国际顶级视觉工作室水准的纯视觉作品（无任何文字）。`
+      : `生成一张${describeAspect(ctx.aspectRatio)}国际顶级视觉工作室水准的成品视觉海报，图字一体直出。`,
   );
 
+  // 1. Explicit Figure-N role assignment
   const roleLines: string[] = [];
   for (let i = 1; i <= ctx.userAssetCount; i += 1) {
     roleLines.push(
-      `图${i}：用户真实产品/品牌资产——外观、比例、Logo 必须忠实保留，但需自然融入图${refNum}的媒介与光影，不得另画替代品。`,
+      `图${i}：用户提供的真实产品/品牌资产——外观、比例、Logo 必须忠实保留，并自然融入下方新画面的光影与材质，不得另画替代品。`,
     );
   }
   roleLines.push(
-    `图${refNum}：唯一审美与版式母版——严格吃透并继承它的高级平面设计精髓，绝不做成表面套壳或廉价淘宝/传单风。`,
+    `图${refNum}：选定的视觉与构图母本（忠实保骨、彻底换血）——必须忠实继承图${refNum}的构图骨架、机位视角、光影打法、色彩张力、留白节奏与字图穿插关系；只把原图的主体物体、人物、原有文字和商标 100% 替换为下方全新主角与文案。`,
   );
   parts.push(`附图分工：\n${roleLines.join("\n")}`);
 
-  const e = card.referenceEssence;
-  const essenceLines = e
-    ? [
-        e.cameraAndScale ? `- 机位与占比：${cleanClause(e.cameraAndScale)}。` : "",
-        e.mediumAndTexture
-          ? `- 统一媒介与质感：${cleanClause(e.mediumAndTexture)}（新主体必须用完全相同的媒介与印刷/摄影质感呈现，绝不混搭廉价3D或违和夜景）。`
-          : "",
-        e.colorDiscipline
-          ? `- 色彩纪律：${cleanClause(e.colorDiscipline)}（严守原图色数与纯平/影调关系，禁止添加廉价发光、渐变或金属立体字）。`
-          : "",
-        e.typeSystem
-          ? `- 字体与微排版：${cleanClause(e.typeSystem)}（严格保持原图的字号克制度与排布节奏，不擅自拉大成促销巨字）。`
-          : "",
-        e.tensionHook ? `- 核心张力点：${cleanClause(e.tensionHook)}。` : "",
-      ].filter(Boolean)
-    : [];
-
-  if (essenceLines.length > 0) {
-    parts.push(`5 项必须锁死的精髓：\n${essenceLines.join("\n")}`);
-  } else if (card.selectedRefReason) {
-    parts.push(`必须锁死的精髓：${sentence(card.selectedRefReason)}`);
-  }
-
-  const translation = card.subjectTranslation || card.scene;
-  if (translation) {
-    parts.push(`主体替换：把图${refNum}的原有主体与场景替换为：${sentence(translation)}`);
-  }
-
-  if (ctx.brandPaletteHint?.trim()) {
-    parts.push(`品牌色彩约束：${sentence(ctx.brandPaletteHint)}`);
-  }
-
-  if (ctx.pureNoText) {
+  // 1b. Explicit concrete subjects lock FIRST so the image model never loses the user's real subjects
+  if (card.subjects.length > 0) {
     parts.push(
-      `留白：严格清除图${refNum}所有原有文字、人像与品牌标识，并在图${refNum}原标题区自然留出干净负空间供后续排字；画面内严禁出现任何文字、字母、数字或水印。`,
+      `画面核心主角（必须以真实、清晰、一眼可辨的形态呈现在画面中）：${card.subjects.join("、")}。`,
     );
+  }
+
+  // 2. What to borrow (note: cloud `dnaZh` is de-objectified; only borrow its layout/lighting skeleton!)
+  const borrowLines: string[] = [];
+  if (card.referenceEssence?.borrowFromRef) {
+    borrowLines.push(`- 必须还原的视觉精髓：${cleanClause(card.referenceEssence.borrowFromRef)}。`);
+  } else if (card.selectedRefReason) {
+    borrowLines.push(`- 必须还原的视觉精髓：${cleanClause(card.selectedRefReason)}。`);
+  }
+  if (ctx.chosenRef?.dnaZh) {
+    borrowLines.push(
+      `- 母本构图与光影骨架（严格按此布局/机位/光影关系执行，只把主体换成上方核心主角）：${cleanClause(ctx.chosenRef.dnaZh)}。`,
+    );
+  }
+  if (borrowLines.length > 0) {
+    parts.push(`参考图${refNum}的这些精髓（必须高度继承，严禁改回平庸摆拍）：\n${borrowLines.join("\n")}`);
+  }
+
+  // 3. What NOT to borrow (ONLY concrete objects/people/brands/text — NEVER lighting or composition!)
+  const banItems = buildMergedBanList(card, ctx.chosenRef);
+  const banLines: string[] = [];
+  if (card.referenceEssence?.banFromRef) {
+    banLines.push(`- 主体换血说明：${cleanClause(card.referenceEssence.banFromRef)}。`);
+  }
+  if (banItems.length > 0) {
+    banLines.push(
+      `- 仅清除以下原图物体/原文：${banItems.join("、")}，以及图${refNum}上的任何原有文字、人物肖像、Logo 或商标（清除上述原物体时，完整保留图${refNum}的构图骨架、光影与视觉张力）。`,
+    );
+  } else {
+    banLines.push(
+      `- 严禁保留图${refNum}上的任何原有物体、人物肖像、原有文字、Logo 或商标（同时完整保留图${refNum}的构图骨架、光影与视觉张力）。`,
+    );
+  }
+  if (ctx.brandPaletteHint?.trim()) {
+    banLines.push(`- 品牌配色硬约束：${cleanClause(ctx.brandPaletteHint)}。`);
+  }
+  parts.push(`绝不参考图${refNum}的原主体（只换主体，不毁构图与光影）：\n${banLines.join("\n")}`);
+
+  // 4. New creative subject, material, and palette
+  if (card.idea) {
+    parts.push(`创意核心：${sentence(card.idea)}`);
+  }
+  if (card.subjectScene) {
+    parts.push(`全新原创画面：${sentence(card.subjectScene)}`);
+  }
+  if (card.materialAndLight) {
+    parts.push(`镜头、光影与材质：${sentence(card.materialAndLight)}`);
+  }
+  if (card.palette) {
+    parts.push(`配色执行：${sentence(card.palette)}`);
+  }
+
+  // 5. Typography lock or pure no-text guard
+  if (noText) {
+    if (ctx.wantsCutout) {
+      parts.push("主体完整居中置于纯净均匀单色影棚背景中，轮廓边缘利落清晰，便于透明抠图。");
+    } else if (ctx.pureNoText) {
+      parts.push("在构图负空间处自然留出至少 35% 干净低纹理标题安全区供后续排字。");
+    }
+    parts.push(`严格清除图${refNum}所有原有文字与标识，画面内严禁出现任何文字、字母、数字或水印。`);
   } else {
     if (card.copyPlacement) {
-      parts.push(`排版映射：${sentence(card.copyPlacement)}`);
+      parts.push(`文字排版落位：${sentence(card.copyPlacement)}`);
     }
     const copyLines = buildCopyLines(card);
-    parts.push(
-      `文字逐字锁定（清空图${refNum}所有原有文字、人物与品牌商标，画面中只允许出现以下简体中文/数字/英文，笔画完整清晰、不得增删改）：\n${copyLines.join("\n")}`,
-    );
-  }
-
-  parts.push(
-    `严禁保留图${refNum}的任何原有文字、人像、Logo 或品牌标识（含衣物/鞋履上的小商标），不要加水印或破坏原图克制感的廉价装饰。`,
-  );
-
-  return parts.filter(Boolean).join("\n\n");
-}
-
-/** Standalone creative prompt for `track === "original_concept"` (zero external references). */
-export function composePosterImagePrompt(card: PosterConceptCard, ctx: PosterPromptContext): string {
-  const roles = imageRoleLines(ctx, card);
-  const parts: string[] = [];
-
-  parts.push(
-    ctx.pureNoText
-      ? `生成一张${describeAspect(ctx.aspectRatio)}海报的无字底图（后续由设计师叠加文字）。`
-      : `生成一张${describeAspect(ctx.aspectRatio)}成品海报，图字一体直出，要有真正的海报张力，不是配图加字。`,
-  );
-
-  if (roles.length > 0) parts.push(`参考图分工：\n${roles.join("\n")}`);
-
-  parts.push(`立意：${sentence(card.idea)}`);
-  parts.push(`画面：${sentence(card.scene)}`);
-  if (card.objects.length > 0) parts.push(`画面中的物体：${card.objects.join("、")}。`);
-
-  if (ctx.pureNoText) {
-    parts.push(
-      `留白：为标题「${card.headline}」预留至少 35% 干净、低纹理的负空间，位置顺着构图自然落下，不得被物体遮挡。`,
-    );
-  } else {
-    parts.push(`版面语言：${LANGUAGE_TYPE_DIRECTION[card.language]}。`);
-    if (card.titleInterlock) parts.push(`标题与画面的咬合：${sentence(card.titleInterlock)}`);
-    if (card.graphicDevices.length > 0) {
+    if (copyLines.length > 0) {
       parts.push(
-        `平面构成细节：${card.graphicDevices.join("、")}（服务信息层级，排布克制整齐，提升平面设计感）。`,
+        `文字逐字锁定（画面中只允许出现以下简体中文/数字/英文，笔画完整清晰，网格或色块边不得劈开汉字笔画，不得增删改）：\n${copyLines.join("\n")}`,
       );
     }
   }
 
+  return parts.filter(Boolean).join("\n\n");
+}
+
+/**
+ * Standalone creative visual prompt (`track === "original_concept"`, 0 external references).
+ */
+export function composePosterImagePrompt(
+  card: PosterConceptCard,
+  ctx: PosterPromptContext,
+): string {
+  const noText = ctx.pureNoText || !card.wantsText;
+  const parts: string[] = [];
+
+  parts.push(
+    noText
+      ? `生成一张${describeAspect(ctx.aspectRatio)}国际顶级视觉工作室水准的纯视觉作品（无任何文字）。`
+      : `生成一张${describeAspect(ctx.aspectRatio)}国际顶级视觉工作室水准的成品视觉海报，图字一体直出，具有鲜明视觉张力。`,
+  );
+
+  if (ctx.userAssetCount > 0) {
+    const assetRoles: string[] = [];
+    for (let i = 1; i <= ctx.userAssetCount; i += 1) {
+      assetRoles.push(
+        `图${i}：用户真实产品/品牌资产——外观、比例、Logo 必须忠实保留，并自然成为画面主角，不得另画替代品。`,
+      );
+    }
+    parts.push(`附图分工：\n${assetRoles.join("\n")}`);
+  }
+
+  if (card.subjects.length > 0) {
+    parts.push(`画面核心主角（必须真实清晰可辨）：${card.subjects.join("、")}。`);
+  }
+  if (card.idea) parts.push(`创意核心：${sentence(card.idea)}`);
+  if (card.subjectScene) parts.push(`具体画面：${sentence(card.subjectScene)}`);
+  if (card.materialAndLight) parts.push(`镜头、光影与材质：${sentence(card.materialAndLight)}`);
+
   const colour = [
-    card.palette ? `配色：${cleanClause(card.palette)}` : "",
+    card.palette ? cleanClause(card.palette) : "",
     ctx.brandPaletteHint ? cleanClause(ctx.brandPaletteHint) : "",
   ]
     .filter(Boolean)
     .join("；");
-  if (colour) parts.push(`${colour}。`);
-  if (card.material) parts.push(`材质与光线：${sentence(card.material)}`);
+  if (colour) parts.push(`配色：${colour}。`);
 
-  if (ctx.pureNoText) {
-    parts.push(
-      ctx.wantsCutout
-        ? "主体完整居中，置于纯净均匀的单色背景中，轮廓边缘清晰，无地面杂乱投影，便于抠图。"
-        : "",
-    );
-    parts.push("画面内严格零文字、零字母、零数字、零水印、零 Logo。");
+  if (noText) {
+    if (ctx.wantsCutout) {
+      parts.push("主体完整居中置于纯净均匀单色影棚背景中，轮廓边缘清晰利落，便于透明抠图。");
+    } else if (ctx.pureNoText) {
+      parts.push("画面自然保留至少 35% 干净低纹理负空间作为标题安全区。");
+    }
+    parts.push("画面内严格零文字、零字母、零数字、零水印、零无关 Logo。");
   } else {
+    if (card.copyPlacement) parts.push(`文字排版落位：${sentence(card.copyPlacement)}`);
     const copyLines = buildCopyLines(card);
-    parts.push(
-      `画面中只允许出现以下文字，必须逐字一致、简体中文、每个字笔画完整清晰，不得增删改，不得出现任何其他文字：\n${copyLines.join("\n")}`,
-    );
-    parts.push(
-      "副标题与小字水平直排，字号清晰可读（不小于画面宽度的 3%），不要沿曲线或斜线排布，也不要缩成难辨的小点。",
-    );
-    parts.push(
-      "不要出现水印、无关 Logo，以及参考图里的任何原有文字、人物或品牌。",
-    );
+    if (copyLines.length > 0) {
+      parts.push(
+        `文字逐字锁定（只允许出现以下简体中文/数字/英文，笔画完整清晰，四边留安全边距，不得增删改）：\n${copyLines.join("\n")}`,
+      );
+    }
   }
 
   return parts.filter(Boolean).join("\n\n");

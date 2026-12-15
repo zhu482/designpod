@@ -1,4 +1,3 @@
-import { Trans, useLingui } from "@lingui/react/macro";
 import type { SpaceMember } from "@designpod/contracts";
 import { accountDisplay, spaceInvitee } from "@designpod/core";
 import {
@@ -16,15 +15,9 @@ import {
   InputGroupInput,
   toast,
 } from "@designpod/ui-web";
-import { useQuery } from "@tanstack/react-query";
-import {
-  Copy,
-  Link,
-  LogOut,
-  Mail,
-  Ellipsis as MoreHorizontal,
-  UserPlus,
-} from "lucide-react";
+import { Trans, useLingui } from "@lingui/react/macro";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Copy, Link, LogOut, Mail, Ellipsis as MoreHorizontal, UserPlus } from "lucide-react";
 import { useRef, useState } from "react";
 import { spaceQueries, useQueryUserId, useSave } from "../../lib/query/query";
 import { errorText } from "../../lib/query/user-error";
@@ -32,6 +25,7 @@ import { useCopyInviteLink } from "../../lib/spaces/use-copy-invite-link";
 import { useSpaceInviteRequests } from "../../lib/spaces/use-space-invite-requests";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { SettingsGroup } from "../settings/SettingsRows";
+import { LocalInviteShareBar } from "./LocalInviteShareBar";
 import { PersonRow } from "./PersonRow";
 
 /** A removal or a leave, with the Space it was asked for. */
@@ -47,6 +41,7 @@ export function SpaceMembersSettings({
 }) {
   const { t } = useLingui();
   const userId = useQueryUserId();
+  const queryClient = useQueryClient();
   const membersQuery = (spaceId: string) =>
     spaceQueries(userId, spaceId).spaces.members.list.queryOptions({ input: { spaceId } });
   const query = useQuery(membersQuery(space.id));
@@ -271,6 +266,14 @@ export function SpaceMembersSettings({
           </p>
         )}
       </SettingsGroup>
+      {canManage ? (
+        <LocalInviteShareBar
+          variant="inline"
+          onModeChanged={() => {
+            void queryClient.invalidateQueries({ queryKey: membersQuery(space.id).queryKey });
+          }}
+        />
+      ) : null}
       {canManage && email !== null ? (
         <form
           className="space-y-1.5"

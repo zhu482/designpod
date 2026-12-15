@@ -11,12 +11,14 @@ import {
   extractCanvasViewportHint,
   FLOW_STANDALONE_GAP_X,
   FLOW_STANDALONE_GAP_Y,
+  isCanvasCardAspectMismatched,
   MOODBOARD_BUFFER_TO_CREATION,
   MOODBOARD_COL_GAP,
   MOODBOARD_ORIGIN_Y,
   MOODBOARD_RIGHT_EDGE,
   MOODBOARD_ROW_GAP,
   placeBatchCardsInGrid,
+  resolveCanonicalImageCardSize,
   WIDESCREEN_BLOCK_GAP_X,
 } from "./canvas-layout";
 
@@ -301,5 +303,25 @@ describe("Organize-isomorphic incremental canvas placement", () => {
       { x: 100, y: 100 + 360 + 48 },
       { x: 100 + 300 + 48, y: 100 + 360 + 48 },
     ]);
+  });
+
+  it("detects aspect-ratio mismatch and resolves canonical image sizes prioritizing real pixels", () => {
+    // 320x240 landscape placeholder vs 3:4 portrait output -> mismatched
+    expect(isCanvasCardAspectMismatched(320, 240, 270, 360)).toBe(true);
+    // 3:4 user-scaled card at 405x540 -> matches 896x1200 within tolerance
+    expect(isCanvasCardAspectMismatched(405, 540, 896, 1200)).toBe(false);
+    // Real pixels override requested aspectRatio when they differ
+    expect(
+      resolveCanonicalImageCardSize({
+        naturalWidth: 896,
+        naturalHeight: 1200,
+        aspectRatio: "16:9",
+      }),
+    ).toEqual({ width: 269, height: 360 });
+    // Falls back to aspect preset while still generating
+    expect(resolveCanonicalImageCardSize({ aspectRatio: "3:4" })).toEqual({
+      width: 270,
+      height: 360,
+    });
   });
 });

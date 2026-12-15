@@ -4,6 +4,7 @@ import type {
   AgentImportMemoryDestination,
   AgentImportPlan,
   Bot,
+  LocalAgentImportId,
 } from "@designpod/contracts";
 import {
   AGENT_IMPORT_MAX_BATCH,
@@ -12,19 +13,15 @@ import {
   GROK_BOT_EXPORT_PATH,
   DESIGNPOD_BOT_EXPORT_PATH,
 } from "@designpod/contracts";
-import type { AgentImportReader, GrokBot } from "@designpod/core";
+import type { GrokBot } from "@designpod/core";
 import {
   AGENT_IMPORT_ARCHIVE_LIMITS,
   AGENT_IMPORT_NOT_FOUND,
   AgentImportArchiveError,
-  agentImportSkillFiles,
   agentImportUncheckedByDefault,
-  agentImportUpload,
-  chooseAgentImportFiles,
   GROK_BOT_REPLY_MAX_LENGTH,
   GrokBotExportError,
   grokBotExportJson,
-  hasAgentImportSecrets,
   importedInstructions,
   newClientId,
   openAgentImportArchive,
@@ -105,11 +102,8 @@ export function useAgentImportSource() {
   const { t } = useLingui();
   const rpc = useSpaceRpc();
   const [files, setFiles] = useState<AgentImportFile[]>([]);
-  const [source, setSource] = useState<AgentImportReader | null>(null);
-  const [sourceFiles, setSourceFiles] = useState<{ path: string; home: string; content: string }[]>(
-    [],
-  );
-  const [hasSecretFiles, setHasSecretFiles] = useState(false);
+  const [localSourceId, setLocalSourceId] = useState<LocalAgentImportId | null>(null);
+  const [localSecretsAvailable, setLocalSecretsAvailable] = useState(false);
   const [includeSecrets, setIncludeSecrets] = useState(false);
   // One key per import, so a retried create returns the bot the first one made.
   const importKey = useRef<string | null>(null);
@@ -154,6 +148,42 @@ export function useAgentImportSource() {
     return t`No OpenClaw, Hermes or agent document found.`;
   }
 
+  function applyPlan(
+    found: AgentImportPlan,
+    next: AgentImportFile[],
+    { secrets = false, keepChoices = false } = {},
+  ) {
+    setFiles(next);
+    setIncludeSecrets(secrets);
+    const flagged = agentImportUncheckedByDefault(found);
+    if (keepChoices && plan) {
+      // Turning the API key opt-in on or off keeps every choice; only new items get defaults.
+      const known = new Set(
+        [
+          ...plan.instructions,
+          ...plan.memory,
+          ...plan.skills,
+          ...plan.mcpServers,
+          ...plan.routines,
+          ...plan.leftovers,
+          ...plan.apiKeys,
+          ...(plan.model ? [plan.model] : []),
+        ].map((item) => item.id),
+      );
+      setUnchecked((current) => {
+        const merged = new Set(current);
+        for (const id of flagged) if (!known.has(id)) merged.add(id);
+        return merged;
+      });
+    } else {
+      setUnchecked(new Set(flagged));
+      setDestinations({});
+      setName(found.suggestedName);
+      setDescription(found.suggestedDescription);
+    }
+    setPlan(found);
+  }
+
   async function preview(
     read: number,
     next: AgentImportFile[],
@@ -173,35 +203,7 @@ export function useAgentImportSource() {
         skillFiles: siblings,
       });
       if (read !== latestRead.current) return;
-      setFiles(next);
-      setIncludeSecrets(secrets);
-      const flagged = agentImportUncheckedByDefault(found);
-      if (keepChoices && plan) {
-        // Turning the API key opt-in on or off keeps every choice; only new items get defaults.
-        const known = new Set(
-          [
-            ...plan.instructions,
-            ...plan.memory,
-            ...plan.skills,
-            ...plan.mcpServers,
-            ...plan.routines,
-            ...plan.leftovers,
-            ...plan.apiKeys,
-            ...(plan.model ? [plan.model] : []),
-          ].map((item) => item.id),
-        );
-        setUnchecked((current) => {
-          const merged = new Set(current);
-          for (const id of flagged) if (!known.has(id)) merged.add(id);
-          return merged;
-        });
-      } else {
-        setUnchecked(new Set(flagged));
-        setDestinations({});
-        setName(found.suggestedName);
-        setDescription(found.suggestedDescription);
-      }
-      setPlan(found);
+      applyPlan(found, next, { secrets, keepChoices });
     } catch (err) {
       if (read === latestRead.current) {
         const path = next[0]?.path;
@@ -225,98 +227,40 @@ export function useAgentImportSource() {
     return t`Could not read these files`;
   }
 
-  /** Only the files an import uses leave the device; `.env`/`auth.json` are not read. */
-  async function loadSource(next: AgentImportReader, read = ++latestRead.current) {
+  /** Automatically scans a detected local assistant home (`~/.hermes` or `~/.openclaw`). */
+  async function loadLocalSource(
+    id: LocalAgentImportId,
+    { secrets = false, keepChoices = false } = {},
+  ) {
+    const read = ++latestRead.current;
     setError(null);
-    clearBots();
-    setBusy(true);
-    try {
-      const chosen = await chooseAgentImportFiles(next.paths, next.read, {
-        includeSecrets: false,
-        size: next.size,
-      });
-      if (read !== latestRead.current) return;
-      const siblings = agentImportSkillFiles(
-        next.paths,
-        new Map(chosen.entries.map((entry) => [entry.path, entry.home])),
-      );
-      setSource(next);
-      setSourceFiles(chosen.entries);
-      setHasSecretFiles(chosen.hasSecretFiles);
-      setSkillFiles(siblings);
+    if (!keepChoices) {
+      clearBots();
       importKey.current = newClientId();
-      await preview(read, agentImportUpload(chosen.entries, { includeSecrets: false }), {
-        siblings,
-      });
-    } catch (err) {
-      if (read !== latestRead.current) return;
-      setError(readError(err));
-      setBusy(false);
     }
-  }
-
-  /** The opt-in reads `.env`/`auth.json` now, and sends only their allowlisted entries. */
-  async function toggleSecrets(checked: boolean) {
-    if (!source) return;
-    const read = ++latestRead.current;
     setBusy(true);
     try {
-      const chosen = await chooseAgentImportFiles(source.paths, source.read, {
-        includeSecrets: checked,
-        size: source.size,
-      });
-      if (read !== latestRead.current) return;
-      setSourceFiles(chosen.entries);
-      await preview(read, agentImportUpload(chosen.entries, { includeSecrets: checked }), {
-        secrets: checked,
-        keepChoices: true,
-      });
+      const result = await rpc.bots.importLocalRead({ id, includeSecrets: secrets });
+      if (read !== latestRead.current) return false;
+      setLocalSourceId(id);
+      setLocalSecretsAvailable(result.secretsAvailable);
+      setSkillFiles(result.skillFiles);
+      applyPlan(result.plan, result.files, { secrets, keepChoices });
+      return true;
     } catch (err) {
-      if (read !== latestRead.current) return;
-      setError(readError(err));
-      setBusy(false);
-    }
-  }
-
-  async function pickFolder(list: FileList | null) {
-    if (!list?.length) {
-      ++latestRead.current;
-      setBusy(false);
-      return;
-    }
-    const byPath = new Map(
-      [...(list ?? [])].map((file) => [file.webkitRelativePath || file.name, file]),
-    );
-    await loadSource({
-      paths: [...byPath.keys()],
-      read: (path) => byPath.get(path)!.text(),
-      size: (path) => byPath.get(path)?.size,
-    });
-  }
-
-  /** Unpacked on this device, one file at a time. */
-  async function pickArchive(file: File | undefined) {
-    const read = ++latestRead.current;
-    // Another source replaces any Bot choices an earlier reply left.
-    clearBots();
-    if (!file) {
-      setBusy(false);
-      return;
-    }
-    setError(null);
-    try {
-      if (file.size > AGENT_IMPORT_ARCHIVE_LIMITS.archiveBytes) {
-        throw new AgentImportArchiveError("too_large");
+      if (read === latestRead.current) {
+        failure(err, t`Could not read these files`);
       }
-      const bytes = await file.arrayBuffer();
-      if (read !== latestRead.current) return;
-      const archive = openAgentImportArchive(new Uint8Array(bytes));
-      await loadSource(archive, read);
-    } catch (err) {
-      if (read !== latestRead.current) return;
-      setError(readError(err));
-      setBusy(false);
+      return false;
+    } finally {
+      if (read === latestRead.current) setBusy(false);
     }
+  }
+
+  /** The opt-in re-reads local `.env`/`auth.json` entries when present. */
+  async function toggleSecrets(checked: boolean) {
+    if (!localSourceId) return;
+    await loadLocalSource(localSourceId, { secrets: checked, keepChoices: true });
   }
 
   useEffect(
@@ -326,14 +270,12 @@ export function useAgentImportSource() {
     [],
   );
 
-  const secretsAvailable =
-    hasSecretFiles || sourceFiles.some(({ home, content }) => hasAgentImportSecrets(home, content));
+  const secretsAvailable = localSecretsAvailable;
 
   /** A pasted reply or one chosen file: no folder, so no secrets or skill siblings. */
   async function previewOne(read: number, file: AgentImportFile, key = newClientId()) {
-    setSource(null);
-    setSourceFiles([]);
-    setHasSecretFiles(false);
+    setLocalSourceId(null);
+    setLocalSecretsAvailable(false);
     setSkillFiles({});
     importKey.current = key;
     await preview(read, [file], { siblings: {} });
@@ -569,8 +511,7 @@ export function useAgentImportSource() {
     failure,
     secretsAvailable,
     toggleSecrets,
-    pickFolder,
-    pickArchive,
+    loadLocalSource,
     previewDocument,
     pickDocument,
     grokBots,

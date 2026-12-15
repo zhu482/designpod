@@ -3,7 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  buildAppGeneratorInstructions,
   buildWebpageGeneratorInstructions,
+  loadAppComponentPresetsCss,
   loadAppCraftCoreDirective,
   loadHtmlCraftCoreDirective,
   loadOptionalWebCraftAddons,
@@ -12,6 +14,7 @@ import {
   shouldAttachAppUiCraft,
   shouldAttachPlayTactileCraft,
 } from "./craft-directives.js";
+import { classifyWebpageTrack } from "./inspiration-retriever.js";
 
 describe("web-design craft-directives (single source of truth)", () => {
   it("resolves skills/dp-web-design/references and loads html-craft-core.md", () => {
@@ -70,9 +73,27 @@ describe("web-design craft-directives (single source of truth)", () => {
     expect(shouldAttachAppUiCraft("做一个产品发布落地页")).toBe(false);
     expect(shouldAttachAppUiCraft("做一个云运维管理后台与审批仪表盘")).toBe(true);
     expect(shouldAttachAppUiCraft("做一个液态玻璃移动端音频播放器 App 界面")).toBe(true);
+    expect(shouldAttachAppUiCraft("做一个独立播客 AI 剪辑与逐字稿协作台")).toBe(true);
+    expect(shouldAttachAppUiCraft("做一个城市夜骑与耐力训练伴侣 App")).toBe(true);
+
+    expect(classifyWebpageTrack("做一个精品咖啡品牌官网")).toBe("c-side-showcase");
+    expect(classifyWebpageTrack("做一个独立播客 AI 剪辑与逐字稿协作台")).toBe("b-side-admin");
+    expect(classifyWebpageTrack("做一个城市夜骑与耐力训练伴侣 App")).toBe("b-side-admin");
+    expect(classifyWebpageTrack("做一个跨境电商 SKU 毛利测算与广告投放台")).toBe("b-side-dashboard");
 
     const appAddon = loadOptionalWebCraftAddons("做一个弥散柔光个人健康洞察工作台");
     expect(appAddon).toBeTruthy();
     expect(appAddon).toContain("八大应用视觉风格");
+
+    const presetsCss = loadAppComponentPresetsCss();
+    expect(presetsCss).toBeTruthy();
+    expect(presetsCss).toContain(':root[data-preset="liquid-glass"]');
+
+    const appInst = buildAppGeneratorInstructions("BASE_APP");
+    expect(appInst).toContain("光学级去山寨工艺配方");
+    expect(appInst).toContain("mask-composite: exclude");
+    expect(appInst).toContain(':root[data-preset="liquid-glass"]');
+    expect(appInst).toContain(':root[data-preset="soft-aurora"]');
+    expect(appInst).not.toContain("HTML 网页写码工艺核心铁律");
   });
 });

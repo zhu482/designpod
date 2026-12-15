@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 
 import { i18n } from "@lingui/core";
-import type { AgentImportPlan, Bot } from "@designpod/contracts";
-import type * as Core from "@designpod/core";
+import type { AgentImportPlan, Bot, LocalAgentImportSource } from "@designpod/contracts";
 import type { Deferred } from "@designpod/core/test-async";
 import { deferred } from "@designpod/core/test-async";
 import { QueryClient } from "@tanstack/react-query";
@@ -23,12 +22,16 @@ vi.mock("@lingui/react/macro", () => {
   };
 });
 
+const importLocalSources = vi.fn<() => Promise<LocalAgentImportSource[]>>();
+const importLocalRead = vi.fn();
 const importPreview = vi.fn();
 const importCreate = vi.fn();
 const importMany = vi.fn();
 vi.mock("../../../lib/query/rpc", () => {
   const rpc = {
     bots: {
+      importLocalSources: () => importLocalSources(),
+      importLocalRead: (input: unknown) => importLocalRead(input),
       importPreview: (input: unknown) => importPreview(input),
       importCreate: (input: unknown) => importCreate(input),
       importMany: (input: unknown) => importMany(input),
@@ -36,18 +39,6 @@ vi.mock("../../../lib/query/rpc", () => {
   };
   return { rpc, rpcForSpace: () => rpc, createSpaceRpc: () => rpc, selectedSpaceId: () => null };
 });
-
-vi.mock("@designpod/core", async (importOriginal) => ({
-  ...(await importOriginal<typeof Core>()),
-  openAgentImportArchive: (bytes: Uint8Array) => {
-    const content = bytes[0] === 1 ? "First" : "Second";
-    return {
-      paths: [".openclaw/workspace/SOUL.md"],
-      read: () => content,
-      size: () => content.length,
-    };
-  },
-}));
 
 import { AgentImportForm } from "./agent-import";
 
@@ -61,6 +52,7 @@ function press(label: string) {
         (item) =>
           item.textContent === label ||
           item.getAttribute("aria-label") === label ||
+          [...item.querySelectorAll("span")].some((span) => span.textContent === label) ||
           // A card's name follows its hidden initial.
           item.lastElementChild?.textContent === label,
       )!
@@ -86,6 +78,9 @@ function field<T extends Element>(selector: string) {
 }
 
 beforeEach(() => {
+  importLocalSources.mockReset();
+  importLocalSources.mockResolvedValue([]);
+  importLocalRead.mockReset();
   importPreview.mockReset();
   importCreate.mockReset();
   importMany.mockReset();
@@ -104,26 +99,14 @@ beforeEach(() => {
   };
 });
 
-describe("choosing backups while a file is being read", () => {
-  function backup(read: Promise<ArrayBuffer>) {
-    const file = new File(["backup"], "backup.zip", { type: "application/zip" });
-    Object.defineProperty(file, "arrayBuffer", { value: () => read });
-    return file;
-  }
-
-  async function render() {
-    importPreview.mockImplementation(async ({ files }: { files: { content: string }[] }) => ({
-      ...plan,
-      suggestedName: files[0]?.content,
-    }));
-    await open("OpenClaw");
-    return field<HTMLInputElement>('[data-testid="agent-import-archive"]');
-  }
-
-  async function documentInput() {
-    await press("Back");
-    await press("Another assistant");
-    return field<HTMLInputElement>('[data-testid="agent-import-document"]');
+describe("local auto-detected assistants and concurrent reads", () => {
+  async function renderChooser(form = <AgentImportForm onClose={noop} onCreated={noop} />) {
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createQueryRoot(container, new QueryClient());
+    await act(async () => {
+      root!.render(form);
+    });
   }
 
   async function select(input: HTMLInputElement, file?: File) {
@@ -137,144 +120,120 @@ describe("choosing backups while a file is being read", () => {
     return [...container!.querySelectorAll("input")].map((input) => input.value);
   }
 
-  it("keeps the newer preview when an older backup finishes later", async () => {
-    const first = deferred<ArrayBuffer>();
-    const second = deferred<ArrayBuffer>();
-    const input = await render();
-    await select(input, backup(first.promise));
-    await select(input, backup(second.promise));
-    await act(async () => second.resolve(new Uint8Array([2]).buffer));
-    expect(names()).toContain("Second");
-
-    await act(async () => first.resolve(new Uint8Array([1]).buffer));
-    expect(names()).toContain("Second");
-    expect(names()).not.toContain("First");
-    expect(importPreview).toHaveBeenCalledTimes(1);
+  it("hides Hermes and OpenClaw cards when no local directory is detected", async () => {
+    importLocalSources.mockResolvedValue([]);
+    await renderChooser();
+    const choose = field('[data-testid="agent-import-choose"]');
+    expect(choose.textContent).not.toContain("Hermes");
+    expect(choose.textContent).not.toContain("OpenClaw");
+    expect(choose.textContent).toContain("DesignPod");
+    expect(choose.textContent).toContain("Another assistant");
   });
 
-  it("does not show a late failure over the newer preview", async () => {
-    const first = deferred<ArrayBuffer>();
-    const input = await render();
-    await select(input, backup(first.promise));
-    await select(input, backup(Promise.resolve(new Uint8Array([2]).buffer)));
-    expect(names()).toContain("Second");
+  it("auto-scans a detected local source on click and returns to the chooser on Back", async () => {
+    importLocalSources.mockResolvedValue([
+      { id: "openclaw", name: "OpenClaw", displayPath: "~/.openclaw" },
+    ]);
+    importLocalRead.mockResolvedValue({
+      files: [{ path: ".openclaw/workspace/SOUL.md", content: "# Soul" }],
+      skillFiles: {},
+      secretsAvailable: false,
+      plan: { ...plan, source: "openclaw", suggestedName: "Local Claw" },
+    });
+    await renderChooser();
+    expect(field('[data-testid="agent-import-choose"]').textContent).toContain("OpenClaw");
 
-    await act(async () => first.reject(new Error("read failed")));
-    expect(names()).toContain("Second");
-    expect(container!.querySelector('[role="alert"]')).toBeNull();
+    await press("OpenClaw");
+    expect(importLocalRead).toHaveBeenCalledWith({ id: "openclaw", includeSecrets: false });
+    expect(container!.querySelector('[data-testid="agent-import-preview"]')).not.toBeNull();
+    expect(names()).toContain("Local Claw");
+
+    await press("Back");
+    expect(container!.querySelector('[data-testid="agent-import-choose"]')).not.toBeNull();
+    expect(container!.querySelector('[data-testid="agent-import-preview"]')).toBeNull();
   });
 
-  it("keeps a document selected while an older backup is still reading", async () => {
-    const first = deferred<ArrayBuffer>();
-    const archive = await render();
-    await select(archive, backup(first.promise));
+  it("keeps a document selected while an older local scan is still reading", async () => {
+    const first = deferred<{
+      files: { path: string; content: string }[];
+      skillFiles: Record<string, string[]>;
+      secretsAvailable: boolean;
+      plan: AgentImportPlan;
+    }>();
+    importLocalSources.mockResolvedValue([
+      { id: "openclaw", name: "OpenClaw", displayPath: "~/.openclaw" },
+    ]);
+    importLocalRead.mockReturnValue(first.promise);
+    importPreview.mockResolvedValue({ ...plan, suggestedName: "Document" });
+
+    await renderChooser();
+    await press("OpenClaw");
+    await press("Back");
+    await press("Another assistant");
+    const docInput = field<HTMLInputElement>('[data-testid="agent-import-document"]');
     const documentFile = new File(["Document"], "agent.md", { type: "text/markdown" });
     Object.defineProperty(documentFile, "text", { value: async () => "Document" });
-    await select(await documentInput(), documentFile);
+    await select(docInput, documentFile);
     expect(names()).toContain("Document");
 
-    await act(async () => first.resolve(new Uint8Array([1]).buffer));
+    await act(async () =>
+      first.resolve({
+        files: [{ path: ".openclaw/workspace/SOUL.md", content: "First" }],
+        skillFiles: {},
+        secretsAvailable: false,
+        plan: { ...plan, source: "openclaw", suggestedName: "First" },
+      }),
+    );
     expect(names()).toContain("Document");
     expect(names()).not.toContain("First");
     expect(importPreview).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps a backup selected while an older document is still reading", async () => {
-    const documentRead = deferred<string>();
-    await render();
-    const documentFile = new File(["Document"], "agent.md", { type: "text/markdown" });
-    Object.defineProperty(documentFile, "text", { value: () => documentRead.promise });
-    await select(await documentInput(), documentFile);
-    await press("Back");
-    await press("OpenClaw");
-    await select(
-      field<HTMLInputElement>('[data-testid="agent-import-archive"]'),
-      backup(Promise.resolve(new Uint8Array([2]).buffer)),
-    );
-    expect(names()).toContain("Second");
-
-    await act(async () => documentRead.resolve("Document"));
-    expect(names()).toContain("Second");
-    expect(names()).not.toContain("Document");
-    expect(importPreview).toHaveBeenCalledTimes(1);
-  });
-
-  it("reports an oversized document and releases busy state while an older preview is pending", async () => {
-    const finishPreview = deferred<AgentImportPlan>();
-    const archive = await render();
-    importPreview.mockReturnValueOnce(finishPreview.promise);
-    await select(archive, backup(Promise.resolve(new Uint8Array([1]).buffer)));
-    const button = (label: string) =>
-      [...container!.querySelectorAll("button")].find((item) => item.textContent === label)!;
-    expect(button("Choose backup").disabled).toBe(true);
-
+  it("reports an oversized document cleanly", async () => {
+    await renderChooser();
+    await press("Another assistant");
+    const docInput = field<HTMLInputElement>('[data-testid="agent-import-document"]');
     const documentFile = new File([], "large.md", { type: "text/markdown" });
     Object.defineProperty(documentFile, "size", { value: AGENT_DOCUMENT_MAX_BYTES + 1 });
-    await select(await documentInput(), documentFile);
-    expect(container!.querySelector('[role="alert"]')?.textContent).toContain(
-      "These files are too large to import.",
-    );
-    expect(button("Choose file").disabled).toBe(false);
-
-    await act(async () => finishPreview.resolve({ ...plan, suggestedName: "First" }));
+    await select(docInput, documentFile);
     expect(container!.querySelector('[role="alert"]')?.textContent).toContain(
       "These files are too large to import.",
     );
     expect(container!.querySelector('[data-testid="agent-import-preview"]')).toBeNull();
-    expect(button("Choose file").disabled).toBe(false);
   });
 
-  it("discards a pending backup when the native file picker is cancelled", async () => {
-    const first = deferred<ArrayBuffer>();
-    const input = await render();
-    await select(input, backup(first.promise));
-    await act(async () => {
-      input.dispatchEvent(new Event("cancel", { bubbles: true }));
-    });
-    await act(async () => first.resolve(new Uint8Array([1]).buffer));
-    expect(importPreview).not.toHaveBeenCalled();
-    expect(container!.querySelector('[data-testid="agent-import-files"]')).not.toBeNull();
-  });
-
-  it("discards a pending backup when the selection is cleared", async () => {
-    const first = deferred<ArrayBuffer>();
-    const input = await render();
-    await select(input, backup(first.promise));
-    await select(input);
-    await act(async () => first.resolve(new Uint8Array([1]).buffer));
-    expect(importPreview).not.toHaveBeenCalled();
-    expect(container!.querySelector('[data-testid="agent-import-files"]')).not.toBeNull();
-  });
-
-  it.each(["Back", "Close"])("discards a pending backup on %s", async (label) => {
-    const first = deferred<ArrayBuffer>();
-    const input = await render();
-    await select(input, backup(first.promise));
+  it.each(["Back", "Close"])("discards a pending local read on %s", async (label) => {
+    const first = deferred<unknown>();
+    importLocalSources.mockResolvedValue([
+      { id: "openclaw", name: "OpenClaw", displayPath: "~/.openclaw" },
+    ]);
+    importLocalRead.mockReturnValue(first.promise);
+    await renderChooser();
+    await press("OpenClaw");
     const button = container!.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
     await act(async () => button.click());
-    await act(async () => first.resolve(new Uint8Array([1]).buffer));
-    expect(importPreview).not.toHaveBeenCalled();
-  });
-
-  it("discards a pending backup on unmount", async () => {
-    const first = deferred<ArrayBuffer>();
-    const input = await render();
-    await select(input, backup(first.promise));
-    await act(async () => root!.unmount());
-    root = null;
-    await act(async () => first.resolve(new Uint8Array([1]).buffer));
-    expect(importPreview).not.toHaveBeenCalled();
-  });
-
-  it("shows the current backup read failure", async () => {
-    const current = deferred<ArrayBuffer>();
-    const input = await render();
-    await select(input, backup(current.promise));
-    await act(async () => current.reject(new Error("read failed")));
-    expect(container!.querySelector('[role="alert"]')?.textContent).toContain(
-      "Could not read these files",
+    await act(async () =>
+      first.resolve({
+        files: [{ path: ".openclaw/workspace/SOUL.md", content: "First" }],
+        skillFiles: {},
+        secretsAvailable: false,
+        plan,
+      }),
     );
-    expect(importPreview).not.toHaveBeenCalled();
+    expect(container!.querySelector('[data-testid="agent-import-preview"]')).toBeNull();
+  });
+
+  it("shows a local scan read failure", async () => {
+    const current = deferred<unknown>();
+    importLocalSources.mockResolvedValue([
+      { id: "openclaw", name: "OpenClaw", displayPath: "~/.openclaw" },
+    ]);
+    importLocalRead.mockReturnValue(current.promise);
+    await renderChooser();
+    await press("OpenClaw");
+    await act(async () => current.reject(new Error("read failed")));
+    expect(container!.querySelector('[role="alert"]')?.textContent).toContain("read failed");
+    expect(container!.querySelector('[data-testid="agent-import-preview"]')).toBeNull();
   });
 });
 
@@ -399,19 +358,18 @@ describe("creating a bot", () => {
   }
 
   async function openPreview() {
-    importPreview.mockResolvedValue(plan);
+    importLocalSources.mockResolvedValue([
+      { id: "openclaw", name: "OpenClaw", displayPath: "~/.openclaw" },
+    ]);
+    importLocalRead.mockResolvedValue({
+      files: [{ path: ".openclaw/workspace/SOUL.md", content: "# Soul" }],
+      skillFiles: {},
+      secretsAvailable: false,
+      plan,
+    });
     const onClose = vi.fn();
     const onCreated = vi.fn();
     await open("OpenClaw", <AgentImportForm onClose={onClose} onCreated={onCreated} />);
-    const archive = field<HTMLInputElement>('[data-testid="agent-import-archive"]');
-    const file = new File(["backup"], "backup.zip", { type: "application/zip" });
-    Object.defineProperty(file, "arrayBuffer", {
-      value: () => Promise.resolve(new Uint8Array([2]).buffer),
-    });
-    await act(async () => {
-      Object.defineProperty(archive, "files", { configurable: true, value: [file] });
-      archive.dispatchEvent(new Event("change", { bubbles: true }));
-    });
     return { onClose, onCreated };
   }
 

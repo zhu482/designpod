@@ -77,6 +77,32 @@ export function maySendDesktopStackToken(serverUrl: string): boolean {
   }
 }
 
+const TEAM_INVITE_PATH_RE = /^\/(?:join|invite)\/[A-Za-z0-9_-]{4,200}$/;
+
+export type ParsedTeamInviteUrl = {
+  serverUrl: string;
+  path: string;
+  inviteUrl: string;
+};
+
+/** Parses a teammate-shared invite URL into a validated server origin and in-app invite path. */
+export function parseTeamInviteUrl(rawUrl: string): ParsedTeamInviteUrl | null {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+  const pathname = parsed.pathname.replace(/\/+$/, "");
+  if (!TEAM_INVITE_PATH_RE.test(pathname)) return null;
+  const serverUrl = normalizeServerUrl(parsed.origin);
+  if (serverUrl === null) return null;
+  return { serverUrl, path: pathname, inviteUrl: `${serverUrl}${pathname}` };
+}
+
 /** Validates an untrusted value (saved file or IPC payload) into a usable setup. */
 export function parseSetupInput(value: unknown): DesktopSetup | null {
   if (typeof value !== "object" || value === null) return null;
@@ -146,7 +172,7 @@ export function resolveStartupTarget(input: {
   if (!cloudEnabled) {
     if (input.saved != null) {
       const saved = parseSetupInput(input.saved);
-      if (saved !== null && saved.mode === "new") {
+      if (saved !== null && (saved.mode === "new" || saved.serverUrl !== DESIGNPOD_CLOUD_URL)) {
         return { kind: "app", url: saved.serverUrl, source: "saved" };
       }
     }

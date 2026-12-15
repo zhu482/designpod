@@ -1,4 +1,3 @@
-import { Trans, useLingui } from "@lingui/react/macro";
 import {
   Button,
   Dialog,
@@ -9,8 +8,10 @@ import {
   DialogTitle,
   Input,
 } from "@designpod/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { ArrowRight, Link2 } from "lucide-react";
 import { useState } from "react";
+import { desktopBridge } from "../../lib/platform/desktop";
 
 const INVITE_PATH_RE = /^\/(?:join|invite)\/[A-Za-z0-9_-]{4,200}$/;
 const RAW_INVITE_ID_RE = /^[A-Za-z0-9_-]{8,200}$/;
@@ -66,13 +67,36 @@ export function JoinTeamDialog({
   const { t } = useLingui();
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [connecting, setConnecting] = useState(false);
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (connecting) return;
     const resolved = parseTeamInviteInput(value);
     if (!resolved) {
       setError(t`Please enter a valid team invite link (e.g. https://.../join/...)`);
       return;
+    }
+    const connectInvite =
+      resolved.kind === "external" ? desktopBridge()?.server?.connectInvite : undefined;
+    if (resolved.kind === "external" && connectInvite) {
+      setConnecting(true);
+      setError(null);
+      try {
+        const result = await connectInvite(resolved.url);
+        if (!result.ok) {
+          setError(result.error ?? t`Could not connect to that team server`);
+          return;
+        }
+        setValue("");
+        onOpenChange(false);
+        return;
+      } catch (err) {
+        setError(err instanceof Error ? err.message : t`Could not connect to that team server`);
+        return;
+      } finally {
+        setConnecting(false);
+      }
     }
     setError(null);
     setValue("");
@@ -133,6 +157,7 @@ export function JoinTeamDialog({
               type="button"
               variant="ghost"
               className="rounded-full"
+              disabled={connecting}
               onClick={() => onOpenChange(false)}
             >
               <Trans>Cancel</Trans>
@@ -140,7 +165,7 @@ export function JoinTeamDialog({
             <Button
               type="submit"
               className="gap-1.5 rounded-full px-5"
-              disabled={!value.trim()}
+              disabled={connecting || !value.trim()}
             >
               <Trans>Continue</Trans>
               <ArrowRight className="size-3.5" />

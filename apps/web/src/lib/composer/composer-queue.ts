@@ -1,3 +1,4 @@
+import type { MessageAuthor } from "@designpod/contracts";
 import type { ComposerMention } from "@designpod/core";
 import { newClientId } from "@designpod/core";
 import { useSyncExternalStore } from "react";
@@ -13,19 +14,27 @@ export interface QueuedComposerMessage {
   clientNonce: string;
   imageHandling?: "file";
   contextLabels: string[];
+  artifactIds?: string[];
   files: File[];
   fileNames: string[];
+  replyToMessageId?: string;
+  replyQuote?: string;
+  author?: MessageAuthor;
   createdAt: number;
 }
 
 export interface ComposerQueueSnapshot {
   items: readonly QueuedComposerMessage[];
   paused: boolean;
+  activeRunUserId?: string | null;
+  canManageAll?: boolean;
 }
 
 const EMPTY_SNAPSHOT: ComposerQueueSnapshot = Object.freeze({
   items: Object.freeze([]),
   paused: false,
+  activeRunUserId: null,
+  canManageAll: false,
 });
 
 const queuesByChat = new Map<string, QueuedComposerMessage[]>();
@@ -51,9 +60,12 @@ function hydrateQueue(chatKey: string): QueuedComposerMessage[] {
       const parsed = JSON.parse(raw) as unknown;
       if (Array.isArray(parsed)) {
         loaded = parsed
-          .filter(
-            (entry): entry is Record<string, unknown> =>
-              Boolean(entry && typeof entry === "object" && typeof (entry as { id?: unknown }).id === "string"),
+          .filter((entry): entry is Record<string, unknown> =>
+            Boolean(
+              entry &&
+                typeof entry === "object" &&
+                typeof (entry as { id?: unknown }).id === "string",
+            ),
           )
           .map((entry) => ({
             id: String(entry.id),
@@ -121,6 +133,34 @@ export function getComposerQueueSnapshot(chatKey: string | undefined): ComposerQ
     snapshotsByChat.set(chatKey, snapshot);
   }
   return snapshot;
+}
+
+export function replaceComposerQueueSnapshot(
+  chatKey: string,
+  snapshot: ComposerQueueSnapshot,
+): void {
+  const nextItems = snapshot.items.slice();
+  queuesByChat.set(chatKey, nextItems);
+  if (snapshot.paused && nextItems.length > 0) pausedKeys.add(chatKey);
+  else pausedKeys.delete(chatKey);
+  if (
+    nextItems.length === 0 &&
+    !snapshot.paused &&
+    !snapshot.activeRunUserId &&
+    !snapshot.canManageAll
+  ) {
+    snapshotsByChat.delete(chatKey);
+  } else {
+    snapshotsByChat.set(chatKey, {
+      items: nextItems,
+      paused: Boolean(snapshot.paused && nextItems.length > 0),
+      ...(snapshot.activeRunUserId !== undefined
+        ? { activeRunUserId: snapshot.activeRunUserId }
+        : {}),
+      ...(snapshot.canManageAll !== undefined ? { canManageAll: snapshot.canManageAll } : {}),
+    });
+  }
+  notify();
 }
 
 export function subscribeComposerQueue(listener: () => void): () => void {
@@ -219,11 +259,7 @@ export function clearComposerQueue(chatKey: string): void {
   notify();
 }
 
-export function reorderComposerQueuedMessages(
-  chatKey: string,
-  fromId: string,
-  toId: string,
-): void {
+export function reorderComposerQueuedMessages(chatKey: string, fromId: string, toId: string): void {
   if (fromId === toId) return;
   const queue = hydrateQueue(chatKey);
   const fromIdx = queue.findIndex((item) => item.id === fromId);

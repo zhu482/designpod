@@ -91,6 +91,7 @@ contextBridge.exposeInMainWorld("odbDesktop", {
   },
   server: {
     change: () => ipcRenderer.invoke("desktop.server.change"),
+    connectInvite: (inviteUrl) => ipcRenderer.invoke("desktop.server.connectInvite", inviteUrl),
   },
   settings: {
     onOpen: subscribe("desktop.settings.open"),

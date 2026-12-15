@@ -19,6 +19,13 @@ type SidebarSpace<TBot extends SidebarChat, TGroup extends SidebarChat> = {
   canDelete?: boolean;
   shared?: boolean;
   hasGuests?: boolean;
+  memberCount?: number;
+  members?: readonly {
+    userId: string;
+    name: string;
+    image: string | null;
+    role: "owner" | "member";
+  }[];
   bots: readonly TBot[];
   groups: readonly TGroup[];
   botSections: readonly { id: string; name: string }[];
@@ -127,6 +134,8 @@ export function sidebarGroupsForSpaces<TBot extends SidebarChat, TGroup extends 
         subtitle: showSpaceNames && group.title ? group.title : undefined,
         showLock: showSpaceNames,
         shared: space.shared === true,
+        memberCount: space.memberCount,
+        members: space.members,
         // Once per Space: every heading that names it, or a lone Space's first heading.
         hasGuests:
           space.hasGuests === true && title !== null && (showSpaceNames || index === firstHeader),
@@ -152,6 +161,8 @@ export function sidebarGroupsForSpaces<TBot extends SidebarChat, TGroup extends 
           sectionId: section.id as string | null,
           showLock: showSpaceNames,
           shared: space.shared === true,
+          memberCount: space.memberCount,
+          members: space.members,
           hasGuests: space.hasGuests === true && showSpaceNames,
           emptySpaceId: undefined as string | undefined,
           spaceId: space.id,
@@ -173,6 +184,8 @@ export function sidebarGroupsForSpaces<TBot extends SidebarChat, TGroup extends 
         sectionId: null,
         showLock: showSpaceNames,
         shared: space.shared === true,
+        memberCount: space.memberCount,
+        members: space.members,
         hasGuests: space.hasGuests === true,
         emptySpaceId: showSpaceNames ? space.id : undefined,
         spaceId: space.id,

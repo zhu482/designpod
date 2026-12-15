@@ -331,7 +331,6 @@ const grokCliAgent: AcpAgentDescriptor = {
     label: "Grok CLI",
     command: "grok",
     args: ["agent", "stdio"],
-    acceptsImages: false,
     allowedOwnTools: [...CLI_WEB_ALLOWLIST, ...CLI_X_SEARCH_ALLOWLIST],
     signIn: "请在终端运行 `grok login` 完成订阅登录，或配置 XAI_API_KEY。",
   }),
@@ -409,7 +408,6 @@ const devinCliAgent = acpCliDescriptor({
   label: "Devin CLI",
   command: "devin",
   args: ["acp"],
-  acceptsImages: false,
   signIn: "请在终端运行 `devin auth login` 完成 Devin 登录。",
 });
 

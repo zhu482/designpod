@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import type { AgentInputImage } from "@designpod/adapter-kit";
 import type { LoomCanvasStore } from "@designpod/studio-engine/canvas-store";
 import {
   scoreDesignCandidate,
@@ -9,6 +10,12 @@ import {
 import type { LoomInspirationService } from "@designpod/studio-engine/inspiration/inspiration-service";
 import { isPersonalAssetAutoEmbeddable } from "@designpod/studio-engine/inspiration/web-grounding-core";
 import type { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
+import type { ReferenceStrategy } from "@designpod/studio-engine/reference-hub";
+import {
+  parseReferenceStrategy,
+  planLayeredReferenceCounts,
+  recallPersonalStyleReferences,
+} from "@designpod/studio-engine/reference-hub";
 import type {
   HydratedInspirationReference,
   RetrievedInspirationRef,
@@ -17,7 +24,6 @@ import {
   formatHydratedReferencePromptBlock,
   hydrateInspirationReferences,
 } from "@designpod/studio-engine/web-design";
-import type { AgentInputImage } from "@designpod/adapter-kit";
 import { detectImageMimeType } from "../../../media/image-mime-type.js";
 import type { ProjectConstitution } from "./project-constitution.js";
 import { loadInspirationItemImageBytes, loadPersonalAssetPreview } from "./visual-tool-results.js";
@@ -50,6 +56,7 @@ export interface ResolvedDesignPacket {
   readonly existingAssets: readonly StagedExistingAsset[];
   readonly referenceImages: readonly AgentInputImage[];
   readonly hydratedInspirationRefs: readonly HydratedInspirationReference[];
+  readonly personalStyleRefTitles?: readonly string[];
   readonly promptBlock?: string;
 }
 
@@ -138,20 +145,28 @@ export function parseInspirationRef(
   return undefined;
 }
 
-function lookupInspirationItemByKind(
+async function lookupInspirationItemByKind(
   inspirationService: LoomInspirationService,
   kind: ParsedInspirationKind,
   id: string,
 ) {
   switch (kind) {
     case "gallery":
-      return inspirationService.getGalleryItem(id);
+      return typeof inspirationService.getGalleryItemAsync === "function"
+        ? await inspirationService.getGalleryItemAsync(id)
+        : inspirationService.getGalleryItem(id);
     case "web":
-      return inspirationService.getWebInspirationItem(id);
+      return typeof inspirationService.getWebInspirationItemAsync === "function"
+        ? await inspirationService.getWebInspirationItemAsync(id)
+        : inspirationService.getWebInspirationItem(id);
     case "dataviz":
-      return inspirationService.getDatavizInspirationItem(id);
+      return typeof inspirationService.getDatavizInspirationItemAsync === "function"
+        ? await inspirationService.getDatavizInspirationItemAsync(id)
+        : inspirationService.getDatavizInspirationItem(id);
     case "slides":
-      return inspirationService.getSlidesInspirationItem(id);
+      return typeof inspirationService.getSlidesInspirationItemAsync === "function"
+        ? await inspirationService.getSlidesInspirationItemAsync(id)
+        : inspirationService.getSlidesInspirationItem(id);
   }
 }
 
@@ -214,7 +229,7 @@ export async function stageReferenceImageToWorkspace(input: {
 
   const insp = parseInspirationRef(ref);
   if (insp) {
-    const item = lookupInspirationItemByKind(input.inspirationService, insp.kind, insp.id);
+    const item = await lookupInspirationItemByKind(input.inspirationService, insp.kind, insp.id);
     const bytes = await loadInspirationItemImageBytes(input.inspirationService, {
       kind: insp.kind,
       id: insp.id,
@@ -252,6 +267,8 @@ export async function resolveDesignPacketForArtifact(input: {
   readonly projectConstitution?: ProjectConstitution;
   readonly turnReferenceImages?: readonly AgentInputImage[];
   readonly queryText?: string | undefined;
+  readonly referenceStrategy?: ReferenceStrategy | undefined;
+  readonly modality?: "webpage" | "presentation" | undefined;
 }): Promise<ResolvedDesignPacket> {
   const explicitDesignSystemId = cleanStr(input.callArgs.design_system_id);
   // Strictly explicit: never silently inherit a previous card's Design System from project metadata.
@@ -266,10 +283,15 @@ export async function resolveDesignPacketForArtifact(input: {
     input.callArgs.inspiration_ids,
     MAX_INSPIRATION_IDS,
   );
+  const referenceStrategy = parseReferenceStrategy(
+    input.referenceStrategy ?? input.callArgs.reference_strategy,
+    "library_first",
+  );
+  const allowAutoPersonal = planLayeredReferenceCounts(referenceStrategy, 3, 0).allowPersonal;
 
   // Auto-recall high-confidence personal library assets when the main chat didn't explicitly
   // pass `existing_assets`, so saved brand logos, product photos, and brand docs never sit idle.
-  if (existingAssetInputs.length === 0 && input.queryText?.trim()) {
+  if (allowAutoPersonal && existingAssetInputs.length === 0 && input.queryText?.trim()) {
     try {
       const expanded = tokenizeAndExpandDesignQuery(input.queryText);
       if (expanded.groups.length > 0) {
@@ -407,7 +429,7 @@ export async function resolveDesignPacketForArtifact(input: {
 
     const insp = parseInspirationRef(ref);
     if (insp) {
-      const item = lookupInspirationItemByKind(input.inspirationService, insp.kind, insp.id);
+      const item = await lookupInspirationItemByKind(input.inspirationService, insp.kind, insp.id);
       const bytes = await loadInspirationItemImageBytes(input.inspirationService, {
         kind: insp.kind,
         id: insp.id,
@@ -457,7 +479,10 @@ export async function resolveDesignPacketForArtifact(input: {
       const targetKind = parsed?.kind ?? "web";
       const targetId = parsed?.id ?? rawId;
       if (targetKind === "web") {
-        const found = input.inspirationService.getWebInspirationItem(targetId);
+        const found =
+          typeof input.inspirationService.getWebInspirationItemAsync === "function"
+            ? await input.inspirationService.getWebInspirationItemAsync(targetId)
+            : input.inspirationService.getWebInspirationItem(targetId);
         if (found) {
           explicitWebRefs.push({
             id: found.id,
@@ -494,7 +519,11 @@ export async function resolveDesignPacketForArtifact(input: {
           }
         }
       } else if (targetKind === "brand" || targetKind === "dataviz" || targetKind === "slides") {
-        const found = lookupInspirationItemByKind(input.inspirationService, targetKind, targetId);
+        const found = await lookupInspirationItemByKind(
+          input.inspirationService,
+          targetKind,
+          targetId,
+        );
         if (found) {
           const thumbUrl = "thumbnailUrl" in found ? found.thumbnailUrl : undefined;
           const bytes = await loadInspirationItemImageBytes(input.inspirationService, {
@@ -519,7 +548,7 @@ export async function resolveDesignPacketForArtifact(input: {
           }
         }
       } else {
-        const found = input.inspirationService.getGalleryItem(targetId);
+        const found = await input.inspirationService.getGalleryItemAsync(targetId);
         if (found) {
           const bytes = await loadInspirationItemImageBytes(input.inspirationService, {
             kind: "gallery",
@@ -563,6 +592,44 @@ export async function resolveDesignPacketForArtifact(input: {
     }
   }
 
+  // 4b. Auto-recall modality-matched Personal Library style references (never embedded as `<img src>`).
+  const personalStyleRefTitles: string[] = [];
+  if (
+    allowAutoPersonal &&
+    explicitRefStrings.length === 0 &&
+    inspirationIdStrings.length === 0 &&
+    input.queryText?.trim()
+  ) {
+    try {
+      const styleHits = await recallPersonalStyleReferences({
+        store: input.personalAssetStore,
+        modality: input.modality === "presentation" ? "slides" : "webpage",
+        query: input.queryText,
+        maxRefs: 2,
+        strategy: referenceStrategy,
+      });
+      for (const hit of styleHits) {
+        const bytes = hit.readBytes();
+        if (!bytes) continue;
+        const mime = detectImageMimeType(bytes);
+        if (!mime) continue;
+        appendUniqueImage(
+          referenceImages,
+          seenImageKeys,
+          {
+            name: `personal-styleref-${hit.assetId.slice(0, 12)}.${extForImageMime(mime)}`,
+            mimeType: mime,
+            data: new Uint8Array(bytes),
+          },
+          MAX_REFERENCE_IMAGES,
+        );
+        personalStyleRefTitles.push(hit.title);
+      }
+    } catch {
+      // Non-blocking: proceed without personal style refs if store read fails.
+    }
+  }
+
   // 5. Build structured Design Packet prompt block
   const blockLines: string[] = [];
   if (designBriefText) {
@@ -578,6 +645,11 @@ export async function resolveDesignPacketForArtifact(input: {
       `[已为你准备好的真实资料库/项目资产（必须直接使用以下真实 <img src="..."> 地址嵌入对应位置，禁止编造假路径或重新画一个假 Logo/产品图）]\n${assetLines.join("\n")}`,
     );
   }
+  if (personalStyleRefTitles.length > 0) {
+    blockLines.push(
+      `[用户个人资产库风格参考（优先参考构图/配色/质感，严禁当作产品图直接贴进成品）]\n${personalStyleRefTitles.map((t, i) => `${i + 1}. ${t}`).join("\n")}`,
+    );
+  }
   if (hydratedInspirationRefs.length > 0) {
     blockLines.push(
       formatHydratedReferencePromptBlock(hydratedInspirationRefs, {
@@ -587,15 +659,17 @@ export async function resolveDesignPacketForArtifact(input: {
   }
   if (referenceImages.length > 0) {
     const imageRoles = referenceImages.map((img, idx) => {
-      const role = img.name.startsWith("webref-")
-        ? "网页参考图（仅学版式/工艺/留白，严禁贴进网页）"
-        : img.name.startsWith("brandref-") ||
-            img.name.startsWith("galleryref-") ||
-            img.name.startsWith("insp-")
-          ? "视觉灵感参考（仅学构图/质感，严禁照抄）"
-          : existingAssets.some((a) => img.name === path.basename(a.relPath))
-            ? "个人真实素材（优先按上方地址原样嵌入）"
-            : "用户/画布参考图";
+      const role = img.name.startsWith("personal-styleref-")
+        ? "个人资产库风格参考（优先学版式/质感/配色，严禁直接贴进成品）"
+        : img.name.startsWith("webref-")
+          ? "网页参考图（仅学版式/工艺/留白，严禁贴进网页）"
+          : img.name.startsWith("brandref-") ||
+              img.name.startsWith("galleryref-") ||
+              img.name.startsWith("insp-")
+            ? "视觉灵感参考（仅学构图/质感，严禁照抄）"
+            : existingAssets.some((a) => img.name === path.basename(a.relPath))
+              ? "个人真实素材（优先按上方地址原样嵌入）"
+              : "用户/画布参考图";
       return `图${idx + 1}[${role}]`;
     });
     blockLines.push(
@@ -609,6 +683,7 @@ export async function resolveDesignPacketForArtifact(input: {
     existingAssets,
     referenceImages,
     hydratedInspirationRefs,
+    ...(personalStyleRefTitles.length > 0 ? { personalStyleRefTitles } : {}),
     ...(blockLines.length > 0 ? { promptBlock: blockLines.join("\n\n") } : {}),
   };
 }

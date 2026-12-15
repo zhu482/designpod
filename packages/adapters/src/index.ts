@@ -1,5 +1,5 @@
+export { WebSocket, WebSocketServer } from "ws";
 export * from "./analytics/product-analytics.js";
-export { WebSocketServer } from "ws";
 export * from "./approvals/auto-review.js";
 export {
   AUTO_REVIEW_ASK,
@@ -38,7 +38,6 @@ export {
 } from "./calls/apns-voip-config.js";
 export { loadUserIncomingCalls, settleCallRequest } from "./calls/call-request.js";
 export { agentCli, isLocalCliProvider, LOCAL_CLI_PROVIDER_IDS } from "./cli-models/agent-clis.js";
-export { clearWarmAcpPool, prewarmAcpAgent } from "./runtime/acp/acp-runtime.js";
 export * from "./cloud-agents/cloud-agent-emulator.js";
 export * from "./cloud-agents/cloud-agent-factory.js";
 export * from "./cloud-agents/cloud-agent-poll.js";
@@ -109,10 +108,6 @@ export * from "./mcp/mcp-server-tool.js";
 export * from "./mcp/mcp-transport.js";
 export * from "./mcp/remote-mcp.js";
 export * from "./media/inherited-media-credentials.js";
-export {
-  disposeLoomServices,
-  registerLoomMediaCredentialResolver,
-} from "./runs/tools/run-tools-loom-shared.js";
 export * from "./media/media-generation-factory.js";
 export * from "./media/media-generation-provider.js";
 export * from "./media/media-model-choices.js";
@@ -252,11 +247,19 @@ export * from "./runs/labs-env.js";
 export { notifyMemberMessage } from "./runs/lifecycle/run-notifications.js";
 export { loadRunOrigin } from "./runs/lifecycle/run-origin.js";
 export * from "./runs/lifecycle/work-activity.js";
+export {
+  disposeLoomServices,
+  LOOM_CANVAS_REVISION_TOPIC,
+  type LoomCanvasRevisionBroadcast,
+  registerLoomCanvasChangePublisher,
+  registerLoomMediaCredentialResolver,
+} from "./runs/tools/run-tools-loom-shared.js";
 export * from "./runs/wakeups/background-job-handlers.js";
 export * from "./runs/wakeups/job-reconciler.js";
 export * from "./runs/wakeups/run-wakeup.js";
 export * from "./runs/wakeups/wake-run.js";
 export * from "./runs/wakeups/wakeup.js";
+export { clearWarmAcpPool, prewarmAcpAgent } from "./runtime/acp/acp-runtime.js";
 export { estimateTextTokens } from "./runtime/context/context-selection.js";
 export * from "./runtime/context/scratchpad-context.js";
 export * from "./runtime/pi/models/pi-catalog-availability.js";

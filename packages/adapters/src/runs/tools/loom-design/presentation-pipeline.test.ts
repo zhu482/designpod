@@ -4,6 +4,7 @@ import path from "node:path";
 import type { WebInspirationItem } from "@designpod/canvas-contracts/inspiration";
 import { auditDesignSystemMarkdown } from "@designpod/studio-engine/design-system";
 import type { LoomInspirationService } from "@designpod/studio-engine/inspiration/inspiration-service";
+import { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
 import type { AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -703,5 +704,65 @@ describe("presentation-pipeline", () => {
     expect(generateCalls[0]?.image).toBeUndefined();
     expect(generateCalls[1]?.image).toBe("outputs/images/hero-monolith.jpg");
     expect(generateCalls[1]?.prompt).toContain("Same exact physical product/architecture");
+  });
+
+  it("honors unified Reference Hub strategies in PPT Stage 2 & Stage 3A (library_first personal anchors + library_only/off isolation)", async () => {
+    const workspacePath = mkdtempSync(path.join(tmpdir(), "ppt-ref-hub-ws-"));
+    const assetDir = mkdtempSync(path.join(tmpdir(), "ppt-ref-hub-assets-"));
+    tempDirs.push(workspacePath, assetDir);
+    const personalStore = new LoomPersonalAssetStore(assetDir);
+    try {
+      personalStore.create(
+        {
+          name: "科技发布会暗黑 PPT 封面样页参考",
+          kind: "image",
+          tags: ["PPT", "发布会", "科技", "暗黑"],
+          usage: "演示风格参考",
+          taxonomy: {
+            taxonomyVersion: 1,
+            kind: "personal",
+            assetRole: "style-reference-only",
+            slotFit: "not-for-embed",
+            orientation: "landscape",
+            cleanliness: "clean-no-text",
+          },
+        },
+        { bytes: TINY_PNG, filename: "keynote-slide-ref.png", mime: "image/png" },
+      );
+
+      const inspSvc = makeMockInspirationService();
+      const libOnlyRes = await preparePresentationDeckContext({
+        botId: "chief",
+        spaceId: "space-1",
+        userId: "user-1",
+        title: "科技发布会",
+        prompt: "暗黑科技新品发布会 PPT",
+        workspacePath,
+        inspirationService: inspSvc,
+        personalAssetStore: personalStore,
+        referenceStrategy: "library_only",
+      });
+      expect(libOnlyRes.styleAnchorOrigins).toEqual(["personal-library"]);
+      expect(libOnlyRes.styleAnchorImages.length).toBe(1);
+      expect(inspSvc.pickSlidesAnchorSet).not.toHaveBeenCalled();
+      expect(inspSvc.searchSlidesInspiration).not.toHaveBeenCalled();
+      expect(inspSvc.searchDatavizInspiration).not.toHaveBeenCalled();
+
+      const offRes = await preparePresentationDeckContext({
+        botId: "chief",
+        spaceId: "space-1",
+        userId: "user-1",
+        title: "科技发布会",
+        prompt: "暗黑科技新品发布会 PPT",
+        workspacePath,
+        inspirationService: inspSvc,
+        personalAssetStore: personalStore,
+        referenceStrategy: "off",
+      });
+      expect(offRes.styleAnchorImages).toEqual([]);
+      expect(inspSvc.pickSlidesAnchorSet).not.toHaveBeenCalled();
+    } finally {
+      personalStore.close();
+    }
   });
 });

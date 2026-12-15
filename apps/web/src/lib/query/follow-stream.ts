@@ -16,6 +16,10 @@ export function streamOpenRetryMs(error: unknown, consecutiveFailures: number): 
   );
 }
 
+export interface FollowStreamOptions {
+  readonly onStateChange?: (state: "connected" | "reconnecting") => void;
+}
+
 /**
  * Follows a server stream until stopped: reconnects after it drops, backs off while it cannot
  * open, and gives up on a refusal, calling `onRefused`. Returns the stop function.
@@ -24,12 +28,20 @@ export function followStream<T>(
   open: (signal: AbortSignal) => Promise<AsyncIterable<T>>,
   onFrame: (frame: T) => void,
   onRefused?: () => void,
+  options?: FollowStreamOptions,
 ): () => void {
   let active = true;
   let controller: AbortController | undefined;
   let activeIterator: AsyncIterator<T> | undefined;
   let cancelRetry: (() => void) | undefined;
   let openFailures = 0;
+  let hasOpenedOnce = false;
+  let reportedState: "connected" | "reconnecting" | null = null;
+  const emitState = (next: "connected" | "reconnecting") => {
+    if (!active || reportedState === next) return;
+    reportedState = next;
+    options?.onStateChange?.(next);
+  };
   void (async () => {
     while (active) {
       controller = new AbortController();
@@ -38,6 +50,8 @@ export function followStream<T>(
       try {
         const stream = await open(controller.signal);
         opened = true;
+        hasOpenedOnce = true;
+        emitState("connected");
         const iterator = stream[Symbol.asyncIterator]();
         activeIterator = iterator;
         while (active) {
@@ -61,6 +75,9 @@ export function followStream<T>(
       // Opens back off while they keep failing; an open stream starts the count over.
       const wait = opened ? reconnectDelayMs(failure) : streamOpenRetryMs(failure, openFailures);
       openFailures = opened ? 0 : openFailures + 1;
+      if (hasOpenedOnce || openFailures >= 1) {
+        emitState("reconnecting");
+      }
       await new Promise<void>((resolve) => {
         const timer = setTimeout(resolve, wait);
         cancelRetry = () => {

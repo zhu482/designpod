@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { WebpageTrack } from "@designpod/studio-engine/web-design";
 import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import { getLogger } from "@designpod/logging";
+import { normalizeReferenceImageForModel } from "../../../media/tool-result-image.js";
 import type {
   ProcessArtifactRole,
   ProcessMilestonePayload,
@@ -13,6 +14,14 @@ import {
 } from "./canvas-process-artifacts.js";
 
 const WEBPAGE_PROCESS_TIMEOUT_MS = 45_000;
+const WEBPAGE_VISION_PROCESS_TIMEOUT_MS = 95_000;
+
+export interface WebpageHeroImageSlot {
+  readonly prompt: string;
+  readonly aspectRatio: string;
+  readonly bgHex?: string | undefined;
+  readonly treatment?: "borderless-feathered" | "full-bleed-editorial" | "framed-card" | undefined;
+}
 
 export interface WebpagePlannedSection {
   readonly title: string;
@@ -26,6 +35,7 @@ export interface WebpageProcessPlanResult {
   readonly canvasMilestones: readonly ProcessArtifactRole[];
   readonly positioning: string;
   readonly sections: readonly WebpagePlannedSection[];
+  readonly heroImageSlot?: WebpageHeroImageSlot | undefined;
   readonly insightMarkdown?: string | undefined;
   readonly designSpecMarkdown?: string | undefined;
   readonly blueprintMarkdown?: string | undefined;
@@ -48,6 +58,8 @@ export interface PlanWebpageProcessInput {
   readonly hasBoundLibraryDesignSystem: boolean;
   readonly designSystemName?: string | undefined;
   readonly hydratedInspirationCount?: number | undefined;
+  readonly referenceImages?: readonly AgentInputImage[] | undefined;
+  readonly allowVisionInput?: boolean | undefined;
   readonly upstreamProcessState?: TargetUpstreamProcessState | undefined;
   readonly preserveUnchangedUpstream?: boolean | undefined;
   readonly signal?: AbortSignal | undefined;
@@ -92,17 +104,46 @@ export function shouldSkipWebpageProcessPlanner(input: {
 }
 
 const WEBPAGE_PROCESS_INSTRUCTIONS = [
-  "You are a Principal Product & Web Architect planning the key milestones for a webpage BEFORE streaming HTML. You have NO tools.",
+  "You are a Principal Product & Visual Systems Architect planning the visual fidelity spec, layout blueprint, and optional hero image slot BEFORE streaming HTML. You have NO tools.",
   "Output ONLY one crisp JSON object and nothing else (no markdown fences, no commentary):",
-  '{"canvasMilestones":["insight"|"moodboard"|"design-spec"|"blueprint"],"positioning":string,"sections":[{"title":string,"role":string,"layout":string,"copyHook":string,"imagePrompt":string}],"insightMarkdown":string,"designSpecMarkdown":string}',
+  '{"canvasMilestones":["insight"|"moodboard"|"design-spec"|"blueprint"],"positioning":string,"sections":[{"title":string,"role":string,"layout":string,"copyHook":string,"imagePrompt":string}],"heroImageSlot":{"prompt":string,"aspectRatio":"3:4"|"2:3"|"16:9"|"4:3"|"1:1","bgHex":string,"treatment":"borderless-feathered"|"full-bleed-editorial"|"framed-card"}|null,"insightMarkdown":string,"designSpecMarkdown":string}',
   PROCESS_ARTIFACT_SURFACING_CHARTER,
-  "Webpage-specific discipline:",
+  "Webpage & App UI visual fidelity discipline:",
   "- When `hasBoundLibraryDesignSystem=true`: NEVER include `moodboard` or `design-spec` in `canvasMilestones`, and leave `designSpecMarkdown` empty (avoid duplicate color specs colliding with the bound Brand Design System card!).",
-  "- When the prompt is a tiny single-screen widget/404/modal/badge tweak or local patch, set `canvasMilestones: []` and keep `sections` minimal (1–2).",
-  "- For a real multi-section landing page, showcase, or web app, plan 4–7 coherent sections (`sections[]`) naming real layout structures (never generic '3-column feature cards' on every block!) and concise `copyHook`.",
-  "- Only include `designSpecMarkdown` (`# Webpage DESIGN.md` with `:root` hex palette + typography + anti-template rules, <= 25 lines) when `hasBoundLibraryDesignSystem=false` AND `design-spec` is selected.",
+  "- When `hasReferenceImages=true` AND `hasBoundLibraryDesignSystem=false`: STARE DIRECTLY AT THE ATTACHED REFERENCE IMAGE(S) and extract a pixel-accurate `designSpecMarkdown` (`# Visual Fidelity DESIGN.md`, <= 35 lines) grounded in what you actually see: (1) exact canvas background hex & surface polarity; (2) exact card materiality (e.g., borderless luminous pastel radial washes vs 1px dark hairline panels vs floating transparent liquid-glass circles directly over photography — NEVER invent muddy gray outer dock boxes); (3) hero visual integration (borderless radial-feathered portrait on canvas with 1px leader pins vs full-bleed edge-to-edge photo vs no photo); (4) KPI numeral alignment & scale (left-aligned display numerals vs right-aligned table numbers); (5) micro-chart stroke delicacy (1.25px curves/pulses vs heavy bars); (6) an explicit 'Do NOT invent' list of elements absent in the reference (e.g., no unrequested CRUD data tables, checkbox bulk bars, or solid green CTA buttons).",
+  "- `heroImageSlot`: When the planned App/Webpage genuinely features a hero photograph, portrait, editorial artwork, or full-bleed mobile background (e.g., wellness portrait, spatial audio backdrop, editorial hero), output ONE clean English photography prompt in `heroImageSlot` (zero text, zero UI chrome, matching `aspectRatio` and `bgHex`) so the pipeline generates the real image BEFORE HTML layout. For pure data/admin consoles without photography, set `heroImageSlot: null`.",
+  "- When the prompt is a tiny single-screen widget/404/modal/badge tweak or local patch, set `canvasMilestones: []`, `heroImageSlot: null`, and keep `sections` minimal (1–2).",
+  "- For a real multi-section landing page, showcase, or software/App workbench, plan 3–7 coherent zones (`sections[]`) matching the reference's real structure (never generic '3-column feature cards' or unrequested CRUD tables!).",
   "- Only include `insightMarkdown` (`# 核心洞察提炼`, 3–5 bullets) when distilling long >=900-char source material.",
 ].join("\n");
+
+const VALID_HERO_ASPECTS = new Set(["3:4", "2:3", "16:9", "4:3", "1:1", "3:2", "9:16"]);
+const VALID_HERO_TREATMENTS = new Set([
+  "borderless-feathered",
+  "full-bleed-editorial",
+  "framed-card",
+]);
+
+function parseHeroImageSlot(raw: unknown): WebpageHeroImageSlot | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const obj = raw as Record<string, unknown>;
+  const prompt = typeof obj.prompt === "string" ? obj.prompt.trim().slice(0, 600) : "";
+  if (prompt.length < 12) return undefined;
+  const rawAspect = typeof obj.aspectRatio === "string" ? obj.aspectRatio.trim() : "3:4";
+  const aspectRatio = VALID_HERO_ASPECTS.has(rawAspect) ? rawAspect : "3:4";
+  const rawBg = typeof obj.bgHex === "string" ? obj.bgHex.trim() : "";
+  const bgHex = /^#[0-9a-f]{6}$/i.test(rawBg) ? rawBg : undefined;
+  const rawTreat = typeof obj.treatment === "string" ? obj.treatment.trim() : "";
+  const treatment = VALID_HERO_TREATMENTS.has(rawTreat)
+    ? (rawTreat as WebpageHeroImageSlot["treatment"])
+    : undefined;
+  return {
+    prompt,
+    aspectRatio,
+    ...(bgHex ? { bgHex } : {}),
+    ...(treatment ? { treatment } : {}),
+  };
+}
 
 function extractJsonPayload(raw: string): Record<string, unknown> | null {
   const trimmed = raw.trim();
@@ -280,7 +321,11 @@ export async function planWebpageProcessMilestones(
   const controller = new AbortController();
   const onParentAbort = (): void => controller.abort();
   input.signal?.addEventListener("abort", onParentAbort, { once: true });
-  const timeout = setTimeout(() => controller.abort(), WEBPAGE_PROCESS_TIMEOUT_MS);
+  const plannerTimeoutMs =
+    input.allowVisionInput !== false && (input.referenceImages?.length ?? 0) > 0
+      ? WEBPAGE_VISION_PROCESS_TIMEOUT_MS
+      : WEBPAGE_PROCESS_TIMEOUT_MS;
+  const timeout = setTimeout(() => controller.abort(), plannerTimeoutMs);
 
   const effectiveModel: AgentRunModel =
     (input.runModel.provider === "grok-cli" && !input.runModel.thinkingLevel) ||
@@ -292,11 +337,31 @@ export async function planWebpageProcessMilestones(
       ? { ...input.runModel, thinkingLevel: "low" }
       : input.runModel;
 
+  const rawRefImages =
+    input.allowVisionInput !== false ? (input.referenceImages ?? []).slice(0, 2) : [];
+  const normalizedRefImages: AgentInputImage[] = [];
+  for (const img of rawRefImages) {
+    try {
+      const normalized = await normalizeReferenceImageForModel(img.data, img.mimeType, 1024);
+      const ext = normalized.mimeType === "image/png" ? "png" : "jpg";
+      normalizedRefImages.push({
+        name: img.name.replace(/\.(webp|gif)$/i, `.${ext}`),
+        mimeType: normalized.mimeType,
+        data: normalized.data,
+      });
+    } catch {
+      if (img.data.byteLength > 0) {
+        normalizedRefImages.push(img);
+      }
+    }
+  }
+
   const plannerPromptParts = [
     `Webpage title: ${input.title}`,
     `Track: ${input.track ?? "auto"}`,
     `hasBoundLibraryDesignSystem: ${input.hasBoundLibraryDesignSystem ? "true" : "false"}${input.designSystemName ? ` (${input.designSystemName})` : ""}`,
-    `hydratedInspirationCount: ${input.hydratedInspirationCount ?? 0}`,
+    `hasReferenceImages: ${normalizedRefImages.length > 0 ? `true (${normalizedRefImages.length} attached — inspect carefully!)` : "false"}`,
+    `hydratedInspirationCount: ${input.hydratedInspirationCount ?? normalizedRefImages.length}`,
     `upstreamUserProvidedMoodboard: ${upstream?.moodboard?.lockedByUser ? "true" : "false"}`,
     `upstreamUserProvidedDesignSpec: ${upstream?.designSpec?.lockedByUser ? "true" : "false"}`,
     ...(activeUpstreamInsight
@@ -308,29 +373,31 @@ export async function planWebpageProcessMilestones(
   ];
   const plannerPrompt = plannerPromptParts.join("\n\n");
 
-  try {
+  const runPlannerPass = async (withImages: readonly AgentInputImage[]): Promise<string> => {
+    const passRunId = withImages.length > 0 ? runId : `${runId}-textfallback`;
     const chunks: string[] = [];
     let doneText: string | undefined;
-    for await (const event of input.runtime.run(
+    for await (const event of input.runtime!.run(
       {
         botId: input.botId,
-        threadId: runId,
-        runId,
+        threadId: passRunId,
+        runId: passRunId,
         model: effectiveModel,
         instructions: WEBPAGE_PROCESS_INSTRUCTIONS,
         prompt: plannerPrompt,
+        ...(withImages.length > 0 ? { currentTurnImages: [...withImages] } : {}),
         history: [],
         tools: [],
         allowSilentEmpty: false,
         usageOperationKind: "answer",
       },
       {
-        operationId: runId,
-        traceId: input.traceId ?? runId,
+        operationId: passRunId,
+        traceId: input.traceId ?? passRunId,
         spaceId: input.spaceId,
         userId: input.userId,
         botId: input.botId,
-        runId,
+        runId: passRunId,
         signal: controller.signal,
       },
     )) {
@@ -339,8 +406,26 @@ export async function planWebpageProcessMilestones(
         doneText = event.text;
       }
     }
+    return (doneText ?? chunks.join("")).trim();
+  };
 
-    const parsed = extractJsonPayload((doneText ?? chunks.join("")).trim());
+  try {
+    let rawPlannerText = "";
+    try {
+      rawPlannerText = await runPlannerPass(normalizedRefImages);
+    } catch (visionErr) {
+      if (normalizedRefImages.length > 0 && !controller.signal.aborted) {
+        rawPlannerText = await runPlannerPass([]);
+      } else {
+        throw visionErr;
+      }
+    }
+
+    let parsed = extractJsonPayload(rawPlannerText);
+    if (!parsed && normalizedRefImages.length > 0 && !controller.signal.aborted) {
+      const retryText = await runPlannerPass([]);
+      parsed = extractJsonPayload(retryText);
+    }
     if (!parsed) {
       if (canReuseBlueprint && upstream?.blueprint) {
         const keptBp = upstream.blueprint.markdown.trim();
@@ -421,11 +506,14 @@ export async function planWebpageProcessMilestones(
     const designSpecMarkdown = canReuseDesignSpec
       ? upstream?.designSpec?.markdown.trim()
       : !hasEffectiveDs &&
-          (milestones.includes("design-spec") || needsMoodboardDesignResynthesis) &&
+          (milestones.includes("design-spec") ||
+            needsMoodboardDesignResynthesis ||
+            normalizedRefImages.length > 0) &&
           typeof parsed.designSpecMarkdown === "string" &&
           parsed.designSpecMarkdown.trim()
-        ? parsed.designSpecMarkdown.trim().slice(0, 3200)
+        ? parsed.designSpecMarkdown.trim().slice(0, 3600)
         : undefined;
+    const heroImageSlot = parseHeroImageSlot(parsed.heroImageSlot);
 
     const blueprintMarkdown =
       canReuseBlueprint && upstream?.blueprint
@@ -458,6 +546,7 @@ export async function planWebpageProcessMilestones(
       canvasMilestones: filteredMilestones,
       positioning,
       sections,
+      ...(heroImageSlot ? { heroImageSlot } : {}),
       ...(effectiveInsight ? { insightMarkdown: effectiveInsight } : {}),
       ...(designSpecMarkdown ? { designSpecMarkdown } : {}),
       ...(blueprintMarkdown ? { blueprintMarkdown } : {}),
@@ -530,6 +619,7 @@ export interface OrchestrateWebpageProcessInput
 export interface OrchestrateWebpageProcessResult {
   readonly plan: WebpageProcessPlanResult;
   readonly designSystem?: { readonly name: string; readonly markdown: string } | undefined;
+  readonly heroImageSlot?: WebpageHeroImageSlot | undefined;
   readonly promptBlock?: string | undefined;
   readonly emittedCount: number;
 }
@@ -544,9 +634,25 @@ export async function orchestrateWebpageProcessMilestones(
 ): Promise<OrchestrateWebpageProcessResult> {
   const upstream = input.upstreamProcessState;
   const dismissed = new Set<ProcessArtifactRole>(upstream?.dismissedRoles ?? []);
+  const combinedRefImages: AgentInputImage[] = [];
+  const seenImgNames = new Set<string>();
+  const pushRefImg = (img: AgentInputImage | undefined): void => {
+    if (!img || img.data.byteLength === 0 || combinedRefImages.length >= 2) return;
+    const key = `${img.name}:${img.data.byteLength}`;
+    if (seenImgNames.has(key)) return;
+    seenImgNames.add(key);
+    combinedRefImages.push(img);
+  };
+  for (const img of input.referenceImages ?? []) pushRefImg(img);
+  for (const entry of input.hydratedInspirationImages) pushRefImg(entry.image);
+
   const plan = await planWebpageProcessMilestones({
     ...input,
-    hydratedInspirationCount: input.hydratedInspirationImages.length,
+    hydratedInspirationCount: Math.max(
+      input.hydratedInspirationImages.length,
+      combinedRefImages.length,
+    ),
+    ...(combinedRefImages.length > 0 ? { referenceImages: combinedRefImages } : {}),
   });
 
   let effectiveDesignSystem = input.designSystem;
@@ -645,6 +751,7 @@ export async function orchestrateWebpageProcessMilestones(
   return {
     plan,
     ...(effectiveDesignSystem ? { designSystem: effectiveDesignSystem } : {}),
+    ...(plan.heroImageSlot ? { heroImageSlot: plan.heroImageSlot } : {}),
     ...(plan.promptBlock ? { promptBlock: plan.promptBlock } : {}),
     emittedCount,
   };

@@ -327,3 +327,28 @@ export const AgentImportManyInput = z.strictObject({
     }),
 });
 export type AgentImportManyInput = z.infer<typeof AgentImportManyInput>;
+
+export const LocalAgentImportIdSchema = z.enum(["hermes", "openclaw"]);
+export type LocalAgentImportId = z.infer<typeof LocalAgentImportIdSchema>;
+
+export const LocalAgentImportSourceSchema = z.strictObject({
+  id: LocalAgentImportIdSchema,
+  name: z.string(),
+  /** Display path with `~/` prefix, e.g. `~/.hermes`. */
+  displayPath: z.string(),
+});
+export type LocalAgentImportSource = z.infer<typeof LocalAgentImportSourceSchema>;
+
+export const LocalAgentImportReadInput = z.strictObject({
+  id: LocalAgentImportIdSchema,
+  includeSecrets,
+});
+export type LocalAgentImportReadInput = z.infer<typeof LocalAgentImportReadInput>;
+
+export const LocalAgentImportReadOutput = z.strictObject({
+  files: AgentImportFilesSchema,
+  skillFiles,
+  secretsAvailable: z.boolean(),
+  plan: AgentImportPlanSchema,
+});
+export type LocalAgentImportReadOutput = z.infer<typeof LocalAgentImportReadOutput>;

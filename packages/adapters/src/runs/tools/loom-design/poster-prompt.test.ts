@@ -1,122 +1,136 @@
 import { describe, expect, it } from "vitest";
+import { parseSelectionResult } from "./poster-ideation.js";
 import {
+  buildMergedBanList,
   composePosterEditPrompt,
   composePosterImagePrompt,
   composeReferenceAdaptationPrompt,
 } from "./poster-prompt.js";
-import { parsePosterConceptCard } from "./poster-ideation.js";
+import type { PosterReference } from "./poster-references.js";
 
-const card = parsePosterConceptCard(
+const adaptCard = parseSelectionResult(
   JSON.stringify({
-    chosen: "门在月亮里",
-    device: "figure_ground",
-    scene: "巨大的圆月里开着一扇门，门内是一间亮着灯的屋子。",
-    objects: ["月亮", "门", "灯"],
-    titleInterlock: "标题从门缝里透出来",
-    headline: "归",
-    subhead: "中秋",
-    microText: ["MID-AUTUMN 2026"],
-    graphicDevices: ["印章圆徽", "细线边框"],
-    selectedRefIndex: 1,
-    selectedRefReason: "对称构图与纸纹印刷感",
-    language: "F",
-    palette: "靛蓝 + 月白",
-    material: "丝网版画，纸纹",
+    track: "adapt_reference",
+    selectedRefIndex: 2,
+    selectedRefReason: "高调留白与戏剧光影",
+    borrowFromRef: "借鉴图2的严格中轴对称构图、65%暖白宣纸负空间与单束柔和侧窗光",
+    banFromRef: "严禁带入原图瓷瓶与书法印章，配色沿用暖白加单点朱红但改为阶梯台座微调",
+    forbiddenFromRef: ["青瓷瓶", "朱红印章"],
+    subjectScene: "哑光黑金月饼礼盒悬浮于粗粝宣纸阶梯之上，侧逆光拉出修长光影",
+    materialAndLight: "85mm中长焦商业棚拍，暖白柔光箱与细腻和纸纤维",
+    palette: "暖纸白65% 炭墨黑25% 哑光金10%",
+    headline: "月满归途",
+    subhead: "中秋私享礼盒",
+    microText: ["MID-AUTUMN 2026", "限量发售"],
+    copyPlacement: "顶部留白居中竖排主标题，底栏克制排布英文年份与副标",
   }),
+  6,
+  "用悬置失重光影表现东方仪式感",
+  true,
 )!;
 
-describe("composePosterImagePrompt", () => {
-  it("orders intent → single reference role → concept → language → graphic devices → palette → exact copy", () => {
-    const p = composePosterImagePrompt(card, {
-      aspectRatio: "3:4",
-      pureNoText: false,
-      wantsCutout: false,
-      userAssetCount: 0,
-      referenceCount: 1,
+const hydratedRef: PosterReference = {
+  id: "ref-02",
+  title: "东方留白海报",
+  source: "pinterest",
+  origin: "public-inspiration",
+  image: { name: "ref-02.jpg", mimeType: "image/jpeg", data: Buffer.from("img") },
+  dnaZh: "严格中轴对称，高留白暖白宣纸占65%，柔和侧窗光与细长冷影。",
+  rawObject: "青瓷瓶, 枯枝, 红色印章, 古典书法字",
+};
+
+describe("poster-prompt", () => {
+  it("keeps concise concrete-object bans from forbiddenFromRef and NEVER leaks rawObject lighting/layout sentences", () => {
+    const noisyCard = {
+      ...adaptCard,
+      referenceEssence: {
+        ...adaptCard.referenceEssence!,
+        forbiddenFromRef: ["青瓷瓶", "朱红印章", "两侧上方射下两道冷青白聚光灯束", "俯拍大阴影"],
+      },
+    };
+    const merged = buildMergedBanList(noisyCard, {
+      ...hydratedRef,
+      rawObject: "一位模特走来，两侧上方射下两道冷青白聚光灯束，在空气中形成可见光锥与地面斜向投影",
     });
-    const order = [
-      "成品海报",
-      "参考图分工",
-      "立意：",
-      "画面：",
-      "版面语言：",
-      "平面构成细节：",
-      "配色：",
-      "材质与光线",
-      "画面中只允许出现以下文字",
-      "不要出现水印",
-    ];
-    const idx = order.map((k) => p.indexOf(k));
-    expect(idx.every((i) => i >= 0)).toBe(true);
-    expect([...idx].sort((a, b) => a - b)).toEqual(idx);
-    expect(p).toContain("图1：唯一选定的版式与平面设计参考海报");
-    expect(p).toContain("重点借鉴：对称构图与纸纹印刷感");
-    expect(p).toContain("平面构成细节：印章圆徽、细线边框");
-    expect(p).not.toContain("不要加边框、徽章");
-    expect(p).toContain("主标题「归」");
-    expect(p).toContain("副标题「中秋」");
-    expect(p).toContain("小字「MID-AUTUMN 2026」");
+    expect(merged).toEqual(["青瓷瓶", "朱红印章"]);
   });
 
-  it("omits the roles block without images and never writes copy in plate mode", () => {
-    const p = composePosterImagePrompt(card, {
-      aspectRatio: "9:16",
-      pureNoText: true,
-      wantsCutout: false,
-      userAssetCount: 0,
-      referenceCount: 0,
-    });
-    expect(p).not.toContain("参考图分工");
-    expect(p).not.toContain("主标题「");
-    expect(p).toContain("零文字");
-    expect(p).toContain("至少 35%");
-  });
-  it("composes a tight Figure-N-anchored adaptation prompt without巨字 boilerplate", () => {
-    const adaptCard = parsePosterConceptCard(
-      JSON.stringify({
-        track: "adapt_reference",
-        selectedRefIndex: 1,
-        selectedRefReason: "红底网格与高密度底部栏",
-        referenceEssence: {
-          cameraAndScale: "居中人像框占50%，网格裁切",
-          mediumAndTexture: "黑白粗网点印刷，颗粒纸纹",
-          colorDiscipline: "黑+红双色平涂，禁用立体发光字",
-          typeSystem: "粗黑无衬线紧贴网格，底栏极细双列",
-          tensionHook: "网格切格错位大字",
-        },
-        subjectTranslation: "把网格框内换成同款黑白粗网点耳戴式耳机，不加多余背景",
-        copyPlacement: "主标题放在底栏上方，其余两句排进底栏双列",
-        headline: "48小时",
-        subhead: "静音续航",
-        microText: ["旗舰降噪头戴式耳机", "新品发布"],
-      }),
-    )!;
+  it("composes a targeted Figure-N reference adaptation prompt with cloud DNA & clean object-only ban list", () => {
     const p = composeReferenceAdaptationPrompt(adaptCard, {
       aspectRatio: "3:4",
       pureNoText: false,
       wantsCutout: false,
       userAssetCount: 1,
       referenceCount: 1,
+      chosenRef: hydratedRef,
     });
-    expect(p).toContain("图1：用户真实产品/品牌资产");
-    expect(p).toContain("图2：唯一审美与版式母版");
-    expect(p).toContain("5 项必须锁死的精髓");
-    expect(p).toContain("黑白粗网点印刷");
-    expect(p).toContain("把图2的原有主体与场景替换为");
-    expect(p).toContain("文字逐字锁定");
-    expect(p).toContain("主标题「48小时」");
-    expect(p).toContain("严禁保留图2的任何原有文字、人像、Logo 或品牌标识");
-    expect(p).not.toContain("字高占画幅四成以上");
-  });
-});
 
-describe("composePosterEditPrompt", () => {
-  it("refine keeps everything but the named change; extend keeps subject and copy", () => {
+    expect(p).toContain("图1：用户提供的真实产品/品牌资产");
+    expect(p).toContain("图2：选定的视觉与构图母本（忠实保骨、彻底换血）");
+    expect(p).toContain("参考图2的这些精髓");
+    expect(p).toContain("母本构图与光影骨架");
+    expect(p).toContain("绝不参考图2的原主体");
+    expect(p).toContain("青瓷瓶、朱红印章");
+    expect(p).not.toContain("古典书法字");
+    expect(p).toContain("创意核心：用悬置失重光影表现东方仪式感。");
+    expect(p).toContain("文字逐字锁定");
+    expect(p).toContain("主标题「月满归途」");
+    expect(p).toContain("小字「MID-AUTUMN 2026」");
+  });
+
+  it("omits all typography sections when wantsText=false (pure product/icon/IP visual)", () => {
+    const pureVisualCard = parseSelectionResult(
+      JSON.stringify({
+        track: "adapt_reference",
+        selectedRefIndex: 1,
+        selectedRefReason: "棚拍玻璃折射质感极佳",
+        borrowFromRef: "借鉴图1的柔和棚拍光影与玻璃半透折射层次",
+        banFromRef: "彻底替换原主体为无线耳机图标",
+        forbiddenFromRef: ["透明香水瓶"],
+        subjectScene: "一枚极简半透磨砂玻璃耳机立体图标悬浮于纯净浅灰柔光空间中",
+        materialAndLight: "100mm微距棚拍，双侧柔光箱勾出通透玻璃边缘",
+        palette: "浅灰白75% 冰川蓝20% 银白5%",
+      }),
+      6,
+      "半透磨砂玻璃声波折射图标",
+      false,
+    )!;
+
+    const p = composeReferenceAdaptationPrompt(pureVisualCard, {
+      aspectRatio: "1:1",
+      pureNoText: false,
+      wantsCutout: false,
+      userAssetCount: 0,
+      referenceCount: 1,
+      chosenRef: hydratedRef,
+    });
+
+    expect(p).toContain("纯视觉作品（无任何文字）");
+    expect(p).toContain("画面内严禁出现任何文字、字母、数字或水印");
+    expect(p).not.toContain("文字逐字锁定");
+    expect(p).not.toContain("主标题「");
+  });
+
+  it("composes standalone creative prompt when 0 external references are used", () => {
+    const p = composePosterImagePrompt(adaptCard, {
+      aspectRatio: "9:16",
+      pureNoText: true,
+      wantsCutout: false,
+      userAssetCount: 0,
+      referenceCount: 0,
+    });
+
+    expect(p).not.toContain("附图分工");
+    expect(p).toContain("至少 35%");
+    expect(p).toContain("严格零文字");
+  });
+
+  it("composePosterEditPrompt handles refine and extend cleanly", () => {
     expect(composePosterEditPrompt({ mode: "refine", userPrompt: "日期改 05.25", aspectRatio: "3:4" })).toContain(
       "只修改下面点名的内容",
     );
-    const ext = composePosterEditPrompt({ mode: "extend", userPrompt: "公众号头图", aspectRatio: "16:9" });
-    expect(ext).toContain("横幅 16:9");
-    expect(ext).toContain("不增删文字");
+    expect(composePosterEditPrompt({ mode: "extend", userPrompt: "扩成横版", aspectRatio: "16:9" })).toContain(
+      "延展为横幅 16:9",
+    );
   });
 });

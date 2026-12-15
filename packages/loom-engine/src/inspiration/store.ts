@@ -26,7 +26,7 @@ export const PROMPT_GALLERY_MAX_LIMIT = 100;
 
 export const ASPECT_BUCKETS = ["竖图", "横图", "方图"] as const;
 export type AspectBucket = (typeof ASPECT_BUCKETS)[number];
-export type GallerySort = "latest" | "random";
+export type GallerySort = "score" | "latest" | "random";
 
 export interface PromptGallerySearchParams {
   q?: string;
@@ -40,6 +40,8 @@ export interface PromptGallerySearchParams {
   style?: StyleBucket;
   styles?: StyleBucket[];
   aspect?: AspectBucket;
+  tone?: string;
+  hue?: string;
   sort?: GallerySort;
   seed?: number;
   safety?: { showSensitive: boolean; hidden: readonly string[] };
@@ -190,6 +192,9 @@ interface Row {
   purpose?: string | null;
   style?: string | null;
   taxonomy_version?: number | null;
+  extra?: string | null;
+  attribution_url?: string | null;
+  attribution_label?: string | null;
 }
 
 function resolveTax(r: Row): { purpose: PurposeBucket; style: StyleBucket } {
@@ -256,6 +261,9 @@ export class PromptGalleryStore {
   private openedKey = "";
   private cachedHasFts: boolean | null = null;
   private cachedHasScore: boolean | null = null;
+  private cachedHasStatus: boolean | null = null;
+  private cachedHasToneHue: boolean | null = null;
+  private cachedHasAestheticScore: boolean | null = null;
   private cachedHasPersistedTax: boolean | null = null;
   private cachedTotalCount: number | null = null;
   private lastDataVersion = -1;
@@ -275,6 +283,9 @@ export class PromptGalleryStore {
         this.cachedTotalCount = null;
         this.cachedHasFts = null;
         this.cachedHasScore = null;
+        this.cachedHasStatus = null;
+        this.cachedHasToneHue = null;
+        this.cachedHasAestheticScore = null;
         this.cachedHasPersistedTax = null;
       }
     } catch {
@@ -290,7 +301,8 @@ export class PromptGalleryStore {
     this.syncDataVersion(db);
     if (this.cachedTotalCount !== null) return this.cachedTotalCount;
     try {
-      const row = db.prepare("SELECT count(*) AS n FROM items").get() as { n?: number } | undefined;
+      const statusCond = this.hasStatus(db) ? " WHERE status IS NULL OR status = 'active'" : "";
+      const row = db.prepare(`SELECT count(*) AS n FROM items${statusCond}`).get() as { n?: number } | undefined;
       this.cachedTotalCount = typeof row?.n === "number" ? row.n : 0;
     } catch {
       this.cachedTotalCount = 0;
@@ -372,6 +384,43 @@ export class PromptGalleryStore {
     return this.cachedHasScore;
   }
 
+  private hasStatus(db: DatabaseSync): boolean {
+    if (this.cachedHasStatus !== null) return this.cachedHasStatus;
+    try {
+      this.cachedHasStatus = (
+        db.prepare("PRAGMA table_info(items)").all() as { name: string }[]
+      ).some((c) => c.name === "status");
+    } catch {
+      this.cachedHasStatus = false;
+    }
+    return this.cachedHasStatus;
+  }
+
+  private hasToneHue(db: DatabaseSync): boolean {
+    if (this.cachedHasToneHue !== null) return this.cachedHasToneHue;
+    try {
+      const names = new Set(
+        (db.prepare("PRAGMA table_info(items)").all() as { name: string }[]).map((c) => c.name),
+      );
+      this.cachedHasToneHue = names.has("tone") && names.has("hue");
+    } catch {
+      this.cachedHasToneHue = false;
+    }
+    return this.cachedHasToneHue;
+  }
+
+  private hasAestheticScore(db: DatabaseSync): boolean {
+    if (this.cachedHasAestheticScore !== null) return this.cachedHasAestheticScore;
+    try {
+      this.cachedHasAestheticScore = (
+        db.prepare("PRAGMA table_info(items)").all() as { name: string }[]
+      ).some((c) => c.name === "aesthetic_score");
+    } catch {
+      this.cachedHasAestheticScore = false;
+    }
+    return this.cachedHasAestheticScore;
+  }
+
   private hasPersistedTax(db: DatabaseSync): boolean {
     if (this.cachedHasPersistedTax !== null) return this.cachedHasPersistedTax;
     this.cachedHasPersistedTax = hasTaxonomyColumns(db);
@@ -392,6 +441,9 @@ export class PromptGalleryStore {
     this.openedKey = "";
     this.cachedHasFts = null;
     this.cachedHasScore = null;
+    this.cachedHasStatus = null;
+    this.cachedHasToneHue = null;
+    this.cachedHasAestheticScore = null;
     this.cachedHasPersistedTax = null;
     this.cachedTotalCount = null;
     this.lastDataVersion = -1;
@@ -418,6 +470,8 @@ export class PromptGalleryStore {
       p: p.purpose ?? "",
       st: stylesOf(p),
       a: p.aspect ?? "",
+      tn: p.tone ?? "",
+      hu: p.hue ?? "",
       so: p.sort ?? "latest",
       sd: p.seed ?? 0,
       o: offset,
@@ -443,6 +497,9 @@ export class PromptGalleryStore {
 
     const where: string[] = [];
     const args: SQLInputValue[] = [];
+    if (this.hasStatus(db)) {
+      where.push("(i.status IS NULL OR i.status = 'active')");
+    }
     const plan = p.q ? planGalleryQuery(p.q) : null;
     if (p.q && !plan) return { items: [], nextCursor: null };
 
@@ -502,8 +559,18 @@ export class PromptGalleryStore {
       where.push("pg_aspect(i.params) = ?");
       args.push(p.aspect);
     }
+    const canToneHue = this.hasToneHue(db);
+    if (canToneHue && p.tone && (p.tone === "light" || p.tone === "dark")) {
+      where.push("i.tone = ?");
+      args.push(p.tone);
+    }
+    if (canToneHue && p.hue) {
+      where.push("i.hue = ?");
+      args.push(p.hue);
+    }
 
-    const sort = p.sort === "random" ? "random" : "latest";
+    const sort: GallerySort =
+      p.sort === "random" ? "random" : p.sort === "latest" ? "latest" : "score";
     const seed = Number.isFinite(p.seed) ? Math.floor(p.seed as number) || 1 : 1;
 
     // Fast path for random browsing without FTS/LIKE/aspect:
@@ -512,6 +579,17 @@ export class PromptGalleryStore {
     if (sort === "random" && !ftsExpr && !p.q && !p.aspect && !p.tag && persisted) {
       const idxWhere: string[] = [];
       const idxArgs: SQLInputValue[] = [];
+      if (this.hasStatus(db)) {
+        idxWhere.push("(i.status IS NULL OR i.status = 'active')");
+      }
+      if (canToneHue && p.tone && (p.tone === "light" || p.tone === "dark")) {
+        idxWhere.push("i.tone = ?");
+        idxArgs.push(p.tone);
+      }
+      if (canToneHue && p.hue) {
+        idxWhere.push("i.hue = ?");
+        idxArgs.push(p.hue);
+      }
       if (p.source) {
         idxWhere.push("i.source = ?");
         idxArgs.push(p.source);
@@ -581,7 +659,9 @@ export class PromptGalleryStore {
         ? `((i.rowid * ${seed > 0 ? seed : 1}) % 2147483647), i.rowid`
         : ftsExpr
           ? "bm25(items_fts, 4.0, 2.0, 3.0, 1.0), i.id"
-          : "i.fetched_at DESC";
+          : sort === "score" && this.hasAestheticScore(db)
+            ? "i.aesthetic_score DESC, i.rowid DESC"
+            : "i.fetched_at DESC, i.rowid DESC";
 
     let sql: string;
     if (ftsExpr) {
@@ -623,21 +703,37 @@ export class PromptGalleryStore {
   item(id: string): PromptGalleryItem | null {
     const db = this.conn();
     if (!db) return null;
+    const hasSt = this.hasStatus(db);
+    const extraCols = hasSt
+      ? ", i.extra, i.attribution_url, i.attribution_label"
+      : ", i.extra";
     const r = db
       .prepare(
-        `SELECT ${this.listCols(db)}, i.description, i.image_urls, i.published_at, i.fetched_at FROM items i WHERE i.id = ?`,
+        `SELECT ${this.listCols(db)}, i.description, i.image_urls, i.published_at, i.fetched_at${extraCols} FROM items i WHERE i.id = ?`,
       )
       .get(id) as unknown as Row | undefined;
     if (!r) return null;
     const imageUrls = parseJson<unknown[]>(r.image_urls, []);
-    const params = parseJson<unknown>(r.params, {});
+    const paramsRaw = parseJson<unknown>(r.params, {});
+    const extraRaw = parseJson<unknown>(r.extra, {});
+    const mergedParams: Record<string, unknown> = {
+      ...(paramsRaw && typeof paramsRaw === "object" && !Array.isArray(paramsRaw)
+        ? (paramsRaw as Record<string, unknown>)
+        : {}),
+      ...(extraRaw && typeof extraRaw === "object" && !Array.isArray(extraRaw)
+        ? (extraRaw as Record<string, unknown>)
+        : {}),
+      ...(typeof r.attribution_url === "string" && r.attribution_url
+        ? { attributionUrl: r.attribution_url }
+        : {}),
+      ...(typeof r.attribution_label === "string" && r.attribution_label
+        ? { attributionLabel: r.attribution_label }
+        : {}),
+    };
     return {
       ...toListItem(r),
       description: r.description ?? null,
-      params:
-        params && typeof params === "object" && !Array.isArray(params)
-          ? (params as Record<string, unknown>)
-          : {},
+      params: mergedParams,
       imageUrls: Array.isArray(imageUrls)
         ? imageUrls.filter((u): u is string => typeof u === "string")
         : [],
@@ -684,7 +780,8 @@ export class PromptGalleryStore {
 
     const ex = excludeClause("i.source", opts.excludeSources);
     const sf = safetyClause(opts.safety, this.hasScore(db));
-    const sw = [ex.sql, sf.sql].filter(Boolean);
+    const statusSql = this.hasStatus(db) ? "(i.status IS NULL OR i.status = 'active')" : "";
+    const sw = [statusSql, ex.sql, sf.sql].filter(Boolean);
     const sources = db
       .prepare(
         `SELECT i.source AS value, count(*) AS count FROM items i ${sw.length ? `WHERE ${sw.join(" AND ")}` : ""} GROUP BY i.source ORDER BY count DESC, value`,
@@ -694,6 +791,9 @@ export class PromptGalleryStore {
     const stylesFilter = stylesOf(opts);
     const conds: string[] = [];
     const fargs: SQLInputValue[] = [];
+    if (statusSql) {
+      conds.push(statusSql);
+    }
     if (opts.source) {
       conds.push("i.source = ?");
       fargs.push(opts.source);
@@ -865,5 +965,50 @@ export class PromptGalleryStore {
       // no runs table
     }
     return out;
+  }
+}
+
+export interface CopyrightReportInput {
+  readonly itemId: string;
+  readonly reportType: "claim" | "takedown";
+  readonly contact: string;
+  readonly proofUrl?: string | undefined;
+  readonly note?: string | undefined;
+}
+
+export function submitCopyrightReport(
+  dbPath: string,
+  input: CopyrightReportInput,
+): { readonly id: number; readonly status: "pending" } {
+  const db = new DatabaseSync(dbPath);
+  try {
+    db.exec("PRAGMA busy_timeout = 5000;");
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS copyright_reports (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        item_id TEXT NOT NULL,
+        report_type TEXT NOT NULL CHECK(report_type IN ('claim', 'takedown')),
+        contact TEXT NOT NULL,
+        proof_url TEXT,
+        note TEXT,
+        status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'approved', 'rejected')),
+        created_at TEXT NOT NULL
+      )
+    `);
+    const res = db
+      .prepare(
+        "INSERT INTO copyright_reports (item_id, report_type, contact, proof_url, note, status, created_at) VALUES (?, ?, ?, ?, ?, 'pending', ?)",
+      )
+      .run(
+        input.itemId,
+        input.reportType,
+        input.contact,
+        input.proofUrl ?? null,
+        input.note ?? null,
+        new Date().toISOString(),
+      );
+    return { id: Number(res.lastInsertRowid), status: "pending" };
+  } finally {
+    db.close();
   }
 }

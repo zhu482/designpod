@@ -1,171 +1,144 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildPosterIdeationInstructions,
-  buildPosterIdeationUserPrompt,
-  parsePosterConceptCard,
-  selectPosterPrimingCases,
+  buildSelectionUserPrompt,
+  parseCreativeSpark,
+  parseSelectionResult,
 } from "./poster-ideation.js";
-import { loadPosterCaseLibrary, type PosterCase, parsePosterCaseLines } from "./poster-skill-assets.js";
 
-const validCard = {
-  brief: { insight: "i", tension: "t", message: "m" },
-  ideas: ["热身1", "热身2", "热身3", "想法4"],
-  chosen: "冷萃被切开，里面是竹林",
-  device: "partial_reveal",
-  scene: "铝罐居中被竖直切开，切面里是竹林。",
-  objects: ["铝罐", "竹林"],
-  titleInterlock: "标题穿过切口",
-  headline: "“冷萃不苦”",
-  subhead: "「京都抹茶」",
-  microText: ["COLD BREW", "19.9元", "买一送一", "限时特惠", "330ML", "EXTRA_DROPPED"],
-  graphicDevices: ["价格胶囊标", "角标线框", "斜纹装饰条"],
-  selectedRefIndex: 2,
-  selectedRefReason: "版式干净，主标居中醒目",
-  language: "a",
-  palette: "抹茶绿",
-  material: "磨砂铝",
-  refQuery: ["极简", "巨字"],
-};
+describe("parseCreativeSpark", () => {
+  it("parses Beat-1 creative spark JSON across all 4 domains with pure-aesthetic query and excludeWords", () => {
+    const raw =
+      "```json\n" +
+      JSON.stringify({
+        subjects: ["深黛磨砂陶瓷茶叶罐"],
+        creativeIdea: "把茶罐悬置在微缩水墨宣纸山谷上方，用一束斜窗光拉出修长倒影制造失重禅意",
+        aestheticQuery:
+          "高调暖米白宣纸大留白，严格中轴对称极简构图，单束柔和侧窗光与修长斜影，东方禅意克制静谧",
+        domain: "object_space",
+        category: "product_still",
+        tone: "light",
+        excludeWords: ["茶叶", "茶罐"],
+        wantsText: false,
+        aspectHint: "3:4",
+      }) +
+      "\n```";
 
-function kase(over: Partial<PosterCase>): PosterCase {
-  return {
-    id: "x",
-    tier: "A",
-    quality: 4,
-    posterTransfer: 3,
-    device: "juxtaposition",
-    stealVisual: "借并置",
-    themes: [],
-    industry: "",
-    ...over,
-  };
-}
-
-describe("parsePosterConceptCard", () => {
-  it("parses original_concept cards and forces selectedRefIndex to 0", () => {
-    const card = parsePosterConceptCard(
-      "```json\n" + JSON.stringify({ ...validCard, track: "original_concept", selectedRefIndex: 2 }) + "\n```",
-    );
-    expect(card).toMatchObject({
-      track: "original_concept",
-      selectedRefIndex: 0,
-      idea: "冷萃被切开，里面是竹林",
-      device: "partial_reveal",
-      headline: "冷萃不苦",
-      subhead: "京都抹茶",
-      language: "A",
-      microText: ["COLD BREW", "19.9元", "买一送一", "限时特惠", "330ML"],
-      graphicDevices: ["价格胶囊标", "角标线框", "斜纹装饰条"],
-      selectedRefReason: "版式干净，主标居中醒目",
+    const spark = parseCreativeSpark(raw);
+    expect(spark).toEqual({
+      subjects: ["深黛磨砂陶瓷茶叶罐"],
+      creativeIdea: "把茶罐悬置在微缩水墨宣纸山谷上方，用一束斜窗光拉出修长倒影制造失重禅意",
+      aestheticQuery:
+        "高调暖米白宣纸大留白，严格中轴对称极简构图，单束柔和侧窗光与修长斜影，东方禅意克制静谧",
+      domain: "object_space",
+      category: "product_still",
+      tone: "light",
+      excludeWords: ["茶叶", "茶罐"],
+      wantsText: false,
+      aspectHint: "3:4",
     });
-    const odd = parsePosterConceptCard(
-      JSON.stringify({ ...validCard, device: "nonsense", language: "Z", selectedRefIndex: -1 }),
-    );
-    expect(odd?.device).toBe("none");
-    expect(odd?.language).toBe("A");
-    expect(odd?.selectedRefIndex).toBe(0);
   });
 
-  it("parses adapt_reference cards with 5-point essence without requiring standalone ideas/scene", () => {
-    const card = parsePosterConceptCard(
+  it("normalizes unknown domains/tones safely and rejects non-JSON output", () => {
+    const fallback = parseCreativeSpark(
       JSON.stringify({
-        track: "adapt_reference",
-        selectedRefIndex: 1,
-        selectedRefReason: "极简白底与超现实瓷杯",
-        referenceEssence: {
-          cameraAndScale: "斜俯拍，极简大留白占65%",
-          mediumAndTexture: "纯平白底摄影，克制哑光",
-          colorDiscipline: "白+深棕双色，禁用渐变和发光",
-          typeSystem: "左下小号无衬线左对齐",
-          tensionHook: "瓷杯倾倒咖啡液流变成滑雪斜坡",
-        },
-        subjectTranslation: "把咖啡液流换成琥珀色桂花冰美式，沿白纸滑成桂花小径",
-        copyPlacement: "左下两栏对齐放置主标题与价格",
-        headline: "桂花冰美式",
-        subhead: "新品上市",
-        microText: ["上新价19.9元", "限时买一送一"],
+        creativeIdea: "超现实巨字穿插",
+        aestheticQuery: "瑞士网格高反差大留白",
+        domain: "unknown_domain",
+        tone: "any",
+        excludeWords: [],
       }),
     );
+    expect(fallback?.domain).toBe("editorial_poster");
+    expect(fallback?.tone).toBeUndefined();
+    expect(fallback?.wantsText).toBe(true);
+    expect(parseCreativeSpark("not json")).toBeNull();
+    expect(parseCreativeSpark(JSON.stringify({ creativeIdea: "", aestheticQuery: "" }))).toBeNull();
+  });
+});
+
+describe("parseSelectionResult", () => {
+  it("parses adapt_reference 6-to-1 pick with borrow/ban instructions and clean copy", () => {
+    const card = parseSelectionResult(
+      JSON.stringify({
+        track: "adapt_reference",
+        selectedRefIndex: 4,
+        selectedRefReason: "编号4的4×6网格切分与高反差暗调最能放大耳机科技张力",
+        adaptedIdea: "顺着编号4的非对称网格与暗房银盐质感，让降噪耳机沿斜轴穿透静默空间",
+        borrowFromRef: "借鉴编号4的非对称结构网格切割、暗房银盐颗粒质感与左下阶梯巨字字阶反差",
+        banFromRef: "严禁带入原图的人物半身与红底色，改用荧光酸绿与石墨黑对撞并微调为3×5斜向网格",
+        forbiddenFromRef: ["男性肖像", "原猩红底", "英文专辑名"],
+        subjectScene: "哑光钛金属降噪头戴耳机沿斜轴贯穿石墨黑与酸绿切割网格，耳罩边缘一束冷白硬轮廓光",
+        materialAndLight: "85mm微距硬光勾勒金属拉丝铣纹与微弱银盐颗粒",
+        palette: "石墨黑55% 酸柠绿30% 冷纸白15%",
+        headline: "“静界”",
+        subhead: "「旗舰降噪耳机」",
+        microText: ["48小时续航", "新品发布", "¥1999", "ANC PRO", "2026", "EXTRA_DROPPED"],
+        copyPlacement: "左上整格退让排主标题，底部双栏排声学参数，网格线不劈字",
+      }),
+      6,
+      "用结构网格切割声学静默空间",
+      true,
+    );
+
     expect(card).toMatchObject({
       track: "adapt_reference",
-      selectedRefIndex: 1,
-      ideas: [],
-      headline: "桂花冰美式",
-      subjectTranslation: "把咖啡液流换成琥珀色桂花冰美式，沿白纸滑成桂花小径",
-      copyPlacement: "左下两栏对齐放置主标题与价格",
+      selectedRefIndex: 4,
+      idea: "顺着编号4的非对称网格与暗房银盐质感，让降噪耳机沿斜轴穿透静默空间",
+      headline: "静界",
+      subhead: "旗舰降噪耳机",
+      microText: ["48小时续航", "新品发布", "¥1999", "ANC PRO", "2026"],
+      wantsText: true,
       referenceEssence: {
-        cameraAndScale: "斜俯拍，极简大留白占65%",
-        mediumAndTexture: "纯平白底摄影，克制哑光",
+        borrowFromRef: "借鉴编号4的非对称结构网格切割、暗房银盐颗粒质感与左下阶梯巨字字阶反差",
+        forbiddenFromRef: ["男性肖像", "原猩红底", "英文专辑名"],
       },
     });
-    // Missing subjectTranslation & scene for adapt_reference -> rejected
-    expect(
-      parsePosterConceptCard(
-        JSON.stringify({ track: "adapt_reference", selectedRefIndex: 1, headline: "标题" }),
-      ),
-    ).toBeNull();
   });
 
-  it("rejects cards that cannot be drawn (no scene / headline / idea) so the caller can fall back", () => {
-    expect(parsePosterConceptCard("not json")).toBeNull();
-    expect(parsePosterConceptCard(JSON.stringify({ ...validCard, scene: "" }))).toBeNull();
-    expect(parsePosterConceptCard(JSON.stringify({ ...validCard, headline: "" }))).toBeNull();
-    expect(parsePosterConceptCard(JSON.stringify({ ...validCard, chosen: "" }))).toBeNull();
-  });
-});
-
-describe("selectPosterPrimingCases", () => {
-  it("returns one best tier-A case per distinct device, favouring theme relevance", () => {
-    const cases = [
-      kase({ id: "a1", device: "juxtaposition", themes: ["咖啡"], quality: 5 }),
-      kase({ id: "a2", device: "juxtaposition", themes: ["汽车"], quality: 5 }),
-      kase({ id: "b1", device: "figure_ground", themes: ["咖啡"] }),
-      kase({ id: "c1", device: "scale_distortion", themes: ["汽车"] }),
-      kase({ id: "d1", device: "none", themes: ["咖啡"] }),
-      kase({ id: "e1", tier: "C", device: "visual_pun", themes: ["咖啡"] }),
-    ];
-    const picked = selectPosterPrimingCases(cases, "做一张咖啡海报", { limit: 3, rng: () => 0 });
-    expect(picked.map((c) => c.id)).toEqual(expect.arrayContaining(["a1", "b1"]));
-    expect(new Set(picked.map((c) => c.device)).size).toBe(picked.length);
-    expect(picked.some((c) => c.device === "none")).toBe(false);
-    expect(picked.some((c) => c.tier === "C")).toBe(false);
-  });
-});
-
-describe("case library asset", () => {
-  it("parses the shipped library and keeps device variety in tier A", () => {
-    const lib = loadPosterCaseLibrary();
-    expect(lib.length).toBeGreaterThan(400);
-    const picked = selectPosterPrimingCases(lib, "咖啡新品海报", { limit: 6 });
-    expect(picked).toHaveLength(6);
-    expect(new Set(picked.map((c) => c.device)).size).toBe(6);
-  });
-
-  it("skips malformed lines without losing the rest", () => {
-    const parsed = parsePosterCaseLines(
-      ['{"id":"ok","tier":"A","device":"visual_pun","steal_visual_zh":"x"}', "{bad", ""].join("\n"),
+  it("forces original_concept when selectedRefIndex is out of range and strips text when wantsTextDefault=false", () => {
+    const card = parseSelectionResult(
+      JSON.stringify({
+        track: "adapt_reference",
+        selectedRefIndex: 9,
+        selectedRefReason: "越界编号",
+        subjectScene: "一只通透磨砂玻璃耳机3D图标悬浮于柔光浅灰空间中央",
+        materialAndLight: "柔和棚拍漫射光与玻璃焦散折射",
+        headline: "不该出现的字",
+      }),
+      6,
+      "磨砂玻璃焦散3D图标",
+      false,
     );
-    expect(parsed.map((c) => c.id)).toEqual(["ok"]);
+
+    expect(card?.track).toBe("original_concept");
+    expect(card?.selectedRefIndex).toBe(0);
+    expect(card?.wantsText).toBe(false);
+    expect(card?.headline).toBe("");
+    expect(card?.microText).toEqual([]);
   });
 });
 
-describe("ideation prompts", () => {
-  it("carries the protocol and a case menu but never case brands", () => {
-    expect(buildPosterIdeationInstructions()).toContain("ideation-protocol");
-    const prompt = buildPosterIdeationUserPrompt({
-      userPrompt: "咖啡新品海报",
+describe("buildSelectionUserPrompt", () => {
+  it("lists all 6 numbered contact-sheet candidates with personal-library priority markers", () => {
+    const prompt = buildSelectionUserPrompt({
+      userPrompt: "做一张极简茶罐静物图",
       aspectRatio: "3:4",
       pureNoText: false,
+      wantsText: false,
+      creativeIdea: "微缩失重宣纸山谷",
       userAssetCount: 1,
-      cases: [kase({ stealVisual: "借并置" })],
-      candidateImages: [
-        { name: "candidate-ref-1.jpg", mimeType: "image/jpeg", data: Buffer.from("a") },
-        { name: "candidate-ref-2.jpg", mimeType: "image/jpeg", data: Buffer.from("b") },
+      contactSheet: { name: "sheet.jpg", mimeType: "image/jpeg", data: Buffer.from("x") },
+      candidateMeta: [
+        { title: "个人品牌棚拍", origin: "personal-library", tone: "light", style: "摄影" },
+        { title: "公共静物参考", origin: "public-inspiration", tone: "light", style: "摄影", paletteSummary: "#F5F2EB(65%)" },
       ],
+      referenceStrategy: "library_only",
     });
-    expect(prompt).toContain("<case-menu");
-    expect(prompt).toContain("[juxtaposition] 借并置");
-    expect(prompt).toContain("1 张真实产品/品牌资产图");
-    expect(prompt).toContain("附带 2 张候选参考海报");
+
+    expect(prompt).toContain("第 1 步创意方向：微缩失重宣纸山谷");
+    expect(prompt).toContain("编号 1（【个人资产库优先】）：《个人品牌棚拍》");
+    expect(prompt).toContain("编号 2（公共灵感库）：《公共静物参考》");
+    expect(prompt).toContain("纯画面无字");
+    expect(prompt).toContain("只参考个人资产库");
   });
 });

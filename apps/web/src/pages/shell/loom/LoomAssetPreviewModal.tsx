@@ -1,15 +1,12 @@
 import { useLingui } from "@lingui/react/macro";
 import { ChevronLeft, ChevronRight, Maximize2, Minimize2, X, ZoomIn, ZoomOut } from "lucide-react";
-import {
-  type ButtonHTMLAttributes,
-  type PointerEvent as ReactPointerEvent,
-  type ReactNode,
-  type WheelEvent as ReactWheelEvent,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
+import type {
+  ButtonHTMLAttributes,
+  ReactNode,
+  PointerEvent as ReactPointerEvent,
+  WheelEvent as ReactWheelEvent,
 } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { IconTooltip } from "../../../components/IconTooltip";
 
@@ -35,6 +32,8 @@ export interface LoomAssetPreviewModalProps {
   readonly title: string;
   readonly subtitleSpecs?: readonly string[] | undefined;
   readonly categoryBadge?: string | undefined;
+  readonly categoryBadgeVariant?: "pill" | "plain" | undefined;
+  readonly actionDock?: "top" | "bottom" | undefined;
   readonly stageBadgeLeft?: string | undefined;
   readonly stageBadgeRight?: string | undefined;
   readonly stageMode?: AssetPreviewStageMode | undefined;
@@ -48,6 +47,8 @@ export interface LoomAssetPreviewModalProps {
   readonly prevLabel?: string | undefined;
   readonly nextLabel?: string | undefined;
   readonly topRightActions?: ReactNode | undefined;
+  readonly headerExtra?: ReactNode | undefined;
+  readonly pinnedBody?: boolean | undefined;
   readonly primaryAction?: ReactNode | undefined;
   readonly secondaryActions?: ReactNode | undefined;
   readonly children?: ReactNode | undefined;
@@ -174,6 +175,8 @@ export function LoomAssetPreviewModal({
   title,
   subtitleSpecs,
   categoryBadge,
+  categoryBadgeVariant = "pill",
+  actionDock = "top",
   stageBadgeLeft,
   stageBadgeRight,
   stageMode = "image",
@@ -187,6 +190,8 @@ export function LoomAssetPreviewModal({
   prevLabel,
   nextLabel,
   topRightActions,
+  headerExtra,
+  pinnedBody = false,
   primaryAction,
   secondaryActions,
   children,
@@ -315,10 +320,14 @@ export function LoomAssetPreviewModal({
         {/* Elevated Universal Multi-Modality Preview Shell */}
         <div className="relative z-10 grid h-[min(700px,88vh)] w-full max-w-5xl grid-cols-1 overflow-hidden rounded-[16px] border border-border/80 bg-dialog shadow-[0_18px_40px_rgba(20,21,24,0.12),0_2px_6px_rgba(20,21,24,0.04)] lg:grid-cols-12 dark:shadow-[0_24px_64px_rgba(0,0,0,0.45)]">
           {/* LEFT: Gallery / Multi-Modality Stage (7 cols) */}
-          <div className="relative flex min-h-0 flex-col items-center justify-between overflow-hidden bg-muted/70 p-5 sm:p-6 lg:col-span-7 dark:bg-muted/35">
+          <div
+            className={`relative flex min-h-0 flex-col items-center justify-between overflow-hidden bg-muted/70 lg:col-span-7 dark:bg-muted/35 ${
+              stageMode === "image" && !stageBadgeLeft && !stageBadgeRight ? "p-3" : "p-4 sm:p-5"
+            }`}
+          >
             {/* Top Stage Metadata Pill */}
-            <div className="z-10 flex w-full items-center justify-between gap-2">
-              {stageBadgeLeft || stageBadgeRight ? (
+            {stageBadgeLeft || stageBadgeRight ? (
+              <div className="z-10 flex w-full items-center justify-between gap-2">
                 <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-border/40 bg-card/90 px-3 py-1 shadow-[0_4px_12px_rgba(20,21,24,0.04)] backdrop-blur-md">
                   {stageBadgeLeft ? (
                     <span className="truncate text-label font-medium text-foreground">
@@ -334,15 +343,15 @@ export function LoomAssetPreviewModal({
                     </span>
                   ) : null}
                 </div>
-              ) : (
-                <span />
-              )}
-            </div>
+              </div>
+            ) : null}
 
             {/* Centered Framed Modality Stage */}
             <div
               onWheel={handleStageWheel}
-              className="relative my-3 flex min-h-0 w-full flex-1 items-center justify-center"
+              className={`relative flex min-h-0 w-full flex-1 items-center justify-center ${
+                stageMode === "image" && !stageBadgeLeft && !stageBadgeRight ? "" : "my-3"
+              }`}
             >
               {onPrev ? (
                 <IconTooltip label={resolvedPrevLabel}>
@@ -408,7 +417,13 @@ export function LoomAssetPreviewModal({
 
             {/* Bottom Stage Quick Bar */}
             {showBottomBar ? (
-              <div className="z-10 inline-flex items-center gap-1 rounded-full border border-border/40 bg-card/90 px-2 py-1 shadow-[0_4px_14px_rgba(20,21,24,0.06)] backdrop-blur-md">
+              <div
+                className={`z-20 inline-flex items-center gap-1 rounded-full border border-border/50 bg-card/90 px-2 py-1 shadow-[0_6px_18px_rgba(20,21,24,0.10)] backdrop-blur-md ${
+                  stageMode === "image" && !stageBadgeLeft && !stageBadgeRight
+                    ? "absolute bottom-4 left-1/2 -translate-x-1/2"
+                    : ""
+                }`}
+              >
                 {zoomEnabled ? (
                   <>
                     <button
@@ -464,55 +479,125 @@ export function LoomAssetPreviewModal({
 
           {/* RIGHT: Editorial Detail & Actions Panel (5 cols) */}
           <aside className="flex min-h-0 flex-col border-t border-border/40 bg-card lg:col-span-5 lg:border-s lg:border-t-0">
-            {/* Scrollable Body */}
-            <div className="rk-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5 sm:p-6">
-              {/* Top Utility Row */}
-              <div className="flex items-center justify-between gap-2">
-                {categoryBadge ? (
-                  <span className="truncate rounded-full bg-muted px-3 py-1 text-label font-medium text-foreground dark:bg-muted">
-                    {categoryBadge}
-                  </span>
-                ) : (
-                  <span />
-                )}
-                <div className="flex shrink-0 items-center gap-1">
-                  {topRightActions}
-                  <AssetIconButton label={t`Close details (Esc)`} onClick={onClose}>
-                    <X className="size-[18px]" />
-                  </AssetIconButton>
-                </div>
-              </div>
-
-              {/* Title & Specs */}
-              <div className="flex flex-col gap-1.5">
-                <h2 className="break-words text-[21px] font-semibold leading-[28px] tracking-[-0.4px] text-foreground text-balance">
-                  {title}
-                </h2>
-                {filteredSpecs.length > 0 ? (
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-label tabular-nums text-muted-foreground">
-                    {filteredSpecs.map((spec, idx) => (
-                      <span key={`${spec}-${idx}`} className="inline-flex items-center gap-2">
-                        {idx > 0 ? <span aria-hidden="true">·</span> : null}
-                        <span>{spec}</span>
-                      </span>
-                    ))}
+            {pinnedBody ? (
+              <>
+                {/* Pinned Top Info & Tags */}
+                <div className="flex shrink-0 flex-col gap-3.5 px-6 pb-4 pt-5">
+                  <div className="flex items-center justify-between gap-2">
+                    {categoryBadge ? (
+                      categoryBadgeVariant === "plain" ? (
+                        <span className="truncate text-label font-medium text-muted-foreground">
+                          {categoryBadge}
+                        </span>
+                      ) : (
+                        <span className="truncate rounded-full bg-muted px-3 py-1 text-label font-medium text-foreground dark:bg-muted">
+                          {categoryBadge}
+                        </span>
+                      )
+                    ) : (
+                      <span />
+                    )}
+                    <div className="flex shrink-0 items-center gap-1">
+                      {topRightActions}
+                      <AssetIconButton label={t`Close details (Esc)`} onClick={onClose}>
+                        <X className="size-[18px]" />
+                      </AssetIconButton>
+                    </div>
                   </div>
-                ) : null}
-              </div>
 
-              {/* Action Hierarchy */}
-              {primaryAction || secondaryActions ? (
-                <div className="flex flex-col gap-2">
-                  {primaryAction}
-                  {secondaryActions ? (
-                    <div className="grid grid-cols-2 gap-2">{secondaryActions}</div>
+                  <div className="flex flex-col gap-1.5">
+                    <h2 className="break-words text-[16px] font-semibold leading-[22px] tracking-[-0.25px] text-foreground text-balance">
+                      {title}
+                    </h2>
+                    {filteredSpecs.length > 0 ? (
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-label tabular-nums text-muted-foreground">
+                        {filteredSpecs.map((spec, idx) => (
+                          <span key={`${spec}-${idx}`} className="inline-flex items-center gap-2">
+                            {idx > 0 ? <span aria-hidden="true">·</span> : null}
+                            <span>{spec}</span>
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+
+                  {headerExtra}
+                </div>
+
+                {/* Independently Scrollable Middle Body */}
+                <div className="flex min-h-0 flex-1 flex-col border-t border-border/50 px-6 pt-3.5">
+                  {children}
+                </div>
+              </>
+            ) : (
+              /* Scrollable Body */
+              <div className="rk-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5 sm:p-6">
+                {/* Top Utility Row */}
+                <div className="flex items-center justify-between gap-2">
+                  {categoryBadge ? (
+                    categoryBadgeVariant === "plain" ? (
+                      <span className="truncate text-label font-medium text-muted-foreground">
+                        {categoryBadge}
+                      </span>
+                    ) : (
+                      <span className="truncate rounded-full bg-muted px-3 py-1 text-label font-medium text-foreground dark:bg-muted">
+                        {categoryBadge}
+                      </span>
+                    )
+                  ) : (
+                    <span />
+                  )}
+                  <div className="flex shrink-0 items-center gap-1">
+                    {topRightActions}
+                    <AssetIconButton label={t`Close details (Esc)`} onClick={onClose}>
+                      <X className="size-[18px]" />
+                    </AssetIconButton>
+                  </div>
+                </div>
+
+                {/* Title & Specs */}
+                <div className="flex flex-col gap-1.5">
+                  <h2 className="break-words text-[21px] font-semibold leading-[28px] tracking-[-0.4px] text-foreground text-balance">
+                    {title}
+                  </h2>
+                  {filteredSpecs.length > 0 ? (
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-label tabular-nums text-muted-foreground">
+                      {filteredSpecs.map((spec, idx) => (
+                        <span key={`${spec}-${idx}`} className="inline-flex items-center gap-2">
+                          {idx > 0 ? <span aria-hidden="true">·</span> : null}
+                          <span>{spec}</span>
+                        </span>
+                      ))}
+                    </div>
                   ) : null}
                 </div>
-              ) : null}
 
-              {/* Editorial Cards, Metadata, Tags */}
-              {children}
-            </div>
+                {headerExtra}
+
+                {/* Action Hierarchy (top mode) */}
+                {actionDock === "top" && (primaryAction || secondaryActions) ? (
+                  <div className="flex flex-col gap-2">
+                    {primaryAction}
+                    {secondaryActions ? (
+                      <div className="grid grid-cols-2 gap-2">{secondaryActions}</div>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {/* Editorial Cards, Metadata, Tags */}
+                {children}
+              </div>
+            )}
+
+            {/* Bottom-Anchored Action Dock */}
+            {actionDock === "bottom" && (primaryAction || secondaryActions) ? (
+              <div className="flex shrink-0 flex-col gap-2.5 border-t border-border/50 px-5 py-4 sm:px-6">
+                {secondaryActions ? (
+                  <div className="grid grid-cols-2 gap-2.5">{secondaryActions}</div>
+                ) : null}
+                {primaryAction}
+              </div>
+            ) : null}
 
             {/* Quiet Footer */}
             {footerLeft || footerRight ? (

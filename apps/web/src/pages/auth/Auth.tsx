@@ -1,5 +1,4 @@
-import { Trans, useLingui } from "@lingui/react/macro";
-import { signInProviders } from "@designpod/contracts";
+import { INVITE_SIGNUP_HEADER, signInProviders } from "@designpod/contracts";
 import {
   credentialIssue,
   MAX_PASSWORD_LENGTH,
@@ -8,6 +7,7 @@ import {
   suggestEmailCorrection,
 } from "@designpod/core";
 import { Button, Input, InputOTP, InputOTPGroup, InputOTPSlot, Label } from "@designpod/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { ChevronLeft, Lock, Mail, User } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -113,7 +113,7 @@ export function AuthPage({
     setReset(null);
     setCapabilityError(false);
     let active = true;
-    void fetchAuthCapabilities()
+    void fetchAuthCapabilities(next)
       .then((capabilities) => {
         if (active) setReset(capabilities);
       })
@@ -127,7 +127,7 @@ export function AuthPage({
       // keeps its own time bound.
       active = false;
     };
-  }, [mode, capabilityAttempt]);
+  }, [mode, next, capabilityAttempt]);
 
   // A server whose only way in is one provider starts it at once, on sign-up too since a first
   // visit lands there, but never after the provider sent back an error. Desktop keeps the click,
@@ -190,10 +190,12 @@ export function AuthPage({
         return;
       }
       const trimmedEmail = email.trim();
+      const inviteFetchOptions = next ? { headers: { [INVITE_SIGNUP_HEADER]: next } } : undefined;
       if (codeMode) {
         const request = await authClient.emailOtp.sendVerificationOtp({
           email: trimmedEmail,
           type: "sign-in",
+          fetchOptions: inviteFetchOptions,
         });
         if (request.error) {
           setError(authErrorText(request.error, t`Could not continue`));
@@ -209,6 +211,7 @@ export function AuthPage({
               email: trimmedEmail,
               password,
               name: name || trimmedEmail.split("@")[0] || "User",
+              fetchOptions: inviteFetchOptions,
             })
           : await authClient.signIn.email({ email: trimmedEmail, password });
       if (result.error) {
@@ -238,6 +241,7 @@ export function AuthPage({
         otp,
         // Only used when this creates the account.
         name: mode === "up" ? name || trimmedEmail.split("@")[0] || "User" : undefined,
+        fetchOptions: next ? { headers: { [INVITE_SIGNUP_HEADER]: next } } : undefined,
       });
       if (result.error) {
         setError(authErrorText(result.error, t`Could not continue`));

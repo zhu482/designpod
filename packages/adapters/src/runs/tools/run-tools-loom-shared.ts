@@ -3,6 +3,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { LoomCanvasRecord, LoomJsonValue } from "@designpod/canvas-contracts/ipc";
+import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
 import { pickLoomText, resolveLoomLocale } from "@designpod/studio-engine";
 import { getSharedLoomBrowserService } from "@designpod/studio-engine/browser/agent-browser-service";
 import {
@@ -25,7 +26,6 @@ import { LoomMediaService } from "@designpod/studio-engine/media/media-service";
 import { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
 import { LoomWorkflowStore } from "@designpod/studio-engine/workflows/workflow-store";
 import { readWorkspaceMediaOverrides } from "@designpod/studio-engine/workspace-settings-reader";
-import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
 import type { PrecreatedCanvasCard, RunContext } from "../assembly/run-context.js";
 import type { StreamableLoomCardPreview } from "./loom-card-stream-preview.js";
 import { defaultGeneratingStatusText, inferArtifactKind } from "./loom-card-stream-preview.js";
@@ -159,12 +159,25 @@ export interface LoomToolServices {
 
 type ExternalMediaCredResolver = () => Promise<
   Partial<
-    Record<import("@designpod/canvas-contracts/ipc").LoomMediaProviderId, ExternalMediaProviderCredential>
+    Record<
+      import("@designpod/canvas-contracts/ipc").LoomMediaProviderId,
+      ExternalMediaProviderCredential
+    >
   >
 >;
 
+export const LOOM_CANVAS_REVISION_TOPIC = "loom-canvas:revision";
+
+export interface LoomCanvasRevisionBroadcast {
+  readonly agentId: string;
+  readonly projectId: string;
+  readonly revision: number;
+  readonly sourceClientId?: string | undefined;
+}
+
 const servicesByDataDir = new Map<string, LoomToolServices>();
 const externalCredResolvers = new Map<string, ExternalMediaCredResolver>();
+const canvasChangePublishers = new Map<string, (event: LoomCanvasRevisionBroadcast) => void>();
 
 /**
  * Registers a process-level fallback credential resolver (e.g. from Prisma `UserModelCredential`)
@@ -175,6 +188,17 @@ export function registerLoomMediaCredentialResolver(
   resolver: ExternalMediaCredResolver,
 ): void {
   externalCredResolvers.set(resolve(dataDir), resolver);
+}
+
+/**
+ * Registers a cross-process canvas revision publisher (e.g. `worker` → `PostgresRealtimeFanout`)
+ * so out-of-process Bot tool writes wake connected Canvas WebSocket peers immediately.
+ */
+export function registerLoomCanvasChangePublisher(
+  dataDir: string,
+  publisher: (event: LoomCanvasRevisionBroadcast) => void,
+): void {
+  canvasChangePublishers.set(resolve(dataDir), publisher);
 }
 
 export function getLoomServices(dataDir: string): LoomToolServices {
@@ -199,6 +223,15 @@ export function getLoomServices(dataDir: string): LoomToolServices {
   };
 
   const canvasStore = new LoomCanvasStore(resolveCompositeWorkspace);
+  canvasStore.onChanged((event) => {
+    if (typeof event.revision !== "number") return;
+    canvasChangePublishers.get(root)?.({
+      agentId: event.agentId,
+      projectId: event.projectId ?? "default",
+      revision: event.revision,
+      ...(event.sourceClientId ? { sourceClientId: event.sourceClientId } : {}),
+    });
+  });
   const encryptionKey = resolveEncryptionKey(process.env);
   const cipher = createAesSecretCipher(encryptionKey);
   const cliManager = new LoomCliRuntimeManager({
@@ -483,6 +516,7 @@ export type LoomCanvasTouchPhase = "creating" | "updated" | "failed" | "streamin
 export interface LoomCanvasDeltaPayload {
   readonly basicNodes?: readonly LoomCanvasRecord[];
   readonly images?: readonly LoomCanvasRecord[];
+  readonly edges?: readonly LoomCanvasRecord[];
   readonly removedNodeIds?: readonly string[];
   readonly loomLastAiEdit?: LoomCanvasRecord;
 }
@@ -764,6 +798,12 @@ function buildUpsertCanvasOp(
       ...(options.content !== undefined ? { text: options.content } : {}),
       ...(parsedStoryboardPlan !== undefined ? { plan: parsedStoryboardPlan } : {}),
       ...(options.filePath ? { file: options.filePath } : {}),
+      ...(typeof options.naturalWidth === "number" && options.naturalWidth > 0
+        ? { naturalWidth: options.naturalWidth }
+        : {}),
+      ...(typeof options.naturalHeight === "number" && options.naturalHeight > 0
+        ? { naturalHeight: options.naturalHeight }
+        : {}),
       ...(typeof options.x === "number" ? { x: options.x } : {}),
       ...(typeof options.y === "number" ? { y: options.y } : {}),
       ...(typeof options.width === "number" ? { width: options.width } : {}),
@@ -994,6 +1034,27 @@ export async function upsertNodeOnCanvas(
     const patchedImages = Array.isArray(nextState.workbenchImages)
       ? (nextState.workbenchImages as LoomCanvasRecord[])
       : [];
+    const prevEdges = Array.isArray(state.workbenchEdges)
+      ? (state.workbenchEdges as LoomCanvasRecord[])
+      : [];
+    const patchedEdges = Array.isArray(nextState.workbenchEdges)
+      ? (nextState.workbenchEdges as LoomCanvasRecord[])
+      : [];
+    const prevEdgeIds = new Set(
+      prevEdges
+        .map((item) =>
+          item && typeof item === "object" && typeof item.id === "string" ? item.id : "",
+        )
+        .filter(Boolean),
+    );
+    const addedEdges = patchedEdges.filter(
+      (item) =>
+        item &&
+        typeof item === "object" &&
+        typeof item.id === "string" &&
+        item.id.length > 0 &&
+        !prevEdgeIds.has(item.id),
+    );
     const touchedBasic = touchedId
       ? patchedBasicNodes.find((item) => item && typeof item === "object" && item.id === touchedId)
       : undefined;
@@ -1001,10 +1062,11 @@ export async function upsertNodeOnCanvas(
       ? patchedImages.find((item) => item && typeof item === "object" && item.id === touchedId)
       : undefined;
     const delta: LoomCanvasDeltaPayload | undefined =
-      touchedBasic || touchedImage
+      touchedBasic || touchedImage || addedEdges.length > 0
         ? {
             ...(touchedBasic ? { basicNodes: [touchedBasic] } : {}),
             ...(touchedImage ? { images: [touchedImage] } : {}),
+            ...(addedEdges.length > 0 ? { edges: addedEdges } : {}),
             ...(lastAiEdit ? { loomLastAiEdit: lastAiEdit } : {}),
           }
         : undefined;

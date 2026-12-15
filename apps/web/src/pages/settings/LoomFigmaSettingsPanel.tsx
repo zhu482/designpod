@@ -1,5 +1,5 @@
-import { Trans, useLingui } from "@lingui/react/macro";
 import { Button } from "@designpod/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import { useState } from "react";
@@ -35,6 +35,8 @@ export function LoomFigmaSettingsPanel() {
   const data = status.data;
   const connected = Boolean(data?.configured);
   const fromServer = data?.origin === "env";
+  const fromSpace = data?.origin === "space";
+  const fromExternal = fromServer || fromSpace;
 
   return (
     <div className="space-y-6" data-testid="figma-settings-panel">
@@ -49,7 +51,13 @@ export function LoomFigmaSettingsPanel() {
                 {connected ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 text-caption font-medium text-success">
                     <Check className="size-3" />
-                    {fromServer ? <Trans>Server token</Trans> : (data?.accountLabel ?? t`Figma`)}
+                    {fromServer ? (
+                      <Trans>Server token</Trans>
+                    ) : fromSpace ? (
+                      <Trans>Shared by team host</Trans>
+                    ) : (
+                      (data?.accountLabel ?? t`Figma`)
+                    )}
                   </span>
                 ) : null}
               </div>
@@ -66,7 +74,7 @@ export function LoomFigmaSettingsPanel() {
           }
           control={
             <>
-              {connected && !fromServer ? (
+              {connected && !fromExternal ? (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -83,7 +91,7 @@ export function LoomFigmaSettingsPanel() {
                 data-testid="figma-settings-configure"
                 onClick={() => setSetup({ reason: "missing" })}
               >
-                {connected && !fromServer ? (
+                {connected && !fromExternal ? (
                   <Trans>Replace token</Trans>
                 ) : (
                   <Trans>Connect Figma</Trans>

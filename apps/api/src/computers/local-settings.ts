@@ -1,9 +1,13 @@
 import { timingSafeEqual } from "node:crypto";
 import { sandboxKindCapabilities } from "@designpod/adapters";
-import { LOCAL_COMPUTER_HOST_PATH, LOCAL_SETTINGS_TOKEN_HEADER } from "@designpod/contracts";
+import {
+  INVITE_SIGNUP_HEADER,
+  LOCAL_COMPUTER_HOST_PATH,
+  LOCAL_SETTINGS_TOKEN_HEADER,
+} from "@designpod/contracts";
 import { LOCAL_SIGNUP_COOKIE, localSignupKey } from "@designpod/core/node/local-signup";
 import type { PrismaClient } from "@designpod/db";
-import { runAsSystem } from "@designpod/db";
+import { hasLiveSignupInvite, parseSignupInvitePath, runAsSystem } from "@designpod/db";
 import { bestEffort } from "@designpod/logging";
 import type { Hono } from "hono";
 import { parse } from "hono/utils/cookie";
@@ -30,6 +34,38 @@ export function localSignupAdmitter(stackToken: string) {
       expected,
       parse(headers?.get("cookie") ?? "", LOCAL_SIGNUP_COOKIE)[LOCAL_SIGNUP_COOKIE],
     );
+}
+
+/** Extracts an invite path (`/join/:id` or `/invite/:token`) from the request header or referer. */
+export function extractInvitePathFromHeaders(headers: Headers | undefined): string | null {
+  const explicit = headers?.get(INVITE_SIGNUP_HEADER);
+  if (parseSignupInvitePath(explicit)) return explicit!.trim();
+  const referer = headers?.get("referer");
+  if (!referer) return null;
+  try {
+    const parsed = new URL(referer);
+    const nextParam = parsed.searchParams.get("next");
+    if (parseSignupInvitePath(nextParam)) return nextParam!.trim();
+    if (parseSignupInvitePath(parsed.pathname)) return parsed.pathname;
+  } catch {
+    // Ignore malformed referer URLs.
+  }
+  return null;
+}
+
+/**
+ * Admits signups on an app-managed host when either:
+ * 1. The request carries the desktop app's own HttpOnly cookie, or
+ * 2. The request carries a live, valid organization or space invitation for the signing-up email.
+ */
+export function createDesktopSignupAdmitter(stackToken: string, prisma: PrismaClient) {
+  const hasLocalCookie = localSignupAdmitter(stackToken);
+  return async (headers: Headers | undefined, context?: { email?: string }) => {
+    if (hasLocalCookie(headers)) return true;
+    const invitePath = extractInvitePathFromHeaders(headers);
+    if (!invitePath) return false;
+    return hasLiveSignupInvite(prisma, { invitePath, email: context?.email });
+  };
 }
 
 /** Native host choice uses a local OS capability, never an app account. */

@@ -1,10 +1,14 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { DesignSystemAssetSummary } from "@designpod/canvas-contracts/design-system";
 import type { AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
+import type { DesignSystemAssetSummary } from "@designpod/canvas-contracts/design-system";
 import { afterEach, describe, expect, it } from "vitest";
-import { selectAutoDesignSystemForArtifact } from "./artifact-generation-engine.js";
+import {
+  buildLoomArtifactPrompt,
+  resolveAppPromptVariant,
+  selectAutoDesignSystemForArtifact,
+} from "./artifact-generation-engine.js";
 
 function makeV4Summary(
   overrides: Partial<DesignSystemAssetSummary> & { id: string; name: string },
@@ -188,5 +192,74 @@ describe("selectAutoDesignSystemForArtifact", () => {
       format: "webpage",
     });
     expect(picked).toBeUndefined();
+  });
+});
+
+describe("resolveAppPromptVariant & buildLoomArtifactPrompt App fidelity routing", () => {
+  it("routes mobile-ui, soft-aurora modern apps, and precision-ui consoles to distinct contracts", () => {
+    expect(
+      resolveAppPromptVariant({
+        track: "b-side-dashboard",
+        title: "CalmWave 空间音频播放器",
+        prompt: "移动端 390x844 液态玻璃音频播放器",
+      }),
+    ).toBe("mobile-ui");
+
+    expect(
+      resolveAppPromptVariant({
+        track: "b-side-dashboard",
+        title: "FluxGate 推理网关控制台",
+        prompt: "precision-ui 暗黑精密运维控制台数据表格",
+      }),
+    ).toBe("precision-console");
+
+    expect(
+      resolveAppPromptVariant({
+        track: "b-side-dashboard",
+        title: "Neka 个人体征与睡眠恢复洞察工作台",
+        prompt: "soft-aurora 弥散柔光健康体征看板",
+      }),
+    ).toBe("modern-app");
+  });
+
+  it("never injects rigid B2B tabular enterprise mandates into mobile-ui or soft-aurora modern apps", () => {
+    const auroraPrompt = buildLoomArtifactPrompt({
+      format: "webpage",
+      title: "Neka 健康洞察工作台",
+      prompt: "B端C化弥散柔光（soft-aurora）健康仪表盘",
+      designSystem: { name: "Neka Soft Aurora", markdown: "# Neka Soft Aurora\n" },
+      designSystemHasCoverImage: true,
+      designSystemReferenceLabels: ["Neka Health Dashboard"],
+      preResolvedRef: {
+        track: "b-side-dashboard",
+        level: "L0-explicit",
+        inspirationRefs: [],
+        promptBlock: "[ref]",
+        retrievalMs: 1,
+      },
+    });
+    expect(auroraPrompt).toContain("现代应用核心工艺底线");
+    expect(auroraPrompt).toContain("应用界面视觉与工艺落地锚点");
+    expect(auroraPrompt).toContain("mask-image: radial-gradient");
+    expect(auroraPrompt).not.toContain("企业级 B 端后台");
+    expect(auroraPrompt).not.toContain("全部数值/单号右对齐等宽");
+
+    const mobilePrompt = buildLoomArtifactPrompt({
+      format: "webpage",
+      title: "CalmWave 移动端音频播放器",
+      prompt: "液态玻璃移动端竖屏播放页",
+      designSystem: { name: "CalmWave Glass", markdown: "# CalmWave\n" },
+      designSystemReferenceLabels: ["CalmWave Reference"],
+      preResolvedRef: {
+        track: "c-side-showcase",
+        level: "L0-explicit",
+        inspirationRefs: [],
+        promptBlock: "[ref]",
+        retrievalMs: 1,
+      },
+    });
+    expect(mobilePrompt).toContain("移动端核心工艺底线");
+    expect(mobilePrompt).toContain('<template id="ico-...">');
+    expect(mobilePrompt).not.toContain("企业级 B 端后台");
   });
 });

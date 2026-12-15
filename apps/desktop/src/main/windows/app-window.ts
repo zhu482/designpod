@@ -800,11 +800,11 @@ export function createWindow(
   win.on("unresponsive", () =>
     reportDesktopError(new Error("Renderer unresponsive"), "desktop.unresponsive"),
   );
-  desktop.mainWindow = win;
-  appWindowTargets.set(win, url);
-  syncAgentDockTarget(url, partition);
-  rememberWindowBounds(win);
   const targetOrigin = safeOrigin(url);
+  desktop.mainWindow = win;
+  appWindowTargets.set(win, targetOrigin ?? url);
+  syncAgentDockTarget(targetOrigin ?? url, partition);
+  rememberWindowBounds(win);
   // Intentional OAuth flows open the provider's authorize page via a named
   // window; give those and same-origin popups a normal frame. Everything else
   // opens in the system browser so a connected server cannot navigate us away.

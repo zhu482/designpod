@@ -1,5 +1,6 @@
 import { withCanvasResultHistory } from '@designpod/canvas-contracts';
-import type { WorkbenchImage } from './ImageAssetNode';
+import { isCanvasCardAspectMismatched } from '@designpod/canvas-contracts/canvas-layout';
+import { getImageDisplaySize, type WorkbenchImage } from './ImageAssetNode';
 
 /** Settle already accepted legacy tasks; new image requests use connected child nodes. */
 export function applyCanvasImageReplacement(
@@ -13,8 +14,26 @@ export function applyCanvasImageReplacement(
     for (const result of completed) {
       // Replayed deliveries must not switch the user's currently selected version.
       if (!result.path || next.resultHistory?.some(snapshot => snapshot.path === result.path)) continue;
-      next = withCanvasResultHistory(next, { ...result, status: 'ready' as const, error: undefined },
-        ['path', 'src', 'naturalWidth', 'naturalHeight']);
+      const hasDims =
+        typeof result.naturalWidth === 'number' &&
+        result.naturalWidth > 0 &&
+        typeof result.naturalHeight === 'number' &&
+        result.naturalHeight > 0;
+      const display =
+        hasDims &&
+        isCanvasCardAspectMismatched(next.width, next.height, result.naturalWidth!, result.naturalHeight!)
+          ? getImageDisplaySize(result.naturalWidth, result.naturalHeight)
+          : undefined;
+      next = withCanvasResultHistory(
+        next,
+        {
+          ...result,
+          ...(display ? { width: display.width, height: display.height } : {}),
+          status: 'ready' as const,
+          error: undefined,
+        },
+        ['path', 'src', 'naturalWidth', 'naturalHeight'],
+      );
     }
     return next;
   });

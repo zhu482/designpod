@@ -396,7 +396,7 @@ export async function loadMessageAuthors(
   if (ids.length === 0) return new Map();
   const users = await db.user.findMany({
     where: { id: { in: ids } },
-    select: { id: true, name: true },
+    select: { id: true, name: true, image: true },
   });
   return new Map(users.map((user) => [user.id, user]));
 }

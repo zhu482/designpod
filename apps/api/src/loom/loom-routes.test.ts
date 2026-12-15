@@ -1,9 +1,14 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { RealtimeFanout } from "@designpod/adapter-kit";
+import { LOOM_CANVAS_REVISION_TOPIC, WebSocket } from "@designpod/adapters";
 import type { Actor } from "@designpod/contracts";
+import type { ThreadEvents } from "@designpod/db";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mountLoomCanvasArtifactJobRoutes } from "./loom-canvas-artifact-jobs.js";
 import { mountLoomRoutes } from "./loom-routes.js";
 
 describe("Loom HTTP routes (/api/loom/*)", () => {
@@ -559,5 +564,156 @@ describe("Loom HTTP routes (/api/loom/*)", () => {
     expect(
       cliBody.providers.some((p) => p.description && /[\u4e00-\u9fff]/.test(p.description)),
     ).toBe(false);
+  });
+
+  it("publishes loomProjects space change signal on create, rename, meta patch, and delete (not select)", async () => {
+    const publishSpaceChange = vi.fn(async () => undefined);
+    const localApp = new Hono();
+    const mounted = mountLoomRoutes(localApp, {
+      dataDir: tmpDir,
+      encryptionKey: "test-encryption-key-32-bytes-long",
+      sessionActor: async () => currentActor,
+      events: { publishSpaceChange } as unknown as ThreadEvents,
+    });
+    try {
+      const created = await localApp.request("/api/loom/agents/bot-1/projects", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ title: "Shared Moodboard" }),
+      });
+      expect(created.status).toBe(201);
+      const createdBody = (await created.json()) as { id: string };
+      expect(publishSpaceChange).toHaveBeenCalledTimes(1);
+      expect(publishSpaceChange).toHaveBeenLastCalledWith("space-a", "loomProjects");
+
+      const selected = await localApp.request("/api/loom/agents/bot-1/projects/select", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ projectId: createdBody.id }),
+      });
+      expect(selected.status).toBe(200);
+      expect(publishSpaceChange).toHaveBeenCalledTimes(1);
+
+      const renamed = await localApp.request(`/api/loom/agents/bot-1/projects/${createdBody.id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ title: "Renamed Board" }),
+      });
+      expect(renamed.status).toBe(200);
+      expect(publishSpaceChange).toHaveBeenCalledTimes(2);
+
+      const metaUpdated = await localApp.request("/api/loom/agents/bot-1/project-meta", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ projectId: createdBody.id, brief: "Team brief" }),
+      });
+      expect(metaUpdated.status).toBe(200);
+      expect(publishSpaceChange).toHaveBeenCalledTimes(3);
+
+      const deleted = await localApp.request(`/api/loom/agents/bot-1/projects/${createdBody.id}`, {
+        method: "DELETE",
+      });
+      expect(deleted.status).toBe(200);
+      expect(publishSpaceChange).toHaveBeenCalledTimes(4);
+      expect(publishSpaceChange).toHaveBeenLastCalledWith("space-a", "loomProjects");
+    } finally {
+      mounted.close();
+    }
+  });
+
+  it("pushes cross-process worker revisions and shared artifact-job writes to Canvas WebSocket peers", async () => {
+    const subscribers = new Map<string, Set<(payload: string) => void>>();
+    const mockUnsub = vi.fn(async () => undefined);
+    const realtime: Pick<RealtimeFanout, "publish" | "subscribe"> = {
+      publish: async (topic, payload) => {
+        for (const cb of subscribers.get(topic) ?? []) cb(payload);
+      },
+      subscribe: async (topic, cb) => {
+        let set = subscribers.get(topic);
+        if (!set) {
+          set = new Set();
+          subscribers.set(topic, set);
+        }
+        set.add(cb);
+        return async () => {
+          set?.delete(cb);
+          await mockUnsub();
+        };
+      },
+    };
+
+    const localApp = new Hono();
+    const mounted = mountLoomRoutes(localApp, {
+      dataDir: tmpDir,
+      encryptionKey: "test-encryption-key-32-bytes-long",
+      sessionActor: async () => currentActor,
+      realtime,
+    });
+    mountLoomCanvasArtifactJobRoutes(localApp, {
+      dataDir: tmpDir,
+      sessionActor: async () => currentActor,
+      canvasStore: mounted.canvasStore,
+      runPersonalAssetPrompt: async () => "<!DOCTYPE html><html><body>Hero</body></html>",
+    });
+
+    const server = createServer((_req, res) => {
+      res.statusCode = 404;
+      res.end();
+    });
+    server.on("upgrade", (req, socket, head) => {
+      if (!mounted.handleUpgrade(req, socket, head)) {
+        socket.destroy();
+      }
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+    const address = server.address();
+    const port = typeof address === "object" && address ? address.port : 0;
+    const ws = new WebSocket(
+      `ws://127.0.0.1:${port}/api/loom/canvas/collab/ws?agentId=bot-1&projectId=default&clientId=c-peer`,
+    );
+
+    const received: Array<{ type: string; revision?: number; projectId?: string }> = [];
+    await new Promise<void>((resolve, reject) => {
+      ws.once("open", () => resolve());
+      ws.once("error", (err: Error) => reject(err));
+    });
+    ws.on("message", (raw: string | Buffer) => {
+      received.push(
+        JSON.parse(typeof raw === "string" ? raw : raw.toString("utf8")) as {
+          type: string;
+          revision?: number;
+          projectId?: string;
+        },
+      );
+    });
+
+    try {
+      // 1. Worker process publishes a canvas revision over realtime topic
+      await realtime.publish(LOOM_CANVAS_REVISION_TOPIC, "not-valid-json");
+      await realtime.publish(
+        LOOM_CANVAS_REVISION_TOPIC,
+        JSON.stringify({ agentId: "space-a::bot-1", projectId: "default", revision: 7 }),
+      );
+      await vi.waitFor(() => {
+        expect(received.some((e) => e.type === "revision" && e.revision === 7)).toBe(true);
+      });
+
+      // 2. Shared canvasStore mutation (same store used by artifact jobs) triggers revision push
+      await mounted.canvasStore.patchCanvasState({
+        agentId: "space-a::bot-1",
+        projectId: "default",
+        expectedRevision: 0,
+        base: {},
+        changes: { fromArtifactJob: true },
+      });
+      await vi.waitFor(() => {
+        expect(received.some((e) => e.type === "revision" && e.revision === 1)).toBe(true);
+      });
+    } finally {
+      ws.close();
+      mounted.close();
+      await vi.waitFor(() => expect(mockUnsub).toHaveBeenCalledTimes(1));
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 });

@@ -72,7 +72,6 @@ it("matches the French New bot label without losing English aliases or bot searc
           onImportAgent={onImportAgent}
           onOpenBot={onOpenBot}
           onCreateGroup={vi.fn()}
-          onCreateSpace={vi.fn()}
         />,
       ),
     );
@@ -113,7 +112,7 @@ it("matches the French New bot label without losing English aliases or bot searc
     expect(row("create-new-bot")).toBeNull();
     expect(row("picker-bot-research")).toBeNull();
     expect(row("create-new-group")).not.toBeNull();
-    expect(row("create-new-space")).not.toBeNull();
+    expect(row("create-new-space")).toBeNull();
     expect(onCreateBot).toHaveBeenCalledOnce();
   } finally {
     await act(async () => root.unmount());

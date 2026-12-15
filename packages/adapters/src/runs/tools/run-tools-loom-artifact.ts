@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import type { AgentInputImage } from "@designpod/adapter-kit";
 import type { DesignSystemAsset } from "@designpod/canvas-contracts/design-system";
 import type { LoomCanvasRecord } from "@designpod/canvas-contracts/ipc";
 import {
@@ -13,6 +14,7 @@ import {
   buildWebReferenceCraftBrief,
   deriveWebAntiPatternRedLines,
 } from "@designpod/studio-engine/inspiration/web-grounding-core";
+import { parseReferenceStrategy } from "@designpod/studio-engine/reference-hub";
 import type {
   LoomMediaCapabilities,
   LoomMediaCapabilityTier,
@@ -35,13 +37,14 @@ import {
   injectResolvedVideoSlotsIntoHtml,
   postProcessGeneratedWebpageHtml,
   resolveEffectiveMediaTier,
-  retrieveWebDesignReference,
+  retrieveWebDesignReferenceAsync,
+  shouldAttachAppUiCraft,
 } from "@designpod/studio-engine/web-design";
-import type { AgentInputImage } from "@designpod/adapter-kit";
 import { createIdleWatchdog } from "../../models/model-oneshot.js";
 import type { RunContext } from "../assembly/run-context.js";
 import type {
   ArtifactImageSpec,
+  GeneratedArtifactImageRef,
   LoomArtifactFormat,
   ProcessMilestonePayload,
 } from "./loom-design/artifact-generation-engine.js";
@@ -57,6 +60,7 @@ import {
   injectResolvedImageSlotsIntoHtml,
   inspectTargetUpstreamProcessState,
   orchestrateWebpageProcessMilestones,
+  prepareEarlyWebpageHeroImage,
   runStreamingHtmlArtifactGeneration,
   selectAutoDesignSystemForArtifact,
   stampTargetLastGeneratedInputsHash,
@@ -402,7 +406,8 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
   // deck prompts (e.g. "自我介绍 PPT"), silently disabling Stage 3B AI cover/editorial imagery
   // and causing slide authors to hallucinate broken stock URLs. Only honor `code-only` on decks
   // when the user prompt explicitly requests text-only / no images.
-  const rawDesignBriefText = typeof call.args.design_brief === "string" ? call.args.design_brief : "";
+  const rawDesignBriefText =
+    typeof call.args.design_brief === "string" ? call.args.design_brief : "";
   const userExplicitlyForbidsImages =
     /不要配图|不配图|不用配图|别配图|不需要配图|纯文字|无图|\bno\s+images?\b|\btext[- ]?only\b/i.test(
       `${prompt}\n${rawDesignBriefText}`,
@@ -559,13 +564,18 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
   const hasExplicitInspirationIds =
     Array.isArray(rawCallArgs.inspiration_ids) &&
     rawCallArgs.inspiration_ids.some((v) => typeof v === "string" && v.trim().length > 0);
+  const referenceStrategy = parseReferenceStrategy(rawCallArgs.reference_strategy, "library_first");
   const initialPreResolvedRef =
-    format === "webpage" && !effectiveRequestedDsId && !hasExplicitInspirationIds
-      ? retrieveWebDesignReference({
+    format === "webpage" &&
+    !effectiveRequestedDsId &&
+    !hasExplicitInspirationIds &&
+    referenceStrategy !== "off"
+      ? await retrieveWebDesignReferenceAsync({
           prompt,
           title: initialTitle,
           dataDir,
           spaceId: scoped.spaceKey,
+          referenceStrategy,
         })
       : undefined;
   const initialAutoMatchedDs = initialPreResolvedRef?.matchedDesignSystem
@@ -577,17 +587,20 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
 
   const executeGeneration = async (): Promise<CompletedArtifactPayload> => {
     // Step 2: Resolve Project Constitution, full Design Packet (assets + refs + brief) & DESIGN.md.
+    const personalAssetStore = services.getPersonalAssetStore(scoped.spaceKey);
     const designPacket = await resolveDesignPacketForArtifact({
       callArgs: rawCallArgs,
       scopedKey: scoped.key,
       agentId: scoped.agentId,
       dataDir,
       canvasStore,
-      personalAssetStore: services.getPersonalAssetStore(scoped.spaceKey),
+      personalAssetStore,
       inspirationService: services.getInspirationService(),
       projectConstitution,
       turnReferenceImages,
       queryText: `${initialTitle} ${prompt}`,
+      referenceStrategy,
+      modality: format === "presentation" ? "presentation" : "webpage",
     });
     const effectiveDesignSystemId = designPacket.designSystemId ?? effectiveRequestedDsId;
     const projectConstitutionBlock = formatProjectConstitutionPromptBlock(projectConstitution);
@@ -676,19 +689,23 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       format === "webpage"
         ? !designSystem && initialPreResolvedRef
           ? initialPreResolvedRef
-          : retrieveWebDesignReference({
+          : await retrieveWebDesignReferenceAsync({
               prompt,
               title: initialTitle,
               dataDir,
               spaceId: scoped.spaceKey,
               explicitDesignSystem: designSystem,
+              referenceStrategy,
             })
         : undefined;
-    // Respect explicit inspiration choices and native PPT 3-anchor grounding:
-    // - When generating a webpage with explicit inspiration refs and NO Design System, do NOT override.
-    // - When generating a presentation with NO explicit Design System, use our curated PPT 3-anchor
-    //   slides library instead of hijacking the deck with a random website DESIGN.md + web screenshots.
-    if (!designSystemAsset && !hasExplicitInspirationIds && dsStore && format === "webpage") {
+    // Respect explicit inspiration choices, `off` strategy, and native PPT 3-anchor grounding:
+    if (
+      !designSystemAsset &&
+      !hasExplicitInspirationIds &&
+      referenceStrategy !== "off" &&
+      dsStore &&
+      format === "webpage"
+    ) {
       try {
         const track = preResolvedRef?.track ?? classifyWebpageTrack(`${initialTitle}\n${prompt}`);
         const pickedDs = await selectAutoDesignSystemForArtifact({
@@ -699,6 +716,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
           track,
           format: "webpage",
           preferredMatchedId: preResolvedRef?.matchedDesignSystem?.id,
+          referenceStrategy,
           runtime,
           runModel,
           botId,
@@ -1174,6 +1192,8 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         explicitReferenceImages: referenceTurnImages,
         allowVisionInput: modelSeesImages,
         inspirationService: !process.env.VITEST ? services.getInspirationService() : undefined,
+        personalAssetStore,
+        referenceStrategy,
         workspacePath: workspacePath ?? undefined,
         outputPath,
         mediaCapabilities,
@@ -1239,6 +1259,8 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
     }
 
     let webpageBlueprintBlock: string | undefined;
+    let earlyWebHeroAuditBlock: string | undefined;
+    const earlyWebGeneratedImages: GeneratedArtifactImageRef[] = [];
     if (format === "webpage") {
       const hydratedInspirationImages: Array<{
         readonly image: AgentInputImage;
@@ -1281,6 +1303,8 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         designSystem,
         designSystemName: designSystem?.name,
         hydratedInspirationImages,
+        referenceImages: referenceTurnImages,
+        allowVisionInput: modelSeesImages,
         upstreamProcessState,
         preserveUnchangedUpstream: Boolean(upstreamProcessState?.hasAnyProcessNodes),
         shouldEmitProcessMilestones,
@@ -1292,15 +1316,46 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       if (webOrchestrated.designSystem) {
         designSystem = webOrchestrated.designSystem;
       }
+      if (webOrchestrated.heroImageSlot) {
+        const earlyHero = await prepareEarlyWebpageHeroImage({
+          heroImageSlot: webOrchestrated.heroImageSlot,
+          mediaHost: {
+            mediaService: services.mediaService,
+            mediaReady: services.mediaReady,
+            scopedKey: scoped.key,
+            agentId: scoped.agentId,
+            projectId,
+            writeFile: (args) => canvasStore.writeFile(args),
+          },
+          mediaCapabilities,
+          effectiveMediaTier,
+          workspacePath: workspacePath ?? undefined,
+          designSystemMarkdown: designSystem?.markdown,
+          resolvedImages,
+          onActivity: () => watchdog.touch(),
+          signal: linkedSignal,
+        });
+        if (earlyHero) {
+          earlyWebGeneratedImages.push(earlyHero.generatedImageRef);
+          earlyWebHeroAuditBlock = earlyHero.surfaceAuditBlock;
+          if (earlyHero.visualImage) {
+            referenceTurnImages.unshift(earlyHero.visualImage);
+          }
+        }
+      }
     }
 
     const effectiveReferenceCompareImages: readonly AgentInputImage[] =
       format === "presentation" && deckContext && deckContext.styleAnchorImages.length > 0
         ? deckContext.styleAnchorImages.slice(0, 2)
         : referenceCompareImages;
-    const effectiveStyleRefCandidate =
-      primaryStyleRefCandidate ??
-      (format === "presentation" ? deckContext?.styleAnchorImages[0] : undefined);
+    const isAppSurface =
+      format === "webpage" &&
+      (webpageTrack !== "c-side-showcase" || shouldAttachAppUiCraft(prompt, initialTitle));
+    const effectiveStyleRefCandidate = isAppSurface
+      ? undefined
+      : (primaryStyleRefCandidate ??
+        (format === "presentation" ? deckContext?.styleAnchorImages[0] : undefined));
 
     const allPendingImageSpecs: readonly ArtifactImageSpec[] = [
       ...effectiveImageSpecs,
@@ -1311,6 +1366,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       designPacket.promptBlock,
       deckContext?.promptContextBlock,
       webpageBlueprintBlock,
+      earlyWebHeroAuditBlock,
     ]
       .filter((part): part is string => Boolean(part?.trim()))
       .join("\n\n")
@@ -1339,6 +1395,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       existingContent,
       mediaCapabilities,
       preferredTier,
+      ...(earlyWebGeneratedImages.length > 0 ? { generatedImages: earlyWebGeneratedImages } : {}),
       ...(allPendingImageSpecs.length > 0 ? { pendingImageSlots: allPendingImageSpecs } : {}),
       ...(videoSpecs.length > 0 ? { pendingVideoSlots: videoSpecs } : {}),
     });

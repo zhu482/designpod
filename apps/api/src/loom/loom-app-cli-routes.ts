@@ -34,7 +34,7 @@ import type { LoomFigmaTokenStore } from "./loom-figma-routes.js";
 export interface MountLoomAppCliRoutesDeps {
   readonly dataDir: string;
   readonly requireActor: (c: Context) => Promise<Actor | null>;
-  readonly canManageLocalCli: (actor: Actor) => boolean;
+  readonly canManageLocalCli: (actor: Actor) => boolean | Promise<boolean>;
   readonly prisma?: PrismaClient;
   readonly secrets?: Pick<SecretStore, "put" | "load">;
   readonly events?: ThreadEvents;
@@ -80,7 +80,7 @@ export function mountLoomAppCliRoutes(app: Hono, deps: MountLoomAppCliRoutesDeps
   app.post("/api/loom/app-clis/:appId/install", async (c) => {
     const actor = await deps.requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Authentication required" }, 401);
-    if (!deps.canManageLocalCli(actor)) {
+    if (!(await deps.canManageLocalCli(actor))) {
       return c.json({ ok: false, error: "Only local owners can install app CLIs" }, 403);
     }
     const rawId = c.req.param("appId").trim();
@@ -104,7 +104,7 @@ export function mountLoomAppCliRoutes(app: Hono, deps: MountLoomAppCliRoutesDeps
   app.post("/api/loom/app-clis/:appId/login", async (c) => {
     const actor = await deps.requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Authentication required" }, 401);
-    if (!deps.canManageLocalCli(actor)) {
+    if (!(await deps.canManageLocalCli(actor))) {
       return c.json({ ok: false, error: "Only local owners can sign in local CLIs" }, 403);
     }
     const rawId = c.req.param("appId").trim();
@@ -152,7 +152,7 @@ export function mountLoomAppCliRoutes(app: Hono, deps: MountLoomAppCliRoutesDeps
     // paste works even where MCP credential storage is unavailable.
     let tokenAccountLabel: string | undefined;
     if (cliId === "figma" && deps.figmaTokens) {
-      if (!deps.canManageLocalCli(actor) && (!deps.prisma || !deps.secrets)) {
+      if (!(await deps.canManageLocalCli(actor)) && (!deps.prisma || !deps.secrets)) {
         return c.json({ ok: false, error: "Only local owners can configure local app CLIs" }, 403);
       }
       const saved = await deps.figmaTokens.save(actor, token);
@@ -291,7 +291,7 @@ export function mountLoomAppCliRoutes(app: Hono, deps: MountLoomAppCliRoutesDeps
         }
         mcpRegistered = true;
       } else if (cliId) {
-        if (!deps.canManageLocalCli(actor)) {
+        if (!(await deps.canManageLocalCli(actor))) {
           return {
             error: "Only local owners can configure local app CLIs",
             statusCode: 403 as const,
@@ -496,7 +496,7 @@ export function mountLoomAppCliRoutes(app: Hono, deps: MountLoomAppCliRoutesDeps
   app.post("/api/loom/app-clis/:appId/disconnect", async (c) => {
     const actor = await deps.requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Authentication required" }, 401);
-    if (!deps.canManageLocalCli(actor)) {
+    if (!(await deps.canManageLocalCli(actor))) {
       return c.json({ ok: false, error: "Only local owners can disconnect app CLIs" }, 403);
     }
     const rawId = c.req.param("appId").trim();

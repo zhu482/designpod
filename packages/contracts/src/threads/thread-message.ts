@@ -3,7 +3,11 @@ import { Id } from "../ids.js";
 import { MessageBlock, MessageRole } from "./message-blocks.js";
 
 /** The person who wrote a user message, when known. */
-export const MessageAuthorSchema = z.object({ id: Id, name: z.string() });
+export const MessageAuthorSchema = z.object({
+  id: Id,
+  name: z.string(),
+  image: z.string().nullable().optional(),
+});
 export type MessageAuthor = z.infer<typeof MessageAuthorSchema>;
 
 export const ReplyPreviewSchema = z.object({

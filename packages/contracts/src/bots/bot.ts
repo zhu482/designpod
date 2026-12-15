@@ -3,6 +3,7 @@ import { ComputerModeSchema } from "../computers/computer.js";
 import { Id, ReplyModeSchema, ThinkingLevelSchema } from "../ids.js";
 import { TEAM_CHAT_RULES_MAX_LENGTH } from "../threads/external-conversations.js";
 import { BotSettingsValuesSchema } from "../threads/message-blocks.js";
+import { MessageAuthorSchema } from "../threads/thread-message.js";
 import { AGENT_SECRET_NAME_PATTERN } from "./agent-secret-name.js";
 import { BotAvatarSetSchema, BotAvatarValueSchema } from "./bot-avatar.js";
 import { MemoryScopeSchema } from "./bot-memory.js";
@@ -85,6 +86,10 @@ export const BotSchema = z.object({
   webhookConfigured: z.boolean(),
   /** Present when created with an idempotency key (e.g. onboarding:first). */
   spawnKey: z.string().nullable(),
+  /** Person who created this bot, when known. */
+  createdBy: MessageAuthorSchema.optional(),
+  /** People who have spoken in this bot's thread, most recent speaker first. */
+  participants: z.array(MessageAuthorSchema).optional(),
   /** The bot is ringing the user right now. */
   incomingCall: z
     .object({

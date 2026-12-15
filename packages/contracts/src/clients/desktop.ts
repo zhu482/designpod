@@ -364,6 +364,8 @@ export interface OdbDesktop {
   server?: {
     /** Opens the desktop setup window to pick another DesignPod server. */
     change: () => Promise<void>;
+    /** Connects the desktop window directly to another DesignPod server's team invite URL. */
+    connectInvite?: (inviteUrl: string) => Promise<{ ok: boolean; error?: string }>;
   };
   /** Absent on older desktop releases, which have no Settings… menu item. */
   settings?: {

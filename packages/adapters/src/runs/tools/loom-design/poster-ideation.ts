@@ -1,82 +1,102 @@
 import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
+import type { ReferenceOrigin, ReferenceStrategy } from "@designpod/studio-engine/reference-hub";
 import { extractJsonObject, runPosterLlm } from "./poster-llm.js";
-import {
-  loadPosterCaseLibrary,
-  type PosterCase,
-  type PosterCaseDevice,
-  POSTER_SKILL_FILES,
-  readPosterSkillText,
-} from "./poster-skill-assets.js";
+import type { VisualAestheticCategory, VisualAestheticDomain } from "./poster-references.js";
 
-/** Poster languages A–F, see `skills/dp-poster-design/references/poster-craft-core.md`. */
-export type PosterLanguage = "A" | "B" | "C" | "D" | "E" | "F";
+/**
+ * Clean 2-Beat Creative Visual Director:
+ * - Beat 1 (`runCreativeSpark`): Fast pure-text call focused 100% on creative idea & visual
+ *   ingenuity, translating the spark into a pure-aesthetic query for our 2B vector engine.
+ * - Beat 2 (`runReferenceSelectionAndPrompt`): Single multimodal call viewing ONE numbered 2×3
+ *   contact sheet (up to 6 candidates) to pick the single best-fitting reference (or 0) and write
+ *   crystal-clear "what to borrow / what to ban / how to render" instructions for the image model.
+ */
 
 export type PosterTrack = "adapt_reference" | "original_concept";
 export type PosterTrackHint = "auto" | "commercial" | "concept";
 
-export interface PosterReferenceEssence {
-  readonly cameraAndScale: string;
-  readonly mediumAndTexture: string;
-  readonly colorDiscipline: string;
-  readonly typeSystem: string;
-  readonly tensionHook: string;
+export interface CreativeSparkResult {
+  /** Concrete physical subjects that MUST appear visibly and recognizably in the final image. */
+  readonly subjects: readonly string[];
+  /** One crisp creative angle / visual twist / tension built around those real subjects. */
+  readonly creativeIdea: string;
+  /** 35–65 char pure-aesthetic search query (ONLY for 2B vector search; NO concrete objects). */
+  readonly aestheticQuery: string;
+  /** Target aesthetic transfer domain (4 canonical domains). */
+  readonly domain: VisualAestheticDomain;
+  /** Optional fine-grained category slug tried before relaxing to domain (e.g. `character_ip`). */
+  readonly category?: VisualAestheticCategory | undefined;
+  /** Preferred tone polarity ("light" | "dark") or undefined for open. */
+  readonly tone?: "light" | "dark" | undefined;
+  /** Concrete subject nouns to exclude from reference search (anti-copy). */
+  readonly excludeWords: readonly string[];
+  /** Whether this visual naturally carries on-image typography (posters/covers=true; pure still-life/IP/icon=false). */
+  readonly wantsText: boolean;
+  /** Optional aspect ratio suggestion when user did not specify one. */
+  readonly aspectHint?: string | undefined;
 }
 
-export const POSTER_LANGUAGE_LABEL: Readonly<Record<PosterLanguage, string>> = {
-  A: "巨字裁切",
-  B: "拼贴",
-  C: "瑞士网格",
-  D: "摄影封面",
-  E: "插画图形",
-  F: "版画媒介",
-};
+export interface PosterReferenceEssence {
+  /** 【借鉴】必须继承的构图骨架、视觉能量、光影氛围、字阶反差或媒介质感 */
+  readonly borrowFromRef: string;
+  /** 【不借/换血】严禁带入的原图主体、道具、文字、人像、Logo 及配色/几何微调要求 */
+  readonly banFromRef: string;
+  /** 供 P0 硬伤哨兵排查参考图泄漏的关键词清单（自动合并云端 rawObject） */
+  readonly forbiddenFromRef: readonly string[];
+}
 
 export interface PosterConceptCard {
   readonly track: PosterTrack;
-  readonly referenceEssence?: PosterReferenceEssence | undefined;
-  /** For adapt_reference: concrete replacement staying inside the reference's visual world. */
-  readonly subjectTranslation: string;
-  /** For adapt_reference: exact mapping of copy onto the reference's zones and scale restraint. */
-  readonly copyPlacement: string;
-  readonly brief: { readonly insight: string; readonly tension: string; readonly message: string };
-  /** 8–12 divergent one-liners for original_concept; empty array for adapt_reference. */
-  readonly ideas: readonly string[];
+  /** Concrete subjects passed straight to the image generator so real objects are never abstracted away. */
+  readonly subjects: readonly string[];
   readonly idea: string;
-  readonly device: PosterCaseDevice | "none";
-  readonly rejectedWhy: string;
-  readonly scene: string;
-  readonly objects: readonly string[];
-  readonly titleInterlock: string;
+  readonly selectedRefIndex: number;
+  readonly selectedRefReason: string;
+  readonly referenceEssence?: PosterReferenceEssence | undefined;
+  readonly subjectScene: string;
+  readonly materialAndLight: string;
+  readonly copyPlacement: string;
   readonly headline: string;
   readonly subhead: string;
   readonly microText: readonly string[];
-  readonly language: PosterLanguage;
   readonly palette: string;
-  readonly material: string;
-  readonly refQuery: readonly string[];
-  /** 1-based index of the single chosen candidate reference poster, or 0 for original_concept. */
-  readonly selectedRefIndex: number;
-  readonly selectedRefReason: string;
-  readonly graphicDevices: readonly string[];
+  readonly wantsText: boolean;
+  /** Kept for lightweight telemetry/summary compatibility. */
+  readonly device: string;
 }
 
-const KNOWN_DEVICES: ReadonlySet<string> = new Set([
-  "replacement",
-  "figure_ground",
-  "visual_pun",
-  "scale_distortion",
-  "literalization",
-  "partial_reveal",
-  "extreme_situation",
-  "consequence",
-  "juxtaposition",
-  "subtraction",
-  "medium_interaction",
-  "material_swap",
-  "none",
+const VALID_DOMAINS: ReadonlySet<VisualAestheticDomain> = new Set([
+  "editorial_poster",
+  "object_space",
+  "portrait_char",
+  "illus_graphic",
 ]);
 
-const LANGUAGE_RE = /[A-F]/;
+const VALID_CATEGORIES: ReadonlySet<VisualAestheticCategory> = new Set([
+  "cultural_poster",
+  "commercial_poster",
+  "media_cover",
+  "typography_art",
+  "product_still",
+  "packaging",
+  "scene_space",
+  "portrait_fashion",
+  "character_ip",
+  "art_illustration",
+  "logo_vi",
+  "element_texture",
+]);
+
+const VALID_ASPECTS: ReadonlySet<string> = new Set([
+  "3:4",
+  "9:16",
+  "16:9",
+  "1:1",
+  "4:3",
+  "3:2",
+  "2:3",
+  "21:9",
+]);
 
 function str(value: unknown, max: number): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
@@ -90,7 +110,6 @@ function strList(value: unknown, maxItems: number, maxLen: number): string[] {
     .slice(0, maxItems);
 }
 
-/** Strips wrapping quote marks the model likes to add around on-poster copy. */
 function cleanCopy(value: unknown, max: number): string {
   return str(value, max * 3)
     .replace(/^[“”"「」『』'‘’]+|[“”"「」『』'‘’]+$/g, "")
@@ -98,302 +117,71 @@ function cleanCopy(value: unknown, max: number): string {
     .slice(0, max);
 }
 
-function parseReferenceEssence(raw: unknown): PosterReferenceEssence | undefined {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
-  const o = raw as Record<string, unknown>;
-  const essence: PosterReferenceEssence = {
-    cameraAndScale: str(o.cameraAndScale, 140),
-    mediumAndTexture: str(o.mediumAndTexture, 140),
-    colorDiscipline: str(o.colorDiscipline, 140),
-    typeSystem: str(o.typeSystem, 140),
-    tensionHook: str(o.tensionHook, 140),
-  };
-  if (
-    !essence.cameraAndScale &&
-    !essence.mediumAndTexture &&
-    !essence.colorDiscipline &&
-    !essence.typeSystem &&
-    !essence.tensionHook
-  ) {
-    return undefined;
-  }
-  return essence;
-}
-
-/**
- * Validates the ideation / routing JSON. Returns `null` when essential drawable fields are
- * missing so the caller can fall back cleanly.
- */
-export function parsePosterConceptCard(raw: string): PosterConceptCard | null {
-  const obj = extractJsonObject(raw);
-  if (!obj) return null;
-
-  const headline = cleanCopy(obj.headline, 16);
-  if (!headline) return null;
-
-  const rawRefIndex = obj.selectedRefIndex;
-  const parsedRefIndex =
-    typeof rawRefIndex === "number" && Number.isFinite(rawRefIndex) && rawRefIndex >= 0
-      ? Math.floor(rawRefIndex)
-      : 0;
-
-  const track: PosterTrack =
-    obj.track === "adapt_reference" && parsedRefIndex >= 1
-      ? "adapt_reference"
-      : "original_concept";
-  const selectedRefIndex = track === "adapt_reference" ? parsedRefIndex : 0;
-
-  const subjectTranslation = str(obj.subjectTranslation, 400);
-  const copyPlacement = str(obj.copyPlacement, 300);
-
-  const chosen = obj.chosen;
-  const rawIdea =
-    typeof chosen === "string"
-      ? str(chosen, 160)
-      : chosen && typeof chosen === "object"
-        ? str((chosen as Record<string, unknown>).idea, 160)
-        : str(obj.idea, 160);
-  const rawScene = str(obj.scene, 700);
-
-  if (track === "adapt_reference") {
-    if (!subjectTranslation && !rawScene) return null;
-  } else {
-    if (!rawIdea || !rawScene) return null;
-  }
-
-  const idea = rawIdea || subjectTranslation.slice(0, 160);
-  const scene = rawScene || subjectTranslation;
-  const referenceEssence =
-    track === "adapt_reference" ? parseReferenceEssence(obj.referenceEssence) : undefined;
-
-  const briefObj =
-    obj.brief && typeof obj.brief === "object" ? (obj.brief as Record<string, unknown>) : {};
-  const deviceRaw = str(obj.device, 40);
-  const langRaw = str(obj.language, 4).toUpperCase().match(LANGUAGE_RE)?.[0] ?? "A";
-
-  return {
-    track,
-    ...(referenceEssence ? { referenceEssence } : {}),
-    subjectTranslation: track === "adapt_reference" ? subjectTranslation : "",
-    copyPlacement: track === "adapt_reference" ? copyPlacement : "",
-    brief: {
-      insight: str(briefObj.insight, 200),
-      tension: str(briefObj.tension, 160),
-      message: str(briefObj.message, 80),
-    },
-    ideas: track === "adapt_reference" ? [] : strList(obj.ideas, 12, 60),
-    idea,
-    device: (KNOWN_DEVICES.has(deviceRaw) ? deviceRaw : "none") as PosterCaseDevice | "none",
-    rejectedWhy: str(obj.rejectedWhy, 200),
-    scene,
-    objects: strList(obj.objects, 5, 40),
-    titleInterlock: str(obj.titleInterlock, 240),
-    headline,
-    subhead: cleanCopy(obj.subhead, 28),
-    microText: strList(obj.microText, 5, 36).map((t) => cleanCopy(t, 36)).filter(Boolean),
-    language: langRaw as PosterLanguage,
-    palette: str(obj.palette, 120),
-    material: str(obj.material, 160),
-    refQuery: strList(obj.refQuery, 3, 12),
-    selectedRefIndex,
-    selectedRefReason: str(obj.selectedRefReason, 160),
-    graphicDevices: strList(obj.graphicDevices, 5, 24),
-  };
-}
-
 // ---------------------------------------------------------------------------------------------
-// Case priming
+// Beat 1: Creative Spark (pure text, ~2s)
 // ---------------------------------------------------------------------------------------------
 
-export interface PrimingCaseOptions {
-  readonly limit?: number | undefined;
-  /** Injectable for deterministic tests. */
-  readonly rng?: (() => number) | undefined;
-}
-
-/** Cheap Chinese relevance: whole-theme hit weighs 3, shared bigram weighs 1. */
-function themeRelevance(promptText: string, kase: PosterCase): number {
-  let score = 0;
-  for (const theme of kase.themes) {
-    if (theme.length >= 2 && promptText.includes(theme)) {
-      score += 3;
-      continue;
-    }
-    for (let i = 0; i + 2 <= theme.length; i += 1) {
-      if (promptText.includes(theme.slice(i, i + 2))) {
-        score += 1;
-        break;
-      }
-    }
-  }
-  return score;
-}
-
-/**
- * Builds a "device menu": the best tier-A case of each distinct visual device, preferring the ones
- * most related to the brief.
- */
-export function selectPosterPrimingCases(
-  cases: readonly PosterCase[],
-  promptText: string,
-  options: PrimingCaseOptions = {},
-): PosterCase[] {
-  const limit = options.limit ?? 6;
-  const rng = options.rng ?? Math.random;
-  const pool = cases.filter((c) => c.tier === "A" && c.device !== "none");
-  const source = pool.length >= limit ? pool : cases.filter((c) => c.tier !== "C" && c.device !== "none");
-
-  const bestByDevice = new Map<string, { readonly kase: PosterCase; readonly score: number }>();
-  for (const kase of source) {
-    const score =
-      themeRelevance(promptText, kase) * 10 + kase.quality + kase.posterTransfer + rng() * 3;
-    const prev = bestByDevice.get(kase.device);
-    if (!prev || score > prev.score) bestByDevice.set(kase.device, { kase, score });
-  }
-  return [...bestByDevice.values()]
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit)
-    .map((entry) => entry.kase);
-}
-
-export function formatPrimingCases(cases: readonly PosterCase[]): string {
-  return cases.map((c) => `- [${c.device}] ${c.stealVisual}`).join("\n");
-}
-
-// ---------------------------------------------------------------------------------------------
-// Prompting
-// ---------------------------------------------------------------------------------------------
-
-/** Used only when the skill folder is not shipped next to the code. */
-const FALLBACK_PROTOCOL = [
-  "仅在走 original_concept 时执行：先写 Brief（洞察 / 张力 / 唯一信息），再发散 8–10 个想法（前 3 个是热身陈词，不许选），",
-  "用「把品牌换成竞品想法仍成立则淘汰」过滤，选 1 个，落成画面里真实出现的物体清单，",
-  "并说明标题如何与画面咬合（穿插 / 遮挡 / 被切开 / 成为物体的一部分）。",
-].join("");
-
-const IDEATION_SYSTEM_BASE = [
-  "You are the Executive Creative Director of a world-class poster studio. You have NO tools.",
-  "A poster has ONE visual boss: either a high-craft reference poster OR a sharp original concept — NEVER both fighting each other.",
-  "Your job happens in ONE strict JSON response:",
+const CREATIVE_SPARK_SYSTEM = [
+  "你是顶级视觉创意总监。你的任务是把用户需求拆成「两件正交的事」，互不混淆：",
   "",
-  "STEP 1 — TRACK DECISION (your first job):",
-  "- Read the user's true intent AND inspect all attached candidate reference posters (图1..图N) if any.",
-  '- Choose track="adapt_reference" when: the user wants a commercial / product / promo / event / editorial poster (or supplied a reference), AND at least one candidate poster has genuine high-craft graphic design that fits the brief (and trackHint is not "concept").',
-  '- Choose track="original_concept" when: the user wants emotional storytelling, conceptual metaphor, cultural/festival art, or a memorable creative twist (e.g. "让人看完鼻子一酸", "要有记忆点", "岩彩/水墨/版画"), OR trackHint="concept", OR NONE of the attached candidates are high-craft/fitting.',
+  "A. **定主角与立意方向（不要在看参考图前把机位/背景色写死）**：",
+  "   - `subjects`（1–4 个具体实体）：画面里必须真实、清晰、一眼可辨的核心主角（例如用户要游戏主机就写具体手柄/主机，要饮品就写茶杯与鲜果，要手办就写具体穿戴角色），绝不丢掉或偷换成抽象图形。",
+  "   - `creativeIdea`（20–50 字）：围绕这些真实主角定一个有巧思的**创意立意与情绪破题方向**（如夏日爽烈反差、微缩仪式感、冷峻收藏质感、幽默视觉双关），**先不要锁死具体机位角度、具体底色或排版位置**——具体构图骨架与光影打法将在第 3 步顺着选中的高分参考图来落地。",
   "",
-  'IF track="adapt_reference" (DO NOT INVENT COMPETING GAGS):',
-  "- Pick ONLY the single best candidate (selectedRefIndex = 1..N).",
-  "- Deconstruct its 5 visual essences in `referenceEssence` (`cameraAndScale`, `mediumAndTexture`, `colorDiscipline`, `typeSystem`, `tensionHook`) with brutal precision: note negative-space ratio, exact camera angle (overhead / macro / grid crop), flat ink vs photography, absence of metallic gradients/3D bevels, and micro-typography zones (edge vertical text, tables, Swiss lists).",
-  "- Write `subjectTranslation`: translate the user's product/event into the EXACT same visual medium, camera angle, scale ratio, and lighting world as that reference. If the reference has one surreal hook (e.g. cup pouring into slope), make one clean equivalent swap; if it relies on minimal photography, monochrome grid, or extreme negative space (e.g. small bottle on crimson plinth, overhead flat color-block court), OBEY that restraint 100% — NEVER add competing props (no vinyl records, night skylines, paper-cut vines, glowing gold bevel letters, or tacky promo badges).",
-  "- Write `copyPlacement`: map EVERY user-given commercial fact (prices, discounts, dates, venues, selling points — never drop them, never duplicate headline in subhead) onto the reference's EXACT typography zones and scale restraint (e.g. tiny bottom title + edge vertical micro-text if restrained; grid-aligned type + two-column table if grid-based).",
-  "- Leave `ideas` as `[]`.",
+  "B. **去云端图库搜什么（仅用于 2B 纯美学搜图）**：",
+  "   - `aestheticQuery`（40–65 字中文）：把你想要的构图气质、视觉张力、留白节奏、明暗基调、色彩能量、光影氛围与媒介质感写成去物体化的纯美学词，**只在这一栏去掉具体商品/物体名**，用来精准召回跨品类高分参考。",
+  "   - `domain`（4 选 1）：`editorial_poster`（海报/KV/封面/战报/字效）| `object_space`（产品静物/包装/空间建筑）| `portrait_char`（时尚人像/潮玩盲盒/IP角色）| `illus_graphic`（插画/版画/3D图标/Logo/纹理）。",
+  "   - `category`（可选，12 选 1 或 `any`）：题材非常明确时精准锁定细类，避免被同类其他题材淹没——例如潮玩/手办/盲盒/IP角色锁 `character_ip`，时尚真人锁 `portrait_fashion`，产品静物锁 `product_still`，包装礼盒锁 `packaging`，商业促销海报锁 `commercial_poster`，文化展览/市集锁 `cultural_poster`，杂志/专辑封面锁 `media_cover`，字效锁 `typography_art`，建筑空间锁 `scene_space`，插画锁 `art_illustration`，Logo锁 `logo_vi`，纹理锁 `element_texture`；不确定则填 `any`。",
+  "   - `excludeWords`（1–4 个）：用户当前的具体物体名词，用于反抄图排除。",
+  "   - `wantsText`：海报/封面/战报/活动宣传设为 `true`；纯产品静物/人像大片/手办角色/3D图标/无字底图设为 `false`。",
   "",
-  'IF track="original_concept":',
-  "- Set selectedRefIndex = 0 (ignore external candidates completely).",
-  "- Run full divergent ideation using <ideation-protocol> and <case-menu> below to create ONE drawable, concrete visual metaphor + `scene` + `titleInterlock` + `language` A–F + `palette` + `material`.",
-  "",
-  "UNIVERSAL HARD RULES:",
-  "1. Output ONLY one JSON object. No markdown fences, no commentary.",
-  "2. Write Chinese fields in simplified Chinese.",
-  "3. Preserve EVERY concrete commercial fact the user gave (prices, discounts, dates, venues, selling points) — never drop them, never invent fake facts they did not give. Headline 2–6 Chinese chars (or 1–3 English words), optional subhead (<=14 chars, distinct from headline), up to 5 microText items.",
-  "4. NEVER copy reference people, faces, logos, brands, or text.",
-  "5. Avoid glyphs image models often corrupt in headlines when an equivalent exists (e.g. prefer words without 白, 圆, 鬱 when optional).",
+  "只输出严格 JSON，不要 markdown 代码块或额外解释。",
 ].join("\n");
 
-export function buildPosterIdeationInstructions(): string {
-  const protocol = readPosterSkillText(POSTER_SKILL_FILES.ideation) ?? FALLBACK_PROTOCOL;
-  const craft = readPosterSkillText(POSTER_SKILL_FILES.craftCore);
-  return [
-    IDEATION_SYSTEM_BASE,
-    "",
-    "<ideation-protocol note=\"Apply ONLY when track=original_concept\">",
-    protocol.slice(0, 3800),
-    "</ideation-protocol>",
-    ...(craft
-      ? [
-          "",
-          '<poster-craft-core note="Apply ONLY when track=original_concept; NEVER override adapt_reference scale/restraint">',
-          craft.slice(0, 3200),
-          "</poster-craft-core>",
-        ]
-      : []),
-  ].join("\n");
-}
-
-export interface IdeationPromptInput {
-  readonly userPrompt: string;
-  readonly aspectRatio: string;
-  readonly pureNoText: boolean;
-  readonly brandPaletteHint?: string | undefined;
-  readonly userAssetCount: number;
-  readonly cases: readonly PosterCase[];
-  readonly candidateImages?: readonly AgentInputImage[] | undefined;
-  readonly trackHint?: PosterTrackHint | undefined;
-}
-
-const JSON_SCHEMA_HINT = `{
-  "track": "adapt_reference | original_concept",
-  "selectedRefIndex": 1,
-  "selectedRefReason": "一句话：为什么选这张（或为什么全退回走原创概念）",
-  "referenceEssence": {
-    "cameraAndScale": "（仅 adapt_reference）机位视角 + 主体/留白占比（如俯拍、小瓶占15%、留白70%）",
-    "mediumAndTexture": "（仅 adapt_reference）视觉媒介与印刷/摄影质感，新主体必须同媒介",
-    "colorDiscipline": "（仅 adapt_reference）色数、纯平或影调规律、禁用的廉价效果",
-    "typeSystem": "（仅 adapt_reference）字号克制度、字体气质、网格/沿边竖排/底部栏位置",
-    "tensionHook": "（仅 adapt_reference）原图核心视觉张力点"
-  },
-  "subjectTranslation": "（仅 adapt_reference）严格留在参考图同媒介、同机位、同比例世界观下的主体与场景替换",
-  "copyPlacement": "（仅 adapt_reference）把所有文案按参考图原有的字阶克制度与文字区精准落位",
-  "headline": "2–6 字主标题",
-  "subhead": "可为空，≤14字，不与headline完全重复",
-  "microText": ["最多 5 条（价格/买赠/日期/地点/卖点/短英文），可为空数组"],
-  "graphicDevices": ["0–5 个与选定路线一致的平面细节"],
-  "brief": {"insight": "（仅 original_concept）", "tension": "", "message": ""},
-  "ideas": ["（仅 original_concept）8–10 条，前3条热身；adapt_reference 留空数组 []"],
-  "chosen": "（仅 original_concept）一句话立意",
-  "device": "replacement|figure_ground|visual_pun|scale_distortion|literalization|partial_reveal|extreme_situation|consequence|juxtaposition|subtraction|medium_interaction|material_swap|none",
-  "rejectedWhy": "（仅 original_concept）淘汰原因",
-  "scene": "（仅 original_concept）具体可画画面 100–180 字",
-  "objects": ["（仅 original_concept）≤5 个物体"],
-  "titleInterlock": "（仅 original_concept）标题如何与画面咬合",
-  "language": "A|B|C|D|E|F",
-  "palette": "2–3 色",
-  "material": "材质与光线一句话",
-  "refQuery": ["2–3 个版面关键词"]
+const CREATIVE_SPARK_SCHEMA = `{
+  "subjects": ["画面必须清晰呈现的真实核心主角，1-4个"],
+  "creativeIdea": "一句话（20–50字）：围绕真实主角的创意立意与情绪破题方向（不提前锁死机位与背景色）",
+  "aestheticQuery": "40–65字纯美学搜图词（仅用于搜图：构图气质/留白/明暗/色彩张力/材质/光影/氛围，不含具体物体名）",
+  "domain": "editorial_poster | object_space | portrait_char | illus_graphic",
+  "category": "commercial_poster | cultural_poster | media_cover | typography_art | product_still | packaging | scene_space | portrait_fashion | character_ip | art_illustration | logo_vi | element_texture | any",
+  "tone": "light | dark | any",
+  "excludeWords": ["当前需求的具体物体名词，1-4个"],
+  "wantsText": true,
+  "aspectHint": "3:4 | 9:16 | 16:9 | 1:1 | 4:3 | 21:9"
 }`;
 
-export function buildPosterIdeationUserPrompt(input: IdeationPromptInput): string {
-  const candidateCount = input.candidateImages?.length ?? 0;
-  const trackHintLine =
-    input.trackHint === "concept"
-      ? "路线倾向提示：用户要求走「原创概念路线」（track=original_concept，selectedRefIndex=0）。"
-      : input.trackHint === "commercial"
-        ? "路线倾向提示：优先走「参考图精髓转译」（track=adapt_reference），除非候选参考全部劣质或不搭。"
-        : "";
-  return [
-    `用户需求：${input.userPrompt.trim()}`,
-    `画幅：${input.aspectRatio}（已定）`,
-    input.pureNoText
-      ? "模式：纯图底版——最终画面不含任何文字，但仍需给出标题/文案，用来规划留白位置。"
-      : "模式：图字一体直出——文字将直接渲染进画面。",
-    trackHintLine,
-    input.brandPaletteHint ? `品牌配色硬约束：${input.brandPaletteHint.trim()}` : "",
-    input.userAssetCount > 0
-      ? `用户提供了 ${input.userAssetCount} 张真实产品/品牌资产图，会同时交给生图模型；主体替换或画面设计必须让这个真实主体自然融入。`
-      : "",
-    candidateCount > 0
-      ? `附带 ${candidateCount} 张候选参考海报（图1～图${candidateCount}）：请先决定走「adapt_reference」还是「original_concept」。选 adapt_reference 就只挑最好且最搭的那 1 张（selectedRefIndex=1..${candidateCount}），拆出 referenceEssence 五项精髓并写 subjectTranslation + copyPlacement，绝不另编违和脑洞；若用户需求明显重情绪/脑洞，或候选全不够格，选 original_concept（selectedRefIndex=0）并忽略全部候选图。`
-      : "未附带候选参考海报：请走 original_concept（selectedRefIndex=0）。",
-    input.cases.length > 0
-      ? `<case-menu note="仅在 track=original_concept 时借用机制">\n${formatPrimingCases(input.cases)}\n</case-menu>`
-      : "",
-    `严格按此 JSON 结构输出：\n${JSON_SCHEMA_HINT}`,
-  ]
-    .filter(Boolean)
-    .join("\n\n");
+export function parseCreativeSpark(raw: string): CreativeSparkResult | null {
+  const obj = extractJsonObject(raw);
+  if (!obj) return null;
+  const creativeIdea = str(obj.creativeIdea, 180);
+  const aestheticQuery = str(obj.aestheticQuery, 200);
+  if (!creativeIdea && !aestheticQuery) return null;
+  const domRaw = str(obj.domain, 32) as VisualAestheticDomain;
+  const domain: VisualAestheticDomain = VALID_DOMAINS.has(domRaw) ? domRaw : "editorial_poster";
+  const catRaw = str(obj.category, 32) as VisualAestheticCategory;
+  const category: VisualAestheticCategory | undefined = VALID_CATEGORIES.has(catRaw)
+    ? catRaw
+    : undefined;
+  const toneRaw = str(obj.tone, 12).toLowerCase();
+  const tone: "light" | "dark" | undefined =
+    toneRaw === "light" || toneRaw === "dark" ? toneRaw : undefined;
+  const aspectRaw = str(obj.aspectHint, 10);
+  return {
+    subjects: strList(obj.subjects, 4, 48),
+    creativeIdea: creativeIdea || aestheticQuery,
+    aestheticQuery: aestheticQuery || creativeIdea,
+    domain,
+    ...(category ? { category } : {}),
+    ...(tone ? { tone } : {}),
+    excludeWords: strList(obj.excludeWords, 6, 20),
+    wantsText: typeof obj.wantsText === "boolean" ? obj.wantsText : domain === "editorial_poster",
+    ...(VALID_ASPECTS.has(aspectRaw) ? { aspectHint: aspectRaw } : {}),
+  };
 }
 
-export interface RunPosterIdeationInput extends IdeationPromptInput {
+export const CREATIVE_SPARK_TIMEOUT_MS = 35_000;
+
+export async function runCreativeSpark(input: {
   readonly runtime: AgentRuntime;
   readonly runModel: AgentRunModel;
   readonly botId: string;
@@ -401,32 +189,247 @@ export interface RunPosterIdeationInput extends IdeationPromptInput {
   readonly userId: string;
   readonly traceId?: string | undefined;
   readonly signal?: AbortSignal | undefined;
+  readonly userPrompt: string;
+  readonly explicitAspectRatio?: string | undefined;
+  readonly pureNoText: boolean;
+  readonly brandPaletteHint?: string | undefined;
+  readonly userAssetCount: number;
   readonly timeoutMs?: number | undefined;
-}
+}): Promise<CreativeSparkResult | null> {
+  const prompt = [
+    `用户需求：${input.userPrompt.trim()}`,
+    input.explicitAspectRatio ? `已定画幅：${input.explicitAspectRatio}` : "",
+    input.pureNoText ? "硬要求：无字纯图底版（wantsText 必须为 false）。" : "",
+    input.brandPaletteHint ? `品牌色约束：${input.brandPaletteHint.trim()}` : "",
+    input.userAssetCount > 0
+      ? `用户已附带 ${input.userAssetCount} 张真实产品/品牌素材图，创意需让真实主体成为焦点。`
+      : "",
+    `严格输出 JSON：\n${CREATIVE_SPARK_SCHEMA}`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 
-/** Ideation budget: protocol output is ~900 tokens; stays well inside one fast LLM call. */
-export const POSTER_IDEATION_TIMEOUT_MS = 45_000;
-
-export async function runPosterIdeation(
-  input: RunPosterIdeationInput,
-): Promise<PosterConceptCard | null> {
   const raw = await runPosterLlm({
     runtime: input.runtime,
     runModel: input.runModel,
-    label: "poster-ideation",
-    instructions: buildPosterIdeationInstructions(),
-    prompt: buildPosterIdeationUserPrompt(input),
-    images: input.candidateImages,
-    timeoutMs: input.timeoutMs ?? POSTER_IDEATION_TIMEOUT_MS,
+    label: "visual-creative-spark",
+    instructions: CREATIVE_SPARK_SYSTEM,
+    prompt,
+    timeoutMs: input.timeoutMs ?? CREATIVE_SPARK_TIMEOUT_MS,
     botId: input.botId,
     spaceId: input.spaceId,
     userId: input.userId,
     traceId: input.traceId,
     parentSignal: input.signal,
   });
-  return raw ? parsePosterConceptCard(raw) : null;
+  return raw ? parseCreativeSpark(raw) : null;
 }
 
-export function primingCasesForPrompt(promptText: string, options?: PrimingCaseOptions): PosterCase[] {
-  return selectPosterPrimingCases(loadPosterCaseLibrary(), promptText, options);
+// ---------------------------------------------------------------------------------------------
+// Beat 3: Contact-Sheet 6-to-1 Selection + Targeted Reference Prompting (~5s, 1 image input)
+// ---------------------------------------------------------------------------------------------
+
+const SELECTION_SYSTEM = [
+  "你是视觉执行导演。你会收到：用户需求、核心主角、创意情绪方向，以及一张带编号（1～N）的候选参考拼图。",
+  "你的核心纪律是**「看图借骨、顺势落地、绝不挂羊头卖狗肉」**：",
+  "",
+  "1. **优先借高分母本破平庸（跨品类借骨，非全毁不弃选）**：",
+  "   - 检索高分参考的核心目的是**借跨品类的构图骨架、光影能量、色彩张力或大胆字图关系，把画面拉出平庸常规模板**。不需要候选图题材与本次需求相同（例如护肤/鸡尾酒/艺术海报的构图与大字关系完全可以拿来拍茶饮海报）。",
+  "   - 横向扫完编号 1～N，果断挑出**构图骨架、光影打法或版式张力最炸、最能抬升本次主角质感**的那 **1 张**（`selectedRefIndex: 1..N`，`track: \"adapt_reference\"`）。",
+  "   - 只有当全部候选媒介/画幅彻底冲突或质量崩坏、完全无法借骨时，才选 `selectedRefIndex: 0`（`track: \"original_concept\"`）。",
+  "",
+  "2. **一旦选中某张图，必须顺着这张图的真实骨架长出新画面（严禁左右互搏）**：",
+  "   - `adaptedIdea`（25–55 字）：一句话说明如何把我们的真实主角装进**这张选中图的构图骨架、光影能量或字图穿插关系**里。",
+  "   - `borrowFromRef`：精准说出必须还原这张图的哪 3 样核心视觉资产（例如：具体机位视角、主体占画幅比例与留白方向、具体的打光方向/光束/硬影、背景色块分割与色彩反差能量、大字压主体还是角落退让的版式秩序）。",
+  "   - `banFromRef`：**只谈换掉原图里的具体物体、人物、文字和商标**（可微调细节防撞图），**绝不要在这里要求生图 AI 推翻你刚借来的底色能量、机位视角、光影打法或字图位置！**",
+  "   - `forbiddenFromRef`（2–5 个**简短名词**）：仅列原图里的具体物体/人物/品牌/原文词（如 `\"网球\"`, `\"粉色冰沙\"`, `\"真人模特\"`, `\"原图英文文字\"`）。**严禁把聚光灯、光束、阴影、俯拍、排版、色块等任何视觉技法词写进此数组！**",
+  "   - `subjectScene`（120–220 字）、`materialAndLight`、`palette`、`copyPlacement`：**必须 100% 忠实执行你在 `borrowFromRef` 里选中的构图机位、光影打法、色彩张力和字图落位**，同时让全部真实核心主角以清晰、高质感形态登场！",
+  "   - 文案原则：仅在需要画面文字（`wantsText=true`）时输出 `headline`（2–6 字，**中文需求默认用中文主标题**，英文仅作辅助小字点缀，除非用户明确指定英文主标）、可选 `subhead`（≤14 字）、最多 5 条 `microText`（完整保留用户给的价格/日期/地点/卖点；**用户未提供日期、年份、价格或地点时，严禁自行编造假日期、旧年份（如 2024）或虚假数字**）和 `copyPlacement`（还原参考图的字图关系与字号反差，同时确保网格/色块边不劈开汉字笔画）。**对外海报文案必须是自然地道的商业/展览用语，严禁把创意简报里的内部分析词（如「破题」「立意」「视觉张力」「质感」「骨架」「换血」）写进 `headline`/`subhead`/`microText`！**不需要文字时上述字段全部留空。",
+  "",
+  "只输出唯一合法 JSON，简体中文，无 markdown 围栏或多余说明。",
+].join("\n");
+
+const SELECTION_SCHEMA = `{
+  "track": "adapt_reference | original_concept",
+  "selectedRefIndex": 1,
+  "selectedRefReason": "一句话：为什么这张编号图的构图/光影/版式最能放大本次主角（或为何弃选）",
+  "adaptedIdea": "一句话（25–55字）：把本次真实主角装进选中参考图视觉骨架后的最终创意画面定位",
+  "borrowFromRef": "（仅 adapt_reference）明确告诉生图 AI 必须还原这张图的哪 3 样精髓：机位构图、光影/阴影、色彩反差或字图关系",
+  "banFromRef": "（仅 adapt_reference）只说明清除哪些原图具体物体/人物/原文字，不要推翻上面借来的构图与光影",
+  "forbiddenFromRef": ["原图需清除的具体物体/人物/原文名词，2–5个短词，严禁包含光影或构图词"],
+  "subjectScene": "120–220字全新原创画面：严格沿用选中参考图的构图机位、光影与留白节奏，把全部真实核心主角放入其中",
+  "materialAndLight": "与参考图一致的镜头视角、打光方向/光束/投影与真实材质触感",
+  "palette": "承接参考图明暗与色彩张力的 2–3 个主辅色与占比说明",
+  "headline": "需要文字时填2–6字主标题；纯图留空",
+  "subhead": "可选副标题≤14字；不需要留空",
+  "microText": ["需要保留的用户商业信息/短英文，最多5条；纯图留空数组"],
+  "copyPlacement": "需要文字时按参考图的字图关系与字阶反差写清落位，防劈字；纯图留空"
+}`;
+
+export interface SelectionPromptInput {
+  readonly userPrompt: string;
+  readonly aspectRatio: string;
+  readonly pureNoText: boolean;
+  readonly wantsText: boolean;
+  readonly subjects?: readonly string[] | undefined;
+  readonly creativeIdea: string;
+  readonly brandPaletteHint?: string | undefined;
+  readonly userAssetCount: number;
+  readonly contactSheet?: AgentInputImage | undefined;
+  readonly candidateMeta?: ReadonlyArray<{
+    readonly title?: string | undefined;
+    readonly origin?: ReferenceOrigin | undefined;
+    readonly tone?: string | undefined;
+    readonly style?: string | undefined;
+    readonly paletteSummary?: string | undefined;
+  }> | undefined;
+  readonly referenceStrategy?: ReferenceStrategy | undefined;
+  readonly trackHint?: PosterTrackHint | undefined;
+}
+
+export function parseSelectionResult(
+  raw: string,
+  candidateCount: number,
+  defaultIdea: string,
+  wantsTextDefault: boolean,
+  defaultSubjects: readonly string[] = [],
+): PosterConceptCard | null {
+  const obj = extractJsonObject(raw);
+  if (!obj) return null;
+
+  const subjectScene = str(obj.subjectScene ?? obj.subjectTranslation ?? obj.scene, 420);
+  const headline = cleanCopy(obj.headline, 24);
+  if (!subjectScene && !headline) return null;
+
+  const rawIdx =
+    typeof obj.selectedRefIndex === "number" && Number.isFinite(obj.selectedRefIndex)
+      ? Math.trunc(obj.selectedRefIndex)
+      : 0;
+  const clampedIdx = rawIdx >= 1 && rawIdx <= candidateCount ? rawIdx : 0;
+  const rawTrack = str(obj.track, 32);
+  const track: PosterTrack =
+    clampedIdx >= 1 && rawTrack !== "original_concept" ? "adapt_reference" : "original_concept";
+
+  const borrowFromRef = str(obj.borrowFromRef, 360);
+  const banFromRef = str(obj.banFromRef, 320);
+  const forbiddenFromRef = strList(obj.forbiddenFromRef, 6, 80);
+
+  const referenceEssence: PosterReferenceEssence | undefined =
+    track === "adapt_reference" && (borrowFromRef || banFromRef || forbiddenFromRef.length > 0)
+      ? { borrowFromRef, banFromRef, forbiddenFromRef }
+      : undefined;
+
+  const wantsText = wantsTextDefault && Boolean(headline || str(obj.copyPlacement, 10));
+
+  const parsedSubjects = strList(obj.subjects, 4, 48);
+  const subjects = parsedSubjects.length > 0 ? parsedSubjects : [...defaultSubjects];
+  const adaptedIdea = str(obj.adaptedIdea, 180);
+
+  return {
+    track,
+    subjects,
+    idea:
+      (track === "adapt_reference" && adaptedIdea) ||
+      defaultIdea ||
+      adaptedIdea ||
+      str(obj.selectedRefReason, 160),
+    selectedRefIndex: track === "adapt_reference" ? clampedIdx : 0,
+    selectedRefReason: str(obj.selectedRefReason, 180),
+    ...(referenceEssence ? { referenceEssence } : {}),
+    subjectScene,
+    materialAndLight: str(obj.materialAndLight ?? obj.material, 320),
+    copyPlacement: wantsText ? str(obj.copyPlacement, 280) : "",
+    headline: wantsText ? headline : "",
+    subhead: wantsText ? cleanCopy(obj.subhead, 28) : "",
+    microText: wantsText
+      ? strList(obj.microText, 5, 36)
+          .map((t) => cleanCopy(t, 36))
+          .filter(Boolean)
+      : [],
+    palette: str(obj.palette, 140),
+    wantsText,
+    device: track === "adapt_reference" ? "reference_craft" : "creative_concept",
+  };
+}
+
+export function buildSelectionUserPrompt(input: SelectionPromptInput): string {
+  const count = input.candidateMeta?.length ?? 0;
+  const metaLines = (input.candidateMeta ?? []).map((m, idx) => {
+    const origin = m.origin === "personal-library" ? "【个人资产库优先】" : "公共灵感库";
+    const attrs = [m.style, m.tone === "dark" ? "深底" : m.tone === "light" ? "浅底" : "", m.paletteSummary]
+      .filter(Boolean)
+      .join(" · ");
+    return `- 编号 ${idx + 1}（${origin}）：${m.title ? `《${m.title.slice(0, 26)}》` : "参考图"}${attrs ? ` [${attrs}]` : ""}`;
+  });
+
+  const libOnlyNote =
+    input.referenceStrategy === "library_only"
+      ? "策略约束：用户要求只参考个人资产库，只要候选可用就优先选入编号 1..N。"
+      : "";
+  const trackNote =
+    input.trackHint === "concept"
+      ? "路线提示：用户要求原创概念，请设 track=original_concept 且 selectedRefIndex=0。"
+      : "";
+
+  return [
+    `用户原需求：${input.userPrompt.trim()}`,
+    input.subjects && input.subjects.length > 0
+      ? `必画真实核心主角（必须清晰可辨地出现在画面中）：${input.subjects.join("、")}`
+      : "",
+    `第 1 步创意方向：${input.creativeIdea.trim()}`,
+    `画幅：${input.aspectRatio}`,
+    input.pureNoText || !input.wantsText
+      ? "文字模式：纯画面无字（headline/subhead/microText/copyPlacement 必须全部留空）。"
+      : "文字模式：图字一体直出（必须准确保留用户要求的商业文案，字体层级清晰）。",
+    input.brandPaletteHint ? `品牌色硬约束：${input.brandPaletteHint.trim()}` : "",
+    input.userAssetCount > 0
+      ? `用户已附带 ${input.userAssetCount} 张真实产品/品牌素材图（后续将作为图1..图${input.userAssetCount}传给生图模型），画面必须忠实呈现该真实主体。`
+      : "",
+    trackNote,
+    count > 0 && input.contactSheet
+      ? `已附带 1 张编号 1～${count} 的候选参考拼图：\n${metaLines.join("\n")}\n请善用跨品类借骨：从编号 1..${count} 里果断挑出构图、光影、色彩能量或字图关系最炸的 1 张，并**严格顺着这张选中图的构图机位、光影打法、色彩张力和字图关系**落地新画面（绝不选了图又推翻它的构图或底色）；仅在全部候选彻底不可用时才选 0。${libOnlyNote ? `\n${libOnlyNote}` : ""}`
+      : "本次无候选参考图，请走 original_concept（selectedRefIndex=0），直接基于创意方向写出完整高质感画面。",
+    `严格按此 JSON 输出：\n${SELECTION_SCHEMA}`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+export const SELECTION_TIMEOUT_MS = 55_000;
+
+export async function runReferenceSelectionAndPrompt(
+  input: SelectionPromptInput & {
+    readonly runtime: AgentRuntime;
+    readonly runModel: AgentRunModel;
+    readonly botId: string;
+    readonly spaceId: string;
+    readonly userId: string;
+    readonly traceId?: string | undefined;
+    readonly signal?: AbortSignal | undefined;
+    readonly timeoutMs?: number | undefined;
+  },
+): Promise<PosterConceptCard | null> {
+  const candidateCount = input.candidateMeta?.length ?? 0;
+  const raw = await runPosterLlm({
+    runtime: input.runtime,
+    runModel: input.runModel,
+    label: "visual-ref-select",
+    instructions: SELECTION_SYSTEM,
+    prompt: buildSelectionUserPrompt(input),
+    ...(input.contactSheet ? { images: [input.contactSheet] } : {}),
+    timeoutMs: input.timeoutMs ?? SELECTION_TIMEOUT_MS,
+    botId: input.botId,
+    spaceId: input.spaceId,
+    userId: input.userId,
+    traceId: input.traceId,
+    parentSignal: input.signal,
+  });
+  if (!raw) return null;
+  return parseSelectionResult(
+    raw,
+    candidateCount,
+    input.creativeIdea,
+    !input.pureNoText && input.wantsText,
+    input.subjects ?? [],
+  );
 }

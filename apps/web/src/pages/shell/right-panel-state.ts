@@ -1,4 +1,4 @@
-export type Panel = "workspace" | "pages" | "settings" | "create-group" | "group-settings" | null;
+export type Panel = "workspace" | "pages" | "settings" | "group-settings" | null;
 export type RightPanelState = { panel: Panel };
 
 /** Panels that are safe to remember across reloads. */
@@ -57,8 +57,6 @@ function restoredPanel(panel: string | null): Panel {
 }
 
 export function writeRightPanelState(key: string, panel: Panel) {
-  // Keep the last durable preference while create-group is open.
-  if (panel === "create-group") return;
   try {
     localStorage.setItem(key, JSON.stringify({ panel }));
   } catch {

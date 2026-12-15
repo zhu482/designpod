@@ -23914,3 +23914,23 @@ msgstr "等待回复"
 #: apps/web/src/pages/shell/composer/composer.tsx
 msgid "Waiting for your reply — answer above or type here…"
 msgstr "等待你的回复 — 可在上方选择或直接输入…"
+
+#: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
+msgid "Finding similar visual references…"
+msgstr "正在匹配相似视觉参考…"
+
+#: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
+msgid "Similar aesthetics"
+msgstr "相似美学推荐"
+
+#: apps/web/src/pages/shell/bots/agent-import.tsx
+msgid "Detected locally at ~/.hermes"
+msgstr "已在本机检测到 ~/.hermes"
+
+#: apps/web/src/pages/shell/bots/agent-import.tsx
+msgid "Detected locally at ~/.openclaw"
+msgstr "已在本机检测到 ~/.openclaw"
+
+#: apps/web/src/pages/shell/bots/agent-import.tsx
+msgid "Reading local files…"
+msgstr "正在读取本机文件…"

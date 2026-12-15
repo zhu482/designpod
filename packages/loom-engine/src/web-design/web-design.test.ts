@@ -708,6 +708,63 @@ describe("web-design asset foundation (fonts & 6-family icons)", () => {
       });
       expect(shortlist.length).toBe(2);
       expect(shortlist[0]?.id).toBe("ref-nordic-architect");
+
+      // User custom Design System in active space outranks official presets under library_first,
+      // is strictly isolated under library_only, excluded under inspiration_only, and skipped under off.
+      const withCustom = [
+        ...summaries,
+        {
+          id: "custom-nordic-studio",
+          name: "我的北欧木作建筑自建规范",
+          description: "北欧浅色木作建筑事务所品牌自建规范",
+          isPreset: false,
+          schemaVersion: "4.0",
+          tags: ["architecture", "nordic", "建筑", "北欧", "木作"],
+          auditPassed: true,
+          previewTheme: { isDark: false, primary: "#2F3E34", background: "#F8F6F2", text: "#181816" },
+        },
+      ];
+      await writeFile(
+        path.join(targetSpaceDir, "index.json"),
+        JSON.stringify({ schemaVersion: 2, seededPresets: [], summaries: withCustom }),
+        "utf8",
+      );
+
+      const customFirst = retrieveWebDesignReference({
+        prompt: "为北欧浅色木作建筑事务所设计品牌官网",
+        dataDir: tmpRoot,
+        spaceId: "space-target",
+        referenceStrategy: "library_first",
+      });
+      expect(customFirst.matchedDesignSystem?.id).toBe("custom-nordic-studio");
+      expect(customFirst.matchedDesignSystem?.isCustom).toBe(true);
+      expect(customFirst.matchedDesignSystem?.origin).toBe("personal-library");
+
+      const libOnlyList = buildV4DesignSystemShortlist({
+        dataDir: tmpRoot,
+        spaceId: "space-target",
+        prompt: "为北欧浅色木作建筑事务所设计品牌官网",
+        track: "c-side-showcase",
+        referenceStrategy: "library_only",
+      });
+      expect(libOnlyList.map((s) => s.id)).toEqual(["custom-nordic-studio"]);
+
+      const inspOnly = retrieveWebDesignReference({
+        prompt: "为北欧浅色木作建筑事务所设计品牌官网",
+        dataDir: tmpRoot,
+        spaceId: "space-target",
+        referenceStrategy: "inspiration_only",
+      });
+      expect(inspOnly.matchedDesignSystem?.id).toBe("ref-nordic-architect");
+
+      const offRes = retrieveWebDesignReference({
+        prompt: "为北欧浅色木作建筑事务所设计品牌官网",
+        dataDir: tmpRoot,
+        spaceId: "space-target",
+        referenceStrategy: "off",
+      });
+      expect(offRes.matchedDesignSystem).toBeUndefined();
+      expect(offRes.inspirationRefs).toEqual([]);
     } finally {
       await rm(tmpRoot, { recursive: true, force: true });
     }

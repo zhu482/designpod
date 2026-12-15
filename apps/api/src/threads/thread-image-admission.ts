@@ -68,6 +68,7 @@ export async function assertThreadImageInput(
             actor,
             choice.modelProvider,
             choice.modelId,
+            { allowSpaceFallback: true },
           )
         : findModelCredential(prisma, actor, choice.modelProvider, choice.modelId)
       : null;

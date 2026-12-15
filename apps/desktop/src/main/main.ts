@@ -451,7 +451,13 @@ async function openAppOnce(targetUrl: string, switching: boolean) {
         t("The server page did not become ready."),
       );
     }
-    desktop.currentTargetUrl = targetUrl;
+    let resolvedOrigin = targetUrl;
+    try {
+      resolvedOrigin = new URL(targetUrl).origin;
+    } catch {
+      resolvedOrigin = targetUrl;
+    }
+    desktop.currentTargetUrl = resolvedOrigin;
     activateDesktopMonitoring(targetUrl, target.value);
     desktop.setupError = null;
     await created.reveal();

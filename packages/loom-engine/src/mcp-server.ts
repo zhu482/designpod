@@ -436,16 +436,64 @@ const DESIGNPOD_MCP_TOOLS: LoomMcpToolDefinition[] = [
   {
     name: "loom_inspiration_search",
     description:
-      "Search Loom's curated visual Inspiration Gallery for style and prompt references.",
+      "Search Loom's cloud pure-aesthetic Visual Inspiration Gallery (supports 4 aesthetic transfer domains, anti-copy exclude_words, 8 visual craft tags, and CIELAB palette matching).",
     inputSchema: {
       type: "object",
       properties: {
-        q: { type: "string", description: "Style, subject, or aesthetic search query." },
+        q: { type: "string", description: "Style, composition, lighting, or aesthetic query." },
+        mode: {
+          type: "string",
+          enum: ["gallery", "ai_reference"],
+          description: "Retrieval mode: 'ai_reference' (anti-copy pure aesthetic) or 'gallery'.",
+        },
+        domain: {
+          type: "string",
+          enum: ["all", "editorial_poster", "object_space", "portrait_char", "illus_graphic"],
+          description: "Aesthetic transfer domain lock.",
+        },
         purpose: { type: "string", description: "Optional usage/purpose bucket filter." },
-        style: { type: "string", description: "Optional visual style bucket filter." },
+        style: { type: "string", description: "Optional medium/style filter." },
         aspect: {
           type: "string",
-          description: "Optional aspect ratio filter (e.g. 16:9, 3:4, 1:1).",
+          description: "Optional aspect filter (竖图/横图/方图 or portrait/landscape/square).",
+        },
+        tone: {
+          type: "string",
+          enum: ["all", "light", "dark"],
+          description: "Light/dark polarity.",
+        },
+        hue: {
+          type: "string",
+          description: "Optional hue bucket (neutral/orange/blue/red/green/yellow/purple).",
+        },
+        density: { type: "string", description: "Visual density (minimal/moderate/rich)." },
+        skeleton: {
+          type: "string",
+          description:
+            "Composition skeleton (symmetrical/centered/asymmetrical/grid/framed/fullbleed/collage).",
+        },
+        has_text: {
+          type: "string",
+          enum: ["all", "yes", "no"],
+          description: "Typography presence.",
+        },
+        angle: { type: "string", description: "Camera angle (eye_level/flat/low_angle/top_down)." },
+        exclude_words: {
+          type: "array",
+          items: { type: "string" },
+          description: "Subject nouns to exclude for anti-copy cross-category borrowing.",
+        },
+        colors: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              hex: { type: "string" },
+              pct: { type: "number" },
+            },
+            required: ["hex"],
+          },
+          description: "Optional CIELAB palette targets with optional percentage coverage.",
         },
         limit: {
           type: "integer",
@@ -454,6 +502,57 @@ const DESIGNPOD_MCP_TOOLS: LoomMcpToolDefinition[] = [
           description: "Maximum results to return (1-30).",
         },
       },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "loom_inspiration_similar",
+    description:
+      "Find Pinterest-style visually similar aesthetic references from a seed item ID, or run Image+Text Remix with an optional delta query.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        seed_id: { type: "string", description: "Seed visual gallery item ID." },
+        q: {
+          type: "string",
+          description: "Optional remix delta text (e.g. 'dark gold minimalist').",
+        },
+        mix_alpha: { type: "number", description: "Seed image weight for remix (default 0.65)." },
+        same_domain: {
+          type: "boolean",
+          description: "Keep recommendations inside the same aesthetic domain (default true).",
+        },
+        exclude_words: {
+          type: "array",
+          items: { type: "string" },
+          description: "Optional anti-copy subject exclusions.",
+        },
+        search_id: { type: "string", description: "Optional searchId for telemetry linkage." },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 24,
+          description: "Max similar items (default 12).",
+        },
+      },
+      required: ["seed_id"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "loom_inspiration_item",
+    description:
+      "Fetch full 6-dimension aesthetic DNA and high-res metadata for a picked visual inspiration item (step-2 after search).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        item_id: { type: "string", description: "Visual inspiration item ID." },
+        search_id: {
+          type: "string",
+          description: "Optional searchId from loom_inspiration_search.",
+        },
+      },
+      required: ["item_id"],
       additionalProperties: false,
     },
   },
@@ -602,9 +701,7 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
     return dir;
   });
 
-  const cipher = createCipher(
-    process.env.DESIGNPOD_ENCRYPTION_KEY ?? "",
-  );
+  const cipher = createCipher(process.env.DESIGNPOD_ENCRYPTION_KEY ?? "");
   const mediaService = new LoomMediaService(engineDataRoot, cipher, canvasStore);
   let mediaInitPromise: Promise<void> | null = null;
   const ensureMediaReady = () => {
@@ -992,14 +1089,78 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
               "Visual gallery is disabled in this environment. Use loom_inspiration_web_search or loom_design_system_list instead.",
             );
           }
+          const modeRaw = cleanStr(args.mode);
+          const hasTextRaw = cleanStr(args.has_text);
+          const excludeWords = Array.isArray(args.exclude_words)
+            ? args.exclude_words.filter(
+                (w): w is string => typeof w === "string" && w.trim().length > 0,
+              )
+            : undefined;
+          const colors = Array.isArray(args.colors)
+            ? args.colors
+                .filter(
+                  (c): c is { hex: string; pct?: number } =>
+                    typeof c === "object" &&
+                    c !== null &&
+                    typeof (c as { hex?: unknown }).hex === "string",
+                )
+                .map((c) => ({ hex: c.hex, ...(typeof c.pct === "number" ? { pct: c.pct } : {}) }))
+            : undefined;
           const res = await getInspiration().searchGallery({
+            mode: modeRaw === "gallery" ? "gallery" : "ai_reference",
             ...(cleanStr(args.q) ? { q: cleanStr(args.q) } : {}),
+            ...(cleanStr(args.domain) ? { domain: cleanStr(args.domain) } : {}),
             ...(cleanStr(args.purpose) ? { purpose: cleanStr(args.purpose) } : {}),
             ...(cleanStr(args.style) ? { style: cleanStr(args.style) } : {}),
             ...(cleanStr(args.aspect) ? { aspect: cleanStr(args.aspect) } : {}),
+            ...(cleanStr(args.tone) ? { tone: cleanStr(args.tone) } : {}),
+            ...(cleanStr(args.hue) ? { hue: cleanStr(args.hue) } : {}),
+            ...(cleanStr(args.density) ? { density: cleanStr(args.density) } : {}),
+            ...(cleanStr(args.skeleton) ? { skeleton: cleanStr(args.skeleton) } : {}),
+            ...(hasTextRaw === "all" || hasTextRaw === "yes" || hasTextRaw === "no"
+              ? { hasText: hasTextRaw }
+              : {}),
+            ...(cleanStr(args.angle) ? { angle: cleanStr(args.angle) } : {}),
+            ...(excludeWords?.length ? { excludeWords } : {}),
+            ...(colors?.length ? { colors } : {}),
             ...(typeof args.limit === "number" ? { limit: args.limit } : {}),
           });
           return okResult({ ok: true, ...res });
+        }
+        case "loom_inspiration_similar": {
+          if (!isLoomVisualGalleryEnabled()) {
+            return errResult("Visual gallery is disabled in this environment.");
+          }
+          const seedId = cleanStr(args.seed_id);
+          if (!seedId) return errResult("seed_id is required.");
+          const excludeWords = Array.isArray(args.exclude_words)
+            ? args.exclude_words.filter(
+                (w): w is string => typeof w === "string" && w.trim().length > 0,
+              )
+            : undefined;
+          const res = await getInspiration().getSimilarGallery({
+            seedId,
+            ...(cleanStr(args.q) ? { q: cleanStr(args.q) } : {}),
+            ...(typeof args.mix_alpha === "number" ? { mixAlpha: args.mix_alpha } : {}),
+            ...(typeof args.same_domain === "boolean" ? { sameDomain: args.same_domain } : {}),
+            ...(excludeWords?.length ? { excludeWords } : {}),
+            ...(cleanStr(args.search_id) ? { searchId: cleanStr(args.search_id) } : {}),
+            ...(typeof args.limit === "number" ? { limit: args.limit } : {}),
+          });
+          return okResult({ ok: true, ...res });
+        }
+        case "loom_inspiration_item": {
+          if (!isLoomVisualGalleryEnabled()) {
+            return errResult("Visual gallery is disabled in this environment.");
+          }
+          const itemId = cleanStr(args.item_id);
+          if (!itemId) return errResult("item_id is required.");
+          const item = await getInspiration().getGalleryItemAsync(
+            itemId,
+            cleanStr(args.search_id) || undefined,
+          );
+          if (!item) return errResult(`Visual inspiration item not found: ${itemId}`);
+          return okResult({ ok: true, item });
         }
         case "loom_inspiration_web_search": {
           const platformRaw = cleanStr(args.platform);
@@ -1012,7 +1173,7 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
             typeof args.limit === "number" && Number.isFinite(args.limit)
               ? Math.max(1, Math.min(40, Math.round(args.limit)))
               : 12;
-          const res = getInspiration().searchWebInspiration({
+          const res = await getInspiration().searchWebInspirationAsync({
             ...(cleanStr(args.q) ? { q: cleanStr(args.q) } : {}),
             ...(platformRaw === "web" || platformRaw === "mobile" || platformRaw === "all"
               ? { platform: platformRaw }
@@ -1047,7 +1208,7 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
             typeof args.limit === "number" && Number.isFinite(args.limit)
               ? Math.max(1, Math.min(40, Math.round(args.limit)))
               : 12;
-          const res = getInspiration().searchDatavizInspiration({
+          const res = await getInspiration().searchDatavizInspirationAsync({
             ...(cleanStr(args.q) ? { q: cleanStr(args.q) } : {}),
             ...(toneRaw === "light" || toneRaw === "dark" || toneRaw === "all"
               ? { tone: toneRaw }
@@ -1065,7 +1226,7 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
           const tone =
             toneRaw === "light" || toneRaw === "dark" || toneRaw === "all" ? toneRaw : undefined;
           if (mode === "anchor_set") {
-            const anchor = getInspiration().pickSlidesAnchorSet({
+            const anchor = await getInspiration().pickSlidesAnchorSetAsync({
               ...(cleanStr(args.style) ? { style: cleanStr(args.style) } : {}),
               ...(tone ? { tone } : {}),
               ...(cleanStr(args.q) ? { q: cleanStr(args.q) } : {}),
@@ -1077,7 +1238,7 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
             typeof args.limit === "number" && Number.isFinite(args.limit)
               ? Math.max(1, Math.min(40, Math.round(args.limit)))
               : 12;
-          const res = getInspiration().searchSlidesInspiration({
+          const res = await getInspiration().searchSlidesInspirationAsync({
             ...(cleanStr(args.q) ? { q: cleanStr(args.q) } : {}),
             ...(tone ? { tone } : {}),
             ...(cleanStr(args.category) ? { category: cleanStr(args.category) } : {}),

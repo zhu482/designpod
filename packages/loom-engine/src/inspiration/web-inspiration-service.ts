@@ -1978,6 +1978,10 @@ export class WebInspirationService {
     let ordered: WebInspirationItem[];
     if (query.sort === "random") {
       ordered = seededShuffle(filtered, query.seed ?? Date.now());
+    } else if (query.sort === "latest") {
+      ordered = [...filtered].sort((a, b) =>
+        (b.capturedAt ?? "").localeCompare(a.capturedAt ?? ""),
+      );
     } else if (options.diversify && offset === 0 && filtered.length > 1) {
       const poolEntries =
         scoredEntries ??

@@ -1,14 +1,25 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import type { WebInspirationItem } from "@designpod/canvas-contracts/inspiration";
-import type { LoomInspirationService } from "@designpod/studio-engine/inspiration/inspiration-service";
-import type { LoomMediaCapabilities, LoomMediaTierPreference } from "@designpod/studio-engine/web-design";
-import { buildArtDirectedImagePrompt, inferDeckReadingMode } from "@designpod/studio-engine/web-design";
-import type { GeneratedImageSurfaceReport } from "./image-surface-probe.js";
-import { extractVerifiedCutoutPng, inspectGeneratedImageSurface } from "./image-surface-probe.js";
 import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
+import type { WebInspirationItem } from "@designpod/canvas-contracts/inspiration";
 import { getLogger } from "@designpod/logging";
+import type { LoomInspirationService } from "@designpod/studio-engine/inspiration/inspiration-service";
+import type { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
+import type { ReferenceOrigin, ReferenceStrategy } from "@designpod/studio-engine/reference-hub";
+import {
+  parseReferenceStrategy,
+  planLayeredReferenceCounts,
+  recallPersonalStyleReferences,
+} from "@designpod/studio-engine/reference-hub";
+import type {
+  LoomMediaCapabilities,
+  LoomMediaTierPreference,
+} from "@designpod/studio-engine/web-design";
+import {
+  buildArtDirectedImagePrompt,
+  inferDeckReadingMode,
+} from "@designpod/studio-engine/web-design";
 import { detectImageMimeType } from "../../../media/image-mime-type.js";
 import { normalizeReferenceImageForModel } from "../../../media/tool-result-image.js";
 import type {
@@ -22,6 +33,8 @@ import type {
   ProcessMilestonePayload,
   TargetUpstreamProcessState,
 } from "./canvas-process-artifacts.js";
+import type { GeneratedImageSurfaceReport } from "./image-surface-probe.js";
+import { extractVerifiedCutoutPng, inspectGeneratedImageSurface } from "./image-surface-probe.js";
 import type { CanonicalDeckAesthetic, SlideOutline, SlideOutlineSlide } from "./slide-outline.js";
 import {
   formatDeckBlueprintMarkdown,
@@ -259,6 +272,7 @@ export interface PresentationPipelineResult {
     readonly taskId: string;
   }>;
   readonly styleAnchorCount: number;
+  readonly styleAnchorOrigins?: readonly ReferenceOrigin[] | undefined;
   readonly structureRefCount: number;
 }
 
@@ -278,6 +292,8 @@ export interface PreparePresentationDeckInput {
   readonly explicitReferenceImages?: readonly AgentInputImage[] | undefined;
   readonly allowVisionInput?: boolean | undefined;
   readonly inspirationService?: LoomInspirationService | undefined;
+  readonly personalAssetStore?: LoomPersonalAssetStore | undefined;
+  readonly referenceStrategy?: ReferenceStrategy | undefined;
   readonly workspacePath?: string | undefined;
   readonly outputPath?: string | undefined;
   readonly mediaHost?: StreamingHtmlArtifactMediaHost | undefined;
@@ -574,7 +590,11 @@ export function classifySlideLayoutReference(slide: SlideOutlineSlide): {
       query: `${slide.title} ${slide.visualAnchor ?? ""}`.trim(),
     };
   }
-  if (slide.role === "closing" || slide.role === "statement" || slide.archetype === "closing-action") {
+  if (
+    slide.role === "closing" ||
+    slide.role === "statement" ||
+    slide.archetype === "closing-action"
+  ) {
     return {
       sourceKind: "slides",
       category: "观点宣言 / 结尾",
@@ -586,7 +606,7 @@ export function classifySlideLayoutReference(slide: SlideOutlineSlide): {
     slide.archetype === "quote-case" ||
     slide.archetype === "gallery" ||
     slide.archetype === "poster-bleed" ||
-    Boolean(slide.image?.trim())
+    slide.image?.trim()
   ) {
     return {
       sourceKind: "slides",
@@ -660,7 +680,11 @@ const BANNED_CHEAP_AI_ACCENTS = new Set([
   "#A855F7",
 ]);
 
-function sanitizeHexColor(raw: string | undefined, fallback: string, rejectCheapAiAccent = false): string {
+function sanitizeHexColor(
+  raw: string | undefined,
+  fallback: string,
+  rejectCheapAiAccent = false,
+): string {
   const clean = (raw ?? "").trim().toUpperCase();
   if (!/^#[0-9A-F]{6}$/.test(clean)) return fallback.toUpperCase();
   if (rejectCheapAiAccent && BANNED_CHEAP_AI_ACCENTS.has(clean)) {
@@ -875,7 +899,7 @@ const DECK_DESIGN_SYNTHESIS_INSTRUCTIONS = [
   "Inspect the provided 2-3 same-aesthetic presentation style anchor slides (and metadata) to synthesize ONE complete, ODB-standard `DESIGN.md` specification in Chinese that captures the anchors' REAL visual soul — NEVER dilute bold editorial/keynote anchors into generic corporate card templates!",
   "Output ONLY clean Markdown starting with YAML frontmatter `---` (no preamble, no outer markdown code fence wrapping the whole response).",
   "REQUIRED ODB DESIGN.md STRUCTURE (keep prose sharp and token blocks 100% valid YAML + CSS):",
-  "0. YAML Frontmatter (`--- ... ---`): `name`, `description`, `source: \"loom-deck-synthesis\"`, `modality: \"presentation\"`, `density: \"comfortable\"`, `polarity: \"light\"|\"dark\"`, `confidence: 0.92`.",
+  '0. YAML Frontmatter (`--- ... ---`): `name`, `description`, `source: "loom-deck-synthesis"`, `modality: "presentation"`, `density: "comfortable"`, `polarity: "light"|"dark"`, `confidence: 0.92`.',
   "1. `# Deck DESIGN.md · <Title>` + `## Overview` — state the single locked aesthetic, base polarity, polarity flip pages (explicitly assign 1-2 dark/inverted hero slides AND 1-2 full-height accent/secondary color-block split slides across the deck!), signature bold editorial motifs extracted directly from the anchors (e.g. 45%-65% full-height accent/dark color-block splits, 120-200px oversized serif/tabular numerals or years, vertical chapter index sidebars, asymmetric bleeding typography, >=40% negative space), and explicit anti-template redlines (e.g. '严禁画圆角白卡片墙', '严禁连续多页重复暖白底+左上标题+细灰线模板'). NEVER write timid rules forbidding full-panel color blocks or dramatic scale contrast when the anchors use them! ANTI-HOLLOW-SHELL RULE: never force empty multi-column specimen grids when a slide lacks that many real objects.",
   "2. `## Colors` — FLAGSHIP LUXURY PALETTE DISCIPLINE (90% pure neutral + 10% ONE low-glare mineral/industrial accent): for dark decks use pure pitch-charcoal/obsidian (`#0A0A0B` / `#111113` / `#141416`, NEVER bluish navy `#090D16`); for light decks use warm alabaster/gallery white (`#F7F6F2` / `#FFFFFF`). NEVER output cheap AI cyber-neon accents (`#00D4FF`, `#38BDF8`, `#0EA5E9`, `#3B82F6`, `#F43F5E`, `#FF2E63`)! Prefer refined low-glare accents (warm titanium copper `#C97A4B`, muted glacier slate `#6B8CAE`, architectural vermilion `#C83E2B`, forest pine `#2A5C45`, or monochrome ivory/silver). Include BOTH:",
   "   (a) a ```yaml block with `colors:` containing `accent` (6-digit hex) plus `light:` and `dark:` maps each defining exact 6-digit hex tokens (`primary`, `on-primary`, `secondary`, `on-secondary`, `background`, `on-background`, `surface`, `surface-container`, `on-surface`, `on-surface-variant`, `outline-variant`) with WCAG >=4.5:1 contrast; AND",
@@ -889,13 +913,11 @@ const DECK_DESIGN_SYNTHESIS_INSTRUCTIONS = [
 
 function ensureStandardDeckDesignMarkdown(rawMd: string, fallbackMd: string): string {
   const trimmed = rawMd.trim();
-  const hasYamlColors = /```yaml[\s\S]*?\bcolors\s*:[\s\S]*?(?:\blight\s*:|\bdark\s*:)[\s\S]*?```/i.test(
-    trimmed,
-  );
+  const hasYamlColors =
+    /```yaml[\s\S]*?\bcolors\s*:[\s\S]*?(?:\blight\s*:|\bdark\s*:)[\s\S]*?```/i.test(trimmed);
   const hasRootCss = /:root\s*\{[\s\S]*?--bg\s*:[\s\S]*?--accent\s*:[\s\S]*?\}/i.test(trimmed);
-  const hasTypographyYaml = /```yaml[\s\S]*?\btypography\s*:[\s\S]*?fontFamily\s*:[\s\S]*?```/i.test(
-    trimmed,
-  );
+  const hasTypographyYaml =
+    /```yaml[\s\S]*?\btypography\s*:[\s\S]*?fontFamily\s*:[\s\S]*?```/i.test(trimmed);
   if (hasYamlColors && hasRootCss && hasTypographyYaml) {
     return trimmed;
   }
@@ -1433,10 +1455,13 @@ export async function preparePresentationDeckContext(
     });
   }
 
-  // Stage 2: Pick 2-3 same-aesthetic style anchors (causally reusing locked or unchanged upstream
-  // moodboard when user edited blueprint/design-spec!) & synthesize Deck DESIGN.md.
+  // Stage 2: Pick 2-3 style anchors (Personal Asset Library FIRST -> Public Inspiration supplement)
+  // while causally reusing locked or unchanged upstream moodboard when user edited blueprint/design-spec.
+  const refStrategy = parseReferenceStrategy(input.referenceStrategy, "library_first");
   const styleAnchorItems: WebInspirationItem[] = [];
   const styleAnchorImages: AgentInputImage[] = [];
+  const styleAnchorLabels: string[] = [];
+  const styleAnchorOrigins: ReferenceOrigin[] = [];
   const explicitImgs = [...(input.explicitReferenceImages ?? [])];
   const canReuseUpstreamMoodboard = Boolean(
     !hasLibraryOrCustomExplicitDs &&
@@ -1446,33 +1471,98 @@ export async function preparePresentationDeckContext(
 
   if (canReuseUpstreamMoodboard && upstream?.moodboard) {
     styleAnchorImages.push(...upstream.moodboard.images.slice(0, MAX_STYLE_ANCHOR_IMAGES));
-  } else if (
-    !hasLibraryOrCustomExplicitDs &&
-    input.inspirationService &&
-    explicitImgs.length === 0
-  ) {
-    try {
-      const anchorSet = input.inspirationService.pickSlidesAnchorSet({
-        style: deckAesthetic,
-        tone: deckTone,
-        q: `${input.title} ${input.prompt}`.slice(0, 200),
-      });
-      styleAnchorItems.push(...anchorSet.items.slice(0, MAX_STYLE_ANCHOR_IMAGES));
-      const loaded = await Promise.all(
-        styleAnchorItems.map((item, idx) =>
-          loadNormalizedLibraryImage(
-            input.inspirationService!,
-            "slides",
-            item,
-            `slides-anchor-${idx === 0 ? "cover" : idx === 1 ? "metrics" : "content"}`,
-          ),
-        ),
-      );
-      for (const img of loaded) {
-        if (img) styleAnchorImages.push(img);
+    for (let idx = 0; idx < styleAnchorImages.length; idx += 1) {
+      styleAnchorLabels.push(`风格锚点 ${idx + 1}`);
+    }
+  } else if (!hasLibraryOrCustomExplicitDs && explicitImgs.length === 0) {
+    const initialAnchorPlan = planLayeredReferenceCounts(refStrategy, MAX_STYLE_ANCHOR_IMAGES, 0);
+    if (initialAnchorPlan.allowPersonal && input.personalAssetStore) {
+      try {
+        const personalAnchors = await recallPersonalStyleReferences({
+          store: input.personalAssetStore,
+          modality: "slides",
+          query: `${input.title} ${input.prompt}`.slice(0, 240),
+          maxRefs: MAX_STYLE_ANCHOR_IMAGES,
+          strategy: refStrategy,
+        });
+        for (const hit of personalAnchors) {
+          if (styleAnchorImages.length >= MAX_STYLE_ANCHOR_IMAGES) break;
+          const bytes = hit.readBytes();
+          if (!bytes) continue;
+          const mime = detectImageMimeType(bytes);
+          if (!mime) continue;
+          const normalized = await normalizeReferenceImageForModel(bytes, mime, 1024).catch(
+            () => null,
+          );
+          if (!normalized) continue;
+          const ext = normalized.mimeType === "image/png" ? "png" : "jpg";
+          styleAnchorImages.push({
+            name: `slides-personal-anchor-${hit.assetId.slice(0, 12)}.${ext}`,
+            mimeType: normalized.mimeType,
+            data: normalized.data,
+          });
+          styleAnchorLabels.push(`个人资产 · ${hit.title}`);
+          styleAnchorOrigins.push("personal-library");
+          styleAnchorItems.push({
+            id: hit.id,
+            sourceId: "personal-library",
+            sourceName: "personal-library",
+            title: hit.title,
+            category: "个人资产库演示参考",
+            scope: "module",
+            carrier: "screenshot",
+            styles: hit.style ? [hit.style] : [],
+            tags: [],
+            description: hit.usage ?? "",
+            thumbnailUrl: "",
+            fetchedAt: Date.now(),
+          });
+        }
+      } catch {
+        // Non-blocking: fall through cleanly to public supplement if allowed.
       }
-    } catch {
-      // Non-blocking: proceed with fallback Deck DESIGN.md if slides library unavailable
+    }
+
+    const { allowPublic, publicNeeded } = planLayeredReferenceCounts(
+      refStrategy,
+      MAX_STYLE_ANCHOR_IMAGES,
+      styleAnchorImages.length,
+    );
+    if (allowPublic && publicNeeded > 0 && input.inspirationService) {
+      try {
+        const anchorArgs = {
+          style: deckAesthetic,
+          tone: deckTone,
+          q: `${input.title} ${input.prompt}`.slice(0, 200),
+        };
+        const anchorSet =
+          typeof input.inspirationService.pickSlidesAnchorSetAsync === "function"
+            ? await input.inspirationService.pickSlidesAnchorSetAsync(anchorArgs)
+            : input.inspirationService.pickSlidesAnchorSet(anchorArgs);
+        const pickedPublic = anchorSet.items.slice(0, publicNeeded);
+        const loaded = await Promise.all(
+          pickedPublic.map((item, idx) =>
+            loadNormalizedLibraryImage(
+              input.inspirationService!,
+              "slides",
+              item,
+              `slides-anchor-${idx === 0 ? "cover" : idx === 1 ? "metrics" : "content"}`,
+            ),
+          ),
+        );
+        for (let idx = 0; idx < pickedPublic.length; idx += 1) {
+          const item = pickedPublic[idx]!;
+          styleAnchorItems.push(item);
+          const img = loaded[idx];
+          if (img) {
+            styleAnchorImages.push(img);
+            styleAnchorLabels.push(item.title || `风格锚点 ${styleAnchorImages.length}`);
+            styleAnchorOrigins.push("public-inspiration");
+          }
+        }
+      } catch {
+        // Non-blocking: proceed with fallback Deck DESIGN.md if slides library unavailable
+      }
     }
   }
 
@@ -1491,7 +1581,7 @@ export async function preparePresentationDeckContext(
       title: `风格参考 · ${deckAesthetic}`,
       images: styleAnchorImages.slice(0, MAX_STYLE_ANCHOR_IMAGES).map((image, idx) => ({
         image,
-        label: styleAnchorItems[idx]?.title || `风格锚点 ${idx + 1}`,
+        label: styleAnchorLabels[idx] || styleAnchorItems[idx]?.title || `风格锚点 ${idx + 1}`,
       })),
       plannedRoles,
     });
@@ -1656,7 +1746,9 @@ export async function preparePresentationDeckContext(
             const runEarlyImageSpec = async (spec: ArtifactImageSpec): Promise<void> => {
               const slideNum = slideNumBySlot.get(spec.slot);
               const isSeriesFollowup = Boolean(followsHeroBySlot.get(spec.slot));
-              const useHeroI2i = Boolean(isSeriesFollowup && supportsRefImg && heroGeneratedRelPath);
+              const useHeroI2i = Boolean(
+                isSeriesFollowup && supportsRefImg && heroGeneratedRelPath,
+              );
               const effectiveRawPrompt =
                 isSeriesFollowup && heroAnchorPrompt
                   ? useHeroI2i
@@ -1758,15 +1850,73 @@ export async function preparePresentationDeckContext(
         })()
       : Promise.resolve();
 
-  // Stage 3A (PARALLEL WITH 3B): Match EVERY slide (up to 10 slides) to a real, category-matched,
-  // same-aesthetic layout or dataviz reference from our 1,079-item slides & 968-item dataviz libraries
-  // (color-stripped to Deck DESIGN.md) so ZERO slides collapse into monotonous white-box templates!
+  // Stage 3A (PARALLEL WITH 3B): Match slides to category-matched layout or dataviz references
+  // following unified Reference Hub strategy (Personal Asset Library first -> Public Inspiration supplement).
   const structureRefs: ComplexSlideStructureRef[] = [];
   const structureRefImages: AgentInputImage[] = [];
   const structureRefImageBySlide = new Map<number, AgentInputImage>();
   const structureRefMetaBySlide = new Map<number, ComplexSlideStructureRef>();
-  if (slideOutline && input.inspirationService) {
+  const structPlan = planLayeredReferenceCounts(refStrategy, MAX_STRUCTURE_REF_IMAGES, 0);
+  if (slideOutline && (structPlan.allowPersonal || structPlan.allowPublic)) {
     const usedIds = new Set<string>(styleAnchorItems.map((i) => i.id));
+    const personalStructImagesById = new Map<string, AgentInputImage>();
+    const personalDatavizQueue: WebInspirationItem[] = [];
+    const personalSlidesQueue: WebInspirationItem[] = [];
+
+    if (structPlan.allowPersonal && input.personalAssetStore) {
+      const loadPersonalQueue = async (
+        modality: "dataviz" | "slides",
+        targetQueue: WebInspirationItem[],
+      ) => {
+        try {
+          const hits = await recallPersonalStyleReferences({
+            store: input.personalAssetStore,
+            modality,
+            query: `${input.title} ${input.prompt}`.slice(0, 240),
+            maxRefs: 3,
+            strategy: refStrategy,
+          });
+          for (const hit of hits) {
+            if (usedIds.has(hit.id)) continue;
+            const bytes = hit.readBytes();
+            if (!bytes) continue;
+            const mime = detectImageMimeType(bytes);
+            if (!mime) continue;
+            const normalized = await normalizeReferenceImageForModel(bytes, mime, 1024).catch(
+              () => null,
+            );
+            if (!normalized) continue;
+            const ext = normalized.mimeType === "image/png" ? "png" : "jpg";
+            personalStructImagesById.set(hit.id, {
+              name: `personal-struct-${modality}-${hit.assetId.slice(0, 12)}.${ext}`,
+              mimeType: normalized.mimeType,
+              data: normalized.data,
+            });
+            targetQueue.push({
+              id: hit.id,
+              sourceId: "personal-library",
+              sourceName: "personal-library",
+              title: hit.title,
+              category: modality === "dataviz" ? "个人资产库图表参考" : "个人资产库版式参考",
+              scope: "module",
+              carrier: "screenshot",
+              styles: hit.style ? [hit.style] : [],
+              tags: [],
+              description: hit.usage ?? "",
+              thumbnailUrl: "",
+              fetchedAt: Date.now(),
+            });
+          }
+        } catch {
+          // Non-blocking
+        }
+      };
+      await Promise.all([
+        loadPersonalQueue("dataviz", personalDatavizQueue),
+        loadPersonalQueue("slides", personalSlidesQueue),
+      ]);
+    }
+
     for (let i = 0; i < slideOutline.slides.length; i += 1) {
       if (structureRefs.length >= MAX_STRUCTURE_REF_IMAGES) break;
       const slide = slideOutline.slides[i];
@@ -1774,56 +1924,75 @@ export async function preparePresentationDeckContext(
       const spec = classifySlideLayoutReference(slide);
       try {
         let picked: WebInspirationItem | undefined;
-        if (spec.sourceKind === "dataviz") {
-          // 1st priority: exact dataviz category + matching deck polarity (dark/light) + high aesthetic score (NO noisy Chinese topic `q`!)
-          const pickBestUnused = (items: readonly WebInspirationItem[]): WebInspirationItem | undefined => {
-            const unused = items.filter((it) => !usedIds.has(it.id));
-            if (unused.length === 0) return undefined;
-            return [...unused].sort((a, b) => {
-              const scoreA = a.taxonomy?.aestheticScore ?? 0;
-              const scoreB = b.taxonomy?.aestheticScore ?? 0;
-              return scoreB - scoreA;
-            })[0];
-          };
-          const strictRes = input.inspirationService.searchDatavizInspiration({
-            ...(spec.category ? { category: spec.category } : {}),
-            tone: deckTone,
-            minScore: 8,
-            limit: 20,
-          });
-          picked = pickBestUnused(strictRes.items);
-          if (!picked && spec.category) {
-            const catOnlyRes = input.inspirationService.searchDatavizInspiration({
-              category: spec.category,
+        const personalQueue =
+          spec.sourceKind === "dataviz" ? personalDatavizQueue : personalSlidesQueue;
+        const personalMatch = personalQueue.find((it) => !usedIds.has(it.id));
+        if (personalMatch) {
+          picked = personalMatch;
+        } else if (structPlan.allowPublic && input.inspirationService) {
+          const searchDataviz = (
+            q: Parameters<LoomInspirationService["searchDatavizInspiration"]>[0],
+          ) =>
+            typeof input.inspirationService?.searchDatavizInspirationAsync === "function"
+              ? input.inspirationService.searchDatavizInspirationAsync(q)
+              : Promise.resolve(input.inspirationService!.searchDatavizInspiration(q));
+          const searchSlides = (
+            q: Parameters<LoomInspirationService["searchSlidesInspiration"]>[0],
+          ) =>
+            typeof input.inspirationService?.searchSlidesInspirationAsync === "function"
+              ? input.inspirationService.searchSlidesInspirationAsync(q)
+              : Promise.resolve(input.inspirationService!.searchSlidesInspiration(q));
+          if (spec.sourceKind === "dataviz") {
+            const pickBestUnused = (
+              items: readonly WebInspirationItem[],
+            ): WebInspirationItem | undefined => {
+              const unused = items.filter((it) => !usedIds.has(it.id));
+              if (unused.length === 0) return undefined;
+              return [...unused].sort((a, b) => {
+                const scoreA = a.taxonomy?.aestheticScore ?? 0;
+                const scoreB = b.taxonomy?.aestheticScore ?? 0;
+                return scoreB - scoreA;
+              })[0];
+            };
+            const strictRes = await searchDataviz({
+              ...(spec.category ? { category: spec.category } : {}),
+              tone: deckTone,
+              minScore: 8,
               limit: 20,
             });
-            picked = pickBestUnused(catOnlyRes.items) ?? catOnlyRes.items[0];
-          }
-          if (!picked) {
-            const fallbackRes = input.inspirationService.searchDatavizInspiration({
-              tone: deckTone,
-              limit: 16,
-            });
-            picked = pickBestUnused(fallbackRes.items) ?? strictRes.items[0] ?? fallbackRes.items[0];
-          }
-        } else {
-          // 1st priority: SAME aesthetic + exact target slide category (no noisy topic `q`!)
-          const sameStyleRes = input.inspirationService.searchSlidesInspiration({
-            ...(spec.category ? { category: spec.category } : {}),
-            style: deckAesthetic,
-            limit: 12,
-          });
-          picked = sameStyleRes.items.find((it: WebInspirationItem) => !usedIds.has(it.id));
-          // 2nd priority: any high-aesthetic item in the exact target slide category
-          if (!picked) {
-            const catRes = input.inspirationService.searchSlidesInspiration({
+            picked = pickBestUnused(strictRes.items);
+            if (!picked && spec.category) {
+              const catOnlyRes = await searchDataviz({
+                category: spec.category,
+                limit: 20,
+              });
+              picked = pickBestUnused(catOnlyRes.items) ?? catOnlyRes.items[0];
+            }
+            if (!picked) {
+              const fallbackRes = await searchDataviz({
+                tone: deckTone,
+                limit: 16,
+              });
+              picked =
+                pickBestUnused(fallbackRes.items) ?? strictRes.items[0] ?? fallbackRes.items[0];
+            }
+          } else {
+            const sameStyleRes = await searchSlides({
               ...(spec.category ? { category: spec.category } : {}),
-              limit: 16,
+              style: deckAesthetic,
+              limit: 12,
             });
-            picked =
-              catRes.items.find((it: WebInspirationItem) => !usedIds.has(it.id)) ??
-              catRes.items[0] ??
-              sameStyleRes.items[0];
+            picked = sameStyleRes.items.find((it: WebInspirationItem) => !usedIds.has(it.id));
+            if (!picked) {
+              const catRes = await searchSlides({
+                ...(spec.category ? { category: spec.category } : {}),
+                limit: 16,
+              });
+              picked =
+                catRes.items.find((it: WebInspirationItem) => !usedIds.has(it.id)) ??
+                catRes.items[0] ??
+                sameStyleRes.items[0];
+            }
           }
         }
         if (picked) {
@@ -1844,18 +2013,26 @@ export async function preparePresentationDeckContext(
     }
 
     // Load visual layout/chart references for EVERY matched slide (up to MAX_STRUCTURE_REF_IMAGES=10)
-    // so per-slide parallel authoring literally SEES its own category-matched layout reference!
     const visualCandidates = structureRefs.slice(0, MAX_STRUCTURE_REF_IMAGES);
     const loadedStruct = await Promise.all(
-      visualCandidates.map(async (ref) => ({
-        slideNumber: ref.slideNumber,
-        img: await loadNormalizedLibraryImage(
-          input.inspirationService!,
-          ref.sourceKind,
-          ref.item,
-          `structure-ref-p${ref.slideNumber}-${ref.sourceKind}`,
-        ),
-      })),
+      visualCandidates.map(async (ref) => {
+        const preloadedPersonal = personalStructImagesById.get(ref.item.id);
+        if (preloadedPersonal) {
+          return { slideNumber: ref.slideNumber, img: preloadedPersonal };
+        }
+        if (!input.inspirationService) {
+          return { slideNumber: ref.slideNumber, img: null };
+        }
+        return {
+          slideNumber: ref.slideNumber,
+          img: await loadNormalizedLibraryImage(
+            input.inspirationService,
+            ref.sourceKind,
+            ref.item,
+            `structure-ref-p${ref.slideNumber}-${ref.sourceKind}`,
+          ),
+        };
+      }),
     );
     for (const entry of loadedStruct) {
       if (entry.img) {
@@ -2036,6 +2213,7 @@ export async function preparePresentationDeckContext(
     earlyImagePromise,
     earlyLaunchedTasks,
     styleAnchorCount: styleAnchorItems.length,
+    ...(styleAnchorOrigins.length > 0 ? { styleAnchorOrigins } : {}),
     structureRefCount: structureRefs.length,
   };
 }

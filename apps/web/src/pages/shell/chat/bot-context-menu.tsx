@@ -11,7 +11,6 @@ import {
   ContextMenuSubTrigger,
 } from "@designpod/ui-web";
 import {
-  Archive,
   Bell,
   BellDot,
   Check,
@@ -43,7 +42,6 @@ export function BotContextMenu({
   onEdit,
   onDuplicate,
   onClear,
-  onArchive,
   onDelete,
 }: {
   bot: ChatMenuTarget;
@@ -61,7 +59,6 @@ export function BotContextMenu({
   onEdit: () => void;
   onDuplicate: () => void;
   onClear: () => void;
-  onArchive: () => void;
   onDelete: () => void;
 }) {
   const { t, i18n } = useLingui();
@@ -162,10 +159,6 @@ export function BotContextMenu({
       <ContextMenuItem onClick={onClear}>
         <Eraser />
         {t`Clear conversation`}
-      </ContextMenuItem>
-      <ContextMenuItem onClick={onArchive}>
-        <Archive />
-        {t`Archive`}
       </ContextMenuItem>
       <ContextMenuItem variant="destructive" onClick={onDelete}>
         <Trash2 />

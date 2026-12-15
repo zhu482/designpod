@@ -17,6 +17,7 @@ import {
   playNotificationChime,
 } from "../../lib/preferences/loom-personal-preferences";
 import { followStream } from "../../lib/query/follow-stream";
+import { reportHostStreamState } from "../../lib/query/host-connection";
 import type { RpcClient } from "../../lib/query/rpc";
 import { isReadChangeKind, spaceChanged } from "../../lib/query/space-changes";
 import { organizationsChanged } from "../../lib/spaces/organizations";
@@ -124,7 +125,10 @@ export function useBrowserNotifications(
         : !activeGroupId.current && alert.botId === activeBotId.current;
       const desktop = Boolean(desktopBridge());
       const playSound =
-        desktop && soundEnabled.current && notificationSoundPreference.get() && chatAlertNeedsAttention(alert.kind);
+        desktop &&
+        soundEnabled.current &&
+        notificationSoundPreference.get() &&
+        chatAlertNeedsAttention(alert.kind);
       // Leave the open chat to its thread stream, except for takeovers and opted-in sounds
       // while the window is in the background. Only the server alert can request a sound.
       if (
@@ -167,6 +171,8 @@ export function useBrowserNotifications(
         else if (isReadChangeKind(frame.type)) void spaceChanged(frame.type);
         else if (frame.alert) show(frame.alert);
       },
+      undefined,
+      { onStateChange: reportHostStreamState },
     );
     return () => {
       stop();

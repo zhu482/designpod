@@ -271,7 +271,17 @@ describe("LoomWebInspirationView brand launch sync cache resilience", () => {
         { value: "AI \u667a\u80fd", count: 263 },
         { value: "\u6548\u7387\u534f\u4f5c", count: 360 },
       ],
-      styles: [{ value: "minimalism", count: 120 }],
+      hues: [{ value: "blue", count: 120 }],
+      styles: [
+        { value: "minimalism", count: 120 },
+        { value: "liquid-glass", count: 95 },
+        { value: "soft-aurora", count: 80 },
+        { value: "precision-ui", count: 70 },
+        { value: "tactile-skeuo", count: 60 },
+        { value: "editorial", count: 50 },
+        { value: "playful-pop", count: 40 },
+        { value: "neobrutalism", count: 30 },
+      ],
       industries: [{ value: "AI", count: 90 }],
       items: [
         {
@@ -392,7 +402,10 @@ describe("LoomWebInspirationView brand launch sync cache resilience", () => {
       platformCounts: { web: 6046, mobile: 1202 },
       webScopeCounts: { all: 6046, fullSite: 0, section: 5565, bEnd: 481 },
       categories: [{ value: "Hero \u9996\u5c4f", count: 1057 }],
-      styles: [{ value: "\u6781\u7b80\u514b\u5236", count: 500 }],
+      styles: [
+        { value: "\u6781\u7b80\u514b\u5236", count: 500 },
+        { value: "swiss-grid", count: 300 },
+      ],
       industries: [{ value: "SaaS", count: 300 }],
       items: [],
     });
@@ -423,7 +436,7 @@ describe("LoomWebInspirationView brand launch sync cache resilience", () => {
     expect(host.textContent).toContain("Page Scope");
     expect(host.textContent).toContain("\u533a\u5757\u5206\u7c7b");
     expect(host.textContent).toContain("Visual Style");
-    expect(host.textContent).toContain("\u6781\u7b80\u4e3b\u4e49");
+    expect(host.textContent).toContain("\u6781\u7b80\u514b\u5236");
     expect(host.textContent).toContain("\u745e\u58eb\u7f51\u683c");
     expect(host.textContent).not.toContain("Industry");
 

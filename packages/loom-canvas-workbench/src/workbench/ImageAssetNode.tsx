@@ -14,6 +14,7 @@ import { cr } from '../locales/canvas-remainder';
 import React from 'react';
 import { ImageReferenceResourcePicker, type CanvasReferenceResource } from './ImageReferenceResourcePicker';
 import type { CanvasResultSnapshot } from '@designpod/canvas-contracts';
+import { isCanvasCardAspectMismatched, resolveImageAspectSize } from '@designpod/canvas-contracts/canvas-layout';
 import { CanvasPreviewImage } from './CanvasPreviewImage';
 import { CanvasGeneratingWave } from './CanvasGeneratingWave';
 import {
@@ -322,17 +323,26 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
 
   const display = React.useMemo(() => {
     if (data.displaySize) return data.displaySize;
-    if (
+    const hasStoredSize =
       typeof image.width === 'number' &&
       Number.isFinite(image.width) &&
       image.width > 0 &&
       typeof image.height === 'number' &&
       Number.isFinite(image.height) &&
-      image.height > 0
-    ) {
-      return { width: Math.round(image.width), height: Math.round(image.height) };
+      image.height > 0;
+    if (status === 'ready' && natural.w > 0 && natural.h > 0) {
+      if (hasStoredSize && !isCanvasCardAspectMismatched(image.width, image.height, natural.w, natural.h)) {
+        return { width: Math.round(image.width!), height: Math.round(image.height!) };
+      }
+      return getImageDisplaySize(natural.w, natural.h);
     }
-    if (status !== 'ready' && image.ratio) return RATIO_SIZE[image.ratio];
+    const ratioSize = image.ratio ? (RATIO_SIZE[image.ratio] ?? resolveImageAspectSize(image.ratio)) : undefined;
+    if (ratioSize && (!hasStoredSize || isCanvasCardAspectMismatched(image.width, image.height, ratioSize.width, ratioSize.height))) {
+      return ratioSize;
+    }
+    if (hasStoredSize) {
+      return { width: Math.round(image.width!), height: Math.round(image.height!) };
+    }
     return getImageDisplaySize(natural.w, natural.h);
   }, [data.displaySize, image.height, image.ratio, image.width, natural, status]);
 
@@ -589,7 +599,15 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
               const w = event.currentTarget.naturalWidth;
               const h = event.currentTarget.naturalHeight;
               if (w && h && (w !== natural.w || h !== natural.h)) setNatural({ w, h });
-              if (w && h && (w !== image.naturalWidth || h !== image.naturalHeight)) data.onNaturalSize?.(w, h);
+              if (
+                w &&
+                h &&
+                (w !== image.naturalWidth ||
+                  h !== image.naturalHeight ||
+                  isCanvasCardAspectMismatched(image.width, image.height, w, h))
+              ) {
+                data.onNaturalSize?.(w, h);
+              }
             }}
           />
         ) : status === 'generating' ? (

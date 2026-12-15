@@ -715,3 +715,56 @@ describe("createRepos.createBot computer", () => {
     await expect(create("shared")).rejects.toThrow("COMPUTER_DEFAULT_MODE");
   });
 });
+
+describe("bot creator and speaker participants", () => {
+  it("loads createdBy and recent-first speakers in listBots and listSpaceBotsForSpaces", async () => {
+    const alice = { id: "user-alice", name: "Alice", image: "https://cdn.example/a.png" };
+    const bob = { id: "user-bob", name: "Bob", image: null };
+    const prisma = {
+      bot: {
+        findMany: vi.fn(async () => [
+          {
+            ...baseBot,
+            id: "bot-chatted",
+            userId: alice.id,
+            thread: { id: "thread-chatted", reads: [{ unread: false }], messages: [], runs: [] },
+          },
+          {
+            ...baseBot,
+            id: "bot-fresh",
+            userId: bob.id,
+            thread: { id: "thread-fresh", reads: [{ unread: false }], messages: [], runs: [] },
+          },
+        ]),
+      },
+      run: { findMany: vi.fn(async () => []) },
+      message: {
+        groupBy: vi.fn(async () => [
+          { threadId: "thread-chatted", authorUserId: alice.id, _max: { seq: 5 } },
+          { threadId: "thread-chatted", authorUserId: bob.id, _max: { seq: 9 } },
+        ]),
+      },
+      user: {
+        findMany: vi.fn(async () => [alice, bob]),
+      },
+      $queryRaw: vi.fn(async () => []),
+    } as unknown as PrismaClient;
+
+    const repos = createRepos(prisma);
+    const currentBots = await repos.listBots(actor);
+    expect(currentBots.find((bot) => bot.id === "bot-chatted")).toMatchObject({
+      createdBy: alice,
+      participants: [bob, alice],
+    });
+    expect(currentBots.find((bot) => bot.id === "bot-fresh")).toMatchObject({
+      createdBy: bob,
+    });
+    expect(currentBots.find((bot) => bot.id === "bot-fresh")?.participants).toBeUndefined();
+
+    const spaceBots = await repos.listSpaceBotsForSpaces(["ws-2"], actor.userId);
+    expect(spaceBots.find((bot) => bot.id === "bot-chatted")).toMatchObject({
+      createdBy: alice,
+      participants: [bob, alice],
+    });
+  });
+});

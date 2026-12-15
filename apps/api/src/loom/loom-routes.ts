@@ -14,6 +14,16 @@ import type { IncomingMessage } from "node:http";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import type { Duplex } from "node:stream";
 import { Readable } from "node:stream";
+import type { JobPublisher, RealtimeFanout, SecretStore } from "@designpod/adapter-kit";
+import type { McpStdioPolicy } from "@designpod/adapters";
+import {
+  agentCli,
+  clearWarmAcpPool,
+  LOOM_CANVAS_REVISION_TOPIC,
+  prewarmAcpAgent,
+  resolveInheritedMediaCredentials,
+  WebSocketServer,
+} from "@designpod/adapters";
 import { computeMoodboardPlacement } from "@designpod/canvas-contracts/canvas-layout";
 import type { DailyReportKind } from "@designpod/canvas-contracts/inspiration";
 import { isDailyReportKind } from "@designpod/canvas-contracts/inspiration";
@@ -29,7 +39,10 @@ import type {
   LoomPersonalAssetPatchInput,
   LoomProjectMetaPatchInput,
 } from "@designpod/canvas-contracts/ipc";
-import type { LibraryGraphCanvasLineage, LibraryGraphLineageData } from "@designpod/canvas-contracts/library";
+import type {
+  LibraryGraphCanvasLineage,
+  LibraryGraphLineageData,
+} from "@designpod/canvas-contracts/library";
 import type {
   LoomNotificationChannelCreateInput,
   LoomNotificationChannelUpdateInput,
@@ -38,6 +51,16 @@ import type {
   LoomWorkflowRunStartInput,
   LoomWorkflowUpdateInput,
 } from "@designpod/canvas-contracts/workflow-graph";
+import type { Actor } from "@designpod/contracts";
+import {
+  SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX,
+  WORKFLOW_COPILOT_SPAWN_KEY,
+} from "@designpod/contracts";
+import type { CuratedAppCatalogEntry } from "@designpod/core";
+import { setRuntimeCuratedAppCatalog } from "@designpod/core";
+import type { PrismaClient, ThreadEvents } from "@designpod/db";
+import { createRepos, runAsSystem, runAsTenant } from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import type { LoomLocale } from "@designpod/studio-engine";
 import {
   isLoomVisualGalleryEnabled,
@@ -46,12 +69,21 @@ import {
   resolveRequestLocale,
 } from "@designpod/studio-engine";
 import { LoomAppCliManager } from "@designpod/studio-engine/app-cli-manager";
-import { listArtifactVersions, restoreArtifactVersion } from "@designpod/studio-engine/artifact-versions";
-import { createAssistantsMirror, localizeAssistantItem } from "@designpod/studio-engine/assistants-mirror";
+import {
+  listArtifactVersions,
+  restoreArtifactVersion,
+} from "@designpod/studio-engine/artifact-versions";
+import {
+  createAssistantsMirror,
+  localizeAssistantItem,
+} from "@designpod/studio-engine/assistants-mirror";
 import { getSharedLoomBrowserService } from "@designpod/studio-engine/browser/agent-browser-service";
 import { listProjectSummaries } from "@designpod/studio-engine/canvas-context";
 import { LoomCanvasStore, LoomPathForbiddenError } from "@designpod/studio-engine/canvas-store";
-import { isLoomCliProviderId, LoomCliRuntimeManager } from "@designpod/studio-engine/cli-runtime-manager";
+import {
+  isLoomCliProviderId,
+  LoomCliRuntimeManager,
+} from "@designpod/studio-engine/cli-runtime-manager";
 import { createCuratedAppsMirror } from "@designpod/studio-engine/curated-apps-mirror";
 import { imageSizeOfBytes } from "@designpod/studio-engine/image-size";
 import { isValidReportDate } from "@designpod/studio-engine/inspiration/daily-report/report";
@@ -71,7 +103,10 @@ import { LoomMediaService } from "@designpod/studio-engine/media/media-service";
 import { LoomPersonalAssetAnalysisService } from "@designpod/studio-engine/personal-asset-analysis";
 import { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
 import type { StartVideoExportInput } from "@designpod/studio-engine/video-export";
-import { FfmpegUnavailableError, LoomVideoExportManager } from "@designpod/studio-engine/video-export";
+import {
+  FfmpegUnavailableError,
+  LoomVideoExportManager,
+} from "@designpod/studio-engine/video-export";
 import { inlineLocalHtmlAssets } from "@designpod/studio-engine/web-design/inline-html-assets";
 import type { ThumbnailRenderPriority } from "@designpod/studio-engine/web-design/render-html-thumbnail";
 import {
@@ -86,25 +121,6 @@ import {
 import { LoomWorkflowScheduler } from "@designpod/studio-engine/workflows/workflow-scheduler";
 import { LoomWorkflowStore } from "@designpod/studio-engine/workflows/workflow-store";
 import { readWorkspaceMediaOverrides } from "@designpod/studio-engine/workspace-settings-reader";
-import type { JobPublisher, SecretStore } from "@designpod/adapter-kit";
-import type { McpStdioPolicy } from "@designpod/adapters";
-import {
-  agentCli,
-  clearWarmAcpPool,
-  prewarmAcpAgent,
-  resolveInheritedMediaCredentials,
-  WebSocketServer,
-} from "@designpod/adapters";
-import type { Actor } from "@designpod/contracts";
-import {
-  SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX,
-  WORKFLOW_COPILOT_SPAWN_KEY,
-} from "@designpod/contracts";
-import type { CuratedAppCatalogEntry } from "@designpod/core";
-import { setRuntimeCuratedAppCatalog } from "@designpod/core";
-import type { PrismaClient, ThreadEvents } from "@designpod/db";
-import { createRepos, runAsSystem, runAsTenant } from "@designpod/db";
-import { bestEffort } from "@designpod/logging";
 import type { Context, Hono } from "hono";
 import {
   ensurePreinstalledFigmaMcp,
@@ -137,11 +153,12 @@ export interface MountLoomRoutesDeps {
   readonly dataDir: string;
   readonly encryptionKey: string;
   readonly sessionActor: (request: Request, spaceId?: string | null) => Promise<Actor | null>;
-  /** Authorizes local CLI install/login/config mutations; defaults to deployment owners only. */
-  readonly canManageLocalCli?: (actor: Actor) => boolean;
+  /** Authorizes local CLI / host-share mutations; defaults to deployment owners only. */
+  readonly canManageLocalCli?: (actor: Actor) => boolean | Promise<boolean>;
   readonly prisma?: PrismaClient;
   readonly secrets?: Pick<SecretStore, "load"> & Partial<Pick<SecretStore, "put">>;
   readonly events?: ThreadEvents;
+  readonly realtime?: Pick<RealtimeFanout, "publish" | "subscribe">;
   readonly jobs?: Pick<JobPublisher, "enqueue">;
   readonly mcpStdioPolicy?: McpStdioPolicy;
   readonly mcpAllowPrivateEndpoint?: boolean;
@@ -172,6 +189,8 @@ export interface MountLoomRoutesDeps {
 
 export interface MountedLoomHandles {
   readonly close: () => void;
+  /** Shared canvas state store so background API jobs trigger live WebSocket revision pushes. */
+  readonly canvasStore: LoomCanvasStore;
   /** Handles HTTP upgrade requests for real-time Loom canvas collaboration sockets. Returns true if claimed. */
   readonly handleUpgrade: (request: IncomingMessage, socket: Duplex, head: Buffer) => boolean;
   /** Shared media generation service for canvas artifact streaming image slots. */
@@ -334,7 +353,19 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   const canvasStore = new LoomCanvasStore(resolveCompositeWorkspace);
   const videoExportManager = new LoomVideoExportManager({ canvasStore });
   const cipher = createAesSecretCipher(deps.encryptionKey);
-  const figmaTokens = new LoomFigmaTokenStore(engineDataRoot, cipher);
+  const figmaTokens = new LoomFigmaTokenStore(engineDataRoot, cipher, undefined, {
+    resolveSpaceOwnerUserIds: async (spaceId) => {
+      if (!deps.prisma) return [];
+      const owners = await runAsSystem("resolve space figma owners", () =>
+        deps.prisma!.spaceMember.findMany({
+          where: { spaceId, role: "owner" },
+          orderBy: { createdAt: "asc" },
+          select: { userId: true },
+        }),
+      );
+      return owners.map((row) => row.userId);
+    },
+  });
   const appCliManager = new LoomAppCliManager({ dataDir: deps.dataDir });
   const notificationChannelStore = new LoomNotificationChannelStore(engineDataRoot, cipher);
   const cliManager =
@@ -1257,10 +1288,13 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   const collabRoomKey = (scopedKey: string, projectId?: string | null): string =>
     `${scopedKey}::${projectId?.trim() || "default"}`;
 
-  // Unified L1 revision push: every canvas mutation (manual PATCH, AI image/video
-  // completion, Agent tool writes, workflow updates) notifies online room peers in <100ms.
-  canvasStore.onChanged((event) => {
-    if (typeof event.revision !== "number") return;
+  const broadcastCanvasRevision = (event: {
+    agentId: string;
+    projectId?: string;
+    revision?: number;
+    sourceClientId?: string;
+  }) => {
+    if (typeof event.revision !== "number" || !event.agentId) return;
     const roomKey = collabRoomKey(event.agentId, event.projectId);
     if (collabHub.getRoomMembers(roomKey).length === 0) return;
     const sepIdx = event.agentId.indexOf("::");
@@ -1271,12 +1305,58 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       revision: event.revision,
       ...(event.sourceClientId ? { sourceClientId: event.sourceClientId } : {}),
     });
-  });
+  };
+
+  // Unified L1 revision push: every canvas mutation (manual PATCH, AI image/video
+  // completion, API artifact jobs, workflow updates, and cross-process Worker writes)
+  // notifies online room peers in <100ms.
+  canvasStore.onChanged(broadcastCanvasRevision);
+
+  let collabClosed = false;
+  let unsubscribeRealtimeCanvas: (() => Promise<void>) | undefined;
+  if (deps.realtime) {
+    void deps.realtime
+      .subscribe(LOOM_CANVAS_REVISION_TOPIC, (payload) => {
+        if (!payload || collabClosed) return;
+        try {
+          const parsed = JSON.parse(payload) as {
+            agentId?: unknown;
+            projectId?: unknown;
+            revision?: unknown;
+            sourceClientId?: unknown;
+          };
+          if (typeof parsed?.agentId !== "string" || typeof parsed.revision !== "number") return;
+          broadcastCanvasRevision({
+            agentId: parsed.agentId,
+            ...(typeof parsed.projectId === "string" ? { projectId: parsed.projectId } : {}),
+            revision: parsed.revision,
+            ...(typeof parsed.sourceClientId === "string"
+              ? { sourceClientId: parsed.sourceClientId }
+              : {}),
+          });
+        } catch {
+          // Ignore malformed cross-process revision payloads.
+        }
+      })
+      .then((unsub) => {
+        if (collabClosed) {
+          void unsub().catch(() => undefined);
+          return;
+        }
+        unsubscribeRealtimeCanvas = unsub;
+      })
+      .catch(() => undefined);
+  }
 
   const requireActor = async (c: Context, spaceIdOverride?: string): Promise<Actor | null> => {
     const actor = await deps.sessionActor(c.req.raw, spaceIdOverride);
     return actor;
   };
+
+  const canManageLocalCli = async (actor: Actor): Promise<boolean> =>
+    deps.canManageLocalCli
+      ? Boolean(await deps.canManageLocalCli(actor))
+      : actor.isDeploymentOwner === true;
 
   const scopedAgentKey = (actor: Actor, rawAgentId: string): string | null => {
     const cleanAgent = sanitizeSegment(rawAgentId);
@@ -1286,6 +1366,13 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   };
 
   // --- Projects ---
+  const publishLoomProjectsChanged = (spaceId: string) => {
+    void bestEffort(
+      "loom.publishProjectsChange",
+      deps.events?.publishSpaceChange?.(spaceId, "loomProjects"),
+    );
+  };
+
   app.get("/api/loom/agents/:agentId/projects", async (c) => {
     const actor = await requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
@@ -1310,6 +1397,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       const body = await c.req.json().catch(() => ({}));
       const title = isPlainObject(body) && typeof body.title === "string" ? body.title : undefined;
       const project = await canvasStore.createProject(key, title, locale);
+      publishLoomProjectsChanged(actor.spaceId);
       return c.json(project, 201);
     } catch (error) {
       return jsonError(c, error);
@@ -1344,6 +1432,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       const body = await c.req.json();
       const title = isPlainObject(body) && typeof body.title === "string" ? body.title : "";
       const project = await canvasStore.renameProject(key, c.req.param("projectId"), title, locale);
+      publishLoomProjectsChanged(actor.spaceId);
       return c.json(project);
     } catch (error) {
       return jsonError(c, error);
@@ -1358,6 +1447,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     const locale = resolveRequestLocale(c.req.raw.headers);
     try {
       const result = await canvasStore.deleteProject(key, c.req.param("projectId"), locale);
+      publishLoomProjectsChanged(actor.spaceId);
       return c.json(result);
     } catch (error) {
       return jsonError(c, error);
@@ -1397,6 +1487,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
         patch,
         locale,
       );
+      publishLoomProjectsChanged(actor.spaceId);
       return c.json(meta);
     } catch (error) {
       return jsonError(c, error);
@@ -1695,6 +1786,12 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   app.post("/api/loom/local-share/mode", async (c) => {
     const actor = await requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    if (!(await canManageLocalCli(actor))) {
+      return c.json(
+        { ok: false, error: "Only space or organization admins can change local share mode" },
+        403,
+      );
+    }
     if (!deps.localShare || !deps.localShare.isEnabled()) {
       return c.json({ ok: false, error: "Local share mode is only available on localhost" }, 400);
     }
@@ -2510,7 +2607,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   app.post("/api/loom/media/config", async (c) => {
     const actor = await requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
-    if (!canManageLocalCli(actor)) {
+    if (!(await canManageLocalCli(actor))) {
       return c.json(
         { ok: false, error: "Only deployment owner can modify global media config" },
         403,
@@ -2556,8 +2653,6 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
 
   // --- CLI Provider Lifecycle Management ---
   const validCliActions = new Set<LoomCliActionKind>(["install", "update", "uninstall", "login"]);
-  const canManageLocalCli =
-    deps.canManageLocalCli ?? ((actor: Actor) => actor.isDeploymentOwner === true);
 
   app.get("/api/loom/cli-providers", async (c) => {
     const actor = await requireActor(c);
@@ -2565,7 +2660,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     const checkUpdates = c.req.query("checkUpdates") === "1";
     const locale = resolveRequestLocale(c.req.raw.headers);
     const snapshot = await cliManager.listSnapshot({ checkUpdates, locale });
-    if (!canManageLocalCli(actor)) {
+    if (!(await canManageLocalCli(actor))) {
       return c.json({ ...snapshot, activeJobs: [] });
     }
     return c.json(snapshot);
@@ -2574,7 +2669,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   app.post("/api/loom/cli-providers/:providerId/action", async (c) => {
     const actor = await requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
-    if (!canManageLocalCli(actor)) {
+    if (!(await canManageLocalCli(actor))) {
       return c.json(
         { ok: false, error: "Only deployment owner can manage local CLI runtimes" },
         403,
@@ -2604,7 +2699,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   app.get("/api/loom/cli-providers/jobs/:jobId", async (c) => {
     const actor = await requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
-    if (!canManageLocalCli(actor)) {
+    if (!(await canManageLocalCli(actor))) {
       return c.json({ ok: false, error: "Only deployment owner can inspect local CLI jobs" }, 403);
     }
     const job = cliManager.getJob(c.req.param("jobId"));
@@ -2615,7 +2710,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   app.post("/api/loom/cli-providers/jobs/:jobId/cancel", async (c) => {
     const actor = await requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
-    if (!canManageLocalCli(actor)) {
+    if (!(await canManageLocalCli(actor))) {
       return c.json(
         { ok: false, error: "Only deployment owner can manage local CLI runtimes" },
         403,
@@ -2629,7 +2724,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   app.post("/api/loom/cli-providers/:providerId/config", async (c) => {
     const actor = await requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
-    if (!canManageLocalCli(actor)) {
+    if (!(await canManageLocalCli(actor))) {
       return c.json(
         { ok: false, error: "Only deployment owner can manage local CLI runtimes" },
         403,
@@ -2662,7 +2757,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   app.post("/api/loom/cli-providers/credentials/:credentialId/enabled", async (c) => {
     const actor = await requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
-    if (!canManageLocalCli(actor)) {
+    if (!(await canManageLocalCli(actor))) {
       return c.json(
         { ok: false, error: "Only deployment owner can toggle local CLI credentials" },
         403,
@@ -3325,30 +3420,99 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     }
     try {
       const q = c.req.query("q");
+      const modeRaw = c.req.query("mode");
       const source = c.req.query("source");
       const model = c.req.query("model");
       const tag = c.req.query("tag");
       const purpose = c.req.query("purpose");
+      const domain = c.req.query("domain");
       const style = c.req.query("style");
       const aspect = c.req.query("aspect");
+      const tone = c.req.query("tone");
+      const hue = c.req.query("hue");
+      const density = c.req.query("density");
+      const skeleton = c.req.query("skeleton");
+      const hasTextRaw = c.req.query("has_text");
+      const angle = c.req.query("angle");
+      const excludeRaw = c.req.query("exclude_words");
       const sortRaw = c.req.query("sort");
       const seedRaw = c.req.query("seed");
       const cursor = c.req.query("cursor");
       const limitRaw = c.req.query("limit");
       const seed = seedRaw !== undefined && seedRaw !== "" ? Number(seedRaw) : undefined;
       const limit = limitRaw !== undefined && limitRaw !== "" ? Number(limitRaw) : undefined;
+      const excludeWords = excludeRaw
+        ? excludeRaw
+            .split(",")
+            .map((w) => w.trim())
+            .filter(Boolean)
+        : undefined;
       const result = await inspirationService.searchGallery({
         ...(q ? { q } : {}),
+        ...(modeRaw === "gallery" || modeRaw === "ai_reference" ? { mode: modeRaw } : {}),
         ...(source ? { source } : {}),
         ...(model ? { model } : {}),
         ...(tag ? { tag } : {}),
         ...(purpose ? { purpose } : {}),
+        ...(domain ? { domain } : {}),
         ...(style ? { style } : {}),
         ...(aspect ? { aspect } : {}),
-        ...(sortRaw === "random" || sortRaw === "latest" ? { sort: sortRaw } : {}),
+        ...(tone ? { tone } : {}),
+        ...(hue ? { hue } : {}),
+        ...(density ? { density } : {}),
+        ...(skeleton ? { skeleton } : {}),
+        ...(hasTextRaw === "all" || hasTextRaw === "yes" || hasTextRaw === "no"
+          ? { hasText: hasTextRaw }
+          : {}),
+        ...(angle ? { angle } : {}),
+        ...(excludeWords?.length ? { excludeWords } : {}),
+        ...(sortRaw === "score" || sortRaw === "random" || sortRaw === "latest"
+          ? { sort: sortRaw }
+          : {}),
         ...(seed !== undefined && Number.isInteger(seed) ? { seed } : {}),
         ...(cursor ? { cursor } : {}),
         ...(limit !== undefined && Number.isFinite(limit) ? { limit } : {}),
+      });
+      return c.json(result);
+    } catch (error) {
+      return jsonError(c, error, 400);
+    }
+  });
+
+  app.post("/api/loom/inspiration/gallery/similar", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    if (!isLoomVisualGalleryEnabled()) {
+      return c.json({ ok: false, error: "Visual gallery is disabled" }, 404);
+    }
+    try {
+      const body = (await c.req.json()) as {
+        seedId?: string;
+        q?: string;
+        negQuery?: string;
+        mixAlpha?: number;
+        sameDomain?: boolean;
+        tone?: string;
+        excludeWords?: string[];
+        searchId?: string;
+        rankPos?: number;
+        limit?: number;
+      };
+      const seedId = typeof body.seedId === "string" ? body.seedId.trim() : "";
+      if (!seedId) {
+        return c.json({ ok: false, error: "seedId is required" }, 400);
+      }
+      const result = await inspirationService.getSimilarGallery({
+        seedId,
+        ...(body.q ? { q: body.q } : {}),
+        ...(body.negQuery ? { negQuery: body.negQuery } : {}),
+        ...(typeof body.mixAlpha === "number" ? { mixAlpha: body.mixAlpha } : {}),
+        ...(typeof body.sameDomain === "boolean" ? { sameDomain: body.sameDomain } : {}),
+        ...(body.tone ? { tone: body.tone } : {}),
+        ...(Array.isArray(body.excludeWords) ? { excludeWords: body.excludeWords } : {}),
+        ...(body.searchId ? { searchId: body.searchId } : {}),
+        ...(typeof body.rankPos === "number" ? { rankPos: body.rankPos } : {}),
+        ...(typeof body.limit === "number" ? { limit: body.limit } : {}),
       });
       return c.json(result);
     } catch (error) {
@@ -3370,7 +3534,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       const purpose = c.req.query("purpose");
       const style = c.req.query("style");
       const aspect = c.req.query("aspect");
-      const result = inspirationService.getGalleryFacets({
+      const result = await inspirationService.getGalleryFacetsAsync({
         ...(q ? { q } : {}),
         ...(source ? { source } : {}),
         ...(model ? { model } : {}),
@@ -3394,11 +3558,12 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     const locale = resolveRequestLocale(c.req.raw.headers);
     try {
       const rawId = decodeURIComponent(c.req.param("id"));
+      const searchId = c.req.query("searchId") ?? c.req.query("search_id");
       if (rawId.startsWith("jimeng:")) {
         const detail = await inspirationService.getJimengDetail(rawId.slice("jimeng:".length));
         return c.json({ item: detail.item, origin: "jimeng" });
       }
-      const item = inspirationService.getGalleryItem(rawId);
+      const item = await inspirationService.getGalleryItemAsync(rawId, searchId ?? undefined);
       if (!item) {
         return c.json(
           {
@@ -3408,7 +3573,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
           404,
         );
       }
-      return c.json({ item, origin: "local" });
+      return c.json({ item, origin: item.origin === "cloud" ? "cloud" : "local" });
     } catch (error) {
       return jsonError(c, error, 404);
     }
@@ -3429,7 +3594,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     if (!isLoomVisualGalleryEnabled()) {
       return c.json({ ok: false, error: "Visual gallery is disabled" }, 404);
     }
-    if (!canManageLocalCli(actor)) {
+    if (!(await canManageLocalCli(actor))) {
       return c.json({ ok: false, error: "Forbidden" }, 403);
     }
     return c.json(inspirationService.startCollect());
@@ -3441,7 +3606,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     if (!isLoomVisualGalleryEnabled()) {
       return c.json({ ok: false, error: "Visual gallery is disabled" }, 404);
     }
-    if (!canManageLocalCli(actor)) {
+    if (!(await canManageLocalCli(actor))) {
       return c.json({ ok: false, error: "Forbidden" }, 403);
     }
     return c.json(inspirationService.pauseCollect());
@@ -3453,7 +3618,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     if (!isLoomVisualGalleryEnabled()) {
       return c.json({ ok: false, error: "Visual gallery is disabled" }, 404);
     }
-    if (!canManageLocalCli(actor)) {
+    if (!(await canManageLocalCli(actor))) {
       return c.json({ ok: false, error: "Forbidden" }, 403);
     }
     try {
@@ -3602,8 +3767,9 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       }
 
       const imageUrl = body.url.trim();
-      const mirror =
-        /^\/api\/loom\/inspiration\/(web|dataviz|slides)\/image\/([^/?#]+)$/.exec(imageUrl);
+      const mirror = /^\/api\/loom\/inspiration\/(web|dataviz|slides)\/image\/([^/?#]+)$/.exec(
+        imageUrl,
+      );
       const galleries = {
         web: inspirationService.webInspiration,
         dataviz: inspirationService.datavizInspiration,
@@ -3903,6 +4069,46 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     }
   });
 
+  app.get("/api/loom/inspiration/schema", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    try {
+      const schema = await inspirationService.getInspirationSchemaAsync();
+      return c.json({ ok: true, ...schema });
+    } catch (error) {
+      return jsonError(c, error, 400);
+    }
+  });
+
+  app.post("/api/loom/inspiration/channel/similar", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    try {
+      const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+      const chRaw = typeof body.channel === "string" ? body.channel.trim().toLowerCase() : "";
+      if (chRaw !== "web" && chRaw !== "slides" && chRaw !== "dataviz") {
+        return c.json({ ok: false, error: "channel must be web, slides, or dataviz" }, 400);
+      }
+      const seedId = typeof body.seedId === "string" ? body.seedId.trim() : "";
+      if (!seedId) {
+        return c.json({ ok: false, error: "seedId is required" }, 400);
+      }
+      const result = await inspirationService.getSimilarChannelAsync(chRaw, {
+        seedId,
+        ...(typeof body.q === "string" && body.q.trim() ? { q: body.q.trim() } : {}),
+        ...(typeof body.mixAlpha === "number" ? { mixAlpha: body.mixAlpha } : {}),
+        ...(typeof body.sameDomain === "boolean" ? { sameDomain: body.sameDomain } : {}),
+        ...(typeof body.searchId === "string" && body.searchId.trim()
+          ? { searchId: body.searchId.trim() }
+          : {}),
+        ...(typeof body.limit === "number" ? { limit: body.limit } : {}),
+      });
+      return c.json(result);
+    } catch (error) {
+      return jsonError(c, error, 400);
+    }
+  });
+
   app.get("/api/loom/inspiration/web/search", async (c) => {
     const actor = await requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
@@ -3941,7 +4147,14 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       const sourceId = c.req.query("sourceId")?.trim() || undefined;
       const q = c.req.query("q")?.trim() || undefined;
       const sortRaw = c.req.query("sort");
-      const sort = sortRaw === "random" ? "random" : sortRaw === "latest" ? "latest" : undefined;
+      const sort =
+        sortRaw === "score"
+          ? "score"
+          : sortRaw === "random"
+            ? "random"
+            : sortRaw === "latest"
+              ? "latest"
+              : undefined;
       const seedRaw = c.req.query("seed");
       const seed = seedRaw ? Number(seedRaw) : undefined;
       const offsetRaw = c.req.query("offset");
@@ -3949,7 +4162,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       const limitRaw = c.req.query("limit");
       const limit = limitRaw ? Number(limitRaw) : undefined;
       return c.json(
-        inspirationService.webInspiration.search(
+        await inspirationService.searchWebInspirationAsync(
           {
             ...(scope ? { scope } : {}),
             ...(platform ? { platform } : {}),
@@ -4032,7 +4245,14 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
           ? body.q.trim()
           : undefined;
       const sortRaw = isPlainObject(body) ? body.sort : undefined;
-      const sort = sortRaw === "random" ? "random" : sortRaw === "latest" ? "latest" : undefined;
+      const sort =
+        sortRaw === "score"
+          ? "score"
+          : sortRaw === "random"
+            ? "random"
+            : sortRaw === "latest"
+              ? "latest"
+              : undefined;
       const seed =
         isPlainObject(body) && typeof body.seed === "number" && Number.isFinite(body.seed)
           ? body.seed
@@ -4062,6 +4282,59 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
           { locale },
         ),
       );
+    } catch (error) {
+      return jsonError(c, error, 400);
+    }
+  });
+
+  app.get("/api/loom/inspiration/visual/image/:filename", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const filename = decodeURIComponent(c.req.param("filename"));
+    try {
+      const resolved = await inspirationService.getVisualInspirationImage(filename);
+      if (!resolved)
+        return c.json({ ok: false, error: "Visual inspiration image unavailable" }, 404);
+      return new Response(new Uint8Array(resolved.body), {
+        status: 200,
+        headers: {
+          "Content-Type": resolved.contentType,
+          "Cache-Control": "public, max-age=31536000, immutable",
+        },
+      });
+    } catch (error) {
+      return jsonError(c, error, 404);
+    }
+  });
+
+  app.post("/api/loom/inspiration/gallery/copyright-report", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    try {
+      const body = (await c.req.json()) as {
+        itemId?: unknown;
+        reportType?: unknown;
+        contact?: unknown;
+        proofUrl?: unknown;
+        note?: unknown;
+      };
+      const itemId = typeof body.itemId === "string" ? body.itemId.trim() : "";
+      const reportType =
+        body.reportType === "claim" ? "claim" : body.reportType === "takedown" ? "takedown" : null;
+      const contact = typeof body.contact === "string" ? body.contact.trim() : "";
+      const proofUrl = typeof body.proofUrl === "string" ? body.proofUrl.trim() : undefined;
+      const note = typeof body.note === "string" ? body.note.trim() : undefined;
+      if (!itemId || !reportType || !contact) {
+        return c.json({ ok: false, error: "Missing required fields" }, 400);
+      }
+      const res = inspirationService.submitCopyrightReport({
+        itemId,
+        reportType,
+        contact,
+        ...(proofUrl ? { proofUrl } : {}),
+        ...(note ? { note } : {}),
+      });
+      return c.json({ ok: true, id: res.id, status: res.status });
     } catch (error) {
       return jsonError(c, error, 400);
     }
@@ -4099,7 +4372,14 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       const sourceId = c.req.query("sourceId")?.trim() || undefined;
       const q = c.req.query("q")?.trim() || undefined;
       const sortRaw = c.req.query("sort");
-      const sort = sortRaw === "random" ? "random" : sortRaw === "latest" ? "latest" : undefined;
+      const sort =
+        sortRaw === "score"
+          ? "score"
+          : sortRaw === "random"
+            ? "random"
+            : sortRaw === "latest"
+              ? "latest"
+              : undefined;
       const seedRaw = c.req.query("seed");
       const seed = seedRaw ? Number(seedRaw) : undefined;
       const offsetRaw = c.req.query("offset");
@@ -4107,7 +4387,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       const limitRaw = c.req.query("limit");
       const limit = limitRaw ? Number(limitRaw) : undefined;
       return c.json(
-        inspirationService.datavizInspiration.search(
+        await inspirationService.searchDatavizInspirationAsync(
           {
             ...(tone ? { tone } : {}),
             ...(category ? { category } : {}),
@@ -4153,7 +4433,14 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
           ? body.q.trim()
           : undefined;
       const sortRaw = isPlainObject(body) ? body.sort : undefined;
-      const sort = sortRaw === "random" ? "random" : sortRaw === "latest" ? "latest" : undefined;
+      const sort =
+        sortRaw === "score"
+          ? "score"
+          : sortRaw === "random"
+            ? "random"
+            : sortRaw === "latest"
+              ? "latest"
+              : undefined;
       const seed =
         isPlainObject(body) && typeof body.seed === "number" && Number.isFinite(body.seed)
           ? body.seed
@@ -4215,7 +4502,14 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       const sourceId = c.req.query("sourceId")?.trim() || undefined;
       const q = c.req.query("q")?.trim() || undefined;
       const sortRaw = c.req.query("sort");
-      const sort = sortRaw === "random" ? "random" : sortRaw === "latest" ? "latest" : undefined;
+      const sort =
+        sortRaw === "score"
+          ? "score"
+          : sortRaw === "random"
+            ? "random"
+            : sortRaw === "latest"
+              ? "latest"
+              : undefined;
       const seedRaw = c.req.query("seed");
       const seed = seedRaw ? Number(seedRaw) : undefined;
       const offsetRaw = c.req.query("offset");
@@ -4223,7 +4517,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       const limitRaw = c.req.query("limit");
       const limit = limitRaw ? Number(limitRaw) : undefined;
       return c.json(
-        inspirationService.slidesInspiration.search(
+        await inspirationService.searchSlidesInspirationAsync(
           {
             ...(tone ? { tone } : {}),
             ...(category ? { category } : {}),
@@ -4269,7 +4563,14 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
           ? body.q.trim()
           : undefined;
       const sortRaw = isPlainObject(body) ? body.sort : undefined;
-      const sort = sortRaw === "random" ? "random" : sortRaw === "latest" ? "latest" : undefined;
+      const sort =
+        sortRaw === "score"
+          ? "score"
+          : sortRaw === "random"
+            ? "random"
+            : sortRaw === "latest"
+              ? "latest"
+              : undefined;
       const seed =
         isPlainObject(body) && typeof body.seed === "number" && Number.isFinite(body.seed)
           ? body.seed
@@ -4347,7 +4648,9 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       if (!snapshot) {
         return c.json({ ok: false, error: "Official skills catalog unavailable" }, 503);
       }
-      const { localizeOfficialSkillItem } = await import("@designpod/studio-engine/official-skills-mirror");
+      const { localizeOfficialSkillItem } = await import(
+        "@designpod/studio-engine/official-skills-mirror"
+      );
       const items = snapshot.items.map((item) => localizeOfficialSkillItem(item, locale));
       return c.json({
         ok: true,
@@ -4736,7 +5039,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   app.delete("/api/loom/inspiration/daily-report", async (c) => {
     const actor = await requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
-    if (!canManageLocalCli(actor)) {
+    if (!(await canManageLocalCli(actor))) {
       return c.json({ ok: false, error: "Forbidden" }, 403);
     }
     try {
@@ -4825,7 +5128,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   app.post("/api/loom/inspiration/daily-report/sources", async (c) => {
     const actor = await requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
-    if (!canManageLocalCli(actor)) {
+    if (!(await canManageLocalCli(actor))) {
       return c.json({ ok: false, error: "Forbidden" }, 403);
     }
     try {
@@ -4860,7 +5163,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   app.post("/api/loom/inspiration/daily-report/settings", async (c) => {
     const actor = await requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
-    if (!canManageLocalCli(actor)) {
+    if (!(await canManageLocalCli(actor))) {
       return c.json({ ok: false, error: "Forbidden" }, 403);
     }
     try {
@@ -5322,11 +5625,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       const result = await deliverToNotificationChannel(
         decrypted,
         {
-          title: pickLoomText(
-            locale,
-            "DesignPod 连通性测试",
-            "DesignPod Connectivity Test",
-          ),
+          title: pickLoomText(locale, "DesignPod 连通性测试", "DesignPod Connectivity Test"),
           message: pickLoomText(
             locale,
             `你好！渠道「${decrypted.name}」已成功连接到 DesignPod 工作流，现在可以直接在通知节点中选择使用。`,
@@ -5691,6 +5990,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     mediaService,
     mediaReady,
     inspirationService,
+    canvasStore,
     startWorkflowRun: (input) => {
       const spaceKey = sanitizeSegment(input.spaceId) ?? "default";
       const store = getWorkflowStore(input.spaceId);
@@ -5706,6 +6006,12 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       return { id: wfRun.id };
     },
     close: () => {
+      collabClosed = true;
+      if (unsubscribeRealtimeCanvas) {
+        const unsub = unsubscribeRealtimeCanvas;
+        unsubscribeRealtimeCanvas = undefined;
+        void unsub().catch(() => undefined);
+      }
       stopFilePrewarm();
       for (const timer of thumbnailPrewarmTimers.values()) {
         clearTimeout(timer);

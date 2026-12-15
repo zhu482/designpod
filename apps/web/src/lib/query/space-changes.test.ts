@@ -4,7 +4,12 @@ import { expect, it, vi } from "vitest";
 
 vi.mock("./query", () => ({ queryClient: new QueryClient() }));
 
-import { isReadChangeKind, spaceChanged } from "./space-changes";
+import {
+  isReadChangeKind,
+  spaceChanged,
+  subscribeComposerQueueChanged,
+  subscribeLoomProjectsChanged,
+} from "./space-changes";
 
 const key = (...procedure: string[]) => [
   ["user:user-1", "space:space-1", ...procedure],
@@ -48,8 +53,36 @@ it("marks the nested MCP server list stale after a capabilities signal", async (
 it("knows which frames are read changes", () => {
   expect(isReadChangeKind("runs")).toBe(true);
   expect(isReadChangeKind("routines")).toBe(true);
+  expect(isReadChangeKind("loomProjects")).toBe(true);
+  expect(isReadChangeKind("composerQueue")).toBe(true);
   expect(isReadChangeKind("computerUpdates")).toBe(false);
   expect(isReadChangeKind("toString")).toBe(false);
+});
+
+it("notifies open composer listeners when composerQueue changes and cleans up on unsubscribe", async () => {
+  const client = new QueryClient();
+  const listener = vi.fn();
+  const unsubscribe = subscribeComposerQueueChanged(listener);
+
+  await spaceChanged("composerQueue", client);
+  expect(listener).toHaveBeenCalledTimes(1);
+
+  unsubscribe();
+  await spaceChanged("composerQueue", client);
+  expect(listener).toHaveBeenCalledTimes(1);
+});
+
+it("notifies active Canvas listeners when loomProjects changes and cleans up on unsubscribe", async () => {
+  const client = new QueryClient();
+  const listener = vi.fn();
+  const unsubscribe = subscribeLoomProjectsChanged(listener);
+
+  await spaceChanged("loomProjects", client);
+  expect(listener).toHaveBeenCalledTimes(1);
+
+  unsubscribe();
+  await spaceChanged("loomProjects", client);
+  expect(listener).toHaveBeenCalledTimes(1);
 });
 
 it("re-reads a completed run when its signal arrives during the first Activity read", async () => {

@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { agentCli } from "./agent-clis.js";
+import { agentCli, allAgentClis } from "./agent-clis.js";
 
 const tempDirs: string[] = [];
 
@@ -92,6 +92,12 @@ describe("agent-clis native system prompt & tool allowlists", () => {
       expect(cli?.instructionsBakedAtLaunch).toBeUndefined();
       expect(cli?.allowOwnTools).toBeUndefined();
       expect(cli?.allowedOwnTools?.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("does not statically disable acceptsImages on ACP CLIs (capabilities come from live handshake)", () => {
+    for (const cli of allAgentClis()) {
+      expect(cli.acceptsImages).toBe(true);
     }
   });
 });

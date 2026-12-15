@@ -214,7 +214,7 @@ export const loomTools: ConnectorTool[] = [
         },
         aspect_ratio: {
           type: "string",
-          description: "Ratio: '1:1', '16:9', '9:16', '3:4', '4:3'.",
+          description: "Ratio: '1:1', '16:9', '9:16', '3:4', '4:3', '2:3', '3:2', '21:9'.",
         },
         resolution: {
           type: "string",
@@ -267,10 +267,35 @@ export const loomTools: ConnectorTool[] = [
           type: "string",
           description: "Optional DESIGN.md ID for webpage photo style alignment.",
         },
+        poster_mode: {
+          type: "string",
+          enum: ["auto", "direct", "bypass", "layered"],
+          description:
+            "Poster pipeline mode (kind='image', not for_webpage): 'direct' forces the built-in Poster Director (gallery ref search + 保骨换血 ideation + QA); 'layered' builds a clean text-free plate/cutout; 'bypass' skips rewriting ONLY when the user supplied a verbatim detailed prompt; 'auto' is the default.",
+        },
+        poster_track: {
+          type: "string",
+          enum: ["auto", "commercial", "concept"],
+          description:
+            "Optional poster track hint: 'commercial' (product/KV adapting a gallery reference) or 'concept' (original visual metaphor without reference).",
+        },
+        edit_mode: {
+          type: "string",
+          enum: ["refine", "extend"],
+          description:
+            "Poster follow-up edit mode when passing an anchor poster in reference_images: 'refine' keeps composition for targeted text/color edits; 'extend' adapts the anchor hero to a new aspect ratio.",
+        },
+        reference_strategy: {
+          type: "string",
+          enum: ["library_first", "library_only", "inspiration_only", "off"],
+          description:
+            "Unified reference sourcing strategy (default 'library_first'): check Personal Asset Library first and supplement remaining slots from Public Inspiration; 'library_only' uses only Personal Library; 'inspiration_only' uses only Public Inspiration; 'off' disables automatic reference lookup.",
+        },
         prompt: {
           type: "string",
           minLength: 1,
-          description: "Emit AFTER `kind` and `title`. Visual/motion prompt.",
+          description:
+            "Emit AFTER `kind` and `title`. For short/open poster requests (kind='image', not for_webpage), pass the user's concise subject/copy brief (and poster_mode='direct') instead of pre-expanding into a long generic photography prompt so the built-in Poster Director can retrieve gallery references and compose art direction.",
         },
       },
       required: ["kind", "prompt"],
@@ -1320,6 +1345,12 @@ export const loomTools: ConnectorTool[] = [
           items: { type: "string" },
           description: "Inspiration refs.",
         },
+        reference_strategy: {
+          type: "string",
+          enum: ["library_first", "library_only", "inspiration_only", "off"],
+          description:
+            "Unified reference sourcing strategy (default 'library_first'): prioritize Personal Asset Library & custom DESIGN.md first, supplementing with Public Inspiration when needed; 'library_only' restricts to Personal Library/custom DESIGN.md; 'inspiration_only' uses Public Inspiration; 'off' disables auto-reference lookup.",
+        },
         media_tier: {
           type: "string",
           enum: ["auto", "code-only", "image-only", "full-media"],
@@ -1977,7 +2008,9 @@ export const loomTools: ConnectorTool[] = [
         action: {
           type: "string",
           enum: [
+            "get_schema",
             "search_gallery",
+            "similar_gallery",
             "get_gallery_facets",
             "get_gallery_item",
             "add_to_canvas",
@@ -2007,7 +2040,74 @@ export const loomTools: ConnectorTool[] = [
           items: { type: "string" },
           description: "2-5 ZH/EN terms.",
         },
-        item_id: { type: "string", description: "Gallery item ID." },
+        channel: {
+          type: "string",
+          enum: ["visual", "web", "slides", "dataviz"],
+          description: "Optional inspiration channel for similar_gallery (defaults to visual).",
+        },
+        item_id: {
+          type: "string",
+          description: "Gallery item ID (or seed ID for similar_gallery).",
+        },
+        search_id: {
+          type: "string",
+          description: "Optional searchId from search_gallery for telemetry linkage.",
+        },
+        domain: {
+          type: "string",
+          enum: ["all", "editorial_poster", "object_space", "portrait_char", "illus_graphic"],
+          description: "Aesthetic transfer domain hard lock for visual gallery.",
+        },
+        skeleton: {
+          type: "string",
+          enum: [
+            "all",
+            "symmetrical",
+            "centered",
+            "asymmetrical",
+            "grid",
+            "framed",
+            "fullbleed",
+            "collage",
+          ],
+          description: "Composition skeleton preference for visual gallery.",
+        },
+        has_text: {
+          type: "string",
+          enum: ["all", "yes", "no"],
+          description: "Typography presence preference for visual gallery.",
+        },
+        angle: {
+          type: "string",
+          enum: ["all", "top_down", "low_angle", "eye_level", "flat"],
+          description: "Camera angle preference for visual gallery.",
+        },
+        exclude_words: {
+          type: "array",
+          maxItems: 10,
+          items: { type: "string" },
+          description:
+            "Concrete object words to exclude so references never copy the target subject.",
+        },
+        colors: {
+          type: "array",
+          maxItems: 3,
+          items: {
+            type: "object",
+            properties: {
+              hex: { type: "string" },
+              pct: { type: "number" },
+            },
+            required: ["hex"],
+          },
+          description: "Optional CIELAB target palette swatches and coverage percentages.",
+        },
+        mix_alpha: {
+          type: "number",
+          minimum: 0.25,
+          maximum: 1.0,
+          description: "Seed image weight for similar_gallery image+text remix (default 0.65).",
+        },
         source: { type: "string", description: "Gallery source." },
         source_id: { type: "string", description: "Web/news source ID." },
         model: { type: "string", description: "Generator model filter." },

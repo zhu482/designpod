@@ -37,6 +37,7 @@ import {
   LoomExploreFilterSidebar,
   resolveExploreLabel,
 } from "./LoomExploreFilterSidebar";
+import { GalleryCardBottomAction } from "./LoomGalleryCardOverlay";
 import { LoomWebDetailModal } from "./LoomWebDetailModal";
 
 export type GalleryChannel = "visual" | "web" | "dataviz" | "slides" | "design-system";
@@ -425,46 +426,14 @@ const WebInspirationCard = memo(function WebInspirationCard({
           ) : null}
         </button>
 
-        {/* Clean Hover Action Scrim (Matches Design System Pure Cards) */}
-        {!hideExtractDesignSystem || onAddToCanvas ? (
-          <div
-            className={`pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-end gap-1.5 bg-gradient-to-t from-black/65 via-black/25 to-transparent px-3 pt-8 pb-2.5 transition-opacity duration-150 ${
-              extracting
-                ? "opacity-100"
-                : "opacity-0 group-hover:opacity-100 focus-within:opacity-100"
-            }`}
-          >
-            {!hideExtractDesignSystem ? (
-              <button
-                type="button"
-                disabled={extracting}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onExtractDesignSystem(item);
-                }}
-                className="pointer-events-auto inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full bg-neutral-950 px-3 text-label font-medium text-white shadow-sm ring-1 ring-white/15 transition-colors hover:bg-neutral-900 disabled:opacity-65"
-              >
-                {extracting ? (
-                  <LoaderCircle className="size-3 animate-spin" />
-                ) : (
-                  <Pipette className="size-3" />
-                )}
-                <span>{extracting ? t`Extracting…` : t`Extract Spec`}</span>
-              </button>
-            ) : onAddToCanvas ? (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onAddToCanvas(item);
-                }}
-                className="pointer-events-auto inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full bg-neutral-950 px-3 text-label font-medium text-white shadow-sm ring-1 ring-white/15 transition-colors hover:bg-neutral-900"
-              >
-                <Layers className="size-3" />
-                <span>{t`Add to canvas`}</span>
-              </button>
-            ) : null}
-          </div>
+        {/* Unified Bottom-Centered Primary Action */}
+        {onAddToCanvas ? (
+          <GalleryCardBottomAction
+            label={t`Add to canvas`}
+            onClick={() => {
+              void onAddToCanvas(item);
+            }}
+          />
         ) : null}
       </div>
 
@@ -517,7 +486,7 @@ export function LoomWebInspirationView({
   fullSiteCount?: number;
   visualGalleryEnabled?: boolean;
   searchQuery: string;
-  sort: "latest" | "random";
+  sort: "score" | "latest" | "random";
   seed: number;
   refreshSignal: number;
   onSwitchChannel: (channel: GalleryChannel) => void;
@@ -554,6 +523,7 @@ export function LoomWebInspirationView({
   const [loadingMore, setLoadingMore] = useState(false);
   const [extractingId, setExtractingId] = useState<string | null>(null);
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+  const [detailOverrideItem, setDetailOverrideItem] = useState<WebInspirationItem | null>(null);
   const [columnCount, setColumnCount] = useState(3);
 
   const extractingIdRef = useRef<string | null>(null);
@@ -681,16 +651,10 @@ export function LoomWebInspirationView({
       if (opts?.forceRefresh) onRefreshingChange?.(true);
       try {
         const res = isDatavizMode
-          ? opts?.forceRefresh
-            ? await loomInspirationApi.refreshDatavizInspiration(query)
-            : await loomInspirationApi.searchDatavizInspiration(query)
+          ? await loomInspirationApi.searchDatavizInspiration(query)
           : isSlidesMode
-            ? opts?.forceRefresh
-              ? await loomInspirationApi.refreshSlidesInspiration(query)
-              : await loomInspirationApi.searchSlidesInspiration(query)
-            : opts?.forceRefresh
-              ? await loomInspirationApi.refreshWebInspiration(query)
-              : await loomInspirationApi.searchWebInspiration(query);
+            ? await loomInspirationApi.searchSlidesInspiration(query)
+            : await loomInspirationApi.searchWebInspiration(query);
         if (!append) {
           if (!res.refreshing && res.items.length > 0) {
             webInspirationCache.set(cacheKey, res);
@@ -908,33 +872,51 @@ export function LoomWebInspirationView({
     [data?.webScopeCounts, fullSiteCount, t],
   );
 
-  const toneOptions: readonly ExploreSegmentedOption<"all" | WebInspirationTone>[] = useMemo(
-    () => [
+  const toneOptions: readonly ExploreSegmentedOption<"all" | WebInspirationTone>[] = useMemo(() => {
+    const apiTones = data?.tones ?? [];
+    const base: ExploreSegmentedOption<"all" | WebInspirationTone>[] = [
       { id: "all", label: msg`All` },
-      {
-        id: "light",
-        label: msg`Light`,
-        title: data?.toneCounts ? `${t`Light`} (${data.toneCounts.light})` : undefined,
-        icon: (
-          <span
-            aria-hidden="true"
-            className="size-2.5 shrink-0 rounded-full border border-black/20 bg-white"
-          />
-        ),
-      },
-      {
-        id: "dark",
-        label: msg`Dark`,
-        title: data?.toneCounts ? `${t`Dark`} (${data.toneCounts.dark})` : undefined,
-        icon: (
-          <span
-            aria-hidden="true"
-            className="size-2.5 shrink-0 rounded-full border border-white/25 bg-primary"
-          />
-        ),
-      },
-    ],
-    [data?.toneCounts, t],
+    ];
+    for (const entry of apiTones) {
+      if (entry.value === "light") {
+        base.push({
+          id: "light",
+          label: msg`Light`,
+          title: `${t`Light`} (${entry.count})`,
+          icon: (
+            <span
+              aria-hidden="true"
+              className="size-2.5 shrink-0 rounded-full border border-black/20 bg-white"
+            />
+          ),
+        });
+      } else if (entry.value === "dark") {
+        base.push({
+          id: "dark",
+          label: msg`Dark`,
+          title: `${t`Dark`} (${entry.count})`,
+          icon: (
+            <span
+              aria-hidden="true"
+              className="size-2.5 shrink-0 rounded-full border border-white/25 bg-primary"
+            />
+          ),
+        });
+      }
+    }
+    return base;
+  }, [data?.tones, t]);
+
+  const dynamicHueOptions = useMemo(() => {
+    const apiHues = data?.hues ?? [];
+    return apiHues
+      .map((entry) => DESIGN_SYSTEM_HUE_OPTIONS.find((o) => o.id === entry.value))
+      .filter((o): o is (typeof DESIGN_SYSTEM_HUE_OPTIONS)[number] => Boolean(o));
+  }, [data?.hues]);
+
+  const dynamicHueCounts = useMemo(
+    () => Object.fromEntries((data?.hues ?? []).map((entry) => [entry.value, entry.count])),
+    [data?.hues],
   );
 
   // Dynamically linked categories matching active platform & web scope
@@ -1127,15 +1109,13 @@ export function LoomWebInspirationView({
           }
         >
           <ExploreFilterGrid>
-            {!isAppCarrier ? (
-              <ExploreFilterPill
-                title={allCategoryLabel}
-                active={category === undefined}
-                onClick={() => setCategory(undefined)}
-              >
-                <span className="truncate">{allCategoryLabel}</span>
-              </ExploreFilterPill>
-            ) : null}
+            <ExploreFilterPill
+              title={allCategoryLabel}
+              active={category === undefined}
+              onClick={() => setCategory(undefined)}
+            >
+              <span className="truncate">{allCategoryLabel}</span>
+            </ExploreFilterPill>
             {displayedCategories.map((cat) => {
               const active = category === cat.value;
               const catLabel = localizeWebBucketLabel(cat.value, i18n);
@@ -1153,78 +1133,60 @@ export function LoomWebInspirationView({
           </ExploreFilterGrid>
         </ExploreFilterSection>
 
-        {/* 3.5 Color Polarity (UI / Dataviz / Slides) */}
-        <ExploreFilterSection title={t`Theme Tone`}>
-          <ExploreSegmentedBar
-            ariaLabel={t`Theme Tone`}
-            columns={3}
-            options={toneOptions}
-            activeId={tone}
-            onSelect={setTone}
-          />
-        </ExploreFilterSection>
+        {/* 3.5 Color Polarity — 100% online API driven */}
+        {toneOptions.length > 1 ? (
+          <ExploreFilterSection title={t`Theme Tone`}>
+            <ExploreSegmentedBar
+              ariaLabel={t`Theme Tone`}
+              columns={toneOptions.length <= 2 ? 2 : toneOptions.length === 3 ? 3 : 4}
+              options={toneOptions}
+              activeId={tone}
+              onSelect={setTone}
+            />
+          </ExploreFilterSection>
+        ) : null}
 
-        {/* 3.6 Brand Hue Swatches (UI mode only: 7-hue color strip) */}
-        {isWebMode ? (
-          <ExploreFilterSection title={t`Brand Hue`}>
+        {/* 3.6 Brand Hue Swatches — 100% online API driven */}
+        {isWebMode && dynamicHueOptions.length > 0 ? (
+          <ExploreFilterSection
+            title={t`Brand Hue`}
+            actionLabel={colorHue ? t`All` : undefined}
+            onAction={() => setColorHue("")}
+          >
             <ExploreBrandHueRow
               ariaLabel={t`Brand Hue`}
-              options={DESIGN_SYSTEM_HUE_OPTIONS}
+              options={dynamicHueOptions}
+              counts={dynamicHueCounts}
+              showCounts
               activeId={colorHue}
               onSelect={setColorHue}
             />
           </ExploreFilterSection>
         ) : null}
 
-        {/* 4. Visual Style (Website Sections use 8 Design System styles; App carrier uses 8 App styles; Dataviz/Slides use data.styles) */}
-        {isWebsiteSectionCarrier ? (
+        {/* 4. Visual Style — 100% online API driven (zero hardcoded fallback lists) */}
+        {styles.length > 0 ? (
           <ExploreFilterSection title={t`Visual Style`}>
             <ExploreFilterGrid>
-              {DESIGN_SYSTEM_STYLE_OPTIONS.map((opt) => {
-                const active = style === opt.id;
-                const styleLabel = resolveExploreLabel(
-                  opt.label,
-                  DESIGN_SYSTEM_STYLE_ZH_FALLBACK[opt.id],
-                  i18n,
-                );
-                return (
-                  <ExploreFilterPill
-                    key={opt.id}
-                    title={styleLabel}
-                    active={active}
-                    onClick={() => setStyle(active ? undefined : opt.id)}
-                  >
-                    <span className="truncate">{styleLabel}</span>
-                  </ExploreFilterPill>
-                );
-              })}
-            </ExploreFilterGrid>
-          </ExploreFilterSection>
-        ) : isAppCarrier ? (
-          <ExploreFilterSection title={t`Visual Style`}>
-            <ExploreFilterGrid>
-              {APP_STYLE_OPTIONS.map((opt) => {
-                const active = style === opt.id;
-                const styleLabel = resolveExploreLabel(opt.label, opt.zhFallback, i18n);
-                return (
-                  <ExploreFilterPill
-                    key={opt.id}
-                    title={styleLabel}
-                    active={active}
-                    onClick={() => setStyle(active ? undefined : opt.id)}
-                  >
-                    <span className="truncate">{styleLabel}</span>
-                  </ExploreFilterPill>
-                );
-              })}
-            </ExploreFilterGrid>
-          </ExploreFilterSection>
-        ) : styles.length > 0 ? (
-          <ExploreFilterSection title={t`Visual Style`}>
-            <ExploreFilterGrid>
+              <ExploreFilterPill
+                active={style === undefined}
+                onClick={() => setStyle(undefined)}
+              >
+                <span className="truncate">{t`All`}</span>
+              </ExploreFilterPill>
               {styles.map((st) => {
                 const active = style === st.value;
-                const styleLabel = localizeWebBucketLabel(st.value, i18n);
+                const appPreset = APP_STYLE_OPTIONS.find((opt) => opt.id === st.value);
+                const dsPreset = DESIGN_SYSTEM_STYLE_OPTIONS.find((opt) => opt.id === st.value);
+                const styleLabel = appPreset
+                  ? resolveExploreLabel(appPreset.label, appPreset.zhFallback, i18n)
+                  : dsPreset
+                    ? resolveExploreLabel(
+                        dsPreset.label,
+                        DESIGN_SYSTEM_STYLE_ZH_FALLBACK[dsPreset.id],
+                        i18n,
+                      )
+                    : localizeWebBucketLabel(st.value, i18n);
                 return (
                   <ExploreFilterPill
                     key={st.value}
@@ -1368,9 +1330,20 @@ export function LoomWebInspirationView({
         )}
       </main>
 
-      {/* Split Editorial Detail Modal (Mobbin-style) */}
+      {/* Split Editorial Detail Modal (Mobbin-style + Similar Aesthetics Waterfall) */}
       <LoomWebDetailModal
-        item={selectedIdx !== null ? (items[selectedIdx] ?? null) : null}
+        item={detailOverrideItem ?? (selectedIdx !== null ? (items[selectedIdx] ?? null) : null)}
+        channel={isDatavizMode ? "dataviz" : isSlidesMode ? "slides" : "web"}
+        searchId={data?.searchId}
+        onSelectItem={(nextItem) => {
+          const foundIdx = items.findIndex((it) => it.id === nextItem.id);
+          if (foundIdx >= 0) {
+            setDetailOverrideItem(null);
+            setSelectedIdx(foundIdx);
+          } else {
+            setDetailOverrideItem(nextItem);
+          }
+        }}
         index={selectedIdx ?? 0}
         total={items.length}
         prevThumbnailUrl={
@@ -1387,18 +1360,26 @@ export function LoomWebInspirationView({
             : undefined
         }
         hideExtractDesignSystem={isDatavizMode}
-        onClose={() => setSelectedIdx(null)}
+        onClose={() => {
+          setSelectedIdx(null);
+          setDetailOverrideItem(null);
+        }}
         onPrev={
           items.length > 1
-            ? () =>
+            ? () => {
+                setDetailOverrideItem(null);
                 setSelectedIdx((prev) =>
                   prev !== null ? (prev - 1 + items.length) % items.length : 0,
-                )
+                );
+              }
             : undefined
         }
         onNext={
           items.length > 1
-            ? () => setSelectedIdx((prev) => (prev !== null ? (prev + 1) % items.length : 0))
+            ? () => {
+                setDetailOverrideItem(null);
+                setSelectedIdx((prev) => (prev !== null ? (prev + 1) % items.length : 0));
+              }
             : undefined
         }
         extracting={

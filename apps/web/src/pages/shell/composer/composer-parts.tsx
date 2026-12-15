@@ -1,10 +1,10 @@
-import type { MessageDescriptor } from "@lingui/core";
-import { msg } from "@lingui/core/macro";
-import { useLingui } from "@lingui/react/macro";
 import type { AgentSkillCatalogEntry } from "@designpod/contracts";
 import type { ComposerMention, SLASH_ACTIONS, SlashActionId } from "@designpod/core";
 import { mentionChipKey, truncateSlashDescription } from "@designpod/core";
 import { Button } from "@designpod/ui-web";
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import {
   ArrowUp,
   AudioLines,
@@ -85,11 +85,7 @@ export function PendingAttachmentChips({
   return (
     <div
       data-testid="pending-attachments-strip"
-      className={
-        embedded
-          ? "contents"
-          : "mb-1.5 flex flex-wrap items-center gap-2 px-4 pt-3"
-      }
+      className={embedded ? "contents" : "mb-1.5 flex flex-wrap items-center gap-2 px-4 pt-3"}
     >
       {attachments.map((attachment) => {
         if (attachment.previewUrl) {
@@ -628,6 +624,7 @@ export function ComposerActions({
   talkDisabled,
   sendDisabled,
   stopDisabled,
+  stopTitle,
   sendColors,
   modelPicker,
   onSend,
@@ -644,6 +641,7 @@ export function ComposerActions({
   talkDisabled: boolean;
   sendDisabled: boolean | undefined;
   stopDisabled: boolean;
+  stopTitle?: string;
   /** Optional custom bubble palette override; defaults to Obsidian primary anchor. */
   sendColors?: { background: string; foreground: string };
   modelPicker?: ReactNode;
@@ -675,7 +673,7 @@ export function ComposerActions({
             <Button
               size="icon"
               aria-label={t`Stop`}
-              title={t`Stop`}
+              title={stopTitle ?? t`Stop`}
               disabled={stopDisabled}
               onClick={onStop}
               className="shrink-0 rounded-full bg-primary text-primary-foreground shadow-[0_4px_12px_rgba(20,21,24,0.18)] transition-all hover:bg-primary-hover active:scale-95"

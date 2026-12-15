@@ -948,8 +948,12 @@ export type LoomFigmaRenderMode = "official-rest-svg" | "offline-kiwi";
 
 export interface LoomFigmaTokenStatus {
   readonly configured: boolean;
-  /** `env` when the token comes from the server's FIGMA_API_KEY rather than this user. */
-  readonly origin?: "user" | "env" | undefined;
+  /**
+   * `user`: this member's own token.
+   * `space`: inherited from a Space owner on the team host (read-only for other members).
+   * `env`: from the server's FIGMA_API_KEY / FIGMA_TOKEN environment variable.
+   */
+  readonly origin?: "user" | "space" | "env" | undefined;
   readonly accountLabel?: string | undefined;
   readonly maskedToken?: string | undefined;
   readonly configuredAt?: string | undefined;

@@ -30,6 +30,8 @@ import type {
   PromptGallerySafetyResponse,
   PromptGallerySearchInput,
   PromptGallerySearchResponse,
+  PromptGallerySimilarInput,
+  PromptGallerySimilarResponse,
   UpdatePromptGallerySafetyInput,
   WebInspirationQueryInput,
   WebInspirationResponse,
@@ -40,6 +42,12 @@ import {
   resolveDatavizInspirationMirrorBase,
   resolveSlidesInspirationMirrorBase,
 } from "../cloud-mirror.js";
+import type {
+  CloudChannelSimilarInput,
+  CloudChannelSimilarResponse,
+  CloudInspirationSchema,
+} from "./cloud-search-client.js";
+import { CloudAestheticSearchClient } from "./cloud-search-client.js";
 import { PromptGalleryCollector } from "./collector.js";
 import { isValidReportDate } from "./daily-report/report.js";
 import { DailyReportService } from "./daily-report/service.js";
@@ -55,13 +63,14 @@ import {
   ensureGallerySeedFile,
   resolveSeedFile,
 } from "./seed-import.js";
-import type { AspectBucket, GallerySort } from "./store.js";
+import type { AspectBucket, CopyrightReportInput, GallerySort } from "./store.js";
 import {
   ASPECT_BUCKETS,
   classifyAspect,
   PROMPT_GALLERY_DEFAULT_LIMIT,
   PromptGalleryStore,
   promptGalleryDbPath,
+  submitCopyrightReport,
 } from "./store.js";
 import type { PurposeBucket, StyleBucket } from "./taxonomy.js";
 import {
@@ -165,6 +174,7 @@ export class LoomInspirationService {
   readonly jimengDb: JimengGalleryDb;
   readonly jimengThumbs: JimengThumbService;
   readonly thumbProxy: ThumbProxy;
+  readonly cloudSearch: CloudAestheticSearchClient;
   readonly collector: PromptGalleryCollector;
   readonly dailyReport: DailyReportService;
   readonly webInspiration: WebInspirationService;
@@ -199,9 +209,9 @@ export class LoomInspirationService {
       jimeng: this.jimeng,
       inspirationDir: this.inspirationDir,
     });
-    this.thumbProxy = new ThumbProxy({
-      diskCacheDir: path.join(this.inspirationDir, "thumbs", "external"),
-    });
+    // Visual gallery assets stream directly via browser CDN cache; do not hoard thumbnails on disk.
+    this.thumbProxy = new ThumbProxy({});
+    this.cloudSearch = new CloudAestheticSearchClient();
     this.collector = new PromptGalleryCollector({
       inspirationDir: this.inspirationDir,
       resourcesDir: this.#resourcesDir,
@@ -334,6 +344,9 @@ export class LoomInspirationService {
   }
 
   async searchGallery(input: PromptGallerySearchInput): Promise<PromptGallerySearchResponse> {
+    if (this.cloudSearch.isConfigured() && input.source !== "jimeng") {
+      return this.cloudSearch.searchVisual(input);
+    }
     this.ensureSeeded();
     const limit = Math.min(
       100,
@@ -347,7 +360,8 @@ export class LoomInspirationService {
     if (aspect && !(ASPECT_BUCKETS as readonly string[]).includes(aspect)) {
       throw new Error(`invalid aspect: ${aspect}`);
     }
-    const sort = input.sort === "random" ? ("random" as GallerySort) : ("latest" as GallerySort);
+    const sort: GallerySort =
+      input.sort === "random" ? "random" : input.sort === "latest" ? "latest" : "score";
     const safety = loadSafety(this.inspirationDir);
 
     const r = this.store.search({
@@ -359,6 +373,10 @@ export class LoomInspirationService {
       ...(purpose ? { purpose: purpose as PurposeBucket } : {}),
       ...(styles ? { styles } : {}),
       ...(aspect ? { aspect: aspect as AspectBucket } : {}),
+      ...(input.tone && (input.tone === "light" || input.tone === "dark")
+        ? { tone: input.tone }
+        : {}),
+      ...(input.hue?.trim() ? { hue: input.hue.trim() } : {}),
       sort,
       ...(typeof input.seed === "number" && Number.isInteger(input.seed)
         ? { seed: input.seed }
@@ -417,6 +435,56 @@ export class LoomInspirationService {
     return this.store.item(id);
   }
 
+  async getGalleryItemAsync(
+    id: string,
+    searchId?: string,
+    rankPos?: number,
+  ): Promise<PromptGalleryItem | null> {
+    if (this.cloudSearch.isConfigured()) {
+      const cloudItem = await this.cloudSearch.getVisualItemPayload(id, searchId, rankPos);
+      if (cloudItem) return cloudItem;
+    }
+    return this.getGalleryItem(id);
+  }
+
+  async getSimilarGallery(input: PromptGallerySimilarInput): Promise<PromptGallerySimilarResponse> {
+    if (!this.cloudSearch.isConfigured()) {
+      return { seedId: input.seedId, items: [] };
+    }
+    return this.cloudSearch.similarVisual(input);
+  }
+
+  submitCopyrightReport(input: CopyrightReportInput): {
+    readonly id: number;
+    readonly status: "pending";
+  } {
+    this.ensureSeeded();
+    return submitCopyrightReport(promptGalleryDbPath(this.inspirationDir), input);
+  }
+
+  async getVisualInspirationImage(
+    filename: string,
+  ): Promise<{ readonly body: Buffer; readonly contentType: string } | null> {
+    const safe = path.basename(filename);
+    if (!safe || safe !== filename || !/\.(jpg|jpeg|png|webp)$/i.test(safe)) return null;
+    const candidates = [
+      path.join(this.inspirationDir, "training-v1", "harvest_2026_10k", "images", safe),
+      path.join(this.inspirationDir, "training-v1", "harvest_modern_200", "images", safe),
+      path.join(this.inspirationDir, "curated-global", "images", safe),
+      path.join(this.inspirationDir, "curated-global", "images_curated_cn", safe),
+    ];
+    for (const p of candidates) {
+      if (fs.existsSync(p)) {
+        const body = await fs.promises.readFile(p);
+        const ext = path.extname(p).toLowerCase();
+        const contentType =
+          ext === ".webp" ? "image/webp" : ext === ".png" ? "image/png" : "image/jpeg";
+        return { body, contentType };
+      }
+    }
+    return null;
+  }
+
   getGalleryFacets(input: PromptGalleryFacetsInput): PromptGalleryFacetsResponse {
     this.ensureSeeded();
     const purpose = input.purpose?.trim() || undefined;
@@ -437,6 +505,15 @@ export class LoomInspirationService {
       ...(aspect ? { aspect: aspect as AspectBucket } : {}),
       safety,
     });
+  }
+
+  async getGalleryFacetsAsync(
+    input: PromptGalleryFacetsInput,
+  ): Promise<PromptGalleryFacetsResponse> {
+    if (this.cloudSearch.isConfigured()) {
+      return this.cloudSearch.getVisualFacets();
+    }
+    return this.getGalleryFacets(input);
   }
 
   startCollect(): PromptGalleryCollectStatus {
@@ -669,6 +746,126 @@ export class LoomInspirationService {
     return this.dailyReport.refreshNativeAiDigest(date, locale);
   }
 
+  async getInspirationSchemaAsync(): Promise<CloudInspirationSchema> {
+    if (this.cloudSearch.isConfigured()) {
+      return this.cloudSearch.getSchema();
+    }
+    const visualFacets = this.getGalleryFacets({});
+    const webRes = this.webInspiration.search({ limit: 1 });
+    const slidesRes = this.slidesInspiration.search({ limit: 1 });
+    const datavizRes = this.datavizInspiration.search({ limit: 1 });
+    return {
+      version: "2.0-local",
+      channels: [
+        {
+          id: "visual",
+          total: visualFacets.purposes.reduce((acc, p) => acc + p.count, 0),
+          vectorBacked: false,
+          supportsSimilar: false,
+          facets: {
+            categories: visualFacets.purposes,
+            styles: visualFacets.styles,
+            aspects: visualFacets.aspects,
+          },
+        },
+        {
+          id: "web",
+          total: webRes.total,
+          vectorBacked: false,
+          supportsSimilar: false,
+          facets: {
+            categories: webRes.categories,
+            styles: webRes.styles,
+          },
+        },
+        {
+          id: "slides",
+          total: slidesRes.total,
+          vectorBacked: false,
+          supportsSimilar: false,
+          facets: {
+            categories: slidesRes.categories,
+            styles: slidesRes.styles,
+          },
+        },
+        {
+          id: "dataviz",
+          total: datavizRes.total,
+          vectorBacked: false,
+          supportsSimilar: false,
+          facets: {
+            categories: datavizRes.categories,
+            styles: datavizRes.styles,
+          },
+        },
+      ],
+    };
+  }
+
+  async searchWebInspirationAsync(
+    input: WebInspirationQueryInput = {},
+    options?: { diversify?: boolean; locale?: string | null },
+  ): Promise<WebInspirationResponse> {
+    if (this.cloudSearch.isConfigured()) {
+      return this.cloudSearch.searchChannel("web", input);
+    }
+    return this.searchWebInspiration(input, options);
+  }
+
+  async getWebInspirationItemAsync(id: string, searchId?: string) {
+    if (this.cloudSearch.isConfigured()) {
+      const item = await this.cloudSearch.getChannelItem(id, searchId);
+      if (item) return item;
+    }
+    return this.getWebInspirationItem(id);
+  }
+
+  async searchDatavizInspirationAsync(
+    input: WebInspirationQueryInput = {},
+    options?: { diversify?: boolean; locale?: string | null },
+  ): Promise<WebInspirationResponse> {
+    if (this.cloudSearch.isConfigured()) {
+      return this.cloudSearch.searchChannel("dataviz", input);
+    }
+    return this.searchDatavizInspiration(input, options);
+  }
+
+  async getDatavizInspirationItemAsync(id: string, searchId?: string) {
+    if (this.cloudSearch.isConfigured()) {
+      const item = await this.cloudSearch.getChannelItem(id, searchId);
+      if (item) return item;
+    }
+    return this.getDatavizInspirationItem(id);
+  }
+
+  async searchSlidesInspirationAsync(
+    input: WebInspirationQueryInput = {},
+    options?: { diversify?: boolean; locale?: string | null },
+  ): Promise<WebInspirationResponse> {
+    if (this.cloudSearch.isConfigured()) {
+      return this.cloudSearch.searchChannel("slides", input);
+    }
+    return this.searchSlidesInspiration(input, options);
+  }
+
+  async getSlidesInspirationItemAsync(id: string, searchId?: string) {
+    if (this.cloudSearch.isConfigured()) {
+      const item = await this.cloudSearch.getChannelItem(id, searchId);
+      if (item) return item;
+    }
+    return this.getSlidesInspirationItem(id);
+  }
+
+  async getSimilarChannelAsync(
+    channel: "web" | "slides" | "dataviz",
+    input: CloudChannelSimilarInput,
+  ): Promise<CloudChannelSimilarResponse> {
+    if (!this.cloudSearch.isConfigured()) {
+      return { channel, seedId: input.seedId, items: [] };
+    }
+    return this.cloudSearch.similarChannel(channel, input);
+  }
+
   searchWebInspiration(
     input: WebInspirationQueryInput = {},
     options?: { diversify?: boolean; locale?: string | null },
@@ -735,17 +932,10 @@ export class LoomInspirationService {
    * Anchor 1 (Cover/Section) + Anchor 2 (Metrics/Chart) + Anchor 3 (Architecture/Bento/Case).
    * AI inspects all 3 anchors in one tool turn to lock a consistent deck-level DESIGN.md.
    */
-  pickSlidesAnchorSet(input: {
+  private resolveSlidesAnchorStyle(input: {
     readonly style?: string | undefined;
-    readonly tone?: "light" | "dark" | "all" | undefined;
     readonly q?: string | undefined;
-    readonly seed?: number | undefined;
-  }): {
-    readonly aesthetic: string;
-    readonly tone: "light" | "dark" | "all";
-    readonly totalInAesthetic: number;
-    readonly items: ReturnType<WebInspirationService["search"]>["items"];
-  } {
+  }): string {
     const aliasMap: Record<string, string> = {
       "swiss-international": "国际瑞士网格",
       swiss: "国际瑞士网格",
@@ -784,26 +974,19 @@ export class LoomInspirationService {
         resolvedStyle = "科技发布会";
       }
     }
-    if (!resolvedStyle) {
-      resolvedStyle = "国际瑞士网格";
-    }
-    const tone = input.tone === "light" || input.tone === "dark" ? input.tone : "all";
+    return resolvedStyle ?? "国际瑞士网格";
+  }
 
-    const poolRes = this.slidesInspiration.search(
-      {
-        style: resolvedStyle,
-        ...(tone !== "all" ? { tone } : {}),
-        limit: 160,
-        ...(input.seed !== undefined ? { sort: "random" as const, seed: input.seed } : {}),
-      },
-      { diversify: true },
-    );
-    const pool = poolRes.items;
+  private selectSlidesAnchorItems(
+    pool: ReturnType<WebInspirationService["search"]>["items"],
+    total: number,
+    aesthetic: string,
+    tone: "light" | "dark" | "all",
+  ) {
     const scoreOf = (it: (typeof pool)[number]): number => {
       const tax = it.taxonomy as { aestheticScore?: number } | undefined;
       return typeof tax?.aestheticScore === "number" ? tax.aestheticScore : 7;
     };
-    // Prefer 8-9pt top picks for Deck DESIGN.md anchors, falling back to 7pt if sparse
     const ranked = [...pool].sort((a, b) => scoreOf(b) - scoreOf(a));
     const topPool = ranked.filter((it) => scoreOf(it) >= 8);
     const primaryPool = topPool.length >= 3 ? topPool : ranked;
@@ -832,10 +1015,55 @@ export class LoomInspirationService {
       }
     }
     return {
-      aesthetic: resolvedStyle,
+      aesthetic,
       tone,
-      totalInAesthetic: poolRes.total,
+      totalInAesthetic: total,
       items: picked,
     };
+  }
+
+  async pickSlidesAnchorSetAsync(input: {
+    readonly style?: string | undefined;
+    readonly tone?: "light" | "dark" | "all" | undefined;
+    readonly q?: string | undefined;
+    readonly seed?: number | undefined;
+  }) {
+    const resolvedStyle = this.resolveSlidesAnchorStyle(input);
+    const tone = input.tone === "light" || input.tone === "dark" ? input.tone : "all";
+    const poolRes = await this.searchSlidesInspirationAsync(
+      {
+        style: resolvedStyle,
+        ...(tone !== "all" ? { tone } : {}),
+        limit: 60,
+        ...(input.seed !== undefined ? { sort: "random" as const, seed: input.seed } : {}),
+      },
+      { diversify: true },
+    );
+    return this.selectSlidesAnchorItems(poolRes.items, poolRes.total, resolvedStyle, tone);
+  }
+
+  pickSlidesAnchorSet(input: {
+    readonly style?: string | undefined;
+    readonly tone?: "light" | "dark" | "all" | undefined;
+    readonly q?: string | undefined;
+    readonly seed?: number | undefined;
+  }): {
+    readonly aesthetic: string;
+    readonly tone: "light" | "dark" | "all";
+    readonly totalInAesthetic: number;
+    readonly items: ReturnType<WebInspirationService["search"]>["items"];
+  } {
+    const resolvedStyle = this.resolveSlidesAnchorStyle(input);
+    const tone = input.tone === "light" || input.tone === "dark" ? input.tone : "all";
+    const poolRes = this.slidesInspiration.search(
+      {
+        style: resolvedStyle,
+        ...(tone !== "all" ? { tone } : {}),
+        limit: 160,
+        ...(input.seed !== undefined ? { sort: "random" as const, seed: input.seed } : {}),
+      },
+      { diversify: true },
+    );
+    return this.selectSlidesAnchorItems(poolRes.items, poolRes.total, resolvedStyle, tone);
   }
 }

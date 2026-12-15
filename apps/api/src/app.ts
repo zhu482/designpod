@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { join, resolve } from "node:path";
 import type {
   AgentContextStrategy,
   AgentRuntime,
@@ -124,6 +125,7 @@ import {
   withAuthLibraryFailures,
 } from "./auth/auth-library-failures.js";
 import { scimDirectory } from "./auth/directory-route.js";
+import { isSpaceOrOrgManager } from "./auth/host-manager.js";
 import { requestSessions } from "./auth/request-session.js";
 import { createAuthResponseAudit } from "./auth/security-audit.js";
 import { accountLifecycleHooks } from "./auth/session-hooks.js";
@@ -135,7 +137,7 @@ import { mountBotAccess, prepareMcpAuthorization } from "./bot-access/public-api
 import { createSpeechSummarizer } from "./calls/speech-summary.js";
 import { mountVoiceHttpRoutes } from "./calls/voice.js";
 import { homeRetentionSweep } from "./computers/home-retention.js";
-import { localSignupAdmitter, mountLocalComputerHost } from "./computers/local-settings.js";
+import { createDesktopSignupAdmitter, mountLocalComputerHost } from "./computers/local-settings.js";
 import { mountScreenTarget } from "./computers/screen-proxy.js";
 import { storeInboundAttachment } from "./content/artifacts.js";
 import { mountPageAppRoutes } from "./content/page-app-routes.js";
@@ -184,6 +186,10 @@ import type { SpaceDeletionDeps } from "./spaces/space-deletion.js";
 import { afterSpaceDeparture } from "./spaces/space-departure.js";
 import { cspReportRoutes } from "./telemetry/csp-report.js";
 import { monitoringRoutes } from "./telemetry/monitoring.js";
+import { createSharedComposerQueueService } from "./threads/shared-composer-queue.js";
+import { mountSharedComposerQueueRoutes } from "./threads/shared-composer-queue-routes.js";
+import { sendAsUser } from "./threads/thread-send.js";
+import { stopThreadRuns } from "./threads/thread-stop.js";
 import { mountWebhookHttpRoutes } from "./webhooks/webhook.js";
 
 // A stop that hands runs back is allowed 30 seconds before the process is killed.
@@ -483,7 +489,13 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     devices: userDevices ?? new UserDevices({ prisma, forwardSecret: userDeviceSecret }),
   };
   const directory = await scimDirectory(prisma, env);
-  const localShare = new LoomLocalShareManager({ webOrigin: env.webOrigin });
+  const localShare = new LoomLocalShareManager({
+    webOrigin: env.webOrigin,
+    stateFilePath: join(resolve(env.dataDir, "loom-engine"), "local-share-state.json"),
+  });
+  if (!process.env.VITEST) {
+    void localShare.restorePersistedMode().catch(() => undefined);
+  }
   const originEnv = { ...env, extraDynamicOrigins: () => localShare.trustedOrigins() };
   const mcpAuth = await prepareMcpAuthorization(env, prisma);
   const auth = createAuth(prisma, {
@@ -500,7 +512,9 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     webOrigin: env.webOrigin,
     signupsEnabled: env.signupsEnabled,
     signupAllowlist: env.signupAllowlist,
-    admitsSignup: env.desktopStackToken ? localSignupAdmitter(env.desktopStackToken) : undefined,
+    admitsSignup: env.desktopStackToken
+      ? createDesktopSignupAdmitter(env.desktopStackToken, prisma)
+      : undefined,
     email,
     logger: authLibraryLogger("auth.request.failed"),
     onEmailError,
@@ -915,13 +929,15 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     cliManager: routerDeps.cliManager,
     localShare,
     sessionActor,
-    canManageLocalCli: (actor) =>
-      actor.isDeploymentOwner === true ||
-      Boolean(env.desktopStackToken) ||
-      isLocalhostOrLoopbackIp(env.apiHost),
+    canManageLocalCli: async (actor) => {
+      if (actor.isDeploymentOwner === true) return true;
+      if (!env.desktopStackToken && !isLocalhostOrLoopbackIp(env.apiHost)) return false;
+      return isSpaceOrOrgManager(prisma, actor);
+    },
     prisma,
     secrets,
     events,
+    realtime,
     jobs,
     mcpStdioPolicy: {
       stdioEnabled: env.mcpStdioEnabled,
@@ -1029,6 +1045,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
   mountLoomCanvasArtifactJobRoutes(app, {
     dataDir: env.dataDir,
     sessionActor,
+    canvasStore: loomHandles.canvasStore,
     runPersonalAssetPrompt,
     runtime,
     resolveModel: (scope) =>
@@ -1053,6 +1070,24 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
       return runOneShotModelPrompt(model, { prompt, imagePaths, runtime, scope });
     },
   });
+  const sharedComposerQueue = createSharedComposerQueueService({
+    dataDir: env.dataDir,
+    prisma,
+    events,
+    dispatchMessage: (actor, target, item) =>
+      sendAsUser({ ...routerDeps, codexCatalog }, actor, {
+        ...(target.kind === "bot" ? { botId: target.botId } : { groupId: target.groupId }),
+        text: item.payloadText || undefined,
+        mentions: item.mentions.length ? item.mentions : undefined,
+        artifactIds: item.artifactIds.length ? item.artifactIds : undefined,
+        clientNonce: item.clientNonce,
+        imageHandling: item.imageHandling ?? "confirm",
+        replyToMessageId: item.replyToMessageId,
+        replyQuote: item.replyQuote,
+      }),
+    stopChatRuns: (actor, target) => stopThreadRuns({ prisma, sandbox, events }, actor, target),
+  });
+  mountSharedComposerQueueRoutes(app, { sessionActor, service: sharedComposerQueue });
   const auditAuthResponse = createAuthResponseAudit();
   for (const [path, reason] of SYSTEM_CONTEXT_PATHS) {
     app.use(path, (_c, next) => runAsSystem(reason, next));
@@ -1236,6 +1271,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
         await runsStopped;
         await messagingRuntime?.stop();
         await requestsSettled;
+        sharedComposerQueue.close();
         loomHandles.close();
         localShare.stop();
         clearWarmAcpPool();

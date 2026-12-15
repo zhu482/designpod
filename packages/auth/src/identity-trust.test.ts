@@ -1,7 +1,11 @@
 import { createHash, createHmac, generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import type { TransactionalEmail } from "@designpod/adapter-kit";
 import type * as Db from "@designpod/db";
-import { bootstrapUserSpace, recordSecurityEvent, SpaceDeletionInProgressError } from "@designpod/db";
+import {
+  bootstrapUserSpace,
+  recordSecurityEvent,
+  SpaceDeletionInProgressError,
+} from "@designpod/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthEnv } from "./index.js";
 import { CLIENT_IP_HEADER, createAuth } from "./index.js";
@@ -1369,7 +1373,9 @@ describe("deployments that admit signups only from some requests", () => {
     const f = fixture({ admitsSignup });
     expect((await f.signup("owner@example.test")).status).toBe(200);
     expect((await f.signup("second@example.test")).status).toBe(200);
-    expect(admitsSignup).toHaveBeenCalledWith(expect.any(Headers));
+    expect(admitsSignup).toHaveBeenCalledWith(expect.any(Headers), {
+      email: "owner@example.test",
+    });
 
     accepted = false;
     const stranger = await f.signup("stranger@example.test");

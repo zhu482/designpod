@@ -15,6 +15,10 @@ import type { SavedDeploymentModel } from "./deployment-model.js";
 import { adminDeploymentModel } from "./deployment-model.js";
 import type { ModelChoice, ModelCredential } from "./model-selection.js";
 import { findConnectedModelCredential } from "./model-selection.js";
+import {
+  findSpaceOrganizationModelConnection,
+  resolveSpaceFallbackMainModel,
+} from "./space-model-fallback.js";
 
 export const ORGANIZATION_MODEL_CONNECTION_PREFIX = "organization:";
 
@@ -104,12 +108,26 @@ export async function selectedOrganizationModelConnection(
 ) {
   if (!connectionId.startsWith(ORGANIZATION_MODEL_CONNECTION_PREFIX)) return null;
   const id = connectionId.slice(ORGANIZATION_MODEL_CONNECTION_PREFIX.length);
-  return runAsSystem("authorize the selected organization model", () =>
-    prisma.organizationModelConnection.findFirst({
+  return runAsSystem("authorize the selected organization model", async () => {
+    const selected = await prisma.organizationModelConnection.findFirst({
       where: { id, provider, modelId, ...organizationModelConnectionIn(scope, id) },
       select: { ciphertext: true, secretId: true, supportsImages: true },
-    }),
-  );
+    });
+    if (selected) return selected;
+    const spaceConnection = await findSpaceOrganizationModelConnection(prisma, scope, id);
+    if (
+      !spaceConnection ||
+      spaceConnection.provider !== provider ||
+      spaceConnection.modelId !== modelId
+    ) {
+      return null;
+    }
+    return {
+      ciphertext: spaceConnection.ciphertext,
+      secretId: spaceConnection.secretId,
+      supportsImages: spaceConnection.supportsImages,
+    };
+  });
 }
 
 /** The member's explicit organization selection, before checking connection access. */
@@ -140,8 +158,7 @@ export async function memberOrganizationMainModel(
   return null;
 }
 
-/** The member's main model and the connection that serves it, resolved as validation does. */
-export async function resolveMemberMainModel(
+async function resolveOwnMemberMainModel(
   deps: { prisma: PrismaClient; secretStore: Pick<SecretStore, "load"> },
   scope: { userId: string; spaceId: string },
 ): Promise<MemberMainModel | null> {
@@ -157,9 +174,30 @@ export async function resolveMemberMainModel(
         scope,
         primary.provider,
         primary.modelId,
-        { credentialId: primary.credentialId },
+        { credentialId: primary.credentialId, allowSpaceFallback: false },
       );
   return { ...primary, credential };
+}
+
+/** The member's main model (falling back to the Space's shared model/owner setup) and the connection that serves it. */
+export async function resolveMemberMainModel(
+  deps: { prisma: PrismaClient; secretStore: Pick<SecretStore, "load"> },
+  scope: { userId: string; spaceId: string },
+): Promise<MemberMainModel | null> {
+  const own = await resolveOwnMemberMainModel(deps, scope);
+  if (
+    own &&
+    (own.credential ||
+      own.organizationConnectionId ||
+      own.creditOfferingId ||
+      isLocalCliProvider(own.provider))
+  ) {
+    return own;
+  }
+  const fallback = await resolveSpaceFallbackMainModel(deps.prisma, scope, (ownerScope) =>
+    resolveOwnMemberMainModel(deps, ownerScope),
+  );
+  return fallback ?? own;
 }
 
 /** Select configuration without loading secrets or applying a runtime-specific fallback. */

@@ -4,6 +4,7 @@ import {
   createThreadMessage,
   createThreadMessageInTransaction,
   loadCurrentRunImageMessages,
+  loadMessageAuthors,
   loadRunHistoryMessages,
   loadRunSourceAttachmentMessages,
   RunHistoryWriteError,
@@ -376,5 +377,32 @@ describe("loadRunHistoryMessages", () => {
     expect(findMany.mock.calls[0]?.[0]?.select).toHaveProperty("toolHistory", true);
     expect(runFindMany).toHaveBeenCalledOnce();
     expect(loaded[0]?.toolHistory).toBeNull();
+  });
+});
+
+describe("loadMessageAuthors", () => {
+  it("selects user image alongside id and name for avatar rendering", async () => {
+    const findMany = vi.fn().mockResolvedValue([
+      { id: "user-1", name: "Alice", image: "https://cdn.example/alice.png" },
+      { id: "user-2", name: "Bob", image: null },
+    ]);
+    const db = { user: { findMany } } as unknown as Prisma.TransactionClient;
+
+    const authors = await loadMessageAuthors(db, ["user-1", "user-2", "user-1", null, undefined]);
+
+    expect(findMany).toHaveBeenCalledExactlyOnceWith({
+      where: { id: { in: ["user-1", "user-2"] } },
+      select: { id: true, name: true, image: true },
+    });
+    expect(authors.get("user-1")).toEqual({
+      id: "user-1",
+      name: "Alice",
+      image: "https://cdn.example/alice.png",
+    });
+    expect(authors.get("user-2")).toEqual({
+      id: "user-2",
+      name: "Bob",
+      image: null,
+    });
   });
 });

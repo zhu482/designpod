@@ -46,11 +46,10 @@ function renderHeader(mini = false) {
         setBotsSidebarCollapsedPref={noop}
         bots={[]}
         setMobileSidebarOpen={noop}
-        setPanel={noop}
         navigate={noop}
-        setNewSpaceOpen={noop}
         openAgentImport={noop}
         setCreateBotOpen={noop}
+        setCreateGroupOpen={noop}
       />,
     ),
   );

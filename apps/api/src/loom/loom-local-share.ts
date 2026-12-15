@@ -1,6 +1,9 @@
-import { type ChildProcess, spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import type { ChildProcess } from "node:child_process";
+import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
+import { dirname } from "node:path";
 
 export type LocalShareMode = "lan" | "tunnel";
 export type LocalShareTunnelStatus = "idle" | "starting" | "running" | "error";
@@ -18,7 +21,11 @@ export interface LocalShareStatus {
 
 const TRY_CLOUDFLARE_URL_RE = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/i;
 const TUNNEL_START_TIMEOUT_MS = 20_000;
-const IGNORED_IFACE_RE = /^(lo|utun|tun|tap|awdl|llw|bridge|docker|br-|veth|vmnet|vboxnet|tailscale)/i;
+const IGNORED_IFACE_RE =
+  /^(lo|utun|tun|tap|awdl|llw|bridge|docker|br-|veth|vmnet|vboxnet|tailscale)/i;
+const NON_LAN_VIRTUAL_IFACE_RE = /^(lo|awdl|llw|bridge|docker|br-|veth|vmnet|vboxnet)/i;
+const TAILSCALE_IFACE_RE = /^(tailscale|utun|tun)/i;
+const SAFE_HOSTNAME_RE = /^[a-z0-9-]+(?:\.[a-z0-9-]+)*$/;
 const PREFERRED_IFACE_RE = /^(en0|en1|eth0|wlan0|wlp)/i;
 
 export function isLoopbackOrigin(origin: string): boolean {
@@ -42,6 +49,13 @@ export function isPrivateLanIpv4(ip: string): boolean {
   return false;
 }
 
+export function isTailscaleIpv4(ip: string): boolean {
+  const match = /^100\.(\d+)\./.exec(ip);
+  if (!match) return false;
+  const second = Number(match[1]);
+  return second >= 64 && second <= 127;
+}
+
 export function detectLanIpv4(
   interfaces: NodeJS.Dict<os.NetworkInterfaceInfo[]> = os.networkInterfaces(),
 ): string | null {
@@ -61,6 +75,47 @@ export function detectLanIpv4(
   }
   candidates.sort((a, b) => b.score - a.score);
   return candidates[0]?.ip ?? null;
+}
+
+/**
+ * Returns every usable host IPv4 address for Origin trust checks: all physical/bridge-free LAN
+ * interfaces (e.g. Ethernet + Wi-Fi) plus Tailscale CGNAT (100.64.0.0/10) tunnel interfaces.
+ */
+export function detectAllTrustedLanIpv4s(
+  interfaces: NodeJS.Dict<os.NetworkInterfaceInfo[]> = os.networkInterfaces(),
+): string[] {
+  const primary = detectLanIpv4(interfaces);
+  const ips: string[] = [];
+  const seen = new Set<string>();
+  const add = (ip: string | null) => {
+    if (!ip || seen.has(ip)) return;
+    seen.add(ip);
+    ips.push(ip);
+  };
+  add(primary);
+
+  for (const [ifaceName, entries] of Object.entries(interfaces)) {
+    if (!entries || NON_LAN_VIRTUAL_IFACE_RE.test(ifaceName)) continue;
+    for (const info of entries) {
+      if (info.internal) continue;
+      const isV4 = info.family === "IPv4" || (info.family as unknown) === 4;
+      if (!isV4 || !info.address || info.address.startsWith("169.254.")) continue;
+      if (TAILSCALE_IFACE_RE.test(ifaceName) && !isTailscaleIpv4(info.address)) continue;
+      if (IGNORED_IFACE_RE.test(ifaceName) && !TAILSCALE_IFACE_RE.test(ifaceName)) continue;
+      add(info.address);
+    }
+  }
+  return ips;
+}
+
+/**
+ * Returns this host's own Bonjour / mDNS `.local` hostname (never a wildcard).
+ */
+export function detectLocalHostnames(rawHostname: string = os.hostname()): string[] {
+  const base = rawHostname.trim().toLowerCase().replace(/\.+$/, "");
+  if (!base || base === "localhost" || !SAFE_HOSTNAME_RE.test(base)) return [];
+  const localName = base.endsWith(".local") ? base : `${base}.local`;
+  return [localName];
 }
 
 export function resolveCloudflaredBinary(): string | null {
@@ -91,8 +146,11 @@ function buildLanOrigin(webOrigin: string, lanIp: string | null): string | null 
 export interface LoomLocalShareOptions {
   readonly webOrigin: string;
   readonly detectIp?: () => string | null;
+  readonly detectTrustedIps?: () => readonly string[];
+  readonly detectHostnames?: () => readonly string[];
   readonly resolveBinary?: () => string | null;
   readonly spawnTunnel?: (binary: string, targetUrl: string) => ChildProcess;
+  readonly stateFilePath?: string;
 }
 
 /**
@@ -106,8 +164,11 @@ export class LoomLocalShareManager {
   private readonly webOrigin: string;
   private readonly enabled: boolean;
   private readonly detectIp: () => string | null;
+  private readonly detectTrustedIps: () => readonly string[];
+  private readonly detectHostnames: () => readonly string[];
   private readonly resolveBinary: () => string | null;
   private readonly spawnTunnel: (binary: string, targetUrl: string) => ChildProcess;
+  private readonly stateFilePath: string | null;
 
   private mode: LocalShareMode = "lan";
   private tunnelOrigin: string | null = null;
@@ -120,6 +181,16 @@ export class LoomLocalShareManager {
     this.webOrigin = options.webOrigin.replace(/\/+$/, "");
     this.enabled = isLoopbackOrigin(this.webOrigin);
     this.detectIp = options.detectIp ?? detectLanIpv4;
+    this.detectTrustedIps =
+      options.detectTrustedIps ??
+      (options.detectIp
+        ? () => {
+            const ip = options.detectIp?.();
+            return ip ? [ip] : [];
+          }
+        : detectAllTrustedLanIpv4s);
+    this.detectHostnames =
+      options.detectHostnames ?? (options.detectIp ? () => [] : detectLocalHostnames);
     this.resolveBinary = options.resolveBinary ?? resolveCloudflaredBinary;
     this.spawnTunnel =
       options.spawnTunnel ??
@@ -127,6 +198,7 @@ export class LoomLocalShareManager {
         spawn(binary, ["tunnel", "--no-autoupdate", "--url", targetUrl], {
           stdio: ["ignore", "pipe", "pipe"],
         }));
+    this.stateFilePath = options.stateFilePath?.trim() || null;
   }
 
   isEnabled(): boolean {
@@ -147,9 +219,19 @@ export class LoomLocalShareManager {
   trustedOrigins(): readonly string[] {
     if (!this.enabled) return [];
     const origins: string[] = [];
-    const lan = this.lanOrigin();
-    if (lan) origins.push(lan);
-    if (this.tunnelOrigin) origins.push(this.tunnelOrigin);
+    const seen = new Set<string>();
+    const add = (origin: string | null | undefined) => {
+      if (!origin || seen.has(origin)) return;
+      seen.add(origin);
+      origins.push(origin);
+    };
+    for (const ip of this.detectTrustedIps()) {
+      add(buildLanOrigin(this.webOrigin, ip));
+    }
+    for (const host of this.detectHostnames()) {
+      add(buildLanOrigin(this.webOrigin, host));
+    }
+    add(this.tunnelOrigin);
     return origins;
   }
 
@@ -168,17 +250,29 @@ export class LoomLocalShareManager {
     };
   }
 
+  async restorePersistedMode(): Promise<LocalShareStatus | null> {
+    if (!this.enabled || !this.stateFilePath) return null;
+    const saved = this.readPersistedMode();
+    if (saved === "tunnel" && this.resolveBinary()) {
+      return this.setMode("tunnel");
+    }
+    return null;
+  }
+
   async setMode(nextMode: LocalShareMode): Promise<LocalShareStatus> {
     if (!this.enabled) return this.getStatus();
 
     if (nextMode === "lan") {
       this.mode = "lan";
       this.tunnelError = null;
+      this.persistMode("lan");
       this.stopTunnelProcess();
       return this.getStatus();
     }
 
-    // Tunnel mode
+    // Tunnel mode: persist the operator's preference immediately so transient tunnel exits or
+    // shutdown do not forget the desire to resume tunnel mode on the next boot.
+    this.persistMode("tunnel");
     this.mode = "tunnel";
     if (this.tunnelStatus === "running" && this.tunnelOrigin && this.tunnelProc) {
       return this.getStatus();
@@ -205,6 +299,32 @@ export class LoomLocalShareManager {
 
   stop(): void {
     this.stopTunnelProcess();
+  }
+
+  private readPersistedMode(): LocalShareMode | null {
+    if (!this.stateFilePath) return null;
+    try {
+      const parsed = JSON.parse(readFileSync(this.stateFilePath, "utf8")) as { mode?: unknown };
+      return parsed?.mode === "tunnel" || parsed?.mode === "lan" ? parsed.mode : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private persistMode(mode: LocalShareMode): void {
+    if (!this.stateFilePath) return;
+    const tmpPath = `${this.stateFilePath}.${randomUUID().slice(0, 8)}.tmp`;
+    try {
+      mkdirSync(dirname(this.stateFilePath), { recursive: true });
+      writeFileSync(tmpPath, `${JSON.stringify({ mode })}\n`, "utf8");
+      renameSync(tmpPath, this.stateFilePath);
+    } catch {
+      try {
+        rmSync(tmpPath, { force: true });
+      } catch {
+        // Ignore persistence cleanup failures.
+      }
+    }
   }
 
   private stopTunnelProcess(): void {

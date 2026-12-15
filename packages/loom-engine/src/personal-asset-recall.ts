@@ -375,6 +375,10 @@ function scoreAsset(
     score += EXPLICIT_TAG_BONUS;
     matched.add("tags");
   }
+  if (semanticScore > 0) {
+    score += semanticScore * SEMANTIC_WEIGHT;
+    matched.add("semantic");
+  }
   const agentMatch = matchesLoomBotId(asset.source.projectId, currentAgentId);
   if (score > 0 || browsing) {
     if (agentMatch) {
@@ -384,10 +388,6 @@ function scoreAsset(
     if (asset.favorite) {
       score += FAVORITE_BOOST;
       matched.add("favorite");
-    }
-    if (semanticScore > 0) {
-      score += semanticScore * SEMANTIC_WEIGHT;
-      matched.add("semantic");
     }
   }
   if (browsing && matched.size === 0) matched.add("recent");

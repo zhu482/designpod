@@ -361,6 +361,7 @@ export async function loadRunRecords(
           run,
           modelChoice.modelProvider,
           modelChoice.modelId,
+          { allowSpaceFallback: true },
         )
       : null;
   return {

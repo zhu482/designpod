@@ -26,6 +26,7 @@
     "./personal-assets-store": "./src/personal-assets-store.ts",
     "./personal-asset-recall": "./src/personal-asset-recall.ts",
     "./personal-asset-analysis": "./src/personal-asset-analysis.ts",
+    "./reference-hub": "./src/reference-hub.ts",
     "./bot-habits": "./src/bot-habits.ts",
     "./workspace-settings-reader": "./src/workspace-settings-reader.ts",
     "./notification-channels": "./src/notification-channels.ts",
