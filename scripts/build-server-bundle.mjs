@@ -24,8 +24,7 @@ import fs from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { build } from "esbuild";
-import { serverBuildOptions } from "./build-server.mjs";
+import { buildSlimServerEntrypoints } from "./build-server.mjs";
 
 const repo = path.resolve(import.meta.dirname, "..");
 const store = path.join(repo, "node_modules", ".pnpm");
@@ -43,9 +42,6 @@ const ENTRYPOINTS = {
   web: ["apps/web/server/standalone-server.ts", "apps/web/dist-server/index.js"],
   migrate: ["apps/api/src/cli/migrate-database.ts", "apps/api/dist/cli/migrate-database.js"],
 };
-// Their production dependencies are what the bundled code may load at runtime, for example
-// mermaid and the Prisma CLI that applies migrations.
-const SERVER_WORKSPACES = ["apps/api", "apps/worker"];
 // Read from disk at runtime, outside any package: computer page-browser scripts and inspiration seed/scripts.
 const EXTRA_PATHS = ["infra/sandboxes/computer", "resources"];
 
@@ -71,9 +67,9 @@ function readJson(file) {
 }
 
 // Source maps and type declarations, which Node never loads, and the query engines for the
-// databases the schema does not use.
+// databases the schema does not use (both in @prisma/client and prisma CLI build/).
 const UNUSED_AT_RUNTIME =
-  /\.map$|\.d\.[cm]?ts$|[\\/]@prisma[\\/]client[\\/]runtime[\\/]query_compiler_.*\.(?:cockroachdb|mysql|sqlite|sqlserver)\./;
+  /\.map$|\.d\.[cm]?ts$|[\\/](?:@prisma[\\/]client[\\/]runtime|prisma[\\/]build)[\\/]query_compiler_.*\.(?:cockroachdb|mysql|sqlite|sqlserver)\./;
 
 // Packages pulled as dev/CLI-adjacent or build-time dependencies that the local desktop runtime
 // never invokes at runtime (`prisma` CLI eagerly requires `@prisma/studio-core/data/*` and
@@ -88,11 +84,27 @@ const SKIP_PACKAGES = new Set([
   "@kubernetes/client-node",
   "sentry",
   "@sentry/bundler-plugins",
+  "esbuild",
+  "@esbuild/darwin-arm64",
+  "@esbuild/darwin-x64",
+  "@esbuild/linux-x64",
+  "@esbuild/linux-arm64",
+  "@esbuild/win32-x64",
+  "prettier",
+  // Pulled transitively by Prisma CLI for Studio UI and MySQL — never used at desktop runtime.
+  "mysql2",
 ]);
+
+function isSkippedPackage(name) {
+  return SKIP_PACKAGES.has(name) || name.startsWith("@visx/");
+}
 
 const SKIP_PACKAGE_SUBPATHS = {
   "@prisma/studio-core": [/^dist\/ui(?:\/|$)/, /^dist\/metafile-.*\.json$/],
   "@prisma/dev": [/^dist\/runtime-assets(?:\/|$)/],
+  // The platform package `@agent-browser/cli-<platform>-<arch>` already provides the native binary;
+  // strip the duplicate 20 MB binary shipped inside the wrapper `agent-browser` package.
+  "agent-browser": [/^bin\/agent-browser-(?:darwin|linux|win32)/],
 };
 
 // Only strip top-level human-readable prose files (never directories or JS/JSON code,
@@ -168,7 +180,7 @@ function addPackage(packageDir) {
   if (!real.startsWith(store + path.sep)) throw new Error(`${packageDir} is outside the store`);
   if (packages.has(real)) return;
   const manifest = readJson(path.join(real, "package.json"));
-  if (SKIP_PACKAGES.has(manifest.name)) return;
+  if (isSkippedPackage(manifest.name)) return;
   if (!runsHere(manifest)) return;
   packages.add(real);
   copyNodeModule(real, manifest.name);
@@ -176,11 +188,11 @@ function addPackage(packageDir) {
   if (fs.existsSync(hoisted) && fs.realpathSync(hoisted) === real) link(hoisted);
   const siblings = path.join(real, ...manifest.name.split("/").map(() => ".."));
   for (const dependency of productionDependencies(manifest)) {
-    if (SKIP_PACKAGES.has(dependency)) continue;
+    if (isSkippedPackage(dependency)) continue;
     const at = path.join(siblings, dependency);
     if (!fs.existsSync(at) || !fs.lstatSync(at).isSymbolicLink()) continue;
     const depManifest = readJson(path.join(at, "package.json"));
-    if (SKIP_PACKAGES.has(depManifest.name) || !runsHere(depManifest)) continue;
+    if (isSkippedPackage(depManifest.name) || !runsHere(depManifest)) continue;
     link(at);
     addPackage(at);
   }
@@ -192,66 +204,98 @@ function packageOf(file) {
   return path.join(store, ...parts.slice(0, 2 + nameLength));
 }
 
-// Workspace packages the server reaches: manifests, sources and production dependency links.
-const workspaces = new Set();
-function addWorkspace(dir) {
-  if (workspaces.has(dir)) return;
-  workspaces.add(dir);
-  const manifest = readJson(path.join(repo, dir, "package.json"));
-  const tracked = [
-    ...new Set(
-      execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", dir], {
-        cwd: repo,
-        encoding: "utf8",
-      })
-        .split("\0")
-        .filter(
-          (file) =>
-            file &&
-            !/\.test\.[cm]?tsx?$|\/src\/.*\.(?:e2e|eval)\./.test(file) &&
-            fs.existsSync(path.join(repo, file)),
-        ),
-    ),
-  ];
-  for (const file of dir.startsWith("apps/") ? [`${dir}/package.json`] : tracked) {
-    if (fs.existsSync(path.join(repo, file))) {
-      copy(path.join(repo, file));
+function linkTopLevel(pkgName, realDirInRepo) {
+  const dest = path.join(stage, "node_modules", pkgName);
+  const target = path.relative(path.dirname(dest), staged(realDirInRepo));
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  if (!fs.existsSync(dest)) fs.symlinkSync(target, dest);
+}
+
+/**
+ * Copies ONLY `package.json` and `dist/mermaid.min.js` from `mermaid` so the server can serve
+ * `/api/v1/assets/mermaid.js` without dragging 40+ MB of cytoscape/elkjs/katex transitive deps.
+ */
+function addMinimalMermaid() {
+  const mermaidLink = path.join(repo, "apps/api/node_modules/mermaid");
+  if (!fs.existsSync(mermaidLink)) return;
+  const real = fs.realpathSync(mermaidLink);
+  const destDir = staged(real);
+  fs.mkdirSync(path.join(destDir, "dist"), { recursive: true });
+  for (const rel of ["package.json", "dist/mermaid.min.js"]) {
+    const src = path.join(real, rel);
+    if (fs.existsSync(src)) {
+      fs.copyFileSync(src, path.join(destDir, rel));
     }
   }
-  for (const dependency of productionDependencies(manifest)) {
-    if (SKIP_PACKAGES.has(dependency)) continue;
-    const at = path.join(repo, dir, "node_modules", dependency);
-    if (!fs.existsSync(at)) continue;
-    link(at);
-    const real = fs.realpathSync(at);
-    if (real.startsWith(store + path.sep)) addPackage(real);
-    else addWorkspace(path.relative(repo, real));
-  }
+  packages.add(real);
+  linkTopLevel("mermaid", real);
 }
 
 const started = Date.now();
 fs.mkdirSync(stage, { recursive: true });
-for (const [source, output] of Object.values(ENTRYPOINTS)) {
-  const outfile = path.join(repo, output);
-  const result = await build({
-    ...serverBuildOptions(path.join(repo, source), outfile),
-    sourcemap: false,
-    write: false,
-    metafile: true,
-  });
-  for (const file of result.outputFiles) {
-    fs.mkdirSync(path.dirname(staged(file.path)), { recursive: true });
-    fs.writeFileSync(staged(file.path), file.contents);
-  }
-  for (const output of Object.values(result.metafile.outputs)) {
-    for (const entry of output.imports) {
-      if (!entry.external || !entry.path.startsWith(".")) continue;
-      addPackage(packageOf(path.resolve(path.dirname(outfile), entry.path)));
-    }
+
+// 1. Bundle entrypoints with pure-JS npm deps inlined + code-split into `chunks/`.
+const { resolvedExternals } = await buildSlimServerEntrypoints({
+  repo,
+  outDir: stage,
+  entrypoints: ENTRYPOINTS,
+});
+
+// 2. Stage only the resolved external packages (native binaries / disk-asset packages) and link
+//    them into `stage/node_modules/<pkg>` so both entrypoints and `chunks/*.js` resolve them.
+for (const [pkgName, resolvedPath] of resolvedExternals) {
+  const realFile = fs.realpathSync(resolvedPath);
+  if (!realFile.startsWith(store + path.sep)) continue;
+  const pkgDir = packageOf(realFile);
+  addPackage(pkgDir);
+  linkTopLevel(pkgName, pkgDir);
+}
+
+// 3. Stage the dynamically-resolved runtime assets:
+//    - Prisma CLI + dotenv (`packages/db/prisma.config.ts` & `prisma migrate deploy`)
+//    - `agent-browser` + platform binary (`@agent-browser/cli-<platform>-<arch>`)
+//    - Minimal `mermaid` (`package.json` + `dist/mermaid.min.js` only)
+for (const dbDep of ["prisma", "dotenv"]) {
+  const depLink = path.join(repo, "packages/db/node_modules", dbDep);
+  if (fs.existsSync(depLink)) {
+    const depReal = fs.realpathSync(depLink);
+    addPackage(depReal);
+    link(depLink);
+    linkTopLevel(dbDep, depReal);
   }
 }
-for (const dir of SERVER_WORKSPACES) addWorkspace(dir);
-copy(path.join(repo, "apps/web/package.json"));
+const agentBrowserLink = path.join(repo, "packages/loom-engine/node_modules/agent-browser");
+if (fs.existsSync(agentBrowserLink)) {
+  const abReal = fs.realpathSync(agentBrowserLink);
+  addPackage(abReal);
+  linkTopLevel("agent-browser", abReal);
+  const platformPkg =
+    process.platform === "linux"
+      ? `@agent-browser/cli-linux-${process.arch}-gnu`
+      : `@agent-browser/cli-${process.platform}-${process.arch}`;
+  const abSiblings = path.join(abReal, "..");
+  const platformLink = path.join(abSiblings, platformPkg);
+  if (fs.existsSync(platformLink)) {
+    const platReal = fs.realpathSync(platformLink);
+    addPackage(platReal);
+    linkTopLevel(platformPkg, platReal);
+  }
+}
+addMinimalMermaid();
+
+// 4. Minimal workspace manifests & disk assets needed at runtime (no loose TS sources).
+for (const rel of [
+  "apps/api/package.json",
+  "apps/worker/package.json",
+  "apps/web/package.json",
+  "packages/db/package.json",
+  "packages/db/prisma",
+  "packages/db/prisma.config.ts",
+  "packages/adapters/src/providers/computer/wuying/wuying-screen",
+]) {
+  const full = path.join(repo, rel);
+  if (fs.existsSync(full)) copy(full);
+}
 copy(path.join(repo, "apps/web/dist"));
 for (const extra of EXTRA_PATHS) copy(path.join(repo, extra));
 
@@ -326,8 +370,35 @@ function verifyStagedBundle(stageDir, stagedEntrypoints) {
     );
   }
 
+  // Verify dynamic runtime assets resolve cleanly from inside the staged bundle.
+  const runtimeChecks = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `import { createRequire } from "node:module";
+       import fs from "node:fs";
+       const req = createRequire(import.meta.url);
+       const mermaidPath = req.resolve("mermaid/dist/mermaid.min.js");
+       if (!fs.existsSync(mermaidPath)) throw new Error("missing mermaid.min.js");
+       const sharp = await import("sharp");
+       if (typeof sharp.default !== "function") throw new Error("sharp failed");
+       const koffi = await import("koffi");
+       if (!koffi.default) throw new Error("koffi failed");
+       const abPkg = req.resolve("@agent-browser/cli-${process.platform}-${process.arch}/package.json");
+       if (!fs.existsSync(abPkg)) throw new Error("missing agent-browser platform pkg");
+       process.stdout.write("RUNTIME_EXTERNALS_OK\\n");`,
+    ],
+    { cwd: stageDir, env: cleanEnv, encoding: "utf8", timeout: 15_000 },
+  );
+  if (runtimeChecks.error || runtimeChecks.status !== 0 || !runtimeChecks.stdout.includes("RUNTIME_EXTERNALS_OK")) {
+    throw new Error(
+      `Bundled runtime externals check failed:\n${runtimeChecks.stdout}\n${runtimeChecks.stderr}`,
+    );
+  }
+
   process.stdout.write(
-    `Verified staged entrypoints (${Object.keys(stagedEntrypoints).join(", ")}) + prisma CLI\n`,
+    `Verified staged entrypoints (${Object.keys(stagedEntrypoints).join(", ")}) + prisma CLI + sharp/koffi/mermaid/agent-browser\n`,
   );
 }
 

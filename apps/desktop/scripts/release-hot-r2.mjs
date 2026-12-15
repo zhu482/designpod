@@ -12,8 +12,7 @@ import fs from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { build } from "esbuild";
-import { serverBuildOptions } from "../../../scripts/build-server.mjs";
+import { buildSlimServerEntrypoints } from "../../../scripts/build-server.mjs";
 
 const desktopRoot = path.resolve(import.meta.dirname, "..");
 const repoRoot = path.resolve(desktopRoot, "../..");
@@ -208,19 +207,11 @@ if (!skipWebBuild || !fs.existsSync(path.join(repoRoot, "apps/web/dist/index.htm
 const stageDir = fs.mkdtempSync(path.join(tmpdir(), `designpod-hot-${version}-`));
 try {
   process.stdout.write(`==> Bundling server entrypoints for v${version}...\n`);
-  for (const [source, output] of Object.values(ENTRYPOINTS)) {
-    const outfile = path.join(repoRoot, output);
-    const result = await build({
-      ...serverBuildOptions(path.join(repoRoot, source), outfile),
-      sourcemap: false,
-      write: false,
-    });
-    for (const file of result.outputFiles) {
-      const dest = path.join(stageDir, path.relative(repoRoot, file.path));
-      fs.mkdirSync(path.dirname(dest), { recursive: true });
-      fs.writeFileSync(dest, file.contents);
-    }
-  }
+  await buildSlimServerEntrypoints({
+    repo: repoRoot,
+    outDir: stageDir,
+    entrypoints: ENTRYPOINTS,
+  });
 
   for (const dir of ["apps/api", "apps/worker", "apps/web", "packages/db"]) {
     const pkgFile = path.join(repoRoot, dir, "package.json");
