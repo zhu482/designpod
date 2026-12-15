@@ -22,10 +22,10 @@
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/hero-multibot-en-light.png" />
     <img src="https://assets.bezier.top/readme/v37/hero-multibot-en-light.png" width="49%" alt="Espacio multi-BOT de DesignPod: creación y aislamiento de BOTs de diseño especializados por línea de negocio" />
   </picture></a>
-  <a href="https://assets.bezier.top/readme/v37/hero-canvas-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/hero-canvas-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/hero-canvas-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v37/hero-canvas-en-light.png" width="49%" alt="Lienzo colaborativo infinito de DesignPod" />
+  <a href="https://assets.bezier.top/readme/v38/hero-canvas-en-light.png"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v38/hero-canvas-en-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v38/hero-canvas-en-light.png" />
+    <img src="https://assets.bezier.top/readme/v38/hero-canvas-en-light.png" width="49%" alt="Lienzo colaborativo infinito de DesignPod" />
   </picture></a>
 </p>
 
