@@ -90,4 +90,32 @@ describe("deployMigrations", () => {
     expect(failure).toBeInstanceOf(AggregateError);
     expect((failure as AggregateError).errors).toEqual([migrateFailed, checkFailed]);
   });
+
+  it("falls back to the native pg SQL migrator when prisma CLI is absent", async () => {
+    const emptyPkgDir = mkdtempSync(path.join(tmpdir(), "no-prisma-cli-"));
+    writeFileSync(path.join(emptyPkgDir, "package.json"), JSON.stringify({ name: "slim-db" }));
+    const executedSql: string[] = [];
+    database.query.mockImplementation(async (sql) => {
+      executedSql.push(sql);
+      if (sql.includes("to_regclass")) return { rows: [{ exists: true }] };
+      return { rows: [] };
+    });
+    try {
+      await deployMigrations({
+        migrationUrl: "postgres://owner@db.invalid/app",
+        dbPackageDir: emptyPkgDir,
+        migrationsDir,
+        lockRetryDelaysMs: [0],
+      });
+      expect(execFileSync).not.toHaveBeenCalled();
+      expect(executedSql.some((s) => s.includes("pg_advisory_lock(72707369)"))).toBe(true);
+      expect(executedSql.some((s) => s.includes("ALTER TABLE probe ADD COLUMN extra INT"))).toBe(
+        true,
+      );
+      expect(executedSql.some((s) => s.includes('INSERT INTO "_prisma_migrations"'))).toBe(true);
+      expect(executedSql.some((s) => s.includes('SET "finished_at" = now()'))).toBe(true);
+    } finally {
+      rmSync(emptyPkgDir, { recursive: true, force: true });
+    }
+  });
 });

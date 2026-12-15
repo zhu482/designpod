@@ -136,8 +136,9 @@
       "signIgnore": [
         "Contents/Resources/web/",
         "Contents/Resources/postgres/share/",
-        "Contents/Resources/designpod-server/.*\\.(js|mjs|cjs|ts|mts|cts|tsx|jsx|json|map|md|markdown|txt|png|jpg|jpeg|webp|gif|svg|ico|icns|css|scss|less|html|htm|yml|yaml|po|pot|sql|prisma|wasm|woff|woff2|ttf|otf|eot|sh|bash|zsh|fish|ps1|cmd|bat|py|rb|php|go|rs|c|cc|cpp|h|hpp|java|swift|m|mm|xml|csv|tsv|toml|ini|cfg|conf|env|lock|log|gz|tgz|zip|tar|xz|br|pdf|mp3|mp4|wav|webm|ogg|bin|dat|db|sqlite|pem|crt|key|pub|flow|gyp|gypi|mk|cmake|in|ac|am|m4|pc|def|exp|lib|a|o|obj|pdb|ilk|exe|dll|LICENSE|LICENCE|NOTICE|README|CHANGELOG|CHANGES|HISTORY|AUTHORS|CONTRIBUTORS|PATENTS|COPYING)$",
-        "Contents/Resources/designpod-server/.*/(LICENSE|LICENCE|NOTICE|README|CHANGELOG|CHANGES|HISTORY|AUTHORS|CONTRIBUTORS|PATENTS|COPYING|Makefile|Dockerfile|Procfile|CODEOWNERS|OWNERS|\\.npmignore|\\.gitignore|\\.eslintrc.*|\\.prettierrc.*|\\.editorconfig|\\.babelrc.*)$"
+        "Contents/Resources/designpod-server/(?!.*\\.(?:node|dylib|so)$|.*/@agent-browser/cli-[^/]+/bin/agent-browser$).+",
+        "\\.lproj/locale\\.pak$",
+        "Contents/Frameworks/Electron Framework\\.framework/.*/Resources/.*\\.(?:pak|dat|bin|car|icns|plist|strings)$"
       ],
       "notarize": true
     },

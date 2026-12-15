@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -151,16 +152,125 @@ async function rollBackLockConflict(migrationUrl: string, migrationsPath: string
   }
 }
 
-/** The database package's own Prisma CLI, run by this runtime so no package manager is needed. */
-function prismaCli(dbPackageDir: string) {
-  const manifest = createRequire(path.join(dbPackageDir, "package.json")).resolve(
-    "prisma/package.json",
-  );
-  return path.join(path.dirname(manifest), "build/index.js");
+/** The database package's own Prisma CLI, or null in slim desktop bundles that use the native pg migrator. */
+function tryResolvePrismaCli(dbPackageDir: string): string | null {
+  if (!existsSync(path.join(dbPackageDir, "node_modules", "prisma", "package.json"))) {
+    return null;
+  }
+  try {
+    const manifest = createRequire(path.join(dbPackageDir, "package.json")).resolve(
+      "prisma/package.json",
+    );
+    const cliPath = path.join(path.dirname(manifest), "build/index.js");
+    return existsSync(cliPath) ? cliPath : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Prisma's official PostgreSQL advisory lock key for `prisma migrate deploy`. */
+const PRISMA_MIGRATE_ADVISORY_LOCK_ID = 72707369;
+
+const CREATE_PRISMA_MIGRATIONS_TABLE = `
+CREATE TABLE IF NOT EXISTS "_prisma_migrations" (
+  "id" VARCHAR(36) PRIMARY KEY NOT NULL,
+  "checksum" VARCHAR(64) NOT NULL,
+  "finished_at" TIMESTAMPTZ,
+  "migration_name" VARCHAR(255) NOT NULL,
+  "logs" TEXT,
+  "rolled_back_at" TIMESTAMPTZ,
+  "started_at" TIMESTAMPTZ NOT NULL DEFAULT now(),
+  "applied_steps_count" INTEGER NOT NULL DEFAULT 0
+)`;
+
+/**
+ * Lightweight, 100% `_prisma_migrations`-compatible PostgreSQL SQL migration runner used when the
+ * heavy Prisma CLI (~85 MB) is intentionally omitted from slim desktop bundles.
+ */
+export async function deployMigrationsNativeSql(migrationUrl: string, migrationsPath: string) {
+  const client = new Client({ connectionString: migrationUrl });
+  await client.connect();
+  let locked = false;
+  try {
+    await client.query(`SELECT pg_advisory_lock(${PRISMA_MIGRATE_ADVISORY_LOCK_ID})`);
+    locked = true;
+    await client.query(CREATE_PRISMA_MIGRATIONS_TABLE);
+
+    const { rows: unfinished } = await client.query<{ migration_name: string }>(
+      "SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL",
+    );
+    if (unfinished.length > 0) {
+      throw new Error(
+        `Found failed migration(s) in _prisma_migrations: ${unfinished.map((r) => r.migration_name).join(", ")}`,
+      );
+    }
+
+    const done = (await appliedMigrations(client)) ?? new Set<string>();
+    const pending = readdirSync(migrationsPath, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && !done.has(entry.name))
+      .map((entry) => entry.name)
+      .sort((a, b) => a.localeCompare(b));
+
+    if (pending.length === 0) {
+      process.stdout.write("No pending migrations to apply.\n");
+      return;
+    }
+
+    for (const migrationName of pending) {
+      const sqlPath = path.join(migrationsPath, migrationName, "migration.sql");
+      const sql = readFileSync(sqlPath, "utf8");
+      const checksum = createHash("sha256").update(sql).digest("hex");
+      const id = randomUUID();
+      await client.query(
+        'INSERT INTO "_prisma_migrations" ("id", "checksum", "migration_name", "applied_steps_count") VALUES ($1, $2, $3, 0)',
+        [id, checksum, migrationName],
+      );
+      const useTx = !NOT_ONE_TRANSACTION.test(sql);
+      try {
+        if (useTx) await client.query("BEGIN");
+        await client.query(sql);
+        if (useTx) await client.query("COMMIT");
+        await client.query(
+          'UPDATE "_prisma_migrations" SET "finished_at" = now(), "applied_steps_count" = 1 WHERE "id" = $1',
+          [id],
+        );
+        process.stdout.write(`Applied migration ${migrationName}\n`);
+      } catch (err) {
+        if (useTx) {
+          try {
+            await client.query("ROLLBACK");
+          } catch {
+            // Ignore rollback errors after connection/statement abort.
+          }
+        }
+        const message = err instanceof Error ? err.message : String(err);
+        try {
+          await client.query(
+            'UPDATE "_prisma_migrations" SET "logs" = $1 WHERE "id" = $2',
+            [message, id],
+          );
+        } catch {
+          // Best-effort failure logging matching Prisma behavior.
+        }
+        throw err;
+      }
+    }
+  } finally {
+    if (locked) {
+      try {
+        await client.query(`SELECT pg_advisory_unlock(${PRISMA_MIGRATE_ADVISORY_LOCK_ID})`);
+      } catch {
+        // Connection closing releases session advisory lock automatically.
+      }
+    }
+    await client.end();
+  }
 }
 
 /**
- * `prisma migrate deploy` from the database package, without the migrations held back this run.
+ * Applies migrations from the database package, without the migrations held back this run.
+ * Uses `prisma migrate deploy` when the Prisma CLI is installed, and falls back to the built-in
+ * `_prisma_migrations`-compatible PostgreSQL SQL runner in slim desktop bundles.
  * A migration gives up on a lock the running release holds after a short wait, instead of stalling
  * live queries behind it, and is retried after a pause.
  */
@@ -191,17 +301,22 @@ export async function deployMigrations(input: {
     const deployUrl = (await buildsIndexConcurrently(input.migrationUrl, migrationsPath))
       ? input.migrationUrl
       : withLockTimeout(input.migrationUrl, input.lockTimeoutMs ?? LOCK_TIMEOUT_MS);
+    const cliPath = tryResolvePrismaCli(input.dbPackageDir);
     for (let attempt = 0; ; attempt++) {
       try {
-        execFileSync(process.execPath, [prismaCli(input.dbPackageDir), "migrate", "deploy"], {
-          cwd: input.dbPackageDir,
-          stdio: "inherit",
-          env: {
-            ...process.env,
-            DATABASE_MIGRATION_URL: deployUrl,
-            DESIGNPOD_MIGRATIONS_PATH: migrationsPath,
-          },
-        });
+        if (cliPath) {
+          execFileSync(process.execPath, [cliPath, "migrate", "deploy"], {
+            cwd: input.dbPackageDir,
+            stdio: "inherit",
+            env: {
+              ...process.env,
+              DATABASE_MIGRATION_URL: deployUrl,
+              DESIGNPOD_MIGRATIONS_PATH: migrationsPath,
+            },
+          });
+        } else {
+          await deployMigrationsNativeSql(deployUrl, migrationsPath);
+        }
         break;
       } catch (error) {
         const delay = (input.lockRetryDelaysMs ?? LOCK_RETRY_DELAYS_MS)[attempt];

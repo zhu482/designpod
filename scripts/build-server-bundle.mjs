@@ -66,10 +66,9 @@ function readJson(file) {
   return JSON.parse(fs.readFileSync(file, "utf8"));
 }
 
-// Source maps and type declarations, which Node never loads, and the query engines for the
-// databases the schema does not use (both in @prisma/client and prisma CLI build/).
+// Source maps, type declarations, Python caches, and unused database query engines.
 const UNUSED_AT_RUNTIME =
-  /\.map$|\.d\.[cm]?ts$|[\\/](?:@prisma[\\/]client[\\/]runtime|prisma[\\/]build)[\\/]query_compiler_.*\.(?:cockroachdb|mysql|sqlite|sqlserver)\./;
+  /\.map$|\.d\.[cm]?ts$|[\\/]__pycache__(?:[\\/]|$)|\.pyc$|[\\/](?:@prisma[\\/]client[\\/]runtime|prisma[\\/]build)[\\/]query_compiler_.*\.(?:cockroachdb|mysql|sqlite|sqlserver)\./;
 
 // Packages pulled as dev/CLI-adjacent or build-time dependencies that the local desktop runtime
 // never invokes at runtime (`prisma` CLI eagerly requires `@prisma/studio-core/data/*` and
@@ -137,6 +136,10 @@ function copyNodeModule(packageRoot, packageName) {
     verbatimSymlinks: true,
     filter: (source) => {
       if (UNUSED_AT_RUNTIME.test(source)) return false;
+      const relFromRoot = path.relative(packageRoot, source).split(path.sep).join("/");
+      if (relFromRoot === "node_modules/.bin" || relFromRoot.startsWith("node_modules/.bin/")) {
+        return false;
+      }
       const subpath = insidePackageSubpath(packageRoot, source);
       if (subpath) {
         if (NODE_MODULE_TEST_DOC_CRUFT.test(subpath)) return false;
@@ -251,19 +254,11 @@ for (const [pkgName, resolvedPath] of resolvedExternals) {
   linkTopLevel(pkgName, pkgDir);
 }
 
-// 3. Stage the dynamically-resolved runtime assets:
-//    - Prisma CLI + dotenv (`packages/db/prisma.config.ts` & `prisma migrate deploy`)
+// 3. Stage dynamically-resolved runtime assets:
 //    - `agent-browser` + platform binary (`@agent-browser/cli-<platform>-<arch>`)
 //    - Minimal `mermaid` (`package.json` + `dist/mermaid.min.js` only)
-for (const dbDep of ["prisma", "dotenv"]) {
-  const depLink = path.join(repo, "packages/db/node_modules", dbDep);
-  if (fs.existsSync(depLink)) {
-    const depReal = fs.realpathSync(depLink);
-    addPackage(depReal);
-    link(depLink);
-    linkTopLevel(dbDep, depReal);
-  }
-}
+//    Note: Heavy Prisma CLI (~85 MB / ~3,500 files) is intentionally omitted; `migrate-database.js`
+//    automatically uses the built-in `_prisma_migrations`-compatible `pg` SQL migrator.
 const agentBrowserLink = path.join(repo, "packages/loom-engine/node_modules/agent-browser");
 if (fs.existsSync(agentBrowserLink)) {
   const abReal = fs.realpathSync(agentBrowserLink);
@@ -354,20 +349,9 @@ function verifyStagedBundle(stageDir, stagedEntrypoints) {
     }
   }
 
-  const prismaCli = path.join(stageDir, "packages/db/node_modules/prisma/build/index.js");
-  if (!fs.existsSync(prismaCli)) {
-    throw new Error(`Bundled Prisma CLI not found at ${prismaCli}`);
-  }
-  const prismaResult = spawnSync(process.execPath, [prismaCli, "migrate", "deploy", "--help"], {
-    cwd: path.join(stageDir, "packages/db"),
-    env: cleanEnv,
-    encoding: "utf8",
-    timeout: 15_000,
-  });
-  if (prismaResult.error || prismaResult.status !== 0) {
-    throw new Error(
-      `Bundled Prisma CLI check failed: ${prismaResult.error?.message ?? prismaResult.stderr ?? prismaResult.stdout}`,
-    );
+  const migrationsDir = path.join(stageDir, "packages/db/prisma/migrations");
+  if (!fs.existsSync(migrationsDir)) {
+    throw new Error(`Bundled SQL migrations directory not found at ${migrationsDir}`);
   }
 
   // Verify dynamic runtime assets resolve cleanly from inside the staged bundle.
@@ -398,7 +382,7 @@ function verifyStagedBundle(stageDir, stagedEntrypoints) {
   }
 
   process.stdout.write(
-    `Verified staged entrypoints (${Object.keys(stagedEntrypoints).join(", ")}) + prisma CLI + sharp/koffi/mermaid/agent-browser\n`,
+    `Verified staged entrypoints (${Object.keys(stagedEntrypoints).join(", ")}) + native SQL migrations + sharp/koffi/mermaid/agent-browser\n`,
   );
 }
 

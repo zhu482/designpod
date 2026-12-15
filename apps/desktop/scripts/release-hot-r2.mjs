@@ -141,24 +141,13 @@ function verifyHotStage(stageDir, baseServerDir, stagedEntrypoints) {
       }
     }
 
-    const prismaCli = path.join(stageDir, "packages/db/node_modules/prisma/build/index.js");
-    if (!fs.existsSync(prismaCli)) {
-      throw new Error(`Bundled Prisma CLI not found at ${prismaCli}`);
-    }
-    const prismaResult = spawnSync(process.execPath, [prismaCli, "migrate", "deploy", "--help"], {
-      cwd: path.join(stageDir, "packages/db"),
-      env: cleanEnv,
-      encoding: "utf8",
-      timeout: 15_000,
-    });
-    if (prismaResult.error || prismaResult.status !== 0) {
-      throw new Error(
-        `Hot-update Prisma CLI check failed: ${prismaResult.error?.message ?? prismaResult.stderr ?? prismaResult.stdout}`,
-      );
+    const migrationsDir = path.join(stageDir, "packages/db/prisma/migrations");
+    if (!fs.existsSync(migrationsDir)) {
+      throw new Error(`Bundled SQL migrations directory not found at ${migrationsDir}`);
     }
 
     process.stdout.write(
-      `Verified hot-update entrypoints (${Object.keys(stagedEntrypoints).join(", ")}) + prisma CLI\n`,
+      `Verified hot-update entrypoints (${Object.keys(stagedEntrypoints).join(", ")}) + native SQL migrations\n`,
     );
   } finally {
     for (const linkPath of tempLinks) {

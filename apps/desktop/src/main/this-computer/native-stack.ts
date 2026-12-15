@@ -78,10 +78,10 @@ const DOCKER_IMPORTED = ".docker-imported";
 const COMPUTER_IMAGE = "ghcr.io/designpod-ai/computer";
 const POSTGRES_LISTENING = "listening on IPv4 address";
 const POSTGRES_READY = "database system is ready to accept connections";
-const HEALTH_POLL_INTERVAL_MS = 1_000;
+const HEALTH_POLL_INTERVAL_MS = 150;
 const POSTGRES_READY_TIMEOUT_MS = 120_000;
 /** The VM logs ready before its published port reliably carries connections, so the host asks too. */
-const DATABASE_ANSWER_ATTEMPTS = 30;
+const DATABASE_ANSWER_ATTEMPTS = 120;
 const DATABASE_ANSWER_TIMEOUT_MS = 1_000;
 /** Postgres's SSLRequest: a length of 8 and the code 80877103, answered with one byte, S or N. */
 const SSL_REQUEST = Buffer.from([0, 0, 0, 8, 4, 210, 22, 47]);
