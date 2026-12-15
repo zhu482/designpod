@@ -18,28 +18,28 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v36/hero-multibot-v36-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v36/hero-multibot-v36-light.png" />
-    <img src="https://assets.bezier.top/readme/v36/hero-multibot-v36-light.png" width="49%" alt="DesignPod Multi-BOT Workspace: Create and Isolate Specialized Design BOTs, Group Chats, and Assistant Home per Business Line" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/hero-multibot-en-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/hero-multibot-en-light.png" />
+    <img src="https://assets.bezier.top/readme/v37/hero-multibot-en-light.png" width="49%" alt="DesignPod Multi-BOT Workspace: Create and Isolate Specialized Design BOTs, Group Chats, and Assistant Home per Business Line" />
   </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v10/hero-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v10/hero-light.png" />
-    <img src="https://assets.bezier.top/readme/v10/hero-light.png" width="49%" alt="DesignPod Infinite Collaborative Canvas" />
-  </picture>
+  <a href="https://assets.bezier.top/readme/v37/hero-canvas-en-light.png"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/hero-canvas-en-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/hero-canvas-en-light.png" />
+    <img src="https://assets.bezier.top/readme/v37/hero-canvas-en-light.png" width="49%" alt="DesignPod Infinite Collaborative Canvas" />
+  </picture></a>
 </p>
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v11b/hero-sub-editor-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v11b/hero-sub-editor-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v11b/hero-sub-editor-en-light.png" width="49%" alt="DesignPod Visual Web Editor: Direct Element Selection, Inspector & Copy to Figma" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/hero-sub-editor-en-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/hero-sub-editor-en-light.png" />
+    <img src="https://assets.bezier.top/readme/v37/hero-sub-editor-en-light.png" width="49%" alt="DesignPod Visual Web Editor: Direct Element Selection, Inspector & Copy to Figma" />
   </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v11b/hero-sub-graph-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v11b/hero-sub-graph-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v11b/hero-sub-graph-en-light.png" width="49%" alt="DesignPod Asset Library Lineage Graph: AI Entities & Cross-Project Reuse" />
-  </picture>
+  <a href="https://assets.bezier.top/readme/v37/hero-sub-graph-en-light.png"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/hero-sub-graph-en-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/hero-sub-graph-en-light.png" />
+    <img src="https://assets.bezier.top/readme/v37/hero-sub-graph-en-light.png" width="49%" alt="DesignPod Asset Library Lineage Graph: AI Entities & Cross-Project Reuse" />
+  </picture></a>
 </p>
 
 <br /><br />
@@ -49,11 +49,11 @@
 > Every delivery feeds structured assets and approved visual taste directly back into the next project.
 
 <p>
-  <picture>
+  <a href="https://assets.bezier.top/readme/v13/flywheel-en-light.png"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v13/flywheel-en-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v13/flywheel-en-light.png" />
     <img src="https://assets.bezier.top/readme/v13/flywheel-en-light.png" width="100%" alt="DesignPod Four-Stage Design Loop: 01 Collect & Extract -> 02 Structure & Remember -> 03 Create & Ship -> 04 Compound & Automate" />
-  </picture>
+  </picture></a>
 </p>
 
 <br /><br />
@@ -63,16 +63,16 @@
 > Ground every AI run in searchable structured references and live `DESIGN.md` specifications extracted from real websites.
 
 <p>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v13/stage01-left-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v13/stage01-left-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v13/stage01-left-en-light.png" width="49%" alt="DesignPod 25,000+ Multi-Dimensional Structured Inspiration Library for Direct AI Retrieval" />
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v12/stage01-right-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v12/stage01-right-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v12/stage01-right-en-light.png" width="49%" alt="Extracted DESIGN.md v4.0 Design System Specification with Color and Typography Tokens" />
-  </picture>
+  <a href="https://assets.bezier.top/readme/v37/stage01-left-en-light.png"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/stage01-left-en-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/stage01-left-en-light.png" />
+    <img src="https://assets.bezier.top/readme/v37/stage01-left-en-light.png" width="49%" alt="DesignPod 25,000+ Multi-Dimensional Structured Inspiration Library for Direct AI Retrieval" />
+  </picture></a>
+  <a href="https://assets.bezier.top/readme/v37/stage01-right-en-light.png"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/stage01-right-en-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/stage01-right-en-light.png" />
+    <img src="https://assets.bezier.top/readme/v37/stage01-right-en-light.png" width="49%" alt="Extracted DESIGN.md v4.0 Design System Specification with Color and Typography Tokens" />
+  </picture></a>
 </p>
 
 | Capability | How It Works & What Ships |
@@ -136,16 +136,16 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 > Isolate projects by business line so every reference and deliverable becomes structured, traceable, and reusable.
 
 <p>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v27b/stage02-left-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v27b/stage02-left-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v27b/stage02-left-en-light.png" width="49%" alt="DesignPod Multi-BOT Workspace & Assistant Home: Isolated Projects, Canvas Cards, and Learned Taste Rules" />
-  </picture>&nbsp;
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v27b/stage02-right-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v27b/stage02-right-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v27b/stage02-right-en-light.png" width="49%" alt="DesignPod Asset Detail & AI Reverse Prompt: Structured Prompt Extraction, Semantic Summary, and One-Click Reuse" />
-  </picture>
+  <a href="https://assets.bezier.top/readme/v37/stage02-left-en-light.png"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/stage02-left-en-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/stage02-left-en-light.png" />
+    <img src="https://assets.bezier.top/readme/v37/stage02-left-en-light.png" width="49%" alt="DesignPod Multi-BOT Workspace & Assistant Home: Isolated Projects, Canvas Cards, and Learned Taste Rules" />
+  </picture></a>&nbsp;
+  <a href="https://assets.bezier.top/readme/v37/stage02-right-en-light.png"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/stage02-right-en-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/stage02-right-en-light.png" />
+    <img src="https://assets.bezier.top/readme/v37/stage02-right-en-light.png" width="49%" alt="DesignPod Asset Detail & AI Reverse Prompt: Structured Prompt Extraction, Semantic Summary, and One-Click Reuse" />
+  </picture></a>
 </p>
 
 | Capability | How It Works & What Ships |
@@ -161,11 +161,11 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 > Author, refine, and ship across every medium on one collaborative canvas with visible AI lineage and native Figma handoff.
 
 <p>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v17/stage03-v17-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v17/stage03-v17-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v17/stage03-v17-en-light.png" width="100%" alt="DesignPod Create & Ship: 16:9 Slide Deck Editor, Live DESIGN.md Spec Cards, Expanded Native Figma Layer Tree, and Skill-to-Canvas Execution" />
-  </picture>
+  <a href="https://assets.bezier.top/readme/v37/stage03-en-light.png"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/stage03-en-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/stage03-en-light.png" />
+    <img src="https://assets.bezier.top/readme/v37/stage03-en-light.png" width="100%" alt="DesignPod Create & Ship: Visual Web Editor, Live DESIGN.md Spec Cards, Expanded Native Figma Layer Tree, and Skill-to-Canvas Execution" />
+  </picture></a>
 </p>
 
 | Capability | How It Works & What Ships |
@@ -182,11 +182,11 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 > Turn approved visual taste and proven canvas flows into repeatable team pipelines that compound over time.
 
 <p>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v16/stage04-workflow-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v16/stage04-workflow-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v16/stage04-workflow-en-light.png" width="100%" alt="DesignPod Deterministic Visual Workflow: Human Approval Form, Conditional Branching, Notifications, and Auto Canvas Sync" />
-  </picture>
+  <a href="https://assets.bezier.top/readme/v37/stage04-workflow-en-light.png"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/stage04-workflow-en-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/stage04-workflow-en-light.png" />
+    <img src="https://assets.bezier.top/readme/v37/stage04-workflow-en-light.png" width="100%" alt="DesignPod Deterministic Visual Workflow: Human Approval Form, Conditional Branching, Notifications, and Auto Canvas Sync" />
+  </picture></a>
 </p>
 
 | Capability | How It Works & What Ships |
@@ -204,11 +204,11 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 ### Interactive Web
 
 <p>
-  <picture>
+  <a href="https://assets.bezier.top/readme/v21/gallery-web-v21-en-light.png"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v21/gallery-web-v21-en-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v21/gallery-web-v21-en-light.png" />
     <img src="https://assets.bezier.top/readme/v21/gallery-web-v21-en-light.png" width="100%" alt="DesignPod Interactive Web Showcase: Icelandic Cliff Hotel, Pop-Brutalist Craft Soda, 3D Spatial Audio Hardware, Dark Industrial Horology, and Haute Couture Lookbook" />
-  </picture>
+  </picture></a>
 </p>
 
 <br />
@@ -216,11 +216,11 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 ### 16:9 Slide Decks
 
 <p>
-  <picture>
+  <a href="https://assets.bezier.top/readme/v24b/gallery-slides-v24-en-light.png"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v24b/gallery-slides-v24-en-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v24b/gallery-slides-v24-en-light.png" />
     <img src="https://assets.bezier.top/readme/v24b/gallery-slides-v24-en-light.png" width="100%" alt="DesignPod 16:9 Slide Decks Showcase: Keynote Cover, Editorial Print Infographic, Apple-Style Bento Summary, Luxury Packaging Spec, and Architectural Gantt Roadmap" />
-  </picture>
+  </picture></a>
 </p>
 
 <br />
@@ -228,11 +228,11 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 ### Posters &amp; Commercial Visuals
 
 <p>
-  <picture>
+  <a href="https://assets.bezier.top/readme/v26/gallery-posters-v26-en-light.png"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v26/gallery-posters-v26-en-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v26/gallery-posters-v26-en-light.png" />
     <img src="https://assets.bezier.top/readme/v26/gallery-posters-v26-en-light.png" width="100%" alt="DesignPod 10-Poster Commercial Visual Wall: Luxury Fragrance, Eastern Yancai Art, Tokyo Music Festival, Architecture Biennale, Industrial Design, Specialty Coffee, Film Festival, Alpine Techwear, Swiss Symphony, and High Jewelry" />
-  </picture>
+  </picture></a>
 </p>
 
 <br />
@@ -240,11 +240,11 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 ### Apps
 
 <p>
-  <picture>
+  <a href="https://assets.bezier.top/readme/v33/gallery-app-v33-en-light.png"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v33/gallery-app-v33-en-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v33/gallery-app-v33-en-light.png" />
     <img src="https://assets.bezier.top/readme/v33/gallery-app-v33-en-light.png" width="100%" alt="DesignPod Desktop Apps Showcase: Smoked-Glass Deal Kanban Board, Soft-Aurora Wellness & Habits Hub, Architectural Smart Home Control, Minimalist Modular Document Editor, and Pure-White Bento Weather Dashboard" />
-  </picture>
+  </picture></a>
 </p>
 
 <br /><br />

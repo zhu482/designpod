@@ -22,11 +22,11 @@
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v36/hero-multibot-v36-light.png" />
     <img src="https://assets.bezier.top/readme/v36/hero-multibot-v36-light.png" width="49%" alt="DesignPod 多 BOT 工作空间：按业务线创建与隔离多个设计 BOT、群聊协同与助手主页" />
   </picture>
-  <picture>
+  <a href="https://assets.bezier.top/readme/v10/hero-light.png"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v10/hero-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v10/hero-light.png" />
     <img src="https://assets.bezier.top/readme/v10/hero-light.png" width="49%" alt="DesignPod 无限协同画布全览" />
-  </picture>
+  </picture></a>
 </p>
 
 <p align="center">
@@ -35,11 +35,11 @@
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v11b/hero-sub-editor-zh-light.png" />
     <img src="https://assets.bezier.top/readme/v11b/hero-sub-editor-zh-light.png" width="49%" alt="DesignPod 可视化网页编辑器：选中元素实时精修、属性面板与一键复制到 Figma" />
   </picture>
-  <picture>
+  <a href="https://assets.bezier.top/readme/v11b/hero-sub-graph-zh-light.png"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v11b/hero-sub-graph-zh-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v11b/hero-sub-graph-zh-light.png" />
     <img src="https://assets.bezier.top/readme/v11b/hero-sub-graph-zh-light.png" width="49%" alt="DesignPod 资产库关系图谱：血缘关联、AI 实体与跨项目复用" />
-  </picture>
+  </picture></a>
 </p>
 
 <br /><br />
@@ -49,11 +49,11 @@
 > 从结构化参考采集到资产沉淀、全媒体交付与审美回流，每一次创作都在为下一次累积复利。
 
 <p>
-  <picture>
+  <a href="https://assets.bezier.top/readme/v10/flywheel-zh-light.png"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v10/flywheel-zh-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v10/flywheel-zh-light.png" />
     <img src="https://assets.bezier.top/readme/v10/flywheel-zh-light.png" width="100%" alt="DesignPod 四步设计闭环流程：01 灵感采集 → 02 资产管理 → 03 资产消费 → 04 资产回流" />
-  </picture>
+  </picture></a>
 </p>
 
 <br /><br />
@@ -63,16 +63,16 @@
 > 为 AI 创作建立可检索、可解析的结构化参考与 `DESIGN.md` 规范基线，让每一次生成都从真实设计资产出发。
 
 <p>
-  <picture>
+  <a href="https://assets.bezier.top/readme/v13/stage01-left-zh-light.png"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v13/stage01-left-zh-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v13/stage01-left-zh-light.png" />
     <img src="https://assets.bezier.top/readme/v13/stage01-left-zh-light.png" width="49%" alt="DesignPod 25,000+ 多维结构化灵感库：按载体、风格、版式、色系与字体筛选并供 AI 直接召回" />
-  </picture>
-  <picture>
+  </picture></a>
+  <a href="https://assets.bezier.top/readme/v12/stage01-right-zh-light.png"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v12/stage01-right-zh-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v12/stage01-right-zh-light.png" />
     <img src="https://assets.bezier.top/readme/v12/stage01-right-zh-light.png" width="49%" alt="DesignPod 整站提取的 DESIGN.md v4.0 设计规范与色彩字阶 Token" />
-  </picture>
+  </picture></a>
 </p>
 
 | 核心能力 | 机制与真实交付 |
@@ -136,16 +136,16 @@ components:    # 组件级 Token 绑定（navbar / button / card / input 等）
 > 按业务隔离项目与知识，让每一份参考素材与历史成品自动结构化、可追溯、可复用。
 
 <p>
-  <picture>
+  <a href="https://assets.bezier.top/readme/v27b/stage02-left-zh-light.png"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v27b/stage02-left-zh-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v27b/stage02-left-zh-light.png" />
     <img src="https://assets.bezier.top/readme/v27b/stage02-left-zh-light.png" width="49%" alt="DesignPod 多 BOT 项目隔离与助手主页：独立承载名下项目、画布卡片、创作习惯与风格规则" />
-  </picture>&nbsp;
-  <picture>
+  </picture></a>&nbsp;
+  <a href="https://assets.bezier.top/readme/v27b/stage02-right-zh-light.png"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v27b/stage02-right-zh-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v27b/stage02-right-zh-light.png" />
     <img src="https://assets.bezier.top/readme/v27b/stage02-right-zh-light.png" width="49%" alt="DesignPod 资产详情与 AI 一键反推提示词：自动生成结构化提示词、语义摘要、风格标签并支持一键送回对话或画布" />
-  </picture>
+  </picture></a>
 </p>
 
 | 核心能力 | 机制与真实交付 |
@@ -161,11 +161,11 @@ components:    # 组件级 Token 绑定（navbar / button / card / input 等）
 > 全模态内容在同一协同画布串联创作、精修与实时交付，AI 思维过程、设计规范与 Figma 交付链路全程打通。
 
 <p>
-  <picture>
+  <a href="https://assets.bezier.top/readme/v17/stage03-v17-zh-light.png"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v17/stage03-v17-zh-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v17/stage03-v17-zh-light.png" />
     <img src="https://assets.bezier.top/readme/v17/stage03-v17-zh-light.png" width="100%" alt="DesignPod 资产消费四项核心能力：16:9 演示文稿编辑器、多套活设计规范卡片、粘贴回 Figma 完整原生图层树与对话触发技能直落画布" />
-  </picture>
+  </picture></a>
 </p>
 
 | 核心能力 | 机制与真实交付 |
@@ -182,11 +182,11 @@ components:    # 组件级 Token 绑定（navbar / button / card / input 等）
 > 将隐性审美偏好与验证有效的创作路径沉淀下来，自动转化为可持续复用的团队流水线，越用越准。
 
 <p>
-  <picture>
+  <a href="https://assets.bezier.top/readme/v16/stage04-workflow-zh-light.png"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v16/stage04-workflow-zh-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v16/stage04-workflow-zh-light.png" />
     <img src="https://assets.bezier.top/readme/v16/stage04-workflow-zh-light.png" width="100%" alt="DesignPod 确定性可视化工作流：支持人工审批表单、条件分支路由、消息通知与成品自动落回画布" />
-  </picture>
+  </picture></a>
 </p>
 
 | 核心能力 | 机制与真实交付 |
@@ -204,11 +204,11 @@ components:    # 组件级 Token 绑定（navbar / button / card / input 等）
 ### 交互式网页
 
 <p>
-  <picture>
+  <a href="https://assets.bezier.top/readme/v21/gallery-web-v21-zh-light.png"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v21/gallery-web-v21-zh-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v21/gallery-web-v21-zh-light.png" />
     <img src="https://assets.bezier.top/readme/v21/gallery-web-v21-zh-light.png" width="100%" alt="DesignPod 交互式网页作品墙：冰岛悬崖酒店官网、东京精酿汽水波普风、3D 声学硬件官网、暗黑工业机械腕表与高定时装数字刊" />
-  </picture>
+  </picture></a>
 </p>
 
 <br />
@@ -216,11 +216,11 @@ components:    # 组件级 Token 绑定（navbar / button / card / input 等）
 ### 16:9 演示文稿
 
 <p>
-  <picture>
+  <a href="https://assets.bezier.top/readme/v24b/gallery-slides-v24-zh-light.png"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v24b/gallery-slides-v24-zh-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v24b/gallery-slides-v24-zh-light.png" />
     <img src="https://assets.bezier.top/readme/v24b/gallery-slides-v24-zh-light.png" width="100%" alt="DesignPod 16:9 演示文稿作品墙：大片封面页、纸媒数据可视化信息图、Apple 风格 Bento 矩阵页、包装材质规范页与建筑感甘特路线图" />
-  </picture>
+  </picture></a>
 </p>
 
 <br />
@@ -228,11 +228,11 @@ components:    # 组件级 Token 绑定（navbar / button / card / input 等）
 ### 海报与商业视觉
 
 <p>
-  <picture>
+  <a href="https://assets.bezier.top/readme/v26/gallery-posters-v26-zh-light.png"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v26/gallery-posters-v26-zh-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v26/gallery-posters-v26-zh-light.png" />
     <img src="https://assets.bezier.top/readme/v26/gallery-posters-v26-zh-light.png" width="100%" alt="DesignPod 海报与商业视觉 10 连墙：高定香氛、东方岩彩特展、东京音乐节、建筑摄影双年展、工业设计展、精品咖啡、独立电影节、极境户外、瑞士交响版画与高级珠宝" />
-  </picture>
+  </picture></a>
 </p>
 
 <br />
@@ -240,11 +240,11 @@ components:    # 组件级 Token 绑定（navbar / button / card / input 等）
 ### 应用
 
 <p>
-  <picture>
+  <a href="https://assets.bezier.top/readme/v33/gallery-app-v33-zh-light.png"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v33/gallery-app-v33-zh-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v33/gallery-app-v33-zh-light.png" />
     <img src="https://assets.bezier.top/readme/v33/gallery-app-v33-zh-light.png" width="100%" alt="DesignPod 桌面端应用作品墙：暗调毛玻璃投决看板、柔光虹彩习惯工作台、灰绿全屋智能中控、极简模块化文档编辑器与纯白 Bento 气象仪表盘" />
-  </picture>
+  </picture></a>
 </p>
 
 <br /><br />
