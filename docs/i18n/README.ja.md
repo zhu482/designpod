@@ -4,9 +4,9 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v13/masthead-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v13/masthead-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v13/masthead-en-light.png" width="100%" alt="DesignPod · オープンソース AI デザインスタジオ" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v13/masthead-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v13/masthead-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v13/masthead-en-light.webp" width="100%" alt="DesignPod · オープンソース AI デザインスタジオ" />
   </picture>
 </p>
 
@@ -18,9 +18,9 @@
 
 <p align="center">
   <a href="https://assets.bezier.top/releases/desktop/DesignPod-0.16.9-arm64.dmg"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v40/cta-download-macos-ja-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v40/cta-download-macos-ja-light.png" />
-    <img src="https://assets.bezier.top/readme/v40/cta-download-macos-ja-light.png" height="72" alt="DesignPod macOS 版をダウンロード (.dmg)" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v40/cta-download-macos-ja-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v40/cta-download-macos-ja-light.webp" />
+    <img src="https://assets.bezier.top/readme/v40/cta-download-macos-ja-light.webp" height="72" alt="DesignPod macOS 版をダウンロード (.dmg)" />
   </picture></a><br />
   <sub>macOS Apple Silicon &nbsp;·&nbsp; 無料オープンソース &nbsp;·&nbsp; <a href="#3分でクイックスタート">Homebrew / セルフホスト →</a></sub>
 </p>
@@ -28,28 +28,28 @@
 https://github.com/user-attachments/assets/766aa63e-bcd1-4126-a69a-ef0c771d2038
 
 <p align="center">
-  <a href="https://assets.bezier.top/readme/v37/hero-multibot-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/hero-multibot-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/hero-multibot-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v37/hero-multibot-en-light.png" width="49%" alt="DesignPod マルチ BOT ワークスペース：事業ライン別の専任デザイン BOT 作成・分離とアシスタントホーム" />
+  <a href="https://assets.bezier.top/readme/v37/hero-multibot-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/hero-multibot-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/hero-multibot-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v37/hero-multibot-en-light.webp" width="49%" alt="DesignPod マルチ BOT ワークスペース：事業ライン別の専任デザイン BOT 作成・分離とアシスタントホーム" />
   </picture></a>
-  <a href="https://assets.bezier.top/readme/v38/hero-canvas-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v38/hero-canvas-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v38/hero-canvas-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v38/hero-canvas-en-light.png" width="49%" alt="DesignPod 無限コラボレーションキャンバス" />
+  <a href="https://assets.bezier.top/readme/v38/hero-canvas-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v38/hero-canvas-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v38/hero-canvas-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v38/hero-canvas-en-light.webp" width="49%" alt="DesignPod 無限コラボレーションキャンバス" />
   </picture></a>
 </p>
 
 <p align="center">
-  <a href="https://assets.bezier.top/readme/v37/hero-sub-editor-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/hero-sub-editor-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/hero-sub-editor-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v37/hero-sub-editor-en-light.png" width="49%" alt="DesignPod ビジュアル Web エディタ：要素の直接選択、インスペクタ編集、Figma へのワンクリックコピー" />
+  <a href="https://assets.bezier.top/readme/v37/hero-sub-editor-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/hero-sub-editor-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/hero-sub-editor-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v37/hero-sub-editor-en-light.webp" width="49%" alt="DesignPod ビジュアル Web エディタ：要素の直接選択、インスペクタ編集、Figma へのワンクリックコピー" />
   </picture></a>
-  <a href="https://assets.bezier.top/readme/v37/hero-sub-graph-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/hero-sub-graph-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/hero-sub-graph-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v37/hero-sub-graph-en-light.png" width="49%" alt="DesignPod アセットライブラリ・リネージグラフ：AI エンティティとプロジェクト横断の再利用" />
+  <a href="https://assets.bezier.top/readme/v37/hero-sub-graph-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/hero-sub-graph-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/hero-sub-graph-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v37/hero-sub-graph-en-light.webp" width="49%" alt="DesignPod アセットライブラリ・リネージグラフ：AI エンティティとプロジェクト横断の再利用" />
   </picture></a>
 </p>
 
@@ -60,29 +60,29 @@ https://github.com/user-attachments/assets/766aa63e-bcd1-4126-a69a-ef0c771d2038
 > すべての制作物から構造化アセットと承認済みの美的基準を抽出し、次のプロジェクトへと継続的に蓄積・還元します。
 
 <p>
-  <a href="https://assets.bezier.top/readme/v13/flywheel-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v13/flywheel-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v13/flywheel-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v13/flywheel-en-light.png" width="100%" alt="DesignPod 4ステップのデザインループ：01 収集と抽出 -> 02 構造化と蓄積 -> 03 制作と納品 -> 04 還流と自動化" />
+  <a href="https://assets.bezier.top/readme/v13/flywheel-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v13/flywheel-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v13/flywheel-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v13/flywheel-en-light.webp" width="100%" alt="DesignPod 4ステップのデザインループ：01 収集と抽出 -> 02 構造化と蓄積 -> 03 制作と納品 -> 04 還流と自動化" />
   </picture></a>
 </p>
 
 <br /><br />
 
-### <img src="https://assets.bezier.top/readme/v6/icons/stage-01.png" width="18" height="18" align="absmiddle" /> &nbsp;01 · 収集と抽出
+### <img src="https://assets.bezier.top/readme/v6/icons/stage-01.webp" width="18" height="18" align="absmiddle" /> &nbsp;01 · 収集と抽出
 
 > 検索可能な構造化リファレンスと、実サイトから抽出したライブ `DESIGN.md` 仕様をすべての AI 生成の根拠にします。
 
 <p>
-  <a href="https://assets.bezier.top/readme/v37/stage01-left-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/stage01-left-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/stage01-left-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v37/stage01-left-en-light.png" width="49%" alt="AI が直接検索できる 25,000+ 件の多次元構造化インスピレーションライブラリ" />
+  <a href="https://assets.bezier.top/readme/v37/stage01-left-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/stage01-left-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/stage01-left-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v37/stage01-left-en-light.webp" width="49%" alt="AI が直接検索できる 25,000+ 件の多次元構造化インスピレーションライブラリ" />
   </picture></a>
-  <a href="https://assets.bezier.top/readme/v37/stage01-right-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/stage01-right-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/stage01-right-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v37/stage01-right-en-light.png" width="49%" alt="カラーおよびタイポグラフィトークンを備えた抽出済み DESIGN.md v4.0 仕様書" />
+  <a href="https://assets.bezier.top/readme/v37/stage01-right-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/stage01-right-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/stage01-right-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v37/stage01-right-en-light.webp" width="49%" alt="カラーおよびタイポグラフィトークンを備えた抽出済み DESIGN.md v4.0 仕様書" />
   </picture></a>
 </p>
 
@@ -142,20 +142,20 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 
 <br /><br />
 
-### <img src="https://assets.bezier.top/readme/v6/icons/stage-02.png" width="18" height="18" align="absmiddle" /> &nbsp;02 · 構造化と蓄積
+### <img src="https://assets.bezier.top/readme/v6/icons/stage-02.webp" width="18" height="18" align="absmiddle" /> &nbsp;02 · 構造化と蓄積
 
 > 事業ラインやクライアント単位でプロジェクトを分離し、すべての参考素材と過去の成果物を追跡・再利用可能な資産として整理します。
 
 <p>
-  <a href="https://assets.bezier.top/readme/v37/stage02-left-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/stage02-left-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/stage02-left-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v37/stage02-left-en-light.png" width="49%" alt="DesignPod マルチ BOT ワークスペースとアシスタントホーム：分離されたプロジェクト、キャンバスカード、学習済みの制作ルール" />
+  <a href="https://assets.bezier.top/readme/v37/stage02-left-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/stage02-left-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/stage02-left-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v37/stage02-left-en-light.webp" width="49%" alt="DesignPod マルチ BOT ワークスペースとアシスタントホーム：分離されたプロジェクト、キャンバスカード、学習済みの制作ルール" />
   </picture></a>&nbsp;
-  <a href="https://assets.bezier.top/readme/v37/stage02-right-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/stage02-right-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/stage02-right-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v37/stage02-right-en-light.png" width="49%" alt="DesignPod アセット詳細と AI 逆プロンプト抽出：構造化プロンプト、セマンティック要約、ワンクリック再利用" />
+  <a href="https://assets.bezier.top/readme/v37/stage02-right-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/stage02-right-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/stage02-right-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v37/stage02-right-en-light.webp" width="49%" alt="DesignPod アセット詳細と AI 逆プロンプト抽出：構造化プロンプト、セマンティック要約、ワンクリック再利用" />
   </picture></a>
 </p>
 
@@ -167,15 +167,15 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 
 <br /><br />
 
-### <img src="https://assets.bezier.top/readme/v6/icons/stage-03.png" width="18" height="18" align="absmiddle" /> &nbsp;03 · 制作と納品
+### <img src="https://assets.bezier.top/readme/v6/icons/stage-03.webp" width="18" height="18" align="absmiddle" /> &nbsp;03 · 制作と納品
 
 > すべてのメディアを単一のコラボレーションキャンバス上で連結して制作・精査し、AI の思考過程から Figma への受け渡しまでを一貫化します。
 
 <p>
-  <a href="https://assets.bezier.top/readme/v37/stage03-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/stage03-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/stage03-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v37/stage03-en-light.png" width="100%" alt="DesignPod 制作と納品の 4 機能：16:9 スライドエディタ、ライブ DESIGN.md カード、Figma ネイティブレイヤー展開、スキルのキャンバス直結実行" />
+  <a href="https://assets.bezier.top/readme/v37/stage03-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/stage03-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/stage03-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v37/stage03-en-light.webp" width="100%" alt="DesignPod 制作と納品の 4 機能：16:9 スライドエディタ、ライブ DESIGN.md カード、Figma ネイティブレイヤー展開、スキルのキャンバス直結実行" />
   </picture></a>
 </p>
 
@@ -188,15 +188,15 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 
 <br /><br />
 
-### <img src="https://assets.bezier.top/readme/v6/icons/stage-04.png" width="18" height="18" align="absmiddle" /> &nbsp;04 · 還流と自動化
+### <img src="https://assets.bezier.top/readme/v6/icons/stage-04.webp" width="18" height="18" align="absmiddle" /> &nbsp;04 · 還流と自動化
 
 > 承認された美的基準と検証済みの制作フローを定着させ、使うほど精度が高まる再現性の高いチームパイプラインへ転換します。
 
 <p>
-  <a href="https://assets.bezier.top/readme/v37/stage04-workflow-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/stage04-workflow-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/stage04-workflow-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v37/stage04-workflow-en-light.png" width="100%" alt="DesignPod 決定論的ビジュアルワークフロー：承認フォーム、条件分岐、通知連携、キャンバス自動同期" />
+  <a href="https://assets.bezier.top/readme/v37/stage04-workflow-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/stage04-workflow-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/stage04-workflow-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v37/stage04-workflow-en-light.webp" width="100%" alt="DesignPod 決定論的ビジュアルワークフロー：承認フォーム、条件分岐、通知連携、キャンバス自動同期" />
   </picture></a>
 </p>
 
@@ -215,10 +215,10 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 ### インタラクティブ Web
 
 <p>
-  <a href="https://assets.bezier.top/readme/v39/gallery-web-v39-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v39/gallery-web-v39-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v39/gallery-web-v39-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v39/gallery-web-v39-en-light.png" width="100%" alt="DesignPod 9作品インタラクティブ Web 制作事例：KOFFI.BAR コーヒーロースタリー、NORDVIND 北極帆船、SOLSTICE TEA 高山冷茶、TACTILE 01 ハードウェア、ATELIER VERRERIE ミラノガラスギャラリー、AURELIA スイス時計、Solaera 北欧建築音響、HELM 京都自律ラボ、KINETIK+FORM 空間スタジオ" />
+  <a href="https://assets.bezier.top/readme/v39/gallery-web-v39-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v39/gallery-web-v39-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v39/gallery-web-v39-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v39/gallery-web-v39-en-light.webp" width="100%" alt="DesignPod 9作品インタラクティブ Web 制作事例：KOFFI.BAR コーヒーロースタリー、NORDVIND 北極帆船、SOLSTICE TEA 高山冷茶、TACTILE 01 ハードウェア、ATELIER VERRERIE ミラノガラスギャラリー、AURELIA スイス時計、Solaera 北欧建築音響、HELM 京都自律ラボ、KINETIK+FORM 空間スタジオ" />
   </picture></a>
 </p>
 
@@ -227,10 +227,10 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 ### 16:9 プレゼン資料
 
 <p>
-  <a href="https://assets.bezier.top/readme/v24b/gallery-slides-v24-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v24b/gallery-slides-v24-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v24b/gallery-slides-v24-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v24b/gallery-slides-v24-en-light.png" width="100%" alt="DesignPod 16:9 プレゼン資料事例：キーノート表紙、エディトリアル・インフォグラフィック、Bento サマリー、ラグジュアリーパッケージ仕様、建築的ガントロードマップ" />
+  <a href="https://assets.bezier.top/readme/v24b/gallery-slides-v24-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v24b/gallery-slides-v24-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v24b/gallery-slides-v24-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v24b/gallery-slides-v24-en-light.webp" width="100%" alt="DesignPod 16:9 プレゼン資料事例：キーノート表紙、エディトリアル・インフォグラフィック、Bento サマリー、ラグジュアリーパッケージ仕様、建築的ガントロードマップ" />
   </picture></a>
 </p>
 
@@ -239,10 +239,10 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 ### ポスターと商用ビジュアル
 
 <p>
-  <a href="https://assets.bezier.top/readme/v26/gallery-posters-v26-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v26/gallery-posters-v26-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v26/gallery-posters-v26-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v26/gallery-posters-v26-en-light.png" width="100%" alt="DesignPod 商用ビジュアルポスター 10 点ギャラリー：フレグランス、岩彩展、音楽フェス、建築ビエンナーレ、インダストリアルデザイン、スペシャルティコーヒー、映画祭、アルパインウェア、スイス交響楽、ハイジュエリー" />
+  <a href="https://assets.bezier.top/readme/v26/gallery-posters-v26-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v26/gallery-posters-v26-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v26/gallery-posters-v26-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v26/gallery-posters-v26-en-light.webp" width="100%" alt="DesignPod 商用ビジュアルポスター 10 点ギャラリー：フレグランス、岩彩展、音楽フェス、建築ビエンナーレ、インダストリアルデザイン、スペシャルティコーヒー、映画祭、アルパインウェア、スイス交響楽、ハイジュエリー" />
   </picture></a>
 </p>
 
@@ -251,10 +251,10 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 ### アプリ UI
 
 <p>
-  <a href="https://assets.bezier.top/readme/v33/gallery-app-v33-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v33/gallery-app-v33-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v33/gallery-app-v33-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v33/gallery-app-v33-en-light.png" width="100%" alt="DesignPod アプリ UI 制作事例：スモークガラス案件カンバン、ソフトオーロラ習慣管理ハブ、スマートホーム中枢、モジュラードキュメントエディタ、Bento 気象ダッシュボード" />
+  <a href="https://assets.bezier.top/readme/v33/gallery-app-v33-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v33/gallery-app-v33-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v33/gallery-app-v33-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v33/gallery-app-v33-en-light.webp" width="100%" alt="DesignPod アプリ UI 制作事例：スモークガラス案件カンバン、ソフトオーロラ習慣管理ハブ、スマートホーム中枢、モジュラードキュメントエディタ、Bento 気象ダッシュボード" />
   </picture></a>
 </p>
 

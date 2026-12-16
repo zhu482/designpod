@@ -4,9 +4,9 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v13/masthead-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v13/masthead-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v13/masthead-en-light.png" width="100%" alt="DesignPod · 오픈소스 AI 디자인 스튜디오" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v13/masthead-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v13/masthead-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v13/masthead-en-light.webp" width="100%" alt="DesignPod · 오픈소스 AI 디자인 스튜디오" />
   </picture>
 </p>
 
@@ -18,9 +18,9 @@
 
 <p align="center">
   <a href="https://assets.bezier.top/releases/desktop/DesignPod-0.16.9-arm64.dmg"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v40/cta-download-macos-ko-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v40/cta-download-macos-ko-light.png" />
-    <img src="https://assets.bezier.top/readme/v40/cta-download-macos-ko-light.png" height="72" alt="DesignPod macOS 앱 다운로드 (.dmg)" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v40/cta-download-macos-ko-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v40/cta-download-macos-ko-light.webp" />
+    <img src="https://assets.bezier.top/readme/v40/cta-download-macos-ko-light.webp" height="72" alt="DesignPod macOS 앱 다운로드 (.dmg)" />
   </picture></a><br />
   <sub>macOS Apple Silicon &nbsp;·&nbsp; 무료 오픈소스 &nbsp;·&nbsp; <a href="#3분-빠른-시작">Homebrew / 직접 배포 →</a></sub>
 </p>
@@ -28,28 +28,28 @@
 https://github.com/user-attachments/assets/766aa63e-bcd1-4126-a69a-ef0c771d2038
 
 <p align="center">
-  <a href="https://assets.bezier.top/readme/v37/hero-multibot-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/hero-multibot-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/hero-multibot-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v37/hero-multibot-en-light.png" width="49%" alt="DesignPod 멀티 BOT 워크스페이스: 비즈니스 라인별 전문 디자인 BOT 생성·격리 및 어시스턴트 홈" />
+  <a href="https://assets.bezier.top/readme/v37/hero-multibot-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/hero-multibot-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/hero-multibot-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v37/hero-multibot-en-light.webp" width="49%" alt="DesignPod 멀티 BOT 워크스페이스: 비즈니스 라인별 전문 디자인 BOT 생성·격리 및 어시스턴트 홈" />
   </picture></a>
-  <a href="https://assets.bezier.top/readme/v38/hero-canvas-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v38/hero-canvas-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v38/hero-canvas-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v38/hero-canvas-en-light.png" width="49%" alt="DesignPod 무한 협업 캔버스" />
+  <a href="https://assets.bezier.top/readme/v38/hero-canvas-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v38/hero-canvas-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v38/hero-canvas-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v38/hero-canvas-en-light.webp" width="49%" alt="DesignPod 무한 협업 캔버스" />
   </picture></a>
 </p>
 
 <p align="center">
-  <a href="https://assets.bezier.top/readme/v37/hero-sub-editor-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/hero-sub-editor-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/hero-sub-editor-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v37/hero-sub-editor-en-light.png" width="49%" alt="DesignPod 비주얼 웹 에디터: 요소 직접 선택, 속성 인스펙터, Figma 원클릭 복사" />
+  <a href="https://assets.bezier.top/readme/v37/hero-sub-editor-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/hero-sub-editor-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/hero-sub-editor-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v37/hero-sub-editor-en-light.webp" width="49%" alt="DesignPod 비주얼 웹 에디터: 요소 직접 선택, 속성 인스펙터, Figma 원클릭 복사" />
   </picture></a>
-  <a href="https://assets.bezier.top/readme/v37/hero-sub-graph-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/hero-sub-graph-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/hero-sub-graph-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v37/hero-sub-graph-en-light.png" width="49%" alt="DesignPod 자산 라이브러리 계보 그래프: AI 엔티티 및 프로젝트 간 재사용" />
+  <a href="https://assets.bezier.top/readme/v37/hero-sub-graph-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/hero-sub-graph-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/hero-sub-graph-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v37/hero-sub-graph-en-light.webp" width="49%" alt="DesignPod 자산 라이브러리 계보 그래프: AI 엔티티 및 프로젝트 간 재사용" />
   </picture></a>
 </p>
 
@@ -60,29 +60,29 @@ https://github.com/user-attachments/assets/766aa63e-bcd1-4126-a69a-ef0c771d2038
 > 모든 결과물에서 구조화된 자산과 검증된 미적 기준을 축적하여 다음 프로젝트의 품질을 지속적으로 높입니다.
 
 <p>
-  <a href="https://assets.bezier.top/readme/v13/flywheel-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v13/flywheel-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v13/flywheel-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v13/flywheel-en-light.png" width="100%" alt="DesignPod 4단계 디자인 루프: 01 수집 및 추출 -> 02 구조화 및 축적 -> 03 제작 및 납품 -> 04 환류 및 자동화" />
+  <a href="https://assets.bezier.top/readme/v13/flywheel-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v13/flywheel-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v13/flywheel-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v13/flywheel-en-light.webp" width="100%" alt="DesignPod 4단계 디자인 루프: 01 수집 및 추출 -> 02 구조화 및 축적 -> 03 제작 및 납품 -> 04 환류 및 자동화" />
   </picture></a>
 </p>
 
 <br /><br />
 
-### <img src="https://assets.bezier.top/readme/v6/icons/stage-01.png" width="18" height="18" align="absmiddle" /> &nbsp;01 · 수집 및 추출
+### <img src="https://assets.bezier.top/readme/v6/icons/stage-01.webp" width="18" height="18" align="absmiddle" /> &nbsp;01 · 수집 및 추출
 
 > 검색 가능한 구조화 레퍼런스와 실제 웹사이트에서 추출한 라이브 `DESIGN.md` 명세를 모든 AI 생성의 기준으로 삼습니다.
 
 <p>
-  <a href="https://assets.bezier.top/readme/v37/stage01-left-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/stage01-left-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/stage01-left-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v37/stage01-left-en-light.png" width="49%" alt="AI가 직접 검색하는 25,000+ 다차원 구조화 인스피레이션 라이브러리" />
+  <a href="https://assets.bezier.top/readme/v37/stage01-left-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/stage01-left-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/stage01-left-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v37/stage01-left-en-light.webp" width="49%" alt="AI가 직접 검색하는 25,000+ 다차원 구조화 인스피레이션 라이브러리" />
   </picture></a>
-  <a href="https://assets.bezier.top/readme/v37/stage01-right-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/stage01-right-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/stage01-right-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v37/stage01-right-en-light.png" width="49%" alt="컬러 및 타이포그래피 토큰이 포함된 추출 완료 DESIGN.md v4.0 명세서" />
+  <a href="https://assets.bezier.top/readme/v37/stage01-right-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/stage01-right-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/stage01-right-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v37/stage01-right-en-light.webp" width="49%" alt="컬러 및 타이포그래피 토큰이 포함된 추출 완료 DESIGN.md v4.0 명세서" />
   </picture></a>
 </p>
 
@@ -142,20 +142,20 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 
 <br /><br />
 
-### <img src="https://assets.bezier.top/readme/v6/icons/stage-02.png" width="18" height="18" align="absmiddle" /> &nbsp;02 · 구조화 및 축적
+### <img src="https://assets.bezier.top/readme/v6/icons/stage-02.webp" width="18" height="18" align="absmiddle" /> &nbsp;02 · 구조화 및 축적
 
 > 비즈니스 라인별로 프로젝트를 격리 관리하여 모든 참고 자료와 이전 산출물을 추적 가능하고 재사용할 수 있는 자산으로 전환합니다.
 
 <p>
-  <a href="https://assets.bezier.top/readme/v37/stage02-left-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/stage02-left-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/stage02-left-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v37/stage02-left-en-light.png" width="49%" alt="DesignPod 멀티 BOT 워크스페이스 및 어시스턴트 홈: 격리된 프로젝트, 캔버스 카드, 학습된 스타일 규칙" />
+  <a href="https://assets.bezier.top/readme/v37/stage02-left-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/stage02-left-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/stage02-left-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v37/stage02-left-en-light.webp" width="49%" alt="DesignPod 멀티 BOT 워크스페이스 및 어시스턴트 홈: 격리된 프로젝트, 캔버스 카드, 학습된 스타일 규칙" />
   </picture></a>&nbsp;
-  <a href="https://assets.bezier.top/readme/v37/stage02-right-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/stage02-right-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/stage02-right-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v37/stage02-right-en-light.png" width="49%" alt="DesignPod 자산 상세 및 AI 역프롬프트 추출: 구조화 프롬프트, 시맨틱 요약, 원클릭 재사용" />
+  <a href="https://assets.bezier.top/readme/v37/stage02-right-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/stage02-right-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/stage02-right-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v37/stage02-right-en-light.webp" width="49%" alt="DesignPod 자산 상세 및 AI 역프롬프트 추출: 구조화 프롬프트, 시맨틱 요약, 원클릭 재사용" />
   </picture></a>
 </p>
 
@@ -167,15 +167,15 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 
 <br /><br />
 
-### <img src="https://assets.bezier.top/readme/v6/icons/stage-03.png" width="18" height="18" align="absmiddle" /> &nbsp;03 · 제작 및 납품
+### <img src="https://assets.bezier.top/readme/v6/icons/stage-03.webp" width="18" height="18" align="absmiddle" /> &nbsp;03 · 제작 및 납품
 
 > 하나의 협업 캔버스에서 모든 미디어를 연결해 제작·정교화하며 AI 사고 과정부터 Figma 핸드오프까지 끊김 없이 이어갑니다.
 
 <p>
-  <a href="https://assets.bezier.top/readme/v37/stage03-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/stage03-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/stage03-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v37/stage03-en-light.png" width="100%" alt="DesignPod 제작 및 납품 4대 기능: 16:9 슬라이드 에디터, 라이브 DESIGN.md 카드, Figma 네이티브 레이어 트리, 스킬-캔버스 직접 실행" />
+  <a href="https://assets.bezier.top/readme/v37/stage03-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/stage03-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/stage03-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v37/stage03-en-light.webp" width="100%" alt="DesignPod 제작 및 납품 4대 기능: 16:9 슬라이드 에디터, 라이브 DESIGN.md 카드, Figma 네이티브 레이어 트리, 스킬-캔버스 직접 실행" />
   </picture></a>
 </p>
 
@@ -188,15 +188,15 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 
 <br /><br />
 
-### <img src="https://assets.bezier.top/readme/v6/icons/stage-04.png" width="18" height="18" align="absmiddle" /> &nbsp;04 · 환류 및 자동화
+### <img src="https://assets.bezier.top/readme/v6/icons/stage-04.webp" width="18" height="18" align="absmiddle" /> &nbsp;04 · 환류 및 자동화
 
 > 검증된 시각적 취향과 성공적인 캔버스 제작 흐름을 재사용 가능한 팀 파이프라인으로 정착시켜 시간이 지날수록 완성도를 높입니다.
 
 <p>
-  <a href="https://assets.bezier.top/readme/v37/stage04-workflow-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/stage04-workflow-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/stage04-workflow-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v37/stage04-workflow-en-light.png" width="100%" alt="DesignPod 결정론적 비주얼 워크플로우: 승인 폼, 조건 분기, 알림 연동, 캔버스 자동 동기화" />
+  <a href="https://assets.bezier.top/readme/v37/stage04-workflow-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/stage04-workflow-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v37/stage04-workflow-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v37/stage04-workflow-en-light.webp" width="100%" alt="DesignPod 결정론적 비주얼 워크플로우: 승인 폼, 조건 분기, 알림 연동, 캔버스 자동 동기화" />
   </picture></a>
 </p>
 
@@ -215,10 +215,10 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 ### 인터랙티브 웹
 
 <p>
-  <a href="https://assets.bezier.top/readme/v39/gallery-web-v39-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v39/gallery-web-v39-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v39/gallery-web-v39-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v39/gallery-web-v39-en-light.png" width="100%" alt="DesignPod 9종 인터랙티브 웹 갤러리: KOFFI.BAR 커피 로스터리, NORDVIND 북극 항해, SOLSTICE TEA 콜드브루 티, TACTILE 01 데스크톱 하드웨어, ATELIER VERRERIE 밀라노 유리 갤러리, AURELIA 스위스 투르비용, Solaera 북유럽 건축 음향, HELM 교토 자율 연구소, KINETIK+FORM 공간 스튜디오" />
+  <a href="https://assets.bezier.top/readme/v39/gallery-web-v39-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v39/gallery-web-v39-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v39/gallery-web-v39-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v39/gallery-web-v39-en-light.webp" width="100%" alt="DesignPod 9종 인터랙티브 웹 갤러리: KOFFI.BAR 커피 로스터리, NORDVIND 북극 항해, SOLSTICE TEA 콜드브루 티, TACTILE 01 데스크톱 하드웨어, ATELIER VERRERIE 밀라노 유리 갤러리, AURELIA 스위스 투르비용, Solaera 북유럽 건축 음향, HELM 교토 자율 연구소, KINETIK+FORM 공간 스튜디오" />
   </picture></a>
 </p>
 
@@ -227,10 +227,10 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 ### 16:9 프레젠테이션
 
 <p>
-  <a href="https://assets.bezier.top/readme/v24b/gallery-slides-v24-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v24b/gallery-slides-v24-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v24b/gallery-slides-v24-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v24b/gallery-slides-v24-en-light.png" width="100%" alt="DesignPod 16:9 프레젠테이션 갤러리: 키노트 커버, 에디토리얼 인포그래픽, Bento 요약, 럭셔리 패키징 명세, 간트 로드맵" />
+  <a href="https://assets.bezier.top/readme/v24b/gallery-slides-v24-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v24b/gallery-slides-v24-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v24b/gallery-slides-v24-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v24b/gallery-slides-v24-en-light.webp" width="100%" alt="DesignPod 16:9 프레젠테이션 갤러리: 키노트 커버, 에디토리얼 인포그래픽, Bento 요약, 럭셔리 패키징 명세, 간트 로드맵" />
   </picture></a>
 </p>
 
@@ -239,10 +239,10 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 ### 포스터 및 상업 비주얼
 
 <p>
-  <a href="https://assets.bezier.top/readme/v26/gallery-posters-v26-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v26/gallery-posters-v26-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v26/gallery-posters-v26-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v26/gallery-posters-v26-en-light.png" width="100%" alt="DesignPod 10종 상업 비주얼 포스터 월: 하이엔드 향수, 동양 암채전, 도쿄 음악 페스티벌, 건축 비엔날레, 산업 디자인, 스페셜티 커피, 영화제, 알파인 아웃도어, 스위스 교향악, 하이 주얼리" />
+  <a href="https://assets.bezier.top/readme/v26/gallery-posters-v26-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v26/gallery-posters-v26-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v26/gallery-posters-v26-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v26/gallery-posters-v26-en-light.webp" width="100%" alt="DesignPod 10종 상업 비주얼 포스터 월: 하이엔드 향수, 동양 암채전, 도쿄 음악 페스티벌, 건축 비엔날레, 산업 디자인, 스페셜티 커피, 영화제, 알파인 아웃도어, 스위스 교향악, 하이 주얼리" />
   </picture></a>
 </p>
 
@@ -251,10 +251,10 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 ### 앱 UI
 
 <p>
-  <a href="https://assets.bezier.top/readme/v33/gallery-app-v33-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v33/gallery-app-v33-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v33/gallery-app-v33-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v33/gallery-app-v33-en-light.png" width="100%" alt="DesignPod 앱 UI 갤러리: 스모크 글래스 딜 칸반 보드, 소프트 오로라 습관 허브, 스마트홈 에너지 제어판, 모듈러 문서 에디터, Bento 날씨 대시보드" />
+  <a href="https://assets.bezier.top/readme/v33/gallery-app-v33-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v33/gallery-app-v33-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v33/gallery-app-v33-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v33/gallery-app-v33-en-light.webp" width="100%" alt="DesignPod 앱 UI 갤러리: 스모크 글래스 딜 칸반 보드, 소프트 오로라 습관 허브, 스마트홈 에너지 제어판, 모듈러 문서 에디터, Bento 날씨 대시보드" />
   </picture></a>
 </p>
 
