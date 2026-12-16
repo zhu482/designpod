@@ -23934,3 +23934,71 @@ msgstr "已在本机检测到 ~/.openclaw"
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Reading local files…"
 msgstr "正在读取本机文件…"
+
+#: apps/web/src/pages/shell/sidebar/workspace-page-rail.tsx
+msgid "Community & help"
+msgstr "社区与帮助"
+
+#: apps/web/src/components/shell/CommunityGuidePopover.tsx
+msgid "Support us on GitHub"
+msgstr "在 GitHub 上支持我们"
+
+#: apps/web/src/components/shell/CommunityGuidePopover.tsx
+msgid "Open source, explore code and contribute"
+msgstr "完全开源 · 欢迎查看源码与共建"
+
+#: apps/web/src/components/shell/CommunityGuidePopover.tsx
+msgid "GitHub star count"
+msgstr "GitHub Star 数量"
+
+#: apps/web/src/components/shell/CommunityGuidePopover.tsx
+msgid "Star on GitHub"
+msgstr "前往 GitHub 点亮 Star"
+
+#: apps/web/src/components/shell/CommunityGuidePopover.tsx
+msgid "Updates and design breakdowns"
+msgstr "更新动态 · 设计拆解"
+
+#: apps/web/src/components/shell/CommunityGuidePopover.tsx
+msgid "WeChat Official"
+msgstr "微信公众号"
+
+#: apps/web/src/components/shell/CommunityGuidePopover.tsx
+msgid "Design notes and community"
+msgstr "设计拆解 · 关注领进群"
+
+#: apps/web/src/components/shell/CommunityGuidePopover.tsx
+msgid "Scan to follow WeChat"
+msgstr "微信扫一扫关注公众号"
+
+#: apps/web/src/components/shell/CommunityGuidePopover.tsx
+msgid "Reply to join the community group and get release updates"
+msgstr "回复「进群」获取最新交流群，同步更新与设计拆解"
+
+#: apps/web/src/components/shell/CommunityGuidePopover.tsx
+msgid "Changelog"
+msgstr "更新日志"
+
+#: apps/web/src/components/shell/CommunityGuidePopover.tsx
+msgid "Feedback & issues"
+msgstr "反馈问题与建议"
+
+#: apps/web/src/components/shell/StarNudgeToast.tsx
+msgid "Enjoying DesignPod?"
+msgstr "喜欢 DesignPod 吗？"
+
+#: apps/web/src/components/shell/StarNudgeToast.tsx
+msgid "Don't show again"
+msgstr "不再提示"
+
+#: apps/web/src/components/shell/StarNudgeToast.tsx
+msgid "DesignPod is free and open source. If it helps your workflow, consider starring us on GitHub."
+msgstr "项目完全开源免费，如果帮到了你的设计工作流，欢迎去 GitHub 点颗 Star 支持一下。"
+
+#: apps/web/src/components/shell/StarNudgeToast.tsx
+msgid "Give a star"
+msgstr "去点 Star"
+
+#: apps/web/src/components/shell/StarNudgeToast.tsx
+msgid "Maybe later"
+msgstr "以后再说"

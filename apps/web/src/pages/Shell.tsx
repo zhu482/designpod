@@ -32,6 +32,7 @@ import { ComputerUpdateProgress } from "../components/computers/ComputerUpdatePr
 import { PageLoading } from "../components/PageLoading";
 import { PageViewHost } from "../components/pages/PageViewHost";
 import { HostConnectionBanner } from "../components/shell/HostConnectionBanner";
+import { recordStarNudgeMilestone } from "../components/shell/star-nudge-state";
 import { authClient } from "../lib/auth/auth";
 import { toolActivityPreference } from "../lib/chat/tool-activity-preference";
 import { composerEnterToSendPreference } from "../lib/composer/composer-enter-to-send-pref";
@@ -679,8 +680,11 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     prevRunningRef.current = composerRunning;
     if (wasRunning && !composerRunning) {
       void loom.refreshProjects();
+      if (!waitingForReply) {
+        recordStarNudgeMilestone("chat_completed");
+      }
     }
-  }, [composerRunning, loom.refreshProjects]);
+  }, [composerRunning, loom.refreshProjects, waitingForReply]);
   useEffect(() => {
     if (workspaceMode !== "chat" || panel !== "workspace") return;
     if (loom.projects.length === 0) {
@@ -1635,6 +1639,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
             }}
             openAgentImport={() => setOverlay({ kind: "import" })}
             openSpaceChat={openSpaceChat}
+            composerRunning={composerRunning}
           />
           <div className="relative flex h-full min-h-0 min-w-0 flex-1 overflow-hidden">
             {settingsOpen ? (
@@ -1793,6 +1798,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                         });
                         stagedPath = added.relPath ?? null;
                         emitLoomCanvasEvent("loom:canvas-refresh-now");
+                        recordStarNudgeMilestone("inspiration_added");
                         if (added.src) {
                           const ext = extensionFromMime(added.contentType ?? "image/webp");
                           const filename = `inspiration-ref-${Date.now()}.${ext}`;

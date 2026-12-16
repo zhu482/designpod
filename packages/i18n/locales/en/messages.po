@@ -23803,3 +23803,71 @@ msgstr "Finding similar visual references…"
 #: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
 msgid "Similar aesthetics"
 msgstr "Similar aesthetics"
+
+#: apps/web/src/pages/shell/sidebar/workspace-page-rail.tsx
+msgid "Community & help"
+msgstr "Community & help"
+
+#: apps/web/src/components/shell/CommunityGuidePopover.tsx
+msgid "Support us on GitHub"
+msgstr "Support us on GitHub"
+
+#: apps/web/src/components/shell/CommunityGuidePopover.tsx
+msgid "Open source, explore code and contribute"
+msgstr "Open source, explore code and contribute"
+
+#: apps/web/src/components/shell/CommunityGuidePopover.tsx
+msgid "GitHub star count"
+msgstr "GitHub star count"
+
+#: apps/web/src/components/shell/CommunityGuidePopover.tsx
+msgid "Star on GitHub"
+msgstr "Star on GitHub"
+
+#: apps/web/src/components/shell/CommunityGuidePopover.tsx
+msgid "Updates and design breakdowns"
+msgstr "Updates and design breakdowns"
+
+#: apps/web/src/components/shell/CommunityGuidePopover.tsx
+msgid "WeChat Official"
+msgstr "WeChat Official"
+
+#: apps/web/src/components/shell/CommunityGuidePopover.tsx
+msgid "Design notes and community"
+msgstr "Design notes and community"
+
+#: apps/web/src/components/shell/CommunityGuidePopover.tsx
+msgid "Scan to follow WeChat"
+msgstr "Scan to follow WeChat"
+
+#: apps/web/src/components/shell/CommunityGuidePopover.tsx
+msgid "Reply to join the community group and get release updates"
+msgstr "Reply to join the community group and get release updates"
+
+#: apps/web/src/components/shell/CommunityGuidePopover.tsx
+msgid "Changelog"
+msgstr "Changelog"
+
+#: apps/web/src/components/shell/CommunityGuidePopover.tsx
+msgid "Feedback & issues"
+msgstr "Feedback & issues"
+
+#: apps/web/src/components/shell/StarNudgeToast.tsx
+msgid "Enjoying DesignPod?"
+msgstr "Enjoying DesignPod?"
+
+#: apps/web/src/components/shell/StarNudgeToast.tsx
+msgid "Don't show again"
+msgstr "Don't show again"
+
+#: apps/web/src/components/shell/StarNudgeToast.tsx
+msgid "DesignPod is free and open source. If it helps your workflow, consider starring us on GitHub."
+msgstr "DesignPod is free and open source. If it helps your workflow, consider starring us on GitHub."
+
+#: apps/web/src/components/shell/StarNudgeToast.tsx
+msgid "Give a star"
+msgstr "Star on GitHub"
+
+#: apps/web/src/components/shell/StarNudgeToast.tsx
+msgid "Maybe later"
+msgstr "Maybe later"

@@ -1,5 +1,3 @@
-import { t as coreT } from "@lingui/core/macro";
-import { Trans, useLingui } from "@lingui/react/macro";
 import type { Bot, NavLink } from "@designpod/contracts";
 import { canonicalPiProviderId, planUsagePercent } from "@designpod/contracts";
 import {
@@ -22,6 +20,8 @@ import {
   TooltipTrigger,
   toast,
 } from "@designpod/ui-web";
+import { t as coreT } from "@lingui/core/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowDownToLine,
@@ -42,8 +42,8 @@ import {
   Settings,
   Sparkles,
   Store,
-  User as UserRound,
   UserPlus,
+  User as UserRound,
   Users,
   Waypoints,
 } from "lucide-react";
@@ -53,6 +53,7 @@ import { usePlanUsage } from "../../../components/billing/PlanUsage";
 import { useDesktopUpdateMenu } from "../../../components/DesktopUpdates";
 import { IconTooltip } from "../../../components/IconTooltip";
 import { ProviderBrandIcon } from "../../../components/models/ProviderBrandIcon";
+import { CommunityGuidePopover } from "../../../components/shell/CommunityGuidePopover";
 import { CreateOrganizationDialog } from "../../../components/spaces/CreateOrganizationDialog";
 import { InviteOrganizationMembersDialog } from "../../../components/spaces/InviteOrganizationMembersDialog";
 import { JoinTeamDialog } from "../../../components/spaces/JoinTeamDialog";
@@ -1261,6 +1262,7 @@ export function WorkspacePageRail({
   openSettings,
   openIntegrations,
   openSpaceChat,
+  composerRunning = false,
 }: {
   overlay: ShellOverlay | null;
   setOverlay: (overlay: ShellOverlay | null) => void;
@@ -1294,6 +1296,7 @@ export function WorkspacePageRail({
   openSkills: () => void;
   openAgentImport: () => void;
   openSpaceChat: (spaceId: string, path: string) => void;
+  composerRunning?: boolean;
 }) {
   const { t } = useLingui();
   const desktopUpdate = useDesktopUpdateMenu();
@@ -1471,6 +1474,8 @@ export function WorkspacePageRail({
         <div className="flex flex-col items-center gap-4">
           <RailUpdateButton onOpenUpdates={() => openSettings("updates")} />
 
+          <CommunityGuidePopover nudgeBlocked={Boolean(overlay) || composerRunning} />
+
           <ModelUsageRingButton
             active={onProviders || onUsage}
             targetBot={targetBot}
@@ -1632,7 +1637,10 @@ export function WorkspacePageRail({
                       </span>
                       {!desktopUpdate.installing ? (
                         <span className="ms-auto flex items-center gap-1.5">
-                          <span aria-hidden="true" className="size-1.5 rounded-full bg-emerald-500" />
+                          <span
+                            aria-hidden="true"
+                            className="size-1.5 rounded-full bg-emerald-500"
+                          />
                           <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-medium leading-none text-primary-foreground">
                             <Trans>Restart now</Trans>
                           </span>

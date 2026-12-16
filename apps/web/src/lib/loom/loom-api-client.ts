@@ -101,6 +101,7 @@ import { emitLoomCanvasEvent } from "@designpod/canvas-workbench/events";
 import type { Bot } from "@designpod/contracts";
 import type { CuratedAppCatalogEntry } from "@designpod/core";
 import { t } from "@lingui/core/macro";
+import { recordStarNudgeMilestone } from "../../components/shell/star-nudge-state";
 import { desktopBridge } from "../platform/desktop";
 import { clearSpaceSelection, selectedSpaceId, withSpaceHeaders } from "../query/rpc";
 import type { LoomCuratedAssistant, LoomCuratedSkill } from "./loom-marketplace-catalog";
@@ -724,6 +725,7 @@ export const loomDesignSystemsApi = {
       },
     );
     invalidateLoomCache("designSystems");
+    recordStarNudgeMilestone("design_system_extracted");
     return res;
   },
   async importMarkdown(
@@ -1912,6 +1914,7 @@ export function createOdbLoomBackend(options: {
       }
       const blob = await res.blob();
       triggerBrowserDownload(blob, fileName.split("/").at(-1) || "download");
+      recordStarNudgeMilestone("artifact_exported");
     },
     getMediaModels: () => loomJsonFetch<object>("/api/loom/media/models"),
     getMediaConfig: () => loomJsonFetch<object>("/api/loom/media/config"),

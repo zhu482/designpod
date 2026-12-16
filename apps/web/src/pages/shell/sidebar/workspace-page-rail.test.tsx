@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
-import { i18n } from "@lingui/core";
 import type { Bot } from "@designpod/contracts";
 import { flush } from "@designpod/core/test-async";
 import type * as UiWeb from "@designpod/ui-web";
+import { i18n } from "@lingui/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { act, createContext, useContext } from "react";
@@ -517,7 +517,9 @@ describe("WorkspacePageRail model & usage quick switcher", () => {
       await flush();
     });
 
-    const accountBtn = host.querySelector<HTMLButtonElement>('[data-testid="rail-account-trigger"]');
+    const accountBtn = host.querySelector<HTMLButtonElement>(
+      '[data-testid="rail-account-trigger"]',
+    );
     expect(accountBtn).not.toBeNull();
     await act(async () => {
       accountBtn?.click();
@@ -553,5 +555,57 @@ describe("WorkspacePageRail model & usage quick switcher", () => {
     expect(openSettings).not.toHaveBeenCalled();
     expect(updateBtn()?.disabled).toBe(true);
     expect(updateBtn()?.textContent).toContain("No updates available");
+  });
+
+  it("opens the community guide popover from the left rail", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ stargazers_count: 42 }), { status: 200 }),
+    );
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <DesktopUpdatesProvider>
+            <WorkspacePageRail
+              overlay={null}
+              setOverlay={vi.fn()}
+              panel={null}
+              setPanel={vi.fn()}
+              activityMode={false}
+              toggleActivityMode={vi.fn()}
+              bots={[sampleBot]}
+              activeBot={sampleBot}
+              onBotSaved={vi.fn()}
+              user={{ name: "Demo", email: "demo@example.com" }}
+              navLinks={[]}
+              navigate={vi.fn()}
+              openSettings={vi.fn()}
+              openIntegrations={vi.fn()}
+              openSkills={vi.fn()}
+              openAgentImport={vi.fn()}
+              openSpaceChat={vi.fn()}
+            />
+          </DesktopUpdatesProvider>
+        </QueryClientProvider>,
+      );
+      await flush();
+    });
+
+    const trigger = host.querySelector<HTMLButtonElement>('[data-testid="rail-community"]');
+    expect(trigger).not.toBeNull();
+
+    await act(async () => {
+      trigger?.click();
+      await flush();
+    });
+
+    expect(document.querySelector('[data-testid="community-guide-popover"]')).not.toBeNull();
+    expect(
+      document.querySelector<HTMLAnchorElement>('[data-testid="community-changelog-link"]')?.href,
+    ).toBe("https://github.com/zhu482/designpod/releases");
+    expect(
+      document.querySelector<HTMLAnchorElement>('[data-testid="community-feedback-link"]')?.href,
+    ).toBe("https://github.com/zhu482/designpod/issues");
   });
 });
