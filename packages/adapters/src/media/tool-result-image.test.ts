@@ -112,11 +112,9 @@ describe("imageToolResult", () => {
 
 describe("multiImageToolResult", () => {
   it("encodes multiple images up to maxImages and marks Loom inspection tools in PICTURE_READING_TOOLS", async () => {
-    expect(PICTURE_READING_TOOLS.has("loom_search_library_assets")).toBe(true);
-    expect(PICTURE_READING_TOOLS.has("loom_use_library_asset")).toBe(true);
+    expect(PICTURE_READING_TOOLS.has("loom_library")).toBe(true);
     expect(PICTURE_READING_TOOLS.has("loom_inspiration")).toBe(true);
-    expect(PICTURE_READING_TOOLS.has("loom_design_system")).toBe(true);
-    expect(PICTURE_READING_TOOLS.has("loom_web_design_kit")).toBe(true);
+    expect(PICTURE_READING_TOOLS.has("loom_webpage")).toBe(true);
 
     const p1 = await picture(40, 30, "png", 10);
     const p2 = await picture(60, 40, "png", 120);

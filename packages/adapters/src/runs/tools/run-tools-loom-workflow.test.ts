@@ -61,12 +61,12 @@ async function runTool(
   return output as Record<string, unknown>;
 }
 
-describe("loom_list_media_models", () => {
+describe("loom_media list_models", () => {
   it("lists configured catalog metadata and provides setup hint when unconfigured", async () => {
     const dataDir = makeDataDir();
     const ctx = fakeContext(dataDir);
 
-    const res = await runTool("loom_list_media_models", ctx, { surface: "all" });
+    const res = await runTool("loom_media", ctx, { action: "list_models", surface: "all" });
     expect(res.ok).toBe(true);
     expect(Array.isArray(res.availableImageModels)).toBe(true);
     expect(Array.isArray(res.availableVideoModels)).toBe(true);
@@ -82,11 +82,11 @@ describe("loom workflow tools", () => {
     const { getWorkflowStore } = getLoomServices(dataDir);
     const store = getWorkflowStore("space-wf");
 
-    const listed = await runTool("loom_list_workflows", ctx, {});
+    const listed = await runTool("loom_workflow", ctx, { action: "list" });
     expect(listed.ok).toBe(true);
     expect(Array.isArray(listed.workflows)).toBe(true);
 
-    const presetsRes = await runTool("loom_list_workflows", ctx, { action: "list_presets" });
+    const presetsRes = await runTool("loom_workflow", ctx, { action: "list_presets" });
     expect(presetsRes.ok).toBe(true);
     const presets = presetsRes.presets as Array<{ id: string; name: string }>;
     expect(presets.length).toBeGreaterThan(0);
@@ -113,18 +113,18 @@ describe("loom workflow tools", () => {
       edges: [{ id: "e-1", source: "trig-1", target: "llm-1" }],
     });
 
-    const listedAfterCreate = await runTool("loom_list_workflows", ctx, {});
+    const listedAfterCreate = await runTool("loom_workflow", ctx, { action: "list" });
     expect(listedAfterCreate.ok).toBe(true);
     const workflows = listedAfterCreate.workflows as Array<{ id: string; name: string }>;
     expect(workflows.some((w) => w.id === simpleWf.id)).toBe(true);
 
-    const detail = await runTool("loom_list_workflows", ctx, { workflow_id: simpleWf.id });
+    const detail = await runTool("loom_workflow", ctx, { action: "get", workflow_id: simpleWf.id });
     expect(detail.ok).toBe(true);
     const detailNodes = (detail.workflow as { nodes: Array<{ id: string; config?: Record<string, unknown> }> }).nodes;
     expect(detailNodes).toHaveLength(2);
     expect(detailNodes[0]?.config?.triggerType).toBe("manual");
 
-    const started = await runTool("loom_run_workflow", ctx, {
+    const started = await runTool("loom_workflow", ctx, {
       action: "start",
       workflow_id: simpleWf.id,
       trigger_input: "你好，开始测试",
@@ -142,7 +142,7 @@ describe("loom workflow tools", () => {
     const llmStep = runObj.steps.find((s) => s.nodeId === "llm-1");
     expect(llmStep?.outputText).toBe("模拟 AI 产出内容");
 
-    const statusCheck = await runTool("loom_run_workflow", ctx, {
+    const statusCheck = await runTool("loom_workflow", ctx, {
       action: "status",
       run_id: runObj.id,
     });
@@ -150,12 +150,13 @@ describe("loom workflow tools", () => {
     expect((statusCheck.run as { id: string }).id).toBe(runObj.id);
   });
 
-  it("creates, auto-layouts, validates, and updates workflows via loom_save_workflow", async () => {
+  it("creates, auto-layouts, validates, and updates workflows via loom_workflow(save)", async () => {
     const dataDir = makeDataDir();
     const ctx = fakeContext(dataDir);
 
     // Rejects invalid edge targeting trigger
-    const invalidRes = await runTool("loom_save_workflow", ctx, {
+    const invalidRes = await runTool("loom_workflow", ctx, {
+      action: "save",
       name: "非法连线流",
       nodes: [
         { id: "n-trig", kind: "trigger", title: "入口" },
@@ -166,7 +167,8 @@ describe("loom workflow tools", () => {
     expect(invalidRes.error).toContain("cannot receive incoming edges");
 
     // Creates a branching workflow with auto-layout and condition branch normalization
-    const created = await runTool("loom_save_workflow", ctx, {
+    const created = await runTool("loom_workflow", ctx, {
+      action: "save",
       name: "AI 搭建的新品策划流",
       description: "自动排布与分支校验测试",
       nodes: [
@@ -234,7 +236,8 @@ describe("loom workflow tools", () => {
     expect(wf.edges.find((e) => e.target === "n-no")?.label).toBe("退回提醒");
 
     // Updates workflow in-place by workflow_id
-    const updated = await runTool("loom_save_workflow", ctx, {
+    const updated = await runTool("loom_workflow", ctx, {
+      action: "save",
       workflow_id: wf.id,
       name: "AI 搭建的新品策划流 v2",
       nodes: [
@@ -254,7 +257,7 @@ describe("loom workflow tools", () => {
     const ctx = fakeContext(dataDir);
 
     // 1. Capabilities introspection
-    const caps = await runTool("loom_list_workflows", ctx, { action: "capabilities" });
+    const caps = await runTool("loom_workflow", ctx, { action: "capabilities" });
     expect(caps.ok).toBe(true);
     expect(caps.action).toBe("capabilities");
     const catalog = caps.nodeCatalog as Array<{ kind: string }>;
@@ -265,7 +268,8 @@ describe("loom workflow tools", () => {
     expect(caps.librarySummary).toBeTruthy();
 
     // 2. Create base workflow
-    const created = await runTool("loom_save_workflow", ctx, {
+    const created = await runTool("loom_workflow", ctx, {
+      action: "save",
       name: "主视觉海报流",
       nodes: [
         { id: "n-trig", kind: "trigger", title: "入口", config: { triggerType: "manual", defaultInput: "新品发布" } },
@@ -281,7 +285,7 @@ describe("loom workflow tools", () => {
     const wfId = (created.workflow as { id: string }).id;
 
     // 3. Surgical patch: merge config on n-llm (keeping model='gpt-4o'), insert approval, rewire edges
-    const patched = await runTool("loom_save_workflow", ctx, {
+    const patched = await runTool("loom_workflow", ctx, {
       action: "patch",
       workflow_id: wfId,
       patch_nodes: [
@@ -301,7 +305,7 @@ describe("loom workflow tools", () => {
     expect(patched.patchedNodeIds).toEqual(["n-llm"]);
     expect(patched.addedNodeIds).toEqual(["n-appr"]);
 
-    const inspected = await runTool("loom_list_workflows", ctx, { action: "get", workflow_id: wfId });
+    const inspected = await runTool("loom_workflow", ctx, { action: "get", workflow_id: wfId });
     const inspectedWf = inspected.workflow as {
       nodes: Array<{ id: string; title: string; config: Record<string, unknown> }>;
       edges: Array<{ source: string; target: string }>;
@@ -315,7 +319,7 @@ describe("loom workflow tools", () => {
     expect(inspectedWf.edges.some((e) => e.source === "n-llm" && e.target === "n-img")).toBe(false);
 
     // 4. Duplicate and delete
-    const dup = await runTool("loom_save_workflow", ctx, {
+    const dup = await runTool("loom_workflow", ctx, {
       action: "duplicate",
       workflow_id: wfId,
       name: "主视觉海报流 · 备份",
@@ -325,13 +329,13 @@ describe("loom workflow tools", () => {
     const dupId = (dup.workflow as { id: string }).id;
     expect(dupId).not.toBe(wfId);
 
-    const del = await runTool("loom_save_workflow", ctx, {
+    const del = await runTool("loom_workflow", ctx, {
       action: "delete",
       workflow_id: dupId,
     });
     expect(del.ok).toBe(true);
     expect(del.action).toBe("deleted");
-    const missing = await runTool("loom_list_workflows", ctx, { action: "get", workflow_id: dupId });
+    const missing = await runTool("loom_workflow", ctx, { action: "get", workflow_id: dupId });
     expect(missing.error).toContain("Workflow not found");
   });
 });
@@ -343,10 +347,10 @@ describe("deferred Step 2 loom tools bridge", () => {
     const deferredNames = new Set(deferred.map((tool) => tool.name));
 
     const expectedDeferred = [
-      "loom_manage_project",
-      "loom_list_media_models",
-      "loom_list_workflows",
-      "loom_run_workflow",
+      "loom_doc",
+      "loom_storyboard",
+      "loom_clip",
+      "loom_skills",
     ];
 
     for (const name of expectedDeferred) {
@@ -354,9 +358,13 @@ describe("deferred Step 2 loom tools bridge", () => {
       expect(listedNames.has(name)).toBe(false);
     }
 
-    // loom_save_workflow is Tier-1 core native so any assistant (including ACP/CLI) can build workflows directly
-    expect(listedNames.has("loom_save_workflow")).toBe(true);
-    expect(deferredNames.has("loom_save_workflow")).toBe(false);
+    // loom_canvas, loom_webpage, loom_slides, loom_media and loom_workflow are Tier-1 core native tools
+    expect(listedNames.has("loom_canvas")).toBe(true);
+    expect(listedNames.has("loom_webpage")).toBe(true);
+    expect(listedNames.has("loom_slides")).toBe(true);
+    expect(listedNames.has("loom_media")).toBe(true);
+    expect(listedNames.has("loom_workflow")).toBe(true);
+    expect(deferredNames.has("loom_workflow")).toBe(false);
 
     expect(listedNames.has("find_tool")).toBe(true);
     expect(listedNames.has("use_tool")).toBe(true);
@@ -364,9 +372,7 @@ describe("deferred Step 2 loom tools bridge", () => {
     const exactHits = findBuiltinTools(deferred, { names: expectedDeferred });
     expect(exactHits.map((hit) => hit.name).sort()).toEqual([...expectedDeferred].sort());
 
-    const workflowHits = findBuiltinTools(deferred, { query: "workflow" });
-    const workflowHitNames = workflowHits.map((hit) => hit.name);
-    expect(workflowHitNames).toContain("loom_list_workflows");
-    expect(workflowHitNames).toContain("loom_run_workflow");
+    const skillsHits = findBuiltinTools(deferred, { query: "skills marketplace" });
+    expect(skillsHits.map((hit) => hit.name)).toContain("loom_skills");
   });
 });

@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   buildLoomArtifactPrompt,
   resolveAppPromptVariant,
+  runStreamingHtmlArtifactGeneration,
   selectAutoDesignSystemForArtifact,
 } from "./artifact-generation-engine.js";
 
@@ -261,5 +262,78 @@ describe("resolveAppPromptVariant & buildLoomArtifactPrompt App fidelity routing
     expect(mobilePrompt).toContain("移动端核心工艺底线");
     expect(mobilePrompt).toContain('<template id="ico-...">');
     expect(mobilePrompt).not.toContain("企业级 B 端后台");
+  });
+});
+
+describe("runStreamingHtmlArtifactGeneration fault recovery", () => {
+  it("recovers via text-only fallback when the vision pass throws an error", async () => {
+    let calls = 0;
+    const seenImageCounts: number[] = [];
+    const runtime: AgentRuntime = {
+      async *run(req) {
+        calls += 1;
+        seenImageCounts.push(req.currentTurnImages?.length ?? 0);
+        if (calls === 1) {
+          throw new Error("Image payload rejected by provider");
+        }
+        yield {
+          type: "text",
+          text: "<!DOCTYPE html><html><head><title>Golden Hour</title></head><body><main><h1>GOLDEN HOUR</h1></main></body></html>",
+        };
+      },
+      async cancel() {},
+    };
+
+    const result = await runStreamingHtmlArtifactGeneration({
+      runtime,
+      runModel: STUB_MODEL,
+      botId: "bot-1",
+      spaceId: "space-1",
+      userId: "user-1",
+      format: "webpage",
+      title: "GOLDEN HOUR · 品牌官网",
+      prompt: "做一个品牌官网",
+      builtPrompt: "做一个品牌官网",
+      referenceTurnImages: [
+        {
+          name: "ref.png",
+          mimeType: "image/png",
+          data: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4]),
+        },
+      ],
+      allowVisionInput: true,
+    });
+
+    expect(calls).toBe(2);
+    expect(seenImageCounts).toEqual([1, 0]);
+    expect(result.rawExtractedHtml).toContain("GOLDEN HOUR");
+  });
+
+  it("keeps streaming image-slot protocol active alongside pre-generated images and avoids duplicate app craft injection", () => {
+    const webPrompt = buildLoomArtifactPrompt({
+      format: "webpage",
+      title: "山野器物官网",
+      prompt: "做一个陶艺器物品牌官网",
+      mediaCapabilities: { hasImage: true },
+      generatedImages: [
+        {
+          slot: "hero-1",
+          prompt: "ceramic bowl hero",
+          url: "/api/loom/files/agent/a/hero.png",
+          path: "hero.png",
+        },
+      ],
+    });
+    expect(webPrompt).toContain("/api/loom/files/agent/a/hero.png");
+    expect(webPrompt).toContain("data-loom-image-prompt");
+
+    const appPrompt = buildLoomArtifactPrompt({
+      format: "webpage",
+      title: "团队任务看板",
+      prompt: "做一个 SaaS 工作台与数据看板",
+    });
+    expect(appPrompt).not.toContain(
+      "自动按需挂载自 skills/dp-app-design/references/app-craft-core.md",
+    );
   });
 });

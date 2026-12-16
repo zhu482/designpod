@@ -14,6 +14,7 @@
     "./meeting-media": "./src/meetings/meeting-media-grant.ts",
     "./model-json": "./src/models/model-json.ts",
     "./personal-cli-runtime": "./src/cli-models/personal-cli-runtime.ts",
+    "./visual-contact-sheet": "./src/media/visual-contact-sheet.ts",
     "./wuying-screen-policy": "./src/providers/computer/wuying/wuying-screen-policy.ts",
     "./user-device-client": "./src/devices/transport/user-device-client.ts"
   },

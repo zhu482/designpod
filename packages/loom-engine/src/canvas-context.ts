@@ -1220,13 +1220,13 @@ export function buildLoomCanvasMapForPrompt(
     }
     if (cards.length > orderedCards.length) {
       lines.push(
-        `- （其余 ${cards.length - orderedCards.length} 张卡片可调用 \`loom_read_canvas\` with \`project_id: "${projectId}"\` 查看）`,
+        `- （其余 ${cards.length - orderedCards.length} 张卡片可调用 \`loom_canvas_query(action: "overview")\` 查看）`,
       );
     }
   }
 
   lines.push(
-    `操作指南：需查看卡片完整内容或关联文件可调用 \`loom_read_canvas(project_id: "${projectId}")\` / \`loom_read_file\`；精细修改（单改 PPT 某页/网页片段/分镜镜头/白板备注/改生图卡参数/对齐排版/成组/连线与暂停/刷新下游）可调用 \`loom_edit_canvas\`；管理项目或归档目标/待办/定稿可调用 \`loom_manage_project\`；回复用户时可用 \`[卡片标题](canvas:${projectId}/<cardId>)\` 生成可点击的画布定位胶囊。`,
+    `操作指南：查看当前项目画布卡片概览、单卡详情（含图片预览 / DESIGN.md / 原文）或工作区文件，统一调用 \`loom_canvas_query(action: "overview" | "get_card" | "read_file")\`（仅限当前项目）；画布空间编排（建卡/移动/缩放/改名/复制/删除/对齐/自动排版/编组/连线/视口缩放聚焦/画布视图设置/版本切换/项目管理）调用 \`loom_canvas\`；各 App 工具按类型对应：网页 \`loom_webpage\`、PPT \`loom_slides\`、生图/视频/音乐 \`loom_media\`、白板 \`loom_whiteboard\`、分镜 \`loom_storyboard\`、剪辑 \`loom_clip\`、文档/表格 \`loom_doc\`；回复用户时可用 \`[卡片标题](canvas:${projectId}/<cardId>)\` 生成可点击的画布定位胶囊。`,
     "</loom-canvas-map>",
   );
 

@@ -1,11 +1,7 @@
 import type { LoomPersonalAsset, LoomPersonalAssetKind } from "@designpod/canvas-contracts/ipc";
 import { Effect } from "effect";
-import {
-  collectWorkflowLineage,
-  type PersonalAssetRecallResult,
-  searchPersonalAssetsWithGraph,
-  type WorkflowLineageReader,
-} from "../personal-asset-recall.js";
+import type { PersonalAssetRecallResult, WorkflowLineageReader } from "../personal-asset-recall.js";
+import { collectWorkflowLineage, searchPersonalAssetsWithGraph } from "../personal-asset-recall.js";
 
 /** Kinds an agent can search. Folders are containers, not recall cards. */
 export const LIBRARY_ASSET_KINDS = [
@@ -34,7 +30,8 @@ export const LIBRARY_ASSET_TOOL_LIMITS = {
 } as const;
 
 export const LIBRARY_ASSET_TOOL_DESCRIPTIONS = {
-  query: "Keywords, concepts, or a style. Chinese and English both match, for example 咖啡杯 胡桃木 极简静物.",
+  query:
+    "Keywords, concepts, or a style. Chinese and English both match, for example 咖啡杯 胡桃木 极简静物.",
   tags: "Entity or user tags to boost.",
   onlyCurrentAgent: "When true, only assets whose project is this assistant.",
   limit: "How many cards to return. Default 5.",
@@ -48,6 +45,8 @@ export interface LibraryAssetSearchArguments {
   space_id?: string | undefined;
   only_current_agent?: boolean | undefined;
   limit?: number | undefined;
+  preference_terms?: readonly string[] | undefined;
+  avoid_terms?: readonly string[] | undefined;
 }
 
 export interface UseLibraryAssetArguments {
@@ -90,22 +89,37 @@ export interface LibraryAssetOpenDependencies {
 }
 
 export interface AgentLibraryAssets {
-  search(agentId: string, args: LibraryAssetSearchArguments): Effect.Effect<PersonalAssetRecallResult, Error>;
-  useAsset(agentId: string, args: UseLibraryAssetArguments): Effect.Effect<UseLibraryAssetResult, Error>;
+  search(
+    agentId: string,
+    args: LibraryAssetSearchArguments,
+  ): Effect.Effect<PersonalAssetRecallResult, Error>;
+  useAsset(
+    agentId: string,
+    args: UseLibraryAssetArguments,
+  ): Effect.Effect<UseLibraryAssetResult, Error>;
 }
 
-export interface AgentLibraryAssetsDependencies extends LibraryAssetSearchDependencies, LibraryAssetOpenDependencies {}
+export interface AgentLibraryAssetsDependencies
+  extends LibraryAssetSearchDependencies,
+    LibraryAssetOpenDependencies {}
 
 const OCR_CAP = 2000;
 
 export function libraryAssetFailure(cause: unknown, fallback: string): Error {
-  if (cause instanceof Error && cause.message.length > 0 && cause.message.length < 240 && !cause.message.includes("/")) {
+  if (
+    cause instanceof Error &&
+    cause.message.length > 0 &&
+    cause.message.length < 240 &&
+    !cause.message.includes("/")
+  ) {
     return cause;
   }
   return new Error(fallback);
 }
 
-function promptFields(asset: LoomPersonalAsset): { text: string; zh?: string; en?: string } | undefined {
+function promptFields(
+  asset: LoomPersonalAsset,
+): { text: string; zh?: string; en?: string } | undefined {
   const prompt = asset.prompt;
   if (!prompt?.text.trim()) return undefined;
   const extra = prompt as { zh?: unknown; en?: unknown };
@@ -153,6 +167,8 @@ export async function searchLibraryAssets(
       onlyCurrentAgent: args.only_current_agent === true,
       limit: args.limit,
       includeLineage: true,
+      ...(args.preference_terms?.length ? { preferenceTerms: args.preference_terms } : {}),
+      ...(args.avoid_terms?.length ? { avoidTerms: args.avoid_terms } : {}),
     },
     { workflows },
   );
@@ -176,7 +192,9 @@ export async function openLibraryAsset(
     );
   }
   if (asset.deletedAt !== null) {
-    throw new Error(`The library asset "${args.asset_id}" was deleted. Search again for a current asset_id.`);
+    throw new Error(
+      `The library asset "${args.asset_id}" was deleted. Search again for a current asset_id.`,
+    );
   }
   const stage = args.stage_to_workspace !== false;
   const includePrompt = args.include_prompt !== false;
@@ -219,7 +237,8 @@ export function createAgentLibraryAssets(deps: AgentLibraryAssetsDependencies): 
           listAssets: () => deps.listAssets(),
           workflows: () => deps.workflows(),
         }),
-      catch: (cause) => libraryAssetFailure(cause, "Personal library assets could not be searched."),
+      catch: (cause) =>
+        libraryAssetFailure(cause, "Personal library assets could not be searched."),
     });
 
   const useAsset = (agentId: string, args: UseLibraryAssetArguments) =>
@@ -229,7 +248,8 @@ export function createAgentLibraryAssets(deps: AgentLibraryAssetsDependencies): 
           readAsset: (assetId) => deps.readAsset(assetId),
           useInWorkspace: (input) => deps.useInWorkspace(input),
         }),
-      catch: (cause) => libraryAssetFailure(cause, `The library asset "${args.asset_id}" could not be opened.`),
+      catch: (cause) =>
+        libraryAssetFailure(cause, `The library asset "${args.asset_id}" could not be opened.`),
     });
 
   return { search, useAsset };

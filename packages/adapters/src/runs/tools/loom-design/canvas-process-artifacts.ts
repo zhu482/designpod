@@ -1599,7 +1599,11 @@ export async function stampTargetLastGeneratedInputsHash(input: {
   readonly agentKey: string;
   readonly projectId: string;
   readonly targetCardId: string;
-}): Promise<{ readonly revision: number; readonly hash: string } | null> {
+}): Promise<{
+  readonly revision: number;
+  readonly hash: string;
+  readonly mutated: boolean;
+} | null> {
   const targetCardId = input.targetCardId.trim();
   if (!targetCardId) return null;
   const projectId = input.projectId.trim() || "default";
@@ -1696,7 +1700,7 @@ export async function stampTargetLastGeneratedInputsHash(input: {
       });
 
       if (!mutated) {
-        return { revision: snap.revision, hash };
+        return { revision: snap.revision, hash, mutated: false };
       }
 
       const patched = await input.canvasStore.patchCanvasState({
@@ -1708,7 +1712,7 @@ export async function stampTargetLastGeneratedInputsHash(input: {
         base: state,
         expectedRevision: snap.revision,
       });
-      return { revision: patched.revision, hash };
+      return { revision: patched.revision, hash, mutated: true };
     } catch (error) {
       const isConflict =
         error instanceof Error && /conflict|revision|mismatch/i.test(error.message);

@@ -266,9 +266,10 @@ export async function main(argv: string[], deps: CliRuntimeDeps = {}): Promise<n
     }
   }
 
-  if (command === "canvas" && sub === "read") {
-    return callMcpTool("loom_canvas_read", {
-      ...(values.project ? { project_id: values.project } : {}),
+  if (command === "canvas" && (sub === "read" || sub === "overview")) {
+    return callMcpTool("loom_canvas_query", {
+      action: "overview",
+      ...(sub === "read" ? { include_raw_state: true } : {}),
     });
   }
 
@@ -276,41 +277,48 @@ export async function main(argv: string[], deps: CliRuntimeDeps = {}): Promise<n
     const queryText = [first, ...words].filter(Boolean).join(" ").trim() || values.query || "";
     if (!queryText) throw new Error("Usage: designpod library search <query> [--limit <n>]");
     const limitNum = values.limit ? Number(values.limit) : undefined;
-    return callMcpTool("loom_library_search", {
+    return callMcpTool("loom_library", {
+      action: "search",
       query: queryText,
       ...(Number.isFinite(limitNum) ? { limit: limitNum } : {}),
     });
   }
 
+  if (command === "library" && sub === "overview") {
+    return callMcpTool("loom_library", { action: "overview" });
+  }
+
   if (command === "workflow") {
-    if (sub === "list") return callMcpTool("loom_workflow_list", {});
-    if (sub === "get" && first) return callMcpTool("loom_workflow_get", { workflow_id: first });
+    if (sub === "list") return callMcpTool("loom_workflow", { action: "list" });
+    if (sub === "get" && first) return callMcpTool("loom_workflow", { action: "get", workflow_id: first });
     if (sub === "match") {
       const intent = [first, ...words].filter(Boolean).join(" ").trim();
       if (!intent) throw new Error("Usage: designpod workflow match <intent>");
-      return callMcpTool("loom_workflow_match_intent", { intent });
+      return callMcpTool("loom_workflow", { action: "match_intent", intent });
     }
   }
 
   if (command === "ds") {
     if (sub === "list") {
-      return callMcpTool("loom_design_system_list", {
+      return callMcpTool("loom_inspiration", {
+        action: "search_design_systems",
         ...(values.query || first ? { query: values.query || first } : {}),
       });
     }
     if (sub === "get" && first) {
-      return callMcpTool("loom_design_system_get", { asset_id: first });
+      return callMcpTool("loom_inspiration", { action: "get_design_system", asset_id: first });
     }
   }
 
   if (command === "media" && sub === "models") {
-    return callMcpTool("loom_media_list_models", {});
+    return callMcpTool("loom_media", { action: "list_models" });
   }
 
   if (command === "inspiration" && sub === "search") {
     const qText = values.query || [first, ...words].filter(Boolean).join(" ").trim();
     const limitNum = values.limit ? Number(values.limit) : undefined;
-    return callMcpTool("loom_inspiration_search", {
+    return callMcpTool("loom_inspiration", {
+      action: "search_gallery",
       ...(qText ? { q: qText } : {}),
       ...(Number.isFinite(limitNum) ? { limit: limitNum } : {}),
     });

@@ -148,4 +148,30 @@ describe("selectBuiltinToolsForRun", () => {
     expect(shellFor(false, true)).toContain("call browser_snapshot,");
     expect(shellFor(false, false)).not.toContain("open a display");
   });
+
+  it("hides legacy save_page and generate_image/generate_video by default while keeping explicit opt-in", () => {
+    const base = {
+      graphicalToolsAllowed: false,
+      groupId: null,
+      trigger: "user",
+      semanticMemoryEnabled: false,
+      messagingChannelRun: false,
+    };
+    const defaults = selectBuiltinToolsForRun(base).map((tool) => tool.name);
+    expect(defaults).toContain("loom_webpage");
+    expect(defaults).toContain("loom_media");
+    expect(defaults).not.toContain("save_page");
+    expect(defaults).not.toContain("generate_image");
+    expect(defaults).not.toContain("generate_video");
+
+    const optedIn = selectBuiltinToolsForRun({
+      ...base,
+      legacySavePageEnabled: true,
+      mediaImagesEnabled: true,
+      mediaVideoEnabled: true,
+    }).map((tool) => tool.name);
+    expect(optedIn).toContain("save_page");
+    expect(optedIn).toContain("generate_image");
+    expect(optedIn).toContain("generate_video");
+  });
 });

@@ -500,8 +500,7 @@ export async function buildTurnPrompt(
     people && !ownerComputerRoutine
       ? await loadSharedSpaceNote(deps.prisma, run.spaceId, run.userId)
       : undefined;
-  const loomToolsDisabled =
-    disabledBuiltinTools.has("loom_read_canvas") && disabledBuiltinTools.has("loom_list_projects");
+  const loomToolsDisabled = disabledBuiltinTools.has("loom_canvas_query");
   const loomTurnEnabled =
     !ownerComputerRoutine &&
     !nonOwnerChatRun &&

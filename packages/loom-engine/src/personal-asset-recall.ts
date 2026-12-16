@@ -6,7 +6,10 @@
  */
 
 import type { PersonalAssetTaxonomy } from "@designpod/canvas-contracts/asset-taxonomy";
-import { countMatchedTaxonomyAxes, taxonomyToSearchTerms } from "@designpod/canvas-contracts/asset-taxonomy";
+import {
+  countMatchedTaxonomyAxes,
+  taxonomyToSearchTerms,
+} from "@designpod/canvas-contracts/asset-taxonomy";
 import type { LoomPersonalAsset, LoomPersonalAssetKind } from "@designpod/canvas-contracts/ipc";
 import { Effect } from "effect";
 import { matchesLoomBotId } from "./atomic-fs.js";
@@ -38,6 +41,10 @@ export interface SearchPersonalAssetsInput {
   limit?: number | undefined;
   /** Default true. */
   includeLineage?: boolean | undefined;
+  /** Optional confirmed bot taste terms used as a gentle ranking boost (never a hard filter). */
+  preferenceTerms?: readonly string[] | undefined;
+  /** Optional confirmed bot avoid terms used as a gentle ranking penalty when not explicitly requested. */
+  avoidTerms?: readonly string[] | undefined;
 }
 
 export interface AssetRecallHit {
@@ -337,6 +344,8 @@ function scoreAsset(
   currentAgentId: string | undefined,
   semanticScore: number,
   browsing: boolean,
+  preferenceTerms?: readonly string[],
+  avoidTerms?: readonly string[],
 ): RankedAsset {
   const displayName = resolveAssetDisplayName(asset);
   const nameBlob = normalize(uniqueStrings([asset.name, displayName]).join("\n"));
@@ -388,6 +397,34 @@ function scoreAsset(
     if (asset.favorite) {
       score += FAVORITE_BOOST;
       matched.add("favorite");
+    }
+    if (preferenceTerms && preferenceTerms.length > 0) {
+      const visualBlob = normalize([styleBlob, descriptionBlob, ...tagList].join(" "));
+      const tasteTokens = tokenizeRecallQuery(preferenceTerms.join(" "));
+      let tasteBoost = 0;
+      for (const term of tasteTokens) {
+        if (term.length < 2) continue;
+        if (visualBlob.includes(term)) {
+          tasteBoost += 1.5;
+          if (tasteBoost >= 4.5) break;
+        }
+      }
+      if (tasteBoost > 0) {
+        score += tasteBoost;
+        matched.add("taste");
+      }
+    }
+    if (avoidTerms && avoidTerms.length > 0) {
+      const queryJoined = tokens.join(" ");
+      const visualBlob = normalize([styleBlob, descriptionBlob, ...tagList].join(" "));
+      const avoidTokens = tokenizeRecallQuery(avoidTerms.join(" "));
+      for (const term of avoidTokens) {
+        if (term.length < 2 || queryJoined.includes(term)) continue;
+        if (visualBlob.includes(term)) {
+          score = Math.max(browsing ? 0 : 0.5, score - 1.5);
+          break;
+        }
+      }
     }
   }
   if (browsing && matched.size === 0) matched.add("recent");
@@ -769,6 +806,8 @@ export async function searchPersonalAssetsWithGraph(
       input.currentAgentId,
       semantics.get(asset.id) ?? 0,
       browsing,
+      input.preferenceTerms,
+      input.avoidTerms,
     ),
   );
   const matched = browsing ? ranked : ranked.filter((item) => item.score > 0);
@@ -776,6 +815,7 @@ export async function searchPersonalAssetsWithGraph(
     if (browsing) {
       if (left.agentMatch !== right.agentMatch) return left.agentMatch ? -1 : 1;
       if (left.asset.favorite !== right.asset.favorite) return left.asset.favorite ? -1 : 1;
+      if (left.score !== right.score) return right.score - left.score;
     } else if (left.score !== right.score) {
       return right.score - left.score;
     }

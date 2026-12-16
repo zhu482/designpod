@@ -26,11 +26,10 @@ const MAX_INPUT_PIXELS = 50_000_000;
 export const PICTURE_READING_TOOLS = new Set([
   "read_file",
   "web_fetch",
-  "loom_search_library_assets",
-  "loom_use_library_asset",
+  "loom_canvas_query",
+  "loom_library",
   "loom_inspiration",
-  "loom_design_system",
-  "loom_web_design_kit",
+  "loom_webpage",
 ]);
 
 type ToolResultImage = Extract<AgentToolResultContent, { type: "image" }>;

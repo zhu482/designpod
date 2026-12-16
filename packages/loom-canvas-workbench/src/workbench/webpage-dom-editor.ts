@@ -163,6 +163,7 @@ const EDITOR_TRANSIENT_ATTRS = [
   "data-loom-editing",
   "data-loom-vh-id",
   "data-loom-canvas-backdrop",
+  "data-loom-canvas-sticky-track",
   "data-loom-webgl-overexposed",
   "contenteditable",
 ];

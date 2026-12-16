@@ -1,17 +1,18 @@
+import type { LoomPersonalAsset } from "@designpod/canvas-contracts/ipc";
+import type { Actor } from "@designpod/contracts";
+import { resolveRequestLocale } from "@designpod/studio-engine";
 import type {
   LoomBrowserControlMode,
   LoomBrowserInputEvent,
   LoomBrowserProfilePolicy,
   LoomBrowserViewportMode,
 } from "@designpod/studio-engine/browser/agent-browser-service";
-import { resolveRequestLocale } from "@designpod/studio-engine";
 import {
   getSharedLoomBrowserService,
   sanitizeBrowserSessionId,
 } from "@designpod/studio-engine/browser/agent-browser-service";
 import type { LoomCanvasStore } from "@designpod/studio-engine/canvas-store";
 import type { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
-import type { Actor } from "@designpod/contracts";
 import type { Context, Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 
@@ -19,6 +20,7 @@ export interface MountLoomBrowserRoutesDeps {
   readonly engineDataRoot: string;
   readonly canvasStore: LoomCanvasStore;
   readonly getPersonalAssetStore: (spaceId: string) => LoomPersonalAssetStore;
+  readonly onPersonalAssetSaved?: (spaceId: string, asset: LoomPersonalAsset) => void;
   readonly requireActor: (c: Context, spaceIdOverride?: string) => Promise<Actor | null>;
   readonly scopedAgentKey: (actor: Actor, rawAgentId: string) => string | null;
   readonly getBrowserPolicy?: (spaceId: string) => LoomBrowserProfilePolicy;
@@ -256,6 +258,7 @@ export function mountLoomBrowserRoutes(
           path: savedFile.path,
           name: shot.title || slug,
         });
+        deps.onPersonalAssetSaved?.(actor.spaceId, asset);
         return c.json({ ok: true, filePath: savedFile.path, file: savedFile, asset });
       }
       return c.json({ ok: true, filePath: savedFile.path, file: savedFile });
@@ -353,6 +356,7 @@ export function mountLoomBrowserRoutes(
           path: savedFile.path,
           name: label,
         });
+        deps.onPersonalAssetSaved?.(actor.spaceId, asset);
         return c.json({ ok: true, filePath: savedFile.path, file: savedFile, asset });
       }
       return c.json({ ok: true, filePath: savedFile.path, file: savedFile });

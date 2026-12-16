@@ -1,10 +1,10 @@
-import { useLingui } from "@lingui/react/macro";
 import type {
   LoomCliCatalogSnapshot,
   LoomCliProviderId,
   LoomCliProviderStatus,
 } from "@designpod/canvas-contracts/ipc";
 import { Button, SectionHeading, Switch } from "@designpod/ui-web";
+import { useLingui } from "@lingui/react/macro";
 import { ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ProviderBrandIcon } from "../../components/models/ProviderBrandIcon";
@@ -74,10 +74,11 @@ export function LoomCliProvidersSection({
     void load(true);
   };
 
+  const chatScopedProviders = snapshot.providers.filter((item) => item.category !== "media");
   const scopedProviders =
     filterMode === "other-only"
-      ? snapshot.providers.filter((item) => !isCliUsable(item))
-      : snapshot.providers;
+      ? chatScopedProviders.filter((item) => !isCliUsable(item))
+      : chatScopedProviders;
 
   if (scopedProviders.length === 0) return null;
 
@@ -233,7 +234,11 @@ export function LoomCliProvidersSection({
                         </span>
                       ) : null}
                       <span className="rounded-full bg-secondary/85 px-2.5 py-0.5 text-label font-medium text-muted-foreground">
-                        {item.category === "both" ? t`Chat & Image` : t`Chat`}
+                        {item.category === "both"
+                          ? t`Chat & Image`
+                          : item.category === "media"
+                            ? t`Image & Video`
+                            : t`Chat`}
                       </span>
                     </div>
                     <p className="mt-0.5 truncate text-label text-muted-foreground">

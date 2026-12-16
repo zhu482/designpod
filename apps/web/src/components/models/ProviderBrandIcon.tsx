@@ -12,7 +12,7 @@ import {
 import { ModelMarkIcon } from "./ModelMarkIcon";
 
 const NAME_KEYWORD_RULES: ReadonlyArray<readonly [RegExp, string]> = [
-  [/火山|方舟|豆包|volc|seedream|seedance/i, "volcengine"],
+  [/火山|方舟|豆包|即梦|dreamina|jimeng|volc|ark|seedream|seedance/i, "volcengine"],
   [/智谱|zhipu|bigmodel|\bglm\b|z\.ai/i, "zhipu"],
   [/通义|千问|百炼|阿里|dashscope|qwen|bailian|wan2/i, "qwen"],
   [/硅基|siliconflow/i, "siliconflow"],

@@ -1,12 +1,12 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
 import {
   readConfirmedLoomBotHabitDefaults,
   readConfirmedLoomBotHabitsPrompt,
 } from "@designpod/studio-engine/bot-habits";
 import { LoomNotificationChannelStore } from "@designpod/studio-engine/notification-channels";
-import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DESIGNPOD_TOOL_NAMES, loomTools } from "../../tools/builtin-loom.tool-definition.js";
 import { BUILTIN_AGENT_SKILLS } from "../../tools/builtin-skills.prompt.js";
@@ -15,12 +15,12 @@ import {
   findBuiltinTools,
   partitionTools,
 } from "../../tools/builtin-tool-bridge.js";
-import { DESIGNPOD_STUDIO_SYSTEM_PROMPT } from "../assembly/run-instructions.prompt.js";
 import type { RunContext } from "../assembly/run-context.js";
+import { DESIGNPOD_STUDIO_SYSTEM_PROMPT } from "../assembly/run-instructions.prompt.js";
 import type { ToolCall } from "./run-tool-gate.js";
+import { selectBuiltinToolsForRun } from "./run-tool-selection.js";
 import { loomToolHandlers } from "./run-tools-loom.js";
 import { createAesSecretCipher, getLoomServices } from "./run-tools-loom-shared.js";
-import { selectBuiltinToolsForRun } from "./run-tool-selection.js";
 
 const VALID_1X1_PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7+fX0AAAAASUVORK5CYII=",
@@ -154,18 +154,9 @@ async function runTool(
 }
 
 describe("Module 8: Browser consolidation & skills", () => {
-  it("promotes unified loom_browser to Tier-1, defers legacy split browser tools, and routes act correctly", async () => {
+  it("exposes unified loom_browser on Tier-1, removes legacy split browser tools, and routes act correctly", async () => {
     expect(CORE_BUILTIN_TOOL_NAMES.has("loom_browser")).toBe(true);
     expect(CORE_BUILTIN_TOOL_NAMES.has("loom_user_chrome")).toBe(true);
-    for (const legacy of [
-      "loom_browser_open",
-      "loom_browser_snapshot",
-      "loom_browser_act",
-      "loom_browser_collect",
-    ]) {
-      expect(CORE_BUILTIN_TOOL_NAMES.has(legacy)).toBe(false);
-    }
-
     const ownerChat = selectBuiltinToolsForRun({
       graphicalToolsAllowed: false,
       groupId: null,
@@ -181,7 +172,7 @@ describe("Module 8: Browser consolidation & skills", () => {
     const deferredNames = new Set(deferred.map((t) => t.name));
     expect(listedNames.has("loom_browser")).toBe(true);
     expect(listedNames.has("loom_browser_open")).toBe(false);
-    expect(deferredNames.has("loom_browser_open")).toBe(true);
+    expect(deferredNames.has("loom_browser_open")).toBe(false);
 
     // Verify loom_browser(action: 'act', ...) properly parses interaction steps rather than rejecting action='act'
     const dataDir = makeDataDir();
@@ -201,25 +192,11 @@ describe("Module 8: Browser consolidation & skills", () => {
   });
 });
 
-describe("Module 9: Figma offline .fig import tool & Loom Figma skill", () => {
-  it("registers loom_import_figma as Tier-2, unpacks .fig archive into workspace, places cards on canvas, and provides Loom Figma skill", async () => {
-    expect(DESIGNPOD_TOOL_NAMES).toContain("loom_import_figma");
-    expect(CORE_BUILTIN_TOOL_NAMES.has("loom_import_figma")).toBe(false);
-    expect(loomTools.some((t) => t.name === "loom_import_figma")).toBe(true);
-
-    const ownerChat = selectBuiltinToolsForRun({
-      graphicalToolsAllowed: false,
-      groupId: null,
-      trigger: "user",
-      semanticMemoryEnabled: false,
-      historyRetrievalEnabled: true,
-      messagingChannelRun: false,
-      fleetManagement: true,
-      followUpFromUser: true,
-    });
-    const { deferred } = partitionTools(ownerChat);
-    const hits = findBuiltinTools(deferred, { query: "figma import design .fig" });
-    expect(JSON.stringify(hits)).toContain("loom_import_figma");
+describe("Module 9: Figma offline .fig import via loom_canvas(import_figma) & Loom Figma skill", () => {
+  it("supports loom_canvas(import_figma) as Tier-1, unpacks .fig archive into workspace, places cards on canvas, and provides Loom Figma skill", async () => {
+    expect(DESIGNPOD_TOOL_NAMES).toContain("loom_canvas");
+    expect(CORE_BUILTIN_TOOL_NAMES.has("loom_canvas")).toBe(true);
+    expect(loomTools.some((t) => t.name === "loom_canvas")).toBe(true);
 
     const dataDir = makeDataDir();
     const ctx = fakeContext(dataDir);
@@ -229,19 +206,28 @@ describe("Module 9: Figma offline .fig import tool & Loom Figma skill", () => {
     mkdirSync(join(wsRoot, "inputs"), { recursive: true });
 
     const figZip = buildStoredZip({
-      "meta.json": JSON.stringify({ file_name: "Aurora Design", client_meta: { background_color: "#F7F6F2" } }),
+      "meta.json": JSON.stringify({
+        file_name: "Aurora Design",
+        client_meta: { background_color: "#F7F6F2" },
+      }),
       "thumbnail.png": VALID_1X1_PNG,
-      "images/brandmark": Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'><rect width='10' height='10'/></svg>"),
+      "images/brandmark": Buffer.from(
+        "<svg xmlns='http://www.w3.org/2000/svg'><rect width='10' height='10'/></svg>",
+      ),
     });
     writeFileSync(join(wsRoot, "inputs", "aurora.fig"), figZip);
 
     // Invalid extension check
     writeFileSync(join(wsRoot, "inputs", "not-figma.txt"), "hello");
-    const badExt = await runTool("loom_import_figma", ctx, { file_path: "inputs/not-figma.txt" });
+    const badExt = await runTool("loom_canvas", ctx, {
+      action: "import_figma",
+      file_path: "inputs/not-figma.txt",
+    });
     expect(String(badExt.error)).toContain(".fig");
 
     // Valid import + canvas placement
-    const imported = await runTool("loom_import_figma", ctx, {
+    const imported = await runTool("loom_canvas", ctx, {
+      action: "import_figma",
       file_path: "inputs/aurora.fig",
       notes: "重点参考首页渐变与圆角排版",
       project_id: proj.id,
@@ -266,8 +252,138 @@ describe("Module 9: Figma offline .fig import tool & Loom Figma skill", () => {
 
     const figmaSkill = BUILTIN_AGENT_SKILLS.find((s) => s.name === "DesignPod Figma");
     expect(figmaSkill).toBeTruthy();
-    expect(figmaSkill?.content).toContain("loom_import_figma");
+    expect(figmaSkill?.content).toContain('loom_canvas(action: "import_figma")');
     expect(/[\u4e00-\u9fff]/.test(figmaSkill?.description ?? "")).toBe(true);
+  });
+
+  it("imports online Figma design URLs via stored PAT, reports FIGMA_TOKEN_REQUIRED when unconfigured, and handles URLs passed in file_path", async () => {
+    const prevEnvKey = process.env.FIGMA_API_KEY;
+    const prevEnvTok = process.env.FIGMA_TOKEN;
+    delete process.env.FIGMA_API_KEY;
+    delete process.env.FIGMA_TOKEN;
+
+    const dataDir = makeDataDir();
+    const ctx = fakeContext(dataDir);
+    const services = getLoomServices(dataDir);
+    const proj = await services.canvasStore.createProject("space-m810::bot-m810", "Figma URL 项目");
+    const wsRoot = services.canvasStore.getAgentWorkspaceRoot("space-m810::bot-m810");
+
+    try {
+      // 1. Non-design FigJam link rejected cleanly
+      const figJamRes = await runTool("loom_canvas", ctx, {
+        action: "import_figma",
+        url: "https://www.figma.com/board/AbCdEf123456/Team-Brainstorm",
+      });
+      expect(figJamRes.ok).toBe(false);
+      expect(figJamRes.code).toBe("FIGMA_UNSUPPORTED_KIND");
+
+      // 2. Design link without configured PAT -> FIGMA_TOKEN_REQUIRED + connect_app guidance
+      const noTokenRes = await runTool("loom_canvas", ctx, {
+        action: "import_figma",
+        url: "https://www.figma.com/design/AbCdEf123456/Aurora-App?node-id=1-2",
+      });
+      expect(noTokenRes.ok).toBe(false);
+      expect(noTokenRes.code).toBe("FIGMA_TOKEN_REQUIRED");
+      expect(String(noTokenRes.error)).toContain("connect_app");
+
+      // 3. Seed encrypted figma-tokens.json matching LoomFigmaTokenStore format
+      const cipher = createAesSecretCipher(resolveEncryptionKey());
+      const encrypted = cipher.encrypt("figd_test_online_import_token_123456").toString("base64");
+      writeFileSync(
+        join(services.engineDataRoot, "figma-tokens.json"),
+        JSON.stringify({
+          version: 1,
+          users: {
+            "user-m810": {
+              ciphertext: encrypted,
+              maskedToken: "figd_••••3456",
+              configuredAt: new Date().toISOString(),
+            },
+          },
+        }),
+      );
+
+      // Mock Figma REST API calls (nodes + images)
+      const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+        const urlStr = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+        if (urlStr.includes("/v1/files/AbCdEf123456/nodes")) {
+          return new Response(
+            JSON.stringify({
+              name: "Aurora Mobile App",
+              nodes: {
+                "1:2": {
+                  document: {
+                    id: "1:2",
+                    name: "Hero Landing",
+                    type: "FRAME",
+                    absoluteBoundingBox: { x: 0, y: 0, width: 1440, height: 900 },
+                    fills: [{ type: "SOLID", color: { r: 0.96, g: 0.95, b: 0.93, a: 1 } }],
+                    children: [
+                      {
+                        id: "1:3",
+                        name: "Headline",
+                        type: "TEXT",
+                        characters: "Design at Speed",
+                        absoluteBoundingBox: { x: 80, y: 120, width: 600, height: 80 },
+                        style: { fontFamily: "Inter", fontWeight: 700, fontSize: 56 },
+                        fills: [{ type: "SOLID", color: { r: 0.1, g: 0.1, b: 0.12, a: 1 } }],
+                      },
+                    ],
+                  },
+                },
+              },
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+        if (urlStr.includes("/v1/images/AbCdEf123456")) {
+          return new Response(
+            JSON.stringify({ err: null, images: { "1:2": "https://figma-cdn.example/hero-1-2.svg" } }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+        if (urlStr === "https://figma-cdn.example/hero-1-2.svg") {
+          return new Response(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900"><rect width="1440" height="900" fill="#f5f2ed"/></svg>',
+            { status: 200, headers: { "content-type": "image/svg+xml" } },
+          );
+        }
+        return new Response("Not Found", { status: 404 });
+      });
+
+      try {
+        // Pass URL via url arg
+        const imported = await runTool("loom_canvas", ctx, {
+          action: "import_figma",
+          url: "https://www.figma.com/design/AbCdEf123456/Aurora-App?node-id=1-2",
+          notes: "还原首页视觉与字号体系",
+          project_id: proj.id,
+          place_on_canvas: true,
+        });
+        expect(imported.ok).toBe(true);
+        expect(imported.source).toBe("figma-url");
+        expect(String(imported.contextPath)).toContain("DESIGN-context.md");
+        expect(existsSync(join(wsRoot, String(imported.contextPath)))).toBe(true);
+        expect(readFileSync(join(wsRoot, String(imported.contextPath)), "utf8")).toContain("Hero Landing");
+        const cards = imported.canvasCards as Array<{ kind: string; nodeId: string }>;
+        expect(cards.some((c) => c.kind === "document")).toBe(true);
+
+        // Also gracefully accept a Figma URL if passed in file_path
+        const viaFilePath = await runTool("loom_canvas", ctx, {
+          action: "import_figma",
+          file_path: "https://www.figma.com/design/AbCdEf123456/Aurora-App?node-id=1-2",
+          project_id: proj.id,
+          place_on_canvas: false,
+        });
+        expect(viaFilePath.ok).toBe(true);
+        expect(viaFilePath.source).toBe("figma-url");
+      } finally {
+        fetchSpy.mockRestore();
+      }
+    } finally {
+      if (prevEnvKey !== undefined) process.env.FIGMA_API_KEY = prevEnvKey;
+      if (prevEnvTok !== undefined) process.env.FIGMA_TOKEN = prevEnvTok;
+    }
   });
 });
 
@@ -292,9 +408,9 @@ describe("Module 10: Notifications, Creative Habits & Collaboration skills", () 
     expect(JSON.stringify(findBuiltinTools(deferred, { query: "通知渠道 feishu send" }))).toContain(
       "loom_notification",
     );
-    expect(JSON.stringify(findBuiltinTools(deferred, { query: "创作习惯 habits preferences" }))).toContain(
-      "loom_habits",
-    );
+    expect(
+      JSON.stringify(findBuiltinTools(deferred, { query: "创作习惯 habits preferences" })),
+    ).toContain("loom_habits");
 
     const dataDir = makeDataDir();
     const ctx = fakeContext(dataDir);
@@ -364,14 +480,18 @@ describe("Module 10: Notifications, Creative Habits & Collaboration skills", () 
       text: "中文主标题克制使用 400/500 字重，禁用紫色渐变文字。",
     });
     expect(proposed.ok).toBe(true);
-    expect((proposed.createdRules as number)).toBe(1);
+    expect(proposed.createdRules as number).toBe(1);
 
     const pendingList = await runTool("loom_habits", ctx, {
       action: "list",
       status: "pending",
     });
     expect(pendingList.ok).toBe(true);
-    const pendingRules = pendingList.styleRules as Array<{ id: string; status: string; text: string }>;
+    const pendingRules = pendingList.styleRules as Array<{
+      id: string;
+      status: string;
+      text: string;
+    }>;
     expect(pendingRules).toHaveLength(1);
     expect(pendingRules[0]?.status).toBe("pending");
 
@@ -382,7 +502,7 @@ describe("Module 10: Notifications, Creative Habits & Collaboration skills", () 
       export_format: "pdf",
     });
     expect(confirmed.ok).toBe(true);
-    expect((confirmed.defaults as { imageRatio: string; exportFormat: string })).toEqual({
+    expect(confirmed.defaults as { imageRatio: string; exportFormat: string }).toEqual({
       imageRatio: "16:9",
       exportFormat: "PDF",
     });
@@ -401,16 +521,11 @@ describe("Module 10: Notifications, Creative Habits & Collaboration skills", () 
     expect((deleted.styleRules as unknown[]).length).toBe(0);
 
     // 3. Skills & system prompt checks
-    const teamSkill = BUILTIN_AGENT_SKILLS.find((s) => s.name === "DesignPod Team & Delegation");
-    const autoSkill = BUILTIN_AGENT_SKILLS.find((s) => s.name === "DesignPod Automation & Routines");
     const wfSkill = BUILTIN_AGENT_SKILLS.find((s) => s.name === "DesignPod Workflow Creator");
-    expect(teamSkill).toBeTruthy();
-    expect(autoSkill).toBeTruthy();
-    expect(autoSkill?.content).toContain("loom_notification");
-    expect(autoSkill?.content).toContain("loom_habits");
     expect(wfSkill?.content).toContain("loom_notification");
-    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_import_figma");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("import_figma");
     expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_notification");
     expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_habits");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("schedule_create");
   });
 });

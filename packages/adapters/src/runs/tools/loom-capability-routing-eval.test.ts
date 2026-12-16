@@ -75,7 +75,7 @@ const definitionBytes = (
   );
 
 describe("Module 11: DesignPod Guide, MCP & Integrations, and Workspace/Provider Diagnostics", () => {
-  it("replaces DesignPod with DesignPod Guide across skills & turn instructions, and provides DesignPod MCP & Integrations", () => {
+  it("replaces DesignPod with DesignPod Guide across skills & turn instructions, covering MCP server setup", () => {
     const byName = new Map(BUILTIN_AGENT_SKILLS.map((s) => [s.name, s]));
     expect(byName.has("DesignPod")).toBe(false);
 
@@ -84,14 +84,12 @@ describe("Module 11: DesignPod Guide, MCP & Integrations, and Workspace/Provider
     expect(guide?.content).not.toContain("designpod.cc");
     expect(guide?.content).toContain("设置 → 默认模型配置");
     expect(guide?.content).toContain("设置 → 服务商");
-    expect(guide?.content).toContain("loom_list_media_models(include_diagnostics: true)");
-    expect(guide?.content).toContain("loom_skill_marketplace");
+    expect(guide?.content).toContain(
+      'loom_media(action: "list_models", include_diagnostics: true)',
+    );
+    expect(guide?.content).toContain("loom_skills");
     expect(guide?.content).toContain("@designpod/mcp-server");
-
-    const mcpSkill = byName.get("DesignPod MCP & Integrations");
-    expect(mcpSkill).toBeTruthy();
-    expect(mcpSkill?.content).toContain("add_mcp_server");
-    expect(mcpSkill?.content).toContain("@designpod/mcp-server");
+    expect(guide?.content).toContain("connect_app");
 
     const blocks = userTurnInstructions({
       botInstructions: "You help users design products.",
@@ -119,7 +117,7 @@ describe("Module 11: DesignPod Guide, MCP & Integrations, and Workspace/Provider
     expect(blocks).not.toContain("DesignPod skill");
   });
 
-  it("exposes non-secret workspaceDiagnostics from loom_list_media_models matching workspace-settings", async () => {
+  it("exposes non-secret workspaceDiagnostics from loom_media(list_models) matching workspace-settings", async () => {
     const dataDir = makeDataDir();
     const settingsDir = join(dataDir, "loom", "workspace-settings");
     mkdirSync(settingsDir, { recursive: true });
@@ -146,7 +144,7 @@ describe("Module 11: DesignPod Guide, MCP & Integrations, and Workspace/Provider
     );
 
     const ctx = fakeContext(dataDir);
-    const res = await runTool("loom_list_media_models", ctx, { surface: "all" });
+    const res = await runTool("loom_media", ctx, { action: "list_models", surface: "all" });
     expect(res.ok).toBe(true);
     const diag = res.workspaceDiagnostics as {
       surfaceReadiness: {
@@ -204,69 +202,43 @@ describe("Module 11 (#64): 50-Case AI Capability Routing & Anti-Regression Evalu
     expect(listedNames.has("loom_browser")).toBe(true);
     expect(listedNames.has("loom_user_chrome")).toBe(true);
     expect(listedNames.has("loom_inspiration")).toBe(true);
-    expect(listedNames.has("loom_use_library_asset")).toBe(true);
-    expect(listedNames.has("loom_web_design_kit")).toBe(true);
-    expect(listedNames.has("loom_browser_open")).toBe(false);
+    expect(listedNames.has("loom_library")).toBe(true);
+    expect(listedNames.has("loom_canvas_query")).toBe(true);
+    expect(listedNames.has("loom_webpage")).toBe(true);
+    expect(listedNames.has("loom_slides")).toBe(true);
+    expect(listedNames.has("loom_media")).toBe(true);
+    expect(listedNames.has("loom_workflow")).toBe(true);
+    expect(listedNames.has("loom_canvas")).toBe(true);
     expect(listedNames.has("generate_image")).toBe(false);
     expect(listedNames.has("generate_video")).toBe(false);
     expect(CORE_BUILTIN_TOOL_NAMES.size).toBeGreaterThan(20);
-    expect(DESIGNPOD_TOOL_NAMES.length).toBeGreaterThanOrEqual(30);
+    expect(DESIGNPOD_TOOL_NAMES.length).toBeGreaterThanOrEqual(18);
     expect(loomTools.length).toBe(DESIGNPOD_TOOL_NAMES.length);
   });
 
   const TOOL_ROUTING_CASES: Array<[label: string, query: string, expectedTool: string]> = [
-    ["Project list", "列出画布项目 list projects", "loom_list_projects"],
-    ["Project brief & meta", "项目简报待办和交付物 manage project", "loom_manage_project"],
     [
-      "Table patch & card tools",
-      "修改表格单元格版本历史 bind storyboard loom_card_tools",
-      "loom_card_tools",
+      "Document & table edit/export",
+      "长文档 表格编辑 导出 PDF CSV JSON doc table export",
+      "loom_doc",
     ],
-    ["Export artifact PPTX/PDF", "导出 PPTX PDF 演示文稿 export", "loom_export_artifact"],
-    ["Video clip timeline edit", "视频剪辑时间轴裁剪字幕 edit clip", "loom_edit_clip"],
-    [
-      "List media models & diagnostics",
-      "诊断生图模型和CLI就绪状态 media models",
-      "loom_list_media_models",
-    ],
-    ["Media task queue tracking", "查询生图视频音乐任务进度 media tasks", "loom_media_tasks"],
-    [
-      "Save deliverable to library",
-      "把成品保存到个人创作资料库 save library asset",
-      "loom_save_library_asset",
-    ],
-    [
-      "Library folders/lineage/AI analyze",
-      "资料库文件夹血缘AI打标分析 manage library",
-      "loom_manage_library",
-    ],
-    [
-      "List/match workflows & presets",
-      "列出工作流意图匹配与官方预设 list workflows",
-      "loom_list_workflows",
-    ],
-    [
-      "Run/approve/rerun/cancel workflow",
-      "启动工作流审批通过单步重跑取消 run workflow",
-      "loom_run_workflow",
-    ],
-    ["Bot skill assignment", "给助手分配开关本地技能 bot skills", "loom_bot_skills"],
-    [
-      "Official skill marketplace",
-      "搜索预览并安装官方技能市场 skill marketplace",
-      "loom_skill_marketplace",
-    ],
-    [
-      "Offline Figma .fig import",
-      "导入 Figma .fig 文件解析图层 Token import figma",
-      "loom_import_figma",
-    ],
+    ["Pure ZH document export", "长文档 导出 PDF", "loom_doc"],
+    ["Pure ZH table patch", "表格 精准编辑 CSV", "loom_doc"],
+    ["Video clip timeline edit", "视频剪辑时间轴裁剪字幕 clip", "loom_clip"],
+    ["Pure ZH video clip edit", "视频剪辑 时间轴 成片导出", "loom_clip"],
+    ["Storyboard planning & shots", "分镜脚本角色绑定批量出图 storyboard", "loom_storyboard"],
+    ["Pure ZH storyboard", "分镜脚本 批量出图", "loom_storyboard"],
+    ["Bot skill assignment", "给助手分配开关本地技能 bot skills", "loom_skills"],
+    ["Official skill marketplace", "搜索预览并安装官方技能市场 skill marketplace", "loom_skills"],
+    ["Pure ZH official skill market", "官方技能市场 搜索 安装", "loom_skills"],
     [
       "External notifications",
       "查看飞书钉钉企微通知渠道并推送消息 notification",
       "loom_notification",
     ],
+    ["Pure ZH notification push", "飞书 钉钉 通知渠道 推送", "loom_notification"],
     ["Assistant creative habits", "查看确认助手创作习惯和默认画幅 habits", "loom_habits"],
+    ["Pure ZH creative habits", "创作习惯 默认画幅 导出格式", "loom_habits"],
     ["Create custom local skill", "自建保存一条新技能 skill_create", "skill_create"],
     ["Update custom local skill", "修改本地技能内容 skill_update", "skill_update"],
     ["Connect external MCP server", "连接配置外部 MCP 服务 add_mcp_server", "add_mcp_server"],
@@ -285,34 +257,20 @@ describe("Module 11 (#64): 50-Case AI Capability Routing & Anti-Regression Evalu
 
   const SKILL_TRIGGER_CASES: Array<[skillName: string, expectedCueRegex: RegExp]> = [
     ["DesignPod Guide", /指南|菜单|模型|排错/],
-    ["DesignPod Canvas", /画布|卡片|连线/],
-    ["DesignPod Media", /生图|视频|音乐/],
-    ["DesignPod Library", /资料库|血缘|打标/],
     ["DesignPod Web Design", /网页|落地页|原型/],
+    ["DesignPod App Design", /软件|应用|后台|移动端/],
     ["DesignPod UI Craft", /质感|去AI味|微交互/],
     ["DesignPod Motion Craft", /动效|视差|弹簧/],
-    ["DesignPod SVG Craft", /SVG|图标|插画/],
+    ["DesignPod SVG Craft", /SVG|图标|图表|图解/],
     ["DesignPod Slides", /演示文稿|PPT|幻灯片/],
     ["DesignPod Design Review", /评审|走查|诊断/],
-    ["DesignPod Storyboard", /分镜|角色绑定|出图/],
-    ["DesignPod Brief & Compare", /需求拆解|对比|决策/],
     ["DesignPod Browser", /浏览器|采集/],
     ["DesignPod Web QA", /质检|体验测试/],
-    ["DesignPod Skill Creator", /本地技能|技能分配/],
-    ["DesignPod Skill Market", /技能市场|安装/],
+    ["DesignPod Skill Creator", /本地技能|技能分配|技能市场/],
     ["DesignPod Workflow Creator", /工作流|画布转工作流|重跑/],
-    ["DesignPod Document", /长文档|PRD|研报/],
     ["DesignPod Whiteboard", /白板|关系图|架构/],
-    ["DesignPod Table", /表格|CSV/],
-    ["DesignPod Video Edit", /视频剪辑|时间轴/],
     ["DesignPod Music & Sound", /AI音乐|配乐|音效/],
-    ["DesignPod Design System", /设计系统|审计|导出/],
-    ["DesignPod Inspiration", /灵感广场|品牌灵感/],
-    ["DesignPod Daily Report", /每日设计日报|AI日报/],
     ["DesignPod Figma", /Figma|导入|规范/],
-    ["DesignPod Team & Delegation", /多助手|子代理|群聊/],
-    ["DesignPod Automation & Routines", /定时任务|通知渠道|创作习惯/],
-    ["DesignPod MCP & Integrations", /MCP|接入/],
   ];
 
   it.each(SKILL_TRIGGER_CASES)(
@@ -329,9 +287,12 @@ describe("Module 11 (#64): 50-Case AI Capability Routing & Anti-Regression Evalu
   it("ensures every built-in skill name is unique and DESIGNPOD_STUDIO_SYSTEM_PROMPT covers core entrypoints", () => {
     const names = BUILTIN_AGENT_SKILLS.map((s) => s.name);
     expect(new Set(names).size).toBe(names.length);
-    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_generate_artifact");
-    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_design_system");
-    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_skill_marketplace");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_webpage");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_slides");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_library");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_inspiration");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_skills");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_workflow");
     expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_notification");
     expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_habits");
   });

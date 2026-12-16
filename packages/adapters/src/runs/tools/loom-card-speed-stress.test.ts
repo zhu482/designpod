@@ -253,8 +253,9 @@ describe("Loom AI Card Speed & Harness Stress Benchmarks", () => {
       const execId = `exec-stream-html-${round}`;
       await precreateLoomCanvasCardForStream(ctx, {
         executionId: execId,
-        name: "loom_write_file",
+        name: "loom_canvas",
         args: {
+          action: "write_file",
           kind: "webpage",
           title: `流式测试落地页 ${round + 1}`,
           filePath: `outputs/pages/stream-${round}.html`,
@@ -283,14 +284,14 @@ describe("Loom AI Card Speed & Harness Stress Benchmarks", () => {
         accumHtml += chunk;
         const t0 = performance.now();
         const delta = extractStreamingLoomCardDelta(
-          "loom_write_file",
-          { path: `outputs/pages/stream-${round}.html`, text: accumHtml },
+          "loom_canvas",
+          { action: "write_file", path: `outputs/pages/stream-${round}.html`, text: accumHtml },
           "",
         );
         if (delta) {
           await streamLoomCanvasCardProgress(ctx, {
             executionId: execId,
-            name: "loom_write_file",
+            name: "loom_canvas",
             args: { ...delta },
           });
           const latestEvent = events.at(-1)!.payload.loomCanvas as {
@@ -313,8 +314,8 @@ describe("Loom AI Card Speed & Harness Stress Benchmarks", () => {
         accumPpt += slide;
         const t0 = performance.now();
         const delta = extractStreamingLoomCardDelta(
-          "loom_write_file",
-          { path: `outputs/presentations/deck-${round}.html`, text: accumPpt },
+          "loom_canvas",
+          { action: "write_file", path: `outputs/presentations/deck-${round}.html`, text: accumPpt },
           "",
         );
         frameLatenciesMs.push(performance.now() - t0);
@@ -326,8 +327,8 @@ describe("Loom AI Card Speed & Harness Stress Benchmarks", () => {
         accumCsv += `${csvLines.slice(i, i + 5).join("\n")}\n`;
         const t0 = performance.now();
         const delta = extractStreamingLoomCardDelta(
-          "loom_write_file",
-          { path: `outputs/tables/t-${round}.csv`, text: accumCsv },
+          "loom_canvas",
+          { action: "write_file", path: `outputs/tables/t-${round}.csv`, text: accumCsv },
           "",
         );
         frameLatenciesMs.push(performance.now() - t0);
@@ -338,9 +339,9 @@ describe("Loom AI Card Speed & Harness Stress Benchmarks", () => {
 
       // Finalize cleanly
       const done = await runTool(
-        "loom_write_file",
+        "loom_canvas",
         ctx,
-        { path: `outputs/pages/stream-${round}.html`, text: accumHtml },
+        { action: "write_file", path: `outputs/pages/stream-${round}.html`, text: accumHtml },
         execId,
       );
       expect(done.ok).toBe(true);
@@ -426,18 +427,19 @@ describe("Loom AI Card Speed & Harness Stress Benchmarks", () => {
       await Promise.all(
         tasks.map((task) => {
           const preview = extractStreamableLoomCardPreview(
-            "loom_write_file",
+            "loom_canvas",
             {
+              action: "write_file",
               path: task.path,
               ...(task.card_title ? { card_title: task.card_title } : {}),
               text: "x",
             },
-            `{"path":"${task.path}",${task.card_title ? `"card_title":"${task.card_title}",` : ""}"text":"x`,
+            `{"action":"write_file","path":"${task.path}",${task.card_title ? `"card_title":"${task.card_title}",` : ""}"text":"x`,
           );
           expect(preview).not.toBeNull();
           return precreateLoomCanvasCardForStream(ctx, {
             executionId: task.execId,
-            name: "loom_write_file",
+            name: "loom_canvas",
             args: { ...preview! },
           });
         }),
@@ -447,9 +449,10 @@ describe("Loom AI Card Speed & Harness Stress Benchmarks", () => {
       const results = await Promise.all(
         tasks.map((task) =>
           runTool(
-            "loom_write_file",
+            "loom_canvas",
             ctx,
             {
+              action: "write_file",
               path: task.path,
               ...(task.card_title ? { card_title: task.card_title } : {}),
               text: task.text,
@@ -499,8 +502,9 @@ describe("Loom AI Card Speed & Harness Stress Benchmarks", () => {
     // 1) Simulate interrupted stream -> cleanupUnresolvedPrecreatedCanvasCards marks failed + pushes delta
     await precreateLoomCanvasCardForStream(ctx, {
       executionId: "exec-abort-1",
-      name: "loom_write_file",
+      name: "loom_canvas",
       args: {
+        action: "write_file",
         kind: "webpage",
         title: "中断测试网页",
         filePath: "outputs/pages/aborted.html",
@@ -516,9 +520,10 @@ describe("Loom AI Card Speed & Harness Stress Benchmarks", () => {
     // 2) Oversized 80KB inline doc card -> SSE omits delta (>48KB guard) so SSE stays lightweight
     events.length = 0;
     const hugeRes = await runTool(
-      "loom_upsert_canvas_card",
+      "loom_canvas",
       ctx,
       {
+        action: "upsert_card",
         kind: "document",
         title: "超长研究报告",
         content: "深入行业分析内容段落。\n".repeat(3000),

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   connectedPluginsInstruction,
-  DESIGNPOD_STUDIO_SYSTEM_PROMPT,
   DESIGNPOD_PLATFORM_INSTRUCTION,
+  DESIGNPOD_STUDIO_SYSTEM_PROMPT,
   taughtSkillsInstruction,
   userTurnInstructions,
 } from "./run-instructions.prompt.js";
@@ -61,13 +61,15 @@ describe("DESIGNPOD_STUDIO_SYSTEM_PROMPT", () => {
     expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("botInstructions");
     expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("Enhance vague briefs before generating");
     expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("platform & page type");
-    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("[Subject] + [Action/State]");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("concise, faithful brief");
     expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("[Cinematography/Camera Move]");
     expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("Vocalize your visual direction");
     expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("Never echo internal XML markers");
     expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("DESIGN.md");
-    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_generate_artifact");
-    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_search_library_assets");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_webpage");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_slides");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_library");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_inspiration");
     expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("pending: true");
   });
 
@@ -93,7 +95,7 @@ describe("DESIGNPOD_STUDIO_SYSTEM_PROMPT", () => {
     expect(blocks[0]).toBe(DESIGNPOD_STUDIO_SYSTEM_PROMPT);
     expect(blocks[1]).toBe("Custom persona");
     expect(blocks.filter((entry) => entry.includes("<loom-canvas-map>"))).toHaveLength(1);
-    expect(blocks.filter((entry) => entry.includes("loom_search_library_assets"))).toHaveLength(1);
+    expect(blocks.filter((entry) => entry.includes("loom_library"))).toHaveLength(1);
   });
 
   it("omits residual sandbox tool guidance when sandbox tools are disabled and computerInstruction is empty", () => {

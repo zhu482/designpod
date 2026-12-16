@@ -1457,7 +1457,7 @@ export async function preparePresentationDeckContext(
 
   // Stage 2: Pick 2-3 style anchors (Personal Asset Library FIRST -> Public Inspiration supplement)
   // while causally reusing locked or unchanged upstream moodboard when user edited blueprint/design-spec.
-  const refStrategy = parseReferenceStrategy(input.referenceStrategy, "library_first");
+  const refStrategy = parseReferenceStrategy(input.referenceStrategy, "auto");
   const styleAnchorItems: WebInspirationItem[] = [];
   const styleAnchorImages: AgentInputImage[] = [];
   const styleAnchorLabels: string[] = [];
@@ -1476,17 +1476,21 @@ export async function preparePresentationDeckContext(
     }
   } else if (!hasLibraryOrCustomExplicitDs && explicitImgs.length === 0) {
     const initialAnchorPlan = planLayeredReferenceCounts(refStrategy, MAX_STYLE_ANCHOR_IMAGES, 0);
-    if (initialAnchorPlan.allowPersonal && input.personalAssetStore) {
+    if (
+      initialAnchorPlan.allowPersonal &&
+      initialAnchorPlan.personalCap > 0 &&
+      input.personalAssetStore
+    ) {
       try {
         const personalAnchors = await recallPersonalStyleReferences({
           store: input.personalAssetStore,
           modality: "slides",
           query: `${input.title} ${input.prompt}`.slice(0, 240),
-          maxRefs: MAX_STYLE_ANCHOR_IMAGES,
+          maxRefs: initialAnchorPlan.personalCap,
           strategy: refStrategy,
         });
         for (const hit of personalAnchors) {
-          if (styleAnchorImages.length >= MAX_STYLE_ANCHOR_IMAGES) break;
+          if (styleAnchorImages.length >= initialAnchorPlan.personalCap) break;
           const bytes = hit.readBytes();
           if (!bytes) continue;
           const mime = detectImageMimeType(bytes);
@@ -1851,7 +1855,7 @@ export async function preparePresentationDeckContext(
       : Promise.resolve();
 
   // Stage 3A (PARALLEL WITH 3B): Match slides to category-matched layout or dataviz references
-  // following unified Reference Hub strategy (Personal Asset Library first -> Public Inspiration supplement).
+  // following unified Reference Hub strategy (`auto` balances personal & public; explicit overrides honored).
   const structureRefs: ComplexSlideStructureRef[] = [];
   const structureRefImages: AgentInputImage[] = [];
   const structureRefImageBySlide = new Map<number, AgentInputImage>();
@@ -1863,7 +1867,7 @@ export async function preparePresentationDeckContext(
     const personalDatavizQueue: WebInspirationItem[] = [];
     const personalSlidesQueue: WebInspirationItem[] = [];
 
-    if (structPlan.allowPersonal && input.personalAssetStore) {
+    if (structPlan.allowPersonal && structPlan.personalCap > 0 && input.personalAssetStore) {
       const loadPersonalQueue = async (
         modality: "dataviz" | "slides",
         targetQueue: WebInspirationItem[],
@@ -1873,7 +1877,7 @@ export async function preparePresentationDeckContext(
             store: input.personalAssetStore,
             modality,
             query: `${input.title} ${input.prompt}`.slice(0, 240),
-            maxRefs: 3,
+            maxRefs: structPlan.personalCap,
             strategy: refStrategy,
           });
           for (const hit of hits) {

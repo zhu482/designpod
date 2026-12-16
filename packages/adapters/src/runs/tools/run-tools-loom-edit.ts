@@ -15,17 +15,27 @@ import {
   editCsvTable,
   editPresentationSlide,
   patchWebpageHtml,
-  updateReasoningWhiteboard,
 } from "@designpod/studio-engine/surgical-edits";
-import { auditAiSlopSignals, resolveFfmpegBinary } from "@designpod/studio-engine/web-design";
+import {
+  auditAiSlopSignals,
+  hydrateLoomIconsInHtml,
+  resolveFfmpegBinary,
+} from "@designpod/studio-engine/web-design";
 import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
+import { loomImportFigma } from "./run-tools-loom-figma.js";
+import type { LoomCanvasDeltaPayload } from "./run-tools-loom-shared.js";
 import {
   applyCanvasOpOnProject,
   claimPrecreatedCanvasCard,
+  defaultGeneratingStatusText,
   discardSupersededPrecreatedCard,
+  findExistingCardIdByPath,
   getLoomServices,
+  inferArtifactKind,
   notifyLoomCanvasUpdated,
+  resolveRunLocale,
+  resolveSmartCardTitle,
   resolveTargetProjectId,
   scopedKeyForRun,
   upsertNodeOnCanvas,
@@ -236,75 +246,54 @@ async function resolveCardFile(
   return { projectId: targetProjectId, cardId: id, filePath };
 }
 
-function buildQueuedCanvasOp(args: Record<string, unknown>): LoomCanvasRecord {
+function buildQueuedCanvasSpatialOp(args: Record<string, unknown>): LoomCanvasRecord {
   const action = optString(args.action) ?? "";
   const cardId = optString(args.card_id);
   const title = optString(args.title);
 
   switch (action) {
-    case "add_storyboard": {
-      const plan: Record<string, unknown> = {
-        ...(optString(args.aspect_ratio) ? { aspectRatio: optString(args.aspect_ratio) } : {}),
-        ...(rawString(args.visual_style) !== undefined
-          ? { visualStyle: rawString(args.visual_style) }
-          : {}),
-        ...(Array.isArray(args.shots) ? { shots: args.shots } : {}),
-        ...(Array.isArray(args.assets) ? { assets: args.assets } : {}),
-      };
-      return {
-        type: "add-storyboard",
-        ...(cardId ? { id: cardId } : {}),
-        ...(title ? { title } : {}),
-        plan: plan as LoomJsonValue,
-        ...(typeof args.x === "number" ? { x: args.x } : {}),
-        ...(typeof args.y === "number" ? { y: args.y } : {}),
-      };
-    }
-
-    case "update_storyboard": {
-      if (!cardId) throw new Error("card_id is required for action='update_storyboard'.");
-      return {
-        type: "update-storyboard",
-        id: cardId,
-        action: optString(args.storyboard_action) ?? "update",
-        ...(title ? { title } : {}),
-        ...(optString(args.aspect_ratio) ? { aspectRatio: optString(args.aspect_ratio) } : {}),
-        ...(rawString(args.visual_style) !== undefined
-          ? { visualStyle: rawString(args.visual_style) }
-          : {}),
-        ...(typeof args.shot_index === "number" ? { shotIndex: args.shot_index } : {}),
-        ...(optString(args.shot_id) ? { shotId: optString(args.shot_id) } : {}),
-        ...(args.shot && typeof args.shot === "object" ? { shot: args.shot as LoomJsonValue } : {}),
-        ...(args.asset && typeof args.asset === "object"
-          ? { asset: args.asset as LoomJsonValue }
-          : {}),
-      };
-    }
-
-    case "update_visual": {
-      if (!cardId) throw new Error("card_id is required for action='update_visual'.");
-      const models = stringList(args.models);
-      return {
-        type: "update-visual",
-        id: cardId,
-        ...(title ? { title } : {}),
-        ...(rawString(args.prompt) !== undefined ? { prompt: rawString(args.prompt) } : {}),
-        ...(rawString(args.negative_prompt) !== undefined
-          ? { negativePrompt: rawString(args.negative_prompt) }
-          : {}),
-        ...(models ? { models } : {}),
-        ...(optString(args.ratio) ? { ratio: optString(args.ratio) } : {}),
-        ...(optString(args.resolution) ? { resolution: optString(args.resolution) } : {}),
-        ...(typeof args.image_count === "number" ? { imageCount: args.image_count } : {}),
-        ...(typeof args.run === "boolean" ? { run: args.run } : {}),
-      };
-    }
-
     case "move": {
       if (!cardId || typeof args.x !== "number" || typeof args.y !== "number") {
         throw new Error("card_id, x, and y are required for action='move'.");
       }
       return { type: "move", id: cardId, x: args.x, y: args.y };
+    }
+
+    case "resize": {
+      const hasWidth = typeof args.width === "number" && Number.isFinite(args.width) && args.width > 0;
+      const hasHeight =
+        typeof args.height === "number" && Number.isFinite(args.height) && args.height > 0;
+      if (!cardId || (!hasWidth && !hasHeight)) {
+        throw new Error("card_id and positive width and/or height are required for action='resize'.");
+      }
+      return {
+        type: "resize",
+        id: cardId,
+        ...(hasWidth ? { width: args.width as number } : {}),
+        ...(hasHeight ? { height: args.height as number } : {}),
+      };
+    }
+
+    case "rename": {
+      if (!cardId || !title) {
+        throw new Error("card_id and title are required for action='rename'.");
+      }
+      return { type: "rename", id: cardId, title };
+    }
+
+    case "duplicate": {
+      if (!cardId) throw new Error("card_id is required for action='duplicate'.");
+      return {
+        type: "duplicate",
+        id: cardId,
+        ...(title ? { title } : {}),
+        ...(typeof args.offset_x === "number" && Number.isFinite(args.offset_x)
+          ? { offsetX: args.offset_x }
+          : {}),
+        ...(typeof args.offset_y === "number" && Number.isFinite(args.offset_y)
+          ? { offsetY: args.offset_y }
+          : {}),
+      };
     }
 
     case "delete": {
@@ -391,436 +380,427 @@ function buildQueuedCanvasOp(args: Record<string, unknown>): LoomCanvasRecord {
       };
     }
 
+    case "viewport": {
+      const mode = optString(args.viewport_mode) ?? optString(args.mode);
+      if (
+        mode !== "fit_view" &&
+        mode !== "zoom_in" &&
+        mode !== "zoom_out" &&
+        mode !== "zoom_to" &&
+        mode !== "focus"
+      ) {
+        throw new Error(
+          "mode must be one of fit_view, zoom_in, zoom_out, zoom_to, focus for action='viewport'.",
+        );
+      }
+      const zoom =
+        typeof args.zoom === "number" && Number.isFinite(args.zoom) ? args.zoom : undefined;
+      if (mode === "zoom_to" && zoom === undefined) {
+        throw new Error("zoom (number 0.1–3) is required for viewport mode='zoom_to'.");
+      }
+      const nodeIds = stringList(args.card_ids) ?? (cardId ? [cardId] : undefined);
+      if (mode === "focus" && (!nodeIds || nodeIds.length === 0)) {
+        throw new Error("card_id or card_ids is required for viewport mode='focus'.");
+      }
+      return {
+        type: "viewport",
+        mode,
+        ...(zoom !== undefined ? { zoom } : {}),
+        ...(nodeIds ? { nodeIds } : {}),
+        ...(typeof args.select === "boolean" ? { select: args.select } : {}),
+      };
+    }
+
+    case "view_settings": {
+      const background = optString(args.background);
+      const tone = optString(args.tone);
+      const connectionsVisible =
+        typeof args.connections_visible === "boolean" ? args.connections_visible : undefined;
+      if (background !== undefined && background !== "dots" && background !== "grid" && background !== "none") {
+        throw new Error("background must be one of dots, grid, none.");
+      }
+      if (tone !== undefined && tone !== "default" && tone !== "warm-gray" && tone !== "cool-gray") {
+        throw new Error("tone must be one of default, warm-gray, cool-gray.");
+      }
+      if (background === undefined && tone === undefined && connectionsVisible === undefined) {
+        throw new Error(
+          "Provide at least one of background, tone, or connections_visible for action='view_settings'.",
+        );
+      }
+      return {
+        type: "view-settings",
+        ...(background ? { background } : {}),
+        ...(tone ? { tone } : {}),
+        ...(connectionsVisible !== undefined ? { connectionsVisible } : {}),
+      };
+    }
+
     default:
-      throw new Error(`Unsupported loom_edit_canvas action: "${action}".`);
+      throw new Error(`Unsupported loom_canvas action: "${action}".`);
   }
 }
 
-async function loomEditCanvas(ctx: RunContext, call: ToolCall) {
+function buildQueuedStoryboardOp(args: Record<string, unknown>): LoomCanvasRecord {
+  const action = optString(args.action) ?? "";
+  const cardId = optString(args.card_id);
+  const title = optString(args.title);
+
+  switch (action) {
+    case "create": {
+      const plan: Record<string, unknown> = {
+        ...(optString(args.aspect_ratio) ? { aspectRatio: optString(args.aspect_ratio) } : {}),
+        ...(rawString(args.visual_style) !== undefined
+          ? { visualStyle: rawString(args.visual_style) }
+          : {}),
+        ...(Array.isArray(args.shots) ? { shots: args.shots } : {}),
+        ...(Array.isArray(args.assets) ? { assets: args.assets } : {}),
+      };
+      return {
+        type: "add-storyboard",
+        ...(cardId ? { id: cardId } : {}),
+        ...(title ? { title } : {}),
+        plan: plan as LoomJsonValue,
+        ...(typeof args.x === "number" ? { x: args.x } : {}),
+        ...(typeof args.y === "number" ? { y: args.y } : {}),
+      };
+    }
+
+    case "update": {
+      if (!cardId) throw new Error("card_id is required for action='update'.");
+      return {
+        type: "update-storyboard",
+        id: cardId,
+        action: optString(args.storyboard_action) ?? "update",
+        ...(title ? { title } : {}),
+        ...(optString(args.aspect_ratio) ? { aspectRatio: optString(args.aspect_ratio) } : {}),
+        ...(rawString(args.visual_style) !== undefined
+          ? { visualStyle: rawString(args.visual_style) }
+          : {}),
+        ...(typeof args.shot_index === "number" ? { shotIndex: args.shot_index } : {}),
+        ...(optString(args.shot_id) ? { shotId: optString(args.shot_id) } : {}),
+        ...(args.shot && typeof args.shot === "object" ? { shot: args.shot as LoomJsonValue } : {}),
+        ...(args.asset && typeof args.asset === "object"
+          ? { asset: args.asset as LoomJsonValue }
+          : {}),
+      };
+    }
+
+    default:
+      throw new Error(`Unsupported loom_storyboard action: "${action}".`);
+  }
+}
+
+export async function loomMediaUpdateVisual(ctx: RunContext, call: ToolCall) {
+  const scoped = scopedKeyForRun(ctx);
+  if (!scoped || !ctx.deps.dataDir) {
+    return call.finish({ error: "Unable to resolve Loom workspace for this chat." });
+  }
+  const cardId = optString(call.args.card_id);
+  if (!cardId) return call.finish({ error: "card_id is required for action='update_visual'." });
+  const title = optString(call.args.title);
+  const models = stringList(call.args.models);
+  const requestedProjectId = optString(call.args.project_id);
+  const { canvasStore } = getLoomServices(ctx.deps.dataDir);
+  try {
+    const applied = await applyCanvasOpOnProject(canvasStore, scoped.key, requestedProjectId, {
+      type: "update-visual",
+      id: cardId,
+      ...(title ? { title } : {}),
+      ...(rawString(call.args.prompt) !== undefined ? { prompt: rawString(call.args.prompt) } : {}),
+      ...(rawString(call.args.negative_prompt) !== undefined
+        ? { negativePrompt: rawString(call.args.negative_prompt) }
+        : {}),
+      ...(models ? { models } : {}),
+      ...(optString(call.args.ratio) ? { ratio: optString(call.args.ratio) } : {}),
+      ...(optString(call.args.resolution) ? { resolution: optString(call.args.resolution) } : {}),
+      ...(typeof call.args.image_count === "number" ? { imageCount: call.args.image_count } : {}),
+      ...(typeof call.args.run === "boolean" ? { run: call.args.run } : {}),
+    });
+    await notifyLoomCanvasUpdated(ctx, {
+      projectId: applied.projectId,
+      revision: applied.revision,
+      nodeIds: applied.touchedNodeIds,
+      phase: "updated",
+    });
+    return call.finish({
+      ok: true,
+      action: "update_visual",
+      ...applied,
+    });
+  } catch (error) {
+    return call.finish({ error: error instanceof Error ? error.message : String(error) });
+  }
+}
+
+export async function loomUpdateSlide(ctx: RunContext, call: ToolCall) {
+  const scoped = scopedKeyForRun(ctx);
+  if (!scoped || !ctx.deps.dataDir) {
+    return call.finish({ error: "Unable to resolve Loom workspace for this chat." });
+  }
+  const requestedProjectId = optString(call.args.project_id);
+  const { canvasStore } = getLoomServices(ctx.deps.dataDir);
+  try {
+    const target = await resolveCardFile(
+      ctx,
+      scoped.key,
+      requestedProjectId,
+      optString(call.args.card_id),
+      optString(call.args.file_path),
+    );
+    const file = await canvasStore.readTextFile(scoped.key, target.filePath);
+    const slideActionRaw = optString(call.args.slide_action);
+    const slideAction =
+      slideActionRaw === "add" ||
+      slideActionRaw === "delete" ||
+      slideActionRaw === "reorder" ||
+      slideActionRaw === "set_aspect_ratio"
+        ? slideActionRaw
+        : "update";
+    const aspectRatio = parsePresentationAspectRatio(call.args.aspect_ratio);
+    if (slideAction === "set_aspect_ratio" && !aspectRatio) {
+      return call.finish({
+        error: "aspect_ratio must be one of '16:9', '4:3', '9:16', '1:1' for set_aspect_ratio.",
+      });
+    }
+    const edited = editPresentationSlide(file.content, {
+      action: slideAction,
+      slideIndex: typeof call.args.slide_index === "number" ? call.args.slide_index : undefined,
+      fromIndex: typeof call.args.from_index === "number" ? call.args.from_index : undefined,
+      toIndex: typeof call.args.to_index === "number" ? call.args.to_index : undefined,
+      order: numberList(call.args.order),
+      aspectRatio,
+      title: rawString(call.args.title),
+      bodyHtml: rawString(call.args.body_html),
+      speakerNotes: rawString(call.args.speaker_notes),
+    });
+    await canvasStore.writeFile({
+      agentId: scoped.key,
+      path: target.filePath,
+      text: edited.html,
+    });
+    const applied = await applyCanvasOpOnProject(canvasStore, scoped.key, target.projectId, {
+      type: "touch-card",
+      id: target.cardId,
+      note: `slide:${edited.action}:${edited.slideIndex}`,
+    });
+    await notifyLoomCanvasUpdated(ctx, {
+      projectId: applied.projectId,
+      revision: applied.revision,
+      nodeIds: [target.cardId],
+      phase: "updated",
+    });
+    return call.finish({
+      ok: true,
+      action: "update_slide",
+      slideAction: edited.action,
+      projectId: applied.projectId,
+      cardId: target.cardId,
+      filePath: target.filePath,
+      slideIndex: edited.slideIndex,
+      slideCount: edited.slideCount,
+      ...(edited.aspectRatio ? { aspectRatio: edited.aspectRatio } : {}),
+      revision: applied.revision,
+    });
+  } catch (error) {
+    return call.finish({ error: error instanceof Error ? error.message : String(error) });
+  }
+}
+
+export async function loomPatchWebpage(ctx: RunContext, call: ToolCall) {
+  const scoped = scopedKeyForRun(ctx);
+  if (!scoped || !ctx.deps.dataDir) {
+    return call.finish({ error: "Unable to resolve Loom workspace for this chat." });
+  }
+  const requestedProjectId = optString(call.args.project_id);
+  const { canvasStore } = getLoomServices(ctx.deps.dataDir);
+  try {
+    const target = await resolveCardFile(
+      ctx,
+      scoped.key,
+      requestedProjectId,
+      optString(call.args.card_id),
+      optString(call.args.file_path),
+    );
+    const file = await canvasStore.readTextFile(scoped.key, target.filePath);
+    const patched = patchWebpageHtml(file.content, {
+      find: rawString(call.args.find),
+      replace: rawString(call.args.replace),
+      appendBody: rawString(call.args.append_body),
+    });
+    await canvasStore.writeFile({
+      agentId: scoped.key,
+      path: target.filePath,
+      text: patched.html,
+    });
+    const slopIssues = auditAiSlopSignals(patched.html);
+    const applied = await applyCanvasOpOnProject(canvasStore, scoped.key, target.projectId, {
+      type: "touch-card",
+      id: target.cardId,
+    });
+    await notifyLoomCanvasUpdated(ctx, {
+      projectId: applied.projectId,
+      revision: applied.revision,
+      nodeIds: [target.cardId],
+      phase: "updated",
+    });
+    return call.finish({
+      ok: true,
+      action: "patch",
+      mode: patched.mode,
+      projectId: applied.projectId,
+      cardId: target.cardId,
+      filePath: target.filePath,
+      revision: applied.revision,
+      ...(slopIssues.length > 0
+        ? {
+            auditWarnings: slopIssues.map((issue) => ({
+              code: issue.code,
+              severity: issue.severity,
+              message: issue.message,
+            })),
+          }
+        : {}),
+    });
+  } catch (error) {
+    return call.finish({ error: error instanceof Error ? error.message : String(error) });
+  }
+}
+
+export async function loomPatchTable(ctx: RunContext, call: ToolCall) {
+  const scoped = scopedKeyForRun(ctx);
+  if (!scoped || !ctx.deps.dataDir) {
+    return call.finish({ error: "Unable to resolve Loom workspace for this chat." });
+  }
+  const requestedProjectId = optString(call.args.project_id);
+  const { canvasStore } = getLoomServices(ctx.deps.dataDir);
+  try {
+    const cardId = optString(call.args.card_id);
+    const tableAction = optString(call.args.table_action);
+    if (!cardId) return call.finish({ error: "card_id is required for action='patch_table'." });
+    if (
+      tableAction !== "add_row" &&
+      tableAction !== "update_cell" &&
+      tableAction !== "update_row" &&
+      tableAction !== "delete_row" &&
+      tableAction !== "add_column" &&
+      tableAction !== "delete_column" &&
+      tableAction !== "sort"
+    ) {
+      return call.finish({
+        error:
+          "table_action must be one of add_row, update_cell, update_row, delete_row, add_column, delete_column, sort.",
+      });
+    }
+    const targetProjectId = await resolveTargetProjectId(
+      canvasStore,
+      scoped.key,
+      requestedProjectId,
+    );
+    const snap = await canvasStore.getCanvasState(scoped.key, targetProjectId);
+    const existingState = (snap.state ?? {}) as LoomCanvasRecord;
+    const node = findBasicNode(existingState, cardId);
+    let filePath = optString(call.args.file_path) ?? findCardFilePath(existingState, cardId);
+    if (!filePath && !node) {
+      return call.finish({ error: `Table card "${cardId}" not found on canvas.` });
+    }
+    let currentCsv = typeof node?.text === "string" ? node.text : "";
+    if (filePath) {
+      try {
+        currentCsv = (await canvasStore.readTextFile(scoped.key, filePath)).content;
+      } catch {
+        // fall back to inline node text
+      }
+    } else {
+      filePath = `outputs/tables/${cardId}.csv`;
+    }
+    const edited = editCsvTable(currentCsv, {
+      action: tableAction,
+      rowIndex: typeof call.args.row_index === "number" ? call.args.row_index : undefined,
+      column:
+        typeof call.args.column === "number" || typeof call.args.column === "string"
+          ? call.args.column
+          : undefined,
+      value: typeof call.args.value === "string" ? call.args.value : undefined,
+      values: Array.isArray(call.args.values)
+        ? call.args.values.map((v) => String(v ?? ""))
+        : call.args.values && typeof call.args.values === "object"
+          ? (call.args.values as Record<string, unknown>)
+          : undefined,
+      columnName: optString(call.args.column_name),
+      defaultValue:
+        typeof call.args.default_value === "string" ? call.args.default_value : undefined,
+      direction:
+        call.args.direction === "desc" || call.args.direction === "asc"
+          ? call.args.direction
+          : undefined,
+    });
+    await canvasStore.writeFile({
+      agentId: scoped.key,
+      path: filePath,
+      text: edited.csv,
+    });
+    const title = optString(call.args.title);
+    const applied = await applyCanvasOpOnProject(canvasStore, scoped.key, targetProjectId, {
+      type: "update-card",
+      id: cardId,
+      ...(title ? { title } : {}),
+      file: filePath,
+      mime: "text/csv",
+      text: edited.csv,
+    });
+    await notifyLoomCanvasUpdated(ctx, {
+      projectId: applied.projectId,
+      revision: applied.revision,
+      nodeIds: [cardId],
+      phase: "updated",
+    });
+    return call.finish({
+      ok: true,
+      action: "patch_table",
+      tableAction: edited.action,
+      projectId: applied.projectId,
+      cardId,
+      filePath,
+      columns: edited.columns,
+      rowCount: edited.rowCount,
+      revision: applied.revision,
+    });
+  } catch (error) {
+    return call.finish({ error: error instanceof Error ? error.message : String(error) });
+  }
+}
+
+async function loomStoryboard(ctx: RunContext, call: ToolCall) {
   const scoped = scopedKeyForRun(ctx);
   if (!scoped || !ctx.deps.dataDir) {
     return call.finish({ error: "Unable to resolve Loom workspace for this chat." });
   }
   const pre = await claimPrecreatedCanvasCard(ctx, call.executionId);
   const action = optString(call.args.action);
+  const { canvasStore } = getLoomServices(ctx.deps.dataDir);
   if (!action) {
     if (pre && !pre.existedBefore) {
-      const { canvasStore } = getLoomServices(ctx.deps.dataDir);
       await applyCanvasOpOnProject(canvasStore, scoped.key, pre.projectId, {
         type: "delete",
         id: pre.cardId,
       }).catch(() => undefined);
     }
-    return call.finish({ error: "action is required." });
+    return call.finish({ error: "action is required (create | update | bind_assets | generate_shots)." });
   }
-
   const requestedProjectId = optString(call.args.project_id) ?? pre?.projectId;
-  const { canvasStore } = getLoomServices(ctx.deps.dataDir);
-  if (action !== "add_storyboard" && pre && !pre.existedBefore) {
+  if (action !== "create" && pre && !pre.existedBefore) {
     await discardSupersededPrecreatedCard(ctx, canvasStore, scoped.key, pre, undefined);
   }
 
   try {
-    if (action === "update_slide") {
-      const target = await resolveCardFile(
-        ctx,
-        scoped.key,
-        requestedProjectId,
-        optString(call.args.card_id),
-        optString(call.args.file_path),
-      );
-      const file = await canvasStore.readTextFile(scoped.key, target.filePath);
-      const slideActionRaw = optString(call.args.slide_action);
-      const slideAction =
-        slideActionRaw === "add" ||
-        slideActionRaw === "delete" ||
-        slideActionRaw === "reorder" ||
-        slideActionRaw === "set_aspect_ratio"
-          ? slideActionRaw
-          : "update";
-      const aspectRatio = parsePresentationAspectRatio(call.args.aspect_ratio);
-      if (slideAction === "set_aspect_ratio" && !aspectRatio) {
-        return call.finish({
-          error: "aspect_ratio must be one of '16:9', '4:3', '9:16', '1:1' for set_aspect_ratio.",
-        });
-      }
-      const edited = editPresentationSlide(file.content, {
-        action: slideAction,
-        slideIndex: typeof call.args.slide_index === "number" ? call.args.slide_index : undefined,
-        fromIndex: typeof call.args.from_index === "number" ? call.args.from_index : undefined,
-        toIndex: typeof call.args.to_index === "number" ? call.args.to_index : undefined,
-        order: numberList(call.args.order),
-        aspectRatio,
-        title: rawString(call.args.title),
-        bodyHtml: rawString(call.args.body_html),
-        speakerNotes: rawString(call.args.speaker_notes),
-      });
-      await canvasStore.writeFile({
-        agentId: scoped.key,
-        path: target.filePath,
-        text: edited.html,
-      });
-      const applied = await applyCanvasOpOnProject(canvasStore, scoped.key, target.projectId, {
-        type: "touch-card",
-        id: target.cardId,
-        note: `slide:${edited.action}:${edited.slideIndex}`,
-      });
-      await notifyLoomCanvasUpdated(ctx, {
-        projectId: applied.projectId,
-        revision: applied.revision,
-        nodeIds: [target.cardId],
-        phase: "updated",
-      });
-      return call.finish({
-        ok: true,
-        action,
-        slideAction: edited.action,
-        projectId: applied.projectId,
-        cardId: target.cardId,
-        filePath: target.filePath,
-        slideIndex: edited.slideIndex,
-        slideCount: edited.slideCount,
-        ...(edited.aspectRatio ? { aspectRatio: edited.aspectRatio } : {}),
-        revision: applied.revision,
-      });
-    }
-
-    if (action === "patch_webpage") {
-      const target = await resolveCardFile(
-        ctx,
-        scoped.key,
-        requestedProjectId,
-        optString(call.args.card_id),
-        optString(call.args.file_path),
-      );
-      const file = await canvasStore.readTextFile(scoped.key, target.filePath);
-      const patched = patchWebpageHtml(file.content, {
-        find: rawString(call.args.find),
-        replace: rawString(call.args.replace),
-        appendBody: rawString(call.args.append_body),
-      });
-      await canvasStore.writeFile({
-        agentId: scoped.key,
-        path: target.filePath,
-        text: patched.html,
-      });
-      const slopIssues = auditAiSlopSignals(patched.html);
-      const applied = await applyCanvasOpOnProject(canvasStore, scoped.key, target.projectId, {
-        type: "touch-card",
-        id: target.cardId,
-      });
-      await notifyLoomCanvasUpdated(ctx, {
-        projectId: applied.projectId,
-        revision: applied.revision,
-        nodeIds: [target.cardId],
-        phase: "updated",
-      });
-      return call.finish({
-        ok: true,
-        action,
-        mode: patched.mode,
-        projectId: applied.projectId,
-        cardId: target.cardId,
-        filePath: target.filePath,
-        revision: applied.revision,
-        ...(slopIssues.length > 0
-          ? {
-              auditWarnings: slopIssues.map((issue) => ({
-                code: issue.code,
-                severity: issue.severity,
-                message: issue.message,
-              })),
-            }
-          : {}),
-      });
-    }
-
-    if (action === "update_reasoning") {
-      const requestedCardId = optString(call.args.card_id);
-      const requestedFilePath = optString(call.args.file_path);
-      if (!requestedCardId && !requestedFilePath) {
-        return call.finish({
-          error: "Provide either card_id or file_path for action='update_reasoning'.",
-        });
-      }
-      const targetProjectId = await resolveTargetProjectId(
-        canvasStore,
-        scoped.key,
-        requestedProjectId,
-      );
-      const snap = await canvasStore.getCanvasState(scoped.key, targetProjectId);
-      const existingState = (snap.state ?? {}) as LoomCanvasRecord;
-      const normalizedReqPath = requestedFilePath?.replace(/^\/+/, "");
-      const matchedCardId =
-        requestedCardId ??
-        (normalizedReqPath
-          ? (
-              (Array.isArray(existingState.workbenchBasicNodes)
-                ? existingState.workbenchBasicNodes
-                : []) as Array<Record<string, unknown>>
-            ).find(
-              (n) =>
-                typeof n?.projectFilePath === "string" &&
-                n.projectFilePath.trim().replace(/^\/+/, "") === normalizedReqPath,
-            )?.id
-          : undefined);
-      const cardId = typeof matchedCardId === "string" ? matchedCardId : undefined;
-      let filePath =
-        requestedFilePath ?? (cardId ? findCardFilePath(existingState, cardId) : undefined);
-      let existingJson = "";
-      let newlyLinked = false;
-      if (filePath) {
-        try {
-          existingJson = (await canvasStore.readTextFile(scoped.key, filePath)).content;
-        } catch {
-          existingJson = "";
-        }
-      } else if (cardId) {
-        if (!findBasicNode(existingState, cardId)) {
-          return call.finish({ error: `Reasoning card "${cardId}" not found on canvas.` });
-        }
-        filePath = `outputs/whiteboards/${cardId}.reasoning.json`;
-        newlyLinked = true;
-      } else {
-        return call.finish({ error: "Unable to resolve whiteboard file_path." });
-      }
-      const rawMindmap =
-        call.args.mindmap &&
-        typeof call.args.mindmap === "object" &&
-        !Array.isArray(call.args.mindmap)
-          ? (call.args.mindmap as Parameters<typeof updateReasoningWhiteboard>[1]["mindmap"])
-          : undefined;
-      const updated = updateReasoningWhiteboard(existingJson, {
-        addNote: rawString(call.args.add_note),
-        markdown: rawString(call.args.markdown),
-        title: optString(call.args.title),
-        mermaid: rawString(call.args.mermaid),
-        direction:
-          optString(call.args.direction)?.toUpperCase() === "LR"
-            ? "LR"
-            : optString(call.args.direction)?.toUpperCase() === "TD"
-              ? "TD"
-              : undefined,
-        nodes: Array.isArray(call.args.nodes) ? call.args.nodes : undefined,
-        edges: Array.isArray(call.args.edges) ? call.args.edges : undefined,
-        mindmap: rawMindmap,
-        appendToTopic: optString(call.args.append_to_topic),
-        branches: Array.isArray(call.args.branches) ? call.args.branches : undefined,
-        replaceBoard: call.args.replace_board === true,
-      });
-      await canvasStore.writeFile({
-        agentId: scoped.key,
-        path: filePath,
-        text: updated.json,
-      });
-      const title = optString(call.args.title);
-      let appliedProjectId = targetProjectId;
-      let appliedRevision: number | undefined;
-      if (cardId) {
-        const applied = await applyCanvasOpOnProject(canvasStore, scoped.key, targetProjectId, {
-          type: title || newlyLinked ? "update-card" : "touch-card",
-          id: cardId,
-          ...(title ? { title } : {}),
-          ...(newlyLinked ? { file: filePath, mime: "application/json" } : {}),
-        });
-        appliedProjectId = applied.projectId;
-        appliedRevision = applied.revision;
-        await notifyLoomCanvasUpdated(ctx, {
-          projectId: applied.projectId,
-          revision: applied.revision,
-          nodeIds: [cardId],
-          phase: "updated",
-        });
-      }
-      return call.finish({
-        ok: true,
-        action,
-        format: "loom-whiteboard-v3",
-        projectId: appliedProjectId,
-        ...(cardId ? { cardId } : {}),
-        filePath,
-        notesCount: updated.notesCount,
-        nodeCount: updated.nodeCount,
-        edgeCount: updated.edgeCount,
-        elementCount: updated.elementCount,
-        ...(appliedRevision !== undefined ? { revision: appliedRevision } : {}),
-      });
-    }
-
-    if (action === "patch_table") {
-      const cardId = optString(call.args.card_id);
-      const tableAction = optString(call.args.table_action);
-      if (!cardId) return call.finish({ error: "card_id is required for action='patch_table'." });
-      if (
-        tableAction !== "add_row" &&
-        tableAction !== "update_cell" &&
-        tableAction !== "update_row" &&
-        tableAction !== "delete_row" &&
-        tableAction !== "add_column" &&
-        tableAction !== "delete_column" &&
-        tableAction !== "sort"
-      ) {
-        return call.finish({
-          error:
-            "table_action must be one of add_row, update_cell, update_row, delete_row, add_column, delete_column, sort.",
-        });
-      }
-      const targetProjectId = await resolveTargetProjectId(
-        canvasStore,
-        scoped.key,
-        requestedProjectId,
-      );
-      const snap = await canvasStore.getCanvasState(scoped.key, targetProjectId);
-      const existingState = (snap.state ?? {}) as LoomCanvasRecord;
-      const node = findBasicNode(existingState, cardId);
-      let filePath = optString(call.args.file_path) ?? findCardFilePath(existingState, cardId);
-      if (!filePath && !node) {
-        return call.finish({ error: `Table card "${cardId}" not found on canvas.` });
-      }
-      let currentCsv = typeof node?.text === "string" ? node.text : "";
-      if (filePath) {
-        try {
-          currentCsv = (await canvasStore.readTextFile(scoped.key, filePath)).content;
-        } catch {
-          // fall back to inline node text
-        }
-      } else {
-        filePath = `outputs/tables/${cardId}.csv`;
-      }
-      const edited = editCsvTable(currentCsv, {
-        action: tableAction,
-        rowIndex: typeof call.args.row_index === "number" ? call.args.row_index : undefined,
-        column:
-          typeof call.args.column === "number" || typeof call.args.column === "string"
-            ? call.args.column
-            : undefined,
-        value: typeof call.args.value === "string" ? call.args.value : undefined,
-        values: Array.isArray(call.args.values)
-          ? call.args.values.map((v) => String(v ?? ""))
-          : call.args.values && typeof call.args.values === "object"
-            ? (call.args.values as Record<string, unknown>)
-            : undefined,
-        columnName: optString(call.args.column_name),
-        defaultValue:
-          typeof call.args.default_value === "string" ? call.args.default_value : undefined,
-        direction:
-          call.args.direction === "desc" || call.args.direction === "asc"
-            ? call.args.direction
-            : undefined,
-      });
-      await canvasStore.writeFile({
-        agentId: scoped.key,
-        path: filePath,
-        text: edited.csv,
-      });
-      const title = optString(call.args.title);
-      const applied = await applyCanvasOpOnProject(canvasStore, scoped.key, targetProjectId, {
-        type: "update-card",
-        id: cardId,
-        ...(title ? { title } : {}),
-        file: filePath,
-        mime: "text/csv",
-        text: edited.csv,
-      });
-      await notifyLoomCanvasUpdated(ctx, {
-        projectId: applied.projectId,
-        revision: applied.revision,
-        nodeIds: [cardId],
-        phase: "updated",
-      });
-      return call.finish({
-        ok: true,
-        action,
-        tableAction: edited.action,
-        projectId: applied.projectId,
-        cardId,
-        filePath,
-        columns: edited.columns,
-        rowCount: edited.rowCount,
-        revision: applied.revision,
-      });
-    }
-
-    if (action === "list_card_history") {
+    if (action === "bind_assets") {
       const cardId = optString(call.args.card_id);
       if (!cardId) {
-        return call.finish({ error: "card_id is required for action='list_card_history'." });
-      }
-      const targetProjectId = await resolveTargetProjectId(
-        canvasStore,
-        scoped.key,
-        requestedProjectId,
-      );
-      const snap = await canvasStore.getCanvasState(scoped.key, targetProjectId);
-      const existingState = (snap.state ?? {}) as LoomCanvasRecord;
-      if (!findImageCard(existingState, cardId) && !findBasicNode(existingState, cardId)) {
-        return call.finish({ error: `Card "${cardId}" not found on canvas.` });
-      }
-      const history = collectCardVersions(existingState, cardId);
-      return call.finish({
-        ok: true,
-        action,
-        projectId: targetProjectId,
-        cardId,
-        currentPath: history.currentPath ?? null,
-        versionCount: history.versions.length,
-        versions: history.versions,
-      });
-    }
-
-    if (action === "set_primary_version") {
-      const cardId = optString(call.args.card_id);
-      const versionId = optString(call.args.version_id);
-      const filePath = optString(call.args.file_path);
-      if (!cardId) {
-        return call.finish({ error: "card_id is required for action='set_primary_version'." });
-      }
-      if (!versionId && !filePath) {
-        return call.finish({
-          error: "Provide version_id or file_path for action='set_primary_version'.",
-        });
-      }
-      const targetProjectId = await resolveTargetProjectId(
-        canvasStore,
-        scoped.key,
-        requestedProjectId,
-      );
-      const applied = await applyCanvasOpOnProject(canvasStore, scoped.key, targetProjectId, {
-        type: "set-primary-version",
-        id: cardId,
-        ...(versionId ? { versionId } : {}),
-        ...(filePath ? { filePath } : {}),
-      });
-      if (applied.touchedNodeIds.length === 0) {
-        return call.finish({
-          error: `No matching card/version found for card "${cardId}" to promote as primary.`,
-        });
-      }
-      await notifyLoomCanvasUpdated(ctx, {
-        projectId: applied.projectId,
-        revision: applied.revision,
-        nodeIds: applied.touchedNodeIds,
-        phase: "updated",
-      });
-      return call.finish({
-        ok: true,
-        action,
-        projectId: applied.projectId,
-        cardId,
-        ...(versionId ? { versionId } : {}),
-        ...(filePath ? { filePath } : {}),
-        revision: applied.revision,
-      });
-    }
-
-    if (action === "bind_storyboard_assets") {
-      const cardId = optString(call.args.card_id);
-      if (!cardId) {
-        return call.finish({ error: "card_id is required for action='bind_storyboard_assets'." });
+        return call.finish({ error: "card_id is required for action='bind_assets'." });
       }
       if (!Array.isArray(call.args.assets) || call.args.assets.length === 0) {
         return call.finish({
-          error: "assets array is required for action='bind_storyboard_assets'.",
+          error: "assets array is required for action='bind_assets'.",
         });
       }
       const services = getLoomServices(ctx.deps.dataDir);
@@ -891,11 +871,11 @@ async function loomEditCanvas(ctx: RunContext, call: ToolCall) {
       });
     }
 
-    if (action === "generate_storyboard_shots") {
+    if (action === "generate_shots") {
       const cardId = optString(call.args.card_id);
       if (!cardId) {
         return call.finish({
-          error: "card_id is required for action='generate_storyboard_shots'.",
+          error: "card_id is required for action='generate_shots'.",
         });
       }
       const services = getLoomServices(ctx.deps.dataDir);
@@ -1066,220 +1046,8 @@ async function loomEditCanvas(ctx: RunContext, call: ToolCall) {
       });
     }
 
-    if (action === "edit_image") {
-      const cardId = optString(call.args.card_id);
-      const editMode = optString(call.args.edit_mode);
-      if (!cardId) return call.finish({ error: "card_id is required for action='edit_image'." });
-      if (
-        editMode !== "inpaint" &&
-        editMode !== "replace" &&
-        editMode !== "cutout" &&
-        editMode !== "crop" &&
-        editMode !== "rotate" &&
-        editMode !== "adjust"
-      ) {
-        return call.finish({
-          error: "edit_mode must be one of inpaint, replace, cutout, crop, rotate, adjust.",
-        });
-      }
-
-      const targetProjectId = await resolveTargetProjectId(
-        canvasStore,
-        scoped.key,
-        requestedProjectId,
-      );
-      const snap = await canvasStore.getCanvasState(scoped.key, targetProjectId);
-      const state = (snap.state ?? {}) as LoomCanvasRecord;
-      const imageCard = findImageCard(state, cardId);
-      const currentPath =
-        optString(call.args.file_path) ??
-        (imageCard && typeof imageCard.path === "string" ? imageCard.path.trim() : undefined) ??
-        findCardFilePath(state, cardId);
-      if (!currentPath) {
-        return call.finish({ error: `Image card "${cardId}" has no image path.` });
-      }
-
-      if (editMode === "inpaint" || editMode === "replace" || editMode === "cutout") {
-        const prompt =
-          rawString(call.args.prompt)?.trim() ||
-          (editMode === "cutout"
-            ? "remove background, clean cutout with transparent background"
-            : "");
-        if (!prompt) {
-          return call.finish({ error: `prompt is required for edit_mode='${editMode}'.` });
-        }
-        const services = getLoomServices(ctx.deps.dataDir);
-        await services.mediaReady;
-        const task = await services.mediaService.generate({
-          agentId: scoped.key,
-          surface: "image",
-          prompt,
-          images: [currentPath],
-          ...(editMode === "cutout" ? { operation: "cutout" as const } : {}),
-          ...(optString(call.args.aspect_ratio)
-            ? { aspect: optString(call.args.aspect_ratio) }
-            : {}),
-          ...(optString(call.args.model_id) ? { model: optString(call.args.model_id) } : {}),
-          projectId: targetProjectId,
-        });
-        const done = await services.mediaService.waitForTask(task.taskId, 330_000);
-        if (done.status !== "done" || !done.file?.name) {
-          return call.finish({ error: done.error || `Image ${editMode} failed (${done.status}).` });
-        }
-        const applied = await applyCanvasOpOnProject(canvasStore, scoped.key, targetProjectId, {
-          type: "set-primary-version",
-          id: cardId,
-          filePath: done.file.name,
-        });
-        await notifyLoomCanvasUpdated(ctx, {
-          projectId: applied.projectId,
-          revision: applied.revision,
-          nodeIds: applied.touchedNodeIds.length > 0 ? applied.touchedNodeIds : [cardId],
-          phase: "updated",
-        });
-        return call.finish({
-          ok: true,
-          action,
-          editMode,
-          projectId: applied.projectId,
-          cardId,
-          previousPath: currentPath,
-          filePath: done.file.name,
-          taskId: task.taskId,
-          revision: applied.revision,
-        });
-      }
-
-      let vf = "";
-      if (editMode === "crop") {
-        const rect =
-          call.args.crop_rect && typeof call.args.crop_rect === "object"
-            ? (call.args.crop_rect as Record<string, unknown>)
-            : null;
-        const x = typeof rect?.x === "number" ? Math.max(0, Math.round(rect.x)) : 0;
-        const y = typeof rect?.y === "number" ? Math.max(0, Math.round(rect.y)) : 0;
-        const width = typeof rect?.width === "number" ? Math.round(rect.width) : 0;
-        const height = typeof rect?.height === "number" ? Math.round(rect.height) : 0;
-        if (width <= 0 || height <= 0) {
-          return call.finish({
-            error: "crop_rect with positive width and height is required for edit_mode='crop'.",
-          });
-        }
-        vf = `crop=${width}:${height}:${x}:${y}`;
-      } else if (editMode === "rotate") {
-        const deg = typeof call.args.rotate_deg === "number" ? call.args.rotate_deg : Number.NaN;
-        if (!Number.isFinite(deg)) {
-          return call.finish({ error: "rotate_deg is required for edit_mode='rotate'." });
-        }
-        const norm = ((deg % 360) + 360) % 360;
-        if (norm === 90) vf = "transpose=1";
-        else if (norm === 180) vf = "transpose=1,transpose=1";
-        else if (norm === 270) vf = "transpose=2";
-        else if (norm === 0) vf = "null";
-        else vf = `rotate=${((deg * Math.PI) / 180).toFixed(6)}:fillcolor=none`;
-      } else {
-        const brightness =
-          typeof call.args.brightness === "number"
-            ? Math.max(-1, Math.min(1, call.args.brightness))
-            : 0;
-        const contrast =
-          typeof call.args.contrast === "number" ? Math.max(0, Math.min(3, call.args.contrast)) : 1;
-        const saturation =
-          typeof call.args.saturation === "number"
-            ? Math.max(0, Math.min(3, call.args.saturation))
-            : 1;
-        vf = `eq=brightness=${brightness}:contrast=${contrast}:saturation=${saturation}`;
-      }
-
-      const ffmpeg = await resolveFfmpegBinary();
-      if (!ffmpeg) {
-        return call.finish({
-          error: `ffmpeg binary is not available to execute local image ${editMode}.`,
-        });
-      }
-      const absInput = await canvasStore.resolveSafeFilePath(scoped.key, currentPath);
-      if (!existsSync(absInput)) {
-        return call.finish({ error: `Source image file not found: "${currentPath}".` });
-      }
-      const relOut = `outputs/images/edit-${Date.now()}-${editMode}.png`;
-      const absOut = await canvasStore.resolveSafeFilePath(scoped.key, relOut);
-      mkdirSync(dirname(absOut), { recursive: true });
-      await execFileAsync(ffmpeg, ["-y", "-i", absInput, "-vf", vf, "-frames:v", "1", absOut], {
-        timeout: 60_000,
-        maxBuffer: 16 * 1024 * 1024,
-        ...(ctx.context?.signal ? { signal: ctx.context.signal } : {}),
-      });
-
-      const applied = await applyCanvasOpOnProject(canvasStore, scoped.key, targetProjectId, {
-        type: "set-primary-version",
-        id: cardId,
-        filePath: relOut,
-      });
-      await notifyLoomCanvasUpdated(ctx, {
-        projectId: applied.projectId,
-        revision: applied.revision,
-        nodeIds: applied.touchedNodeIds.length > 0 ? applied.touchedNodeIds : [cardId],
-        phase: "updated",
-      });
-      return call.finish({
-        ok: true,
-        action,
-        editMode,
-        projectId: applied.projectId,
-        cardId,
-        previousPath: currentPath,
-        filePath: relOut,
-        revision: applied.revision,
-      });
-    }
-
-    if (action === "place_design_system") {
-      const designSystemId = optString(call.args.design_system_id);
-      if (!designSystemId) {
-        return call.finish({
-          error: "design_system_id is required for action='place_design_system'.",
-        });
-      }
-      const services = getLoomServices(ctx.deps.dataDir);
-      const dsStore = services.getDesignSystemStore(scoped.spaceKey);
-      const asset = await dsStore.getWithMirror(designSystemId);
-      if (!asset) {
-        return call.finish({ error: `Design system "${designSystemId}" not found.` });
-      }
-      const summary = summarizeAsset(asset);
-      const cardId = optString(call.args.card_id);
-      const title = optString(call.args.title);
-      const targetCardIds = stringList(call.args.target_card_ids);
-      const applied = await applyCanvasOpOnProject(canvasStore, scoped.key, requestedProjectId, {
-        type: "add-design-system",
-        designSystemId: asset.id,
-        designSystemSnapshot: summary as unknown as LoomJsonValue,
-        text: asset.markdown,
-        ...(cardId ? { id: cardId } : {}),
-        ...(title ? { title } : {}),
-        ...(targetCardIds ? { targetCardIds } : {}),
-        ...(typeof call.args.x === "number" ? { x: call.args.x } : {}),
-        ...(typeof call.args.y === "number" ? { y: call.args.y } : {}),
-      });
-      await notifyLoomCanvasUpdated(ctx, {
-        projectId: applied.projectId,
-        revision: applied.revision,
-        nodeIds: applied.touchedNodeIds,
-        phase: "creating",
-      });
-      return call.finish({
-        ok: true,
-        action,
-        projectId: applied.projectId,
-        cardId: applied.touchedNodeIds[0] ?? cardId,
-        designSystemId: asset.id,
-        ...(targetCardIds ? { targetCardIds } : {}),
-        revision: applied.revision,
-      });
-    }
-
-    const op = buildQueuedCanvasOp(call.args);
-    if (action === "add_storyboard" && pre && !op.id) {
+    const op = buildQueuedStoryboardOp(call.args);
+    if (action === "create" && pre && !op.id) {
       op.id = pre.cardId;
       op.phase = "updated";
       op.status = "done";
@@ -1289,7 +1057,7 @@ async function loomEditCanvas(ctx: RunContext, call: ToolCall) {
       projectId: applied.projectId,
       revision: applied.revision,
       nodeIds: applied.touchedNodeIds,
-      phase: action === "add_storyboard" && !pre ? "creating" : "updated",
+      phase: action === "create" && !pre ? "creating" : "updated",
     });
     return call.finish({
       ok: true,
@@ -1324,49 +1092,535 @@ async function loomEditCanvas(ctx: RunContext, call: ToolCall) {
   }
 }
 
-async function loomManageProject(ctx: RunContext, call: ToolCall) {
+export async function loomMediaEditImage(ctx: RunContext, call: ToolCall) {
   const scoped = scopedKeyForRun(ctx);
   if (!scoped || !ctx.deps.dataDir) {
     return call.finish({ error: "Unable to resolve Loom workspace for this chat." });
   }
-  const action = optString(call.args.action);
-  if (!action) return call.finish({ error: "action is required." });
-
+  const action = "edit_image";
+  const requestedProjectId = optString(call.args.project_id);
   const { canvasStore } = getLoomServices(ctx.deps.dataDir);
+  try {
+    const cardId = optString(call.args.card_id);
+    const editMode = optString(call.args.edit_mode);
+    if (!cardId) return call.finish({ error: "card_id is required for action='edit_image'." });
+    if (
+      editMode !== "inpaint" &&
+      editMode !== "replace" &&
+      editMode !== "cutout" &&
+      editMode !== "crop" &&
+      editMode !== "rotate" &&
+      editMode !== "adjust"
+    ) {
+      return call.finish({
+        error: "edit_mode must be one of inpaint, replace, cutout, crop, rotate, adjust.",
+      });
+    }
+
+    const targetProjectId = await resolveTargetProjectId(
+      canvasStore,
+      scoped.key,
+      requestedProjectId,
+    );
+    const snap = await canvasStore.getCanvasState(scoped.key, targetProjectId);
+    const state = (snap.state ?? {}) as LoomCanvasRecord;
+    const imageCard = findImageCard(state, cardId);
+    const currentPath =
+      optString(call.args.file_path) ??
+      (imageCard && typeof imageCard.path === "string" ? imageCard.path.trim() : undefined) ??
+      findCardFilePath(state, cardId);
+    if (!currentPath) {
+      return call.finish({ error: `Image card "${cardId}" has no image path.` });
+    }
+
+    if (editMode === "inpaint" || editMode === "replace" || editMode === "cutout") {
+      const prompt =
+        rawString(call.args.prompt)?.trim() ||
+        (editMode === "cutout"
+          ? "remove background, clean cutout with transparent background"
+          : "");
+      if (!prompt) {
+        return call.finish({ error: `prompt is required for edit_mode='${editMode}'.` });
+      }
+      const services = getLoomServices(ctx.deps.dataDir);
+      await services.mediaReady;
+      const task = await services.mediaService.generate({
+        agentId: scoped.key,
+        surface: "image",
+        prompt,
+        images: [currentPath],
+        ...(editMode === "cutout" ? { operation: "cutout" as const } : {}),
+        ...(optString(call.args.aspect_ratio)
+          ? { aspect: optString(call.args.aspect_ratio) }
+          : {}),
+        ...(optString(call.args.model_id) ? { model: optString(call.args.model_id) } : {}),
+        projectId: targetProjectId,
+      });
+      const done = await services.mediaService.waitForTask(task.taskId, 330_000);
+      if (done.status !== "done" || !done.file?.name) {
+        return call.finish({ error: done.error || `Image ${editMode} failed (${done.status}).` });
+      }
+      const applied = await applyCanvasOpOnProject(canvasStore, scoped.key, targetProjectId, {
+        type: "set-primary-version",
+        id: cardId,
+        filePath: done.file.name,
+      });
+      await notifyLoomCanvasUpdated(ctx, {
+        projectId: applied.projectId,
+        revision: applied.revision,
+        nodeIds: applied.touchedNodeIds.length > 0 ? applied.touchedNodeIds : [cardId],
+        phase: "updated",
+      });
+      return call.finish({
+        ok: true,
+        action,
+        editMode,
+        projectId: applied.projectId,
+        cardId,
+        previousPath: currentPath,
+        filePath: done.file.name,
+        taskId: task.taskId,
+        revision: applied.revision,
+      });
+    }
+
+    let vf = "";
+    if (editMode === "crop") {
+      const rect =
+        call.args.crop_rect && typeof call.args.crop_rect === "object"
+          ? (call.args.crop_rect as Record<string, unknown>)
+          : null;
+      const x = typeof rect?.x === "number" ? Math.max(0, Math.round(rect.x)) : 0;
+      const y = typeof rect?.y === "number" ? Math.max(0, Math.round(rect.y)) : 0;
+      const width = typeof rect?.width === "number" ? Math.round(rect.width) : 0;
+      const height = typeof rect?.height === "number" ? Math.round(rect.height) : 0;
+      if (width <= 0 || height <= 0) {
+        return call.finish({
+          error: "crop_rect with positive width and height is required for edit_mode='crop'.",
+        });
+      }
+      vf = `crop=${width}:${height}:${x}:${y}`;
+    } else if (editMode === "rotate") {
+      const deg = typeof call.args.rotate_deg === "number" ? call.args.rotate_deg : Number.NaN;
+      if (!Number.isFinite(deg)) {
+        return call.finish({ error: "rotate_deg is required for edit_mode='rotate'." });
+      }
+      const norm = ((deg % 360) + 360) % 360;
+      if (norm === 90) vf = "transpose=1";
+      else if (norm === 180) vf = "transpose=1,transpose=1";
+      else if (norm === 270) vf = "transpose=2";
+      else if (norm === 0) vf = "null";
+      else vf = `rotate=${((deg * Math.PI) / 180).toFixed(6)}:fillcolor=none`;
+    } else {
+      const brightness =
+        typeof call.args.brightness === "number"
+          ? Math.max(-1, Math.min(1, call.args.brightness))
+          : 0;
+      const contrast =
+        typeof call.args.contrast === "number" ? Math.max(0, Math.min(3, call.args.contrast)) : 1;
+      const saturation =
+        typeof call.args.saturation === "number"
+          ? Math.max(0, Math.min(3, call.args.saturation))
+          : 1;
+      vf = `eq=brightness=${brightness}:contrast=${contrast}:saturation=${saturation}`;
+    }
+
+    const ffmpeg = await resolveFfmpegBinary();
+    if (!ffmpeg) {
+      return call.finish({
+        error: `ffmpeg binary is not available to execute local image ${editMode}.`,
+      });
+    }
+    const absInput = await canvasStore.resolveSafeFilePath(scoped.key, currentPath);
+    if (!existsSync(absInput)) {
+      return call.finish({ error: `Source image file not found: "${currentPath}".` });
+    }
+    const relOut = `outputs/images/edit-${Date.now()}-${editMode}.png`;
+    const absOut = await canvasStore.resolveSafeFilePath(scoped.key, relOut);
+    mkdirSync(dirname(absOut), { recursive: true });
+    await execFileAsync(ffmpeg, ["-y", "-i", absInput, "-vf", vf, "-frames:v", "1", absOut], {
+      timeout: 60_000,
+      maxBuffer: 16 * 1024 * 1024,
+      ...(ctx.context?.signal ? { signal: ctx.context.signal } : {}),
+    });
+
+    const applied = await applyCanvasOpOnProject(canvasStore, scoped.key, targetProjectId, {
+      type: "set-primary-version",
+      id: cardId,
+      filePath: relOut,
+    });
+    await notifyLoomCanvasUpdated(ctx, {
+      projectId: applied.projectId,
+      revision: applied.revision,
+      nodeIds: applied.touchedNodeIds.length > 0 ? applied.touchedNodeIds : [cardId],
+      phase: "updated",
+    });
+    return call.finish({
+      ok: true,
+      action,
+      editMode,
+      projectId: applied.projectId,
+      cardId,
+      previousPath: currentPath,
+      filePath: relOut,
+      revision: applied.revision,
+    });
+  } catch (error) {
+    return call.finish({ error: error instanceof Error ? error.message : String(error) });
+  }
+}
+
+async function handleUpsertCardAction(
+  ctx: RunContext,
+  call: ToolCall,
+  scoped: { key: string; spaceKey: string },
+  pre: Awaited<ReturnType<typeof claimPrecreatedCanvasCard>>,
+) {
+  const filePath = optString(call.args.file_path);
+  const content = typeof call.args.content === "string" ? call.args.content : undefined;
+  const rawTitle = typeof call.args.title === "string" ? call.args.title.trim() : "";
+  const { canvasStore } = getLoomServices(ctx.deps.dataDir!);
+  if (!rawTitle && !filePath && !content) {
+    if (pre && !pre.existedBefore) {
+      await applyCanvasOpOnProject(canvasStore, scoped.key, pre.projectId, {
+        type: "delete",
+        id: pre.cardId,
+      }).catch(() => undefined);
+    }
+    return call.finish({ error: "title is required." });
+  }
+  const kind =
+    typeof call.args.kind === "string" && call.args.kind.trim()
+      ? call.args.kind.trim()
+      : filePath
+        ? inferArtifactKind(filePath, content)
+        : (pre?.kind ?? "note");
+  const locale = await resolveRunLocale(ctx);
+  const title = resolveSmartCardTitle({
+    explicitTitle: rawTitle || undefined,
+    filePath,
+    content,
+    kind,
+    locale,
+  });
+  const projectId = optString(call.args.project_id) ?? pre?.projectId;
+  const cardId = optString(call.args.card_id) ?? pre?.cardId;
+  const rawStatus = typeof call.args.status === "string" ? call.args.status.trim() : "";
+  const status: "generating" | "done" | "failed" =
+    rawStatus === "generating" || rawStatus === "failed" || rawStatus === "done"
+      ? rawStatus
+      : "done";
+  const statusText =
+    optString(call.args.status_text) ??
+    (status === "generating" ? defaultGeneratingStatusText(kind, locale) : undefined);
+  const phase =
+    status === "generating"
+      ? "creating"
+      : status === "failed"
+        ? "failed"
+        : pre
+          ? "updated"
+          : "creating";
+
+  let resolvedUpsertCardId = optString(call.args.card_id);
+  if (!resolvedUpsertCardId && filePath) {
+    const resolvedProject = await resolveTargetProjectId(canvasStore, scoped.key, projectId).catch(
+      () => undefined,
+    );
+    if (resolvedProject) {
+      const snap = await canvasStore.getCanvasState(scoped.key, resolvedProject).catch(() => null);
+      if (snap?.state) {
+        resolvedUpsertCardId = findExistingCardIdByPath(
+          snap.state as LoomCanvasRecord,
+          filePath,
+          pre?.existedBefore ? undefined : pre?.cardId,
+        );
+      }
+    }
+  }
+  const effectiveUpsertCardId = resolvedUpsertCardId ?? cardId;
+  try {
+    const result = await upsertNodeOnCanvas(canvasStore, scoped.key, {
+      projectId,
+      cardId: effectiveUpsertCardId,
+      title,
+      kind,
+      content,
+      filePath,
+      status,
+      statusText,
+      phase,
+      x: typeof call.args.x === "number" ? call.args.x : undefined,
+      y: typeof call.args.y === "number" ? call.args.y : undefined,
+      width: typeof call.args.width === "number" ? call.args.width : undefined,
+      height: typeof call.args.height === "number" ? call.args.height : undefined,
+    });
+    await notifyLoomCanvasUpdated(ctx, {
+      projectId: result.projectId,
+      revision: result.revision,
+      nodeIds: [result.nodeId],
+      phase,
+      kind,
+      title,
+      ...(result.delta ? { delta: result.delta } : {}),
+    });
+    await discardSupersededPrecreatedCard(ctx, canvasStore, scoped.key, pre, result.nodeId);
+    return call.finish({ ok: true, action: "upsert_card", ...result });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (pre) {
+      await upsertNodeOnCanvas(canvasStore, scoped.key, {
+        projectId: pre.projectId,
+        cardId: pre.cardId,
+        title,
+        kind,
+        status: "failed",
+        error: message,
+        phase: "failed",
+      })
+        .then((failedCard) =>
+          notifyLoomCanvasUpdated(ctx, {
+            projectId: failedCard.projectId,
+            revision: failedCard.revision,
+            nodeIds: [failedCard.nodeId],
+            phase: "failed",
+            kind,
+            title,
+          }),
+        )
+        .catch(() => undefined);
+    }
+    return call.finish({ error: message });
+  }
+}
+
+async function handleWriteFileAction(
+  ctx: RunContext,
+  call: ToolCall,
+  scoped: NonNullable<ReturnType<typeof scopedKeyForRun>>,
+  pre: Awaited<ReturnType<typeof claimPrecreatedCanvasCard>>,
+) {
+  const relPath = optString(call.args.path) ?? optString(call.args.file_path) ?? "";
+  const text =
+    typeof call.args.text === "string"
+      ? call.args.text
+      : typeof call.args.content === "string"
+        ? call.args.content
+        : "";
+  const { canvasStore } = getLoomServices(ctx.deps.dataDir!);
+  if (!relPath) {
+    if (pre && !pre.existedBefore) {
+      await applyCanvasOpOnProject(canvasStore, scoped.key, pre.projectId, {
+        type: "delete",
+        id: pre.cardId,
+      }).catch(() => undefined);
+    }
+    return call.finish({ error: "path is required." });
+  }
+  const addToCanvas = call.args.add_to_canvas !== false;
+  const projectId = optString(call.args.project_id) ?? pre?.projectId;
+  const explicitCardId = optString(call.args.card_id);
+  const kind = inferArtifactKind(relPath, text);
+  const locale = await resolveRunLocale(ctx);
+  const cardTitle = resolveSmartCardTitle({
+    explicitTitle: optString(call.args.card_title) ?? optString(call.args.title),
+    filePath: relPath,
+    content: text,
+    kind,
+    locale,
+  });
+
+  let cardId = explicitCardId;
+  if (!cardId) {
+    const resolvedProject = await resolveTargetProjectId(canvasStore, scoped.key, projectId).catch(
+      () => undefined,
+    );
+    if (resolvedProject) {
+      const snap = await canvasStore.getCanvasState(scoped.key, resolvedProject).catch(() => null);
+      if (snap?.state) {
+        cardId = findExistingCardIdByPath(
+          snap.state as LoomCanvasRecord,
+          relPath,
+          pre?.existedBefore ? undefined : pre?.cardId,
+        );
+      }
+    }
+  }
+  if (!cardId) {
+    cardId = pre?.cardId;
+  }
+  try {
+    let finalText = text;
+    if (/\.html?$/i.test(relPath) && /data-(?:loom-)?icon=/i.test(text)) {
+      const hydrated = await hydrateLoomIconsInHtml(text);
+      finalText = hydrated.html;
+    }
+    const saved = await canvasStore.writeFile({
+      agentId: scoped.key,
+      path: relPath,
+      text: finalText,
+    });
+    let canvasCard:
+      | {
+          nodeId: string;
+          revision: number;
+          projectId: string;
+          existedBefore?: boolean;
+          delta?: LoomCanvasDeltaPayload;
+        }
+      | undefined;
+    if (addToCanvas) {
+      const passContentToCanvas =
+        kind === "document" ||
+        kind === "note" ||
+        kind === "text" ||
+        kind === "table" ||
+        kind === "storyboard" ||
+        kind === "clip";
+      const resolvedPhase = pre || cardId ? "updated" : "creating";
+      canvasCard = await upsertNodeOnCanvas(canvasStore, scoped.key, {
+        projectId,
+        cardId,
+        title: cardTitle,
+        kind,
+        ...(passContentToCanvas ? { content: text } : {}),
+        filePath: relPath,
+        status: "done",
+        phase: resolvedPhase,
+      });
+      await notifyLoomCanvasUpdated(ctx, {
+        projectId: canvasCard.projectId,
+        revision: canvasCard.revision,
+        nodeIds: [canvasCard.nodeId],
+        phase: resolvedPhase,
+        kind,
+        title: cardTitle,
+        ...(canvasCard.delta ? { delta: canvasCard.delta } : {}),
+      });
+      await discardSupersededPrecreatedCard(ctx, canvasStore, scoped.key, pre, canvasCard.nodeId);
+    } else if (pre && !pre.existedBefore) {
+      const removed = await applyCanvasOpOnProject(canvasStore, scoped.key, pre.projectId, {
+        type: "delete",
+        id: pre.cardId,
+      }).catch(() => null);
+      if (removed) {
+        await notifyLoomCanvasUpdated(ctx, {
+          projectId: removed.projectId,
+          revision: removed.revision,
+          nodeIds: [],
+          phase: "updated",
+        });
+      }
+    }
+    return call.finish({
+      ok: true,
+      action: "write_file",
+      file: saved,
+      ...(canvasCard ? { canvasCard } : {}),
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (pre) {
+      await upsertNodeOnCanvas(canvasStore, scoped.key, {
+        projectId: pre.projectId,
+        cardId: pre.cardId,
+        title: cardTitle,
+        kind: pre.kind,
+        status: "failed",
+        error: message,
+        phase: "failed",
+      })
+        .then((failedCard) =>
+          notifyLoomCanvasUpdated(ctx, {
+            projectId: failedCard.projectId,
+            revision: failedCard.revision,
+            nodeIds: [failedCard.nodeId],
+            phase: "failed",
+            kind: pre.kind,
+            title: cardTitle,
+          }),
+        )
+        .catch(() => undefined);
+    }
+    return call.finish({ error: message });
+  }
+}
+
+async function loomCanvas(ctx: RunContext, call: ToolCall) {
+  const scoped = scopedKeyForRun(ctx);
+  if (!scoped || !ctx.deps.dataDir) {
+    return call.finish({ error: "Unable to resolve Loom workspace for this chat." });
+  }
+  const pre = await claimPrecreatedCanvasCard(ctx, call.executionId);
+  const action = optString(call.args.action);
+  const { canvasStore } = getLoomServices(ctx.deps.dataDir);
+  if (!action) {
+    if (pre && !pre.existedBefore) {
+      await applyCanvasOpOnProject(canvasStore, scoped.key, pre.projectId, {
+        type: "delete",
+        id: pre.cardId,
+      }).catch(() => undefined);
+    }
+    return call.finish({ error: "action is required." });
+  }
+
+  if (action === "upsert_card") {
+    return handleUpsertCardAction(ctx, call, scoped, pre);
+  }
+  if (action === "write_file") {
+    return handleWriteFileAction(ctx, call, scoped, pre);
+  }
+  if (pre && !pre.existedBefore) {
+    await discardSupersededPrecreatedCard(ctx, canvasStore, scoped.key, pre, undefined);
+  }
+  if (action === "import_figma") {
+    return loomImportFigma(ctx, call);
+  }
+
   const projectId = optString(call.args.project_id);
   const title = optString(call.args.title);
 
   try {
+    // ── Project lifecycle & metadata ──
     switch (action) {
-      case "create": {
+      case "list_projects": {
+        const locale = await resolveRunLocale(ctx);
+        const listed = await canvasStore.listProjects(scoped.key, locale);
+        return call.finish({ ok: true, action, ...listed });
+      }
+      case "create_project": {
         const created = await canvasStore.createProject(scoped.key, title);
         return call.finish({ ok: true, action, project: created });
       }
-      case "select": {
-        if (!projectId)
-          return call.finish({ error: "project_id is required for action='select'." });
+      case "select_project": {
+        if (!projectId) {
+          return call.finish({ error: "project_id is required for action='select_project'." });
+        }
         const result = await canvasStore.selectProject(scoped.key, projectId);
         return call.finish({ ok: true, action, ...result });
       }
-      case "rename": {
+      case "rename_project": {
         if (!projectId || !title) {
-          return call.finish({ error: "project_id and title are required for action='rename'." });
+          return call.finish({
+            error: "project_id and title are required for action='rename_project'.",
+          });
         }
         const project = await canvasStore.renameProject(scoped.key, projectId, title);
         return call.finish({ ok: true, action, project });
       }
-      case "delete": {
-        if (!projectId)
-          return call.finish({ error: "project_id is required for action='delete'." });
+      case "delete_project": {
+        if (!projectId) {
+          return call.finish({ error: "project_id is required for action='delete_project'." });
+        }
         const result = await canvasStore.deleteProject(scoped.key, projectId);
         return call.finish({ ok: true, action, ...result });
       }
-      case "get_meta": {
+      case "get_project_meta": {
         const targetId = await resolveTargetProjectId(canvasStore, scoped.key, projectId);
         const meta = await canvasStore.getProjectMeta(scoped.key, targetId);
         return call.finish({ ok: true, action, projectId: targetId, meta });
       }
-      case "update_meta": {
+      case "update_project_meta": {
         const targetId = await resolveTargetProjectId(canvasStore, scoped.key, projectId);
         const briefPatch: Record<string, unknown> = {};
         if (rawString(call.args.goal) !== undefined) briefPatch.goal = rawString(call.args.goal);
@@ -1460,7 +1714,7 @@ async function loomManageProject(ctx: RunContext, call: ToolCall) {
         const meta = await canvasStore.updateProjectMeta(scoped.key, targetId, {
           upsertDeliverable: {
             cardId,
-            title: optString(call.args.title) ?? "",
+            title: title ?? "",
             kind: "other",
             ...(note !== undefined ? { note } : {}),
           },
@@ -1478,16 +1732,138 @@ async function loomManageProject(ctx: RunContext, call: ToolCall) {
         });
         return call.finish({ ok: true, action, projectId: targetId, meta });
       }
+      case "list_card_history": {
+        const cardId = optString(call.args.card_id);
+        if (!cardId) {
+          return call.finish({ error: "card_id is required for action='list_card_history'." });
+        }
+        const targetProjectId = await resolveTargetProjectId(canvasStore, scoped.key, projectId);
+        const snap = await canvasStore.getCanvasState(scoped.key, targetProjectId);
+        const existingState = (snap.state ?? {}) as LoomCanvasRecord;
+        if (!findImageCard(existingState, cardId) && !findBasicNode(existingState, cardId)) {
+          return call.finish({ error: `Card "${cardId}" not found on canvas.` });
+        }
+        const history = collectCardVersions(existingState, cardId);
+        return call.finish({
+          ok: true,
+          action,
+          projectId: targetProjectId,
+          cardId,
+          currentPath: history.currentPath ?? null,
+          versionCount: history.versions.length,
+          versions: history.versions,
+        });
+      }
+      case "set_primary_version": {
+        const cardId = optString(call.args.card_id);
+        const versionId = optString(call.args.version_id);
+        const filePath = optString(call.args.file_path);
+        if (!cardId) {
+          return call.finish({ error: "card_id is required for action='set_primary_version'." });
+        }
+        if (!versionId && !filePath) {
+          return call.finish({
+            error: "Provide version_id or file_path for action='set_primary_version'.",
+          });
+        }
+        const targetProjectId = await resolveTargetProjectId(canvasStore, scoped.key, projectId);
+        const applied = await applyCanvasOpOnProject(canvasStore, scoped.key, targetProjectId, {
+          type: "set-primary-version",
+          id: cardId,
+          ...(versionId ? { versionId } : {}),
+          ...(filePath ? { filePath } : {}),
+        });
+        if (applied.touchedNodeIds.length === 0) {
+          return call.finish({
+            error: `No matching card/version found for card "${cardId}" to promote as primary.`,
+          });
+        }
+        await notifyLoomCanvasUpdated(ctx, {
+          projectId: applied.projectId,
+          revision: applied.revision,
+          nodeIds: applied.touchedNodeIds,
+          phase: "updated",
+        });
+        return call.finish({
+          ok: true,
+          action,
+          projectId: applied.projectId,
+          cardId,
+          ...(versionId ? { versionId } : {}),
+          ...(filePath ? { filePath } : {}),
+          revision: applied.revision,
+        });
+      }
+      case "place_design_system": {
+        const designSystemId = optString(call.args.design_system_id);
+        if (!designSystemId) {
+          return call.finish({
+            error: "design_system_id is required for action='place_design_system'.",
+          });
+        }
+        const services = getLoomServices(ctx.deps.dataDir);
+        const dsStore = services.getDesignSystemStore(scoped.spaceKey);
+        const asset = await dsStore.getWithMirror(designSystemId);
+        if (!asset) {
+          return call.finish({ error: `Design system "${designSystemId}" not found.` });
+        }
+        const summary = summarizeAsset(asset);
+        const cardId = optString(call.args.card_id);
+        const targetCardIds = stringList(call.args.target_card_ids);
+        const applied = await applyCanvasOpOnProject(canvasStore, scoped.key, projectId, {
+          type: "add-design-system",
+          designSystemId: asset.id,
+          designSystemSnapshot: summary as unknown as LoomJsonValue,
+          text: asset.markdown,
+          ...(cardId ? { id: cardId } : {}),
+          ...(title ? { title } : {}),
+          ...(targetCardIds ? { targetCardIds } : {}),
+          ...(typeof call.args.x === "number" ? { x: call.args.x } : {}),
+          ...(typeof call.args.y === "number" ? { y: call.args.y } : {}),
+        });
+        await notifyLoomCanvasUpdated(ctx, {
+          projectId: applied.projectId,
+          revision: applied.revision,
+          nodeIds: applied.touchedNodeIds,
+          phase: "creating",
+        });
+        return call.finish({
+          ok: true,
+          action,
+          projectId: applied.projectId,
+          cardId: applied.touchedNodeIds[0] ?? cardId,
+          designSystemId: asset.id,
+          ...(targetCardIds ? { targetCardIds } : {}),
+          revision: applied.revision,
+        });
+      }
       default:
-        return call.finish({ error: `Unsupported loom_manage_project action: "${action}".` });
+        break;
     }
+
+    // ── Spatial layout, card ops, connections, viewport & view settings ──
+    const op = buildQueuedCanvasSpatialOp(call.args);
+    const applied = await applyCanvasOpOnProject(canvasStore, scoped.key, projectId, op);
+    await notifyLoomCanvasUpdated(ctx, {
+      projectId: applied.projectId,
+      revision: applied.revision,
+      nodeIds: applied.touchedNodeIds,
+      phase: action === "duplicate" ? "creating" : "updated",
+    });
+    return call.finish({
+      ok: true,
+      action,
+      ...applied,
+      ...(action === "duplicate" && applied.touchedNodeIds[0]
+        ? { nodeId: applied.touchedNodeIds[0], sourceCardId: optString(call.args.card_id) }
+        : {}),
+    });
   } catch (error) {
     return call.finish({ error: error instanceof Error ? error.message : String(error) });
   }
 }
 
 export const loomEditToolHandlers: ToolHandlers = {
-  loom_edit_canvas: loomEditCanvas,
-  loom_card_tools: loomEditCanvas,
-  loom_manage_project: loomManageProject,
+  loom_canvas: loomCanvas,
+  loom_storyboard: loomStoryboard,
 };

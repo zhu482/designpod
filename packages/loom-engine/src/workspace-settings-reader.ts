@@ -102,7 +102,7 @@ export function stripLegacyWorkspacePersonalityBlock(
 
 /**
  * Single read-only truth source for per-space media model overrides (`workspace-settings/<spaceId>.json`).
- * Used consistently by `apps/api` (canvas buttons, workflows) and `apps/worker` (`loom_generate_media`, `loom_generate_artifact`).
+ * Used consistently by `apps/api` (canvas buttons, workflows) and `apps/worker` (`loom_media`, `loom_generate_artifact`).
  */
 export function readWorkspaceMediaOverrides(
   dataDir: string | undefined,

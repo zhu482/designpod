@@ -93,7 +93,7 @@ function buildDesktopFoldPinScript(foldHeight: number): string {
             if (!v || !vhRe.test(v)) continue;
             vhRe.lastIndex = 0;
             const next = v.replace(vhRe, (_, n) => (Math.round(Number(n) * fold) / 100) + "px");
-            ov.push(p + ":" + next + ";");
+            ov.push(p + ":" + next + " !important;");
           }
           if (ov.length) chunks.push(r.selectorText + "{" + ov.join("") + "}");
         } else if (r.cssRules) {
@@ -104,9 +104,31 @@ function buildDesktopFoldPinScript(foldHeight: number): string {
     for (const s of Array.from(document.styleSheets || [])) {
       try { walk(s.cssRules); } catch (_) {}
     }
+    let vhIdx = 0;
+    for (const el of Array.from(document.querySelectorAll('[style*="vh" i]'))) {
+      const raw = el.getAttribute("style") || "";
+      vhRe.lastIndex = 0;
+      if (!vhRe.test(raw)) continue;
+      const ov = [];
+      for (const seg of raw.split(";")) {
+        const colon = seg.indexOf(":");
+        if (colon <= 0) continue;
+        const p = seg.slice(0, colon).trim();
+        const v = seg.slice(colon + 1).replace(/\\s*!important\\s*$/i, "").trim();
+        vhRe.lastIndex = 0;
+        if (!p || !v || !vhRe.test(v)) continue;
+        vhRe.lastIndex = 0;
+        const next = v.replace(vhRe, (_, n) => (Math.round(Number(n) * fold) / 100) + "px");
+        ov.push(p + ":" + next + " !important;");
+      }
+      if (ov.length) {
+        vhIdx += 1;
+        el.setAttribute("data-loom-vh-id", "v" + vhIdx);
+        chunks.push('[data-loom-vh-id="v' + vhIdx + '"]{' + ov.join("") + "}");
+      }
+    }
     const vw = window.innerWidth || 1440;
     const vh = window.innerHeight || fold;
-    const docH = Math.max(document.documentElement?.scrollHeight || 0, document.body?.scrollHeight || 0, fold);
     const unpremRe = /\\b(?:gl_FragColor|outColor|fragColor|color)\\s*=\\s*vec4\\(\\s*([^,()]+(?:\\([^)]*\\)[^,()]*)*),\\s*(0?\\.\\d+)\\s*\\)/gi;
     const hasUnprem = (src) => {
       if (!src) return false;
@@ -118,6 +140,7 @@ function buildDesktopFoldPinScript(foldHeight: number): string {
       }
       return false;
     };
+    const fixedBackdrops = [];
     for (const el of Array.from(document.body?.querySelectorAll("*") || [])) {
       if (!(el instanceof HTMLElement)) continue;
       if (el.tagName === "CANVAS") {
@@ -147,25 +170,78 @@ function buildDesktopFoldPinScript(foldHeight: number): string {
         } catch (_) {}
       }
       const cs = getComputedStyle(el);
-      if (cs.position !== "fixed") continue;
       if (cs.display === "none" || cs.visibility === "hidden") continue;
       const op = parseFloat(cs.opacity || "1");
       if (!Number.isFinite(op) || op <= 0.01) continue;
-      const z = parseInt(cs.zIndex || "0", 10);
-      if (!Number.isFinite(z) || z > 0) continue;
       const rect = el.getBoundingClientRect();
-      if (rect.width >= vw * 0.9 && rect.height >= vh * 0.85) {
-        el.style.setProperty("position", "absolute", "important");
-        el.style.setProperty("top", "0px", "important");
-        el.style.setProperty("left", "0px", "important");
-        el.style.setProperty("width", "100%", "important");
-        el.style.setProperty("height", docH + "px", "important");
+      if (cs.position === "fixed") {
+        const z = parseInt(cs.zIndex || "0", 10);
+        if (Number.isFinite(z) && z <= 0 && rect.width >= vw * 0.9 && rect.height >= vh * 0.85) {
+          fixedBackdrops.push(el);
+        }
+        continue;
+      }
+      if (rect.height >= fold * 1.55 && el.children.length > 0) {
+        let hasSticky = false;
+        let childSum = 0;
+        let hasDeepAbs = false;
+        for (const ch of Array.from(el.children)) {
+          const ccs = getComputedStyle(ch);
+          if (ccs.display === "none" || ccs.visibility === "hidden") continue;
+          const cr = ch.getBoundingClientRect();
+          if (ccs.position === "sticky") {
+            hasSticky = true;
+            childSum += Math.max(0, cr.height);
+          } else if (ccs.position === "absolute") {
+            if (cr.bottom - rect.top > fold * 1.25) hasDeepAbs = true;
+          } else if (ccs.position !== "fixed") {
+            childSum += Math.max(0, cr.height);
+          }
+        }
+        if (hasSticky && !hasDeepAbs && childSum > 0 && rect.height >= childSum * 1.45) {
+          el.setAttribute("data-loom-canvas-sticky-track", "1");
+        }
       }
     }
+    chunks.push("[data-loom-canvas-sticky-track='1']{height:auto!important;min-height:0!important;}");
     const st = document.createElement("style");
     st.textContent = chunks.join("\\n");
     (document.head || document.documentElement).appendChild(st);
-    return Math.max(document.documentElement?.scrollHeight || 0, document.body?.scrollHeight || 0, fold);
+    const nonContent = new Set(["SCRIPT","STYLE","LINK","META","TITLE","NOSCRIPT","TEMPLATE"]);
+    const scrollY = window.scrollY || 0;
+    const measureBottom = (node, depth) => {
+      if (nonContent.has(node.tagName) || node.hasAttribute("hidden")) return 0;
+      const ncs = getComputedStyle(node);
+      if (ncs.display === "none" || ncs.position === "fixed") return 0;
+      const r = node.getBoundingClientRect();
+      const bottom = Number.isFinite(r.bottom) ? r.bottom + scrollY : 0;
+      const mb = Math.max(0, parseFloat(ncs.marginBottom) || 0);
+      if (depth < 3 && node.children.length > 0 && r.height <= 0) {
+        let inner = 0;
+        for (const c of Array.from(node.children)) inner = Math.max(inner, measureBottom(c, depth + 1));
+        if (inner > 0) return inner + mb;
+      }
+      return bottom > 0 ? bottom + mb : 0;
+    };
+    let contentBottom = 0;
+    for (const c of Array.from(document.body?.children || [])) {
+      contentBottom = Math.max(contentBottom, measureBottom(c, 0));
+    }
+    if (contentBottom > 0 && document.body) {
+      contentBottom += Math.max(0, parseFloat(getComputedStyle(document.body).paddingBottom) || 0);
+    }
+    const docH = Math.max(
+      contentBottom > 0 ? Math.ceil(contentBottom) : Math.max(document.documentElement?.scrollHeight || 0, document.body?.scrollHeight || 0),
+      fold,
+    );
+    for (const el of fixedBackdrops) {
+      el.style.setProperty("position", "absolute", "important");
+      el.style.setProperty("top", "0px", "important");
+      el.style.setProperty("left", "0px", "important");
+      el.style.setProperty("width", "100%", "important");
+      el.style.setProperty("height", docH + "px", "important");
+    }
+    return docH;
   })()`;
 }
 

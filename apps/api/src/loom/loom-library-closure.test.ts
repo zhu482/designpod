@@ -1,7 +1,10 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { LoomPersonalAsset, LoomPersonalAssetListResult } from "@designpod/canvas-contracts/ipc";
+import type {
+  LoomPersonalAsset,
+  LoomPersonalAssetListResult,
+} from "@designpod/canvas-contracts/ipc";
 import type { LibraryGraphLineageData } from "@designpod/canvas-contracts/library";
 import type { Actor } from "@designpod/contracts";
 import { Hono } from "hono";
@@ -126,11 +129,12 @@ describe("Loom Personal Library Full Closure (/api/loom/personal-assets/*)", () 
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        name: "brand-brief.md",
-        kind: "text",
-        filename: "brand-brief.md",
-        mime: "text/markdown",
-        content: "# Coffee Packaging Brief\nWalnut wood lid ceramic mug.",
+        name: "coffee-landing.html",
+        kind: "webpage",
+        filename: "coffee-landing.html",
+        mime: "text/html",
+        content:
+          "<html><head><title>Coffee Packaging</title></head><body><h1>Walnut wood lid ceramic mug</h1></body></html>",
       }),
     });
     expect(docRes.status).toBe(201);

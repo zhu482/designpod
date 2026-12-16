@@ -15,7 +15,7 @@ Use this skill in two modes:
 
 ## Step 0 · Read-First & Fresh-Eyes Discipline
 
-1. **Inspect before judging**: Read the target HTML file (or canvas card via `loom_read_canvas` + `loom_read_file`) and any attached Design Brief / `DESIGN.md`. Never critique from memory.
+1. **Inspect before judging**: Read the target HTML file (or canvas card via `loom_canvas_query(action: "overview" | "get_card" | "read_file")`) and any attached Design Brief / `DESIGN.md`. Never critique from memory.
 2. **Prevent self-congratulation**:
    - When invoked from a webpage build flow and your runtime supports subagents, run Steps 1–3 inside a **clean subagent context** that receives only the HTML path, Design Brief, and rendered PNG screenshots.
    - In single-context runs, never declare "looks clean" without citing concrete rendered DOM values and explicit visual evidence from both desktop and mobile screenshots.
@@ -28,8 +28,8 @@ Read [references/rendered-dom-qa.md](references/rendered-dom-qa.md) for full che
 
 1. Run DesignPod's headless Chromium auditor on the target file:
    ```text
-   loom_web_design_kit(
-     action: "audit_webpage",
+   loom_webpage(
+     action: "audit",
      file_path: "<target.html>",
      capture_screenshots: true,
      check_tablet: true,
@@ -91,6 +91,6 @@ Output a concise report ranked strictly into three buckets:
 ### Repair Gate Rule
 - **If 0 P0 and 0 P1 visual/slop issues**: Verdict = **PASS**. Stop immediately; do not invent edits.
 - **If P0 or P1 issues exist (and editing is permitted)**:
-  1. Merge **all confirmed P0 items + Top-3 P1 visual fixes** into **ONE surgical patch** (`loom_edit_canvas(action: "patch_webpage")` or targeted local file edit).
-  2. Re-run `audit_webpage` once to confirm all P0 errors and P0 slop signals dropped to zero and no new overflow/clipping was introduced.
+  1. Merge **all confirmed P0 items + Top-3 P1 visual fixes** into **ONE surgical patch** (`loom_webpage(action: "patch")` or targeted local file edit).
+  2. Re-run `loom_webpage(action: "audit")` once to confirm all P0 errors and P0 slop signals dropped to zero and no new overflow/clipping was introduced.
   3. Report the before → after changes concisely and link the canvas card `[卡片标题](canvas:<projectId>/<cardId>)` when applicable.

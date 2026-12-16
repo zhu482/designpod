@@ -13,6 +13,7 @@ import type { DailyReportKind } from "@designpod/canvas-contracts/inspiration";
 import { isDailyReportKind } from "@designpod/canvas-contracts/inspiration";
 import type { LoomCanvasRecord } from "@designpod/canvas-contracts/ipc";
 import { isLoomVisualGalleryEnabled, pickLoomText } from "@designpod/studio-engine";
+import { readConfirmedLoomBotTasteProfile } from "@designpod/studio-engine/bot-habits";
 import {
   diversifyRankedCandidates,
   scoreDesignCandidate,
@@ -26,6 +27,11 @@ import {
 import type { MultiToolImageInput } from "../../media/tool-result-image.js";
 import { multiImageToolResult } from "../../media/tool-result-image.js";
 import type { RunContext } from "../assembly/run-context.js";
+import {
+  adoptOfficialDesignSystemToLibrary,
+  getScopedDesignSystem,
+  queryScopedDesignSystems,
+} from "./loom-design/design-system-ops.js";
 import {
   loadDesignSystemCoverBytes,
   loadInspirationItemImageBytes,
@@ -110,7 +116,78 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
     switch (action) {
       case "get_schema": {
         const schema = await inspirationService.getInspirationSchemaAsync();
-        return call.finish({ ok: true, action, ...schema });
+        const dsStore = services.getDesignSystemStore(scoped.spaceKey);
+        const officialDsCount = (await dsStore.listWithMirror()).assets.filter(
+          (item) => item.isPreset,
+        ).length;
+        return call.finish({
+          ok: true,
+          action,
+          ...schema,
+          design_systems: {
+            officialCount: officialDsCount,
+            actions: ["search_design_systems", "get_design_system", "adopt_design_system"],
+            filters: ["tone", "color_hue", "domain", "style", "layout", "font_style", "page_type"],
+          },
+        });
+      }
+
+      case "search_design_systems": {
+        const dsStore = services.getDesignSystemStore(scoped.spaceKey);
+        const res = await queryScopedDesignSystems({
+          ctx,
+          store: dsStore,
+          args: call.args,
+          scope: "official",
+          defaultLimit: 20,
+        });
+        return call.finish(
+          await multiImageToolResult(
+            res.previewImages,
+            {
+              ok: true,
+              action,
+              total: res.total,
+              matched: res.matched,
+              assets: res.assets,
+            },
+            Boolean(ctx.computer?.modelSeesImages),
+            { maxImages: 3, maxEdge: 1024 },
+          ),
+        );
+      }
+
+      case "get_design_system": {
+        const targetId = optString(call.args.asset_id) ?? optString(call.args.item_id);
+        if (!targetId) {
+          return call.finish({ error: "asset_id is required for action='get_design_system'." });
+        }
+        const dsStore = services.getDesignSystemStore(scoped.spaceKey);
+        return call.finish(
+          await getScopedDesignSystem({
+            ctx,
+            store: dsStore,
+            assetId: targetId,
+            scope: "official",
+          }),
+        );
+      }
+
+      case "adopt_design_system": {
+        const targetId = optString(call.args.asset_id) ?? optString(call.args.item_id);
+        if (!targetId) {
+          return call.finish({ error: "asset_id is required for action='adopt_design_system'." });
+        }
+        const dsStore = services.getDesignSystemStore(scoped.spaceKey);
+        const locale = await resolveRunLocale(ctx);
+        return call.finish(
+          await adoptOfficialDesignSystemToLibrary({
+            store: dsStore,
+            assetId: targetId,
+            customName: optString(call.args.name) ?? optString(call.args.title),
+            locale,
+          }),
+        );
       }
 
       case "search_gallery": {
@@ -118,7 +195,7 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
           return call.finish({
             ok: false,
             error:
-              "Visual gallery is disabled in this environment. Use search_web or loom_design_system instead.",
+              "Visual gallery is disabled in this environment. Use search_web or search_design_systems instead.",
           });
         }
         const sortRaw = optString(call.args.sort);
@@ -256,6 +333,36 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
           }
         }
 
+        const tasteProfile = readConfirmedLoomBotTasteProfile(
+          ctx.deps.dataDir,
+          ctx.run.spaceId,
+          ctx.bot.id,
+        );
+        const queryLower = (rawQuery ?? "").toLowerCase();
+        const softTasteAdjustment = (item: (typeof candidateItems)[number]): number => {
+          if (!tasteProfile || tasteProfile.overallStyleTerms.length === 0) return 0;
+          const haystack = [item.title, item.style, item.purpose, ...item.tags, item.prompt]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
+          let delta = 0;
+          for (const term of tasteProfile.overallStyleTerms) {
+            const clean = term.toLowerCase();
+            if (clean.length >= 2 && haystack.includes(clean)) {
+              delta += 1.2;
+              if (delta >= 3.0) break;
+            }
+          }
+          for (const avoid of tasteProfile.avoidTerms) {
+            const clean = avoid.toLowerCase();
+            if (clean.length >= 2 && !queryLower.includes(clean) && haystack.includes(clean)) {
+              delta -= 1.5;
+              break;
+            }
+          }
+          return delta;
+        };
+
         if (!isCloudRanked && candidateItems.length > 1 && sortRaw !== "latest") {
           const expanded = rawQuery ? tokenizeAndExpandDesignQuery(rawQuery) : null;
           const scored = candidateItems.map((item, idx) => {
@@ -269,7 +376,10 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
                   { text: item.prompt ?? "", weight: 5 },
                 ]).score
               : Math.max(1, 20 - idx * 0.2);
-            return { item, score: baseScore + (item.thumbnailUrl ? 1 : 0) };
+            return {
+              item,
+              score: baseScore + (item.thumbnailUrl ? 1 : 0) + softTasteAdjustment(item),
+            };
           });
           scored.sort((a, b) => b.score - a.score);
           candidateItems = diversifyRankedCandidates(scored, {
@@ -290,6 +400,10 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
           ...item,
           itemRef: `inspiration:gallery:${item.id}`,
         }));
+        const overallStyleHint =
+          tasteProfile && tasteProfile.overallBoards.length > 0
+            ? tasteProfile.overallBoards.map((b) => `${b.scene}：${b.summary}`).join("；")
+            : undefined;
         const previewImages: MultiToolImageInput[] = [];
         if (ctx.computer?.modelSeesImages) {
           const topBytes = await Promise.all(
@@ -313,7 +427,13 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
         return call.finish(
           await multiImageToolResult(
             previewImages,
-            { ok: true, action, ...res, items: itemsWithRef },
+            {
+              ok: true,
+              action,
+              ...res,
+              items: itemsWithRef,
+              ...(overallStyleHint ? { overallStyleReference: overallStyleHint } : {}),
+            },
             Boolean(ctx.computer?.modelSeesImages),
             { maxImages: 4, maxEdge: 1024 },
           ),
@@ -396,7 +516,7 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
           return call.finish({
             ok: false,
             error:
-              "Visual gallery is disabled in this environment. Use get_web_facets, search_web, or loom_design_system instead.",
+              "Visual gallery is disabled in this environment. Use get_web_facets, search_web, or search_design_systems instead.",
           });
         }
         const facets = await inspirationService.getGalleryFacetsAsync({
@@ -416,7 +536,7 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
           return call.finish({
             ok: false,
             error:
-              "Visual gallery is disabled in this environment. Use search_web or loom_design_system instead.",
+              "Visual gallery is disabled in this environment. Use search_web or search_design_systems instead.",
           });
         }
         const rawId = optString(call.args.item_id);
@@ -938,7 +1058,7 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
                   resolvedTrack,
                   bridgedTo: "design_systems",
                   bridgeNote:
-                    "Full-site desktop references are unified inside official Design Systems (DESIGN.md + cover + fullpage screenshot). Pass design_system_id directly to loom_artifact or inspect full tokens via loom_design_system(action='get', id=...).",
+                    "Full-site desktop references are unified inside official Design Systems (DESIGN.md + cover + fullpage screenshot). Pass design_system_id directly to loom_webpage / loom_slides or inspect full tokens via loom_inspiration(action='get_design_system', asset_id=...).",
                   total: rankedDs.length,
                   items: bridgedItems,
                 },
@@ -1113,7 +1233,7 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
                 tone: anchorRes.tone,
                 totalInAesthetic: anchorRes.totalInAesthetic,
                 anchorInstruction:
-                  "These 3 slides share the same deck aesthetic. Extract ONE unified Deck Design Spec (bg/surface/ink/accent palette, display+body typography feel, corner radius, spacing rhythm) from all 3 anchors, then pass their itemRefs in reference_images to loom_generate_artifact(format='presentation').",
+                  "These 3 slides share the same deck aesthetic. Extract ONE unified Deck Design Spec (bg/surface/ink/accent palette, display+body typography feel, corner radius, spacing rhythm) from all 3 anchors, then pass their itemRefs in reference_images to loom_slides(action='generate').",
                 items: itemsWithRef,
               },
               Boolean(ctx.computer?.modelSeesImages),

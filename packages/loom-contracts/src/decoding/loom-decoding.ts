@@ -348,6 +348,11 @@ function parseMediaProviderId(raw: string): LoomMediaProviderId {
   switch (raw) {
     case "codex":
     case "grok-cli":
+    case "dreamina-cli":
+    case "kling-cli":
+    case "pixverse-cli":
+    case "minimax-cli":
+    case "ark-cli":
     case "fal":
     case "replicate":
     case "openrouter":
@@ -429,6 +434,21 @@ function decodeProviderSpec(value: unknown): LoomMediaProviderSpec {
   const docsUrl = optionalString(record, "docsUrl");
   const supportsCustomModel = optionalBooleanField(record, "supportsCustomModel");
   const customModelPlaceholder = optionalString(record, "customModelPlaceholder");
+  let cliGuide: LoomMediaProviderSpec["cliGuide"];
+  if (record.cliGuide !== undefined) {
+    const guide = decodeRecord(record.cliGuide, "cliGuide");
+    const cliProviderId = optionalString(guide, "cliProviderId") as
+      | NonNullable<LoomMediaProviderSpec["cliGuide"]>["cliProviderId"]
+      | undefined;
+    const note = optionalString(guide, "note");
+    cliGuide = {
+      binary: requiredString(guide, "binary"),
+      installCommand: requiredString(guide, "installCommand"),
+      loginCommand: requiredString(guide, "loginCommand"),
+      ...(cliProviderId !== undefined ? { cliProviderId } : {}),
+      ...(note !== undefined ? { note } : {}),
+    };
+  }
   return {
     id: parseMediaProviderId(requiredString(record, "id")),
     label: requiredString(record, "label"),
@@ -442,6 +462,7 @@ function decodeProviderSpec(value: unknown): LoomMediaProviderSpec {
     credentialsRequired: requiredBoolean(record, "credentialsRequired"),
     ...(supportsCustomModel !== undefined ? { supportsCustomModel } : {}),
     ...(customModelPlaceholder !== undefined ? { customModelPlaceholder } : {}),
+    ...(cliGuide !== undefined ? { cliGuide } : {}),
   };
 }
 
@@ -599,6 +620,14 @@ export function decodeLoomMediaConfig(value: unknown): LoomMediaConfigSnapshot {
     record.fallbackMusicModels !== undefined
       ? stringList(record.fallbackMusicModels, "fallbackMusicModels")
       : undefined;
+  let extraCliProviders: Record<string, LoomMediaCliStatus> | undefined;
+  if (cliStatusRaw.providers !== undefined) {
+    const extraRaw = decodeRecord(cliStatusRaw.providers, "loom cliStatus.providers");
+    extraCliProviders = {};
+    for (const [key, item] of Object.entries(extraRaw)) {
+      if (item !== undefined) extraCliProviders[key] = decodeCliStatus(item);
+    }
+  }
   return {
     ...(defaultImageModel !== undefined ? { defaultImageModel } : {}),
     ...(defaultVideoModel !== undefined ? { defaultVideoModel } : {}),
@@ -610,6 +639,7 @@ export function decodeLoomMediaConfig(value: unknown): LoomMediaConfigSnapshot {
     cliStatus: {
       codex: decodeCliStatus(cliStatusRaw.codex),
       grok: decodeCliStatus(cliStatusRaw.grok),
+      ...(extraCliProviders ? { providers: extraCliProviders } : {}),
     },
   };
 }

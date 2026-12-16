@@ -2,11 +2,11 @@
 
 Stdio Model Context Protocol (MCP) server exposing DesignPod capabilities to external AI coding agents (Claude Code, Codex, OpenClaw, Cursor):
 
-- **Canvas**: `loom_canvas_list_projects`, `loom_canvas_read`, `loom_canvas_read_file`, `loom_canvas_write_file`, `loom_canvas_upsert_card`
-- **Personal Library**: `loom_library_search`, `loom_library_save_asset`
-- **Media Engine**: `loom_media_list_models`, `loom_media_list_tasks`
-- **Workflows**: `loom_workflow_list`, `loom_workflow_get`, `loom_workflow_match_intent`
-- **Design Systems & Inspiration**: `loom_design_system_list`, `loom_design_system_get`, `loom_inspiration_search`
+- **Current Project Canvas**: `loom_canvas_query` (`overview` / `get_card` / `read_file`, active project only), `loom_canvas` (`write_file` / `upsert_card`)
+- **Personal Asset Library & Custom DESIGN.md**: `loom_library` (`overview`, `search`, `use`, `save`, `get_design_system`)
+- **Public Inspiration & Official DESIGN.md**: `loom_inspiration` (`get_schema`, `search_gallery`, `search_web`, `search_dataviz`, `search_slides`, `search_design_systems`, `get_design_system`, `adopt_design_system`, `read_news`, `read_ai_digest`, `list_daily_reports`, `get_daily_report`)
+- **Media Engine**: `loom_media` (`list_models` / `list_tasks`)
+- **Workflows**: `loom_workflow` (`list` / `get` / `match_intent`)
 
 ## Example Claude Code / Codex MCP Config
 

@@ -439,7 +439,7 @@ describe("canvas card presentation generation", () => {
     dirs.push(dataDir);
 
     const runtimeRun = vi.fn(async function* (params: { instructions: string; prompt: string }) {
-      if (params.instructions.includes("Principal Product & Web Architect")) {
+      if (/Principal Product & (?:Web|Visual Systems) Architect/.test(params.instructions)) {
         const plan = JSON.stringify({
           canvasMilestones: ["design-spec", "blueprint"],
           positioning: "建筑展官网",

@@ -311,7 +311,8 @@ describe("Project Constitution, Design Packet & Design Director Protocol", () =>
 
     const protocol = buildDesignDirectorProtocol("webpage");
     expect(protocol).toContain('<loom-design-director-protocol category="webpage">');
-    expect(protocol).toContain("loom_search_library_assets");
+    expect(protocol).toContain("loom_library");
+    expect(protocol).toContain("loom_inspiration");
     const visualProtocol = buildDesignDirectorProtocol("visual-media");
     expect(visualProtocol).toContain("视觉生图统一闭环");
     expect(visualProtocol).toContain("bypass");

@@ -13,6 +13,7 @@ export type ThumbnailRenderPriority = "high" | "low";
 export interface RenderedHtmlThumbnails {
   readonly hero: Buffer | null;
   readonly canvas: Buffer | null;
+  readonly secondSlide?: Buffer | null;
 }
 
 export type ThumbnailBrowserRunner = (
@@ -196,6 +197,8 @@ export interface RenderHtmlThumbnailOptions {
   readonly fullPage?: boolean | undefined;
   /** Presentation decks capture a 1280x720 first slide instead of tall scroll height. */
   readonly isPresentation?: boolean | undefined;
+  /** When true alongside `isPresentation`, also attempts to capture slide 2 for dual preview. */
+  readonly captureSecondSlide?: boolean | undefined;
   /** High priority (canvas cards / hover preview) always preempts low priority (drawer batch prewarm). */
   readonly priority?: ThumbnailRenderPriority | undefined;
   /** Optional abort signal to cancel queued work when client disconnects or scrolls away. */
@@ -399,13 +402,43 @@ function buildThumbnailSettleScript(fullPage: boolean): string {
  */
 function buildFullPageBackdropExpandScript(): string {
   return `(() => {
+    const vw = window.innerWidth || 1440;
+    const vh = window.innerHeight || 900;
+    // Collapse scroll-driven sticky spacer tracks (e.g. 300vh outer wrapper with a single 100vh
+    // sticky stage) before measuring full-page height so static thumbnails never show 2x blank space.
+    for (const el of Array.from(document.body?.querySelectorAll("*") ?? [])) {
+      if (!(el instanceof HTMLElement)) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === "none" || cs.visibility === "hidden") continue;
+      if (cs.position === "fixed") continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.height < vh * 1.55 || el.children.length === 0) continue;
+      let hasSticky = false;
+      let childSum = 0;
+      let hasDeepAbs = false;
+      for (const ch of Array.from(el.children)) {
+        const ccs = getComputedStyle(ch);
+        if (ccs.display === "none" || ccs.visibility === "hidden") continue;
+        const cr = ch.getBoundingClientRect();
+        if (ccs.position === "sticky") {
+          hasSticky = true;
+          childSum += Math.max(0, cr.height);
+        } else if (ccs.position === "absolute") {
+          if (cr.bottom - rect.top > vh * 1.25) hasDeepAbs = true;
+        } else if (ccs.position !== "fixed") {
+          childSum += Math.max(0, cr.height);
+        }
+      }
+      if (hasSticky && !hasDeepAbs && childSum > 0 && rect.height >= childSum * 1.45) {
+        el.style.setProperty("height", "auto", "important");
+        el.style.setProperty("min-height", "0", "important");
+      }
+    }
     const docH = Math.max(
       document.documentElement?.scrollHeight ?? 0,
       document.body?.scrollHeight ?? 0,
-      window.innerHeight || 900,
+      vh,
     );
-    const vw = window.innerWidth || 1440;
-    const vh = window.innerHeight || 900;
     if (docH <= vh + 24) return;
     for (const el of Array.from(document.body?.querySelectorAll("*") ?? [])) {
       if (!(el instanceof HTMLElement)) continue;
@@ -594,8 +627,58 @@ export async function renderHtmlThumbnailsToBuffers(
     }
 
     if (isPresentation) {
+      let secondSlideBytes: Buffer | null = null;
+      if (options.captureSecondSlide && heroBytes && !options.signal?.aborted) {
+        const outSecondPath = join(dir, "thumb-slide2.jpg");
+        const advanceScript = `(() => {
+          const slides = Array.from(document.querySelectorAll('[data-loom-slide], .loom-slide, .slide, section.slide, section[data-slide]'));
+          if (slides.length >= 2) {
+            slides.forEach((el, idx) => {
+              el.classList.toggle('active', idx === 1);
+              el.classList.toggle('is-active', idx === 1);
+              if (el instanceof HTMLElement) {
+                if (idx === 1) {
+                  el.style.display = '';
+                  el.style.visibility = 'visible';
+                  el.style.opacity = '1';
+                }
+              }
+            });
+            slides[1].scrollIntoView({ behavior: 'instant', block: 'start' });
+            return true;
+          }
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', code: 'ArrowRight', bubbles: true }));
+          const h = window.innerHeight || 720;
+          if (document.documentElement.scrollHeight > h * 1.4) {
+            window.scrollTo(0, h);
+            return true;
+          }
+          return false;
+        })()`;
+        await run(["eval", advanceScript], true);
+        await run(["wait", "140"], true);
+        if (
+          await run([
+            "screenshot",
+            "--screenshot-format",
+            "jpeg",
+            "--screenshot-quality",
+            "80",
+            outSecondPath,
+          ])
+        ) {
+          const read = await readFile(outSecondPath).catch(() => null);
+          if (read && read.byteLength > 0 && !read.equals(heroBytes)) {
+            secondSlideBytes = read;
+          }
+        }
+      }
       healthy = Boolean(heroBytes);
-      return { hero: heroBytes, canvas: heroBytes };
+      return {
+        hero: heroBytes,
+        canvas: heroBytes,
+        ...(secondSlideBytes ? { secondSlide: secondSlideBytes } : {}),
+      };
     }
 
     let canvasBytes: Buffer | null = null;

@@ -5,9 +5,8 @@ import { join } from "node:path";
 import { resolveFfmpegBinary } from "@designpod/studio-engine/web-design";
 import { afterEach, describe, expect, it } from "vitest";
 import { loomTools } from "../../tools/builtin-loom.tool-definition.js";
-import { BUILTIN_AGENT_SKILLS } from "../../tools/builtin-skills.prompt.js";
-import { DESIGNPOD_STUDIO_SYSTEM_PROMPT } from "../assembly/run-instructions.prompt.js";
 import type { RunContext } from "../assembly/run-context.js";
+import { DESIGNPOD_STUDIO_SYSTEM_PROMPT } from "../assembly/run-instructions.prompt.js";
 import type { ToolCall } from "./run-tool-gate.js";
 import { loomToolHandlers } from "./run-tools-loom.js";
 import { getLoomServices } from "./run-tools-loom-shared.js";
@@ -72,37 +71,59 @@ describe("Module 2: Design System Center (DESIGN.md)", () => {
     const { canvasStore } = getLoomServices(dataDir);
     const agentKey = "space-m2::bot-m2";
 
-    // 1. List presets & verify schema/skill/prompt wiring
-    const presetList = await runTool("loom_design_system", ctx, {
-      action: "list",
-      source: "preset",
+    // 1. Official presets live in loom_inspiration, custom user specs live in loom_library
+    const presetList = await runTool("loom_inspiration", ctx, {
+      action: "search_design_systems",
       limit: 10,
     });
     expect(presetList.ok).toBe(true);
     const presets = presetList.assets as Array<{ id: string; isPreset: boolean }>;
     expect(presets.length).toBeGreaterThan(0);
-    expect(presets[0]!.isPreset).toBe(true);
+    expect(presets.every((p) => p.isPreset)).toBe(true);
 
-    // 2. Import markdown v1 -> patch to v2 -> get with versions -> rollback to v1
-    const firstPresetGet = await runTool("loom_design_system", ctx, {
-      action: "get",
+    // Ownership boundary: loom_library rejects official preset on get_design_system
+    const wrongSideGet = await runTool("loom_library", ctx, {
+      action: "get_design_system",
+      asset_id: presets[0]!.id,
+    });
+    expect(String(wrongSideGet.error)).toContain("loom_inspiration");
+
+    // 2. Read official preset via loom_inspiration & adopt into Personal Library
+    const firstPresetGet = await runTool("loom_inspiration", ctx, {
+      action: "get_design_system",
       asset_id: presets[0]!.id,
     });
     expect(firstPresetGet.ok).toBe(true);
     const seedMarkdown = (firstPresetGet.asset as { markdown: string }).markdown;
 
-    const imported = await runTool("loom_design_system", ctx, {
-      action: "import_markdown",
+    const adopted = await runTool("loom_inspiration", ctx, {
+      action: "adopt_design_system",
+      asset_id: presets[0]!.id,
+      name: "采纳的官方规范",
+    });
+    expect(adopted.ok).toBe(true);
+    expect((adopted.asset as { isPreset: boolean }).isPreset).toBe(false);
+
+    // Import markdown v1 -> patch to v2 -> get with versions -> rollback to v1 via loom_library
+    const imported = await runTool("loom_library", ctx, {
+      action: "import_design_system",
       name: "品牌测试规范 v1",
       markdown: seedMarkdown,
     });
     expect(imported.ok).toBe(true);
-    expect(imported.savedTo).toBe("我的提取");
+    expect(imported.savedTo).toBe("个人资产库 · 设计规范");
     const customId = (imported.asset as { id: string }).id;
 
+    // Ownership boundary: loom_inspiration rejects user-owned spec on get_design_system
+    const wrongOfficialGet = await runTool("loom_inspiration", ctx, {
+      action: "get_design_system",
+      asset_id: customId,
+    });
+    expect(String(wrongOfficialGet.error)).toContain("loom_library");
+
     const patchedMarkdown = `${seedMarkdown}\n\n<!-- PATCH_V2_MARKER -->\n`;
-    const patched = await runTool("loom_design_system", ctx, {
-      action: "patch",
+    const patched = await runTool("loom_library", ctx, {
+      action: "patch_design_system",
       asset_id: customId,
       name: "品牌测试规范 v2",
       markdown: patchedMarkdown,
@@ -110,8 +131,8 @@ describe("Module 2: Design System Center (DESIGN.md)", () => {
     expect(patched.ok).toBe(true);
     expect((patched.asset as { versionCount: number }).versionCount).toBe(2);
 
-    const gotV2 = await runTool("loom_design_system", ctx, {
-      action: "get",
+    const gotV2 = await runTool("loom_library", ctx, {
+      action: "get_design_system",
       asset_id: customId,
     });
     expect(gotV2.ok).toBe(true);
@@ -120,40 +141,40 @@ describe("Module 2: Design System Center (DESIGN.md)", () => {
     expect((gotV2.asset as { markdown: string }).markdown).toContain("PATCH_V2_MARKER");
 
     const v1Id = versions[0]!.versionId;
-    const rolled = await runTool("loom_design_system", ctx, {
-      action: "rollback",
+    const rolled = await runTool("loom_library", ctx, {
+      action: "rollback_design_system",
       asset_id: customId,
       version_id: v1Id,
     });
     expect(rolled.ok).toBe(true);
     expect((rolled.asset as { versionCount: number }).versionCount).toBe(3);
 
-    const gotAfterRollback = await runTool("loom_design_system", ctx, {
-      action: "get",
+    const gotAfterRollback = await runTool("loom_library", ctx, {
+      action: "get_design_system",
       asset_id: customId,
     });
     expect((gotAfterRollback.asset as { markdown: string }).markdown).not.toContain(
       "PATCH_V2_MARKER",
     );
 
-    const badRollback = await runTool("loom_design_system", ctx, {
-      action: "rollback",
+    const badRollback = await runTool("loom_library", ctx, {
+      action: "rollback_design_system",
       asset_id: customId,
       version_id: "ver-does-not-exist",
     });
     expect(String(badRollback.error)).toMatch(/not found/i);
 
     // 3. Audit saved asset AND raw low-quality markdown
-    const auditGood = await runTool("loom_design_system", ctx, {
-      action: "audit",
+    const auditGood = await runTool("loom_library", ctx, {
+      action: "audit_design_system",
       asset_id: customId,
     });
     expect(auditGood.ok).toBe(true);
     expect(typeof auditGood.totalScore).toBe("number");
     expect(auditGood.contrastAudit).toBeDefined();
 
-    const auditBad = await runTool("loom_design_system", ctx, {
-      action: "audit",
+    const auditBad = await runTool("loom_library", ctx, {
+      action: "audit_design_system",
       markdown: "# Broken Design System\nOnly random text with #123456 stray hex.\n",
     });
     expect(auditBad.ok).toBe(true);
@@ -161,24 +182,24 @@ describe("Module 2: Design System Center (DESIGN.md)", () => {
     expect((auditBad.recommendations as string[]).length).toBeGreaterThan(0);
 
     // 4. Export tokens inline and to workspace files
-    const exportedCss = await runTool("loom_design_system", ctx, {
-      action: "export",
+    const exportedCss = await runTool("loom_library", ctx, {
+      action: "export_design_system",
       asset_id: customId,
       format: "css",
     });
     expect(exportedCss.ok).toBe(true);
     expect(String(exportedCss.content)).toContain(":root");
 
-    const exportedJson = await runTool("loom_design_system", ctx, {
-      action: "export",
+    const exportedJson = await runTool("loom_library", ctx, {
+      action: "export_design_system",
       asset_id: customId,
       format: "json",
     });
     expect(exportedJson.ok).toBe(true);
     expect(() => JSON.parse(String(exportedJson.content))).not.toThrow();
 
-    const exportedAll = await runTool("loom_design_system", ctx, {
-      action: "export",
+    const exportedAll = await runTool("loom_library", ctx, {
+      action: "export_design_system",
       asset_id: customId,
       format: "all",
       output_path: "outputs/tokens-export",
@@ -195,54 +216,61 @@ describe("Module 2: Design System Center (DESIGN.md)", () => {
     }
 
     // 5. Delete guard checks (confirm required, preset protected, custom succeeds)
-    const unconfirmedDelete = await runTool("loom_design_system", ctx, {
-      action: "delete",
+    const unconfirmedDelete = await runTool("loom_library", ctx, {
+      action: "delete_design_system",
       asset_id: customId,
     });
     expect(String(unconfirmedDelete.error)).toMatch(/confirm=true/i);
 
-    const presetDelete = await runTool("loom_design_system", ctx, {
-      action: "delete",
+    const presetDelete = await runTool("loom_library", ctx, {
+      action: "delete_design_system",
       asset_id: presets[0]!.id,
       confirm: true,
     });
     expect(String(presetDelete.error)).toContain("受保护");
 
-    const customDelete = await runTool("loom_design_system", ctx, {
-      action: "delete",
+    const customDelete = await runTool("loom_library", ctx, {
+      action: "delete_design_system",
       asset_id: customId,
       confirm: true,
     });
     expect(customDelete.ok).toBe(true);
     expect(customDelete.deleted).toBe(true);
 
-    const customListAfter = await runTool("loom_design_system", ctx, {
-      action: "list",
-      source: "custom",
+    const customListAfter = await runTool("loom_library", ctx, {
+      action: "search",
+      kind: "design_system",
     });
-    expect((customListAfter.assets as Array<{ id: string }>).some((a) => a.id === customId)).toBe(
-      false,
-    );
+    const remainingCustom = customListAfter.designSystems as Array<{
+      id: string;
+      isPreset: boolean;
+    }>;
+    expect(remainingCustom.some((a) => a.id === customId)).toBe(false);
+    expect(remainingCustom.every((a) => !a.isPreset)).toBe(true);
 
     // 6. Verify schema, skill & system prompt coverage
-    const dsSchema = loomTools.find((t) => t.name === "loom_design_system");
-    expect(dsSchema).toBeDefined();
-    expect(Buffer.byteLength(JSON.stringify(dsSchema))).toBeLessThanOrEqual(1900);
+    const libSchema = loomTools.find((t) => t.name === "loom_library");
+    expect(libSchema).toBeDefined();
     const actionEnum = (
-      dsSchema?.inputSchema.properties as { action?: { enum?: string[] } } | undefined
+      libSchema?.inputSchema.properties as { action?: { enum?: string[] } } | undefined
     )?.action?.enum;
     expect(actionEnum).toEqual(
-      expect.arrayContaining(["extract_image", "extract_video", "rollback", "delete", "audit", "export"]),
+      expect.arrayContaining([
+        "overview",
+        "search",
+        "use",
+        "save",
+        "extract_design_system",
+        "rollback_design_system",
+        "delete_design_system",
+        "audit_design_system",
+        "export_design_system",
+      ]),
     );
 
-    const dsSkill = BUILTIN_AGENT_SKILLS.find((s) => s.name === "DesignPod Design System");
-    expect(dsSkill).toBeDefined();
-    expect(dsSkill?.content).toContain("extract_image");
-    expect(dsSkill?.content).toContain("extract_video");
-    expect(dsSkill?.content).toContain("rollback");
-    expect(dsSkill?.content).toContain("audit");
-    expect(dsSkill?.content).toContain("export");
-    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("WCAG audit");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_library");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_inspiration");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("extract·patch·rollback·audit·export");
   });
 
   it("extracts DESIGN.md from workspace image, personal-asset:<id>, and synthetic video", async () => {
@@ -259,21 +287,23 @@ describe("Module 2: Design System Center (DESIGN.md)", () => {
     });
 
     // Missing file guard
-    const missingImg = await runTool("loom_design_system", ctx, {
-      action: "extract_image",
+    const missingImg = await runTool("loom_library", ctx, {
+      action: "extract_design_system",
+      extract_from: "image",
       file_path: "inputs/not-found.png",
     });
     expect(String(missingImg.error)).toMatch(/not found/i);
 
     // Workspace image extraction
-    const extractedFromImage = await runTool("loom_design_system", ctx, {
-      action: "extract_image",
+    const extractedFromImage = await runTool("loom_library", ctx, {
+      action: "extract_design_system",
+      extract_from: "image",
       file_path: "inputs/ui-ref.png",
       name: "参考截图规范",
       capture_mode: "quick",
     });
     expect(extractedFromImage.ok).toBe(true);
-    expect(extractedFromImage.savedTo).toBe("我的提取");
+    expect(extractedFromImage.savedTo).toBe("个人资产库 · 设计规范");
     const imgAsset = extractedFromImage.asset as {
       id: string;
       name: string;
@@ -293,8 +323,9 @@ describe("Module 2: Design System Center (DESIGN.md)", () => {
       path: "inputs/ui-ref.png",
       name: "资料库参考图",
     });
-    const extractedFromPersonal = await runTool("loom_design_system", ctx, {
-      action: "extract_image",
+    const extractedFromPersonal = await runTool("loom_library", ctx, {
+      action: "extract_design_system",
+      extract_from: "image",
       file_path: `personal-asset:${savedPersonal.id}`,
       name: "资料库提取规范",
     });
@@ -302,8 +333,9 @@ describe("Module 2: Design System Center (DESIGN.md)", () => {
     expect((extractedFromPersonal.asset as { name: string }).name).toBe("资料库提取规范");
 
     // Video extraction (using synthetic MP4 if ffmpeg is available)
-    const missingVid = await runTool("loom_design_system", ctx, {
-      action: "extract_video",
+    const missingVid = await runTool("loom_library", ctx, {
+      action: "extract_design_system",
+      extract_from: "video",
       file_path: "inputs/missing-video.mp4",
     });
     expect(String(missingVid.error)).toMatch(/not found/i);
@@ -331,13 +363,14 @@ describe("Module 2: Design System Center (DESIGN.md)", () => {
         { stdio: "pipe" },
       );
 
-      const extractedVideo = await runTool("loom_design_system", ctx, {
-        action: "extract_video",
+      const extractedVideo = await runTool("loom_library", ctx, {
+        action: "extract_design_system",
+        extract_from: "video",
         file_path: "inputs/sample-motion.mp4",
         name: "视频动效视觉规范",
       });
       expect(extractedVideo.ok).toBe(true);
-      expect(extractedVideo.savedTo).toBe("我的提取");
+      expect(extractedVideo.savedTo).toBe("个人资产库 · 设计规范");
       const vidAsset = extractedVideo.asset as {
         name: string;
         coverImageUrl?: string;
@@ -350,12 +383,12 @@ describe("Module 2: Design System Center (DESIGN.md)", () => {
     }
   });
 
-  it("supports structured 6-axis filtering on loom_design_system action='list'", async () => {
+  it("supports structured 6-axis filtering on loom_inspiration action='search_design_systems'", async () => {
     const dataDir = makeDataDir();
     const ctx = fakeContext(dataDir);
 
-    const allRes = await runTool("loom_design_system", ctx, {
-      action: "list",
+    const allRes = await runTool("loom_inspiration", ctx, {
+      action: "search_design_systems",
       limit: 20,
     });
     expect(allRes.ok).toBe(true);
@@ -368,8 +401,8 @@ describe("Module 2: Design System Center (DESIGN.md)", () => {
     expect(allAssets.length).toBeGreaterThan(0);
 
     const firstDark = allAssets.find((a) => a.polarity === "dark") ?? allAssets[0]!;
-    const filtered = await runTool("loom_design_system", ctx, {
-      action: "list",
+    const filtered = await runTool("loom_inspiration", ctx, {
+      action: "search_design_systems",
       tone: firstDark.polarity,
       color_hue: firstDark.colorHue,
       font_style: firstDark.fontStyle,
@@ -380,13 +413,15 @@ describe("Module 2: Design System Center (DESIGN.md)", () => {
     expect(matches.some((m) => m.id === firstDark.id)).toBe(true);
 
     const oppositeTone = firstDark.polarity === "dark" ? "light" : "dark";
-    const excluded = await runTool("loom_design_system", ctx, {
-      action: "list",
+    const excluded = await runTool("loom_inspiration", ctx, {
+      action: "search_design_systems",
       tone: oppositeTone,
       query: firstDark.id,
       limit: 10,
     });
     expect(excluded.ok).toBe(true);
-    expect(excluded.matched).toBe(0);
+    const excludedAssets = excluded.assets as Array<{ id: string; polarity: string }>;
+    expect(excludedAssets.some((a) => a.id === firstDark.id)).toBe(false);
+    expect(excludedAssets.every((a) => a.polarity === oppositeTone)).toBe(true);
   });
 });

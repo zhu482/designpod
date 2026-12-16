@@ -1,18 +1,28 @@
 export const DESIGNPOD_HABIT_TYPES = ["image", "slides", "webpage", "text"] as const;
 export type LoomHabitRuleType = (typeof DESIGNPOD_HABIT_TYPES)[number];
 
+/** Primary visual deliverable categories surfaced in the Creative Habits UI and 2x2 visual analysis. */
+export const DESIGNPOD_VISUAL_HABIT_TYPES = ["image", "slides", "webpage"] as const;
+export type LoomVisualHabitType = (typeof DESIGNPOD_VISUAL_HABIT_TYPES)[number];
+
 export function isLoomHabitRuleType(value: unknown): value is LoomHabitRuleType {
   return typeof value === "string" && (DESIGNPOD_HABIT_TYPES as readonly string[]).includes(value);
+}
+
+export function isLoomVisualHabitType(value: unknown): value is LoomVisualHabitType {
+  return (
+    typeof value === "string" && (DESIGNPOD_VISUAL_HABIT_TYPES as readonly string[]).includes(value)
+  );
 }
 
 export const DESIGNPOD_HABIT_LIMITS = {
   maxVisualBoards: 6,
   maxAnchorsPerBoard: 5,
   maxSceneLength: 40,
-  maxSummaryLength: 160,
+  maxSummaryLength: 180,
   maxAvoidLength: 140,
   maxStyleRulesPerType: 6,
-  maxStyleRuleLength: 240,
+  maxStyleRuleLength: 260,
   maxStyleRuleBudgetChars: 1000,
   minNewCertifiedImagesToSuggest: 3,
   minNewMessagesToSuggest: 5,
@@ -24,7 +34,7 @@ export const DESIGNPOD_HABIT_LIMITS = {
 export type LoomHabitStatus = "confirmed" | "pending";
 export type LoomHabitSource = "auto" | "manual";
 export type LoomHabitToolKind = "skill" | "template";
-export type LoomHabitDecisionAction = "approve" | "ignore" | "deprecate";
+export type LoomHabitDecisionAction = "approve" | "replace" | "ignore" | "deprecate";
 
 export interface LoomHabitToolItem {
   readonly id: string;
@@ -66,6 +76,8 @@ export interface LoomHabitVisualBoard {
   readonly summary: string;
   readonly avoid: string;
   readonly anchorAssets: readonly LoomHabitAnchorAsset[];
+  readonly palette?: readonly string[] | undefined;
+  readonly evidenceSummary?: string | null | undefined;
   readonly status: LoomHabitStatus;
   readonly source: LoomHabitSource;
   readonly createdAt: number;
@@ -76,6 +88,8 @@ export interface LoomHabitStyleRuleEvidence {
   readonly messageId?: string | null;
   readonly quote?: string | null;
   readonly at?: number | null;
+  readonly sourceSummary?: string | null;
+  readonly assetIds?: readonly string[] | undefined;
 }
 
 export interface LoomHabitStyleRule {
@@ -86,6 +100,9 @@ export interface LoomHabitStyleRule {
   readonly status: LoomHabitStatus;
   readonly source: LoomHabitSource;
   readonly evidence?: LoomHabitStyleRuleEvidence | null;
+  readonly replacesRuleId?: string | null | undefined;
+  readonly replacesText?: string | null | undefined;
+  readonly anchorAssets?: readonly LoomHabitAnchorAsset[] | undefined;
   readonly createdAt: number;
   readonly updatedAt: number;
 }
@@ -111,10 +128,15 @@ export interface LoomBotHabitsOverview {
   readonly spaceId: string;
   readonly revision: number;
   readonly updatedAt: number;
+  readonly autoSummarize: boolean;
   readonly toolbox: LoomHabitToolbox;
   readonly visualBoards: readonly LoomHabitVisualBoard[];
   readonly styleRules: readonly LoomHabitStyleRule[];
   readonly summary: LoomBotHabitsSummary;
+}
+
+export interface LoomHabitSettingsInput {
+  readonly autoSummarize: boolean;
 }
 
 export interface LoomHabitToolboxActionInput {
@@ -139,6 +161,7 @@ export interface LoomHabitStyleRuleUpsertInput {
   readonly scene?: string;
   readonly text: string;
   readonly evidence?: LoomHabitStyleRuleEvidence | null;
+  readonly anchorAssetIds?: readonly string[];
 }
 
 export interface LoomHabitDecisionInput {

@@ -1,9 +1,9 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Actor } from "@designpod/contracts";
 import { readConfirmedLoomBotHabitsPrompt } from "@designpod/studio-engine/bot-habits";
 import { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
-import type { Actor } from "@designpod/contracts";
 import { Hono } from "hono";
 import { afterEach, describe, expect, it } from "vitest";
 import { mountLoomBotHabitsRoutes } from "./loom-bot-habits-routes.js";
@@ -128,6 +128,17 @@ describe("Loom Bot Creative Habits routes (/api/loom/bots/:botId/habits)", () =>
     });
     expect(ruleRes.status).toBe(200);
 
+    const imageRuleRes = await app.request("/api/loom/bots/chief/habits/style-rules", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        type: "image",
+        scene: "画幅习惯",
+        text: "头图配图默认使用 16:9 横版比例",
+      }),
+    });
+    expect(imageRuleRes.status).toBe(200);
+
     const toolboxRes = await app.request("/api/loom/bots/chief/habits/toolbox", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -136,12 +147,11 @@ describe("Loom Bot Creative Habits routes (/api/loom/bots/:botId/habits)", () =>
         id: "poster-craft",
         label: "海报设计",
         action: "pin",
-        defaults: { imageRatio: "16:9" },
       }),
     });
     expect(toolboxRes.status).toBe(200);
 
-    // Prompt injection now includes confirmed board, anchor asset ID, manual rule, and pinned tool
+    // Prompt injection now includes confirmed board, anchor asset ID, manual rules, and pinned tool
     const prompt = readConfirmedLoomBotHabitsPrompt(dataDir, "space-1", "chief");
     expect(prompt).toContain("当前助手创作习惯（已确认）");
     expect(prompt).toContain("封面插画");
@@ -199,7 +209,9 @@ describe("Loom Bot Creative Habits routes (/api/loom/bots/:botId/habits)", () =>
   it("extracts pending style rules from repeated user correction messages without resurrecting ignored ones", async () => {
     const dataDir = mkdtempSync(join(tmpdir(), "loom-new-habits-msg-"));
     const engineDataRoot = join(dataDir, "loom-engine");
-    const assetStore = new LoomPersonalAssetStore(join(engineDataRoot, "personal-assets", "space-1"));
+    const assetStore = new LoomPersonalAssetStore(
+      join(engineDataRoot, "personal-assets", "space-1"),
+    );
     cleanups.push(() => {
       assetStore.close();
       rmSync(dataDir, { recursive: true, force: true });

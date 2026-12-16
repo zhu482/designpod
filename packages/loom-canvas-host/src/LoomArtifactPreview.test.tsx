@@ -432,7 +432,9 @@ describe("LoomArtifactPreview single-live static screenshot policy", () => {
       const stabilizer = document.querySelector("style[data-loom-canvas-stabilizer]");
       expect(stabilizer).not.toBeNull();
       expect(stabilizer?.textContent).toContain(".min-h-screen{min-height:900px !important;}");
-      expect(stabilizer?.textContent).toContain(".hero{min-height:900px;padding-top:90px;}");
+      expect(stabilizer?.textContent).toContain(
+        ".hero{min-height:900px !important;padding-top:90px !important;}",
+      );
       const token = section.getAttribute("data-loom-vh-id");
       expect(token).toBe("v1");
       expect(stabilizer?.textContent).toContain(
@@ -498,6 +500,18 @@ describe("LoomArtifactPreview single-live static screenshot policy", () => {
       expect(backdrop.getAttribute("data-loom-canvas-backdrop")).toBe("1");
       expect(canvas.getAttribute("data-loom-webgl-overexposed")).toBe("1");
 
+      // Re-running stabilization must be idempotent (never strip & re-add backdrop/webgl attributes,
+      // which previously triggered layout/WebGL flicker loops on every resize tick).
+      const removeAttrSpy = vi.spyOn(backdrop, "removeAttribute");
+      const removeCanvasAttrSpy = vi.spyOn(canvas, "removeAttribute");
+      stabilizeLiveCanvasIframeDocument(document, 900);
+      expect(removeAttrSpy).not.toHaveBeenCalledWith("data-loom-canvas-backdrop");
+      expect(removeCanvasAttrSpy).not.toHaveBeenCalledWith("data-loom-webgl-overexposed");
+      expect(backdrop.getAttribute("data-loom-canvas-backdrop")).toBe("1");
+      expect(canvas.getAttribute("data-loom-webgl-overexposed")).toBe("1");
+      removeAttrSpy.mockRestore();
+      removeCanvasAttrSpy.mockRestore();
+
       const serialized = serializeDocumentHtml(document);
       expect(serialized).not.toContain("data-loom-canvas-backdrop");
       expect(serialized).not.toContain("data-loom-webgl-overexposed");
@@ -518,5 +532,165 @@ describe("LoomArtifactPreview single-live static screenshot policy", () => {
 
     const measured = measureLiveWebDocumentSize(fakeDoc, 1440, 900, false);
     expect(measured).toEqual({ width: 1440, height: 4619 });
+  });
+
+  it("keeps static thumbnail mounted beneath live iframe and ignores stale async iframe onLoad after src changes", async () => {
+    const uiHost = createLoomCanvasUiHost(STUB_BACKEND, {
+      agentId: "bot-1",
+      locale: "zh-CN",
+    });
+    const renderPreview = uiHost.renderArtifactPreview!;
+    const onVisualReady = vi.fn();
+    const onContentSizeChange = vi.fn();
+
+    let resolveFonts!: () => void;
+    const fontsReady = new Promise<void>((resolve) => {
+      resolveFonts = resolve;
+    });
+
+    const clientWidthSpy = vi
+      .spyOn(HTMLElement.prototype, "clientWidth", "get")
+      .mockReturnValue(600);
+    const clientHeightSpy = vi
+      .spyOn(HTMLElement.prototype, "clientHeight", "get")
+      .mockReturnValue(800);
+
+    try {
+      const renderAt = (src: string, active: boolean) => {
+        act(() => {
+          root?.render(
+            <div style={{ width: 600, height: 800 }}>
+              {renderPreview({
+                src,
+                title: "Race Guard Page",
+                presentation: false,
+                detail: true,
+                nearby: true,
+                active,
+                viewportWidth: 1440,
+                allowPointerEvents: false,
+                onContentSizeChange,
+                onVisualReady,
+                onFrameReady: vi.fn(),
+              })}
+            </div>,
+          );
+        });
+      };
+
+      // 1. Load static thumbnail while unselected
+      renderAt("/api/loom/files/agent/bot-1/outputs/pages/race.html?live=1", false);
+      const staticImg = hostEl?.querySelector<HTMLImageElement>("img:not([data-thumb-preload])");
+      expect(staticImg).not.toBeNull();
+      act(() => {
+        staticImg?.dispatchEvent(new Event("load"));
+      });
+      expect(onVisualReady).toHaveBeenCalledTimes(1);
+
+      // 2. Select card -> live iframe wakes, static <img> remains mounted underneath!
+      renderAt("/api/loom/files/agent/bot-1/outputs/pages/race.html?live=1", true);
+      act(() => {
+        vi.advanceTimersByTime(180);
+      });
+      expect(hostEl?.querySelector("img:not([data-thumb-preload])")).toBe(staticImg);
+      const iframe = hostEl?.querySelector<HTMLIFrameElement>("iframe");
+      expect(iframe).not.toBeNull();
+      expect(iframe?.style.opacity).toBe("0");
+
+      // Stub contentDocument with slow fonts.ready and real 2600px height
+      const fakeDoc = {
+        head: document.createElement("head"),
+        body: {
+          scrollHeight: 2600,
+          hasAttribute: () => false,
+          getAttribute: () => "",
+          querySelectorAll: () => [],
+        },
+        documentElement: { scrollHeight: 2600 },
+        styleSheets: [],
+        fonts: { ready: fontsReady },
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        createElement: (tag: string) => document.createElement(tag),
+      };
+      Object.defineProperty(iframe, "contentDocument", {
+        configurable: true,
+        get: () => fakeDoc,
+      });
+
+      // Fire load on rev 1, then immediately switch src to rev 2 while fonts.ready is still pending
+      act(() => {
+        iframe?.dispatchEvent(new Event("load"));
+      });
+      expect(onContentSizeChange).toHaveBeenCalledWith({ width: 1440, height: 2600 });
+
+      renderAt("/api/loom/files/agent/bot-1/outputs/pages/race.html?live=2", true);
+      await act(async () => {
+        resolveFonts();
+        await Promise.resolve();
+      });
+
+      // Stale rev-1 onLoad must NOT flip rev-2 iframe opaque or emit duplicate onVisualReady
+      expect(hostEl?.querySelector<HTMLIFrameElement>("iframe")?.style.opacity).toBe("0");
+      expect(onVisualReady).toHaveBeenCalledTimes(1);
+
+      // Late static thumbnail dimensions must NOT overwrite the already live-measured 2600px height
+      Object.defineProperty(staticImg, "naturalWidth", { configurable: true, value: 1440 });
+      Object.defineProperty(staticImg, "naturalHeight", { configurable: true, value: 900 });
+      onContentSizeChange.mockClear();
+      act(() => {
+        staticImg?.dispatchEvent(new Event("load"));
+      });
+      expect(onContentSizeChange).not.toHaveBeenCalled();
+    } finally {
+      clientWidthSpy.mockRestore();
+      clientHeightSpy.mockRestore();
+    }
+  });
+
+  it("keeps stabilizer last in <head> for late-injected vh styles and collapses sticky scroll-spacer tracks cleanly", () => {
+    const firstStyle = document.createElement("style");
+    firstStyle.textContent = ".initial-hero { min-height: 100vh; }";
+    document.head.appendChild(firstStyle);
+
+    const track = document.createElement("section");
+    track.style.cssText = "height: 2700px; position: relative;";
+    track.getBoundingClientRect = () =>
+      ({ width: 1440, height: 2700, top: 0, left: 0, right: 1440, bottom: 2700 }) as DOMRect;
+    const stickyStage = document.createElement("div");
+    stickyStage.style.cssText = "position: sticky; top: 0; height: 900px;";
+    stickyStage.getBoundingClientRect = () =>
+      ({ width: 1440, height: 900, top: 0, left: 0, right: 1440, bottom: 900 }) as DOMRect;
+    track.appendChild(stickyStage);
+    document.body.appendChild(track);
+
+    const lateStyle = document.createElement("style");
+    lateStyle.textContent = ".late-tailwind { min-height: 100vh; }";
+
+    try {
+      stabilizeLiveCanvasIframeDocument(document, 900);
+      expect(track.getAttribute("data-loom-canvas-sticky-track")).toBe("1");
+
+      // Simulate Tailwind CDN appending a new stylesheet AFTER the stabilizer
+      document.head.appendChild(lateStyle);
+      stabilizeLiveCanvasIframeDocument(document, 900);
+
+      const stabilizer = document.querySelector("style[data-loom-canvas-stabilizer]");
+      expect(document.head.lastElementChild).toBe(stabilizer);
+      expect(stabilizer?.textContent).toContain(".late-tailwind{min-height:900px !important;}");
+      expect(stabilizer?.textContent).toContain(
+        "[data-loom-canvas-sticky-track='1']{height:auto!important;min-height:0!important;}",
+      );
+
+      // Saving/serializing strips the transient sticky-track attribute so detail view stays intact
+      const serialized = serializeDocumentHtml(document);
+      expect(serialized).not.toContain("data-loom-canvas-sticky-track");
+      expect(serialized).not.toContain("data-loom-canvas-stabilizer");
+    } finally {
+      document.querySelector("style[data-loom-canvas-stabilizer]")?.remove();
+      firstStyle.remove();
+      lateStyle.remove();
+      track.remove();
+    }
   });
 });

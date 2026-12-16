@@ -1,20 +1,22 @@
-import { msg } from "@lingui/core/macro";
-import { useLingui } from "@lingui/react/macro";
 import { formatCleanModelLabel } from "@designpod/canvas-components";
+import type {
+  LoomCliProviderId,
+  LoomMediaConfigSaveInput,
+  LoomMediaConfigSnapshot,
+  LoomMediaModelSpec,
+  LoomMediaModelsResult,
+  LoomMediaProviderId,
+  LoomMediaProviderSpec,
+  LoomMediaTestResult,
+} from "@designpod/canvas-contracts/ipc";
 import {
   getCustomMediaProviderModality,
   isCustomMediaProviderId,
   isDynamicCustomMediaProviderId,
-  type LoomCliProviderId,
-  type LoomMediaConfigSaveInput,
-  type LoomMediaConfigSnapshot,
-  type LoomMediaModelSpec,
-  type LoomMediaModelsResult,
-  type LoomMediaProviderId,
-  type LoomMediaProviderSpec,
-  type LoomMediaTestResult,
 } from "@designpod/canvas-contracts/ipc";
 import { Button, FailureStateCard, humanizeUiError, Spinner, toast } from "@designpod/ui-web";
+import { msg } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import { Check, ExternalLink, RefreshCw, Terminal, Trash2, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useConfirm } from "../../components/ConfirmDialog";
@@ -156,11 +158,7 @@ export function LoomMediaProviderDetailPage({
         credentialsRequired: false,
         supportsCustomModel: true,
         customModelPlaceholder:
-          modality === "video"
-            ? "sora-2"
-            : modality === "music"
-              ? "music-2.0"
-              : "my-image-model",
+          modality === "video" ? "sora-2" : modality === "music" ? "music-2.0" : "my-image-model",
       }),
       id: providerId,
       label: labelDraft.trim() || config?.providers[providerId]?.label?.trim() || defaultLabel,
@@ -323,22 +321,22 @@ export function LoomMediaProviderDetailPage({
       <section className="rounded-2xl border border-border/60 bg-card/95 p-4 shadow-[0_2px_12px_rgba(20,21,24,0.03)] dark:bg-card dark:shadow-none">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <ProviderBrandIcon
                 providerId={spec.id}
                 name={spec.label}
                 kind={spec.transport === "cli" ? "cli" : "media"}
               />
-              <span className="text-body-sm font-semibold text-foreground">
+              <span className="shrink-0 whitespace-nowrap text-body-sm font-semibold text-foreground">
                 {t`Connection & Diagnostics`}
               </span>
               {status.ready ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-muted/60 px-2.5 py-0.5 font-mono text-label text-foreground">
-                  <span className="size-1.5 rounded-full bg-emerald-500" />
-                  {status.statusLabel}
+                <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border/60 bg-muted/60 px-2.5 py-0.5 font-mono text-label text-foreground">
+                  <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" />
+                  <span className="truncate">{status.statusLabel}</span>
                 </span>
               ) : (
-                <span className="rounded-full bg-muted px-2.5 py-0.5 text-label text-muted-foreground">
+                <span className="shrink-0 whitespace-nowrap rounded-full bg-muted px-2.5 py-0.5 text-label text-muted-foreground">
                   {status.statusLabel}
                 </span>
               )}
@@ -500,7 +498,7 @@ export function LoomMediaProviderDetailPage({
 
             <div className="mt-1 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                {isDynamicCustom && Boolean(view) ? (
+                {isDynamicCustom && view ? (
                   <Button
                     type="button"
                     variant="ghost"
@@ -606,9 +604,22 @@ export function LoomMediaProviderDetailPage({
         </section>
       ) : (
         <section className="mt-5 rounded-2xl border border-border/60 bg-card/95 p-4 shadow-[0_2px_12px_rgba(20,21,24,0.03)] dark:bg-card dark:shadow-none">
-          <div className="flex items-center gap-2 text-body-sm font-semibold text-foreground">
-            <Terminal className="size-4 text-muted-foreground" />
-            <span>{t`Local CLI Setup Guide`}</span>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-body-sm font-semibold text-foreground">
+              <Terminal className="size-4 text-muted-foreground" />
+              <span>{t`Local CLI Setup Guide`}</span>
+            </div>
+            {spec.docsUrl ? (
+              <a
+                href={spec.docsUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-label text-muted-foreground hover:text-foreground"
+              >
+                <span>{t`Docs`}</span>
+                <ExternalLink className="size-3" />
+              </a>
+            ) : null}
           </div>
           {spec.id === "codex" ? (
             <>
@@ -632,7 +643,7 @@ export function LoomMediaProviderDetailPage({
                 </div>
               ) : null}
             </>
-          ) : (
+          ) : spec.id === "grok-cli" ? (
             <>
               <ol className="mt-2.5 list-decimal space-y-1.5 ps-4 text-body-sm text-muted-foreground">
                 <li>{t`Ensure Grok CLI is installed locally and \`grok --version\` works in your terminal.`}</li>
@@ -653,6 +664,37 @@ export function LoomMediaProviderDetailPage({
                     className="rounded-full"
                   >
                     {t`Manage Grok CLI install & sign-in`}
+                  </Button>
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <ol className="mt-2.5 list-decimal space-y-1.5 ps-4 text-body-sm text-muted-foreground">
+                <li>
+                  {t`Install locally:`}{" "}
+                  <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-caption text-foreground">
+                    {spec.cliGuide?.installCommand ?? spec.id}
+                  </code>
+                </li>
+                <li>
+                  {t`Sign in with your account (no API key needed):`}{" "}
+                  <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-caption text-foreground">
+                    {spec.cliGuide?.loginCommand ?? `${spec.cliGuide?.binary ?? spec.id} login`}
+                  </code>
+                </li>
+                {spec.cliGuide?.note ? <li>{spec.cliGuide.note}</li> : null}
+              </ol>
+              {onOpenCliProvider && spec.cliGuide?.cliProviderId ? (
+                <div className="mt-3">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => onOpenCliProvider(spec.cliGuide!.cliProviderId!)}
+                    className="rounded-full"
+                  >
+                    {t`Manage ${spec.label} install & sign-in`}
                   </Button>
                 </div>
               ) : null}

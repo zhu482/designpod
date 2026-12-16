@@ -3,12 +3,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { AgentInputImage } from "@designpod/adapter-kit";
 import type { LoomCanvasStore } from "@designpod/studio-engine/canvas-store";
-import {
-  scoreDesignCandidate,
-  tokenizeAndExpandDesignQuery,
-} from "@designpod/studio-engine/design-query-engine";
 import type { LoomInspirationService } from "@designpod/studio-engine/inspiration/inspiration-service";
 import { isPersonalAssetAutoEmbeddable } from "@designpod/studio-engine/inspiration/web-grounding-core";
+import { searchPersonalAssetsWithGraph } from "@designpod/studio-engine/personal-asset-recall";
 import type { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
 import type { ReferenceStrategy } from "@designpod/studio-engine/reference-hub";
 import {
@@ -285,42 +282,39 @@ export async function resolveDesignPacketForArtifact(input: {
   );
   const referenceStrategy = parseReferenceStrategy(
     input.referenceStrategy ?? input.callArgs.reference_strategy,
-    "library_first",
+    "auto",
   );
   const allowAutoPersonal = planLayeredReferenceCounts(referenceStrategy, 3, 0).allowPersonal;
 
-  // Auto-recall high-confidence personal library assets when the main chat didn't explicitly
-  // pass `existing_assets`, so saved brand logos, product photos, and brand docs never sit idle.
+  // Auto-recall high-confidence personal library assets via the single searchPersonalAssetsWithGraph
+  // engine when the main chat didn't explicitly pass `existing_assets`.
   if (allowAutoPersonal && existingAssetInputs.length === 0 && input.queryText?.trim()) {
     try {
-      const expanded = tokenizeAndExpandDesignQuery(input.queryText);
-      if (expanded.groups.length > 0) {
-        const allPersonal = input.personalAssetStore
-          .list()
-          .filter((a) => !a.deletedAt && isPersonalAssetAutoEmbeddable(a));
-        const scoredPersonal = allPersonal
-          .map((asset) => {
-            const hit = scoreDesignCandidate(expanded, [
-              { text: asset.name ?? "", weight: 10 },
-              { text: `${(asset.tags ?? []).join(" ")} ${asset.style ?? ""}`, weight: 8 },
-              { text: `${asset.usage ?? ""} ${asset.prompt ?? ""}`, weight: 5 },
-            ]);
-            if (hit.score < 28 || hit.matchedGroups < 2) return null;
-            const bonus = (asset.favorite ? 2 : 0) + (asset.kind === "image" ? 2 : 0);
-            return { asset, score: hit.score + bonus };
-          })
-          .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry))
-          .sort((a, b) => b.score - a.score)
+      const embeddableAssets = input.personalAssetStore
+        .list()
+        .filter((a) => !a.deletedAt && isPersonalAssetAutoEmbeddable(a));
+      if (embeddableAssets.length > 0) {
+        const assetById = new Map(embeddableAssets.map((asset) => [asset.id, asset]));
+        const recall = await searchPersonalAssetsWithGraph(embeddableAssets, {
+          query: input.queryText.trim(),
+          limit: 6,
+          includeLineage: false,
+        });
+        const minAutoScore = referenceStrategy === "library_only" ? 10 : 14;
+        const selected = recall.hits
+          .filter((hit) => hit.score >= minAutoScore)
+          .map((hit) => assetById.get(hit.assetId))
+          .filter((asset): asset is NonNullable<typeof asset> => Boolean(asset))
           .slice(0, 3);
 
-        if (scoredPersonal.length > 0) {
-          existingAssetInputs = scoredPersonal.map((entry, idx) => ({
+        if (selected.length > 0) {
+          existingAssetInputs = selected.map((asset, idx) => ({
             slot:
-              entry.asset.kind === "image"
+              asset.kind === "image"
                 ? `auto-library-img-${idx + 1}`
                 : `auto-library-doc-${idx + 1}`,
-            assetRef: `personal-asset:${entry.asset.id}`,
-            usage: entry.asset.usage || `自动召回的个人资产库素材（${entry.asset.name}）`,
+            assetRef: `personal-asset:${asset.id}`,
+            usage: asset.usage || `自动召回的个人资产库素材（${asset.name}）`,
           }));
         }
       }

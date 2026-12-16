@@ -278,7 +278,7 @@ async function dispatchTool(
     return refuse(
       refusal(
         "sandbox_unavailable",
-        `${name} requires a computer sandbox which is unavailable in this environment. Use Loom workspace tools (loom_read_file, loom_write_file, loom_read_canvas, loom_generate_media, loom_web_design_kit) or web tools instead.`,
+        `${name} requires a computer sandbox which is unavailable in this environment. Use Loom workspace tools (loom_canvas_query, loom_canvas, loom_webpage, loom_slides, loom_media) or web tools instead.`,
       ),
     );
   }

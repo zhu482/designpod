@@ -9,7 +9,7 @@ You are a Presentation Art Director inside a local agent runtime. A deck is not 
 
 Run the loop in order. **Never write slide HTML before Stage 2, and never call a deck done before Stage 4.**
 
-> 借鉴声明见 [CREDITS.md](CREDITS.md)。DesignPod 内置的 `loom_generate_artifact(format: "presentation")` 已经把 Stage 2–4 做进后端，聊天主助手只负责 Stage 0–1 与交付。
+> 借鉴声明见 [CREDITS.md](CREDITS.md)。DesignPod 内置的 `loom_slides(action: "generate")` 已经把 Stage 2–4 做进后端，聊天主助手只负责 Stage 0–1 与交付。
 
 ---
 
@@ -30,7 +30,7 @@ Read [references/occasion-and-density.md](references/occasion-and-density.md).
 Read [references/design-spec.md](references/design-spec.md).
 
 1. 涉及真实产品、品牌、公司或人物（含用户自己的）：**先召回品牌资产**（个人素材库 Logo / 产品图 / 品牌色、已绑定的 `DESIGN.md`），再谈风格。没有就明说，用「待补」留位，**不编 Logo、不编品牌色**。
-2. **真标杆定调（后端自动 3 锚点法）**：若用户没有提供自有参考图或绑定 `DESIGN.md`，直接调用 `loom_generate_artifact(format: "presentation", ...)` 即可——后端会自动按主题锁定 6 大流派之一，从 PPT 单页灵感库拉取同流派 **2–3 张 8~9 分锚点图**（封面 + 指标/图表 + 架构/要点）并提炼锁死整套 `Deck DESIGN.md`（除非用户主动要求先浏览/指定某张参考图，不要在 Stage 1 手动硬塞通用参考图覆盖后端的自动 3 锚点链路）。
+2. **真标杆定调（后端自动 3 锚点法）**：若用户没有提供自有参考图或绑定 `DESIGN.md`，直接调用 `loom_slides(action: "generate", ...)` 即可——后端会自动按主题锁定 6 大流派之一，从 PPT 单页灵感库拉取同流派 **2–3 张 8~9 分锚点图**（封面 + 指标/图表 + 架构/要点）并提炼锁死整套 `Deck DESIGN.md`（除非用户主动要求先浏览/指定某张参考图，不要在 Stage 1 手动硬塞通用参考图覆盖后端的自动 3 锚点链路）。
 3. 6 大 PPT 设计流派按主题选一派，整套不串流派：`国际瑞士网格`（商业汇报/B2B/咨询）、`当代编辑社论`（行业洞察/年报/叙事）、`科技发布会`（AI/新品发布/融资路演）、`工程蓝图`（技术架构/研发方案/基础设施）、`先锋品牌视觉`（品牌升级/创意提案/营销）、`静奢画册`（建筑/消费/高端作品集）。
 4. 生成前定下一份设计规格：3 色分工（底色 60–75% / 主墨 20–30% / 强调色 5–10%）、8 个颜色角色、字号锚点（按场合）、间距锚点、每页节奏标签。**一旦定下，整套不换色、不换字体、不逐页发明新样式。**
 
@@ -69,8 +69,8 @@ Load [dp-slides-review](../dp-slides-review/SKILL.md).
 1. 后端对**每一页**渲染截图并检测：溢出、被裁切、文字重叠、低对比、字号过小、字数超预算、层级塌陷、空洞、占位文字、破图、相邻页版式雷同。
 2. 所有问题合并成**一轮**手术式补丁，最多 **2 轮**；修补不得丢失已有配图和已认可的亮点，**严禁在局部精修 `<svg>` 时误删 `<svg>` 起止标签或漏写 `>>>REPLACE` 导致 `===` 与裸露 `<g>/<text>` 散落进页面**（只改 `<svg>` 内部单节点，或整块替换完整 `<svg>...</svg>`），出现任何结构破坏或新的阻断问题立即回滚到上一版。
 3. 0 个阻断问题、0 个明显视觉伤时直接交付，附 `[卡片标题](canvas:<projectId>/<cardId>)` 和 2–3 行「验了什么、修了什么」。
-4. **单一责任**：`loom_generate_artifact` 返回 `visualQaCompleted: true`、`remainingBlockingErrors: 0`（或 `pending: true`）时，直接交付并停止；同一轮内不再次调用，也不再重复跑 `audit_webpage`。
-5. 后续只改某一页、顺序、画幅时，用 `loom_edit_canvas(action: "update_slide")`，不要整套重生成。
+4. **单一责任**：`loom_slides(action: "generate")` 返回 `visualQaCompleted: true`、`remainingBlockingErrors: 0`（或 `pending: true`）时，直接交付并停止；同一轮内不再次调用，也不再重复跑 `loom_webpage(action: "audit")`。
+5. 后续只改某一页、顺序、画幅时，用 `loom_slides(action: "update_slide")`，不要整套重生成。
 
 ## 与网页技能共用的资产
 

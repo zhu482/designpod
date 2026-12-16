@@ -43,19 +43,19 @@ function fakeContext(dataDir: string, spaceId = "space-gen-1", botId = "chief"):
 async function callGenerateMedia(ctx: RunContext, args: Record<string, unknown>) {
   let output: unknown;
   const call: ToolCall = {
-    name: "loom_generate_media",
-    args,
+    name: "loom_media",
+    args: { action: "generate", ...args },
     executionId: `exec-${Math.random().toString(36).slice(2)}`,
     finish(result: unknown) {
       output = result;
       return result as never;
     },
   } as unknown as ToolCall;
-  await loomToolHandlers.loom_generate_media!(ctx, call);
+  await loomToolHandlers.loom_media!(ctx, call);
   return output as Record<string, unknown>;
 }
 
-describe("loom_generate_media + confirmed Creative Habits closure", () => {
+describe("loom_media + confirmed Creative Habits closure", () => {
   it("inherits confirmed default imageRatio, materializes personal-asset reference anchors, and respects explicit aspect_ratio override", async () => {
     const dataDir = mkdtempSync(join(tmpdir(), "loom-gen-habits-"));
     tempDirs.push(dataDir);

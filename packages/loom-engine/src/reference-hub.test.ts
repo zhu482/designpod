@@ -32,41 +32,67 @@ afterEach(() => {
 
 describe("reference-hub unified reference orchestration", () => {
   it("parses reference strategies safely and computes exact layered quotas", () => {
+    expect(parseReferenceStrategy("auto")).toBe("auto");
     expect(parseReferenceStrategy("library_first")).toBe("library_first");
     expect(parseReferenceStrategy("LIBRARY_ONLY")).toBe("library_only");
     expect(parseReferenceStrategy("inspiration_only")).toBe("inspiration_only");
     expect(parseReferenceStrategy("off")).toBe("off");
-    expect(parseReferenceStrategy("invalid")).toBe("library_first");
+    expect(parseReferenceStrategy("invalid")).toBe("auto");
     expect(parseReferenceStrategy(undefined, "library_only")).toBe("library_only");
+
+    expect(planLayeredReferenceCounts("auto", 3, 0)).toEqual({
+      allowPersonal: true,
+      allowPublic: true,
+      personalCap: 1,
+      publicNeeded: 3,
+    });
+    expect(planLayeredReferenceCounts("auto", 3, 3)).toEqual({
+      allowPersonal: true,
+      allowPublic: true,
+      personalCap: 1,
+      publicNeeded: 2,
+    });
+    expect(planLayeredReferenceCounts("auto", 6, 6)).toEqual({
+      allowPersonal: true,
+      allowPublic: true,
+      personalCap: 3,
+      publicNeeded: 3,
+    });
 
     expect(planLayeredReferenceCounts("library_first", 3, 0)).toEqual({
       allowPersonal: true,
       allowPublic: true,
+      personalCap: 3,
       publicNeeded: 3,
     });
     expect(planLayeredReferenceCounts("library_first", 3, 1)).toEqual({
       allowPersonal: true,
       allowPublic: true,
+      personalCap: 3,
       publicNeeded: 2,
     });
     expect(planLayeredReferenceCounts("library_first", 3, 3)).toEqual({
       allowPersonal: true,
       allowPublic: true,
+      personalCap: 3,
       publicNeeded: 0,
     });
     expect(planLayeredReferenceCounts("library_only", 3, 0)).toEqual({
       allowPersonal: true,
       allowPublic: false,
+      personalCap: 3,
       publicNeeded: 0,
     });
     expect(planLayeredReferenceCounts("inspiration_only", 3, 2)).toEqual({
       allowPersonal: false,
       allowPublic: true,
+      personalCap: 0,
       publicNeeded: 3,
     });
     expect(planLayeredReferenceCounts("off", 3, 0)).toEqual({
       allowPersonal: false,
       allowPublic: false,
+      personalCap: 0,
       publicNeeded: 0,
     });
   });

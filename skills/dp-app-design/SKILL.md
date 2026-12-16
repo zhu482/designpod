@@ -54,7 +54,7 @@ description: Build runnable desktop SaaS workbenches, B2B dashboards, AI copilot
 ## Stage 4 · 实机渲染体检与定点返修
 
 完成生成后必须验真后再交付：
-- 通过 `loom_web_design_kit(action: "audit_webpage", capture_screenshots: true, ...)` 或 `scripts/verify-app.ts` 进行桌面端 (`1440×900`) / 移动端 (`390×844`) 实机渲染检查：
+- 通过 `loom_webpage(action: "audit", capture_screenshots: true, ...)` 或 `scripts/verify-app.ts` 进行桌面端 (`1440×900`) / 移动端 (`390×844`) 实机渲染检查：
   - 0 控制台/运行时报错；
   - 0 横向滚动溢出（`scrollWidth <= innerWidth`）；
   - 亲自读取并审视渲染截图，核对 8 种风格材质是否到位（液态玻璃有透明折光层、弥散柔光氛围柔和且前卡高对比、精密工程对齐工整等），发现裁切、对比度不足或退化回廉价卡片墙问题，合并成一轮定点修补并复验后交付。

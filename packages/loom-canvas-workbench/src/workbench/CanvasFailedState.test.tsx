@@ -18,6 +18,9 @@ describe("humanizeCanvasFailureReason", () => {
     expect(humanizeCanvasFailureReason("Request timed out after 120s")).toBe(
       "服务响应超时，本次未扣除额度",
     );
+    expect(humanizeCanvasFailureReason("后台生成已中断或超时，请重新生成")).toBe(
+      "后台生成意外中断，请重试",
+    );
     expect(humanizeCanvasFailureReason("HTTP 429 Too Many Requests")).toBe(
       "请求频率受限，请稍后再试",
     );

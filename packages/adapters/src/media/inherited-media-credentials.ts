@@ -1,9 +1,10 @@
-import type { LoomMediaProviderId } from "@designpod/canvas-contracts/ipc";
-import type { ExternalMediaProviderCredential } from "@designpod/studio-engine/media/config-store";
-import { readDisabledCredentialIdsFromDisk } from "@designpod/studio-engine/workspace-settings-reader";
 import type { SecretStore } from "@designpod/adapter-kit";
+import type { LoomMediaProviderId } from "@designpod/canvas-contracts/ipc";
 import { canonicalPiProviderId } from "@designpod/contracts";
 import type { PrismaClient } from "@designpod/db";
+import { runAsSystem } from "@designpod/db";
+import type { ExternalMediaProviderCredential } from "@designpod/studio-engine/media/config-store";
+import { readDisabledCredentialIdsFromDisk } from "@designpod/studio-engine/workspace-settings-reader";
 import { parseModelSecret } from "../models/model-secret.js";
 import { loadStoredModelSecret } from "../models/model-selection.js";
 
@@ -84,11 +85,13 @@ export async function resolveInheritedMediaCredentials(
   const disabledIds = readDisabledCredentialIdsFromDisk(dataDir);
   let rows: Array<{ id: string; userId: string; provider: string; secretId: string }>;
   try {
-    rows = await prisma.userModelCredential.findMany({
-      ...(userId ? { where: { userId } } : {}),
-      select: { id: true, userId: true, provider: true, secretId: true },
-      orderBy: [{ updatedAt: "desc" }],
-    });
+    rows = await runAsSystem("resolve inherited media credentials from user model keys", () =>
+      prisma.userModelCredential.findMany({
+        ...(userId ? { where: { userId } } : {}),
+        select: { id: true, userId: true, provider: true, secretId: true },
+        orderBy: [{ updatedAt: "desc" }],
+      }),
+    );
   } catch {
     return {};
   }
@@ -102,20 +105,23 @@ export async function resolveInheritedMediaCredentials(
       CHAT_PROVIDER_TO_LOOM_MEDIA[rawProvider] ?? CHAT_PROVIDER_TO_LOOM_MEDIA[canonical];
     const mayInferFromUrl =
       !directMediaProvider &&
-      (rawProvider === "openai-compatible" || rawProvider === "openai_compatible" || rawProvider === "custom");
+      (rawProvider === "openai-compatible" ||
+        rawProvider === "openai_compatible" ||
+        rawProvider === "custom");
     if (!directMediaProvider && !mayInferFromUrl) continue;
     if (directMediaProvider && out[directMediaProvider]) continue;
 
     try {
-      const loaded = await loadStoredModelSecret(prisma, secretStore, row.userId, row.secretId);
+      const loaded = await runAsSystem("load inherited media provider secret", () =>
+        loadStoredModelSecret(prisma, secretStore, row.userId, row.secretId),
+      );
       if (loaded.status !== "loaded") continue;
       const parsed = parseModelSecret(loaded.plaintext);
       if (parsed.kind === "api_key" && parsed.key.trim()) {
         if (!directMediaProvider) continue;
         out[directMediaProvider] = { apiKey: parsed.key.trim() };
       } else if (parsed.kind === "openai_compatible" && parsed.apiKey?.trim()) {
-        const mediaProvider =
-          directMediaProvider ?? inferMediaProviderFromBaseUrl(parsed.baseUrl);
+        const mediaProvider = directMediaProvider ?? inferMediaProviderFromBaseUrl(parsed.baseUrl);
         if (!mediaProvider || out[mediaProvider]) continue;
         out[mediaProvider] = {
           apiKey: parsed.apiKey.trim(),

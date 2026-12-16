@@ -60,12 +60,7 @@ export const READ_ONLY_AGENT_TOOLS = new Set([
   "list_secrets",
   "cloud_agent_status",
   "purchase_status",
-  "loom_list_projects",
-  "loom_read_canvas",
-  "loom_read_file",
-  "loom_list_media_models",
-  "loom_list_workflows",
-  "loom_search_library_assets",
+  "loom_canvas_query",
 ]);
 
 /**
@@ -187,6 +182,8 @@ export function selectBuiltinToolsForRun(options: {
   cloudAgentCleanupEnabled?: boolean;
   /** The run's user connected a payment wallet. */
   paymentWalletEnabled?: boolean;
+  /** Legacy Rakazo Pages tool; off by default because loom_webpage supersedes it. */
+  legacySavePageEnabled?: boolean;
   mediaImagesEnabled?: boolean;
   mediaVideoEnabled?: boolean;
   /** The deployment configured paid data services. */
@@ -263,6 +260,7 @@ export function selectBuiltinToolsForRun(options: {
           (ownerStartedRun || approvalCardExpires(options.trigger)))) &&
       (ownerStartedRun || (tool.name !== "update_preferences" && tool.name !== "feedback")) &&
       (options.paymentWalletEnabled || !PURCHASE_TOOL_NAMES.has(tool.name)) &&
+      (options.legacySavePageEnabled || tool.name !== "save_page") &&
       (options.mediaImagesEnabled || tool.name !== "generate_image") &&
       (options.mediaVideoEnabled || tool.name !== "generate_video") &&
       (options.paidServicesEnabled || tool.name !== "service_call") &&

@@ -16,8 +16,8 @@ vi.mock("@xyflow/react", () => ({
 }));
 
 import { setAgentTaskSubmitter } from "../platform/agent-bridge";
-import { setArtifactOpener } from "../platform/artifact-bridge";
 import { setCanvasHostContext } from "../platform/api-base";
+import { setArtifactOpener } from "../platform/artifact-bridge";
 import { CanvasCompatProvider } from "../platform/canvas-compat";
 import { CanvasLocaleProvider } from "../platform/canvas-locale";
 import type { CanvasUiHost } from "../platform/ui-host";
@@ -1040,5 +1040,108 @@ describe("All canvas card composers & silent submissions", () => {
     expect(container.textContent).toContain("进入详情可视化精修，或在下方让 AI 生成网页");
     expect(container.querySelector('[data-testid="canvas-preview-missing"]')).toBeNull();
     expect(container.querySelector('[data-testid="canvas-preview-loading"]')).toBeNull();
+  });
+
+  it("double-buffers streaming preview into final preview without unmounting stream iframe or flashing blank", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === "HEAD") {
+          return new Response(null, { status: 200, headers: { etag: '"v1"' } });
+        }
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }),
+    );
+
+    let fireVisualReady: (() => void) | undefined;
+    const uiHostOverride: Partial<CanvasUiHost> = {
+      renderArtifactPreview: ({ src, onVisualReady }) => {
+        fireVisualReady = onVisualReady;
+        return (
+          <div data-testid="final-preview-host" data-src={src}>
+            final-preview
+          </div>
+        );
+      },
+    };
+
+    const cardId = "basic-handoff-page-1";
+    progressiveHtmlStreamStore.pushHtml(
+      cardId,
+      "<!doctype html><html><body><section><h1>Streaming Hero</h1></section></body></html>",
+      "正在实时构建页面…",
+    );
+
+    const runningNode: CanvasBasicNode = {
+      id: cardId,
+      kind: "page",
+      x: 0,
+      y: 0,
+      width: 640,
+      height: 496,
+      title: "流式交接测试",
+      artifactFormat: "html",
+      generation: {
+        requestId: "req-handoff-1",
+        status: "running",
+        previewPath: "outputs/pages/handoff.html",
+      },
+    };
+
+    await renderBasicNode(runningNode, vi.fn(), undefined, uiHostOverride);
+
+    const streamIframeDuringRun = container.querySelector<HTMLIFrameElement>(
+      "iframe.basic-output-live-preview",
+    );
+    expect(streamIframeDuringRun).not.toBeNull();
+    expect(container.querySelector('[data-testid="final-preview-host"]')).toBeNull();
+
+    // Backend commits v1 and flips generation.status -> "succeeded"
+    const completedNode: CanvasBasicNode = {
+      ...runningNode,
+      projectFilePath: "outputs/pages/handoff.html",
+      artifact: {
+        id: "project-file:outputs/pages/handoff.html",
+        projectId: "proj-test",
+        title: "流式交接测试",
+        summary: "网页产物",
+        renderer: "html",
+        preview: { artifactFormat: "html" },
+        resource: {
+          kind: "project-file",
+          path: "outputs/pages/handoff.html",
+          mimeType: "text/html",
+        },
+        capabilities: ["edit", "export", "download"],
+        status: "ready",
+        updatedAt: "2026-12-16T00:00:00.000Z",
+      },
+      generation: {
+        requestId: "req-handoff-1",
+        status: "succeeded",
+        previewPath: "outputs/pages/handoff.html",
+      },
+    };
+
+    await renderBasicNode(completedNode, vi.fn(), undefined, uiHostOverride);
+
+    // Same streaming iframe instance stays mounted underneath while final preview loads at opacity: 0
+    const streamIframeDuringHandoff = container.querySelector<HTMLIFrameElement>(
+      "iframe.basic-output-live-preview",
+    );
+    expect(streamIframeDuringHandoff).toBe(streamIframeDuringRun);
+    const finalHost = container.querySelector<HTMLElement>('[data-testid="final-preview-host"]');
+    expect(finalHost).not.toBeNull();
+    expect(finalHost?.parentElement?.style.opacity).toBe("0");
+    expect(typeof fireVisualReady).toBe("function");
+
+    // Once final preview paints and signals visual readiness, handoff lifts cleanly
+    await act(async () => {
+      fireVisualReady?.();
+      await Promise.resolve();
+    });
+    expect(container.querySelector("iframe.basic-output-live-preview")).toBeNull();
+    expect(finalHost?.parentElement?.style.opacity).toBe("");
+    expect(finalHost?.parentElement?.style.position).toBe("absolute");
   });
 });

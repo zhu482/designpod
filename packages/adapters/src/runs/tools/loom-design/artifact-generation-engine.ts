@@ -1,16 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import sharp from "sharp";
+import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import type {
   DesignSystemAsset,
   DesignSystemAssetSummary,
 } from "@designpod/canvas-contracts/design-system";
 import type { LoomCanvasRecord, LoomJsonValue } from "@designpod/canvas-contracts/ipc";
+import { isLoomMediaProviderReady } from "@designpod/canvas-contracts/ipc";
+import { abortableDelay } from "@designpod/core";
+import { getLogger } from "@designpod/logging";
 import type { LoomCanvasStore } from "@designpod/studio-engine/canvas-store";
 import { applyQueuedOp } from "@designpod/studio-engine/canvas-store";
 import { summarizeAsset } from "@designpod/studio-engine/design-system";
 import { getLoomMediaModelsCatalog } from "@designpod/studio-engine/media/models";
+import type { ReferenceStrategy } from "@designpod/studio-engine/reference-hub";
 import type {
   DeckReadingMode,
   HydratedInspirationReference,
@@ -22,7 +26,6 @@ import type {
   WebDesignReferenceResolution,
   WebpageTrack,
 } from "@designpod/studio-engine/web-design";
-import type { ReferenceStrategy } from "@designpod/studio-engine/reference-hub";
 import {
   buildAppGeneratorInstructions,
   buildArtDirectedImagePrompt,
@@ -41,17 +44,17 @@ import {
   selectDeckMotionProfile,
   shouldAttachAppUiCraft,
 } from "@designpod/studio-engine/web-design";
+import sharp from "sharp";
+import { normalizeReferenceImageForModel } from "../../../media/tool-result-image.js";
+import { createIdleWatchdog } from "../../../models/model-oneshot.js";
+import type { DesignSystemMediaDna } from "./brand-media-director.js";
+import { extractDesignSystemMediaDna } from "./brand-media-director.js";
+import { buildDeckImageSlotProtocol, buildDeckPromptHeader } from "./deck-prompt.js";
 import type { GeneratedImageSurfaceReport } from "./image-surface-probe.js";
 import {
   formatImageSurfaceDirective,
   inspectGeneratedImageSurface,
 } from "./image-surface-probe.js";
-import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
-import { getLogger } from "@designpod/logging";
-import { normalizeReferenceImageForModel } from "../../../media/tool-result-image.js";
-import type { DesignSystemMediaDna } from "./brand-media-director.js";
-import { extractDesignSystemMediaDna } from "./brand-media-director.js";
-import { buildDeckImageSlotProtocol, buildDeckPromptHeader } from "./deck-prompt.js";
 import type { ComplexSlideStructureRef } from "./presentation-pipeline.js";
 import type { SlideOutline, SlideOutlineSlide } from "./slide-outline.js";
 import { formatSlideOutlineBlock } from "./slide-outline.js";
@@ -95,8 +98,10 @@ export {
   planSlideOutline,
   type SlideOutline,
 } from "./slide-outline.js";
+
 import type { WebpageHeroImageSlot } from "./webpage-process-planner.js";
 
+export { resolveDesignSystemFromCanvasState } from "../run-tools-loom-canvas-query.js";
 export {
   formatWebpageBlueprintMarkdown,
   formatWebpageBlueprintPromptBlock,
@@ -439,7 +444,7 @@ function buildImageTreatmentCssGuidance(
     case "editorial-shape":
       return `形态【建筑感非矩形画幅 editorial-shape】：告别死板 1px 矩形邮票框！使用拱门（\`border-radius: 999px 999px 0 0\`）、45° 建筑切角（\`clip-path: polygon(0 0, 100% 0, 100% calc(100% - 40px), calc(100% - 40px) 100%, 0 100%)\`）、胶囊或贴死右侧/底部的无框纯出血画幅。`;
     case "illustrated-plate":
-      return `形态【版画/地图图版 illustrated-plate】：这是一张同底色极简版画/历史地图/建筑遗址图版（画内无文字）。**严禁画矩形边框**，用柔滑边缘羽化（\`mask-image: radial-gradient(ellipse 84% 84% at 50% 50%, #000 58%, transparent 100%)\`）融进 \`${ground}\`，并在其上层用真实可编辑的 HTML \`<span>\` 标注 + 极细 1px 指示线标出核心地名/部位/年代！`;
+      return `形态【版画/地图图版 illustrated-plate】：这是一张同底色极简版画/历史地图/建筑遗址图版（画内无文字）。**严禁画矩形边框**，用柔滑边缘羽化（\`mask-image: radial-gradient(ellipse 84% 84% at 50% 50%, #000 58%, transparent 100%)\`）融进 \`${ground}\`，说明文字与地名/部位条目放在图外侧结构化排版（严禁在图上盲贴 \`position: absolute\` 覆盖文字）！`;
     default:
       return `形态【编辑级无框构图】：避免千篇一律的 1px 矩形框，优先用边缘羽化融底、贴边纯出血或建筑感裁切。`;
   }
@@ -1270,6 +1275,7 @@ export function buildLoomArtifactPrompt(input: {
         styleAuthorityNote,
         mediaLaneNote,
         "3. 交付硬门槛：首屏立即可见（禁 opacity: 0 死坑）、文字零重叠碰撞、至少 1 处真实可操作交互、390px 移动端 0px 横向溢出。",
+        "4. 语言锁定：页面所有可见标题、导航、按钮、正文与交互文案必须严格跟随用户创作要求的语言（中文需求写自然中文，严禁因参考设计系统或配图提示词为英文而把页面写偏成英文）。",
       ].join("\n"),
     );
   }
@@ -1300,13 +1306,12 @@ export function buildLoomArtifactPrompt(input: {
   const isAppReference = isAppUiPrompt || Boolean(appVariant);
 
   const shouldInjectMotionRecipe =
-    input.format === "presentation" ||
-    (input.format === "webpage" &&
-      !isAppUiPrompt &&
-      (!isL1VisualRef ||
-        input.preferredTier === "full-media" ||
-        input.preferredTier === "code-only" ||
-        Boolean(input.pendingVideoSlots?.length)));
+    input.format === "webpage" &&
+    !isAppUiPrompt &&
+    (!isL1VisualRef ||
+      input.preferredTier === "full-media" ||
+      input.preferredTier === "code-only" ||
+      Boolean(input.pendingVideoSlots?.length));
 
   if (shouldInjectMotionRecipe) {
     const routed = resolveMotionRecipe({
@@ -1328,9 +1333,10 @@ export function buildLoomArtifactPrompt(input: {
         `${idx + 1}. [${img.slot}] URL: \`${img.url}\`（画面说明：${img.prompt.slice(0, 120)}）`,
     );
     lines.push(
-      `[已为你准备好的真实配图资源（请直接以 <img src="..."> 嵌入页面对应位置，勿改写路径，也勿虚构其他图片路径）]\n${imageLines.join("\n")}`,
+      `[已为你准备好的真实配图资源（请直接以 <img src="..."> 嵌入页面对应位置，勿改写路径）]\n${imageLines.join("\n")}`,
     );
-  } else if (input.format !== "document" && input.pendingImageSlots?.length) {
+  }
+  if (input.format !== "document" && input.pendingImageSlots?.length) {
     const slotLines = input.pendingImageSlots.map(
       (spec, idx) =>
         `${idx + 1}. 槽位 \`${spec.slot}\`（比例 ${spec.aspectRatio ?? "16:9"}，画面：${spec.prompt.slice(0, 120)}）→ 必须写为 \`<div data-loom-img-slot="${spec.slot}" style="aspect-ratio:${(spec.aspectRatio ?? "16:9").replace(":", "/")};width:100%;overflow:hidden;"></div>\``,
@@ -1356,6 +1362,7 @@ export function buildLoomArtifactPrompt(input: {
     );
   } else if (
     input.format === "presentation" &&
+    !input.generatedImages?.length &&
     input.mediaCapabilities?.hasImage &&
     input.preferredTier !== "code-only"
   ) {
@@ -1414,7 +1421,11 @@ export function buildLoomArtifactPrompt(input: {
   }
 
   if (input.format === "webpage") {
-    const optionalAddons = loadOptionalWebCraftAddons(input.prompt, input.title);
+    // App craft core is already mounted once in `buildAppGeneratorInstructions(...)` system prefix;
+    // avoid injecting the same 91-line handbook a second time into the user prompt.
+    const optionalAddons = loadOptionalWebCraftAddons(input.prompt, input.title, undefined, {
+      skipAppCraft: Boolean(isAppReference),
+    });
     if (optionalAddons) {
       lines.push(optionalAddons);
     }
@@ -1596,6 +1607,7 @@ export interface LoomMediaCapabilityProbeHost {
     readonly cliStatus?: {
       readonly codex?: { readonly available?: boolean };
       readonly grok?: { readonly available?: boolean };
+      readonly providers?: Readonly<Record<string, { readonly available?: boolean } | undefined>>;
     };
     readonly providers?: Record<string, { readonly configured?: boolean } | undefined>;
   }>;
@@ -1618,15 +1630,7 @@ export async function detectLoomMediaCapabilities(
       Promise.resolve(getLoomMediaModelsCatalog()),
       mediaService.getConfig(),
     ]);
-    const isReady = (providerId: string): boolean => {
-      if (providerId === "codex" || providerId === "codex-cli") {
-        return Boolean(mediaCfg.cliStatus?.codex?.available);
-      }
-      if (providerId === "grok-cli") {
-        return Boolean(mediaCfg.cliStatus?.grok?.available);
-      }
-      return Boolean(mediaCfg.providers?.[providerId]?.configured);
-    };
+    const isReady = (providerId: string): boolean => isLoomMediaProviderReady(mediaCfg, providerId);
     const readyImages = catalog.image.filter((m) => isReady(m.provider));
     const readyVideos = catalog.video.filter((m) => isReady(m.provider));
     const activeDefaultModel =
@@ -1914,43 +1918,59 @@ export async function runStreamingHtmlArtifactGeneration(
     const effectiveGeneratorModel: AgentRunModel = shouldCapThinkingLow
       ? { ...input.runModel, thinkingLevel: "low" }
       : input.runModel;
-    for await (const event of input.runtime.run(
-      {
-        botId: input.botId,
-        threadId: passRunId,
-        runId: passRunId,
-        model: effectiveGeneratorModel,
-        instructions: instructionsToSend,
-        prompt: promptToSend,
-        ...(withImages.length > 0 ? { currentTurnImages: [...withImages] } : {}),
-        history: [],
-        tools: [],
-        allowSilentEmpty: false,
-        usageOperationKind: "answer",
-      },
-      {
-        operationId: passRunId,
-        traceId: input.traceId ?? passRunId,
-        spaceId: input.spaceId,
-        userId: input.userId,
-        botId: input.botId,
-        runId: passRunId,
-        ...(input.signal ? { signal: input.signal } : {}),
-      },
-    )) {
-      input.onActivity?.();
-      eventCounts[event.type] = (eventCounts[event.type] ?? 0) + 1;
-      if (event.type === "text" && event.text) {
-        chunks.push(event.text);
-        accumulated += event.text;
-        if (enablePreview) {
-          await maybePushStreamingPreview(false);
-        } else {
-          launchDeclaredStreamSlots(accumulated);
+    // Bound a single hung attempt to 2 minutes of complete silence (no events at all) so a
+    // stalled upstream connection triggers automatic retry instead of blocking for 5+ minutes.
+    const passIdleTimeoutMs = process.env.VITEST ? 0 : 120_000;
+    const passWatchdog =
+      passIdleTimeoutMs > 0
+        ? createIdleWatchdog(passIdleTimeoutMs, input.signal ? [input.signal] : [])
+        : undefined;
+    const passSignal = passWatchdog?.signal ?? input.signal;
+    try {
+      for await (const event of input.runtime.run(
+        {
+          botId: input.botId,
+          threadId: passRunId,
+          runId: passRunId,
+          model: effectiveGeneratorModel,
+          instructions: instructionsToSend,
+          prompt: promptToSend,
+          ...(withImages.length > 0 ? { currentTurnImages: [...withImages] } : {}),
+          history: [],
+          tools: [],
+          allowSilentEmpty: false,
+          usageOperationKind: "answer",
+        },
+        {
+          operationId: passRunId,
+          traceId: input.traceId ?? passRunId,
+          spaceId: input.spaceId,
+          userId: input.userId,
+          botId: input.botId,
+          runId: passRunId,
+          ...(passSignal ? { signal: passSignal } : {}),
+        },
+      )) {
+        passWatchdog?.touch();
+        input.onActivity?.();
+        eventCounts[event.type] = (eventCounts[event.type] ?? 0) + 1;
+        if (event.type === "text" && event.text) {
+          chunks.push(event.text);
+          accumulated += event.text;
+          if (enablePreview) {
+            await maybePushStreamingPreview(false);
+          } else {
+            launchDeclaredStreamSlots(accumulated);
+          }
+        } else if (event.type === "done" && typeof event.text === "string" && event.text.trim()) {
+          doneText = event.text;
         }
-      } else if (event.type === "done" && typeof event.text === "string" && event.text.trim()) {
-        doneText = event.text;
       }
+    } finally {
+      passWatchdog?.stop();
+    }
+    if (passWatchdog?.signal.aborted && !input.signal?.aborted) {
+      throw new Error("Model stream stalled without output");
     }
     if (enablePreview) {
       await maybePushStreamingPreview(true);
@@ -2049,7 +2069,9 @@ export async function runStreamingHtmlArtifactGeneration(
       : undefined;
   const isTransientStreamErr = (err: unknown): boolean => {
     const msg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
-    return /TransientModelError|UND_ERR_SOCKET|other side closed|ECONNRESET|terminated/i.test(msg);
+    return /TransientModelError|UND_ERR_SOCKET|other side closed|ECONNRESET|ETIMEDOUT|terminated|fetch failed|socket hang up|Model stream (?:idle timeout|stalled)|timed out|\b(?:502|503|504)\b|overloaded/i.test(
+      msg,
+    );
   };
   let firstPass: { readonly rawOutput: string; readonly diag: GeneratorPassDiag };
   try {
@@ -2062,10 +2084,38 @@ export async function runStreamingHtmlArtifactGeneration(
         imageCount: slide1RefImages.length,
         error: err instanceof Error ? err.message : String(err),
       });
-      await new Promise((r) => setTimeout(r, 1500));
-      firstPass = await runGeneratorPass(slide1RefImages, primaryPrompt, {
+      await abortableDelay(1_500, input.signal);
+      try {
+        firstPass = await runGeneratorPass(slide1RefImages, primaryPrompt, {
+          ...firstPassOpts,
+          runIdSuffix: `${firstPassOpts?.runIdSuffix ?? "gen"}-retry1`,
+        });
+      } catch (retryErr) {
+        if (!input.signal?.aborted && slide1RefImages.length > 0) {
+          getLogger().warn("loom_artifact.vision_pass_failed_falling_back_text", {
+            format: input.format,
+            model: `${input.runModel.provider}/${input.runModel.id}`,
+            imageCount: slide1RefImages.length,
+            error: retryErr instanceof Error ? retryErr.message : String(retryErr),
+          });
+          firstPass = await runGeneratorPass([], primaryPrompt, {
+            ...firstPassOpts,
+            runIdSuffix: `${firstPassOpts?.runIdSuffix ?? "gen"}-textrecovery`,
+          });
+        } else {
+          throw retryErr;
+        }
+      }
+    } else if (!input.signal?.aborted && slide1RefImages.length > 0) {
+      getLogger().warn("loom_artifact.vision_pass_error_falling_back_text", {
+        format: input.format,
+        model: `${input.runModel.provider}/${input.runModel.id}`,
+        imageCount: slide1RefImages.length,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      firstPass = await runGeneratorPass([], primaryPrompt, {
         ...firstPassOpts,
-        runIdSuffix: `${firstPassOpts?.runIdSuffix ?? "gen"}-retry1`,
+        runIdSuffix: `${firstPassOpts?.runIdSuffix ?? "gen"}-textrecovery`,
       });
     } else {
       throw err;
@@ -2757,6 +2807,7 @@ export async function ensureDesignSystemCardLinkedOnCanvas(input: {
   readonly asset: DesignSystemAsset;
   readonly targetCardId: string;
   readonly replaceExistingDesignSystemEdges?: boolean;
+  readonly existingSnapshot?: LoomCanvasRecord;
 }): Promise<{
   readonly nodeId: string;
   readonly revision: number;
@@ -2765,12 +2816,13 @@ export async function ensureDesignSystemCardLinkedOnCanvas(input: {
   const targetId = input.targetCardId.trim();
   if (!targetId || !input.asset.id.trim()) return null;
   const projectId = input.projectId.trim() || "default";
-  const summary = summarizeAsset(input.asset);
+  const snapshot =
+    input.existingSnapshot ?? (summarizeAsset(input.asset) as unknown as LoomJsonValue);
   const op: LoomCanvasRecord = {
     type: "add-design-system",
     designSystemId: input.asset.id,
     title: input.asset.name,
-    designSystemSnapshot: summary as unknown as LoomJsonValue,
+    designSystemSnapshot: snapshot,
     text: input.asset.markdown,
     targetCardIds: [targetId],
     replaceDesignSystemEdges: input.replaceExistingDesignSystemEdges ?? true,

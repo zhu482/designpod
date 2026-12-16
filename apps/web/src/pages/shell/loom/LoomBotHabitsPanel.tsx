@@ -1,30 +1,24 @@
-import type { MessageDescriptor } from "@lingui/core";
-import { msg } from "@lingui/core/macro";
-import { useLingui } from "@lingui/react/macro";
 import type {
   LoomBotHabitsOverview,
   LoomHabitAnchorAsset,
   LoomHabitCertifiedImage,
   LoomHabitRuleType,
   LoomHabitStyleRule,
-  LoomHabitToolItem,
   LoomHabitVisualBoard,
+  LoomVisualHabitType,
 } from "@designpod/canvas-contracts/habits";
-import { DESIGNPOD_HABIT_LIMITS, DESIGNPOD_HABIT_TYPES } from "@designpod/canvas-contracts/habits";
-import { Input, Textarea } from "@designpod/ui-web";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Check,
-  Image as ImageIcon,
-  Pencil,
-  Pin,
-  Plus,
-  RotateCcw,
-  Sparkles,
-  Trash2,
-  X,
-} from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+  DESIGNPOD_HABIT_LIMITS,
+  DESIGNPOD_VISUAL_HABIT_TYPES,
+} from "@designpod/canvas-contracts/habits";
+import { Input, Textarea } from "@designpod/ui-web";
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, Image as ImageIcon, Pencil, Plus, Sparkles, Trash2, X } from "lucide-react";
+import type { ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useConfirm } from "../../../components/ConfirmDialog";
 import {
@@ -35,7 +29,7 @@ import {
   getLoomBotHabits,
   listLoomBotHabitCertifiedImages,
   synthesizeLoomBotHabits,
-  updateLoomBotHabitToolbox,
+  updateLoomBotHabitSettings,
   upsertLoomBotHabitStyleRule,
   upsertLoomBotHabitVisualBoard,
 } from "../../../lib/loom/loom-habits-client";
@@ -62,65 +56,81 @@ const LEGACY_DEFAULT_SCENES: Record<LoomHabitRuleType, string> = {
 };
 
 const DEFAULT_HABIT_SCENE_LABELS: Record<string, MessageDescriptor> = {
-  "灵感参考偏好": msg`Inspiration Reference`,
-  "网页视觉品质": msg`Webpage Visual Quality`,
-  "网页结构": msg`Webpage Structure`,
-  "风格尝试偏好": msg`Style Exploration`,
-  "常用视觉参考": msg`Frequent Visual References`,
-  "图像创作": msg`Image Creation`,
-  "演示汇报": msg`Presentations`,
-  "网页与界面": msg`Web & UI`,
-  "文案与表达": msg`Copywriting`,
-  "图片通用": msg`General (Image)`,
+  灵感参考偏好: msg`Inspiration Reference`,
+  网页视觉品质: msg`Webpage Visual Quality`,
+  网页结构: msg`Webpage Structure`,
+  风格尝试偏好: msg`Style Exploration`,
+  常用视觉参考: msg`Frequent Visual References`,
+  图像创作: msg`Image Creation`,
+  演示汇报: msg`Presentations`,
+  网页与界面: msg`Web & UI`,
+  文案与表达: msg`Copywriting`,
+  图片通用: msg`General (Image)`,
   "PPT 通用": msg`General (Slides)`,
-  "网页通用": msg`General (Webpage)`,
-  "文案通用": msg`General (Copy)`,
+  网页通用: msg`General (Webpage)`,
+  文案通用: msg`General (Copy)`,
 };
 
 const RULE_PLACEHOLDERS: Record<LoomHabitRuleType, MessageDescriptor> = {
-  image: msg`e.g., Leave breathing room and avoid crowding the image with long blocks of text`,
-  slides: msg`e.g., Put the key takeaway in the title, max 3 bullet points per slide`,
-  webpage: msg`e.g., Highlight one primary CTA above the fold with generous spacing between sections`,
+  image: msg`e.g., Prefer 3:4 for social covers and 16:9 for hero banners; keep clean whitespace without text clutter`,
+  slides: msg`e.g., Put the key takeaway in each title, max 3 bullets per slide, prefer charts and PPTX export`,
+  webpage: msg`e.g., Favor our minimal hairline design system, one clear hero CTA, and generous section spacing`,
   text: msg`e.g., Lead with the conclusion, skip filler, and keep paragraphs short`,
 };
 
 const RULE_STARTER_EXAMPLES: Record<LoomHabitRuleType, readonly MessageDescriptor[]> = {
   image: [
-    msg`Leave breathing room and whitespace`,
-    msg`Avoid packing large blocks of text into images`,
-    msg`Avoid oversaturated neon colors`,
+    msg`Prefer 3:4 for social posts and 16:9 for wide banners, keeping generous breathing room`,
+    msg`Keep generated images clean without long blocks of embedded text`,
+    msg`Favor natural soft lighting and matte tactile materials, avoiding oversaturated neon`,
   ],
   slides: [
-    msg`One key takeaway per slide`,
-    msg`Max 3 bullets per slide, prefer visual charts`,
-    msg`Restrained palette, at most two primary colors`,
+    msg`Lead every slide title with the core takeaway and keep at most 3 points per slide`,
+    msg`Prefer visual charts and split layouts over dense text blocks`,
+    msg`Use a restrained light palette with one accent color, commonly exported as PPTX`,
   ],
   webpage: [
-    msg`Keep the hero focused and minimal`,
-    msg`Clear card hierarchy with generous whitespace`,
+    msg`Keep the hero focused on one primary action with generous whitespace between sections`,
+    msg`Prefer hairline grids or soft elevated cards over loud background gradients`,
+    msg`Use clean sans-serif hierarchy and avoid decorative motion that distracts from reading`,
   ],
-  text: [
-    msg`Lead with the conclusion, skip filler`,
-    msg`Keep paragraphs short and scannable`,
-  ],
+  text: [msg`Lead with the conclusion, skip filler`, msg`Keep paragraphs short and scannable`],
 };
 
-const BASE_ASPECT_RATIOS = ["1:1", "3:4", "4:3", "16:9", "9:16"] as const;
-const BASE_EXPORT_FORMATS = ["PNG", "PDF", "PPTX", "HTML"] as const;
+function cleanAvoidText(raw: string | null | undefined): string {
+  if (!raw) return "";
+  return raw
+    .trim()
+    .replace(/^(尽量避免|避免|请避免|忌用|忌|avoid)\s*[:：]?\s*/i, "")
+    .trim();
+}
 
-function ThumbImage({ src, alt, className }: { src: string; alt: string; className: string }) {
+function ThumbImage({
+  src,
+  alt,
+  className,
+  onBroken,
+}: {
+  src: string;
+  alt: string;
+  className: string;
+  onBroken?: () => void;
+}) {
   const [failed, setFailed] = useState(false);
   return (
     <div
       title={alt}
-      className={`flex items-center justify-center overflow-hidden border border-border/50 bg-muted/60 text-muted-foreground ${className}`}
+      className={`flex items-center justify-center overflow-hidden border border-border/45 bg-muted/50 text-muted-foreground ${className}`}
     >
       {!failed ? (
         <img
           src={src}
           alt={alt}
           className="size-full object-cover"
-          onError={() => setFailed(true)}
+          onError={() => {
+            setFailed(true);
+            onBroken?.();
+          }}
         />
       ) : (
         <ImageIcon className="size-4 opacity-50" />
@@ -130,20 +140,29 @@ function ThumbImage({ src, alt, className }: { src: string; alt: string; classNa
 }
 
 function AnchorStrip({ anchors }: { anchors: readonly LoomHabitAnchorAsset[] }) {
-  if (anchors.length === 0) return null;
+  const [brokenIds, setBrokenIds] = useState<ReadonlySet<string>>(() => new Set());
+  const visible = anchors
+    .filter((a) => Boolean(a.contentUrl?.trim()) && !brokenIds.has(a.assetId))
+    .slice(0, 3);
+  if (visible.length === 0) return null;
   const cols =
-    anchors.length === 1 ? "grid-cols-1" : anchors.length === 2 ? "grid-cols-2" : "grid-cols-3";
+    visible.length === 1 ? "grid-cols-1" : visible.length === 2 ? "grid-cols-2" : "grid-cols-3";
+  const heightClass = visible.length === 1 ? "h-28" : visible.length === 2 ? "h-24" : "h-20";
   return (
     <div className={`grid gap-2 ${cols}`}>
-      {anchors.slice(0, 3).map((anchor) => (
+      {visible.map((anchor) => (
         <ThumbImage
           key={anchor.assetId}
           src={anchor.contentUrl}
           alt={anchor.name}
-          className={
-            anchors.length === 1
-              ? "aspect-[16/9] w-full rounded-xl"
-              : "aspect-[4/3] w-full rounded-xl"
+          className={`${heightClass} w-full rounded-xl`}
+          onBroken={() =>
+            setBrokenIds((prev) => {
+              if (prev.has(anchor.assetId)) return prev;
+              const next = new Set(prev);
+              next.add(anchor.assetId);
+              return next;
+            })
           }
         />
       ))}
@@ -192,7 +211,7 @@ function HabitModalShell({
       aria-modal="true"
       aria-label={title}
       data-testid={testId}
-      className="fixed inset-0 z-[var(--z-modal,60)] flex items-center justify-center p-4 sm:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
     >
       <button
         type="button"
@@ -276,8 +295,7 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
   const { confirm, dialog: confirmDialog } = useConfirm();
   const [notice, setNotice] = useState<{ tone: "info" | "error"; text: string } | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
-  const [activeType, setActiveType] = useState<LoomHabitRuleType>("image");
-  const [showMutedTools, setShowMutedTools] = useState(false);
+  const [activeType, setActiveType] = useState<LoomVisualHabitType>("image");
 
   const [boardDraft, setBoardDraft] = useState<{
     id?: string;
@@ -324,7 +342,8 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
       if (okText) setNotice({ tone: "info", text: okText });
       return true;
     } catch (error) {
-      const msg = error instanceof Error ? error.message : t`Action failed. Please try again later.`;
+      const msg =
+        error instanceof Error ? error.message : t`Action failed. Please try again later.`;
       if (opts?.inModal) setModalError(msg);
       else setNotice({ tone: "error", text: msg });
       return false;
@@ -360,7 +379,8 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
     } catch (error) {
       setNotice({
         tone: "error",
-        text: error instanceof Error ? error.message : t`Failed to summarize. Please try again later.`,
+        text:
+          error instanceof Error ? error.message : t`Failed to summarize. Please try again later.`,
       });
     } finally {
       setBusy(false);
@@ -448,8 +468,10 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
     setNotice(null);
     setModalError(null);
     setBoardDraft(null);
-    const targetType = rule?.type ?? activeType;
-    setActiveType(targetType);
+    const targetType: LoomHabitRuleType = rule?.type ?? activeType;
+    if (targetType === "image" || targetType === "slides" || targetType === "webpage") {
+      setActiveType(targetType);
+    }
     setRuleDraft({
       id: rule?.id,
       fromPending: rule?.status === "pending",
@@ -462,7 +484,7 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
   const saveRuleDraft = async () => {
     if (!ruleDraft) return;
     if (!ruleDraft.text.trim()) {
-      setModalError(t`Please write a specific creation rule before saving`);
+      setModalError(t`Please write a preference description before saving`);
       return;
     }
     const scene = ruleDraft.scene.trim() || i18n._(DEFAULT_SCENE_DESCRIPTORS[ruleDraft.type]);
@@ -481,11 +503,17 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
               scene,
               text,
             }),
-      t`Rule remembered`,
+      t`Preference saved`,
       { inModal: true },
     );
     if (ok) {
-      setActiveType(ruleDraft.type);
+      if (
+        ruleDraft.type === "image" ||
+        ruleDraft.type === "slides" ||
+        ruleDraft.type === "webpage"
+      ) {
+        setActiveType(ruleDraft.type);
+      }
       setRuleDraft(null);
       setModalError(null);
     }
@@ -521,26 +549,12 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
     [confirmedRulesForType],
   );
 
-  const ratioChoices = useMemo(() => {
-    const current = overview?.toolbox.defaults.imageRatio;
-    const list: string[] = [...BASE_ASPECT_RATIOS];
-    if (current && !list.includes(current)) list.push(current);
-    return list;
-  }, [overview?.toolbox.defaults.imageRatio]);
-
-  const formatChoices = useMemo(() => {
-    const current = overview?.toolbox.defaults.exportFormat;
-    const list: string[] = [...BASE_EXPORT_FORMATS];
-    if (current && !list.includes(current)) list.push(current);
-    return list;
-  }, [overview?.toolbox.defaults.exportFormat]);
-
   if (habitsQuery.isLoading && !overview) {
     return (
       <div className="space-y-3 py-2" data-testid="loom-bot-habits-loading">
-        <div className="h-24 animate-pulse rounded-2xl bg-muted/60" />
+        <div className="h-16 animate-pulse rounded-2xl bg-muted/60" />
         <div className="h-28 animate-pulse rounded-2xl bg-muted/60" />
-        <div className="h-24 animate-pulse rounded-2xl bg-muted/60" />
+        <div className="h-28 animate-pulse rounded-2xl bg-muted/60" />
       </div>
     );
   }
@@ -561,158 +575,60 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
   }
 
   const totalPending = pendingBoards.length + pendingRules.length;
-  const hasAnyConfirmed = confirmedBoards.length > 0 || overview.summary.confirmedRulesCount > 0;
-  const previewThumbs = overview.summary.previewThumbnails;
   const certifiedCount = overview.summary.certifiedImageCount;
-  const showHeroPreviewStrip =
-    previewThumbs.length > 0 &&
-    (!overview.summary.lastSynthesizedAt || overview.summary.refreshSuggested || !hasAnyConfirmed);
-
-  const hasToolboxItems =
-    overview.toolbox.skills.length > 0 ||
-    overview.toolbox.templates.length > 0 ||
-    overview.toolbox.mutedSkills.length > 0 ||
-    overview.toolbox.mutedTemplates.length > 0;
-
-  const renderToolPill = (item: LoomHabitToolItem) => (
-    <span
-      key={`${item.kind}:${item.id}`}
-      className={`inline-flex items-center gap-1 rounded-full border py-1 ps-2.5 pe-1 text-label transition-colors ${
-        item.pinned
-          ? "border-foreground/30 bg-secondary font-medium text-foreground"
-          : "border-border/60 bg-muted/40 text-foreground"
-      }`}
-    >
-      <span className="max-w-[140px] truncate">{item.label}</span>
-      {item.useCount > 0 ? (
-        <span className="text-caption text-muted-foreground tabular-nums">{t`${item.useCount}×`}</span>
-      ) : null}
-      <button
-        type="button"
-        disabled={busy}
-        title={item.pinned ? t`Unpin` : t`Pin to prioritize`}
-        aria-label={item.pinned ? t`Unpin ${item.label}` : t`Pin ${item.label}`}
-        onClick={() =>
-          void runMutation(() =>
-            updateLoomBotHabitToolbox(botId, {
-              kind: item.kind,
-              id: item.id,
-              label: item.label,
-              action: item.pinned ? "unpin" : "pin",
-            }),
-          )
-        }
-        className={`inline-flex size-5 items-center justify-center rounded-full transition-colors hover:bg-card ${
-          item.pinned ? "text-foreground" : "text-muted-foreground"
-        }`}
-      >
-        <Pin className="size-3" />
-      </button>
-      <button
-        type="button"
-        disabled={busy}
-        title={t`Don't suggest again`}
-        aria-label={t`Hide ${item.label}`}
-        onClick={() =>
-          void runMutation(() =>
-            updateLoomBotHabitToolbox(botId, {
-              kind: item.kind,
-              id: item.id,
-              label: item.label,
-              action: "mute",
-            }),
-          )
-        }
-        className="inline-flex size-5 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-      >
-        <X className="size-3" />
-      </button>
-    </span>
-  );
+  const autoSummarizeEnabled = overview.autoSummarize !== false;
 
   return (
     <div data-testid="loom-bot-habits-panel" className="space-y-6 pb-4">
-      {/* Top Overview & Action Card */}
-      <div className="space-y-3.5 rounded-2xl border border-border/60 bg-card p-4 shadow-[0_2px_12px_rgba(20,21,24,0.03)] dark:shadow-none">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1">
-            <h4 className="text-body font-semibold tracking-tight text-foreground">
-              {hasAnyConfirmed
-                ? t`Assistant has learned your preferences`
-                : t`Teach your assistant your style & rules`}
-            </h4>
-            <p className="text-label leading-relaxed text-muted-foreground">
-              {hasAnyConfirmed
-                ? t`Confirmed styles and rules below are automatically applied when generating images and copy, and can be edited anytime.`
-                : t`Summarized styles and rules will appear for your review first — click "Remember" for the assistant to follow them.`}
-            </p>
-          </div>
-          {hasAnyConfirmed && !showHeroPreviewStrip ? (
+      {/* Top Control Bar: Auto-Summarize Toggle + Run Now */}
+      <div className="space-y-2 rounded-2xl border border-border/60 bg-card px-4 py-3 shadow-[0_2px_12px_rgba(20,21,24,0.03)] dark:shadow-none">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
-              data-testid="loom-habits-synthesize"
+              role="switch"
+              data-testid="loom-habits-auto-toggle"
+              aria-checked={autoSummarizeEnabled}
+              aria-label={t`Auto-summarize habits`}
               disabled={busy}
-              onClick={() => void handleSynthesize()}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 text-label font-medium text-foreground transition-colors hover:bg-secondary disabled:opacity-50"
+              onClick={() =>
+                void runMutation(
+                  () =>
+                    updateLoomBotHabitSettings(botId, {
+                      autoSummarize: !autoSummarizeEnabled,
+                    }),
+                  autoSummarizeEnabled ? t`Auto-summarize turned off` : t`Auto-summarize turned on`,
+                )
+              }
+              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${
+                autoSummarizeEnabled ? "bg-primary" : "bg-muted-foreground/30"
+              }`}
             >
-              <RotateCcw className="size-3" />
-              <span>{busy ? t`Summarizing…` : t`Re-summarize`}</span>
+              <span
+                className={`inline-block size-3.5 rounded-full bg-background transition-transform ${
+                  autoSummarizeEnabled ? "translate-x-[18px]" : "translate-x-[2px]"
+                }`}
+              />
             </button>
-          ) : null}
-        </div>
-
-        {/* Visual strip showing actual certified library images ready to summarize */}
-        {showHeroPreviewStrip ? (
-          <div className="space-y-2 rounded-xl bg-muted/45 p-2.5">
-            <div className="flex items-center justify-between gap-2 px-0.5 text-caption">
-              <span className="font-medium text-foreground">
-                {t`${certifiedCount} reference images in Library`}
-              </span>
-              <span className="text-muted-foreground">{t`Ready to extract style`}</span>
-            </div>
-            <div className="grid grid-cols-4 gap-1.5">
-              {previewThumbs.slice(0, 4).map((src, i) => {
-                const showOverflow = i === 3 && certifiedCount > 4;
-                const refNum = i + 1;
-                return (
-                  <div key={src} className="relative overflow-hidden rounded-lg">
-                    <ThumbImage
-                      src={src}
-                      alt={t`Reference image ${refNum}`}
-                      className="aspect-[4/3] w-full rounded-lg"
-                    />
-                    {showOverflow ? (
-                      <span className="absolute inset-0 flex items-center justify-center bg-foreground/55 text-label font-semibold text-background tabular-nums">
-                        +{certifiedCount - 3}
-                      </span>
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
+            <span className="truncate text-body-sm font-semibold text-foreground">{t`Auto-summarize`}</span>
           </div>
-        ) : null}
 
-        {!hasAnyConfirmed || showHeroPreviewStrip ? (
           <button
             type="button"
             data-testid="loom-habits-synthesize"
             disabled={busy}
             onClick={() => void handleSynthesize()}
-            className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full bg-primary px-4 text-body-sm font-medium text-primary-foreground shadow-[0_3px_10px_rgba(20,21,24,0.14)] transition-opacity hover:opacity-90 disabled:opacity-50 dark:shadow-none"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3.5 text-label font-medium text-primary-foreground shadow-[0_2px_8px_rgba(20,21,24,0.12)] transition-opacity hover:opacity-90 disabled:opacity-50 dark:shadow-none"
           >
             <Sparkles className="size-3.5" />
-            <span>
-              {busy
-                ? t`Summarizing your styles and chats…`
-                : overview.summary.lastSynthesizedAt
-                  ? t`Refresh summary`
-                  : certifiedCount > 0
-                    ? t`Summarize from Library & Chats`
-                    : t`Summarize habits from recent chats`}
-            </span>
+            <span>{busy ? t`Summarizing…` : t`Summarize now`}</span>
           </button>
-        ) : null}
+        </div>
+        <p className="text-caption leading-snug text-muted-foreground">
+          {autoSummarizeEnabled
+            ? t`Proposes updates from this assistant's assets, usage, and chats for review.`
+            : t`Paused. You can still summarize manually anytime.`}
+        </p>
       </div>
 
       {notice ? (
@@ -737,113 +653,54 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
         </div>
       ) : null}
 
-      {/* Pending Review Queue — Clear, Visual, Unmistakable */}
+      {/* Pending Review Queue: Incremental Add or Conflict Replace */}
       {totalPending > 0 ? (
         <section
           data-testid="loom-habits-pending"
-          className="space-y-3 rounded-2xl border border-foreground/15 bg-secondary/50 p-3.5"
+          className="space-y-2.5 rounded-2xl bg-secondary/45 p-3"
         >
-          <div className="flex items-center justify-between gap-2 px-0.5">
+          <div className="flex items-center justify-between gap-2 px-1">
             <div className="flex items-center gap-2">
               <span className="text-body-sm font-semibold text-foreground">{t`Pending Confirmation`}</span>
-              <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-caption font-medium tabular-nums text-primary-foreground">
+              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-caption font-medium tabular-nums text-primary-foreground">
                 {totalPending}
               </span>
             </div>
-            <span className="text-caption text-muted-foreground">{t`Click "Remember" to activate`}</span>
+            <span className="text-caption text-muted-foreground">{t`Review before applying`}</span>
           </div>
 
           <div className="space-y-2.5">
             {pendingBoards.map((board) => {
               const sceneLabel = displayHabitScene(board.scene);
-              return (
-              <div
-                key={board.id}
-                data-testid={`loom-habit-pending-board-${board.id}`}
-                className="space-y-3 rounded-2xl border border-border/60 bg-card p-3.5 shadow-[0_2px_10px_rgba(20,21,24,0.04)] dark:shadow-none"
-              >
-                <div className="flex items-center gap-2">
-                  <span className="rounded-full bg-secondary px-2 py-0.5 text-caption font-medium text-muted-foreground">
-                    {t`Style Suggestion`}
-                  </span>
-                  <span className="truncate text-body-sm font-semibold text-foreground">
-                    {sceneLabel}
-                  </span>
-                </div>
-
-                <AnchorStrip anchors={board.anchorAssets} />
-
-                <p className="text-label leading-relaxed text-muted-foreground">{board.summary}</p>
-
-                <div className="flex items-center gap-2 pt-0.5">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      void runMutation(
-                        () =>
-                          decideLoomBotHabitVisualBoard(botId, board.id, {
-                            action: "approve",
-                          }),
-                        t`Remembered "${sceneLabel}" style`,
-                      )
-                    }
-                    className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-full bg-primary px-3 text-label font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
-                  >
-                    <Check className="size-3.5" />
-                    <span>{t`Remember style`}</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void openBoardEditor(board)}
-                    className="inline-flex h-8 items-center justify-center rounded-full border border-border/70 bg-card px-3 text-label font-medium text-foreground transition-colors hover:bg-secondary disabled:opacity-50"
-                  >
-                    {t`Edit`}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      void runMutation(() =>
-                        decideLoomBotHabitVisualBoard(botId, board.id, { action: "ignore" }),
-                      )
-                    }
-                    className="inline-flex h-8 items-center justify-center rounded-full px-2.5 text-label text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
-                  >
-                    {t`Dismiss`}
-                  </button>
-                </div>
-              </div>
-              );
-            })}
-
-            {pendingRules.map((rule) => {
-              const typeLabel = i18n._(TYPE_LABELS[rule.type]);
+              const cleanedAvoid = cleanAvoidText(board.avoid);
               return (
                 <div
-                  key={rule.id}
-                  data-testid={`loom-habit-pending-rule-${rule.id}`}
-                  className="space-y-2.5 rounded-2xl border border-border/60 bg-card p-3.5 shadow-[0_2px_10px_rgba(20,21,24,0.04)] dark:shadow-none"
+                  key={board.id}
+                  data-testid={`loom-habit-pending-board-${board.id}`}
+                  className="space-y-2.5 rounded-2xl border border-border/55 bg-card p-3.5 shadow-[0_1px_6px_rgba(20,21,24,0.03)] dark:shadow-none"
                 >
-                  <div className="flex items-center gap-2">
-                    <span className="rounded-full bg-secondary px-2 py-0.5 text-caption font-medium text-muted-foreground">
-                      {t`${typeLabel} rule`}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="shrink-0 rounded-md bg-secondary px-2 py-0.5 text-caption font-medium text-muted-foreground">
+                      {t`Overall Style`}
                     </span>
-                    {rule.scene && !isDefaultScene(rule.type, rule.scene) ? (
-                      <span className="truncate text-caption text-muted-foreground">
-                        {displayHabitScene(rule.scene)}
-                      </span>
-                    ) : null}
+                    <span className="min-w-0 text-body-sm font-semibold leading-snug text-foreground">
+                      {sceneLabel}
+                    </span>
                   </div>
 
-                  <p className="text-body-sm font-medium leading-relaxed text-foreground">
-                    {rule.text}
-                  </p>
+                  <AnchorStrip anchors={board.anchorAssets} />
 
-                  {rule.evidence?.quote ? (
-                    <p className="border-s-2 border-border ps-2.5 text-caption leading-relaxed text-muted-foreground">
-                      {t`From what you said: "${rule.evidence.quote}"`}
+                  <p className="text-label leading-relaxed text-foreground/85">{board.summary}</p>
+
+                  {cleanedAvoid ? (
+                    <div className="rounded-xl bg-muted/50 px-2.5 py-1.5 text-caption leading-relaxed text-muted-foreground">
+                      {t`Avoid: ${cleanedAvoid}`}
+                    </div>
+                  ) : null}
+
+                  {board.evidenceSummary ? (
+                    <p className="text-caption leading-relaxed text-muted-foreground/85">
+                      {board.evidenceSummary}
                     </p>
                   ) : null}
 
@@ -853,23 +710,153 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
                       disabled={busy}
                       onClick={() =>
                         void runMutation(
-                          () => decideLoomBotHabitStyleRule(botId, rule.id, { action: "approve" }),
-                          t`Rule remembered`,
+                          () =>
+                            decideLoomBotHabitVisualBoard(botId, board.id, {
+                              action: "approve",
+                            }),
+                          t`Remembered "${sceneLabel}" style`,
                         )
                       }
                       className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-full bg-primary px-3 text-label font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
                     >
                       <Check className="size-3.5" />
-                      <span>{t`Remember rule`}</span>
+                      <span>{t`Remember style`}</span>
                     </button>
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => openRuleEditor(rule)}
-                      className="inline-flex h-8 items-center justify-center rounded-full border border-border/70 bg-card px-3 text-label font-medium text-foreground transition-colors hover:bg-secondary disabled:opacity-50"
+                      onClick={() => void openBoardEditor(board)}
+                      className="inline-flex h-8 items-center justify-center rounded-full border border-border/65 bg-card px-3 text-label font-medium text-foreground transition-colors hover:bg-secondary disabled:opacity-50"
                     >
                       {t`Edit`}
                     </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void runMutation(() =>
+                          decideLoomBotHabitVisualBoard(botId, board.id, { action: "ignore" }),
+                        )
+                      }
+                      className="inline-flex h-8 items-center justify-center rounded-full px-2.5 text-label text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
+                    >
+                      {t`Dismiss`}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+
+            {pendingRules.map((rule) => {
+              const typeLabel = i18n._(TYPE_LABELS[rule.type]);
+              const isConflict = Boolean(rule.replacesRuleId && rule.replacesText);
+              return (
+                <div
+                  key={rule.id}
+                  data-testid={`loom-habit-pending-rule-${rule.id}`}
+                  className="space-y-2.5 rounded-2xl border border-border/55 bg-card p-3.5 shadow-[0_1px_6px_rgba(20,21,24,0.03)] dark:shadow-none"
+                >
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="shrink-0 rounded-md bg-secondary px-2 py-0.5 text-caption font-medium text-muted-foreground">
+                      {typeLabel}
+                    </span>
+                    {isConflict ? (
+                      <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-caption font-medium text-foreground">
+                        {t`Update suggestion`}
+                      </span>
+                    ) : null}
+                    {rule.scene && !isDefaultScene(rule.type, rule.scene) ? (
+                      <span className="min-w-0 truncate text-caption text-muted-foreground">
+                        {displayHabitScene(rule.scene)}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  {isConflict ? (
+                    <div className="space-y-1.5 rounded-xl bg-muted/45 p-2.5 text-label leading-relaxed">
+                      <p className="text-muted-foreground line-through">
+                        {t`Previous: ${rule.replacesText}`}
+                      </p>
+                      <p className="font-medium text-foreground">{t`New: ${rule.text}`}</p>
+                    </div>
+                  ) : (
+                    <p className="text-body-sm font-medium leading-relaxed text-foreground">
+                      {rule.text}
+                    </p>
+                  )}
+
+                  {rule.evidence?.quote ? (
+                    <p className="border-s-2 border-border ps-2.5 text-caption leading-relaxed text-muted-foreground">
+                      {t`From what you said: "${rule.evidence.quote}"`}
+                    </p>
+                  ) : null}
+
+                  {rule.evidence?.sourceSummary ? (
+                    <p className="text-caption leading-relaxed text-muted-foreground/85">
+                      {rule.evidence.sourceSummary}
+                    </p>
+                  ) : null}
+
+                  <div className="flex items-center gap-2 pt-0.5">
+                    {isConflict ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            void runMutation(
+                              () =>
+                                decideLoomBotHabitStyleRule(botId, rule.id, { action: "replace" }),
+                              t`Replaced previous preference`,
+                            )
+                          }
+                          className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-full bg-primary px-3 text-label font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+                        >
+                          <Check className="size-3.5" />
+                          <span>{t`Replace existing`}</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            void runMutation(
+                              () =>
+                                decideLoomBotHabitStyleRule(botId, rule.id, { action: "approve" }),
+                              t`Kept both preferences`,
+                            )
+                          }
+                          className="inline-flex h-8 items-center justify-center rounded-full border border-border/65 bg-card px-3 text-label font-medium text-foreground transition-colors hover:bg-secondary disabled:opacity-50"
+                        >
+                          {t`Keep both`}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            void runMutation(
+                              () =>
+                                decideLoomBotHabitStyleRule(botId, rule.id, { action: "approve" }),
+                              t`Preference remembered`,
+                            )
+                          }
+                          className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-full bg-primary px-3 text-label font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+                        >
+                          <Check className="size-3.5" />
+                          <span>{t`Remember`}</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => openRuleEditor(rule)}
+                          className="inline-flex h-8 items-center justify-center rounded-full border border-border/65 bg-card px-3 text-label font-medium text-foreground transition-colors hover:bg-secondary disabled:opacity-50"
+                        >
+                          {t`Edit`}
+                        </button>
+                      </>
+                    )}
                     <button
                       type="button"
                       disabled={busy}
@@ -890,15 +877,20 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
         </section>
       ) : null}
 
-      {/* Section 1: Visual Style Boards */}
+      {/* Section 1: Overall Preferences (guides default aesthetic tone & reference search direction) */}
       <section className="space-y-2.5">
-        <div className="flex items-center justify-between gap-2 px-0.5">
-          <h4 className="text-body-sm font-semibold text-foreground">{t`Preferred Visual Styles`}</h4>
+        <div className="flex items-start justify-between gap-2 px-0.5">
+          <div className="min-w-0 space-y-0.5">
+            <h4 className="text-body-sm font-semibold text-foreground">{t`Overall Preferences`}</h4>
+            <p className="text-caption text-muted-foreground">
+              {t`Default aesthetic direction for reference search (flexible).`}
+            </p>
+          </div>
           <button
             type="button"
             disabled={busy}
             onClick={() => void openBoardEditor()}
-            className="inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-label font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-label font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
           >
             <Plus className="size-3.5" />
             <span>{t`Add style`}</span>
@@ -909,8 +901,8 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
           <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted/40 px-4 py-3.5">
             <p className="text-label leading-relaxed text-muted-foreground">
               {certifiedCount > 0
-                ? t`Pin a few reference images and future outputs will automatically match this style.`
-                : t`Save work you like to Library first, then pick images here to lock in a style.`}
+                ? t`Add a style direction or lock reference images to steer default visual search.`
+                : t`Describe your preferred visual direction, or save assets to Library to summarize automatically.`}
             </p>
             <button
               type="button"
@@ -919,93 +911,120 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
               className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-border/70 bg-card px-3 text-label font-medium text-foreground transition-colors hover:bg-secondary disabled:opacity-50"
             >
               <Plus className="size-3.5" />
-              <span>{certifiedCount > 0 ? t`Pick images` : t`Create`}</span>
+              <span>{t`Add style`}</span>
             </button>
           </div>
         ) : (
           <div className="space-y-2.5">
             {confirmedBoards.map((board) => {
               const sceneLabel = displayHabitScene(board.scene);
+              const cleanedAvoid = cleanAvoidText(board.avoid);
               return (
-              <div
-                key={board.id}
-                data-testid={`loom-habit-board-${board.id}`}
-                className="space-y-2.5 rounded-2xl border border-border/60 bg-card p-3.5 shadow-[0_2px_10px_rgba(20,21,24,0.03)] dark:shadow-none"
-              >
-                <AnchorStrip anchors={board.anchorAssets} />
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 space-y-1">
-                    <div className="truncate text-body-sm font-semibold text-foreground">
-                      {sceneLabel}
-                    </div>
-                    <p className="text-label leading-relaxed text-muted-foreground">
-                      {board.summary}
-                    </p>
-                    {board.avoid ? (
-                      <div className="pt-0.5">
-                        <span className="inline-flex rounded-full bg-muted/70 px-2.5 py-0.5 text-caption text-muted-foreground">
-                          {t`Avoid: ${board.avoid}`}
+                <div
+                  key={board.id}
+                  data-testid={`loom-habit-board-${board.id}`}
+                  className="group space-y-2.5 rounded-2xl border border-border/55 bg-card p-3.5 shadow-[0_1px_6px_rgba(20,21,24,0.02)] dark:shadow-none"
+                >
+                  <AnchorStrip anchors={board.anchorAssets} />
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="truncate text-body-sm font-semibold text-foreground">
+                          {sceneLabel}
                         </span>
+                        {board.palette && board.palette.length > 0 ? (
+                          <span className="inline-flex items-center gap-1">
+                            {board.palette.slice(0, 4).map((hex) => (
+                              <span
+                                key={hex}
+                                title={hex}
+                                className="inline-block size-2.5 rounded-full border border-border/70"
+                                style={{ backgroundColor: hex }}
+                              />
+                            ))}
+                          </span>
+                        ) : null}
                       </div>
-                    ) : null}
-                  </div>
-                  <div className="flex shrink-0 items-center gap-0.5">
-                    <button
-                      type="button"
-                      disabled={busy}
-                      aria-label={t`Edit ${sceneLabel}`}
-                      onClick={() => void openBoardEditor(board)}
-                      className="inline-flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                    >
-                      <Pencil className="size-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      aria-label={t`Delete ${sceneLabel}`}
-                      onClick={async () => {
-                        const ok = await confirm({
-                          title: t`Delete visual style board "${sceneLabel}"?`,
-                          description: t`This will permanently remove it from this assistant's visual preferences and cannot be undone.`,
-                          confirmLabel: t`Delete`,
-                        });
-                        if (!ok) return;
-                        void runMutation(
-                          () => deleteLoomBotHabitVisualBoard(botId, board.id),
-                          t`Removed "${sceneLabel}"`,
-                        );
-                      }}
-                      className="inline-flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                    >
-                      <Trash2 className="size-3.5" />
-                    </button>
+                      <p className="text-label leading-relaxed text-muted-foreground">
+                        {board.summary}
+                      </p>
+                      {cleanedAvoid ? (
+                        <div className="pt-0.5">
+                          <div className="rounded-lg bg-muted/50 px-2.5 py-1 text-caption leading-relaxed text-muted-foreground">
+                            {t`Avoid: ${cleanedAvoid}`}
+                          </div>
+                        </div>
+                      ) : null}
+                      {board.evidenceSummary ? (
+                        <p className="pt-0.5 text-caption leading-relaxed text-muted-foreground/80">
+                          {board.evidenceSummary}
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-0.5 opacity-45 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        aria-label={t`Edit ${sceneLabel}`}
+                        onClick={() => void openBoardEditor(board)}
+                        className="inline-flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                      >
+                        <Pencil className="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        aria-label={t`Delete ${sceneLabel}`}
+                        onClick={async () => {
+                          const ok = await confirm({
+                            title: t`Delete style "${sceneLabel}"?`,
+                            description: t`This will permanently remove it from this assistant's overall preferences and cannot be undone.`,
+                            confirmLabel: t`Delete`,
+                          });
+                          if (!ok) return;
+                          void runMutation(
+                            () => deleteLoomBotHabitVisualBoard(botId, board.id),
+                            t`Removed "${sceneLabel}"`,
+                          );
+                        }}
+                        className="inline-flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
               );
             })}
           </div>
         )}
       </section>
 
-      {/* Section 2: Creation Rules */}
+      {/* Section 2: Deliverable Preferences (Image / Slides / Webpage, flexible natural-language entries) */}
       <section className="space-y-2.5">
-        <div className="flex items-center justify-between gap-2 px-0.5">
-          <h4 className="text-body-sm font-semibold text-foreground">{t`Creation Rules`}</h4>
+        <div className="flex items-start justify-between gap-2 px-0.5">
+          <div className="min-w-0 space-y-0.5">
+            <h4 className="text-body-sm font-semibold text-foreground">
+              {t`Deliverable Preferences`}
+            </h4>
+            <p className="text-caption text-muted-foreground">
+              {t`Flexible default tendencies per format.`}
+            </p>
+          </div>
           <button
             type="button"
             disabled={busy}
             onClick={() => openRuleEditor()}
-            className="inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-label font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+            className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-label font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
           >
             <Plus className="size-3.5" />
-            <span>{t`Add rule`}</span>
+            <span>{t`Add`}</span>
           </button>
         </div>
 
-        {/* Clean Segmented Tabs — only show count when > 0 */}
-        <div className="grid grid-cols-4 gap-1 rounded-xl bg-muted/65 p-1">
-          {DESIGNPOD_HABIT_TYPES.map((type) => {
+        {/* Clean 3-Tab Switcher: Image / Slides / Webpage */}
+        <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted/65 p-1">
+          {DESIGNPOD_VISUAL_HABIT_TYPES.map((type) => {
             const active = activeType === type;
             const count = typeCounts[type];
             return (
@@ -1036,7 +1055,7 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
         {confirmedRulesForType.length === 0 ? (
           <div className="space-y-2.5 rounded-2xl bg-muted/40 p-3.5">
             <p className="text-label text-muted-foreground">
-              {t`Tap a common practice to add it, or write your own above:`}
+              {t`Tap an example to start, or write your own preference above:`}
             </p>
             <div className="flex flex-wrap gap-1.5">
               {RULE_STARTER_EXAMPLES[activeType].map((exampleDescriptor) => {
@@ -1056,27 +1075,27 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
               })}
             </div>
           </div>
-        ) : confirmedRulesForType.length > 0 ? (
+        ) : (
           <div className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/60 bg-card shadow-[0_2px_10px_rgba(20,21,24,0.03)] dark:shadow-none">
             {confirmedRulesForType.map((rule) => (
               <div
                 key={rule.id}
                 data-testid={`loom-habit-rule-${rule.id}`}
-                className="flex items-start justify-between gap-2.5 px-3.5 py-3"
+                className="group flex items-start justify-between gap-2.5 px-3.5 py-3"
               >
-                <div className="min-w-0 flex-1 space-y-1">
-                  <p className="text-body-sm leading-relaxed text-foreground">{rule.text}</p>
+                <div className="min-w-0 flex-1 space-y-0.5">
                   {rule.scene && !isDefaultScene(rule.type, rule.scene) ? (
-                    <span className="inline-flex rounded-full bg-muted/70 px-2 py-0.5 text-caption text-muted-foreground">
+                    <div className="text-caption font-medium text-muted-foreground">
                       {displayHabitScene(rule.scene)}
-                    </span>
+                    </div>
                   ) : null}
+                  <p className="text-body-sm leading-relaxed text-foreground">{rule.text}</p>
                 </div>
-                <div className="flex shrink-0 items-center gap-0.5">
+                <div className="flex shrink-0 items-center gap-0.5 opacity-45 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
                   <button
                     type="button"
                     disabled={busy}
-                    aria-label={t`Edit rule`}
+                    aria-label={t`Edit preference`}
                     onClick={() => openRuleEditor(rule)}
                     className="inline-flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                   >
@@ -1085,17 +1104,17 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
                   <button
                     type="button"
                     disabled={busy}
-                    aria-label={t`Delete rule`}
+                    aria-label={t`Delete preference`}
                     onClick={async () => {
                       const ok = await confirm({
-                        title: t`Delete this creation rule?`,
-                        description: t`This rule will no longer guide assistant outputs and cannot be undone.`,
+                        title: t`Delete this preference?`,
+                        description: t`This preference will no longer guide assistant outputs and cannot be undone.`,
                         confirmLabel: t`Delete`,
                       });
                       if (!ok) return;
                       void runMutation(
                         () => deleteLoomBotHabitStyleRule(botId, rule.id),
-                        t`Rule deleted`,
+                        t`Preference deleted`,
                       );
                     }}
                     className="inline-flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
@@ -1106,187 +1125,7 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
               </div>
             ))}
           </div>
-        ) : null}
-      </section>
-
-      {/* Section 3: Compact Defaults & Frequent Tools */}
-      <section className="space-y-2.5">
-        <div className="px-0.5">
-          <h4 className="text-body-sm font-semibold text-foreground">{t`Default Preferences`}</h4>
-        </div>
-
-        <div className="space-y-4 rounded-2xl border border-border/60 bg-card p-3.5 shadow-[0_2px_10px_rgba(20,21,24,0.03)] dark:shadow-none">
-          {/* Aspect Ratio Pill Selector */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-label font-medium text-foreground">{t`Default Aspect Ratio`}</span>
-              <span className="text-caption text-muted-foreground">
-                {overview.toolbox.defaults.imageRatio ?? t`Auto`}
-              </span>
-            </div>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t`Default aspect ratio`}>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  void runMutation(() =>
-                    updateLoomBotHabitToolbox(botId, { defaults: { imageRatio: null } }),
-                  )
-                }
-                className={`h-7 rounded-full px-3 text-label font-medium transition-colors ${
-                  !overview.toolbox.defaults.imageRatio
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-muted/65 text-muted-foreground hover:bg-secondary hover:text-foreground"
-                }`}
-              >
-                {t`Auto`}
-              </button>
-              {ratioChoices.map((ratio) => {
-                const selected = overview.toolbox.defaults.imageRatio === ratio;
-                return (
-                  <button
-                    key={ratio}
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      void runMutation(() =>
-                        updateLoomBotHabitToolbox(botId, { defaults: { imageRatio: ratio } }),
-                      )
-                    }
-                    className={`h-7 rounded-full px-3 text-label font-medium tabular-nums transition-colors ${
-                      selected
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-muted/65 text-muted-foreground hover:bg-secondary hover:text-foreground"
-                    }`}
-                  >
-                    {ratio}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Export Format Pill Selector */}
-          <div className="space-y-2 border-t border-border/45 pt-3.5">
-            <div className="flex items-center justify-between">
-              <span className="text-label font-medium text-foreground">{t`Preferred Export Format`}</span>
-              <span className="text-caption text-muted-foreground">
-                {overview.toolbox.defaults.exportFormat ?? t`Auto by content`}
-              </span>
-            </div>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t`Preferred export format`}>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  void runMutation(() =>
-                    updateLoomBotHabitToolbox(botId, { defaults: { exportFormat: null } }),
-                  )
-                }
-                className={`h-7 rounded-full px-3 text-label font-medium transition-colors ${
-                  !overview.toolbox.defaults.exportFormat
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-muted/65 text-muted-foreground hover:bg-secondary hover:text-foreground"
-                }`}
-              >
-                {t`Auto`}
-              </button>
-              {formatChoices.map((fmt) => {
-                const selected = overview.toolbox.defaults.exportFormat === fmt;
-                return (
-                  <button
-                    key={fmt}
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      void runMutation(() =>
-                        updateLoomBotHabitToolbox(botId, { defaults: { exportFormat: fmt } }),
-                      )
-                    }
-                    className={`h-7 rounded-full px-3 text-label font-medium transition-colors ${
-                      selected
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-muted/65 text-muted-foreground hover:bg-secondary hover:text-foreground"
-                    }`}
-                  >
-                    {fmt}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Frequent Skills & Templates — shown cleanly only when there is actual data */}
-          {hasToolboxItems ? (
-            <div className="space-y-3 border-t border-border/45 pt-3.5">
-              {overview.toolbox.skills.length > 0 ? (
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-label font-medium text-foreground">{t`Frequent Skills`}</span>
-                    <span className="text-caption text-muted-foreground">{t`Pin to prioritize`}</span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {overview.toolbox.skills.map(renderToolPill)}
-                  </div>
-                </div>
-              ) : null}
-
-              {overview.toolbox.templates.length > 0 ? (
-                <div className="space-y-1.5">
-                  <div className="text-label font-medium text-foreground">{t`Frequent Templates`}</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {overview.toolbox.templates.map(renderToolPill)}
-                  </div>
-                </div>
-              ) : null}
-
-              {overview.toolbox.mutedSkills.length + overview.toolbox.mutedTemplates.length > 0 ? (
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => setShowMutedTools((v) => !v)}
-                    className="text-caption text-muted-foreground hover:text-foreground"
-                  >
-                    {(() => {
-                      const hiddenCount =
-                        overview.toolbox.mutedSkills.length + overview.toolbox.mutedTemplates.length;
-                      return showMutedTools
-                        ? t`Hide muted items`
-                        : t`${hiddenCount} hidden`;
-                    })()}
-                  </button>
-                  {showMutedTools ? (
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {[...overview.toolbox.mutedSkills, ...overview.toolbox.mutedTemplates].map(
-                        (item) => (
-                          <button
-                            key={`muted:${item.kind}:${item.id}`}
-                            type="button"
-                            disabled={busy}
-                            onClick={() =>
-                              void runMutation(() =>
-                                updateLoomBotHabitToolbox(botId, {
-                                  kind: item.kind,
-                                  id: item.id,
-                                  label: item.label,
-                                  action: "unmute",
-                                }),
-                              )
-                            }
-                            className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-muted/40 px-2.5 py-1 text-caption text-muted-foreground hover:text-foreground"
-                          >
-                            <span>{item.label}</span>
-                            <span className="text-foreground">{t`Restore`}</span>
-                          </button>
-                        ),
-                      )}
-                    </div>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
+        )}
       </section>
 
       {/* Modal 1: Visual Style Board Editor */}
@@ -1311,8 +1150,12 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
           })()}
         >
           <div className="space-y-1.5">
-            <label className="text-label font-medium text-foreground">{t`Applicable Scenario`}</label>
+            <label
+              htmlFor="loom-habit-board-scene"
+              className="text-label font-medium text-foreground"
+            >{t`Applicable Scenario`}</label>
             <Input
+              id="loom-habit-board-scene"
               value={boardDraft.scene}
               onChange={(e) => {
                 setModalError(null);
@@ -1325,8 +1168,12 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-label font-medium text-foreground">{t`Visual Traits`}</label>
+            <label
+              htmlFor="loom-habit-board-summary"
+              className="text-label font-medium text-foreground"
+            >{t`Visual Traits`}</label>
             <Textarea
+              id="loom-habit-board-summary"
               value={boardDraft.summary}
               onChange={(e) => {
                 setModalError(null);
@@ -1340,8 +1187,12 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-label font-medium text-muted-foreground">{t`Avoid (optional)`}</label>
+            <label
+              htmlFor="loom-habit-board-avoid"
+              className="text-label font-medium text-muted-foreground"
+            >{t`Avoid (optional)`}</label>
             <Input
+              id="loom-habit-board-avoid"
               value={boardDraft.avoid}
               onChange={(e) => setBoardDraft({ ...boardDraft, avoid: e.target.value })}
               placeholder={t`e.g., Avoid neon colors, cluttered backgrounds`}
@@ -1405,12 +1256,12 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
         </HabitModalShell>
       ) : null}
 
-      {/* Modal 2: Creation Rule Editor */}
+      {/* Modal 2: Deliverable Preference Editor */}
       {ruleDraft ? (
         <HabitModalShell
           testId="loom-habit-rule-modal"
-          title={ruleDraft.id ? t`Edit Creation Rule` : t`New Creation Rule`}
-          subtitle={t`Describe what the assistant should do or avoid; it applies automatically to the selected content type`}
+          title={ruleDraft.id ? t`Edit Deliverable Preference` : t`New Deliverable Preference`}
+          subtitle={t`Write a flexible default tendency for this deliverable type. The assistant treats it as a reference, not a rigid rule.`}
           maxWidthClass="max-w-[460px]"
           busy={busy}
           error={modalError}
@@ -1420,15 +1271,15 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
           }}
           onSave={() => void saveRuleDraft()}
           footerLeft={
-            activeTypeChars > 750
+            activeTypeChars > 900
               ? t`${activeTypeChars}/${DESIGNPOD_HABIT_LIMITS.maxStyleRuleBudgetChars} chars used in this category`
               : undefined
           }
         >
           <div className="space-y-1.5">
-            <label className="text-label font-medium text-foreground">{t`Content Type`}</label>
-            <div className="grid grid-cols-4 gap-1 rounded-xl bg-muted/65 p-1">
-              {DESIGNPOD_HABIT_TYPES.map((type) => {
+            <span className="block text-label font-medium text-foreground">{t`Deliverable Type`}</span>
+            <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted/65 p-1">
+              {DESIGNPOD_VISUAL_HABIT_TYPES.map((type) => {
                 const selected = ruleDraft.type === type;
                 return (
                   <button
@@ -1453,10 +1304,14 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-label font-medium text-foreground">
-              {t`What to do / avoid`}
+            <label
+              htmlFor="loom-habit-rule-text"
+              className="text-label font-medium text-foreground"
+            >
+              {t`Preference details`}
             </label>
             <Textarea
+              id="loom-habit-rule-text"
               value={ruleDraft.text}
               onChange={(e) => {
                 setModalError(null);
@@ -1470,11 +1325,15 @@ export function LoomBotHabitsPanel({ botId }: { botId: string }) {
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-label font-medium text-muted-foreground">{t`Scenario (optional)`}</label>
+            <label
+              htmlFor="loom-habit-rule-scene"
+              className="text-label font-medium text-muted-foreground"
+            >{t`Topic (optional)`}</label>
             <Input
+              id="loom-habit-rule-scene"
               value={ruleDraft.scene}
               onChange={(e) => setRuleDraft({ ...ruleDraft, scene: e.target.value })}
-              placeholder={t`Leave empty for general use, or e.g., internal deck, poster cover`}
+              placeholder={t`e.g., Ratio & framing, visual texture, layout density`}
               maxLength={DESIGNPOD_HABIT_LIMITS.maxSceneLength}
               className="h-10 rounded-xl bg-muted/40 text-body-sm"
             />

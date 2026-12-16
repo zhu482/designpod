@@ -7,6 +7,7 @@ import type {
   CanvasTabsRenderProps,
   CanvasUiHost,
 } from "@designpod/canvas-workbench";
+import { measureDocumentContentHeight } from "@designpod/canvas-workbench";
 import { Check, FilePenLine } from "lucide-react";
 import React from "react";
 import { createPortal } from "react-dom";
@@ -142,8 +143,10 @@ function collectStylesheetVhOverrides(
         const val = styleRule.style.getPropertyValue(prop);
         if (!VH_UNIT_RE.test(val)) continue;
         const converted = replaceVhUnits(val, foldHeight);
-        const prio = styleRule.style.getPropertyPriority(prop);
-        overrides.push(`${prop}:${converted}${prio ? ` !${prio}` : ""};`);
+        // Always mark pinned `vh` declarations `!important` so late-injected styles (e.g.
+        // Tailwind CDN) or higher-specificity selectors cannot re-expand `100vh` to the tall
+        // full-page iframe height and double the card height with blank space.
+        overrides.push(`${prop}:${converted} !important;`);
       }
       if (overrides.length > 0 && styleRule.selectorText) {
         out.push(`${styleRule.selectorText}{${overrides.join("")}}`);
@@ -299,44 +302,110 @@ export function stabilizeLiveCanvasIframeDocument(doc: Document, foldHeight: num
   }
 
   const win = doc.defaultView;
-  for (const prev of Array.from(doc.querySelectorAll("[data-loom-canvas-backdrop]"))) {
-    prev.removeAttribute("data-loom-canvas-backdrop");
-  }
-  for (const prev of Array.from(doc.querySelectorAll("[data-loom-webgl-overexposed]"))) {
-    prev.removeAttribute("data-loom-webgl-overexposed");
-  }
+  const nextBackdrops = new Set<Element>();
+  const nextStickyTracks = new Set<Element>();
+  const nextOverexposedWebgl = new Set<Element>();
   if (win && doc.body) {
     const vw = win.innerWidth || WEB_VIEWPORT.designWidth;
     for (const el of Array.from(doc.body.querySelectorAll("*"))) {
       if (
         el.tagName === "CANVAS" &&
-        isCanvasOverexposedPremultipliedWebgl(doc, el as HTMLCanvasElement)
+        (el.getAttribute("data-loom-webgl-overexposed") === "1" ||
+          isCanvasOverexposedPremultipliedWebgl(doc, el as HTMLCanvasElement))
       ) {
-        el.setAttribute("data-loom-webgl-overexposed", "1");
+        nextOverexposedWebgl.add(el);
+        continue;
+      }
+      if (el.getAttribute("data-loom-canvas-backdrop") === "1") {
+        nextBackdrops.add(el);
+        continue;
+      }
+      if (el.getAttribute("data-loom-canvas-sticky-track") === "1") {
+        nextStickyTracks.add(el);
         continue;
       }
       try {
         const cs = win.getComputedStyle(el);
-        if (cs.position !== "fixed") continue;
         if (cs.display === "none" || cs.visibility === "hidden") continue;
         const opacity = Number.parseFloat(cs.opacity || "1");
         if (!Number.isFinite(opacity) || opacity <= 0.01) continue;
-        const z = Number.parseInt(cs.zIndex || "0", 10);
-        if (!Number.isFinite(z) || z > 0) continue;
         const rect = el.getBoundingClientRect();
-        if (
-          rect.width >= vw * 0.9 &&
-          (rect.height >= safeFold * 0.85 || rect.height >= (win.innerHeight || safeFold) * 0.85)
-        ) {
-          el.setAttribute("data-loom-canvas-backdrop", "1");
+
+        if (cs.position === "fixed") {
+          const z = Number.parseInt(cs.zIndex || "0", 10);
+          if (
+            Number.isFinite(z) &&
+            z <= 0 &&
+            rect.width >= vw * 0.9 &&
+            (rect.height >= safeFold * 0.85 || rect.height >= (win.innerHeight || safeFold) * 0.85)
+          ) {
+            nextBackdrops.add(el);
+          }
+          continue;
+        }
+
+        // Collapse scroll-driven sticky spacer tracks (e.g. a 300vh outer wrapper whose only
+        // visible content is a 100vh `position: sticky` stage) in static canvas preview so
+        // un-scrolled full-page cards do not display 2x blank whitespace underneath.
+        if (rect.height >= safeFold * 1.55 && el.children.length > 0) {
+          let hasStickyChild = false;
+          let visibleChildrenHeight = 0;
+          let hasDeepAbsoluteChild = false;
+          for (const child of Array.from(el.children)) {
+            const childCs = win.getComputedStyle(child);
+            if (childCs.display === "none" || childCs.visibility === "hidden") continue;
+            const childRect = child.getBoundingClientRect();
+            if (childCs.position === "sticky") {
+              hasStickyChild = true;
+              visibleChildrenHeight += Math.max(0, childRect.height);
+            } else if (childCs.position === "absolute") {
+              const relBottom = childRect.bottom - rect.top;
+              if (relBottom > safeFold * 1.25) hasDeepAbsoluteChild = true;
+            } else if (childCs.position !== "fixed") {
+              visibleChildrenHeight += Math.max(0, childRect.height);
+            }
+          }
+          if (
+            hasStickyChild &&
+            !hasDeepAbsoluteChild &&
+            visibleChildrenHeight > 0 &&
+            rect.height >= visibleChildrenHeight * 1.45
+          ) {
+            nextStickyTracks.add(el);
+          }
         }
       } catch {
         // Ignore elements without computed layout.
       }
     }
   }
+  for (const prev of Array.from(doc.querySelectorAll("[data-loom-canvas-backdrop]"))) {
+    if (!nextBackdrops.has(prev)) prev.removeAttribute("data-loom-canvas-backdrop");
+  }
+  for (const el of nextBackdrops) {
+    if (el.getAttribute("data-loom-canvas-backdrop") !== "1") {
+      el.setAttribute("data-loom-canvas-backdrop", "1");
+    }
+  }
+  for (const prev of Array.from(doc.querySelectorAll("[data-loom-canvas-sticky-track]"))) {
+    if (!nextStickyTracks.has(prev)) prev.removeAttribute("data-loom-canvas-sticky-track");
+  }
+  for (const el of nextStickyTracks) {
+    if (el.getAttribute("data-loom-canvas-sticky-track") !== "1") {
+      el.setAttribute("data-loom-canvas-sticky-track", "1");
+    }
+  }
+  for (const prev of Array.from(doc.querySelectorAll("[data-loom-webgl-overexposed]"))) {
+    if (!nextOverexposedWebgl.has(prev)) prev.removeAttribute("data-loom-webgl-overexposed");
+  }
+  for (const el of nextOverexposedWebgl) {
+    if (el.getAttribute("data-loom-webgl-overexposed") !== "1") {
+      el.setAttribute("data-loom-webgl-overexposed", "1");
+    }
+  }
   chunks.push(
     "[data-loom-canvas-backdrop='1']{position:absolute!important;top:0!important;left:0!important;right:0!important;bottom:0!important;width:100%!important;height:100%!important;}",
+    "[data-loom-canvas-sticky-track='1']{height:auto!important;min-height:0!important;}",
     "[data-loom-webgl-overexposed='1']{opacity:0!important;}",
   );
 
@@ -347,6 +416,9 @@ export function stabilizeLiveCanvasIframeDocument(doc: Document, foldHeight: num
   if (!styleEl) {
     styleEl = doc.createElement("style");
     styleEl.setAttribute(CANVAS_STABILIZER_STYLE_ATTR, "true");
+    container.appendChild(styleEl);
+  } else if (container.lastElementChild !== styleEl) {
+    // Keep the stabilizer last in `<head>` so late-injected styles (e.g. Tailwind CDN) never win.
     container.appendChild(styleEl);
   }
   if (styleEl.textContent !== nextCss) {
@@ -872,24 +944,10 @@ export function measureLiveWebDocumentSize(
     }
   }
 
-  const htmlHeight = doc.documentElement?.scrollHeight ?? 0;
-  const bodyHeight = doc.body?.scrollHeight ?? 0;
-  const viewportHeight = doc.defaultView?.innerHeight ?? 0;
-  // documentElement.scrollHeight is always >= iframe viewport height, so if the iframe was
-  // previously stretched taller than the actual body content, avoid treating the stale viewport
-  // floor as real content height.
-  const effectiveHtmlHeight =
-    bodyHeight > 0 &&
-    viewportHeight > 0 &&
-    htmlHeight <= viewportHeight + 2 &&
-    bodyHeight < htmlHeight - 4
-      ? bodyHeight
-      : htmlHeight;
-  const rawH = Math.max(effectiveHtmlHeight, bodyHeight, safeFallbackH);
-  const height =
-    Number.isFinite(rawH) && rawH > 0
-      ? Math.max(480, Math.min(MAX_WEB_DOC_HEIGHT, Math.ceil(rawH)))
-      : safeFallbackH;
+  const height = Math.max(
+    480,
+    measureDocumentContentHeight(doc, safeFallbackH, MAX_WEB_DOC_HEIGHT),
+  );
   return { width, height };
 }
 
@@ -920,6 +978,7 @@ function LoomArtifactPreview({
   allowPointerEvents = false,
   onContentSizeChange,
   onContentHeightChange,
+  onVisualReady,
   agentId,
   backend,
   serverId,
@@ -937,6 +996,7 @@ function LoomArtifactPreview({
   allowPointerEvents?: boolean;
   onContentSizeChange?: (size: { width: number; height: number }) => void;
   onContentHeightChange?: (naturalHeight: number) => void;
+  onVisualReady?: () => void;
   agentId: string;
   backend: Pick<LoomCanvasBackend, "saveWorkspaceThumbnail">;
   serverId?: string | undefined;
@@ -946,7 +1006,7 @@ function LoomArtifactPreview({
   const containerRef = React.useRef<HTMLDivElement>(null);
   const frameRef = React.useRef<HTMLIFrameElement>(null);
   const bodyObserverRef = React.useRef<ResizeObserver | null>(null);
-  const measuringWebSizeRef = React.useRef(false);
+  const lastSyncedWebSizeRef = React.useRef<{ width: number; height: number } | null>(null);
   const heightDebounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const retryTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastReportedThumbRef = React.useRef<string>("");
@@ -991,6 +1051,11 @@ function LoomArtifactPreview({
   const [settledActive, setSettledActive] = React.useState(Boolean(active || allowPointerEvents));
   const readyRef = React.useRef(onFrameReady);
   readyRef.current = onFrameReady;
+  const visualReadyRef = React.useRef(onVisualReady);
+  visualReadyRef.current = onVisualReady;
+  const lastVisualReadyKeyRef = React.useRef<string>("");
+  const iframeLoadSeqRef = React.useRef(0);
+  const liveMeasuredRef = React.useRef(false);
   const heightRef = React.useRef(onContentHeightChange);
   heightRef.current = onContentHeightChange;
   const sizeCbRef = React.useRef(onContentSizeChange);
@@ -1044,6 +1109,7 @@ function LoomArtifactPreview({
       setWebWidth(nextW);
       setWebHeight(nextH);
       lastReportedThumbRef.current = "";
+      liveMeasuredRef.current = false;
     }
   }, [
     presentation,
@@ -1117,16 +1183,14 @@ function LoomArtifactPreview({
   }, []);
 
   const syncWebSize = React.useCallback(
-    (target: HTMLIFrameElement | null) => {
-      if (presentation || !target || !target.isConnected || measuringWebSizeRef.current) return;
-      measuringWebSizeRef.current = true;
+    (target: HTMLIFrameElement | null, options?: { restabilize?: boolean }) => {
+      if (presentation || !target || !target.isConnected) return;
       try {
         const doc = target.contentDocument;
         if (!doc) return;
-        stabilizeLiveCanvasIframeDocument(doc, defaultWebHeight);
-        // Probe at fold height synchronously before paint so a previously tall iframe height
-        // never ratchets documentElement.scrollHeight above the real content bottom.
-        target.style.height = `${defaultWebHeight}px`;
+        if (options?.restabilize) {
+          stabilizeLiveCanvasIframeDocument(doc, defaultWebHeight);
+        }
         let measured = measureLiveWebDocumentSize(
           doc,
           requestedWebWidth,
@@ -1148,6 +1212,13 @@ function LoomArtifactPreview({
             height: measureLiveWebDocumentSize(doc, measured.width, defaultWebHeight, false).height,
           };
         }
+        const prevSynced = lastSyncedWebSizeRef.current;
+        const sizeChanged =
+          !prevSynced ||
+          prevSynced.width !== measured.width ||
+          Math.abs(prevSynced.height - measured.height) > 4;
+        if (!sizeChanged) return;
+        lastSyncedWebSizeRef.current = measured;
         target.style.width = `${measured.width}px`;
         target.style.height = `${measured.height}px`;
         const cw = containerRef.current?.clientWidth ?? 0;
@@ -1156,6 +1227,7 @@ function LoomArtifactPreview({
         }
         setWebWidth((prev) => (prev === measured.width ? prev : measured.width));
         setWebHeight((prev) => (Math.abs(prev - measured.height) <= 4 ? prev : measured.height));
+        liveMeasuredRef.current = true;
         if (sizeCbRef.current) {
           sizeCbRef.current({ width: measured.width, height: measured.height });
         } else {
@@ -1163,8 +1235,6 @@ function LoomArtifactPreview({
         }
       } catch {
         /* cross-origin fallback */
-      } finally {
-        measuringWebSizeRef.current = false;
       }
     },
     [presentation, requestedWebWidth, defaultWebHeight, allowIntrinsicWidth],
@@ -1173,7 +1243,9 @@ function LoomArtifactPreview({
   const scheduleSyncWebSize = React.useCallback(
     (target: HTMLIFrameElement | null) => {
       if (heightDebounceRef.current) clearTimeout(heightDebounceRef.current);
-      heightDebounceRef.current = setTimeout(() => syncWebSize(target), 120);
+      // Re-run `restabilize` on ResizeObserver ticks so late-injected stylesheets (e.g.
+      // Tailwind CDN) have their `vh` rules pinned before measuring, preventing 2x height blowups.
+      heightDebounceRef.current = setTimeout(() => syncWebSize(target, { restabilize: true }), 120);
     },
     [syncWebSize],
   );
@@ -1181,6 +1253,7 @@ function LoomArtifactPreview({
   const reportStaticThumbDimensions = React.useCallback(
     (el: HTMLImageElement, srcForDedupe: string) => {
       if (presentation || el.naturalWidth <= 0 || el.naturalHeight <= 0) return;
+      if (liveMeasuredRef.current) return;
       const sig = `${srcForDedupe}:${el.naturalWidth}x${el.naturalHeight}`;
       if (lastReportedThumbRef.current === sig) return;
       lastReportedThumbRef.current = sig;
@@ -1216,6 +1289,13 @@ function LoomArtifactPreview({
   }, [size, design, presentation]);
   const resolvedSrc =
     iframeRevision > 0 ? `${src}${src.includes("?") ? "&" : "?"}rev=${iframeRevision}` : src;
+  const resolvedSrcRef = React.useRef(resolvedSrc);
+  resolvedSrcRef.current = resolvedSrc;
+  const notifyVisualReadyOnce = React.useCallback((readyKey: string) => {
+    if (!readyKey || lastVisualReadyKeyRef.current === readyKey) return;
+    lastVisualReadyKeyRef.current = readyKey;
+    visualReadyRef.current?.();
+  }, []);
 
   // Reset visible thumbnail only when the file identity or viewport preset changes;
   // content revisions keep the previous screenshot visible while preloading the new one.
@@ -1385,6 +1465,8 @@ function LoomArtifactPreview({
     (nearby && detail && (!relPath || thumbFailed));
 
   React.useEffect(() => {
+    lastSyncedWebSizeRef.current = null;
+    iframeLoadSeqRef.current += 1;
     if (live) {
       setFrameLoaded(false);
       // Only mask the waking iframe behind the static screenshot if that screenshot has
@@ -1436,7 +1518,7 @@ function LoomArtifactPreview({
           <div style={{ width: "60%", height: 10, borderRadius: 5, background: "#eaf0f6" }} />
         </div>
       ) : null}
-      {showStaticThumb && (!live || !frameLoaded) ? (
+      {showStaticThumb ? (
         <img
           ref={(el) => {
             if (el && el.complete && el.naturalWidth > 0) {
@@ -1444,7 +1526,10 @@ function LoomArtifactPreview({
                 setThumbLoaded(true);
                 if (activePrimarySrc) setDisplayedThumbSrc(activePrimarySrc);
               }
-              if (activePrimarySrc) reportStaticThumbDimensions(el, activePrimarySrc);
+              if (activePrimarySrc) {
+                reportStaticThumbDimensions(el, activePrimarySrc);
+                notifyVisualReadyOnce(`img:${activePrimarySrc}`);
+              }
             }
           }}
           src={activePrimarySrc!}
@@ -1484,6 +1569,7 @@ function LoomArtifactPreview({
               setDisplayedThumbSrc(activePrimarySrc);
             }
             reportStaticThumbDimensions(event.currentTarget, activePrimarySrc ?? "");
+            if (activePrimarySrc) notifyVisualReadyOnce(`img:${activePrimarySrc}`);
           }}
           onError={() => {
             setThumbLoaded(false);
@@ -1534,6 +1620,8 @@ function LoomArtifactPreview({
             border: 0,
             left: 0,
             top: 0,
+            zIndex: 1,
+            background: "#ffffff",
             transform: `translate3d(${fit?.left ?? 0}px, ${fit?.top ?? 0}px, 0) scale(${fit?.scale ?? 1})`,
             transformOrigin: "top left",
             opacity: iframeOpaque ? 1 : 0,
@@ -1542,8 +1630,10 @@ function LoomArtifactPreview({
           onLoad={async (event) => {
             const target = event.currentTarget;
             if (!target || !target.isConnected) return;
+            const loadSeq = ++iframeLoadSeqRef.current;
+            const loadSrc = resolvedSrcRef.current;
             if (!presentation) {
-              syncWebSize(target);
+              syncWebSize(target, { restabilize: true });
               bodyObserverRef.current?.disconnect();
               bodyObserverRef.current = null;
               try {
@@ -1557,8 +1647,6 @@ function LoomArtifactPreview({
                 /* ignore */
               }
             }
-            setFrameLoaded(true);
-            readyRef.current(target);
             try {
               const fontsReady = target.isConnected
                 ? target.contentDocument?.fonts?.ready
@@ -1566,13 +1654,32 @@ function LoomArtifactPreview({
               if (fontsReady) {
                 await Promise.race([
                   fontsReady,
-                  new Promise((resolve) => setTimeout(resolve, 2500)),
+                  new Promise((resolve) => setTimeout(resolve, 600)),
                 ]);
+                if (
+                  !target.isConnected ||
+                  iframeLoadSeqRef.current !== loadSeq ||
+                  resolvedSrcRef.current !== loadSrc
+                ) {
+                  return;
+                }
+                if (!presentation) {
+                  syncWebSize(target, { restabilize: true });
+                }
               }
-              if (!presentation && target.isConnected) syncWebSize(target);
             } catch {
               /* ignore */
             }
+            if (
+              !target.isConnected ||
+              iframeLoadSeqRef.current !== loadSeq ||
+              resolvedSrcRef.current !== loadSrc
+            ) {
+              return;
+            }
+            setFrameLoaded(true);
+            readyRef.current(target);
+            notifyVisualReadyOnce(`iframe:${loadSrc}`);
           }}
         />
       ) : !showStaticThumb ? (

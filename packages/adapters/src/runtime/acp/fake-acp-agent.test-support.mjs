@@ -192,7 +192,7 @@ async function prompt(params) {
       sessionId,
       toolCall: {
         toolCallId: "call-devin-mcp",
-        _meta: { "cognition.ai/permissionRule": "mcp__odb__loom_read_canvas" },
+        _meta: { "cognition.ai/permissionRule": "mcp__odb__loom_canvas_query" },
       },
       options: [
         { optionId: "once", kind: "allow_once", name: "Allow" },
@@ -203,11 +203,11 @@ async function prompt(params) {
     update(sessionId, {
       sessionUpdate: "tool_call",
       toolCallId: "call-devin-mcp",
-      title: "Calling loom_read_canvas from odb",
+      title: "Calling loom_canvas_query from odb",
       rawInput: { boardId: "b1" },
       _meta: {
-        "cognition.ai/toolName": "mcp__odb__loom_read_canvas",
-        "cognition.ai/inferenceToolName": "mcp__odb__loom_read_canvas",
+        "cognition.ai/toolName": "mcp__odb__loom_canvas_query",
+        "cognition.ai/inferenceToolName": "mcp__odb__loom_canvas_query",
       },
     });
     update(sessionId, {
@@ -221,7 +221,7 @@ async function prompt(params) {
       sessionUpdate: "tool_call",
       toolCallId: "call-use-ok",
       title: "use_tool",
-      rawInput: { tool_name: "odb__loom_read_canvas", tool_input: {} },
+      rawInput: { tool_name: "odb__loom_canvas_query", tool_input: {} },
       _meta: { "x.ai/tool": { version: 1, name: "use_tool", kind: "use_tool" } },
     });
     update(sessionId, {
@@ -244,7 +244,7 @@ async function prompt(params) {
     update(sessionId, {
       sessionUpdate: "tool_call",
       toolCallId: "call-hermes-odb",
-      name: "mcp__editor_odb_e0a1e29c__loom_read_canvas",
+      name: "mcp__editor_odb_e0a1e29c__loom_canvas_query",
       status: "completed",
     });
     update(sessionId, {

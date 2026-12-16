@@ -7,6 +7,7 @@ import type {
   LoomHabitCertifiedImage,
   LoomHabitDecisionInput,
   LoomHabitRuleType,
+  LoomHabitSettingsInput,
   LoomHabitStyleRule,
   LoomHabitStyleRuleUpsertInput,
   LoomHabitSynthesizeInput,
@@ -16,9 +17,13 @@ import type {
   LoomHabitVisualBoard,
   LoomHabitVisualBoardUpsertInput,
 } from "@designpod/canvas-contracts/habits";
-import { isLoomHabitRuleType, DESIGNPOD_HABIT_LIMITS, DESIGNPOD_HABIT_TYPES } from "@designpod/canvas-contracts/habits";
+import {
+  DESIGNPOD_HABIT_LIMITS,
+  DESIGNPOD_HABIT_TYPES,
+  isLoomHabitRuleType,
+} from "@designpod/canvas-contracts/habits";
 import type { LoomPersonalAsset } from "@designpod/canvas-contracts/ipc";
-import { writeFileAtomicSync } from "./atomic-fs.js";
+import { matchesLoomBotId, writeFileAtomicSync } from "./atomic-fs.js";
 import { readLoomBotDisabledSkillsSync } from "./lifecycle-cleanup.js";
 import { isLoomZhLocale, pickLoomText } from "./locale-utils.js";
 
@@ -50,6 +55,7 @@ export interface LoomHabitVisualProposal {
   readonly summary: string;
   readonly avoid?: string | undefined;
   readonly anchorAssetIds: readonly string[];
+  readonly evidenceSummary?: string | null | undefined;
 }
 
 export interface LoomHabitRuleProposal {
@@ -59,11 +65,20 @@ export interface LoomHabitRuleProposal {
   readonly messageId?: string | null | undefined;
   readonly quote?: string | null | undefined;
   readonly at?: number | null | undefined;
+  readonly sourceSummary?: string | null | undefined;
+  readonly assetIds?: readonly string[] | undefined;
+  readonly replacesRuleId?: string | null | undefined;
 }
 
 export interface LoomHabitSynthesisProposals {
   readonly visualBoards?: readonly LoomHabitVisualProposal[] | undefined;
   readonly styleRules?: readonly LoomHabitRuleProposal[] | undefined;
+}
+
+export interface LoomBotHabitDesignSystemSignal {
+  readonly id: string;
+  readonly title: string;
+  readonly count: number;
 }
 
 export interface LoomBotHabitsContext {
@@ -72,6 +87,24 @@ export interface LoomBotHabitsContext {
   readonly assetUseCounts?: ReadonlyMap<string, { count: number; lastUsedAt: number | null }>;
   readonly recentMessages?: readonly LoomBotHabitUserMessage[];
   readonly inferredExportFormat?: string | null;
+  readonly inferredImageRatio?: string | null;
+  readonly canvasDesignSystems?: readonly LoomBotHabitDesignSystemSignal[];
+}
+
+export interface ScoredHabitVisualAsset {
+  readonly asset: LoomPersonalAsset;
+  readonly score: number;
+  readonly useCount: number;
+  readonly belongsToBot: boolean;
+}
+
+export interface ConfirmedBotTasteProfile {
+  readonly overallBoards: readonly LoomHabitVisualBoard[];
+  readonly overallStyleTerms: readonly string[];
+  readonly avoidTerms: readonly string[];
+  readonly rulesByType: Readonly<Record<LoomHabitRuleType, readonly LoomHabitStyleRule[]>>;
+  readonly preferredImageRatio: string | null;
+  readonly preferredDesignSystemNames: readonly string[];
 }
 
 interface StoredObservedSkill {
@@ -101,6 +134,7 @@ interface StoredToolboxState {
 interface StoredBotHabitsFile {
   revision: number;
   updatedAt: number;
+  autoSummarize: boolean;
   toolbox: StoredToolboxState;
   visualBoards: LoomHabitVisualBoard[];
   styleRules: LoomHabitStyleRule[];
@@ -125,15 +159,15 @@ const SOFT_STYLE_ADJUST_RE =
   /(?:要|更|偏向|换成|做成|希望)(?:精致|精品|极简|高级|复古|手绘|漫画|电影感|日系|国风|留白|清爽|简洁|简单一点)/;
 
 const DEFAULT_HABIT_SCENE_EN: Readonly<Record<string, string>> = {
-  "灵感参考偏好": "Visual Inspiration",
-  "常用视觉参考": "General Visual References",
-  "图像创作": "Image Creation",
-  "演示汇报": "Presentations",
-  "网页与界面": "Web & UI",
-  "文案与表达": "Copy & Writing",
-  "网页视觉品质": "Web Visual Quality",
-  "网页结构": "Web Structure",
-  "风格尝试偏好": "Style Exploration",
+  灵感参考偏好: "Visual Inspiration",
+  常用视觉参考: "General Visual References",
+  图像创作: "Image Creation",
+  演示汇报: "Presentations",
+  网页与界面: "Web & UI",
+  文案与表达: "Copy & Writing",
+  网页视觉品质: "Web Visual Quality",
+  网页结构: "Web Structure",
+  风格尝试偏好: "Style Exploration",
 };
 
 export function localizeHabitScene(scene: string, locale?: string | null): string {
@@ -320,44 +354,137 @@ function extractFirstJsonObject(raw: string): Record<string, unknown> | null {
   }
 }
 
+/**
+ * Selects and scores visual deliverable assets (`image`, `webpage`, `slides`) scoped to a specific bot:
+ * - Strictly excludes assets owned by OTHER bots (`source.projectId` belongs to another bot) so bots never bleed styles.
+ * - Excludes negative-rated assets (`rating <= 2`).
+ * - Weights explicit approval (`favorite`, `rating >= 4`), bot ownership, and capped reuse counts with 30-day decay.
+ */
+export function selectBotScopedVisualAssets(
+  assets: readonly LoomPersonalAsset[],
+  botId: string,
+  assetUseCounts?: ReadonlyMap<string, { count: number; lastUsedAt: number | null }>,
+  options?: {
+    readonly now?: number;
+    readonly pinnedAnchorIds?: ReadonlySet<string>;
+    readonly includeUnmarkedSpaceGlobals?: boolean;
+  },
+): ScoredHabitVisualAsset[] {
+  const currentNow = options?.now ?? Date.now();
+  const scored: ScoredHabitVisualAsset[] = [];
+
+  for (const asset of assets) {
+    if (asset.deletedAt) continue;
+    if (asset.kind !== "image" && asset.kind !== "webpage" && asset.kind !== "slides") continue;
+    // Negative rating is an explicit rejection signal.
+    if (typeof asset.rating === "number" && asset.rating > 0 && asset.rating <= 2) continue;
+
+    const projectId = asset.source?.projectId?.trim() ?? "";
+    const belongsToThisBot = Boolean(projectId && matchesLoomBotId(projectId, botId));
+    const belongsToOtherBot = Boolean(projectId && !belongsToThisBot);
+    const useInfo = assetUseCounts?.get(asset.id);
+    const useCount = useInfo?.count ?? 0;
+    const isPinnedAnchor = Boolean(options?.pinnedAnchorIds?.has(asset.id));
+
+    // Never leak another bot's unreferenced assets into this bot's taste profile.
+    if (belongsToOtherBot && useCount === 0 && !isPinnedAnchor) continue;
+
+    const hasExplicitPositive = Boolean(
+      asset.favorite || (typeof asset.rating === "number" && asset.rating >= 4),
+    );
+    const belongsToBot = belongsToThisBot || useCount > 0 || isPinnedAnchor;
+
+    // For space-global assets (no projectId), require an explicit positive signal unless fallback is enabled.
+    if (!belongsToBot && !hasExplicitPositive && !options?.includeUnmarkedSpaceGlobals) {
+      continue;
+    }
+
+    let rawScore = 0;
+    if (asset.favorite) rawScore += 3;
+    if (typeof asset.rating === "number" && asset.rating >= 4) rawScore += 3;
+    if (belongsToThisBot) rawScore += 2;
+    if (useCount > 0) rawScore += Math.min(3, useCount) * 2;
+    if (isPinnedAnchor) rawScore += 2;
+    if (rawScore === 0) rawScore = 0.5;
+
+    const lastTouch = Math.max(asset.updatedAt ?? 0, useInfo?.lastUsedAt ?? 0) || currentNow;
+    const score = Number((rawScore * decayWeight(lastTouch, currentNow)).toFixed(2));
+    scored.push({ asset, score, useCount, belongsToBot });
+  }
+
+  return scored.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    return (b.asset.updatedAt ?? 0) - (a.asset.updatedAt ?? 0);
+  });
+}
+
 export function buildVisualHabitsAiPrompt(input: {
   images: readonly LoomPersonalAsset[];
   existingScenes: readonly string[];
+  assetUseCounts?: ReadonlyMap<string, { count: number; lastUsedAt: number | null }>;
+  canvasDesignSystems?: readonly LoomBotHabitDesignSystemSignal[];
 }): string {
   const catalog = input.images.map((img, idx) => {
     const meta = img.versions.at(-1)?.imageMetadata;
     const tags = [...new Set([...img.tags, ...(img.aiTags ?? [])])].slice(0, 8);
+    const palette = (meta?.colors ?? []).slice(0, 4).map((c) => c.hex);
+    const useCount = input.assetUseCounts?.get(img.id)?.count ?? 0;
     return {
       index: idx + 1,
       assetId: img.id,
-      name: isMeaningfulAssetName(img.name) ? img.name.slice(0, 80) : "(无命名参考图)",
+      kind: img.kind,
+      name: isMeaningfulAssetName(img.name) ? img.name.slice(0, 80) : "(无命名参考资料)",
       style: img.style || "",
       usage: img.usage || "",
       tags,
-      description: (img.description || "").slice(0, 140),
+      description: (img.description || "").slice(0, 160),
       aspect: inferAspectRatio(meta?.width, meta?.height) ?? "",
+      palette,
+      ...(img.taxonomy
+        ? {
+            taxonomy: {
+              tone: img.taxonomy.tone,
+              colorHue: img.taxonomy.colorHue,
+              style: img.taxonomy.style,
+              density: img.taxonomy.density,
+              mood: img.taxonomy.mood,
+              composition: img.taxonomy.composition,
+              cleanliness: img.taxonomy.cleanliness,
+            },
+          }
+        : {}),
       favorite: Boolean(img.favorite),
       rating: img.rating ?? null,
+      useCount,
     };
   });
 
+  const dsLine =
+    input.canvasDesignSystems && input.canvasDesignSystems.length > 0
+      ? `该助手画布高频绑定的设计系统：${input.canvasDesignSystems
+          .slice(0, 5)
+          .map((d) => `${d.title}(${d.count}次)`)
+          .join("、")}`
+      : "";
+
   return [
-    "你是 DesignPod 创意工作室的资深视觉总监。请结合随附的参考图（若当前模型支持看图）以及下方每张图的元数据（name/style/usage/tags/description/aspect），归纳用户在特定创作场景下真正一致的视觉画风，生成 1~3 组「偏好的画风」建议。",
-    "注意：即使当前模型无法直接查看图片像素，也请充分依据下方元数据中的风格、用途、标签与英文/中文描述做专业中文归纳，绝不要因为无法看图而拒答或返回空数组。",
+    "你是 DesignPod 创意工作室的资深视觉总监。请基于下方已经提取好的结构化视觉指纹、主色板、风格描述与复用记录（如随附了补充拼图也可结合像素观察），为当前助手归纳 1~2 组真正稳定一致的「整体审美偏好」（主要用于影响 AI 默认找参考图与视觉探索方向，作为参考而非死规则）。",
+    "注意：请优先信赖每份资料已有的 taxonomy/palette/style/description 摘要，绝不要因为没有原图像素而拒答或返回空数组。",
     "",
     "严格要求：",
-    "1. 只把视觉风格或用途真正一致的图片归为一组（每组 1~5 张）；风格完全无关的散图宁可各自成组（若极具代表性）或忽略，绝不把毫不相干的图硬凑成笼统的一组。",
-    "2. 严禁输出空泛废话（如「好看」「有设计感」「参考原图」），也不要照抄单张图的人物/剧情描述；summary 必须写具体可复用的视觉特征（色彩倾向、材质/媒介、光影、构图与留白），控制在 1~2 句简练中文。",
-    "3. avoid 写出该风格下应避开的视觉雷区（如「不要高饱和荧光色、不要杂乱背景」），没有明确雷区可留空字符串。",
-    "4. anchorAssetIds 只能填写下方列表里真实存在的 assetId，严禁编造。",
+    "1. 只把在色彩、明暗、留白密度或视觉质感上真正一致的高价值资料归为一组（优先高收藏/高复用资产）；风格完全无关的散图不要硬凑，宁缺毋滥。",
+    "2. 严禁输出空泛废话（如「好看」「有设计感」「参考原图」）；summary 必须写具体可复用的整体视觉特征（明暗极性、主色倾向、核心流派、材质/光影、留白密度与情绪），控制在 1~2 句简练中文。",
+    "3. avoid 写出应避开的视觉雷区（如「避免高饱和荧光色与拥挤装饰」），没有明确雷区可留空字符串。",
+    "4. anchorAssetIds 只能填写下方列表里真实存在的 assetId，严禁编造；evidenceSummary 用极短一句话交代依据（如「来自 3 份收藏资产与 2 次跨项目引用」）。",
     input.existingScenes.length > 0
-      ? `5. 以下场景已存在或已被用户忽略，请勿重复生成：${input.existingScenes.join("、")}`
-      : "5. 场景名（scene）用简短直白的中文（4~14 字），如「东方图形品牌海报」「暖色编辑插画」「极简产品界面」。",
+      ? `5. 以下整体风格已存在或已被用户忽略，请勿重复生成：${input.existingScenes.join("、")}`
+      : "5. 风格名称（scene）用简短直白的中文（4~14 字），如「浅色极简 · 纸感有机」「东方图形品牌海报」「暗黑精密科技」。",
+    ...(dsLine ? ["", dsLine] : []),
     "",
-    "参考图清单：",
+    "本助手高价值视觉资料清单：",
     JSON.stringify(catalog, null, 2),
     "",
-    '只输出合法 JSON，不要附带任何解释：{"boards":[{"scene":"...","summary":"...","avoid":"...","anchorAssetIds":["pa_..."]}]}',
+    '只输出合法 JSON，不要附带任何解释：{"boards":[{"scene":"...","summary":"...","avoid":"...","anchorAssetIds":["pa_..."],"evidenceSummary":"..."}]}',
   ].join("\n");
 }
 
@@ -371,13 +498,17 @@ export function parseVisualHabitsAiJson(raw: string): LoomHabitVisualProposal[] 
     const scene = typeof rec.scene === "string" ? rec.scene.trim() : "";
     const summary = typeof rec.summary === "string" ? rec.summary.trim() : "";
     const avoid = typeof rec.avoid === "string" ? rec.avoid.trim() : "";
+    const evidenceSummary =
+      typeof rec.evidenceSummary === "string" && rec.evidenceSummary.trim()
+        ? rec.evidenceSummary.trim().slice(0, 120)
+        : null;
     const anchorAssetIds = Array.isArray(rec.anchorAssetIds)
       ? rec.anchorAssetIds.filter(
           (id): id is string => typeof id === "string" && id.trim().length > 0,
         )
       : [];
     if (!scene || !summary) continue;
-    out.push({ scene, summary, avoid, anchorAssetIds });
+    out.push({ scene, summary, avoid, anchorAssetIds, evidenceSummary });
     if (out.length >= 4) break;
   }
   return out;
@@ -385,29 +516,76 @@ export function parseVisualHabitsAiJson(raw: string): LoomHabitVisualProposal[] 
 
 export function buildRulesHabitsAiPrompt(input: {
   messages: readonly LoomBotHabitUserMessage[];
-  existingRules: readonly { type: LoomHabitRuleType; text: string }[];
+  existingRules: readonly { id?: string; type: LoomHabitRuleType; scene?: string; text: string }[];
+  usageSignals?: {
+    readonly imageRatio?: string | null;
+    readonly exportFormat?: string | null;
+    readonly designSystems?: readonly LoomBotHabitDesignSystemSignal[];
+    readonly visualAssetsSummary?: ReadonlyArray<{
+      readonly id: string;
+      readonly kind: string;
+      readonly style?: string;
+      readonly usage?: string;
+      readonly description?: string;
+      readonly useCount: number;
+    }>;
+  };
 }): string {
   const transcript = input.messages.slice(0, 40).map((m) => ({
     messageId: m.id,
     text: m.content.slice(0, 320),
   }));
 
+  const usageLines: string[] = [];
+  if (input.usageSignals?.imageRatio) {
+    usageLines.push(`- 近期高频图片画幅比例：${input.usageSignals.imageRatio}`);
+  }
+  if (input.usageSignals?.exportFormat) {
+    usageLines.push(`- 近期高频导出格式：${input.usageSignals.exportFormat}`);
+  }
+  if (input.usageSignals?.designSystems && input.usageSignals.designSystems.length > 0) {
+    usageLines.push(
+      `- 画布高频绑定设计系统：${input.usageSignals.designSystems
+        .slice(0, 5)
+        .map((d) => `${d.title}（${d.count} 次）`)
+        .join("、")}`,
+    );
+  }
+  if (
+    input.usageSignals?.visualAssetsSummary &&
+    input.usageSignals.visualAssetsSummary.length > 0
+  ) {
+    usageLines.push(
+      `- 本助手高价值资产摘要：\n${input.usageSignals.visualAssetsSummary
+        .slice(0, 8)
+        .map(
+          (a) =>
+            `  - [${a.kind}] ${a.style || "未标注风格"} | ${a.description?.slice(0, 80) || a.usage || ""}（引用 ${a.useCount} 次）`,
+        )
+        .join("\n")}`,
+    );
+  }
+
   return [
-    "你是 DesignPod 创意助手的偏好整理专家。请阅读用户最近的对话发言，提炼出**长期可复用的创作规矩与忌口**（用户明确表达的风格偏好、纠偏要求、排版/文案/出图禁区）。",
+    "你是 DesignPod 创意助手的偏好整理专家。请综合该助手的【用户对话与改稿纠偏】、【基础调用与设计系统绑定数据】以及【高价值资产摘要】，提炼出**灵活、可执行、长期有价值的产物偏好大点**（供用户审核后作为生成默认倾向参考，不要求写死枚举）。",
     "",
     "严格要求：",
-    "1. 重点提炼两类有价值的偏好：① 明确的跨任务规矩与忌口（如「以后做 PPT 每页不超过 3 个要点」「海报别堆砌大段文字」「文案先说结论」）；② 对话中清晰流露的审美/形态倾向（如多次参考某类灵感风格做同款、明确要求「网页要精致精品」「偏简洁带图」「换成漫画风格」）。",
-    "2. 严格忽略纯打招呼或纯单次具体题材指令（如「你好」「帮我画一只猫」「把日期改成周五」「打开百度搜海景图」），如果对话里完全没有风格或规矩信号再返回空数组。",
-    "3. 每条必须归类到 4 个类型之一：image（图片/海报/插画）、slides（PPT/演示）、webpage（网页/界面/交互）、text（文案/文章/口吻）。",
-    "4. text 写成简练明确的一句话指令（10~60 字），quote 必须摘自原对话里的真实原话，messageId 必须是下方列表中的真实 messageId。",
+    "1. 聚焦 3 类视觉产物：image（图片：包含构图、比例倾向、媒介质感、纯净度与视觉忌口）、slides（幻灯片：包含配色版式骨架、图表倾向、单页信息密度、汇报叙事规矩与常用导出格式）、webpage（网页：包含常绑设计系统、版式骨架、表面工艺、字体与交互规矩）。若对话中存在极明确的通用文案规矩也可标为 text。",
+    "2. 严格忽略纯打招呼或纯单次具体题材指令（如「你好」「帮我画一只猫」「把日期改成周五」）；单次偶发操作不要过度归纳，宁缺毋滥。",
+    "3. text 写成简练自然的一句话大点（12~80 字），例如「常规配图优先 3:4 竖版，四周留白不堆文字」「优先沿用浅雾黑曜石设计系统与 1px 极细线网格」。scene 写简短大类主题（如「画幅与构图习惯」「版式与密度」「设计与表面工艺」）。",
+    "4. 如果某条新建议明显与下方某条【已有偏好】冲突（例如画幅从 16:9 改成 3:4，或配色从高饱和改成低饱和克制），请把被冲突的旧偏好 id 填入 replacesRuleId，让用户审核决定是否替换旧的；不冲突则 replacesRuleId 留 null。",
+    "5. sourceSummary 用简短中文说明证据来源（如「来自 3 次对话纠偏」「来自近期高频 3:4 调用与 2 张收藏图」）；若来自某句对话请同时填 messageId 与真实 quote。",
     input.existingRules.length > 0
-      ? `5. 以下规矩已存在，请勿重复或换汤不换药地重复提炼：\n${input.existingRules.map((r) => `- [${r.type}] ${r.text}`).join("\n")}`
-      : "5. 最多输出 6 条最高价值的规矩，宁缺毋滥。",
+      ? `6. 以下偏好已存在，请勿换汤不换药重复提炼（若发生口味转变请用 replacesRuleId 标出冲突对象）：\n${input.existingRules
+          .map((r) => `- id=${r.id ?? "existing"} [${r.type}] ${r.text}`)
+          .join("\n")}`
+      : "6. 最多输出 6 条最高价值的偏好，宁缺毋滥。",
+    ...(usageLines.length > 0 ? ["", "基础调用与资产数据：", ...usageLines] : []),
     "",
     "用户最近对话：",
     JSON.stringify(transcript, null, 2),
     "",
-    '只输出合法 JSON，不要附带任何解释：{"rules":[{"type":"image|slides|webpage|text","scene":"简短场景名","text":"简练规矩","messageId":"...","quote":"用户原话摘录"}]}',
+    '只输出合法 JSON，不要附带任何解释：{"rules":[{"type":"image|slides|webpage|text","scene":"大类主题","text":"灵活偏好大点","replacesRuleId":null,"sourceSummary":"简短证据来源","messageId":null,"quote":null}]}',
   ].join("\n");
 }
 
@@ -423,8 +601,24 @@ export function parseRulesHabitsAiJson(raw: string): LoomHabitRuleProposal[] {
     const scene = typeof rec.scene === "string" ? rec.scene.trim() : undefined;
     const messageId = typeof rec.messageId === "string" ? rec.messageId.trim() : null;
     const quote = typeof rec.quote === "string" ? rec.quote.trim() : null;
+    const sourceSummary =
+      typeof rec.sourceSummary === "string" && rec.sourceSummary.trim()
+        ? rec.sourceSummary.trim().slice(0, 120)
+        : null;
+    const replacesRuleId =
+      typeof rec.replacesRuleId === "string" && rec.replacesRuleId.trim()
+        ? rec.replacesRuleId.trim()
+        : null;
     if (text.length < 5) continue;
-    out.push({ type: rec.type, scene, text, messageId, quote });
+    out.push({
+      type: rec.type,
+      scene,
+      text,
+      messageId,
+      quote,
+      sourceSummary,
+      replacesRuleId,
+    });
     if (out.length >= 6) break;
   }
   return out;
@@ -442,6 +636,7 @@ function emptyStoredFile(): StoredBotHabitsFile {
   return {
     revision: 1,
     updatedAt: 0,
+    autoSummarize: true,
     toolbox: {
       pinnedSkills: [],
       mutedSkills: [],
@@ -516,8 +711,14 @@ function inferAspectRatio(width?: number, height?: number): string | null {
   return bestDiff <= 0.14 ? best[0] : null;
 }
 
-function personalAssetContentUrl(asset: Pick<LoomPersonalAsset, "id" | "thumbnailUrl">): string {
-  return asset.thumbnailUrl || `/api/loom/files/personal-asset/${encodeURIComponent(asset.id)}`;
+function personalAssetContentUrl(
+  asset: Pick<LoomPersonalAsset, "id" | "kind" | "thumbnailUrl">,
+): string {
+  if (asset.thumbnailUrl) return asset.thumbnailUrl;
+  if (asset.kind === "image") {
+    return `/api/loom/files/personal-asset/${encodeURIComponent(asset.id)}`;
+  }
+  return "";
 }
 
 function classifyRuleType(text: string): LoomHabitRuleType {
@@ -588,6 +789,7 @@ export class LoomBotHabitsStore {
       return {
         revision: Number(parsed.revision) || 1,
         updatedAt: Number(parsed.updatedAt) || 0,
+        autoSummarize: parsed.autoSummarize !== false,
         toolbox: {
           pinnedSkills: Array.isArray(parsed.toolbox?.pinnedSkills)
             ? parsed.toolbox!.pinnedSkills
@@ -671,6 +873,23 @@ export class LoomBotHabitsStore {
     return next;
   }
 
+  getAutoSummarize(spaceId: string, botId: string): boolean {
+    return this.readFile(spaceId, botId).autoSummarize;
+  }
+
+  updateSettings(
+    spaceId: string,
+    botId: string,
+    input: LoomHabitSettingsInput,
+    ctx: LoomBotHabitsContext,
+    locale?: string | null,
+  ): LoomBotHabitsOverview {
+    const state = this.readFile(spaceId, botId);
+    state.autoSummarize = Boolean(input.autoSummarize);
+    this.writeFile(spaceId, botId, state);
+    return this.overview(spaceId, botId, ctx, locale);
+  }
+
   private certifiedImagesOf(assets: readonly LoomPersonalAsset[]): LoomPersonalAsset[] {
     return assets
       .filter((asset) => asset.kind === "image" && !asset.deletedAt)
@@ -680,6 +899,26 @@ export class LoomBotHabitsStore {
         if (ratingDiff !== 0) return ratingDiff;
         return (b.updatedAt ?? 0) - (a.updatedAt ?? 0);
       });
+  }
+
+  private botScopedVisualAssetsOf(
+    botId: string,
+    state: StoredBotHabitsFile,
+    ctx: LoomBotHabitsContext,
+    includeUnmarkedSpaceGlobals = false,
+  ): ScoredHabitVisualAsset[] {
+    const pinnedAnchorIds = new Set<string>();
+    for (const b of state.visualBoards) {
+      for (const a of b.anchorAssets) pinnedAnchorIds.add(a.assetId);
+    }
+    for (const r of state.styleRules) {
+      for (const a of r.anchorAssets ?? []) pinnedAnchorIds.add(a.assetId);
+    }
+    return selectBotScopedVisualAssets(ctx.assets, botId, ctx.assetUseCounts, {
+      now: this.now(),
+      pinnedAnchorIds,
+      includeUnmarkedSpaceGlobals,
+    });
   }
 
   listCertifiedImages(assets: readonly LoomPersonalAsset[]): LoomHabitCertifiedImage[] {
@@ -707,6 +946,8 @@ export class LoomBotHabitsStore {
     const currentNow = this.now();
     const activeAssets = ctx.assets.filter((a) => !a.deletedAt);
     const certifiedImages = this.certifiedImagesOf(activeAssets);
+    const botVisualScored = this.botScopedVisualAssetsOf(botId, stored, ctx, false);
+    const botVisualAssets = botVisualScored.map((s) => s.asset);
     const recentMessages = ctx.recentMessages ?? [];
 
     // 1. Toolbox stats (skills + templates + inferred defaults)
@@ -823,9 +1064,11 @@ export class LoomBotHabitsStore {
     );
     const mutedTemplates = sortTools(allTemplates.filter((i) => i.muted));
 
-    // Infer aspect ratio from certified images
+    // Infer aspect ratio from bot-scoped visual assets (or toolHistory signal)
     const ratioCounts = new Map<string, number>();
-    for (const img of certifiedImages) {
+    const ratioPool = botVisualAssets.length > 0 ? botVisualAssets : certifiedImages;
+    for (const img of ratioPool) {
+      if (img.kind !== "image") continue;
       const latest = img.versions.at(-1);
       const inferred = inferAspectRatio(
         latest?.imageMetadata?.width,
@@ -834,18 +1077,19 @@ export class LoomBotHabitsStore {
       if (inferred)
         ratioCounts.set(inferred, (ratioCounts.get(inferred) ?? 0) + (img.favorite ? 2 : 1));
     }
-    const inferredRatio = [...ratioCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+    const inferredRatio =
+      ctx.inferredImageRatio ??
+      [...ratioCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ??
+      null;
     const inferredExportFormat =
       ctx.inferredExportFormat ?? stored.toolbox.observedDefaults?.exportFormat ?? null;
 
-    // 2. Hydrate visual boards with live asset thumbnails
-    const certById = new Map(certifiedImages.map((img) => [img.id, img]));
-    const visualBoards: LoomHabitVisualBoard[] = stored.visualBoards.map((board) => ({
-      ...board,
-      scene: localizeHabitScene(board.scene, locale),
-      anchorAssets: board.anchorAssets
+    // 2. Hydrate visual boards with live asset thumbnails & palettes
+    const assetById = new Map(activeAssets.map((asset) => [asset.id, asset]));
+    const visualBoards: LoomHabitVisualBoard[] = stored.visualBoards.map((board) => {
+      const hydratedAnchors = board.anchorAssets
         .map((anchor) => {
-          const live = certById.get(anchor.assetId);
+          const live = assetById.get(anchor.assetId);
           if (!live) return anchor;
           return {
             assetId: live.id,
@@ -855,8 +1099,29 @@ export class LoomBotHabitsStore {
             tags: live.tags.slice(0, 4),
           };
         })
-        .slice(0, DESIGNPOD_HABIT_LIMITS.maxAnchorsPerBoard),
-    }));
+        .slice(0, DESIGNPOD_HABIT_LIMITS.maxAnchorsPerBoard);
+      const livePalette =
+        board.palette && board.palette.length > 0
+          ? board.palette
+          : [
+              ...new Set(
+                hydratedAnchors.flatMap(
+                  (a) =>
+                    assetById
+                      .get(a.assetId)
+                      ?.versions.at(-1)
+                      ?.imageMetadata?.colors.slice(0, 2)
+                      .map((c) => c.hex) ?? [],
+                ),
+              ),
+            ].slice(0, 4);
+      return {
+        ...board,
+        scene: localizeHabitScene(board.scene, locale),
+        anchorAssets: hydratedAnchors,
+        ...(livePalette.length > 0 ? { palette: livePalette } : {}),
+      };
+    });
 
     const localizedRules: LoomHabitStyleRule[] = isLoomZhLocale(locale)
       ? stored.styleRules
@@ -870,9 +1135,10 @@ export class LoomBotHabitsStore {
     const pendingRules = stored.styleRules.filter((r) => r.status === "pending");
     const confirmedRules = stored.styleRules.filter((r) => r.status === "confirmed");
 
+    const syncPool = botVisualAssets.length > 0 ? botVisualAssets : certifiedImages;
     const newImagesSinceSync = stored.lastSynthesizedAt
-      ? certifiedImages.filter((img) => img.updatedAt > stored.lastSynthesizedAt!).length
-      : certifiedImages.length;
+      ? syncPool.filter((img) => img.updatedAt > stored.lastSynthesizedAt!).length
+      : syncPool.length;
     const newMessagesSinceSync = stored.lastSynthesizedAt
       ? recentMessages.filter((msg) => msg.createdAt > stored.lastSynthesizedAt!).length
       : recentMessages.length;
@@ -884,16 +1150,16 @@ export class LoomBotHabitsStore {
     const previewThumbnails: string[] = [];
     for (const board of confirmedBoards) {
       for (const anchor of board.anchorAssets) {
-        if (!previewThumbnails.includes(anchor.contentUrl))
+        if (anchor.contentUrl && !previewThumbnails.includes(anchor.contentUrl))
           previewThumbnails.push(anchor.contentUrl);
         if (previewThumbnails.length >= DESIGNPOD_HABIT_LIMITS.maxPreviewThumbnails) break;
       }
       if (previewThumbnails.length >= DESIGNPOD_HABIT_LIMITS.maxPreviewThumbnails) break;
     }
     if (previewThumbnails.length < DESIGNPOD_HABIT_LIMITS.maxPreviewThumbnails) {
-      for (const img of certifiedImages) {
+      for (const img of [...syncPool, ...certifiedImages]) {
         const url = personalAssetContentUrl(img);
-        if (!previewThumbnails.includes(url)) previewThumbnails.push(url);
+        if (url && !previewThumbnails.includes(url)) previewThumbnails.push(url);
         if (previewThumbnails.length >= DESIGNPOD_HABIT_LIMITS.maxPreviewThumbnails) break;
       }
     }
@@ -903,6 +1169,7 @@ export class LoomBotHabitsStore {
       spaceId,
       revision: stored.revision,
       updatedAt: stored.updatedAt,
+      autoSummarize: stored.autoSummarize,
       toolbox: {
         skills,
         templates,
@@ -995,7 +1262,11 @@ export class LoomBotHabitsStore {
         throw new LoomBotHabitsError(
           400,
           "INVALID_TOOL_KIND",
-          pickLoomText(locale, "工具类型必须为 skill 或 template", "Tool kind must be skill or template"),
+          pickLoomText(
+            locale,
+            "工具类型必须为 skill 或 template",
+            "Tool kind must be skill or template",
+          ),
         );
       }
       const id = cleanText(input.id, 128, "工具 ID", "Tool ID", true, locale);
@@ -1395,7 +1666,7 @@ export class LoomBotHabitsStore {
     const rule = state.styleRules[idx]!;
     const t = this.now();
 
-    if (input.action === "approve") {
+    if (input.action === "approve" || input.action === "replace") {
       const nextText =
         input.text !== undefined
           ? cleanText(
@@ -1418,15 +1689,26 @@ export class LoomBotHabitsStore {
               locale,
             ) || rule.scene
           : rule.scene;
-      this.checkRuleBudget(state.styleRules, rule.type, nextText.length, rule.id, locale);
+      const replaceTargetId = input.action === "replace" ? (rule.replacesRuleId ?? null) : null;
+      const remainingForBudget = replaceTargetId
+        ? state.styleRules.filter((r) => r.id !== replaceTargetId)
+        : state.styleRules;
+      this.checkRuleBudget(remainingForBudget, rule.type, nextText.length, rule.id, locale);
+      const { replacesRuleId: _oldReplaceId, replacesText: _oldReplaceText, ...cleanRule } = rule;
       state.styleRules[idx] = {
-        ...rule,
+        ...cleanRule,
         scene: nextScene,
         text: nextText,
         status: "confirmed",
         source: input.text !== undefined || input.scene !== undefined ? "manual" : rule.source,
         updatedAt: t,
       };
+      if (replaceTargetId) {
+        const oldIdx = state.styleRules.findIndex((r) => r.id === replaceTargetId);
+        if (oldIdx >= 0 && state.styleRules[oldIdx]!.id !== rule.id) {
+          state.styleRules.splice(oldIdx, 1);
+        }
+      }
     } else if (input.action === "ignore" || input.action === "deprecate") {
       const fp = fingerprint(`rule:${rule.type}`, rule.text);
       if (!state.deprecatedFingerprints.includes(fp)) state.deprecatedFingerprints.push(fp);
@@ -1462,12 +1744,17 @@ export class LoomBotHabitsStore {
     botId: string,
   ): {
     existingScenes: string[];
-    existingRules: Array<{ type: LoomHabitRuleType; text: string }>;
+    existingRules: Array<{ id: string; type: LoomHabitRuleType; scene: string; text: string }>;
   } {
     const state = this.readFile(spaceId, botId);
     return {
       existingScenes: state.visualBoards.map((b) => b.scene),
-      existingRules: state.styleRules.map((r) => ({ type: r.type, text: r.text })),
+      existingRules: state.styleRules.map((r) => ({
+        id: r.id,
+        type: r.type,
+        scene: r.scene,
+        text: r.text,
+      })),
     };
   }
 
@@ -1482,7 +1769,12 @@ export class LoomBotHabitsStore {
     const state = this.readFile(spaceId, botId);
     const includeVisual = input.includeVisual !== false;
     const includeRules = input.includeRules !== false;
-    const certifiedImages = this.certifiedImagesOf(ctx.assets);
+    const strictScoped = this.botScopedVisualAssetsOf(botId, state, ctx, false);
+    const botVisualScored =
+      strictScoped.length > 0
+        ? strictScoped
+        : this.botScopedVisualAssetsOf(botId, state, ctx, true);
+    const certifiedImages = botVisualScored.map((item) => item.asset);
     const recentMessages = ctx.recentMessages ?? [];
     const deprecated = new Set(state.deprecatedFingerprints);
     const t = this.now();
@@ -1520,6 +1812,8 @@ export class LoomBotHabitsStore {
         summary: string;
         avoid: string;
         anchors: LoomHabitAnchorAsset[];
+        palette?: readonly string[];
+        evidenceSummary?: string | null;
       }> = [];
 
       if (aiProposals?.visualBoards !== undefined) {
@@ -1529,6 +1823,17 @@ export class LoomBotHabitsStore {
             .filter((img): img is LoomPersonalAsset => Boolean(img))
             .slice(0, DESIGNPOD_HABIT_LIMITS.maxAnchorsPerBoard);
           if (validImgs.length === 0) continue;
+          const palette = [
+            ...new Set(
+              validImgs.flatMap(
+                (img) =>
+                  img.versions
+                    .at(-1)
+                    ?.imageMetadata?.colors.slice(0, 2)
+                    .map((c) => c.hex) ?? [],
+              ),
+            ),
+          ].slice(0, 4);
           candidates.push({
             scene: proposal.scene.slice(0, DESIGNPOD_HABIT_LIMITS.maxSceneLength),
             summary: proposal.summary.slice(0, DESIGNPOD_HABIT_LIMITS.maxSummaryLength),
@@ -1540,6 +1845,8 @@ export class LoomBotHabitsStore {
               contentUrl: personalAssetContentUrl(img),
               tags: [...new Set([...img.tags, ...(img.aiTags ?? [])])].slice(0, 4),
             })),
+            ...(palette.length > 0 ? { palette } : {}),
+            ...(proposal.evidenceSummary ? { evidenceSummary: proposal.evidenceSummary } : {}),
           });
         }
       } else {
@@ -1670,6 +1977,10 @@ export class LoomBotHabitsStore {
           summary: candidate.summary,
           avoid: candidate.avoid,
           anchorAssets: candidate.anchors,
+          ...(candidate.palette && candidate.palette.length > 0
+            ? { palette: candidate.palette }
+            : {}),
+          ...(candidate.evidenceSummary ? { evidenceSummary: candidate.evidenceSummary } : {}),
           status: "pending",
           source: "auto",
           createdAt: t,
@@ -1686,8 +1997,17 @@ export class LoomBotHabitsStore {
       .map((m) => ({ ...m, content: sanitizeUserMessageForHabits(m.content) }))
       .filter((m) => m.content.length >= 4);
 
-    if (includeRules && sanitizedMessages.length > 0) {
+    const hasUsageRuleSignals = Boolean(
+      (aiProposals?.styleRules && aiProposals.styleRules.length > 0) ||
+        ctx.canvasDesignSystems?.some((d) => d.count >= 2) ||
+        ctx.inferredImageRatio,
+    );
+
+    if (includeRules && (sanitizedMessages.length > 0 || hasUsageRuleSignals)) {
       const msgById = new Map(sanitizedMessages.map((m) => [m.id, m]));
+      const confirmedById = new Map(
+        state.styleRules.filter((r) => r.status === "confirmed").map((r) => [r.id, r]),
+      );
       const existingFps = new Set(
         state.styleRules.map((r) => fingerprint(`rule:${r.type}`, r.text)),
       );
@@ -1720,6 +2040,8 @@ export class LoomBotHabitsStore {
             messageId: matchedMsg?.id ?? proposal.messageId ?? null,
             quote: cleanQuote.slice(0, 180) || null,
             at: matchedMsg?.createdAt ?? proposal.at ?? t,
+            sourceSummary: proposal.sourceSummary ?? null,
+            replacesRuleId: proposal.replacesRuleId ?? null,
           });
         }
       } else {
@@ -1747,11 +2069,32 @@ export class LoomBotHabitsStore {
             ruleCandidates.push(implicit);
           }
         }
+        // Deterministic fallback from strong repeated canvas design system bindings (0 token).
+        const topDs = (ctx.canvasDesignSystems ?? []).find((d) => d.count >= 2);
+        if (topDs) {
+          ruleCandidates.push({
+            type: "webpage",
+            scene: pickLoomText(locale, "常用设计系统", "Design System"),
+            text: pickLoomText(
+              locale,
+              `网页创作默认优先参考「${topDs.title}」设计系统的配色与表面工艺`,
+              `Prefer referencing the "${topDs.title}" design system palette and surface craft for webpages`,
+            ),
+            sourceSummary: pickLoomText(
+              locale,
+              `画布绑定 ${topDs.count} 次`,
+              `Bound on canvas ${topDs.count} times`,
+            ),
+          });
+        }
       }
 
       for (const candidate of ruleCandidates) {
         if (!isLoomHabitRuleType(candidate.type)) continue;
-        if ((perTypeCount.get(candidate.type) ?? 0) >= DESIGNPOD_HABIT_LIMITS.maxStyleRulesPerType + 2) {
+        if (
+          (perTypeCount.get(candidate.type) ?? 0) >=
+          DESIGNPOD_HABIT_LIMITS.maxStyleRulesPerType + 2
+        ) {
           continue;
         }
         const text = candidate.text.trim().slice(0, DESIGNPOD_HABIT_LIMITS.maxStyleRuleLength);
@@ -1774,6 +2117,12 @@ export class LoomBotHabitsStore {
         const existingForType = existingTextsByType.get(candidate.type) ?? [];
         if (isNearDuplicateText(text, existingForType)) continue;
 
+        const targetReplace =
+          candidate.replacesRuleId &&
+          confirmedById.get(candidate.replacesRuleId)?.type === candidate.type
+            ? confirmedById.get(candidate.replacesRuleId)!
+            : null;
+
         state.styleRules.unshift({
           id: `sr_${randomUUID().slice(0, 12)}`,
           type: candidate.type,
@@ -1785,13 +2134,17 @@ export class LoomBotHabitsStore {
           status: "pending",
           source: "auto",
           evidence:
-            candidate.quote || candidate.messageId
+            candidate.quote || candidate.messageId || candidate.sourceSummary
               ? {
                   messageId: candidate.messageId ?? null,
                   quote: candidate.quote ?? null,
                   at: candidate.at ?? t,
+                  ...(candidate.sourceSummary ? { sourceSummary: candidate.sourceSummary } : {}),
                 }
               : null,
+          ...(targetReplace
+            ? { replacesRuleId: targetReplace.id, replacesText: targetReplace.text }
+            : {}),
           createdAt: t,
           updatedAt: t,
         });
@@ -1817,11 +2170,7 @@ export class LoomBotHabitsStore {
               "资料库暂无已认证图片，且暂无创作纠偏对话记录",
               "No certified library images and no creative feedback messages found yet",
             )
-          : pickLoomText(
-              locale,
-              "暂无新的候选习惯需要补充",
-              "No new habit proposals to add",
-            )
+          : pickLoomText(locale, "暂无新的候选习惯需要补充", "No new habit proposals to add")
         : null;
 
     return {
@@ -1831,6 +2180,33 @@ export class LoomBotHabitsStore {
       skippedReason,
     };
   }
+}
+
+const RATIO_IN_RULE_RE = /\b(1:1|3:4|4:3|16:9|9:16|3:2|2:3|4:5|21:9)\b/;
+const EXPORT_IN_RULE_RE = /\b(PPTX|PDF|PNG|HTML)\b/i;
+
+function extractRatioFromConfirmedImageRules(
+  rules: readonly LoomHabitStyleRule[] | undefined,
+): string | null {
+  if (!Array.isArray(rules)) return null;
+  for (const rule of rules) {
+    if (rule.status !== "confirmed" || rule.type !== "image") continue;
+    const match = rule.text.match(RATIO_IN_RULE_RE);
+    if (match?.[1]) return match[1];
+  }
+  return null;
+}
+
+function extractExportFromConfirmedRules(
+  rules: readonly LoomHabitStyleRule[] | undefined,
+): string | null {
+  if (!Array.isArray(rules)) return null;
+  for (const rule of rules) {
+    if (rule.status !== "confirmed") continue;
+    const match = rule.text.match(EXPORT_IN_RULE_RE);
+    if (match?.[1]) return match[1].toUpperCase();
+  }
+  return null;
 }
 
 export function readConfirmedLoomBotHabitDefaults(
@@ -1846,33 +2222,97 @@ export function readConfirmedLoomBotHabitDefaults(
   if (!existsSync(filePath)) return { imageRatio: null, exportFormat: null };
   try {
     const parsed = JSON.parse(readFileSync(filePath, "utf8")) as Partial<StoredBotHabitsFile>;
-    const explicitRatio =
-      typeof parsed.toolbox?.defaults?.imageRatio === "string" &&
-      parsed.toolbox.defaults.imageRatio.trim()
-        ? parsed.toolbox.defaults.imageRatio.trim()
-        : null;
-    const observedRatio =
-      typeof parsed.toolbox?.observedDefaults?.imageRatio === "string" &&
-      parsed.toolbox.observedDefaults.imageRatio.trim()
-        ? parsed.toolbox.observedDefaults.imageRatio.trim()
-        : null;
-    const explicitFormat =
-      typeof parsed.toolbox?.defaults?.exportFormat === "string" &&
-      parsed.toolbox.defaults.exportFormat.trim()
-        ? parsed.toolbox.defaults.exportFormat.trim()
-        : null;
-    const observedFormat =
-      typeof parsed.toolbox?.observedDefaults?.exportFormat === "string" &&
-      parsed.toolbox.observedDefaults.exportFormat.trim()
-        ? parsed.toolbox.observedDefaults.exportFormat.trim()
-        : null;
     return {
-      imageRatio: explicitRatio ?? observedRatio,
-      exportFormat: explicitFormat ?? observedFormat,
+      imageRatio: extractRatioFromConfirmedImageRules(parsed.styleRules),
+      exportFormat: extractExportFromConfirmedRules(parsed.styleRules),
     };
   } catch {
     return { imageRatio: null, exportFormat: null };
   }
+}
+
+/**
+ * Pure, read-only structured taste profile for a bot.
+ * Used as a soft reference boost for inspiration search, local asset recall, and generation defaults.
+ */
+export function readConfirmedLoomBotTasteProfile(
+  dataDir: string | undefined,
+  spaceId: string,
+  botId: string,
+): ConfirmedBotTasteProfile | null {
+  if (!dataDir?.trim() || !spaceId.trim() || !botId.trim()) return null;
+  const engineDataRoot = join(resolve(dataDir), "loom-engine");
+  const filePath = habitsFilePathForBot(engineDataRoot, spaceId, botId);
+  if (!existsSync(filePath)) return null;
+  let parsed: Partial<StoredBotHabitsFile>;
+  try {
+    parsed = JSON.parse(readFileSync(filePath, "utf8")) as Partial<StoredBotHabitsFile>;
+  } catch {
+    return null;
+  }
+
+  const confirmedBoards = (Array.isArray(parsed.visualBoards) ? parsed.visualBoards : []).filter(
+    (b) => b.status === "confirmed",
+  );
+  const confirmedRules = (Array.isArray(parsed.styleRules) ? parsed.styleRules : []).filter(
+    (r) => r.status === "confirmed",
+  );
+  if (confirmedBoards.length === 0 && confirmedRules.length === 0) return null;
+
+  const styleTerms = new Set<string>();
+  const avoidTerms = new Set<string>();
+  const wordSegmenter = new Intl.Segmenter("zh-CN", { granularity: "word" });
+  const collectTasteTerms = (raw: string, target: Set<string>) => {
+    for (const part of raw.split(/[\s，。、；：·/|,!！?？()（）【】「」]+/)) {
+      const clean = part.replace(/^(不要|避免|别用|禁用|忌)/, "").trim();
+      if (clean.length >= 2 && clean.length <= 16) target.add(clean);
+      for (const seg of wordSegmenter.segment(clean)) {
+        if (seg.isWordLike === false) continue;
+        const word = seg.segment.trim();
+        if (word.length >= 2 && word.length <= 12) target.add(word);
+      }
+    }
+  };
+  for (const board of confirmedBoards) {
+    collectTasteTerms(`${board.scene} ${board.summary}`, styleTerms);
+    for (const anchor of board.anchorAssets) {
+      for (const tag of anchor.tags ?? []) {
+        const clean = tag.trim();
+        if (clean.length >= 2) styleTerms.add(clean);
+      }
+    }
+    if (board.avoid) {
+      collectTasteTerms(board.avoid, avoidTerms);
+    }
+  }
+
+  const rulesByType: Record<LoomHabitRuleType, LoomHabitStyleRule[]> = {
+    image: [],
+    slides: [],
+    webpage: [],
+    text: [],
+  };
+  const preferredDesignSystemNames: string[] = [];
+  for (const rule of confirmedRules) {
+    if (!isLoomHabitRuleType(rule.type)) continue;
+    rulesByType[rule.type].push(rule);
+    if (rule.type === "webpage") {
+      const quoted = rule.text.match(/[「《"']([^」》"']{2,32})[」》"']/);
+      if (quoted?.[1] && !preferredDesignSystemNames.includes(quoted[1])) {
+        preferredDesignSystemNames.push(quoted[1]);
+      }
+    }
+  }
+
+  const defaults = readConfirmedLoomBotHabitDefaults(dataDir, spaceId, botId);
+  return {
+    overallBoards: confirmedBoards,
+    overallStyleTerms: [...styleTerms].slice(0, 24),
+    avoidTerms: [...avoidTerms].slice(0, 12),
+    rulesByType,
+    preferredImageRatio: defaults.imageRatio,
+    preferredDesignSystemNames,
+  };
 }
 
 /**
@@ -1939,34 +2379,24 @@ export function readConfirmedLoomBotHabitsPrompt(
     allowToolbox && Array.isArray(parsed.toolbox?.pinnedTemplates)
       ? parsed.toolbox!.pinnedTemplates
       : [];
-  const effectiveImageRatio = allowToolbox
-    ? parsed.toolbox?.defaults?.imageRatio || parsed.toolbox?.observedDefaults?.imageRatio || null
-    : null;
-  const effectiveExportFormat = allowToolbox
-    ? parsed.toolbox?.defaults?.exportFormat ||
-      parsed.toolbox?.observedDefaults?.exportFormat ||
-      null
-    : null;
-  const hasDefaults = Boolean(effectiveImageRatio || effectiveExportFormat);
 
   if (
     !confirmedBoards.length &&
     !confirmedRules.length &&
     !pinnedSkills.length &&
     !frequentSkills.length &&
-    !pinnedTemplates.length &&
-    !hasDefaults
+    !pinnedTemplates.length
   ) {
     return "";
   }
 
   const lines: string[] = [
     "## 当前助手创作习惯（已确认）",
-    "优先级：用户本次明确要求 ＞ 品牌设计规范 ＞ 助手指令 ＞ 本创作习惯 ＞ 零散记忆。仅作为默认偏好参考，不得覆盖本次指令或硬性规范。",
+    "优先级：用户本次明确要求 ＞ 品牌设计规范 ＞ 助手指令 ＞ 本创作习惯 ＞ 零散记忆。以下偏好仅作为默认倾向与找参考图方向，绝不死板套用，请始终结合本次具体题材灵活发挥。",
   ];
 
-  if (pinnedSkills.length || frequentSkills.length || pinnedTemplates.length || hasDefaults) {
-    lines.push("", "### 常用技能与默认偏好");
+  if (pinnedSkills.length || frequentSkills.length || pinnedTemplates.length) {
+    lines.push("", "### 常用技能与模板");
     if (pinnedSkills.length) {
       const labels = parsed.toolbox?.skillLabels ?? {};
       lines.push(`- 置顶优先技能：${pinnedSkills.map((id) => labels[id] || id).join("、")}`);
@@ -1980,19 +2410,15 @@ export function readConfirmedLoomBotHabitsPrompt(
       const labels = parsed.toolbox?.templateLabels ?? {};
       lines.push(`- 常用置顶模板：${pinnedTemplates.map((id) => labels[id] || id).join("、")}`);
     }
-    const defParts: string[] = [];
-    if (effectiveImageRatio) defParts.push(`默认生图比例 ${effectiveImageRatio}`);
-    if (effectiveExportFormat) defParts.push(`常用导出 ${effectiveExportFormat}`);
-    if (defParts.length) lines.push(`- 默认参数：${defParts.join(" · ")}`);
   }
 
   if (confirmedBoards.length) {
     lines.push(
       "",
-      "### 偏好的画风（作图或页面视觉探索时优先贴近对应风格；若本次场景匹配且用户未指定其他参考图，可在 loom_generate_media 的 reference_images 中传入对应的 personal-asset:<id>）",
+      "### 整体偏好（找参考图、检索灵感与视觉定调时优先参考的方向，但不作为唯一死限制；若场景匹配且用户未指定其他参考图，可在 loom_media(action='generate') 的 reference_images 中灵活参考对应的 personal-asset:<id>）",
     );
     for (const board of confirmedBoards) {
-      const avoid = board.avoid ? `；避开：${board.avoid}` : "";
+      const avoid = board.avoid ? `；尽量避开：${board.avoid}` : "";
       lines.push(`- 【${board.scene}】${board.summary}${avoid}`);
       if (board.anchorAssets.length) {
         lines.push(
@@ -2003,19 +2429,20 @@ export function readConfirmedLoomBotHabitsPrompt(
   }
 
   if (confirmedRules.length) {
-    lines.push("", "### 创作规矩与忌口（按品类生效）");
+    lines.push("", "### 产物偏好（生成对应品类时的默认倾向参考，按题材灵活调整）");
     const labels: Record<LoomHabitRuleType, string> = {
       image: "图片",
-      slides: "演示 PPT",
-      webpage: "网页与界面",
-      text: "文案与表达",
+      slides: "幻灯片",
+      webpage: "网页",
+      text: "文案",
     };
     for (const type of DESIGNPOD_HABIT_TYPES) {
       const typed = confirmedRules.filter((r) => r.type === type);
       if (!typed.length) continue;
       lines.push(`- ${labels[type]}：`);
       for (const rule of typed.slice(0, DESIGNPOD_HABIT_LIMITS.maxStyleRulesPerType)) {
-        lines.push(`  - ${rule.text}`);
+        const scenePrefix = rule.scene ? `【${rule.scene}】` : "";
+        lines.push(`  - ${scenePrefix}${rule.text}`);
       }
     }
   }

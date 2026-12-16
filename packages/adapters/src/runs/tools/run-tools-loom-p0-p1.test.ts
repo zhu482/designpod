@@ -34,17 +34,17 @@ function createReq(name: string, args: Record<string, unknown>): ToolRequest {
 describe("P0 & P1 Loom enhancements", () => {
   it("enforces single-use destructive/external approval holds across high-risk Loom tools", () => {
     const holds: Array<[string, Record<string, unknown>, string]> = [
-      ["loom_manage_project", { action: "delete", project_id: "proj-1" }, "删除画布项目"],
-      ["loom_manage_library", { action: "delete_asset", asset_id: "ast-1" }, "删除个人资料库素材"],
-      ["loom_design_system", { action: "delete", asset_id: "ds-1" }, "删除设计规范（DESIGN.md）"],
-      ["loom_edit_canvas", { action: "delete", node_ids: ["n1", "n2"] }, "删除画布卡片"],
+      ["loom_canvas", { action: "delete_project", project_id: "proj-1" }, "删除画布项目"],
+      ["loom_library", { action: "delete_asset", asset_id: "ast-1" }, "删除个人资料库素材"],
+      ["loom_library", { action: "delete_design_system", asset_id: "ds-1" }, "删除个人设计规范（DESIGN.md）"],
+      ["loom_canvas", { action: "delete", node_ids: ["n1", "n2"] }, "删除画布卡片"],
       [
         "loom_notification",
         { action: "send", channel_id: "ch-1", message: "日报已发布" },
         "向外部消息渠道发送通知",
       ],
       [
-        "loom_skill_marketplace",
+        "loom_skills",
         { action: "install", slug: "brand-guidelines" },
         "安装广场技能到本地工作区",
       ],
@@ -83,8 +83,8 @@ describe("P0 & P1 Loom enhancements", () => {
     expect(safeChrome.heldForApproval).toBeUndefined();
 
     // English locale holds
-    const enProjectDelete = createReq("loom_manage_project", {
-      action: "delete",
+    const enProjectDelete = createReq("loom_canvas", {
+      action: "delete_project",
       project_id: "proj-1",
     });
     applyLoomDestructiveApprovalHold(enProjectDelete, "en");
@@ -98,7 +98,7 @@ describe("P0 & P1 Loom enhancements", () => {
       onceOnly: true,
     });
 
-    const enCardDelete = createReq("loom_edit_canvas", {
+    const enCardDelete = createReq("loom_canvas", {
       action: "delete",
       node_ids: ["n1", "n2"],
     });
@@ -213,9 +213,9 @@ describe("P0 & P1 Loom enhancements", () => {
 
     let finishedResult: Record<string, unknown> | undefined;
     const call = {
-      name: "loom_edit_canvas",
+      name: "loom_webpage",
       args: {
-        action: "patch_webpage",
+        action: "patch",
         card_id: "page-1",
         find: ".hero{color:#111;}",
         replace: ".hero{background:linear-gradient(135deg,#8b5cf6,#06b6d4);}",
@@ -235,8 +235,8 @@ describe("P0 & P1 Loom enhancements", () => {
       secrets: [],
     } as unknown as RunContext;
 
-    expect(typeof loomToolHandlers.loom_edit_canvas).toBe("function");
-    await loomToolHandlers.loom_edit_canvas!(ctx, call);
+    expect(typeof loomToolHandlers.loom_webpage).toBe("function");
+    await loomToolHandlers.loom_webpage!(ctx, call);
     expect(finishedResult?.ok).toBe(true);
     expect(Array.isArray(finishedResult?.auditWarnings)).toBe(true);
     expect(

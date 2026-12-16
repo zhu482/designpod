@@ -91,7 +91,8 @@ describe("loomToolHandlers canvas schema alignment", () => {
     const dataDir = makeDataDir();
     const ctx = fakeContext(dataDir);
 
-    const writeResult = await runTool("loom_write_file", ctx, {
+    const writeResult = await runTool("loom_canvas", ctx, {
+      action: "write_file",
       path: "outputs/pages/landing.html",
       text: "<!doctype html><html><body><h1>Loom</h1></body></html>",
       card_title: "官网落地页",
@@ -106,7 +107,9 @@ describe("loomToolHandlers canvas schema alignment", () => {
     expect(canvasCard.projectId).toBe("default");
     expect(canvasCard.nodeId).toMatch(/^basic-page-/);
 
-    const canvasRead = await runTool("loom_read_canvas", ctx, {
+    const canvasRead = await runTool("loom_canvas_query", ctx, {
+      action: "overview",
+      include_raw_state: true,
       project_id: canvasCard.projectId,
     });
     const state = canvasRead.state as Record<string, unknown>;
@@ -136,7 +139,8 @@ describe("loomToolHandlers canvas schema alignment", () => {
     mkdirSync(join(wsPath, "outputs", "images"), { recursive: true });
     writeFileSync(join(wsPath, "outputs", "images", "poster.png"), "png-bytes");
 
-    const createdNote = await runTool("loom_upsert_canvas_card", ctx, {
+    const createdNote = await runTool("loom_canvas", ctx, {
+      action: "upsert_card",
       title: "设计思路",
       kind: "note",
       content: "初版方向",
@@ -144,7 +148,8 @@ describe("loomToolHandlers canvas schema alignment", () => {
     expect(createdNote.ok).toBe(true);
     const noteId = createdNote.nodeId as string;
 
-    const updatedNote = await runTool("loom_upsert_canvas_card", ctx, {
+    const updatedNote = await runTool("loom_canvas", ctx, {
+      action: "upsert_card",
       card_id: noteId,
       title: "设计思路 v2",
       kind: "note",
@@ -153,14 +158,16 @@ describe("loomToolHandlers canvas schema alignment", () => {
     expect(updatedNote.ok).toBe(true);
     expect(updatedNote.nodeId).toBe(noteId);
 
-    const createdDeck = await runTool("loom_write_file", ctx, {
+    const createdDeck = await runTool("loom_canvas", ctx, {
+      action: "write_file",
       path: "outputs/presentations/pitch.html",
       text: '<section class="loom-slide" data-loom-slide="1" data-slide-title="封面"><h1>Pitch</h1></section>',
       card_title: "路演稿",
     });
     expect(createdDeck.ok).toBe(true);
 
-    const createdImg = await runTool("loom_upsert_canvas_card", ctx, {
+    const createdImg = await runTool("loom_canvas", ctx, {
+      action: "upsert_card",
       title: "主视觉海报",
       kind: "image",
       file_path: "outputs/images/poster.png",
@@ -168,7 +175,10 @@ describe("loomToolHandlers canvas schema alignment", () => {
     expect(createdImg.ok).toBe(true);
     expect(createdImg.nodeId as string).toMatch(/^image-/);
 
-    const canvasRead = await runTool("loom_read_canvas", ctx, {});
+    const canvasRead = await runTool("loom_canvas_query", ctx, {
+      action: "overview",
+      include_raw_state: true,
+    });
     const state = canvasRead.state as Record<string, unknown>;
     const basicNodes = state.workbenchBasicNodes as Array<Record<string, unknown>>;
     const images = state.workbenchImages as Array<Record<string, unknown>>;
@@ -181,14 +191,14 @@ describe("loomToolHandlers canvas schema alignment", () => {
     expect(images).toHaveLength(1);
     expect(images[0]).toMatchObject({
       path: "outputs/images/poster.png",
-      prompt: "主视觉海报",
+      title: "主视觉海报",
     });
     expect(readFileSync(join(wsPath, "outputs", "presentations", "pitch.html"), "utf8")).toContain(
       "Pitch",
     );
   });
 
-  it("reuses streaming precreated card in-place when loom_write_file completes and emits thread.meta events", async () => {
+  it("reuses streaming precreated card in-place when loom_canvas(write_file) completes and emits thread.meta events", async () => {
     const dataDir = makeDataDir();
     const events: Array<Record<string, unknown>> = [];
     const appendEvent = vi.fn(async (event: Record<string, unknown>) => {
@@ -199,8 +209,9 @@ describe("loomToolHandlers canvas schema alignment", () => {
 
     await precreateLoomCanvasCardForStream(ctx, {
       executionId,
-      name: "loom_write_file",
+      name: "loom_canvas",
       args: {
+        action: "write_file",
         kind: "webpage",
         title: "定价页",
         filePath: "outputs/pages/pricing.html",
@@ -208,7 +219,12 @@ describe("loomToolHandlers canvas schema alignment", () => {
       },
     });
 
-    const duringRead = await runTool("loom_read_canvas", ctx, {}, "exec-read-1");
+    const duringRead = await runTool(
+      "loom_canvas_query",
+      ctx,
+      { action: "overview", include_raw_state: true },
+      "exec-read-1",
+    );
     const duringNodes = (
       duringRead.state as { workbenchBasicNodes: Array<Record<string, unknown>> }
     ).workbenchBasicNodes;
@@ -222,9 +238,10 @@ describe("loomToolHandlers canvas schema alignment", () => {
     expect(duringNodes[0]!.projectFilePath).toBeUndefined();
 
     const writeResult = await runTool(
-      "loom_write_file",
+      "loom_canvas",
       ctx,
       {
+        action: "write_file",
         path: "outputs/pages/pricing.html",
         card_title: "SaaS 定价页",
         text: "<!doctype html><html><body><h1>Pricing</h1></body></html>",
@@ -234,7 +251,12 @@ describe("loomToolHandlers canvas schema alignment", () => {
     expect(writeResult.ok).toBe(true);
     expect((writeResult.canvasCard as { nodeId: string }).nodeId).toBe(preCardId);
 
-    const afterRead = await runTool("loom_read_canvas", ctx, {}, "exec-read-2");
+    const afterRead = await runTool(
+      "loom_canvas_query",
+      ctx,
+      { action: "overview", include_raw_state: true },
+      "exec-read-2",
+    );
     const afterNodes = (afterRead.state as { workbenchBasicNodes: Array<Record<string, unknown>> })
       .workbenchBasicNodes;
     expect(afterNodes).toHaveLength(1);
@@ -253,17 +275,20 @@ describe("loomToolHandlers canvas schema alignment", () => {
     const dataDir = makeDataDir();
     const ctx = fakeContext(dataDir);
 
-    const imgPre = await runTool("loom_upsert_canvas_card", ctx, {
+    const imgPre = await runTool("loom_canvas", ctx, {
+      action: "upsert_card",
       kind: "image",
       title: "海报占位",
       status: "generating",
     });
-    const vidPre = await runTool("loom_upsert_canvas_card", ctx, {
+    const vidPre = await runTool("loom_canvas", ctx, {
+      action: "upsert_card",
       kind: "video",
       title: "视频占位",
       status: "generating",
     });
-    const sketchPre = await runTool("loom_upsert_canvas_card", ctx, {
+    const sketchPre = await runTool("loom_canvas", ctx, {
+      action: "upsert_card",
       kind: "reasoning",
       title: "白板占位",
       status: "generating",
@@ -272,9 +297,9 @@ describe("loomToolHandlers canvas schema alignment", () => {
     const storyboardExecId = JSON.stringify(["pi-tool", "main", "call-sb-1"]);
     await precreateLoomCanvasCardForStream(ctx, {
       executionId: storyboardExecId,
-      name: "loom_edit_canvas",
+      name: "loom_storyboard",
       args: {
-        action: "add_storyboard",
+        action: "create",
         kind: "storyboard",
         title: "分镜占位",
         statusText: "正在规划分镜脚本…",
@@ -284,8 +309,9 @@ describe("loomToolHandlers canvas schema alignment", () => {
     const abortedExecId = JSON.stringify(["pi-tool", "main", "call-aborted-1"]);
     await precreateLoomCanvasCardForStream(ctx, {
       executionId: abortedExecId,
-      name: "loom_write_file",
+      name: "loom_canvas",
       args: {
+        action: "write_file",
         kind: "document",
         title: "中断文档",
         filePath: "sources/text/aborted.md",
@@ -293,10 +319,10 @@ describe("loomToolHandlers canvas schema alignment", () => {
     });
 
     const sbDone = await runTool(
-      "loom_edit_canvas",
+      "loom_storyboard",
       ctx,
       {
-        action: "add_storyboard",
+        action: "create",
         title: "完整分镜",
         shots: [{ description: "开场全景" }],
       },
@@ -306,7 +332,12 @@ describe("loomToolHandlers canvas schema alignment", () => {
 
     await cleanupUnresolvedPrecreatedCanvasCards(ctx, "连接断开");
 
-    const canvasRead = await runTool("loom_read_canvas", ctx, {}, "exec-read-all");
+    const canvasRead = await runTool(
+      "loom_canvas_query",
+      ctx,
+      { action: "overview", include_raw_state: true },
+      "exec-read-all",
+    );
     const state = canvasRead.state as {
       workbenchBasicNodes: Array<Record<string, unknown>>;
       workbenchImages: Array<Record<string, unknown>>;
@@ -383,8 +414,8 @@ describe("loomToolHandlers canvas schema alignment", () => {
     const activeExecId = JSON.stringify(["pi-tool", "main", "call-active-dog"]);
     await precreateLoomCanvasCardForStream(ctx, {
       executionId: activeExecId,
-      name: "loom_generate_media",
-      args: { kind: "image", title: "一只狗", prompt: "一只狗" },
+      name: "loom_media",
+      args: { action: "generate", kind: "image", title: "一只狗", prompt: "一只狗" },
     });
 
     // Prompt map synchronously marks the legacy zombie as interrupted rather than generating.
@@ -393,9 +424,9 @@ describe("loomToolHandlers canvas schema alignment", () => {
 
     // Reading canvas reconciles the zombie to failed while keeping the active stream-precreated card intact.
     const readRes = await runTool(
-      "loom_read_canvas",
+      "loom_canvas_query",
       ctx,
-      { project_id: "default" },
+      { action: "overview", include_raw_state: true, project_id: "default" },
       "exec-read-z",
     );
     expect(Array.isArray(readRes.activeTurnPrecreatedCardIds)).toBe(true);
@@ -456,14 +487,14 @@ describe("loomToolHandlers canvas schema alignment", () => {
     const execId = JSON.stringify(["pi-tool", "main", "call-slow-cat"]);
     await precreateLoomCanvasCardForStream(ctx, {
       executionId: execId,
-      name: "loom_generate_media",
-      args: { kind: "image", title: "一只猫", prompt: "一只猫" },
+      name: "loom_media",
+      args: { action: "generate", kind: "image", title: "一只猫", prompt: "一只猫" },
     });
 
     const res = await runTool(
-      "loom_generate_media",
+      "loom_media",
       ctx,
-      { kind: "image", title: "一只猫", prompt: "一只猫", wait: true },
+      { action: "generate", kind: "image", title: "一只猫", prompt: "一只猫", wait: true },
       execId,
     );
 
@@ -475,9 +506,9 @@ describe("loomToolHandlers canvas schema alignment", () => {
     // Wait a tick for the background finalizer promise to settle
     await new Promise((r) => setTimeout(r, 20));
     const readRes = await runTool(
-      "loom_read_canvas",
+      "loom_canvas_query",
       ctx,
-      { project_id: "default" },
+      { action: "overview", include_raw_state: true, project_id: "default" },
       "exec-read-slow",
     );
     const imgs = (readRes.state as { workbenchImages: Array<Record<string, unknown>> })
@@ -500,14 +531,16 @@ describe("loomToolHandlers canvas schema alignment", () => {
     const ctx = fakeContext(dataDir);
 
     // 1) HTML without card_title -> auto-extracts <title>
-    const htmlRes = await runTool("loom_write_file", ctx, {
+    const htmlRes = await runTool("loom_canvas", ctx, {
+      action: "write_file",
       path: "outputs/pages/landing.html",
       text: "<!doctype html><html><head><title>2026 产品发布会官网</title></head><body><h1>发布</h1></body></html>",
     });
     expect(htmlRes.ok).toBe(true);
 
     // 2) HTML where AI accidentally passed raw filename as card_title -> auto-upgrades to <h1>
-    const pricingRes = await runTool("loom_write_file", ctx, {
+    const pricingRes = await runTool("loom_canvas", ctx, {
+      action: "write_file",
       path: "outputs/pages/pricing.html",
       card_title: "pricing.html",
       text: "<!doctype html><html><head><title>Document</title></head><body><h1>SaaS 套餐定价页</h1></body></html>",
@@ -515,13 +548,18 @@ describe("loomToolHandlers canvas schema alignment", () => {
     expect(pricingRes.ok).toBe(true);
 
     // 3) Markdown without card_title -> auto-extracts # Heading
-    const mdRes = await runTool("loom_write_file", ctx, {
+    const mdRes = await runTool("loom_canvas", ctx, {
+      action: "write_file",
       path: "sources/text/basic-text-abc123.md",
       text: "# Q4 增长复盘与规划\n\n核心指标同比增长 42%。",
     });
     expect(mdRes.ok).toBe(true);
 
-    const readRes = await runTool("loom_read_canvas", ctx, { project_id: "default" });
+    const readRes = await runTool("loom_canvas_query", ctx, {
+      action: "overview",
+      include_raw_state: true,
+      project_id: "default",
+    });
     const nodes = (readRes.state as { workbenchBasicNodes: Array<Record<string, unknown>> })
       .workbenchBasicNodes;
     const byPath = new Map(nodes.map((n) => [String(n.projectFilePath), n]));
@@ -534,16 +572,18 @@ describe("loomToolHandlers canvas schema alignment", () => {
     const dataDir = makeDataDir();
     const ctx = fakeContext(dataDir);
 
-    // 1) CSV via loom_write_file -> real table card with parsed columns/rows
-    const csvRes = await runTool("loom_write_file", ctx, {
+    // 1) CSV via loom_canvas(write_file) -> real table card with parsed columns/rows
+    const csvRes = await runTool("loom_canvas", ctx, {
+      action: "write_file",
       path: "outputs/tables/q4-metrics.csv",
       card_title: "Q4 核心指标表",
       text: '渠道,曝光量,转化率\n"短视频,信息流",120000,4.2%\n搜索广告,85000,6.1%\n',
     });
     expect(csvRes.ok).toBe(true);
 
-    // 2) Storyboard JSON via loom_write_file -> real storyboard card with populated shots & JSON title
-    const sbRes = await runTool("loom_write_file", ctx, {
+    // 2) Storyboard JSON via loom_canvas(write_file) -> real storyboard card with populated shots & JSON title
+    const sbRes = await runTool("loom_canvas", ctx, {
+      action: "write_file",
       path: "outputs/storyboards/tvc.storyboard.json",
       text: JSON.stringify({
         title: "夏日饮品 15 秒广告分镜",
@@ -557,22 +597,28 @@ describe("loomToolHandlers canvas schema alignment", () => {
     });
     expect(sbRes.ok).toBe(true);
 
-    // 3) Audio & Clip via loom_upsert_canvas_card
-    const audioRes = await runTool("loom_upsert_canvas_card", ctx, {
+    // 3) Audio & Clip via loom_canvas(upsert_card)
+    const audioRes = await runTool("loom_canvas", ctx, {
+      action: "upsert_card",
       kind: "audio",
       title: "发布会开场配乐",
       file_path: "outputs/audio/intro.mp3",
     });
     expect(audioRes.ok).toBe(true);
 
-    const clipRes = await runTool("loom_upsert_canvas_card", ctx, {
+    const clipRes = await runTool("loom_canvas", ctx, {
+      action: "upsert_card",
       kind: "clip",
       title: "产品宣传片粗剪",
       file_path: "outputs/clips/promo.timeline.json",
     });
     expect(clipRes.ok).toBe(true);
 
-    const readRes = await runTool("loom_read_canvas", ctx, { project_id: "default" });
+    const readRes = await runTool("loom_canvas_query", ctx, {
+      action: "overview",
+      include_raw_state: true,
+      project_id: "default",
+    });
     const nodes = (readRes.state as { workbenchBasicNodes: Array<Record<string, unknown>> })
       .workbenchBasicNodes;
 
@@ -612,20 +658,25 @@ describe("loomToolHandlers canvas schema alignment", () => {
     });
   });
 
-  it("populates markdown story body into text canvas cards written via loom_write_file", async () => {
+  it("populates markdown story body into text canvas cards written via loom_canvas(write_file)", async () => {
     const dataDir = makeDataDir();
     const ctx = fakeContext(dataDir);
     const storyBody =
       "# 雨停的那一站\n\n末班车开走的时候，雨还没停。\n\n牛奶在便利店第二排。明天见。";
 
-    const res = await runTool("loom_write_file", ctx, {
+    const res = await runTool("loom_canvas", ctx, {
+      action: "write_file",
       path: "outputs/stories/雨停的那一站.md",
       card_title: "雨停的那一站",
       text: storyBody,
     });
     expect(res.ok).toBe(true);
 
-    const readRes = await runTool("loom_read_canvas", ctx, { project_id: "default" });
+    const readRes = await runTool("loom_canvas_query", ctx, {
+      action: "overview",
+      include_raw_state: true,
+      project_id: "default",
+    });
     const nodes = (readRes.state as { workbenchBasicNodes: Array<Record<string, unknown>> })
       .workbenchBasicNodes;
     const textNode = nodes.find((n) => n.kind === "text");
@@ -647,11 +698,15 @@ describe("loomToolHandlers canvas schema alignment", () => {
     const ctx = Object.assign(fakeContext(dataDir), { locale: "en" });
     await precreateLoomCanvasCardForStream(ctx, {
       executionId: "exec-en-1",
-      name: "loom_write_file",
-      args: { kind: "webpage", title: "Landing" },
+      name: "loom_canvas",
+      args: { action: "write_file", kind: "webpage", title: "Landing" },
     });
 
-    const readBefore = await runTool("loom_read_canvas", ctx, { project_id: "default" });
+    const readBefore = await runTool("loom_canvas_query", ctx, {
+      action: "overview",
+      include_raw_state: true,
+      project_id: "default",
+    });
     const nodesBefore = (
       readBefore.state as { workbenchBasicNodes: Array<Record<string, unknown>> }
     ).workbenchBasicNodes;
@@ -661,7 +716,11 @@ describe("loomToolHandlers canvas schema alignment", () => {
     });
 
     await cleanupUnresolvedPrecreatedCanvasCards(ctx);
-    const readAfter = await runTool("loom_read_canvas", ctx, { project_id: "default" });
+    const readAfter = await runTool("loom_canvas_query", ctx, {
+      action: "overview",
+      include_raw_state: true,
+      project_id: "default",
+    });
     const nodesAfter = (readAfter.state as { workbenchBasicNodes: Array<Record<string, unknown>> })
       .workbenchBasicNodes;
     expect(nodesAfter[0]).toMatchObject({

@@ -42,19 +42,16 @@ describe("built-in tool bridge", () => {
       "find_tool",
       "list_files",
       "loom_browser",
-      "loom_design_system",
-      "loom_edit_canvas",
-      "loom_generate_artifact",
-      "loom_generate_media",
+      "loom_canvas",
+      "loom_canvas_query",
       "loom_inspiration",
-      "loom_read_canvas",
-      "loom_read_file",
-      "loom_save_workflow",
-      "loom_search_library_assets",
-      "loom_upsert_canvas_card",
-      "loom_use_library_asset",
+      "loom_library",
+      "loom_media",
+      "loom_slides",
       "loom_user_chrome",
-      "loom_write_file",
+      "loom_webpage",
+      "loom_whiteboard",
+      "loom_workflow",
       "message_bot",
       "message_user",
       "read_file",
@@ -83,10 +80,8 @@ describe("built-in tool bridge", () => {
         "create_space",
         "generate_secret",
         "scratchpad_add",
-        "loom_browser_open",
-        "loom_browser_snapshot",
-        "loom_browser_act",
-        "loom_browser_collect",
+        "loom_storyboard",
+        "loom_clip",
         "update_preferences",
       ]),
     );
@@ -127,8 +122,9 @@ describe("built-in tool bridge", () => {
       expect(names.has(removed)).toBe(false);
     }
     for (const kept of [
-      "loom_read_canvas",
-      "loom_write_file",
+      "loom_canvas_query",
+      "loom_canvas",
+      "loom_workflow",
       "loom_browser",
       "loom_user_chrome",
       "web_search",
@@ -139,7 +135,7 @@ describe("built-in tool bridge", () => {
     const partitioned = partitionTools(noSandbox);
     const listedNames = new Set(partitioned.listed.map((t) => t.name));
     expect(listedNames.has("loom_browser")).toBe(true);
-    expect(listedNames.has("loom_browser_open")).toBe(false);
+    expect(listedNames.has("loom_storyboard")).toBe(false);
   });
 
   it("exposes user computer screen tools directly when a desktop with screen control is paired", () => {

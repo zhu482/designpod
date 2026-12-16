@@ -48,33 +48,25 @@ describe("Loom MCP Server (@designpod/mcp-server core)", () => {
     expect(pingRes?.result).toEqual({});
 
     const listRes = await server.handleJsonRpc({ jsonrpc: "2.0", id: 3, method: "tools/list" });
-    const tools = (listRes?.result as { tools: Array<{ name: string }> }).tools;
-    expect(tools).toHaveLength(18);
+    const tools = ((listRes?.result ?? {}) as { tools: Array<{ name: string }> }).tools;
+    expect(tools).toHaveLength(6);
     const names = new Set(tools.map((t) => t.name));
     for (const expected of [
-      "loom_canvas_list_projects",
-      "loom_canvas_read",
-      "loom_canvas_read_file",
-      "loom_canvas_write_file",
-      "loom_canvas_upsert_card",
-      "loom_library_search",
-      "loom_library_use_asset",
-      "loom_library_save_asset",
-      "loom_media_list_models",
-      "loom_media_list_tasks",
-      "loom_workflow_list",
-      "loom_workflow_get",
-      "loom_workflow_match_intent",
-      "loom_design_system_list",
-      "loom_design_system_get",
-      "loom_inspiration_search",
-      "loom_inspiration_web_search",
-      "loom_inspiration_brand_search",
+      "loom_canvas_query",
+      "loom_canvas",
+      "loom_library",
+      "loom_media",
+      "loom_workflow",
+      "loom_inspiration",
     ]) {
       expect(names.has(expected)).toBe(true);
     }
 
-    const badMethod = await server.handleJsonRpc({ jsonrpc: "2.0", id: 4, method: "unknown/method" });
+    const badMethod = await server.handleJsonRpc({
+      jsonrpc: "2.0",
+      id: 4,
+      method: "unknown/method",
+    });
     expect(badMethod?.error?.code).toBe(-32601);
   });
 
@@ -90,22 +82,28 @@ describe("Loom MCP Server (@designpod/mcp-server core)", () => {
         params: { name, arguments: args },
       });
       const res = rpc?.result as { content: Array<{ text: string }>; isError?: boolean };
-      return { isError: Boolean(res.isError), data: JSON.parse(res.content[0]!.text) as Record<string, unknown> };
+      return {
+        isError: Boolean(res.isError),
+        data: JSON.parse(res.content[0]!.text) as Record<string, unknown>,
+      };
     };
 
     // 1. Canvas write, upsert, read
-    const writeRes = await callParsed(10, "loom_canvas_write_file", {
+    const writeRes = await callParsed(10, "loom_canvas", {
+      action: "write_file",
       path: "sources/text/brief.md",
       text: "# 品牌视觉简报\n主打极简胡桃木风格",
     });
     expect(writeRes.data.ok).toBe(true);
 
-    const readFileRes = await callParsed(11, "loom_canvas_read_file", {
+    const readFileRes = await callParsed(11, "loom_canvas_query", {
+      action: "read_file",
       path: "sources/text/brief.md",
     });
     expect(readFileRes.data.content).toContain("胡桃木");
 
-    const cardRes = await callParsed(12, "loom_canvas_upsert_card", {
+    const cardRes = await callParsed(12, "loom_canvas", {
+      action: "upsert_card",
       title: "品牌简报卡",
       kind: "document",
       file_path: "sources/text/brief.md",
@@ -113,20 +111,35 @@ describe("Loom MCP Server (@designpod/mcp-server core)", () => {
     });
     expect(cardRes.data.ok).toBe(true);
 
-    const canvasRes = await callParsed(13, "loom_canvas_read");
+    const canvasRes = await callParsed(13, "loom_canvas_query", { action: "overview" });
     expect(canvasRes.data.ok).toBe(true);
-    const basicNodes = ((canvasRes.data.state as Record<string, unknown>).workbenchBasicNodes ?? []) as unknown[];
-    expect(basicNodes.length).toBeGreaterThanOrEqual(1);
+    const cards = (canvasRes.data.cards ?? []) as Array<{ id: string; title?: string }>;
+    expect(cards.length).toBeGreaterThanOrEqual(1);
 
-    // 2. Personal Library save & search
-    const saveLibRes = await callParsed(20, "loom_library_save_asset", {
+    const cardDetailRes = await callParsed(14, "loom_canvas_query", {
+      action: "get_card",
+      card_id: cards[0]!.id,
+    });
+    expect(cardDetailRes.data.ok).toBe(true);
+    expect(
+      String((cardDetailRes.data.card as Record<string, unknown> | undefined)?.content ?? ""),
+    ).toContain("胡桃木");
+
+    // 2. Personal Library save, overview & search
+    const saveLibRes = await callParsed(20, "loom_library", {
+      action: "save",
       path: "sources/text/brief.md",
       name: "极简胡桃木简报",
       tags: ["胡桃木", "极简"],
     });
     expect(saveLibRes.data.ok).toBe(true);
 
-    const searchLibRes = await callParsed(21, "loom_library_search", {
+    const overviewRes = await callParsed(24, "loom_library", { action: "overview" });
+    expect(overviewRes.data.ok).toBe(true);
+    expect(overviewRes.data.totalAssets).toBe(1);
+
+    const searchLibRes = await callParsed(21, "loom_library", {
+      action: "search",
       query: "胡桃木",
       folder_id: "root",
       limit: 20,
@@ -135,23 +148,25 @@ describe("Loom MCP Server (@designpod/mcp-server core)", () => {
     const savedHits = searchLibRes.data.hits as Array<{ assetId: string }>;
     expect(savedHits.length).toBe(1);
 
-    const useLibRes = await callParsed(22, "loom_library_use_asset", {
+    const useLibRes = await callParsed(22, "loom_library", {
+      action: "use",
       asset_id: savedHits[0]!.assetId,
       stage_to_workspace: true,
     });
     expect(useLibRes.data.ok).toBe(true);
     expect(typeof useLibRes.data.stagedPath).toBe("string");
 
-    const emptyFolderLib = await callParsed(23, "loom_library_search", {
+    const emptyFolderLib = await callParsed(23, "loom_library", {
+      action: "search",
       query: "胡桃木",
       folder_id: "nonexistent-folder",
     });
     expect((emptyFolderLib.data.hits as unknown[]).length).toBe(0);
 
     // 3. Media Engine
-    const modelsRes = await callParsed(30, "loom_media_list_models", { surface: "all" });
+    const modelsRes = await callParsed(30, "loom_media", { action: "list_models", surface: "all" });
     expect(modelsRes.data.ok).toBe(true);
-    const tasksRes = await callParsed(31, "loom_media_list_tasks");
+    const tasksRes = await callParsed(31, "loom_media", { action: "list_tasks" });
     expect(tasksRes.data.ok).toBe(true);
 
     // 4. Workflows list / get / match_intent
@@ -178,63 +193,88 @@ describe("Loom MCP Server (@designpod/mcp-server core)", () => {
       edges: [{ id: "e1", source: "t1", target: "d1" }],
     });
 
-    const wfList = await callParsed(40, "loom_workflow_list");
+    const wfList = await callParsed(40, "loom_workflow", { action: "list" });
     expect((wfList.data.workflows as unknown[]).length).toBeGreaterThanOrEqual(1);
-    const wfGet = await callParsed(41, "loom_workflow_get", { workflow_id: chatWf.id });
+    const wfGet = await callParsed(41, "loom_workflow", { action: "get", workflow_id: chatWf.id });
     expect((wfGet.data.workflow as { name: string }).name).toBe("每日设计总结流");
-    const wfMatch = await callParsed(42, "loom_workflow_match_intent", {
+    const wfMatch = await callParsed(42, "loom_workflow", {
+      action: "match_intent",
       intent: "帮我生成今日设计复盘简报",
     });
     expect((wfMatch.data.matches as Array<{ workflowId: string }>)[0]?.workflowId).toBe(chatWf.id);
 
-    // 5. Design Systems & Inspiration
-    const dsStore = new LoomDesignSystemStore(join(dataDir, "loom-engine", "design-systems", "space-mcp"));
+    // 5. Design Systems split: custom in loom_library, official presets in loom_inspiration
+    const dsStore = new LoomDesignSystemStore(
+      join(dataDir, "loom-engine", "design-systems", "space-mcp"),
+    );
     const dsCreated = dsStore.importMarkdown({
       name: "Warm Ceramic Studio",
-      markdown: "# Warm Ceramic Studio\n\n温润陶瓷极简风格\n\n- Ground: `#FAF8F5`\n- Ink: `#1E1B18`",
+      markdown:
+        "# Warm Ceramic Studio\n\n温润陶瓷极简风格\n\n- Ground: `#FAF8F5`\n- Ink: `#1E1B18`",
     });
-    const dsList = await callParsed(50, "loom_design_system_list", { query: "Ceramic" });
-    expect((dsList.data.assets as unknown[]).length).toBe(1);
-    const dsFiltered = await callParsed(53, "loom_design_system_list", {
+    const dsList = await callParsed(50, "loom_library", {
+      action: "search",
+      kind: "design_system",
+      query: "Ceramic",
+    });
+    expect((dsList.data.designSystems as unknown[]).length).toBe(1);
+    const dsFiltered = await callParsed(53, "loom_library", {
+      action: "search",
+      kind: "design_system",
       query: "Ceramic",
       tone: "light",
       color_hue: "neutral",
       font_style: "sans",
     });
-    expect((dsFiltered.data.assets as unknown[]).length).toBe(1);
-    const dsEmpty = await callParsed(54, "loom_design_system_list", {
+    expect((dsFiltered.data.designSystems as unknown[]).length).toBe(1);
+    const dsEmpty = await callParsed(54, "loom_library", {
+      action: "search",
+      kind: "design_system",
       query: "Ceramic",
       tone: "dark",
     });
-    expect((dsEmpty.data.assets as unknown[]).length).toBe(0);
-    const dsGet = await callParsed(51, "loom_design_system_get", { asset_id: dsCreated.id });
+    expect((dsEmpty.data.designSystems as unknown[]).length).toBe(0);
+    const dsGet = await callParsed(51, "loom_library", {
+      action: "get_design_system",
+      asset_id: dsCreated.id,
+    });
     expect((dsGet.data.asset as { name: string }).name).toBe("Warm Ceramic Studio");
+
+    const officialDsRes = await callParsed(58, "loom_inspiration", {
+      action: "search_design_systems",
+      limit: 5,
+    });
+    expect(officialDsRes.data.ok).toBe(true);
+    const officialDsItems = officialDsRes.data.assets as Array<{ id: string; isPreset: boolean }>;
+    expect(officialDsItems.every((item) => item.isPreset)).toBe(true);
 
     const prevVisualFlag = process.env.DESIGNPOD_VISUAL_GALLERY_ENABLED;
     delete process.env.DESIGNPOD_VISUAL_GALLERY_ENABLED;
-    const inspDisabledRes = await callParsed(52, "loom_inspiration_search", { limit: 5 });
+    const inspDisabledRes = await callParsed(52, "loom_inspiration", {
+      action: "search_gallery",
+      limit: 5,
+    });
     expect(inspDisabledRes.isError).toBe(true);
 
     process.env.DESIGNPOD_VISUAL_GALLERY_ENABLED = "1";
     try {
-      const inspRes = await callParsed(57, "loom_inspiration_search", { limit: 5 });
+      const inspRes = await callParsed(57, "loom_inspiration", {
+        action: "search_gallery",
+        limit: 5,
+      });
       expect(inspRes.data.ok).toBe(true);
     } finally {
       if (prevVisualFlag === undefined) delete process.env.DESIGNPOD_VISUAL_GALLERY_ENABLED;
       else process.env.DESIGNPOD_VISUAL_GALLERY_ENABLED = prevVisualFlag;
     }
 
-    const inspWebRes = await callParsed(55, "loom_inspiration_web_search", {
+    const inspWebRes = await callParsed(55, "loom_inspiration", {
+      action: "search_web",
       platform: "web",
       tone: "light",
       limit: 5,
     });
     expect(inspWebRes.data.ok).toBe(true);
-
-    const inspBrandRes = await callParsed(56, "loom_inspiration_brand_search", {
-      limit: 5,
-    });
-    expect(inspBrandRes.data.ok).toBe(true);
 
     // 6. Resources & Prompts
     const initRes = (await server.handleJsonRpc({
@@ -273,9 +313,9 @@ describe("Loom MCP Server (@designpod/mcp-server core)", () => {
       method: "resources/read",
       params: { uri: "loom://diagnostics" },
     })) as { result: { contents: Array<{ text: string }> } };
-    expect(JSON.parse(diagRead.result.contents[0]!.text).counts.designSystems).toBeGreaterThanOrEqual(
-      1,
-    );
+    expect(
+      JSON.parse(diagRead.result.contents[0]!.text).counts.designSystems,
+    ).toBeGreaterThanOrEqual(1);
 
     const promptList = (await server.handleJsonRpc({
       jsonrpc: "2.0",

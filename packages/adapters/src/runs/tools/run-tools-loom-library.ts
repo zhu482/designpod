@@ -1,19 +1,36 @@
+import { isItemDarkTone } from "@designpod/canvas-contracts/design-system-filters";
+import type {
+  LoomPersonalAsset,
+  LoomPersonalAssetPatchInput,
+} from "@designpod/canvas-contracts/ipc";
 import { pickLoomText } from "@designpod/studio-engine";
-import { existsSync } from "node:fs";
-import { readdir } from "node:fs/promises";
-import { basename, join, resolve } from "node:path";
-import type { LoomPersonalAsset, LoomPersonalAssetPatchInput } from "@designpod/canvas-contracts/ipc";
+import type { SearchableLibraryAssetKind } from "@designpod/studio-engine/agent-tools/library-assets";
+import {
+  LIBRARY_ASSET_KINDS,
+  openLibraryAsset,
+  searchLibraryAssets,
+} from "@designpod/studio-engine/agent-tools/library-assets";
+import { readConfirmedLoomBotTasteProfile } from "@designpod/studio-engine/bot-habits";
 import { LoomPersonalAssetAnalysisService } from "@designpod/studio-engine/personal-asset-analysis";
-import { collectWorkflowLineageFromStore } from "@designpod/studio-engine/workflows/workflow-runner";
+import type { MultiToolImageInput } from "../../media/tool-result-image.js";
+import { multiImageToolResult } from "../../media/tool-result-image.js";
 import { runOneShotModelPrompt } from "../../models/model-oneshot.js";
 import type { RunContext } from "../assembly/run-context.js";
-import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import {
-  getLoomServices,
-  resolveRunLocale,
-  sanitizeSegment,
-  scopedKeyForRun,
-} from "./run-tools-loom-shared.js";
+  auditDesignSystemSpec,
+  deleteCustomDesignSystem,
+  exportDesignSystemSpec,
+  extractCustomDesignSystem,
+  getScopedDesignSystem,
+  importCustomDesignSystem,
+  patchCustomDesignSystem,
+  queryScopedDesignSystems,
+  rollbackCustomDesignSystem,
+} from "./loom-design/design-system-ops.js";
+import { collectPersonalLibraryLineage } from "./loom-design/library-lineage.js";
+import { loadPersonalAssetPreview } from "./loom-design/visual-tool-results.js";
+import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
+import { getLoomServices, resolveRunLocale, scopedKeyForRun } from "./run-tools-loom-shared.js";
 
 function cleanOptionalString(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
@@ -38,7 +55,7 @@ function wouldCreateFolderCycle(
   return false;
 }
 
-async function loomManageLibrary(ctx: RunContext, call: ToolCall) {
+async function loomLibrary(ctx: RunContext, call: ToolCall) {
   const scoped = scopedKeyForRun(ctx);
   if (!scoped || !ctx.deps.dataDir) {
     return call.finish({ error: "Unable to resolve Loom workspace for this chat." });
@@ -51,21 +68,29 @@ async function loomManageLibrary(ctx: RunContext, call: ToolCall) {
   const locale = await resolveRunLocale(ctx);
   const services = getLoomServices(ctx.deps.dataDir);
   const store = services.getPersonalAssetStore(scoped.spaceKey);
+  const dsStore = services.getDesignSystemStore(scoped.spaceKey);
 
   try {
-    if (action === "list_folders") {
+    if (action === "overview") {
       const spaceFilter = cleanOptionalString(call.args.space_id);
       const spaces = store.listSpaces();
-      const activeItems = store
-        .list()
-        .filter((item) => !item.deletedAt && (!spaceFilter || item.spaceId === spaceFilter));
+      const allActive = store.list().filter((item) => !item.deletedAt);
+      const scopedItems = spaceFilter
+        ? allActive.filter((item) => item.spaceId === spaceFilter)
+        : allActive;
+
       const childCounts = new Map<string, number>();
-      for (const item of activeItems) {
+      const countsByKind: Record<string, number> = {};
+      for (const item of scopedItems) {
         if (item.parentId) {
           childCounts.set(item.parentId, (childCounts.get(item.parentId) ?? 0) + 1);
         }
+        if (item.kind !== "folder") {
+          countsByKind[item.kind] = (countsByKind[item.kind] ?? 0) + 1;
+        }
       }
-      const folders = activeItems
+
+      const folders = scopedItems
         .filter((item) => item.kind === "folder")
         .map((folder) => ({
           id: folder.id,
@@ -75,11 +100,301 @@ async function loomManageLibrary(ctx: RunContext, call: ToolCall) {
           description: folder.description,
           childCount: childCounts.get(folder.id) ?? 0,
         }));
+
+      const spacesSummary = spaces.map((sp) => {
+        const itemsInSpace = allActive.filter((item) => item.spaceId === sp.id);
+        return {
+          ...sp,
+          assetCount: itemsInSpace.filter((item) => item.kind !== "folder").length,
+          folderCount: itemsInSpace.filter((item) => item.kind === "folder").length,
+        };
+      });
+
+      const customSpecs = dsStore
+        .list()
+        .assets.filter((item) => !item.isPreset)
+        .map((item) => ({
+          id: item.id,
+          name: item.name,
+          polarity: isItemDarkTone(item) ? "dark" : "light",
+          auditScore: item.auditScore,
+          tags: [...item.tags],
+        }));
+
+      if (customSpecs.length > 0) {
+        countsByKind.design_system = customSpecs.length;
+      }
+
       return call.finish({
         ok: true,
-        spaces,
+        action,
+        spaces: spacesSummary,
         folders,
-        totalAssets: activeItems.filter((item) => item.kind !== "folder").length,
+        countsByKind,
+        totalAssets: scopedItems.filter((item) => item.kind !== "folder").length,
+        customDesignSystems: customSpecs,
+      });
+    }
+
+    if (action === "search") {
+      const rawKind = cleanOptionalString(call.args.kind);
+      if (rawKind === "design_system") {
+        const res = await queryScopedDesignSystems({
+          ctx,
+          store: dsStore,
+          args: call.args,
+          scope: "custom",
+          defaultLimit: 20,
+        });
+        return call.finish(
+          await multiImageToolResult(
+            res.previewImages,
+            {
+              ok: true,
+              action,
+              kind: "design_system",
+              total: res.total,
+              matched: res.matched,
+              designSystems: res.assets,
+            },
+            Boolean(ctx.computer?.modelSeesImages),
+            { maxImages: 3, maxEdge: 1024 },
+          ),
+        );
+      }
+
+      const workflowStore = services.getWorkflowStore(scoped.spaceKey);
+      const kind =
+        rawKind && LIBRARY_ASSET_KINDS.includes(rawKind as SearchableLibraryAssetKind)
+          ? (rawKind as SearchableLibraryAssetKind)
+          : undefined;
+      const tags = Array.isArray(call.args.tags)
+        ? call.args.tags
+            .filter((t): t is string => typeof t === "string" && t.trim().length > 0)
+            .map((t) => t.trim())
+        : undefined;
+      const folderId = cleanOptionalString(call.args.folder_id);
+      const spaceId = cleanOptionalString(call.args.space_id);
+      const extraQueries = Array.isArray(call.args.queries)
+        ? call.args.queries
+            .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+            .map((item) => item.trim())
+        : [];
+      const mergedLibraryQuery = [
+        cleanOptionalString(call.args.query) ?? cleanOptionalString(call.args.q) ?? "",
+        ...extraQueries,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .trim();
+
+      const tasteProfile = readConfirmedLoomBotTasteProfile(
+        ctx.deps.dataDir,
+        ctx.run.spaceId,
+        ctx.bot.id,
+      );
+      const result = await searchLibraryAssets(
+        scoped.agentId,
+        {
+          ...(mergedLibraryQuery ? { query: mergedLibraryQuery } : {}),
+          ...(tags && tags.length > 0 ? { tags } : {}),
+          ...(kind ? { kind } : {}),
+          ...(folderId ? { folder_id: folderId } : {}),
+          ...(spaceId ? { space_id: spaceId } : {}),
+          only_current_agent: call.args.only_current_agent === true,
+          ...(tasteProfile?.overallStyleTerms.length
+            ? { preference_terms: tasteProfile.overallStyleTerms }
+            : {}),
+          ...(tasteProfile?.avoidTerms.length ? { avoid_terms: tasteProfile.avoidTerms } : {}),
+          ...(typeof call.args.limit === "number" ? { limit: call.args.limit } : {}),
+        },
+        {
+          listAssets: () => store.list(),
+          workflows: () => ({
+            list: () => workflowStore.list(),
+            get: (workflowId: string) => workflowStore.get(workflowId),
+            runs: (input: { workflowId: string; limit: number }) =>
+              workflowStore.listRuns(input.workflowId, input.limit),
+          }),
+        },
+      );
+
+      const modelSeesImages = Boolean(ctx.computer?.modelSeesImages);
+      const previewImages: MultiToolImageInput[] = [];
+      const enrichedHits = result.hits.map((hit) => {
+        const preview = loadPersonalAssetPreview(store, hit.assetId);
+        if (preview.bytes && previewImages.length < 3) {
+          previewImages.push({
+            label: `${hit.name} (personal-asset:${hit.assetId})`,
+            bytes: preview.bytes,
+          });
+        }
+        return {
+          ...hit,
+          assetRef: `personal-asset:${hit.assetId}`,
+          previewUrl: `/api/loom/files/personal-asset/${encodeURIComponent(hit.assetId)}`,
+          ...(preview.textExcerpt ? { contentExcerpt: preview.textExcerpt } : {}),
+        };
+      });
+
+      // When searching Personal Library without restricting to a non-spec kind/folder,
+      // also surface matching user-owned design systems so custom brand specs stay discoverable.
+      let matchedDesignSystems: unknown[] | undefined;
+      if (!kind && !folderId && !spaceId) {
+        const dsRes = await queryScopedDesignSystems({
+          ctx,
+          store: dsStore,
+          args: {
+            ...call.args,
+            limit: Math.min(5, typeof call.args.limit === "number" ? call.args.limit : 5),
+          },
+          scope: "custom",
+          defaultLimit: 5,
+        });
+        if (dsRes.assets.length > 0) {
+          matchedDesignSystems = dsRes.assets;
+        }
+      }
+
+      const payload = await multiImageToolResult(
+        previewImages,
+        {
+          ok: true,
+          action,
+          ...result,
+          hits: enrichedHits,
+          ...(matchedDesignSystems ? { designSystems: matchedDesignSystems } : {}),
+        },
+        modelSeesImages,
+        { maxImages: 3, maxEdge: 1024 },
+      );
+      return call.finish(payload);
+    }
+
+    if (action === "use") {
+      const assetId = cleanOptionalString(call.args.asset_id);
+      if (!assetId) return call.finish({ error: "asset_id is required for action='use'." });
+
+      // Check if asset_id refers to a user-owned design system when not present in personal assets.
+      let foundPersonalAsset = false;
+      try {
+        store.read(assetId);
+        foundPersonalAsset = true;
+      } catch {
+        foundPersonalAsset = false;
+      }
+      if (!foundPersonalAsset) {
+        const maybeDs = await dsStore.getWithMirror(assetId);
+        if (maybeDs) {
+          return call.finish(
+            await getScopedDesignSystem({
+              ctx,
+              store: dsStore,
+              assetId,
+              scope: "custom",
+            }),
+          );
+        }
+      }
+
+      const result = await openLibraryAsset(
+        scoped.agentId,
+        {
+          asset_id: assetId,
+          ...(typeof call.args.stage_to_workspace === "boolean"
+            ? { stage_to_workspace: call.args.stage_to_workspace }
+            : {}),
+          ...(typeof call.args.include_prompt === "boolean"
+            ? { include_prompt: call.args.include_prompt }
+            : {}),
+        },
+        {
+          readAsset: (id) => store.read(id),
+          useInWorkspace: async ({ assetId: id }) => {
+            const used = await store.useInWorkspace(services.canvasStore, {
+              assetId: id,
+              agentId: scoped.key,
+            });
+            const asset = store.read(id);
+            const latest = asset.versions.at(-1);
+            return {
+              stagedPath: used.file.path,
+              mime: latest?.mime ?? "application/octet-stream",
+              filename: latest?.filename ?? asset.name,
+            };
+          },
+        },
+      );
+      const preview = loadPersonalAssetPreview(store, assetId);
+      const enrichedDetails: Record<string, unknown> = {
+        ok: true,
+        action,
+        ...result,
+        assetRef: `personal-asset:${assetId}`,
+        previewUrl: `/api/loom/files/personal-asset/${encodeURIComponent(assetId)}`,
+        ...(preview.textExcerpt ? { contentExcerpt: preview.textExcerpt } : {}),
+      };
+      const payload = preview.bytes
+        ? await multiImageToolResult(
+            [{ label: `${result.name} (personal-asset:${assetId})`, bytes: preview.bytes }],
+            enrichedDetails,
+            Boolean(ctx.computer?.modelSeesImages),
+            { maxImages: 1, maxEdge: 1280 },
+          )
+        : enrichedDetails;
+      return call.finish(payload);
+    }
+
+    if (action === "save") {
+      const relPath = cleanOptionalString(call.args.path);
+      if (!relPath) return call.finish({ error: "path is required for action='save'." });
+
+      const parentId = cleanOptionalString(call.args.parent_id);
+      const spaceId = cleanOptionalString(call.args.space_id);
+      if (parentId) {
+        const parent = store.read(parentId);
+        if (parent.kind !== "folder") {
+          return call.finish({ error: `Target parent_id '${parentId}' is not a folder.` });
+        }
+      }
+      const saved = await store.saveFromWorkspaceFile(services.canvasStore, {
+        agentId: scoped.key,
+        path: relPath,
+        ...(cleanOptionalString(call.args.name)
+          ? { name: cleanOptionalString(call.args.name) }
+          : {}),
+        ...(spaceId ? { spaceId } : {}),
+      });
+      const description = cleanOptionalString(call.args.description);
+      const tags = Array.isArray(call.args.tags)
+        ? call.args.tags
+            .filter((t): t is string => typeof t === "string" && t.trim().length > 0)
+            .map((t) => t.trim())
+        : undefined;
+      const finalAsset =
+        description !== undefined ||
+        (tags && tags.length > 0) ||
+        parentId !== undefined ||
+        spaceId !== undefined
+          ? store.patch(saved.id, {
+              ...(description !== undefined ? { description } : {}),
+              ...(tags && tags.length > 0 ? { tags } : {}),
+              ...(parentId !== undefined ? { parentId } : {}),
+              ...(spaceId !== undefined ? { spaceId } : {}),
+            })
+          : saved;
+      return call.finish({
+        ok: true,
+        action,
+        asset: {
+          id: finalAsset.id,
+          name: finalAsset.name,
+          kind: finalAsset.kind,
+          parentId: finalAsset.parentId,
+          spaceId: finalAsset.spaceId,
+          tags: [...finalAsset.tags],
+          description: finalAsset.description,
+        },
       });
     }
 
@@ -107,6 +422,7 @@ async function loomManageLibrary(ctx: RunContext, call: ToolCall) {
       });
       return call.finish({
         ok: true,
+        action,
         folder: {
           id: created.id,
           name: created.name,
@@ -157,6 +473,7 @@ async function loomManageLibrary(ctx: RunContext, call: ToolCall) {
       });
       return call.finish({
         ok: true,
+        action,
         asset: {
           id: updated.id,
           name: updated.name,
@@ -209,6 +526,7 @@ async function loomManageLibrary(ctx: RunContext, call: ToolCall) {
       const updated = store.patch(assetId, patch);
       return call.finish({
         ok: true,
+        action,
         asset: {
           id: updated.id,
           name: updated.name,
@@ -232,6 +550,7 @@ async function loomManageLibrary(ctx: RunContext, call: ToolCall) {
       const removedIds = store.remove([assetId]);
       return call.finish({
         ok: true,
+        action,
         deleted: true,
         removedIds,
       });
@@ -317,6 +636,7 @@ async function loomManageLibrary(ctx: RunContext, call: ToolCall) {
       const finalAsset = updated ?? store.read(asset.id);
       return call.finish({
         ok: true,
+        action,
         assetId: finalAsset.id,
         analysisKind,
         result: analyzed,
@@ -335,269 +655,16 @@ async function loomManageLibrary(ctx: RunContext, call: ToolCall) {
     }
 
     if (action === "get_lineage") {
-      const targetAssetId = cleanOptionalString(call.args.asset_id);
-      if (targetAssetId) {
-        store.read(targetAssetId);
-      }
-
-      const activeAssets = store
-        .list()
-        .filter((item) => !item.deletedAt && item.kind !== "folder");
-      const assetIdSet = new Set(activeAssets.map((a) => a.id));
-      const assetByKey = new Map<string, string>();
-      for (const a of activeAssets) {
-        const latestFilename = a.versions.at(-1)?.filename?.trim().toLowerCase();
-        if (latestFilename && !assetByKey.has(latestFilename)) assetByKey.set(latestFilename, a.id);
-        const sourceFilename = a.source.filename?.trim().toLowerCase();
-        if (sourceFilename && !assetByKey.has(sourceFilename)) assetByKey.set(sourceFilename, a.id);
-        const displayName = a.name.trim().toLowerCase();
-        if (displayName && !assetByKey.has(displayName)) assetByKey.set(displayName, a.id);
-      }
-
-      // Scan canvas projects in this space (scoped agent + any sibling agents in workspace root)
-      const compositeKeys = new Set<string>([scoped.key]);
-      const spaceWorkspacesDir = join(resolve(ctx.deps.dataDir), "loom-workspaces", scoped.spaceKey);
-      if (existsSync(spaceWorkspacesDir)) {
-        const entries = await readdir(spaceWorkspacesDir, { withFileTypes: true }).catch(() => []);
-        for (const entry of entries) {
-          if (!entry.isDirectory()) continue;
-          const cleanAgent = sanitizeSegment(entry.name);
-          if (cleanAgent) compositeKeys.add(`${scoped.spaceKey}::${cleanAgent}`);
-        }
-      }
-
-      const canvases: Array<{
-        projectId: string;
-        projectTitle: string;
-        agentId: string;
-        fileIds: string[];
-        cards: Array<{ cardId: string; title: string; kind: string; assetId: string }>;
-        edges: Array<{ fromFileId: string; toFileId: string; label: string }>;
-      }> = [];
-
-      for (const compositeKey of compositeKeys) {
-        const agentId = compositeKey.split("::")[1] ?? scoped.agentId;
-        const projList = await services.canvasStore.listProjects(compositeKey).catch(() => null);
-        if (!projList) continue;
-        for (const proj of projList.projects) {
-          const snap = await services.canvasStore.getCanvasState(compositeKey, proj.id).catch(() => null);
-          const state =
-            snap?.state && typeof snap.state === "object" && !Array.isArray(snap.state)
-              ? (snap.state as Record<string, unknown>)
-              : null;
-          if (!state) continue;
-
-          const rawNodes = [
-            ...(Array.isArray(state.workbenchBasicNodes) ? state.workbenchBasicNodes : []),
-            ...(Array.isArray(state.workbenchImages) ? state.workbenchImages : []),
-            ...(Array.isArray(state.workbenchInstances) ? state.workbenchInstances : []),
-            ...(Array.isArray(state.nodes) ? state.nodes : []),
-          ];
-          const rawEdges = [
-            ...(Array.isArray(state.workbenchEdges) ? state.workbenchEdges : []),
-            ...(Array.isArray(state.edges) ? state.edges : []),
-          ];
-
-          const nodeToAssetId = new Map<string, string>();
-          const fileIds = new Set<string>();
-          const matchedCards: Array<{ cardId: string; title: string; kind: string; assetId: string }> = [];
-
-          for (const rawNode of rawNodes) {
-            if (!rawNode || typeof rawNode !== "object" || Array.isArray(rawNode)) continue;
-            const rec = rawNode as Record<string, unknown>;
-            if (typeof rec.id !== "string") continue;
-            const data =
-              rec.data && typeof rec.data === "object" && !Array.isArray(rec.data)
-                ? (rec.data as Record<string, unknown>)
-                : rec;
-
-            let matchedId: string | undefined;
-            const explicitAssetId =
-              typeof rec.assetId === "string"
-                ? rec.assetId
-                : typeof rec.libraryAssetId === "string"
-                  ? rec.libraryAssetId
-                  : typeof data.assetId === "string"
-                    ? data.assetId
-                    : typeof data.libraryAssetId === "string"
-                      ? data.libraryAssetId
-                      : undefined;
-            if (explicitAssetId && assetIdSet.has(explicitAssetId)) {
-              matchedId = explicitAssetId;
-            } else {
-              const candidates = [
-                typeof rec.projectFilePath === "string" ? basename(rec.projectFilePath) : "",
-                typeof rec.path === "string" ? basename(rec.path) : "",
-                typeof rec.filePath === "string" ? basename(rec.filePath) : "",
-                typeof data.projectFilePath === "string" ? basename(data.projectFilePath) : "",
-                typeof data.path === "string" ? basename(data.path) : "",
-                typeof data.filePath === "string" ? basename(data.filePath) : "",
-                typeof data.src === "string" ? basename(data.src.split("?")[0] ?? "") : "",
-                typeof rec.title === "string" ? rec.title : "",
-                typeof data.title === "string" ? data.title : "",
-                typeof data.name === "string" ? data.name : "",
-              ];
-              for (const c of candidates) {
-                const key = c.trim().toLowerCase();
-                if (key && assetByKey.has(key)) {
-                  matchedId = assetByKey.get(key);
-                  break;
-                }
-              }
-            }
-
-            if (matchedId) {
-              nodeToAssetId.set(rec.id, matchedId);
-              fileIds.add(matchedId);
-              matchedCards.push({
-                cardId: rec.id,
-                title:
-                  (typeof rec.title === "string" && rec.title) ||
-                  (typeof data.title === "string" && data.title) ||
-                  rec.id,
-                kind:
-                  (typeof rec.kind === "string" && rec.kind) ||
-                  (typeof data.kind === "string" && data.kind) ||
-                  "card",
-                assetId: matchedId,
-              });
-            }
-          }
-
-          const canvasEdges: Array<{ fromFileId: string; toFileId: string; label: string }> = [];
-          for (const rawEdge of rawEdges) {
-            if (!rawEdge || typeof rawEdge !== "object" || Array.isArray(rawEdge)) continue;
-            const edge = rawEdge as Record<string, unknown>;
-            const srcNodeId =
-              typeof edge.source === "string"
-                ? edge.source
-                : typeof edge.from === "string"
-                  ? edge.from
-                  : undefined;
-            const dstNodeId =
-              typeof edge.target === "string"
-                ? edge.target
-                : typeof edge.to === "string"
-                  ? edge.to
-                  : undefined;
-            const srcAsset = srcNodeId ? nodeToAssetId.get(srcNodeId) : undefined;
-            const dstAsset = dstNodeId ? nodeToAssetId.get(dstNodeId) : undefined;
-            if (srcAsset && dstAsset && srcAsset !== dstAsset) {
-              canvasEdges.push({
-                fromFileId: srcAsset,
-                toFileId: dstAsset,
-                label:
-                  typeof edge.label === "string" && edge.label.trim()
-                    ? edge.label.trim()
-                    : pickLoomText(locale, "画布关联", "Canvas Link"),
-              });
-            }
-          }
-
-          if (fileIds.size > 0) {
-            canvases.push({
-              projectId: proj.id,
-              projectTitle: proj.title || proj.id,
-              agentId,
-              fileIds: [...fileIds],
-              cards: matchedCards,
-              edges: canvasEdges,
-            });
-          }
-        }
-      }
-
-      const workflowStore = services.getWorkflowStore(scoped.spaceKey);
-      const runLineages = collectWorkflowLineageFromStore(workflowStore);
-      const runLineageById = new Map(runLineages.map((w) => [w.workflowId, w]));
-      const workflowEntries: Array<{
-        workflowId: string;
-        workflowTitle: string;
-        fileIds: string[];
-        referencedByNodes: Array<{ nodeId: string; nodeTitle: string; assetIds: string[] }>;
-        derivations: Array<{ fromFileId: string; toFileId: string; label: string }>;
-      }> = [];
-
-      for (const wf of workflowStore.list()) {
-        const fileIds = new Set<string>(runLineageById.get(wf.id)?.fileIds ?? []);
-        const referencedByNodes: Array<{ nodeId: string; nodeTitle: string; assetIds: string[] }> = [];
-        for (const node of wf.nodes) {
-          const rawIds = Array.isArray(node.config.assetIds) ? node.config.assetIds : [];
-          const validIds = rawIds.filter((id): id is string => typeof id === "string" && assetIdSet.has(id));
-          if (validIds.length > 0) {
-            referencedByNodes.push({ nodeId: node.id, nodeTitle: node.title, assetIds: validIds });
-            for (const id of validIds) fileIds.add(id);
-          }
-        }
-        const derivations = [...(runLineageById.get(wf.id)?.derivations ?? [])];
-        if (fileIds.size > 0) {
-          workflowEntries.push({
-            workflowId: wf.id,
-            workflowTitle: wf.name,
-            fileIds: [...fileIds],
-            referencedByNodes,
-            derivations,
-          });
-        }
-      }
-
-      if (targetAssetId) {
-        const canvasUsages = canvases
-          .filter((c) => c.fileIds.includes(targetAssetId))
-          .map((c) => ({
-            projectId: c.projectId,
-            projectTitle: c.projectTitle,
-            agentId: c.agentId,
-            cards: c.cards.filter((card) => card.assetId === targetAssetId),
-            edges: c.edges.filter(
-              (edge) => edge.fromFileId === targetAssetId || edge.toFileId === targetAssetId,
-            ),
-          }));
-        const workflowUsages = workflowEntries
-          .filter((w) => w.fileIds.includes(targetAssetId))
-          .map((w) => ({
-            workflowId: w.workflowId,
-            workflowTitle: w.workflowTitle,
-            nodes: w.referencedByNodes.filter((n) => n.assetIds.includes(targetAssetId)),
-            derivations: w.derivations.filter(
-              (d) => d.fromFileId === targetAssetId || d.toFileId === targetAssetId,
-            ),
-          }));
-        return call.finish({
-          ok: true,
-          assetId: targetAssetId,
-          canvasUsages,
-          workflowUsages,
-          totalUsages: canvasUsages.length + workflowUsages.length,
-        });
-      }
-
-      const referencedAssets = new Set<string>();
-      for (const c of canvases) for (const id of c.fileIds) referencedAssets.add(id);
-      for (const w of workflowEntries) for (const id of w.fileIds) referencedAssets.add(id);
-
-      return call.finish({
-        ok: true,
-        canvases,
-        workflows: workflowEntries,
-        referencedAssetCount: referencedAssets.size,
-      });
-    }
-
-    if (action === "list_spaces") {
-      const spaces = store.listSpaces();
-      const items = store.list().filter((item) => !item.deletedAt);
-      return call.finish({
-        ok: true,
-        spaces: spaces.map((sp) => {
-          const scopedItems = items.filter((item) => item.spaceId === sp.id);
-          return {
-            ...sp,
-            assetCount: scopedItems.filter((item) => item.kind !== "folder").length,
-            folderCount: scopedItems.filter((item) => item.kind === "folder").length,
-          };
+      return call.finish(
+        await collectPersonalLibraryLineage({
+          dataDir: ctx.deps.dataDir,
+          services,
+          scoped,
+          store,
+          targetAssetId: cleanOptionalString(call.args.asset_id),
+          locale,
         }),
-      });
+      );
     }
 
     if (action === "create_space") {
@@ -608,10 +675,7 @@ async function loomManageLibrary(ctx: RunContext, call: ToolCall) {
         ...(spaceId ? { id: spaceId } : {}),
         name,
       });
-      return call.finish({
-        ok: true,
-        spaces,
-      });
+      return call.finish({ ok: true, action, spaces });
     }
 
     if (action === "delete_space") {
@@ -623,23 +687,79 @@ async function loomManageLibrary(ctx: RunContext, call: ToolCall) {
           requiresConfirmation: true,
           spaceId,
           message:
-            "Ask the user to confirm deleting this Personal Library space, then re-call loom_manage_library(action='delete_space', space_id, confirm=true).",
+            "Ask the user to confirm deleting this Personal Library space, then re-call loom_library(action='delete_space', space_id, confirm=true).",
         });
       }
       const spaces = store.deleteSpace(spaceId);
-      return call.finish({
-        ok: true,
-        deletedSpaceId: spaceId,
-        spaces,
-      });
+      return call.finish({ ok: true, action, deletedSpaceId: spaceId, spaces });
     }
 
-    return call.finish({ error: `Unsupported library action: ${action}` });
+    // ─── User-Owned Design Systems (Custom / Extracted / Adopted in Personal Library) ───
+    if (action === "get_design_system") {
+      const targetId = cleanOptionalString(call.args.asset_id);
+      if (!targetId) {
+        return call.finish({ error: "asset_id is required for action='get_design_system'." });
+      }
+      return call.finish(
+        await getScopedDesignSystem({
+          ctx,
+          store: dsStore,
+          assetId: targetId,
+          scope: "custom",
+        }),
+      );
+    }
+
+    if (action === "extract_design_system") {
+      return call.finish(
+        await extractCustomDesignSystem({
+          ctx,
+          services,
+          scoped,
+          store: dsStore,
+          locale,
+          args: call.args,
+        }),
+      );
+    }
+
+    if (action === "import_design_system") {
+      return call.finish(importCustomDesignSystem(dsStore, call.args, locale));
+    }
+
+    if (action === "patch_design_system") {
+      return call.finish(await patchCustomDesignSystem(dsStore, call.args, locale));
+    }
+
+    if (action === "rollback_design_system") {
+      return call.finish(rollbackCustomDesignSystem(dsStore, call.args));
+    }
+
+    if (action === "delete_design_system") {
+      return call.finish(await deleteCustomDesignSystem(dsStore, call.args, locale));
+    }
+
+    if (action === "audit_design_system") {
+      return call.finish(await auditDesignSystemSpec(dsStore, call.args, locale));
+    }
+
+    if (action === "export_design_system") {
+      return call.finish(
+        await exportDesignSystemSpec({
+          services,
+          scoped,
+          store: dsStore,
+          args: call.args,
+        }),
+      );
+    }
+
+    return call.finish({ error: `Unsupported loom_library action: "${action}".` });
   } catch (error) {
     return call.finish({ error: error instanceof Error ? error.message : String(error) });
   }
 }
 
 export const loomLibraryToolHandlers: ToolHandlers = {
-  loom_manage_library: loomManageLibrary,
+  loom_library: loomLibrary,
 };

@@ -58,12 +58,12 @@ async function runTool(
   return output as Record<string, unknown>;
 }
 
-describe("loom_manage_library and folder placement", () => {
-  it("creates folders, lists child counts, saves files into folders, moves assets safely, updates metadata, and deletes assets", async () => {
+describe("loom_library unified personal assets and folder placement", () => {
+  it("creates folders, inspects overview, saves files into folders, moves assets safely, updates metadata, and deletes assets", async () => {
     const dataDir = makeDataDir();
     const ctx = fakeContext(dataDir);
 
-    const rootFolderRes = await runTool("loom_manage_library", ctx, {
+    const rootFolderRes = await runTool("loom_library", ctx, {
       action: "create_folder",
       name: "品牌视觉档案",
       description: "统一存放主视觉与品牌规范",
@@ -72,7 +72,7 @@ describe("loom_manage_library and folder placement", () => {
     const rootFolder = rootFolderRes.folder as { id: string; parentId: string | null };
     expect(rootFolder.parentId).toBeNull();
 
-    const childFolderRes = await runTool("loom_manage_library", ctx, {
+    const childFolderRes = await runTool("loom_library", ctx, {
       action: "create_folder",
       name: "海报参考",
       parent_id: rootFolder.id,
@@ -81,14 +81,16 @@ describe("loom_manage_library and folder placement", () => {
     const childFolder = childFolderRes.folder as { id: string; parentId: string | null };
     expect(childFolder.parentId).toBe(rootFolder.id);
 
-    const writeRes = await runTool("loom_write_file", ctx, {
+    const writeRes = await runTool("loom_canvas", ctx, {
+      action: "write_file",
       path: "outputs/notes/brand-tone.md",
       content: "# 品牌语气规范\n\n克制、通透、留白。",
       add_to_canvas: false,
     });
     expect(writeRes.ok).toBe(true);
 
-    const saveRes = await runTool("loom_save_library_asset", ctx, {
+    const saveRes = await runTool("loom_library", ctx, {
+      action: "save",
       path: "outputs/notes/brand-tone.md",
       name: "品牌语气卡",
       parent_id: childFolder.id,
@@ -103,22 +105,36 @@ describe("loom_manage_library and folder placement", () => {
     expect(savedAsset.parentId).toBe(childFolder.id);
     expect(savedAsset.tags).toEqual(["品牌", "文案"]);
 
-    const listedFolders = await runTool("loom_manage_library", ctx, {
-      action: "list_folders",
+    const overviewRes = await runTool("loom_library", ctx, {
+      action: "overview",
     });
-    expect(listedFolders.ok).toBe(true);
-    const folders = listedFolders.folders as Array<{ id: string; childCount: number }>;
+    expect(overviewRes.ok).toBe(true);
+    const folders = overviewRes.folders as Array<{ id: string; childCount: number }>;
     expect(folders.find((f) => f.id === rootFolder.id)?.childCount).toBe(1);
     expect(folders.find((f) => f.id === childFolder.id)?.childCount).toBe(1);
 
-    const cycleReject = await runTool("loom_manage_library", ctx, {
+    const searchRes = await runTool("loom_library", ctx, {
+      action: "search",
+      query: "品牌语气",
+    });
+    expect(searchRes.ok).toBe(true);
+    expect((searchRes.hits as Array<{ assetId: string }>)[0]?.assetId).toBe(savedAsset.id);
+
+    const useRes = await runTool("loom_library", ctx, {
+      action: "use",
+      asset_id: savedAsset.id,
+    });
+    expect(useRes.ok).toBe(true);
+    expect(typeof useRes.stagedPath).toBe("string");
+
+    const cycleReject = await runTool("loom_library", ctx, {
       action: "move_asset",
       asset_id: rootFolder.id,
       parent_id: childFolder.id,
     });
     expect(cycleReject.error).toContain("descendants");
 
-    const moveToRoot = await runTool("loom_manage_library", ctx, {
+    const moveToRoot = await runTool("loom_library", ctx, {
       action: "move_asset",
       asset_id: savedAsset.id,
       parent_id: null,
@@ -126,7 +142,7 @@ describe("loom_manage_library and folder placement", () => {
     expect(moveToRoot.ok).toBe(true);
     expect((moveToRoot.asset as { parentId: string | null }).parentId).toBeNull();
 
-    const updatedRes = await runTool("loom_manage_library", ctx, {
+    const updatedRes = await runTool("loom_library", ctx, {
       action: "update_asset",
       asset_id: savedAsset.id,
       style: "极简编辑室风格",
@@ -142,38 +158,37 @@ describe("loom_manage_library and folder placement", () => {
       rating: 5,
     });
 
-    const deletedRes = await runTool("loom_manage_library", ctx, {
+    const deletedRes = await runTool("loom_library", ctx, {
       action: "delete_asset",
       asset_id: savedAsset.id,
     });
     expect(deletedRes).toEqual({
       ok: true,
+      action: "delete_asset",
       deleted: true,
       removedIds: [savedAsset.id],
     });
   });
 
-  it("keeps loom_manage_library deferred and discoverable via find_tool", () => {
+  it("exposes unified loom_library directly in Tier-1 listed tools alongside loom_inspiration", () => {
     const { listed, deferred } = partitionTools(loomTools);
-    expect(listed.some((tool) => tool.name === "loom_manage_library")).toBe(false);
-    expect(deferred.some((tool) => tool.name === "loom_manage_library")).toBe(true);
-
-    const hits = findBuiltinTools(deferred, { query: "library folder" });
-    expect(hits.some((hit) => hit.name === "loom_manage_library")).toBe(true);
+    expect(listed.some((tool) => tool.name === "loom_library")).toBe(true);
+    expect(listed.some((tool) => tool.name === "loom_inspiration")).toBe(true);
+    expect(deferred.some((tool) => tool.name === "loom_library")).toBe(false);
+    expect(findBuiltinTools(deferred, { query: "library" }).some((h) => h.name === "loom_library")).toBe(false);
   });
 });
 
 describe("Loom tool safety classifications and destructive confirmation holds", () => {
   it("marks read-only Loom discovery tools as read-only", () => {
-    expect(READ_ONLY_AGENT_TOOLS.has("loom_list_media_models")).toBe(true);
-    expect(READ_ONLY_AGENT_TOOLS.has("loom_list_workflows")).toBe(true);
-    expect(READ_ONLY_AGENT_TOOLS.has("loom_search_library_assets")).toBe(true);
+    expect(READ_ONLY_AGENT_TOOLS.has("loom_canvas_query")).toBe(true);
+    expect(READ_ONLY_AGENT_TOOLS.has("loom_workflow")).toBe(false);
   });
 
   it("holds destructive project and library deletions behind single-use confirmation cards", () => {
     const projectDeleteReq = {
-      name: "loom_manage_project",
-      args: { action: "delete", project_id: "proj-legacy" },
+      name: "loom_canvas",
+      args: { action: "delete_project", project_id: "proj-legacy" },
       heldForApproval: false,
       ignoresAllowRules: false,
       fleetSummary: undefined,
@@ -187,7 +202,7 @@ describe("Loom tool safety classifications and destructive confirmation holds", 
     });
 
     const assetDeleteReq = {
-      name: "loom_manage_library",
+      name: "loom_library",
       args: { action: "delete_asset", asset_id: "pa_123" },
       heldForApproval: false,
       ignoresAllowRules: false,
@@ -202,8 +217,8 @@ describe("Loom tool safety classifications and destructive confirmation holds", 
     });
 
     const projectRenameReq = {
-      name: "loom_manage_project",
-      args: { action: "rename", project_id: "proj-1", title: "新名字" },
+      name: "loom_canvas",
+      args: { action: "rename_project", project_id: "proj-1", title: "新名字" },
       heldForApproval: false,
       ignoresAllowRules: false,
       fleetSummary: undefined,
@@ -212,15 +227,15 @@ describe("Loom tool safety classifications and destructive confirmation holds", 
     expect(projectRenameReq.heldForApproval).toBe(false);
     expect(projectRenameReq.fleetSummary).toBeUndefined();
 
-    const listFoldersReq = {
-      name: "loom_manage_library",
-      args: { action: "list_folders" },
+    const overviewReq = {
+      name: "loom_library",
+      args: { action: "overview" },
       heldForApproval: false,
       ignoresAllowRules: false,
       fleetSummary: undefined,
     } as unknown as ToolRequest;
-    applyLoomDestructiveApprovalHold(listFoldersReq);
-    expect(listFoldersReq.heldForApproval).toBe(false);
-    expect(listFoldersReq.fleetSummary).toBeUndefined();
+    applyLoomDestructiveApprovalHold(overviewReq);
+    expect(overviewReq.heldForApproval).toBe(false);
+    expect(overviewReq.fleetSummary).toBeUndefined();
   });
 });

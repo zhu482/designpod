@@ -1,10 +1,10 @@
-import type { MessageDescriptor } from "@lingui/core";
-import { i18n as coreI18n } from "@lingui/core";
-import { msg, t as coreT } from "@lingui/core/macro";
 import type { LoomPersonalAsset } from "@designpod/canvas-contracts";
 import type { DesignSystemAssetSummary } from "@designpod/canvas-contracts/design-system";
 import type { LoomWorkflowSummary } from "@designpod/canvas-contracts/workflow-graph";
 import type { ComposerMention } from "@designpod/core";
+import type { MessageDescriptor } from "@lingui/core";
+import { i18n as coreI18n } from "@lingui/core";
+import { t as coreT, msg } from "@lingui/core/macro";
 import { encodeLoomAgentFileUrl, loomPersonalAssetsApi } from "../../../lib/loom/loom-api-client";
 
 export type ComposerLoomCommandGroup = "create" | "ecosystem";
@@ -128,7 +128,17 @@ const DESIGNPOD_SLASH_COMMAND_DEFS: readonly LoomSlashCommandDef[] = [
     labelMsg: msg`Choose design system`,
     descriptionMsg: msg`Attach a DESIGN.md from curated presets or your extractions`,
     icon: "design-system",
-    aliases: ["design", "design-system", "ds", "style", "token", "设计规范", "设计系统", "规范", "配色"],
+    aliases: [
+      "design",
+      "design-system",
+      "ds",
+      "style",
+      "token",
+      "设计规范",
+      "设计系统",
+      "规范",
+      "配色",
+    ],
     mode: "action",
   },
   {
@@ -199,7 +209,7 @@ const DESIGNPOD_SLASH_COMMAND_DEFS: readonly LoomSlashCommandDef[] = [
     mode: "prompt",
     placeholderMsg: msg`Enter workspace .fig file path or describe frames to import…`,
     buildPrompt: (draft) =>
-      wrapCommandPrompt("[创作指令：请调用 loom_import_figma 导入并解析 Figma 设计稿]", draft),
+      wrapCommandPrompt('[创作指令：请调用 loom_canvas(action="import_figma") 导入并解析 Figma 设计稿]', draft),
   },
   {
     id: "edit-clip",
@@ -212,7 +222,7 @@ const DESIGNPOD_SLASH_COMMAND_DEFS: readonly LoomSlashCommandDef[] = [
     mode: "prompt",
     placeholderMsg: msg`Describe clip order, trim points, or background music mood…`,
     buildPrompt: (draft) =>
-      wrapCommandPrompt("[创作指令：请使用 loom_edit_clip 编排并更新视频剪辑时间轴]", draft),
+      wrapCommandPrompt("[创作指令：请使用 loom_clip 编排并更新视频剪辑时间轴]", draft),
   },
   {
     id: "export-artifact",
@@ -227,7 +237,7 @@ const DESIGNPOD_SLASH_COMMAND_DEFS: readonly LoomSlashCommandDef[] = [
     placeholderMsg: msg`Specify canvas cards and export format (e.g. PDF / PPTX / PNG / ZIP)…`,
     buildPrompt: (draft) =>
       wrapCommandPrompt(
-        "[生态指令：请使用 loom_export_artifact 将当前画布成果导出为可交付文件]",
+        "[生态指令：请使用对应 App 工具的 action='export'（loom_slides / loom_webpage / loom_doc）将当前画布成果导出为可交付文件]",
         draft,
         "请导出当前聚焦的画布成品（默认自适应最佳交付格式）。",
       ),
@@ -261,7 +271,7 @@ const DESIGNPOD_SLASH_COMMAND_DEFS: readonly LoomSlashCommandDef[] = [
     placeholderMsg: msg`Optional: describe the module or error you hit…`,
     buildPrompt: (draft) =>
       wrapCommandPrompt(
-        "[诊断指令：请调用 loom_list_media_models(include_diagnostics=true) 检查工作区各能力就绪状态与模型配置并给出明确结论]",
+        "[诊断指令：请调用 loom_media(action='list_models', include_diagnostics=true) 检查工作区各能力就绪状态与模型配置并给出明确结论]",
         draft,
         "请全面体检当前工作区的生图/生视频模型、CLI 与浏览器就绪状态。",
       ),
@@ -286,8 +296,8 @@ export function getLoomSlashCommands(
   }));
 }
 
-export const DESIGNPOD_SLASH_COMMANDS: readonly ComposerLoomCommand[] = DESIGNPOD_SLASH_COMMAND_DEFS.map(
-  (def) => ({
+export const DESIGNPOD_SLASH_COMMANDS: readonly ComposerLoomCommand[] =
+  DESIGNPOD_SLASH_COMMAND_DEFS.map((def) => ({
     id: def.id,
     group: def.group,
     command: def.command,
@@ -305,8 +315,7 @@ export const DESIGNPOD_SLASH_COMMANDS: readonly ComposerLoomCommand[] = DESIGNPO
     },
     allowEmptySubmit: def.allowEmptySubmit,
     buildPrompt: def.buildPrompt,
-  }),
-);
+  }));
 
 export function filterLoomSlashCommands(
   query: { start: number; query: string },
@@ -655,7 +664,7 @@ export function buildLoomMentionContextBlock(
         );
       } else {
         lines.push(
-          `[引用设计规范：name: ${mention.name}, design_system_id: ${dsId}${mention.summary ? `, summary: ${mention.summary}` : ""}（可调用 loom_design_system(action="get", asset_id="${dsId}") 读取完整 DESIGN.md）]`,
+          `[引用设计规范：name: ${mention.name}, design_system_id: ${dsId}${mention.summary ? `, summary: ${mention.summary}` : ""}（自建规范调 loom_library(action="get_design_system", asset_id="${dsId}")，官方规范调 loom_inspiration(action="get_design_system", asset_id="${dsId}") 读取完整 DESIGN.md）]`,
         );
       }
       continue;

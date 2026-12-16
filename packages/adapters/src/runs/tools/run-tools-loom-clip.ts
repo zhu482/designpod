@@ -342,7 +342,7 @@ async function loomEditClip(ctx: RunContext, call: ToolCall) {
       action !== "remove_marker" &&
       action !== "set_settings"
     ) {
-      return call.finish({ error: `Unsupported loom_edit_clip action: '${action}'.` });
+      return call.finish({ error: `Unsupported loom_clip action: '${action}'.` });
     }
 
     const editInput: EditClipTimelineInput = {
@@ -422,5 +422,5 @@ async function loomEditClip(ctx: RunContext, call: ToolCall) {
 }
 
 export const loomClipToolHandlers: ToolHandlers = {
-  loom_edit_clip: loomEditClip,
+  loom_clip: loomEditClip,
 };

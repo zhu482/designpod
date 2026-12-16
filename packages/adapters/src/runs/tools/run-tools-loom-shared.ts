@@ -247,7 +247,7 @@ export function getLoomServices(dataDir: string): LoomToolServices {
           ? cliManager.getResolvedEnvForProvider("codex")
           : providerId === "grok-cli"
             ? cliManager.getResolvedEnvForProvider("grok")
-            : {},
+            : cliManager.getResolvedEnvForProvider(providerId),
     }),
     resolveSpaceMediaOverrides: (spaceId) => readWorkspaceMediaOverrides(root, spaceId),
     resolveExternalCredentials: () => externalCredResolvers.get(root)?.() ?? Promise.resolve({}),
@@ -1028,23 +1028,26 @@ export async function upsertNodeOnCanvas(
       expectedRevision: snapshot.revision,
     });
 
-    const lastAiEdit = nextState.loomLastAiEdit as LoomCanvasRecord | undefined;
+    const mergedState = (patched.state ?? nextState) as LoomCanvasRecord;
+    const lastAiEdit = (mergedState.loomLastAiEdit ?? nextState.loomLastAiEdit) as
+      | LoomCanvasRecord
+      | undefined;
     const touchedId =
       Array.isArray(lastAiEdit?.nodeIds) && typeof lastAiEdit.nodeIds[0] === "string"
         ? lastAiEdit.nodeIds[0]
         : (explicitId ?? "");
 
-    const patchedBasicNodes = Array.isArray(nextState.workbenchBasicNodes)
-      ? (nextState.workbenchBasicNodes as LoomCanvasRecord[])
+    const patchedBasicNodes = Array.isArray(mergedState.workbenchBasicNodes)
+      ? (mergedState.workbenchBasicNodes as LoomCanvasRecord[])
       : [];
-    const patchedImages = Array.isArray(nextState.workbenchImages)
-      ? (nextState.workbenchImages as LoomCanvasRecord[])
+    const patchedImages = Array.isArray(mergedState.workbenchImages)
+      ? (mergedState.workbenchImages as LoomCanvasRecord[])
       : [];
     const prevEdges = Array.isArray(state.workbenchEdges)
       ? (state.workbenchEdges as LoomCanvasRecord[])
       : [];
-    const patchedEdges = Array.isArray(nextState.workbenchEdges)
-      ? (nextState.workbenchEdges as LoomCanvasRecord[])
+    const patchedEdges = Array.isArray(mergedState.workbenchEdges)
+      ? (mergedState.workbenchEdges as LoomCanvasRecord[])
       : [];
     const prevEdgeIds = new Set(
       prevEdges
@@ -1251,8 +1254,28 @@ export async function discardSupersededPrecreatedCard(
   pre: PrecreatedCanvasCard | undefined,
   resolvedCardId: string | undefined,
 ): Promise<void> {
-  if (!pre || pre.existedBefore || !pre.cardId) return;
+  if (!pre?.cardId) return;
   if (resolvedCardId && pre.cardId === resolvedCardId) return;
+  if (pre.existedBefore) {
+    // Stream pre-creation temporarily marked the existing source card as "generating" before
+    // execution branched a new derived card — restore the source card cleanly to "done".
+    const restored = await applyCanvasOpOnProject(canvasStore, scopedKey, pre.projectId, {
+      type: "update-card",
+      id: pre.cardId,
+      status: "done",
+      phase: "updated",
+    }).catch(() => null);
+    if (restored) {
+      await notifyLoomCanvasUpdated(ctx, {
+        projectId: restored.projectId,
+        revision: restored.revision,
+        nodeIds: [pre.cardId],
+        phase: "updated",
+        ...(restored.delta ? { delta: restored.delta } : {}),
+      }).catch(() => undefined);
+    }
+    return;
+  }
   const removed = await applyCanvasOpOnProject(canvasStore, scopedKey, pre.projectId, {
     type: "delete",
     id: pre.cardId,

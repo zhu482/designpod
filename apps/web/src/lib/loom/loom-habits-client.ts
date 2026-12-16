@@ -1,14 +1,15 @@
-import { t } from "@lingui/core/macro";
 import type {
   LoomBotHabitsOverview,
   LoomHabitCertifiedImage,
   LoomHabitDecisionInput,
+  LoomHabitSettingsInput,
   LoomHabitStyleRuleUpsertInput,
   LoomHabitSynthesizeInput,
   LoomHabitSynthesizeResult,
   LoomHabitToolboxActionInput,
   LoomHabitVisualBoardUpsertInput,
 } from "@designpod/canvas-contracts/habits";
+import { t } from "@lingui/core/macro";
 import { clearSpaceSelection, selectedSpaceId, withSpaceHeaders } from "../query/rpc";
 
 async function habitsFetch<T>(url: string, init?: RequestInit): Promise<T> {
@@ -66,6 +67,17 @@ export async function listLoomBotHabitCertifiedImages(
     `/api/loom/bots/${enc(botId)}/habits/certified-images`,
   );
   return res.images ?? [];
+}
+
+export async function updateLoomBotHabitSettings(
+  botId: string,
+  input: LoomHabitSettingsInput,
+): Promise<LoomBotHabitsOverview> {
+  const res = await habitsFetch<{ overview: LoomBotHabitsOverview }>(
+    `/api/loom/bots/${enc(botId)}/habits/settings`,
+    { method: "PATCH", body: JSON.stringify(input) },
+  );
+  return res.overview;
 }
 
 export async function updateLoomBotHabitToolbox(
@@ -151,8 +163,8 @@ export async function synthesizeLoomBotHabits(
   botId: string,
   input: LoomHabitSynthesizeInput = {},
 ): Promise<LoomHabitSynthesizeResult> {
-  return habitsFetch<LoomHabitSynthesizeResult>(
-    `/api/loom/bots/${enc(botId)}/habits/synthesize`,
-    { method: "POST", body: JSON.stringify(input) },
-  );
+  return habitsFetch<LoomHabitSynthesizeResult>(`/api/loom/bots/${enc(botId)}/habits/synthesize`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
 }

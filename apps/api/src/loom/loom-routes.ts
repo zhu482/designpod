@@ -24,6 +24,11 @@ import {
   resolveInheritedMediaCredentials,
   WebSocketServer,
 } from "@designpod/adapters";
+import {
+  composeSlideDualPreview,
+  composeVisualContactSheet,
+  extractDominantColors,
+} from "@designpod/adapters/visual-contact-sheet";
 import { computeMoodboardPlacement } from "@designpod/canvas-contracts/canvas-layout";
 import type { DailyReportKind } from "@designpod/canvas-contracts/inspiration";
 import { isDailyReportKind } from "@designpod/canvas-contracts/inspiration";
@@ -100,7 +105,10 @@ import { createLoomMcpServer } from "@designpod/studio-engine/mcp-server";
 import type { LoomMediaSecretCipher } from "@designpod/studio-engine/media/config-store";
 import { createLocalCliMediaAdapter } from "@designpod/studio-engine/media/local-cli-adapter";
 import { LoomMediaService } from "@designpod/studio-engine/media/media-service";
-import { LoomPersonalAssetAnalysisService } from "@designpod/studio-engine/personal-asset-analysis";
+import {
+  isAutoSummarizableAssetKind,
+  LoomPersonalAssetAnalysisService,
+} from "@designpod/studio-engine/personal-asset-analysis";
 import { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
 import type { StartVideoExportInput } from "@designpod/studio-engine/video-export";
 import {
@@ -129,6 +137,7 @@ import {
 import { createPluginMarketplaceMirror } from "../integrations/plugin-marketplace-mirror.js";
 import { mountLoomAppCliRoutes } from "./loom-app-cli-routes.js";
 import { mountLoomBotHabitsRoutes } from "./loom-bot-habits-routes.js";
+import { listRecentCanvasArtifactPrompts } from "./loom-canvas-artifact-jobs.js";
 import { mountLoomBrowserRoutes } from "./loom-browser-routes.js";
 import { LoomCanvasCollabHub } from "./loom-canvas-collab.js";
 import { executeCanvasTextGeneration } from "./loom-canvas-text-jobs.js";
@@ -175,7 +184,7 @@ export interface MountLoomRoutesDeps {
       model?: string | undefined;
       agentId?: string | undefined;
       executionMode?: "model" | "agent" | undefined;
-      reasoning?: "low" | "medium" | "high" | undefined;
+      reasoning?: "off" | "low" | "medium" | "high" | undefined;
       maxTokens?: number | undefined;
       timeoutMs?: number | undefined;
     },
@@ -383,7 +392,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
           ? cliManager.getResolvedEnvForProvider("codex")
           : providerId === "grok-cli"
             ? cliManager.getResolvedEnvForProvider("grok")
-            : {},
+            : cliManager.getResolvedEnvForProvider(providerId),
     }),
     resolveSpaceMediaOverrides: (spaceId) => readWorkspaceMediaOverrides(deps.dataDir, spaceId),
     resolveExternalCredentials: () =>
@@ -435,6 +444,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   const personalAssetStores = new Map<string, LoomPersonalAssetStore>();
   const personalAssetAnalyzers = new Map<string, LoomPersonalAssetAnalysisService>();
   const latestSpaceActorUserId = new Map<string, string>();
+  let onPersonalAssetAnalyzedHook: ((spaceId: string, projectId?: string) => void) | null = null;
   const getPersonalAssetStore = (spaceId: string): LoomPersonalAssetStore => {
     const key = sanitizeSegment(spaceId) ?? "default";
     let store = personalAssetStores.get(key);
@@ -452,10 +462,51 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       const store = getPersonalAssetStore(spaceId);
       analyzer = new LoomPersonalAssetAnalysisService({
         store,
+        onAssetAnalyzed: (asset) => {
+          onPersonalAssetAnalyzedHook?.(spaceId, asset.source?.projectId);
+        },
+        composeContactSheet: composeVisualContactSheet,
+        extractPalette: extractDominantColors,
+        renderVisualPreview: async (asset, payload) => {
+          // 1. Reuse existing rendered thumbnail on disk if already captured.
+          const thumbFile = personalAssetThumbFileName(asset.id, asset.revision);
+          if (thumbFile) {
+            const existing = await readFile(join(personalAssetThumbDir(spaceId), thumbFile)).catch(
+              () => null,
+            );
+            if (existing && existing.byteLength > 0) {
+              return { bytes: existing, mime: "image/jpeg" };
+            }
+          }
+          // 2. Render HTML webpage hero or PPT cover+slide2 dual preview in headless browser.
+          if (process.env.VITEST || process.env.NODE_ENV === "test") return null;
+          const isHtml =
+            payload.mime.toLowerCase().includes("html") || /\.html?$/i.test(payload.filename);
+          if (!isHtml) return null;
+          const html = payload.bytes.toString("utf8");
+          const isPresentation = asset.kind === "slides";
+          const rendered = await renderHtmlThumbnailsToBuffers(html, {
+            absPath: join(engineDataRoot, "personal-assets", key, payload.filename),
+            workspaceDir: join(engineDataRoot, "personal-assets", key),
+            isPresentation,
+            captureSecondSlide: isPresentation,
+            priority: "low",
+          });
+          if (isPresentation && rendered.hero && rendered.secondSlide) {
+            const dual = await composeSlideDualPreview(rendered.hero, rendered.secondSlide);
+            if (dual) return { bytes: dual, mime: "image/jpeg" };
+          }
+          if (rendered.hero && rendered.hero.byteLength > 0) {
+            return { bytes: rendered.hero, mime: "image/jpeg" };
+          }
+          return null;
+        },
         runPrompt: async (prompt, imagePaths) => {
-          const userId = latestSpaceActorUserId.get(key);
+          const userId = await resolveActorUserIdForSpace(spaceId);
           if (!userId) throw new Error("Missing actor userId for personal asset analysis");
-          return deps.runPersonalAssetPrompt!({ userId, spaceId }, prompt, imagePaths);
+          return deps.runPersonalAssetPrompt!({ userId, spaceId }, prompt, imagePaths, {
+            reasoning: "off",
+          });
         },
       });
       analyzer.start();
@@ -755,6 +806,9 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
               name: input.title,
             })
             .catch(() => null);
+          if (savedLib) {
+            getPersonalAssetAnalyzer(spaceId)?.onAssetSaved(savedLib);
+          }
 
           let cardId: string | undefined;
           if (input.deliverToCanvas !== false) {
@@ -967,6 +1021,9 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
               name: input.title || basename(input.path),
             })
             .catch(() => null);
+          if (savedLib) {
+            getPersonalAssetAnalyzer(spaceId)?.onAssetSaved(savedLib);
+          }
           return { path: input.path, ...(savedLib?.id ? { assetId: savedLib.id } : {}) };
         },
         deliverChannelMessage:
@@ -1131,12 +1188,12 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
         },
         invokeTool: async (input) => {
           const locale = getWorkflowLocale();
-          if (input.toolName === "loom_run_workflow") {
+          if (input.toolName === "loom_workflow") {
             throw new Error(
               pickLoomText(
                 locale,
-                "工作流 tool 节点禁止调用 loom_run_workflow，请改用 subworkflow 节点。",
-                "Workflow tool nodes cannot invoke loom_run_workflow; use a subworkflow node instead.",
+                "工作流 tool 节点禁止调用 loom_workflow，请改用 subworkflow 节点。",
+                "Workflow tool nodes cannot invoke loom_workflow; use a subworkflow node instead.",
               ),
             );
           }
@@ -3163,10 +3220,11 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       let queued = 0;
       for (const asset of store.list()) {
         if (asset.deletedAt) continue;
+        if (!isAutoSummarizableAssetKind(asset.kind)) continue;
         const hasSummary = Boolean(asset.description?.trim());
         const hasAiTags = Boolean(asset.aiTags && asset.aiTags.length > 0);
         if (!hasSummary && !hasAiTags) {
-          analyzer.enqueue(asset.id, "metadata");
+          analyzer.enqueue(asset.id, "metadata", { overwriteExisting: false });
           queued += 1;
         }
       }
@@ -3196,7 +3254,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       const body = await c.req.json().catch(() => ({}));
       const kind: LoomPersonalAssetAnalysisKind =
         isPlainObject(body) && body.kind === "prompt" ? "prompt" : "metadata";
-      const state = analyzer.enqueue(c.req.param("id"), kind);
+      const state = analyzer.enqueue(c.req.param("id"), kind, { overwriteExisting: true });
       return c.json({ ok: true, state });
     } catch (error) {
       return jsonError(c, error);
@@ -5186,12 +5244,12 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   // --- Workflows ---
   const WORKFLOW_COPILOT_INSTRUCTIONS_ZH = [
     "你是工作流专属助手，专注于当前工作流画布：设计新工作流、讲解完整节点与模型能力、优化现有步骤提示词与连线、增量增删改节点以及运行/排查工作流。",
-    '所有操作优先使用原生工作流工具：loom_list_workflows（含 action="capabilities" 查全部节点/模型/通知渠道能力、action="list_presets" 查预设）、loom_save_workflow（修改已有工作流优先用 action="patch" 避免覆盖其他节点，新建时省略 workflow_id，支持 duplicate/delete）与 loom_run_workflow。',
+    '所有操作优先使用原生工作流工具：loom_workflow（action="capabilities" 查全部节点/模型/通知渠道能力、action="list_presets" 查预设、action="list"/"get" 查看、修改已有工作流优先用 action="patch" 避免覆盖其他节点，新建用 action="save" 省略 workflow_id，支持 duplicate/delete 及 start/status/approve_step/rerun_step/cancel 运行控制）。',
     "绝不要在普通创意画布上乱建无关卡片，除非用户明确要求。回答简洁直白，给明确方案后再执行。",
   ].join("\n");
   const WORKFLOW_COPILOT_INSTRUCTIONS_EN = [
     "You are the dedicated Workflow Copilot focused exclusively on the Workflow Editor canvas: designing new workflows, explaining full node/model capabilities, optimizing prompts and edges, patching individual steps, and running/debugging workflows.",
-    'Always prefer native workflow tools: loom_list_workflows (including action="capabilities" and action="list_presets"), loom_save_workflow (prefer action="patch" when editing an existing workflow so untouched nodes stay intact; omit workflow_id to create; supports duplicate/delete), and loom_run_workflow.',
+    'Always prefer native workflow tools: loom_workflow (action="capabilities" and action="list_presets" to query, action="patch" when editing an existing workflow so untouched nodes stay intact, action="save" omitting workflow_id to create, duplicate/delete for lifecycle, and start/status/approve_step/rerun_step/cancel to run).',
     "Do not create unrelated cards on the regular creative canvas unless the user explicitly asks. Keep answers concise and direct.",
   ].join("\n");
 
@@ -5874,6 +5932,9 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     engineDataRoot,
     canvasStore,
     getPersonalAssetStore,
+    onPersonalAssetSaved: (spaceId, asset) => {
+      getPersonalAssetAnalyzer(spaceId)?.onAssetSaved(asset);
+    },
     requireActor,
     scopedAgentKey,
     getBrowserPolicy: (spaceId) => workspaceSettingsStore.get(spaceId).browserProfiles,
@@ -5946,7 +6007,72 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     findCanvasReferences: findDesignSystemCanvasReferences,
   });
 
-  mountLoomBotHabitsRoutes(app, {
+  const getCanvasDesignSystemsForBot = async (spaceId: string, botId: string) => {
+    const cleanSpace = sanitizeSegment(spaceId) ?? "default";
+    const cleanBot = sanitizeSegment(botId);
+    if (!cleanBot) return [];
+    const agentDir = join(workspacesRoot, cleanSpace, cleanBot);
+    if (!existsSync(agentDir)) return [];
+    const counts = new Map<string, { title: string; count: number }>();
+    const scanFile = (stateFile: string) => {
+      if (!existsSync(stateFile)) return;
+      try {
+        type NodeShape = {
+          designSystemId?: string;
+          designSystemSnapshot?: { name?: string };
+          title?: string;
+          webpageOptions?: { designSystemId?: string; designSystemTitle?: string };
+          presentationOptions?: { designSystemId?: string; designSystemTitle?: string };
+        };
+        const parsed = JSON.parse(readFileSync(stateFile, "utf8")) as {
+          state?: { workbenchBasicNodes?: NodeShape[] };
+          workbenchBasicNodes?: NodeShape[];
+        };
+        const nodes = Array.isArray(parsed?.state?.workbenchBasicNodes)
+          ? parsed.state.workbenchBasicNodes
+          : Array.isArray(parsed?.workbenchBasicNodes)
+            ? parsed.workbenchBasicNodes
+            : [];
+        for (const node of nodes) {
+          if (!node || typeof node !== "object") continue;
+          const dsId =
+            node.designSystemId?.trim() ||
+            node.webpageOptions?.designSystemId?.trim() ||
+            node.presentationOptions?.designSystemId?.trim() ||
+            "";
+          if (!dsId) continue;
+          const title =
+            node.designSystemSnapshot?.name?.trim() ||
+            node.webpageOptions?.designSystemTitle?.trim() ||
+            node.presentationOptions?.designSystemTitle?.trim() ||
+            node.title?.trim() ||
+            dsId;
+          const prev = counts.get(dsId);
+          counts.set(dsId, { title: prev?.title || title, count: (prev?.count ?? 0) + 1 });
+        }
+      } catch {
+        // Ignore unreadable canvas state file
+      }
+    };
+    try {
+      scanFile(join(agentDir, ".loom", "canvas-state.json"));
+      const projectsDir = join(agentDir, ".loom", "projects");
+      if (existsSync(projectsDir)) {
+        for (const projEntry of readdirSync(projectsDir, { withFileTypes: true })) {
+          if (!projEntry.isDirectory()) continue;
+          scanFile(join(projectsDir, projEntry.name, "canvas-state.json"));
+        }
+      }
+    } catch {
+      // Non-fatal
+    }
+    return [...counts.entries()]
+      .map(([id, info]) => ({ id, title: info.title, count: info.count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 6);
+  };
+
+  const botHabitsHandles = mountLoomBotHabitsRoutes(app, {
     engineDataRoot,
     requireActor,
     getPersonalAssetStore,
@@ -5955,9 +6081,46 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       if (!cleanBot) return [];
       return [...readLoomBotDisabledSkillsSync(deps.dataDir, spaceId, cleanBot)];
     },
+    getCanvasDesignSystemsForBot,
+    getRecentMediaTasksForBot: async (spaceId, botId) => {
+      const cleanSpace = sanitizeSegment(spaceId);
+      const cleanBot = sanitizeSegment(botId);
+      if (!cleanSpace || !cleanBot) return [];
+      await mediaReady;
+      const res = await mediaService.listTasks({
+        agentId: `${cleanSpace}::${cleanBot}`,
+        includeDone: true,
+      });
+      return res.tasks
+        .filter((t) => t.surface === "image" || !t.surface)
+        .slice(0, 30)
+        .map((t) => ({
+          id: t.taskId,
+          prompt: t.prompt,
+          aspect: t.aspect,
+          surface: t.surface,
+          createdAt: Date.parse(t.createdAt) || Date.now(),
+        }));
+    },
+    getRecentCanvasArtifactPromptsForBot: async (spaceId, botId) =>
+      listRecentCanvasArtifactPrompts(engineDataRoot, spaceId, botId, 25),
     prisma: deps.prisma,
     runPrompt: deps.runPersonalAssetPrompt,
   });
+
+  onPersonalAssetAnalyzedHook = (spaceId, projectId) => {
+    if (process.env.VITEST || process.env.NODE_ENV === "test") return;
+    if (!projectId) return;
+    const rawBot = projectId.includes("::")
+      ? projectId.slice(projectId.lastIndexOf("::") + 2)
+      : projectId;
+    const cleanBot = sanitizeSegment(rawBot);
+    if (!cleanBot || cleanBot === "default") return;
+    void resolveActorUserIdForSpace(spaceId).then((userId) => {
+      if (!userId) return;
+      void botHabitsHandles.maybeAutoSynthesize({ userId, spaceId }, cleanBot);
+    });
+  };
 
   mountLoomAppCliRoutes(app, {
     dataDir: deps.dataDir,

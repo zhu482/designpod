@@ -7,11 +7,14 @@ import {
   planLayeredReferenceCounts,
   recallPersonalStyleReferences,
 } from "@designpod/studio-engine/reference-hub";
-import sharp, { type OverlayOptions } from "sharp";
+import type { OverlayOptions } from "sharp";
+import sharp from "sharp";
 
 /**
  * Clean Phase-B Visual Reference Resolver:
- * 1. Searches Personal Asset Library first (`library_first`), then supplements via the cloud
+ * 1. Under `auto` (default), balances Personal Asset Library (capped at half the slots) with
+ *    cloud `ai_reference` candidates so both compete side-by-side; `library_first` / `library_only`
+ *    prioritize personal refs when explicitly requested.
  *    pure-aesthetic `ai_reference` engine up to `maxRefs` (default 6).
  * 2. Composites the 6 candidates into ONE numbered 2×3 contact sheet (`1..6`) so the director
  *    LLM visually compares all 6 in a single image token budget.
@@ -106,10 +109,39 @@ export function aspectBucketForRatio(aspectRatio: string): PosterGalleryAspect {
 }
 
 const FALLBACK_ANTI_COPY_TERMS: readonly string[] = [
-  "月饼", "粽子", "咖啡", "拿铁", "美式", "抹茶", "奶茶", "茶叶", "茶罐",
-  "耳机", "音箱", "音响", "手表", "腕表", "香水", "口红", "面霜", "精华", "护肤",
-  "蛋糕", "面包", "拉面", "火锅", "汉堡", "啤酒", "红酒", "白酒",
-  "手机", "相机", "汽车", "跑鞋", "球鞋", "眼镜",
+  "月饼",
+  "粽子",
+  "咖啡",
+  "拿铁",
+  "美式",
+  "抹茶",
+  "奶茶",
+  "茶叶",
+  "茶罐",
+  "耳机",
+  "音箱",
+  "音响",
+  "手表",
+  "腕表",
+  "香水",
+  "口红",
+  "面霜",
+  "精华",
+  "护肤",
+  "蛋糕",
+  "面包",
+  "拉面",
+  "火锅",
+  "汉堡",
+  "啤酒",
+  "红酒",
+  "白酒",
+  "手机",
+  "相机",
+  "汽车",
+  "跑鞋",
+  "球鞋",
+  "眼镜",
 ];
 
 /** Fallback noun extractor used only when Creative Spark did not provide `excludeWords`. */
@@ -156,7 +188,10 @@ export async function collectFirstReferences<C>(
 ): Promise<PosterReference[]> {
   if (candidates.length === 0 || want <= 0) return [];
   return new Promise<PosterReference[]>((resolveAll) => {
-    const slots: Array<PosterReference | null> = Array.from({ length: candidates.length }, () => null);
+    const slots: Array<PosterReference | null> = Array.from(
+      { length: candidates.length },
+      () => null,
+    );
     let succeeded = 0;
     let pending = candidates.length;
     let done = false;
@@ -211,7 +246,11 @@ function resolveDefaultCategory(
   if (input.category) return input.category;
   const text = (input.userPrompt ?? "").trim();
   if (domain === "portrait_char") {
-    if (/(?:盲盒|潮玩|手办|公仔|吉祥物|ip\s*(?:形象|角色|公仔)|卡通角色|虚拟形象|vinyl\s*toy|figurine)/i.test(text)) {
+    if (
+      /(?:盲盒|潮玩|手办|公仔|吉祥物|ip\s*(?:形象|角色|公仔)|卡通角色|虚拟形象|vinyl\s*toy|figurine)/i.test(
+        text,
+      )
+    ) {
       return "character_ip";
     }
     if (/(?:人像|模特|时尚大片|写真|肖像)/i.test(text)) {
@@ -246,16 +285,15 @@ function formatPaletteSummary(
 
 /**
  * Retrieves up to `maxRefs` (default 6) pure-aesthetic reference candidates:
- * - Personal Asset Library first (`library_first`),
- * - Cloud `ai_reference` search fills remaining slots using Creative Spark's pure aesthetic query,
- *   domain lock, tone, aspect, and anti-copy exclude words.
+ * - Under `auto` (default), personal refs take at most `personalCap` (half) slots while cloud
+ *   `ai_reference` fills the rest so fresh inspiration always competes side-by-side.
  */
 export async function searchPosterReferences(
   input: SearchPosterReferencesInput,
 ): Promise<PosterReference[]> {
   const service = input.inspirationService;
   const maxRefs = input.maxRefs ?? 6;
-  const strategy = parseReferenceStrategy(input.referenceStrategy, "library_first");
+  const strategy = parseReferenceStrategy(input.referenceStrategy, "auto");
   const initialPlan = planLayeredReferenceCounts(strategy, maxRefs, 0);
   if (maxRefs <= 0 || (!initialPlan.allowPersonal && !initialPlan.allowPublic)) return [];
   if (!input.personalAssetStore && !service) return [];
@@ -274,20 +312,20 @@ export async function searchPosterReferences(
       : extractAntiCopyExcludeWords(userPrompt);
 
   const run = async (): Promise<PosterReference[]> => {
-    // Layer 1: Personal Asset Library FIRST (when strategy permits).
+    // Layer 1: Personal Asset Library (capped by `personalCap` so `auto` never crowds out public refs).
     const personalRefs: PosterReference[] = [];
-    if (initialPlan.allowPersonal && input.personalAssetStore) {
+    if (initialPlan.allowPersonal && initialPlan.personalCap > 0 && input.personalAssetStore) {
       try {
         const personalHits = await recallPersonalStyleReferences({
           store: input.personalAssetStore,
           modality: "poster",
           query: userPrompt || queryText,
           aspectRatio: input.aspectRatio,
-          maxRefs,
+          maxRefs: initialPlan.personalCap,
           strategy,
         });
         for (const hit of personalHits) {
-          if (personalRefs.length >= maxRefs) break;
+          if (personalRefs.length >= initialPlan.personalCap) break;
           const rawBytes = hit.readBytes();
           if (!rawBytes) continue;
           const image = await normalizeImageBuffer(
@@ -348,7 +386,9 @@ export async function searchPosterReferences(
         style?: string | undefined;
         prompt?: string | null | undefined;
         dnaZh?: string | undefined;
-        palette?: ReadonlyArray<{ readonly hex: string; readonly pct?: number | undefined }> | undefined;
+        palette?:
+          | ReadonlyArray<{ readonly hex: string; readonly pct?: number | undefined }>
+          | undefined;
       }[],
       searchId?: string,
     ) => {

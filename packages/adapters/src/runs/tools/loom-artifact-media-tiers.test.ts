@@ -12,6 +12,7 @@ import {
   loomGenerateArtifact,
   parseArtifactMediaTier,
   parseArtifactVideoSpecs,
+  shouldBranchDerivedArtifactCard,
   waitForBackgroundArtifactJobs,
 } from "./run-tools-loom-artifact.js";
 import { getLoomServices } from "./run-tools-loom-shared.js";
@@ -25,7 +26,7 @@ function makeToolCall(args: Record<string, unknown>): {
   let result: unknown;
   const call: ToolCall = {
     executionId: `exec-${Math.random().toString(36).slice(2, 8)}`,
-    name: "loom_generate_artifact",
+    name: "loom_webpage",
     args,
     finish(payload: unknown) {
       result = payload;
@@ -54,7 +55,7 @@ function makeStubRunContext(dataDir: string, generatedHtml: string): RunContext 
   } as unknown as RunContext;
 }
 
-describe("loom_generate_artifact three-tier routing & video hydration closure", () => {
+describe("loom_webpage three-tier routing & video hydration closure", () => {
   const tmpDirs: string[] = [];
 
   afterEach(async () => {
@@ -73,7 +74,13 @@ describe("loom_generate_artifact three-tier routing & video hydration closure", 
     expect(parseArtifactMediaTier("invalid")).toBe("auto");
 
     const parsed = parseArtifactVideoSpecs([
-      { slot: "hero", prompt: "Watch macro dolly", aspect_ratio: "16:9", duration: 99, role: "scroll-scrub" },
+      {
+        slot: "hero",
+        prompt: "Watch macro dolly",
+        aspect_ratio: "16:9",
+        duration: 99,
+        role: "scroll-scrub",
+      },
       { prompt: "Concrete pavilion water caustics", duration: 1, role: "ambient-loop" },
       { prompt: "Third item should be dropped by max=2 cap" },
     ]);
@@ -110,7 +117,13 @@ describe("loom_generate_artifact three-tier routing & video hydration closure", 
       preferredTier: "full-media",
       mediaCapabilities: { hasImage: true, hasVideo: true },
       pendingVideoSlots: [
-        { slot: "hero", prompt: "Tourbillon macro", aspectRatio: "16:9", duration: 6, role: "scroll-scrub" },
+        {
+          slot: "hero",
+          prompt: "Tourbillon macro",
+          aspectRatio: "16:9",
+          duration: 6,
+          role: "scroll-scrub",
+        },
       ],
     });
     expect(videoPrompt).toContain("满配多媒体档");
@@ -160,21 +173,23 @@ describe("loom_generate_artifact three-tier routing & video hydration closure", 
         bytes: 4096,
       },
     }));
-    const waitSpy = vi.spyOn(services.mediaService, "waitForTask").mockImplementation(async (id) => ({
-      taskId: id,
-      agentId: "space-test::bot-video-test",
-      surface: id.includes("video") ? "video" : "image",
-      status: "done",
-      model: id.includes("video") ? "grok-cli-video" : "grok-cli-imagine",
-      provider: "grok-cli",
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      file: {
-        name: id.includes("video") ? "outputs/videos/skip.mp4" : "outputs/images/roastery.jpg",
-        mime: id.includes("video") ? "video/mp4" : "image/jpeg",
-        bytes: 4096,
-      },
-    }));
+    const waitSpy = vi
+      .spyOn(services.mediaService, "waitForTask")
+      .mockImplementation(async (id) => ({
+        taskId: id,
+        agentId: "space-test::bot-video-test",
+        surface: id.includes("video") ? "video" : "image",
+        status: "done",
+        model: id.includes("video") ? "grok-cli-video" : "grok-cli-imagine",
+        provider: "grok-cli",
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        file: {
+          name: id.includes("video") ? "outputs/videos/skip.mp4" : "outputs/images/roastery.jpg",
+          mime: id.includes("video") ? "video/mp4" : "image/jpeg",
+          bytes: 4096,
+        },
+      }));
 
     const htmlImg = `<!DOCTYPE html><html><head><style>body{background:#F3EFE7;color:#1C1917;}</style></head><body><div data-loom-img-slot="hero"></div></body></html>`;
     const ctxImg = makeStubRunContext(tmpDir, htmlImg);
@@ -193,7 +208,10 @@ describe("loom_generate_artifact three-tier routing & video hydration closure", 
     expect(resImg.mediaTier).toBe("image-only");
     expect(genSpy).toHaveBeenCalledTimes(1);
     expect(genSpy.mock.calls[0]?.[0]?.surface).toBe("image");
-    const savedImg = await services.canvasStore.readTextFile("space-test::bot-video-test", resImg.filePath);
+    const savedImg = await services.canvasStore.readTextFile(
+      "space-test::bot-video-test",
+      resImg.filePath,
+    );
     expect(savedImg.content).toContain("roastery.jpg");
     genSpy.mockClear();
 
@@ -373,7 +391,13 @@ describe("loom_generate_artifact three-tier routing & video hydration closure", 
       title: "浮光迟到回填测试",
       prompt: "极简建筑水院氛围视频首页",
       media_tier: "full-media",
-      videos: [{ slot: "hero", prompt: "Sunlit concrete pavilion water reflections", role: "ambient-loop" }],
+      videos: [
+        {
+          slot: "hero",
+          prompt: "Sunlit concrete pavilion water reflections",
+          role: "ambient-loop",
+        },
+      ],
       wait: false,
     });
     await loomGenerateArtifact(ctx, tc.call);
@@ -404,5 +428,98 @@ describe("loom_generate_artifact three-tier routing & video hydration closure", 
       }
     }
     expect(backfilled).toBe(true);
+  });
+
+  it("branches a new derived card on style pivots / design-system switches / source_path references instead of overwriting the original card", async () => {
+    expect(
+      shouldBranchDerivedArtifactCard({
+        format: "webpage",
+        existingPath: "outputs/pages/original.html",
+        requestedDesignSystemId: "awesomic",
+        existingDesignSystemId: "shelby-kay",
+        editMode: "auto",
+        prompt: "换成这个风格",
+      }),
+    ).toBe(true);
+    expect(
+      shouldBranchDerivedArtifactCard({
+        format: "webpage",
+        existingPath: "outputs/pages/original.html",
+        editMode: "auto",
+        prompt: "换个高级一点的风格",
+      }),
+    ).toBe(true);
+    expect(
+      shouldBranchDerivedArtifactCard({
+        format: "presentation",
+        existingPath: "outputs/presentations/deck.html",
+        editMode: "auto",
+        prompt: "把封面改成终稿并精简文案",
+      }),
+    ).toBe(false);
+
+    const dataDir = await mkdtemp(path.join(os.tmpdir(), "loom-branch-test-"));
+    tmpDirs.push(dataDir);
+
+    const v1Html =
+      "<!DOCTYPE html><html><head><title>GOLDEN HOUR · 原版</title></head><body><main><h1>原版内容</h1></main></body></html>";
+    const v2Html =
+      "<!DOCTYPE html><html><head><title>GOLDEN HOUR · 新风</title></head><body><main><h1>Awesomic 新风格</h1></main></body></html>";
+
+    const ctx1 = makeStubRunContext(dataDir, v1Html);
+    const tc1 = makeToolCall({
+      action: "generate",
+      format: "webpage",
+      title: "GOLDEN HOUR · 品牌官网",
+      prompt: "做一个极简宠物官网",
+      media_tier: "code-only",
+      wait: true,
+    });
+    await loomGenerateArtifact(ctx1, tc1.call);
+    const res1 = tc1.getResult() as { ok: boolean; nodeId: string; filePath: string };
+    expect(res1.ok).toBe(true);
+    expect(res1.filePath).toBeTruthy();
+
+    // 1. Style pivot targeting card_id MUST spawn a brand-new card & file while preserving original card intact
+    const ctx2 = makeStubRunContext(dataDir, v2Html);
+    const tc2 = makeToolCall({
+      action: "generate",
+      format: "webpage",
+      card_id: res1.nodeId,
+      title: "GOLDEN HOUR · Awesomic",
+      prompt: "换个高级一点的风格",
+      media_tier: "code-only",
+      wait: true,
+    });
+    await loomGenerateArtifact(ctx2, tc2.call);
+    const res2 = tc2.getResult() as { ok: boolean; nodeId: string; filePath: string };
+    expect(res2.ok).toBe(true);
+    expect(res2.nodeId).not.toBe(res1.nodeId);
+    expect(res2.filePath).toBeTruthy();
+    expect(res2.filePath).not.toBe(res1.filePath);
+
+    // 2. Passing read-only source_path without card_id MUST also create a brand-new card instead of hijacking card 1
+    const ctx3 = makeStubRunContext(dataDir, v2Html);
+    const tc3 = makeToolCall({
+      action: "generate",
+      format: "webpage",
+      source_path: res1.filePath,
+      title: "GOLDEN HOUR · 参考派生",
+      prompt: "基于原网页再出一版",
+      media_tier: "code-only",
+      wait: true,
+    });
+    await loomGenerateArtifact(ctx3, tc3.call);
+    const res3 = tc3.getResult() as { ok: boolean; nodeId: string; filePath: string };
+    expect(res3.ok).toBe(true);
+    expect(res3.nodeId).not.toBe(res1.nodeId);
+    expect(res3.nodeId).not.toBe(res2.nodeId);
+    expect(res3.filePath).not.toBe(res1.filePath);
+
+    // Original file content stays completely untouched
+    const services = getLoomServices(dataDir);
+    const agentKey = "space-test::bot-video-test";
+    const originalFile = await services.canvasStore.readTextFile(agentKey, res1.filePath);
+    expect(originalFile.content).toContain("原版内容");
   });
 });

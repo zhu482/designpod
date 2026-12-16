@@ -26,9 +26,8 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "DesignPod Guide",
-    description:
-      "DesignPod product guide: settings, models, canvas, workflows, library, inspiration & skills（DesignPod 官方指南/菜单路径/排错）",
-    body: `Answer questions about DesignPod itself accurately from this verified product map. Never point users to external legacy/upstream URLs or invent unverified UI menus/buttons. When the user asks why generation failed or which models/engines/integrations are currently configured, inspect live status first with \`loom_list_media_models(include_diagnostics: true)\`.
+    description: "Product guide: settings, models, canvas, workflows & skills（官方指南/排错）",
+    body: `Answer questions about DesignPod itself accurately from this verified product map. Never point users to external legacy/upstream URLs or invent unverified UI menus/buttons. When the user asks why generation failed or which models/engines/integrations are currently configured, inspect live status first with \`loom_media(action: "list_models", include_diagnostics: true)\`.
 
 1. **Workspace & Infinite Canvas (工作区与无限画布)**:
    - Supports 8+ native card types & detail editors: **Webpages** (HTML/CSS/JS interactive sites), **16:9 Presentations** (\`.pptx\`/\`.pdf\` exportable decks), **Documents** (PRDs/reports/\`.pdf\`/\`.html\`), **Whiteboards** (reasoning node graphs), **Tables** (CSV/TSV/JSON), **Storyboards**, **Video Clip Timelines**, **Images**, **Videos**, **Music/Audio**, plus **Built-in Live Browser Cards** & **Design System Cards**.
@@ -36,95 +35,18 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
 2. **Model & Creation Engine Settings (模型与创作引擎设置)**:
    - **设置 → 默认模型配置**：configure default & fallback **对话模型** (Chat) as well as default **生图 / 生视频 / 生音乐** models and ordered fallback chains.
    - **设置 → 服务商**：connect Official Subscriptions (本机 CLI 免 Key，如 Codex / Grok CLI), official/aggregator API Keys, or custom third-party endpoints.
-   - Call \`loom_list_media_models(include_diagnostics: true)\` to check real-time readiness across image/video/music engines, CLI availability, workspace media overrides, and browser/bot defaults before troubleshooting.
-3. **Design System Center (\`设计系统 · DESIGN.md\`)**:
-   - Browse official presets & user-extracted specs (「我的提取」) in **设计系统**, extract new specs from webpage URLs, logged-in browser sessions, screenshots, or videos, audit WCAG contrast, roll back versions, export CSS/JSON tokens, or pin directly onto canvas.
-4. **Inspiration Center vs. Personal Library (灵感发现中心 vs 创作资料库 — 严格分离)**:
-   - **灵感发现中心** (\`loom_inspiration\`): global visual gallery, webpage inspiration, brand VI showcases, design/AI news, and **每日设计/AI日报**.
-   - **个人创作资料库** (\`loom_search_library_assets\` / \`loom_manage_library\`): the user's saved assets, folders, shared spaces, AI auto-tags/reverse-prompts, and cross-surface lineage graph.
-5. **Three-Layer Skills Architecture (三层技能隔离)**:
-   - **DesignPod 内建技能**：curated product workflows (always available unless disabled per assistant).
-   - **用户本地技能**：custom skills (\`skill_create/update/delete\`) and assistant skill toggles (\`loom_bot_skills\`).
-   - **官方技能市场** (\`loom_skill_marketplace\`): 100+ curated skills strictly isolated from active execution until explicitly previewed and installed by the user.
-6. **Workflows, Teams, Automation, Habits & MCP**:
+   - Call \`loom_media(action: "list_models", include_diagnostics: true)\` to check real-time readiness across image/video/music engines, CLI availability, workspace media overrides, and browser/bot defaults before troubleshooting.
+3. **Three Symmetrical Information Spaces (当前画布 / 个人资产库 / 公共灵感库)**:
+   - **当前项目画布** (\`loom_canvas_query\`): active project cards, linked files, and live bound canvas design specs (strictly scoped to the active project).
+   - **个人资产库** (\`loom_library\`): the user's private saved assets, folders, spaces, AI tagging/reverse-prompts, cross-surface lineage, AND **user-owned/extracted/adopted \`DESIGN.md\` specs**.
+   - **公共灵感库** (\`loom_inspiration\`): global visual gallery, webpage/app/slides/dataviz showcases, **official curated \`DESIGN.md\` presets** (with one-click adopt to Personal Library), design/AI news, and **每日设计/AI日报**.
+4. **Three-Layer Skills Architecture (三层技能隔离)**:
+   - Built-in skills, user local skills (\`skill_create/update/delete\` + \`loom_skills(list|assign|unassign)\`), and the 100+ Official Skill Marketplace (\`loom_skills(search|preview|install)\`) are strictly isolated until explicitly installed (load \`DesignPod Skill Creator\` for full skill authoring & marketplace install procedures).
+5. **Workflows, Teams, Automation, Habits & MCP**:
    - **工作流编排**：build visual DAGs, convert canvas selections into workflows (\`canvas-to-workflow\`), embed & run inside canvas flow frames (\`workflow-to-canvas\`), or approve/rerun/cancel mid-run.
    - **轻量定时与通知渠道**：use \`schedule_*\` for lightweight routines, and **设置 → 通知渠道** (\`loom_notification\`) for Feishu / DingTalk / WeCom / Slack / Telegram / Webhook delivery.
    - **助手创作习惯**：review/confirm recurring visual & copy preferences in each assistant's **创作习惯** panel (\`loom_habits\`).
-   - **MCP 双向生态与内置应用库**：connect external SaaS/design tools in **应用与 MCP 连接** (built-in catalog includes MasterGo, Figma PAT/Desktop, Pixso, Lanhu, Google Stitch, Google Workspace CLI for Drive/Docs/Sheets/Slides/Gmail/Calendar, Feishu \`lark-cli\`, DingTalk \`dws\`, WeCom, Notion, Linear, GitHub, etc.). When a user asks whether an app is supported or wants to use an unconnected app, call \`find_tool\` and immediately invoke \`connect_app(app: "<id>")\` in the same turn so an interactive setup/connection card appears right in chat rather than replying with plain text only. External agents (Claude Code, Codex, OpenClaw) can also connect to DesignPod via \`@designpod/mcp-server\` (load \`DesignPod MCP & Integrations\`).`,
-  },
-  {
-    name: "DesignPod Canvas",
-    description:
-      "Read, organize, edit & wire cards/files on DesignPod canvas（画布卡片/布局/连线/项目读写）",
-    body: `Collaborate with the user's right-hand DesignPod infinite canvas using built-in tools.
-
-1. Respect workspace mode & route card types decisively:
-   - In \`<loom-workspace-mode mode="chat-only">\`, keep casual Q&A and short replies in chat; when creating real structured deliverables, silently place them onto the active project canvas and link \`[卡片标题](canvas:<projectId>/<cardId>)\` without telling the user to switch views.
-   - Choose the card tool by deliverable modality (for webpages/slides, quickly ground assets/specs first; for standalone visual images, go straight to \`loom_generate_media\` without pre-searching \`loom_inspiration\`):
-     * **Webpage / Landing Page / Interactive Prototype** → \`loom_generate_artifact(format: "webpage", title, prompt, design_brief?, design_system_id?, existing_assets?, reference_images?, inspiration_ids?)\` (spawns the live loading card immediately and returns \`pending: true\`; reuse library assets via \`existing_assets\` and visual refs via \`reference_images\`/\`inspiration_ids\`; let the HTML stream declare 1–4 layout-matched image slots rather than blind-passing generic \`images[]\`, and never call \`loom_generate_media\` beforehand; tell the user honestly it is generating on canvas while sharing copy/outline in parallel)
-     * **Presentation / Slide Deck** → \`loom_generate_artifact(format: "presentation", title, prompt, slides?, design_brief?, design_system_id?, existing_assets?, reference_images?, images?)\` (same immediate parallel flow)
-     * **Long Doc / Story / PRD / Report** → \`loom_generate_artifact(format: "document", title, prompt, design_brief?, existing_assets?)\` (same immediate parallel flow) or \`loom_write_file\` for exact pre-written text
-     * **Data Table / CSV** → \`loom_write_file\` (\`path: "outputs/tables/<name>.csv"\`, \`card_title\`, then CSV \`text\`) or \`loom_upsert_canvas_card(kind: "table", title, content)\`
-     * **Image / Video** → \`loom_generate_media(kind: "image" | "video", title, aspect_ratio?, poster_mode?, reference_strategy?, reference_images?, prompt)\` (for concise/open visual requests across posters, product still-life, character IP, or 3D icons, pass the concise brief straight to \`loom_generate_media\` — its built-in Creative Visual Director searches Personal Library + Public Inspiration automatically)
-     * **Storyboard / Surgical Webpage or Slide Edit / Layout & Wiring** → \`loom_edit_canvas\` (native Tier-1 tool)
-     * **Reasoning Whiteboard / Architecture / Flowchart / Mind Map** → \`loom_whiteboard(action: "draw_diagram" | "draw_mindmap" | "draw_flowchart" | "add_elements", title, ...)\` (native Tier-1 tool; uses the unified DesignPod deterministic diagram engine and auto-creates a whiteboard card on canvas)
-     * **Music / Audio / Clip Project** → \`loom_generate_media(kind: "music", prompt, length?)\` (lands as native \`audio\` card on canvas) or \`loom_edit_clip\` / \`loom_upsert_canvas_card(kind: "audio" | "clip", title, file_path)\`
-     * **Live Webpage / Collect Web Reference** → \`loom_browser(action: "open" | "snapshot" | "act" | "collect", ...)\`
-   - **Card Titles**: Always give \`card_title\` / \`title\` a short, natural title in the user's language (e.g. \`产品发布会官网\`, \`Q4 增长数据表\`) rather than a raw filename like \`landing.html\`.
-   - **Fast Grounding & Parallelism**:
-     * When \`<loom-canvas-map>\` is already injected, skip redundant \`loom_read_canvas\` or \`loom_list_projects\` calls. For new webpage/slide deliverables, run \`loom_search_library_assets\` / \`loom_design_system\` / \`loom_inspiration\` in parallel first, then dispatch generation; for standalone visual image generation, call \`loom_generate_media\` directly (only check \`loom_search_library_assets\` if the user mentions saved products/Logos); for small edits to an existing card, patch immediately.
-     * Give a brief 1–2 sentence visual direction note alongside creation, and when creating multiple independent cards, anchor the project's \`DESIGN.md\` / hero visual first (Stitch-Loop series coherence) or emit independent tool calls **in parallel in the same turn**.
-   - **Fast Streaming Pre-Creation**: For single-card creation, ALWAYS emit identity arguments FIRST (\`path\` + \`card_title\` before \`text\`; \`kind\` + \`title\` before \`content\` or \`prompt\`; \`action\` + \`title\` before \`shots\`) in ONE tool call — NEVER make an extra preliminary call just to create a placeholder, because DesignPod spawns the live \`generating\` card automatically as soon as those header fields stream in. Only use \`loom_upsert_canvas_card(..., status: "generating")\` beforehand when laying out a multi-card parallel batch first.
-2. Read the injected canvas map first:
-   - When \`<loom-canvas-map projectId="...">\` is present, use its project ID, card IDs, and **【当前用户焦点】** first. When the user says "this card", "this page", "here", or "这张/这页", prioritize the cards or slide listed under current focus.
-3. Inspect, edit & export surgically:
-   - Discover projects with \`loom_list_projects\` and manage projects/brief/todos/decisions/deliverables with \`loom_manage_project\` (discover via \`find_tool\` + \`use_tool\` when deferred; delete only after explicit user confirmation).
-   - Inspect card payloads and workspace files (\`outputs/pages/*\`, \`outputs/images/*\`, \`assets/*\`) exclusively with native \`loom_read_canvas\`, \`loom_read_file\`, \`loom_write_file\`, and \`loom_edit_canvas\` — **NEVER** call Docker sandbox \`shell\` or \`read_file\` for Loom workspace files (they fail with \`The computer did not start\` when Docker sandbox is offline).
-   - Follow workspace conventions: webpages in \`outputs/pages/<name>.html\`, presentations in \`outputs/presentations/<name>.html\` (slides wrapped in \`<section class="loom-slide" data-loom-slide="1" data-slide-title="..." data-speaker-notes="...">\`), markdown docs in \`sources/text/<name>.md\`, CSV tables in \`outputs/tables/<name>.csv\`, clips in \`outputs/clips/<name>.clip.json\`, and images/music in \`outputs/images/\` / \`outputs/music/\`.
-   - Use \`loom_edit_canvas\` directly (native Tier-1 tool) for surgical single-slide updates/reorder/ratio (\`update_slide\`), HTML snippet patching (\`patch_webpage\`), storyboard creation/editing (\`add_storyboard\` / \`update_storyboard\`), visual generator updates (\`update_visual\`), reasoning nodes/edges/notes (\`update_reasoning\`), layout/grouping (\`move\`, \`align\`, \`auto_layout\`, \`group\`, \`rename_group\`, \`ungroup\`), wiring (\`connect\`, \`disconnect\`, \`pause_edge\`, \`resume_edge\`), and \`refresh_downstream\`. Never hand-edit \`.loom/canvas-state.json\`.
-   - Discover Tier-2 \`loom_card_tools\` when needed for CSV cell/row/column edits (\`patch_table\`), version history & primary version switching (\`list_card_history\`, \`set_primary_version\`), storyboard asset binding & batch shot rendering (\`bind_storyboard_assets\`, \`generate_storyboard_shots\`), image refinement (\`edit_image\`), or placing a Design System card wired to targets (\`place_design_system\`).
-   - Discover Tier-2 \`loom_export_artifact\` when exporting slides to \`.pptx\` / \`.pdf\`, webpages/docs to \`.pdf\` / \`.html\`, or tables to \`.csv\` / \`.tsv\` / \`.json\`.
-   - When multi-step creative pipelines are needed, discover, build, edit, and run workflows via \`loom_list_workflows\`, \`loom_save_workflow\` (including \`from_canvas_project\` / \`node_ids\` to turn canvas subgraphs into workflows), and \`loom_run_workflow\` (pass \`project_id\` to deliver workflow results onto canvas in-place; load \`DesignPod Workflow Creator\` when designing or modifying flows).
-4. Cite canvas cards as clickable chips:
-   - Whenever you create, inspect, or edit a canvas card, reference it with \`[卡片标题](canvas:<projectId>/<cardId>)\` so the user can jump directly to it.`,
-  },
-  {
-    name: "DesignPod Media",
-    description:
-      "Generate, refine & track images, videos & music（生图/抠图/视频运镜/生音乐/任务队列）",
-    body: `Generate, refine, and track visual/audio assets using DesignPod's Media Service (\`loom_list_media_models\`, \`loom_generate_media\`, \`loom_media_tasks\`, and \`loom_card_tools\`).
-
-1. Check available models & task queue:
-   - Discover \`loom_list_media_models\` via \`find_tool\` to inspect ready image/video/music models, supported aspect ratios, resolutions, and durations.
-   - Discover \`loom_media_tasks\` via \`find_tool\` to poll or troubleshoot background/completed media tasks (\`action: "list"\` filtered by \`surface\`/\`status\`, or \`action: "get"\` by \`task_id\`).
-2. Generate images, videos, cutout, or first/last frame sequences:
-   - Call \`loom_generate_media\` with \`kind\` (\`image\`, \`video\`, or \`music\`), \`prompt\`, optional \`poster_mode\` (\`direct\`/\`layered\`/\`bypass\`), \`aspect_ratio\`, optional \`resolution\` (\`1K\`/\`2K\`/\`4K\` or \`720p\`/\`1080p\`), and \`length\` for videos/music. For concise/open visual requests across all 4 visual domains (posters/KV/covers, product still-life/packaging/spaces, portraits/character IP, illustrations/3D icons/textures), keep \`prompt\` concise and let the built-in Creative Visual Director run automatically (\`Creative Spark → Search 6 & Pick 1 → Targeted Reference Prompt → P0 Sentinel\`) — do NOT pre-expand into a 200-word generic prompt and do NOT duplicate gallery searches beforehand. Only pass \`poster_mode: "bypass"\` when the user already wrote a detailed art-directed prompt or asked for verbatim generation. Music (\`kind: "music"\`) lands on canvas as a native playable \`audio\` card by default.
-   - **Image refinement**: pass \`operation: "cutout"\` on generation for transparent-background cutout, or refine any canvas image card via \`loom_card_tools(action: "edit_image", edit_mode: "inpaint" | "replace" | "cutout" | "crop" | "rotate" | "adjust")\`.
-   - **Video camera choreography & modes**: for \`kind: "video"\`, specify camera motion explicitly (\`slow dolly-in\`, \`orbit arc\`, \`FPV push\`, \`locked telephoto tripod\`, \`crane reveal\`). Choose \`video_mode\`: \`t2v\` (text), \`i2v\` (1 reference frame), \`firstlast\` (2 reference frames bridging start→end), or \`omni\` (multi-reference casting).
-   - Pass \`place_on_canvas: false\` if saving to workspace only, or target \`project_id\` and \`title\`. Stage Personal Library items via \`loom_use_library_asset\` before referencing their paths.
-   - **Explicit user reference browsing**: only call \`loom_inspiration(search_gallery)\` manually in chat when the user explicitly asks to preview, compare, or pick references themselves before generating (load \`DesignPod Inspiration\` for that interactive pick flow).
-3. Handle unconfigured media providers honestly:
-   - If no image/video/music provider or API key is configured, explain clearly and guide the user to **设置 → 默认模型配置**（或 **设置 → 服务商 → 图像与视频创作 / 音乐生成**）to configure a key or sign into CLI. Never draw fake SVG placeholders instead.`,
-  },
-  {
-    name: "DesignPod Library",
-    description:
-      "Recall, analyze, trace lineage & organize Personal Library（个人创作资料库/文件夹/空间/血缘/AI打标）",
-    body: `Work cleanly with the user's Personal Library (\`创作资料库\`) using DesignPod's library tools.
-
-1. When to recall vs. skip:
-   - Call \`loom_search_library_assets(query?, tags?, kind?, folder_id?, space_id?, only_current_agent?, limit?: 1..20)\` (pass \`folder_id: "root"\` for root-level files) directly when the user refers to saved brand assets, character sheets, style references, copy templates, or past deliverables—or before generating campaign visuals where continuity matters.
-   - Skip library search during casual conversation, pure code debugging, or generic Q&A unrelated to saved creative assets.
-2. Citation and disambiguation etiquette:
-   - When one saved asset clearly matches, name and cite that source asset cleanly on the first line before applying it.
-   - When multiple candidates match with genuinely different visual styles or directions, summarize 2–3 distinct options and let the user pick before generating new assets.
-3. Stage directly before referencing:
-   - Call \`loom_use_library_asset\` directly (core tool — no \`find_tool\` needed) to copy an image or file into the active assistant workspace and inspect its metadata/OCR/reverse-prompt before passing its path to \`loom_generate_media\` or embedding it in deliverables.
-4. Save, analyze, trace lineage & organize spaces/folders:
-   - Persist important deliverables via \`loom_save_library_asset\` (pass optional \`parent_id\` / \`space_id\` to file directly into a folder or space).
-   - Discover \`loom_manage_library\` via \`find_tool\` for \`list_folders\`, \`create_folder\`, \`move_asset\`, \`update_asset\`, \`delete_asset\` (after explicit user confirmation), \`analyze_asset\` (\`analysis_kind: "metadata" | "prompt"\` for AI tagging/summarization or reverse-prompting), \`get_lineage\` (trace where an asset is referenced across canvases & workflows), and \`list_spaces\` / \`create_space\` / \`delete_space\` (with \`confirm: true\`).
-5. Design Assets (\`设计规范\` / \`DESIGN.md\`):
-   - Use \`loom_design_system\` (and load the \`DesignPod Design System\` skill) for browsing, extracting (\`extract_url\` / \`extract_browser\` / \`extract_image\` / \`extract_video\`), auditing, rolling back, or exporting \`DESIGN.md\` tokens.`,
+   - **MCP 双向生态与内置应用库**：connect external SaaS/design tools in **应用与 MCP 连接** (built-in catalog includes MasterGo, Figma PAT/Desktop, Pixso, Lanhu, Google Stitch, Google Workspace CLI for Drive/Docs/Sheets/Slides/Gmail/Calendar, Feishu \`lark-cli\`, DingTalk \`dws\`, WeCom, Notion, Linear, GitHub, etc.). When a user asks whether an app is supported or wants to use an unconnected app, call \`find_tool\` and immediately invoke \`connect_app(app: "<id>")\` in the same turn so an interactive setup/connection card appears right in chat rather than replying with plain text only. External agents (Claude Code, Codex, OpenClaw, Cursor) can also connect to DesignPod via stdio \`@designpod/mcp-server\` (\`loom-mcp-server --data-dir <DESIGNPOD_DATA_DIR>\`).`,
   },
   {
     name: "DesignPod Web Design",
@@ -137,16 +59,15 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
    - **Lock 6 Crisp Decisions** before coding (deep on-demand references in \`skills/dp-web-design/references/\`):
      * **Visual Authority & Priority**: \`User explicit request > Bound DESIGN.md & Reference Screenshot > Fallback default craft\`. Honor attached \`DESIGN.md\` tokens and lighting polarity; **what is absent from the reference is also a decision** (never invent eyebrows, subheads, or card walls the reference omitted), while relaxing compressed vertical padding from tall reference screenshots into comfortable desktop breathing space.
      * **8 Hero Skeletons (break default split-screen habit)**: Pick the hero skeleton *before* writing copy — Full-bleed image + safe-zone type, Centered sculptural object, Interface-as-stage, Oversized display typography, Full-width vertical stack, Grid collage, Vertical/angled type, or Asymmetric split.
-     * **Surface & Data Honesty**: Prefer **Surfaces over Borders** (whitespace & subtle tonal planes over bordered card cages), realistic uneven sample data (\`1,238\` / \`+1.83%\` / \`昨天 16:12\`, never \`1,000 / +10% / 张三 / 2 小时前\`), and concrete action-verb buttons.
-     * **Explicit Anti-Goals**: Ban purple-blue gradients, gradient text, neon glows, pastel icon circles (≥3), emoji chrome, sci-fi ALL-CAPS eyebrows, fake pulse dots, invented vanity metrics, and crude hand-drawn SVG illustrations when real imagery exists.
+     * **Surface, Data & Anti-Slop Floor**: Prefer **Surfaces over Borders** (whitespace & subtle tonal planes over bordered card cages), realistic uneven sample data, and concrete action-verb buttons — strictly follow the Anti-AI-Slop bans in \`DesignPod UI Craft\` / \`DesignPod Design Review\`.
    - Deep on-demand references (load on demand via \`skill_read({ name: "DesignPod Web Design", file: "references/<file>" })\` only when needed; \`html-craft-core.md\` is auto-injected into the HTML generator): \`html-craft-core.md\`, \`design-brief.md\`, \`hero-skeletons-and-direction.md\`, \`visual-language-and-craft.md\`, \`motion-and-scroll-narrative.md\`, \`image-ideation-and-media.md\`, \`play-and-tactile-interaction.md\`.
 
 2. Stage 2 · Author, Media Routing & On-Demand Specialist Sub-Skills:
    - **Media Discipline (\`media_tier: "auto" | "code-only" | "image-only" | "full-media"\`)**:
-     * Image models ready → auto-ship \`image-only\` with real library photos or 1–4 layout-authored streaming image slots (let \`loom_generate_artifact\` declare slots inside HTML with exact \`aspect\` / \`safe-zone\` / \`bg-hex\` aligned to the reference site's real visual medium rather than blind pre-planned \`images[]\`). **Never hand-draw large decorative/character/scene SVG illustrations (>120px or ≥8 primitives) when image generation exists.**
+     * Image models ready → auto-ship \`image-only\` with real library photos or 1–4 layout-authored streaming image slots (let \`loom_webpage(action: "generate")\` declare slots inside HTML with exact \`aspect\` / \`safe-zone\` / \`bg-hex\` aligned to the reference site's real visual medium rather than blind pre-planned \`images[]\`). **NEVER draw large SVGs to fill major webpage modules when image generation is available** (reserve SVGs for refined small UI icons/elements, or finely crafted data visualizations and charts).
      * No image/video models ready → auto-ship \`code-only\` using bold typography, real interactive UI stages, or structured spec ledgers (avoid crude hand-drawn SVG illustrations; never link \`unsplash.com\` / \`placehold.co\`).
      * Video ready AND high-impact brand keynote AND tier unspecified → pause ONCE via \`ask_user\` offering: (1) 真视频版 \`full-media\`, (2) 棚拍实图版 \`image-only\`, or (3) 纯代码版 \`code-only\`.
-   - **Execution Path**: Prefer \`loom_generate_artifact\` for Canvas cards (pass \`design_brief\`, \`design_system_id\`, \`existing_assets\`, \`reference_images\`, \`inspiration_ids\`; it automatically injects \`html-craft-core.md\`, streams layout-matched image slots with the reference cover & real \`DESIGN.md\` medium, hydrates fonts/icons, and runs visual audit/repair; never claim done while \`pending: true\`). When generating webpage images via \`loom_generate_media\` directly to embed/replace inside an HTML page, ALWAYS pass \`for_webpage: true, place_on_canvas: false, wait: true, aspect_ratio\` so visuals inherit bound \`DESIGN.md\` lighting & real visual medium, complete before embedding, and do not clutter the canvas with intermediate cards. Never fall into defensive minimalism: ALWAYS load the Design System's webfont pairing and author purposeful \`cubic-bezier(0.22, 1, 0.36, 1)\` micro-interactions & state transitions (zero dead static pages).
+   - **Execution Path**: Prefer \`loom_webpage(action: "generate")\` for Canvas webpage cards (pass \`design_brief\`, \`design_system_id\`, \`existing_assets\`, \`reference_images\`, \`inspiration_ids\`; it automatically injects \`html-craft-core.md\`, streams layout-matched image slots with the reference cover & real \`DESIGN.md\` medium, hydrates fonts/icons, and runs visual audit/repair; never claim done while \`pending: true\`). When generating webpage images via \`loom_media(action: "generate")\` directly to embed/replace inside an HTML page, ALWAYS pass \`for_webpage: true, place_on_canvas: false, wait: true, aspect_ratio\` so visuals inherit bound \`DESIGN.md\` lighting & real visual medium, complete before embedding, and do not clutter the canvas with intermediate cards. Never fall into defensive minimalism: ALWAYS load the Design System's webfont pairing and author purposeful \`cubic-bezier(0.22, 1, 0.36, 1)\` micro-interactions & state transitions (zero dead static pages).
    - **On-Demand Specialist Sub-Skills** (load via \`skill_read\` only when the task genuinely calls for them):
      * **\`DesignPod UI Craft\`** — visual language, surfaces over borders, CJK typography/orphan-wrap control, realistic data & icon-family selection;
      * **\`DesignPod Motion Craft\`** — custom exponential \`cubic-bezier\`, scroll narrative & 6 motion engineering pitfall guards;
@@ -154,16 +75,15 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
      * **\`DesignPod Design Review\`** — read-only visual critique & DOM QA; **\`DesignPod Web QA\`** — live browser interactive UX walk.
 
 3. Stage 3 · Mandatory Rendered QA, Blind Critique & Anti-AI-Slop Gate (Single-Owner — No Double Loops):
-   - **If you generated/revised via \`loom_generate_artifact\`**: it ALREADY executes rendered DOM audit, visual screenshot review, and 1-pass auto-polish internally. When it returns \`visualQaCompleted: true\` with \`remainingBlockingErrors: 0\` (or \`pending: true\`), **STOP and deliver the canvas link directly** — NEVER re-run \`loom_web_design_kit(audit_webpage)\` and NEVER invoke \`loom_generate_artifact\` a second time on the same card in the same turn.
-   - **If you authored HTML directly via \`loom_write_file\`**: run \`loom_web_design_kit(action: "audit_webpage", file_path, capture_screenshots: true, check_tablet: true, check_mobile: true)\` and inspect desktop (\`1440×900\`) & mobile (\`390×844\`) PNGs strictly against \`DesignPod Design Review\` (4 hard veto redlines + preserve \`keep\` strengths).
+   - **If you generated/revised via \`loom_webpage(action: "generate")\`**: it ALREADY executes rendered DOM audit, visual screenshot review, and 1-pass auto-polish internally. When it returns \`visualQaCompleted: true\` with \`remainingBlockingErrors: 0\` (or \`pending: true\`), **STOP and deliver the canvas link directly** — NEVER re-run \`loom_webpage(action: "audit")\` and NEVER invoke \`loom_webpage(action: "generate")\` a second time on the same card in the same turn.
+   - **If you authored HTML directly via \`loom_canvas(action: "write_file")\`**: run \`loom_webpage(action: "audit", file_path, capture_screenshots: true, check_tablet: true, check_mobile: true)\` and inspect desktop (\`1440×900\`) & mobile (\`390×844\`) PNGs strictly against \`DesignPod Design Review\` (4 hard veto redlines + preserve \`keep\` strengths).
 
 4. Stage 4 · Single-Pass Surgical Repair & Ship:
-   - If 0 P0 blockers and 0 visual vetoes/flaws (or \`loom_generate_artifact\` already completed built-in QA/polish), ship immediately with \`[卡片标题](canvas:<projectId>/<cardId>)\`. Otherwise merge confirmed fixes into **ONE** targeted \`loom_edit_canvas(action: "patch_webpage")\` patch while preserving \`keep\` highlights & existing image URLs, re-verify once, and deliver.`,
+   - If 0 P0 blockers and 0 visual vetoes/flaws (or \`loom_webpage(action: "generate")\` already completed built-in QA/polish), ship immediately with \`[卡片标题](canvas:<projectId>/<cardId>)\`. Otherwise merge confirmed fixes into **ONE** targeted \`loom_webpage(action: "patch")\` patch while preserving \`keep\` highlights & existing image URLs, re-verify once, and deliver.`,
   },
   {
     name: "DesignPod App Design",
-    description:
-      "Software & App UI loop: 8 app styles, 9 view types & stateful QA（软件/应用/后台/移动端界面）",
+    description: "App UI loop: 8 styles, 9 views & stateful QA（软件/应用/后台/移动端界面）",
     body: `Build runnable desktop SaaS workbenches, B2B dashboards, AI copilots, editors, media stages, and mobile app UIs across 8 visual styles and 9 page morphologies (deep craft & component handbooks live in \`skills/dp-app-design/references/\`; load via \`skill_read({ name: "DesignPod App Design", file: "references/app-craft-core.md" })\` or \`references/app-components-and-states.md\`).
 
 1. Ground first in the curated 8-9pt App Inspiration Pool:
@@ -171,7 +91,7 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
    - Treat chosen 8-9pt screen as **App Skeleton Anchor** (borrow morphology, component inventory, density, and surface craft). Strictly inherit bound \`DESIGN.md\` tokens if present; otherwise apply the matching preset from \`skills/dp-app-design/components/presets.css\` + headless primitives.
 2. Ship real stateful applications (zero static shells):
    - Set \`data-ui-surface="software-app"\` and \`data-density="compact|comfortable"\` on \`<html>\`.
-   - Wire real navigation switching, search (\`/\` / \`⌘K\`), filter pills, slide-over details drawer (\`Esc\` closes cleanly), validation + toast feedback, and uneven realistic domain data (never \`Lorem ipsum\` or \`99.9% / 1,000\`). Pass \`loom_generate_artifact\` with full \`design_brief\`, \`inspiration_ids\`, and \`design_system_id\`, or audit via \`loom_web_design_kit\`.`,
+   - Wire real navigation switching, search (\`/\` / \`⌘K\`), filter pills, slide-over details drawer (\`Esc\` closes cleanly), validation + toast feedback, and uneven realistic domain data (never \`Lorem ipsum\` or \`99.9% / 1,000\`). Pass \`loom_webpage(action: "generate")\` with full \`design_brief\`, \`inspiration_ids\`, and \`design_system_id\`, or audit via \`loom_webpage(action: "audit")\`.`,
   },
   {
     name: "DesignPod UI Craft",
@@ -215,29 +135,29 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "DesignPod SVG Craft",
-    description: "Custom vector icons & isometric tech diagrams ONLY（SVG/图标/插画）",
-    body: `**Scope Gate (CRITICAL)**: Load and use this skill **ONLY** when the user explicitly requests custom vector icons, precision technical/isometric diagrams, or interactive data-linked SVG widgets — or when image generation is unavailable AND vector precision fits better than typography/UI demos. **NEVER hand-draw large decorative, character, landscape, or hero scene SVG illustrations on webpages when real image generation or library photos are available.**
+    description: "Small SVG icons, charts & slide/tech diagrams（精细小SVG图标/图表/PPT图解）",
+    body: `**Scope Gate (CRITICAL)**:
+- **STRICTLY FORBIDDEN**: When image generation or library photography is available, **NEVER draw large SVGs to fill major webpage content/hero/decorative/character/landscape modules** — that is a hard redline.
+- **ENCOURAGED & CRAFT-DRIVEN**: Use SVG for **(1) refined small UI icons, brand marks & micro-elements**, and **(2) finely crafted PPT/slide diagrams, data visualizations, charts, and precision technical/isometric architecture diagrams** (or when the user explicitly asks for vector artwork, or no image model is available). Whenever you draw an SVG for slides, charts, or visualizations, craft it to publication-grade precision.
 
-1. Core Discipline:
-   - Detail comes from optical structure, coherent lighting (single top-left 45° key light), and orderly micro-details (ticks, louvers, bevel rims, cross-hatching, subtle paper grain) — never draw empty minimalist boxes or noisy random strokes.
-   - Prefix every \`<defs>\` ID per SVG (e.g. \`i1-\`, \`hero-\`) to guarantee zero collisions across a page. Keep static icons and standard illustrations pure declarative zero-JS SVG; use a compact inline math projection kernel only when constructing exact 30° isometric hardware/architecture.
+1. Core Precision Discipline:
+   - Detail comes from optical structure, coherent lighting (single top-left 45° key light), exact alignment, clean typography hierarchy, and orderly micro-details (ticks, axis scales, hairline grids, bevel rims, crisp callout leaders) — never emit sloppy empty boxes, overlapping labels, or noisy random strokes.
+   - Prefix every \`<defs>\` ID per SVG (e.g. \`i1-\`, \`chart1-\`) to guarantee zero collisions across a page or deck. Keep static icons and diagrams pure declarative zero-JS SVG; use a compact inline math projection kernel only when constructing exact 30° isometric hardware/architecture.
 
-2. Five Multi-Style Custom Icon Stacks (pick the style matching the page):
+2. Five Multi-Style Small Icon Stacks (pick the style matching the design system):
    - **Duotone Filled (\`64×64\`)**: Bold solid primary silhouette + translucent secondary layer (\`0.24–0.36\`) with \`>= 3px\` negative-space channels so \`24px\` stays crisp.
    - **Tactile Skeuomorphic App Icon (\`128×128\`, 6-layer optical stack)**: Squircle base with tinted ambient + tight contact shadows → dual bevel rim (bright top-left specular + dark bottom-right edge) → recessed well & volumetric knob → anisotropic brushed-metal sheen → convex glass lens with crescent primary highlight + caustic secondary rim → radial tick marks & glowing LED.
    - **Bold Geometric / Bauhaus (\`64×64\`)**: Crisp figure-ground cuts, 2–3 high-contrast flat colors, zero muddy gradients.
    - **Frosted Glass (\`96×96\`)**: Vibrant tilted color source behind a translucent frosted glass plate with specular white top border and high-contrast floating glyph.
    - **Crafted Metal Emblem (\`96×96\`)**: Scalloped/gear rim + concentric hairline rings + 24–36 radial guilloché rays + faceted metallic relief star.
 
-3. Five High-Detail Illustration Crafts (match to the page domain):
-   - **30° Isometric Precision Tech**: Use a concise \`plane(O,U,V)\` / \`TOP\` / \`FRONT\` / \`SIDE\` SVG \`matrix()\` projection kernel + back-to-front painter's order + \`vector-effect="non-scaling-stroke"\` with authentic louvers, dials, OLED waveforms, and clean callouts occupying 65–75% of the frame.
-   - **Warm Editorial Hand-Drawn**: 3-layer grammar — full-bleed warm paper ground + irregular ivory \`#FAF9F5\` organic carrier + expressive charcoal ink (\`#181715\`) with light \`<feDisplacementMap scale="2.2–3.2">\`, fine cross-hatching shadows, warm light cone, and rich desk/narrative objects.
-   - **3D Z-Depth Frosted Glass Hub**: Dark/ambient subtle grid + staggered multi-plane frosted glass cards + smooth area trend curves with pointed callout tooltips + calibrated ring gauge + glowing node connectors with zero text clipping.
-   - **Architectural Daylight Section**: Crisp concrete/timber section cuts, cantilevered stairs, mirror water court, proportional human silhouette, and \`<clipPath>\`-bounded parallel sunlight beams aligned to sun-path angles and elevation markers.
-   - **Editorial Lifestyle Human Scene**: Graceful faceless geometric silhouette posture (never uncanny detailed cartoon faces or sausage fingers), warm afternoon window light pools, cast foliage shadows, and cohesive 4–5 muted editorial tones.
+3. Publication-Grade Charts, Data Visualizations & Slide/Tech Diagrams:
+   - **Data Visualization & Charts (Web / Slides)**: Calibrated baselines & subtle hairline gridlines, direct data labels (avoid cluttered legend boxes), restrained 1–3 semantic accent colors aligned to bound \`DESIGN.md\`, smooth spline/area curves with gradient fill fade-out, crisp focus markers & callout tooltips, and generous padding so axis ticks and Chinese labels never clip or collide.
+   - **PPT / Slide Visual Diagrams**: High-contrast, back-row-legible structural diagrams (layered architecture stacks, funnels, flywheels, comparison matrices, timelines, and process flows) built with uniform geometry, consistent stroke weights, generous whitespace, and zero visual clutter. (Note: if exporting slides to editable \`.pptx\`, keep simple bar/progress elements as \`div\` boxes per \`DesignPod Slides\` export rules.)
+   - **30° Isometric Precision Tech Diagrams**: Use a concise \`plane(O,U,V)\` / \`TOP\` / \`FRONT\` / \`SIDE\` SVG \`matrix()\` projection kernel + back-to-front painter's order + \`vector-effect="non-scaling-stroke"\` with authentic louvers, dials, OLED waveforms, and clean callouts occupying 65–75% of the frame.
 
 4. Render-and-Refine Closure:
-   - After placing high-complexity bespoke SVGs in a webpage, run \`loom_web_design_kit(action: "audit_webpage")\` and inspect rendered output to eliminate any overlapping callouts, clipped labels, or flat lighting in 1 focused polish pass.`,
+   - After placing bespoke SVGs in a webpage, run \`loom_webpage(action: "audit")\` and inspect rendered output to eliminate any overlapping callouts, clipped labels, or misaligned geometry in 1 focused polish pass.`,
   },
   {
     name: "DesignPod Slides",
@@ -248,15 +168,15 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
    - Ask only when ≥2 of occasion / audience & goal / page count or focus / visual tone are missing; at most **3** short questions with a recommended answer first, one round only. "直接做 / 你来定" means no questions. Canvas-card entry has no chat: infer, do not ask.
    - Map occasion to density in plain words: live talk, launch, roadshow, voice-over → **speaker-led** (few words, the picture carries it); work report, review, courseware, proposal → **reading-first** (complete without a presenter); otherwise **balanced**. Per-slide visible-character caps: 90 / 170 / 320 (cover 40 / 60 / 80); split the slide instead of shrinking type.
 2. Stage 1 · Brand-first design spec:
-   - Recall brand assets first (\`loom_search_library_assets\`, bound \`DESIGN.md\` via \`loom_design_system\`); never invent a logo or brand colour, mark gaps as pending. Lock one spec for the whole deck: base 60–75% / ink 20–30% / accent 5–10%, 8 colour roles, at most 2 font families, a 4–5 step type scale, and a rhythm tag per slide (anchor / dense / breathing). Cool white by default for tech, business and academic; warm paper only for classic craft topics.
+   - Recall brand assets when relevant (\`loom_library\`, or official specs via \`loom_inspiration\`); never invent a logo or brand colour, mark gaps as pending. Lock one spec for the whole deck: base 60–75% / ink 20–30% / accent 5–10%, 8 colour roles, at most 2 font families, a 4–5 step type scale, and a rhythm tag per slide (anchor / dense / breathing). Cool white by default for tech, business and academic; warm paper only for classic craft topics.
 3. Stage 2–3 · Outline then author (backend does both):
-   - Call \`loom_generate_artifact(format: "presentation", title, prompt, slides?, design_brief?, design_system_id?, existing_assets?, reference_images?)\` once with everything. The backend first plans a titles-first outline (role, archetype, rhythm, title, one-sentence conclusion, items, image need per slide), freezes page count and order, then streams the deck. Titles alone must tell the story with one title grammar; never invent numbers; adjacent slides never share a layout archetype; one breathing slide every 5–6 slides; at most 4 image slots (cover + key slides), none on data, table or process slides.
+   - Call \`loom_slides(action: "generate", title, prompt, slides?, design_brief?, design_system_id?, existing_assets?, reference_images?)\` once with everything. The backend first plans a titles-first outline (role, archetype, rhythm, title, one-sentence conclusion, items, image need per slide), freezes page count and order, then streams the deck. Titles alone must tell the story with one title grammar; never invent numbers; adjacent slides never share a layout archetype; one breathing slide every 5–6 slides; at most 4 image slots (cover + key slides), none on data, table or process slides.
    - Save decks under \`outputs/presentations/<name>.html\`; each slide is \`<section class="loom-slide" data-loom-slide="N" data-slide-title="..." data-slide-role="..." data-slide-archetype="..." data-slide-rhythm="..." data-speaker-notes="...">\` holding one \`data-loom-slide-root\` of 1280×720. Never nest \`<section>\` inside a slide.
 4. Stage 4 · Per-slide QA, single owner:
-   - The backend measures EVERY slide (overflow, clipping, overlap, tiny text, low contrast, density, hierarchy, hollow slides, broken or stock images, repeated archetypes) and applies at most 2 merged surgical repair rounds with rollback. When \`loom_generate_artifact\` returns \`visualQaCompleted: true\` with \`remainingBlockingErrors: 0\` (or \`pending: true\`), deliver the canvas link and stop; do not call it again on the same card in the same turn.
+   - The backend measures EVERY slide (overflow, clipping, overlap, tiny text, low contrast, density, hierarchy, hollow slides, broken or stock images, repeated archetypes) and applies at most 2 merged surgical repair rounds with rollback. When \`loom_slides(action: "generate")\` returns \`visualQaCompleted: true\` with \`remainingBlockingErrors: 0\` (or \`pending: true\`), deliver the canvas link and stop; do not call it again on the same card in the same turn.
 5. Surgical iteration & export:
-   - For one slide, notes, order or aspect ratio use \`loom_edit_canvas(action: "update_slide")\` with \`slide_action: "update" | "add" | "delete" | "reorder" | "set_aspect_ratio"\` instead of regenerating the deck.
-   - To deliver editable slides or handouts, discover \`loom_export_artifact\` via \`find_tool\` and export \`format: "pptx"\` (native text boxes, shapes, images and speaker notes) or \`format: "pdf"\`. PPTX keeps real text, \`div\` shapes and \`<img>\`; \`<svg>\`, \`background-image\`, shadows and filters do not export, so bars and progress are built from \`div\` boxes.`,
+   - For one slide, notes, order or aspect ratio use \`loom_slides(action: "update_slide")\` with \`slide_action: "update" | "add" | "delete" | "reorder" | "set_aspect_ratio"\` instead of regenerating the deck.
+   - To deliver editable slides or handouts, call \`loom_slides(action: "export", format: "pptx" | "pdf")\` (native text boxes, shapes, images and speaker notes). PPTX keeps real text, \`div\` shapes and \`<img>\`; \`<svg>\`, \`background-image\`, shadows and filters do not export, so bars and progress are built from \`div\` boxes.`,
   },
   {
     name: "DesignPod Design Review",
@@ -265,12 +185,12 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
     body: `Run a unified, evidence-first review of DesignPod webpages, slides, or UI deliverables — combining **Rendered DOM QA + Multimodal Screenshot Critique + P0/P1 Anti-AI-Slop Gate** over a single browser capture session (for full rubrics call \`skill_read({ name: "DesignPod Design Review", file: "references/visual-critique-rubric.md" })\` / \`references/anti-ai-slop.md\` / \`references/rendered-dom-qa.md\`).
 
 1. Read First & Mode Discipline:
-   - Inspect target canvas cards and source files with \`loom_read_canvas\` and \`loom_read_file\` before judging.
+   - Inspect target canvas cards and source files with \`loom_canvas_query\` (\`action: "overview" | "get_card" | "read_file"\`) before judging.
    - **Standalone review request**: report findings only — do NOT overwrite files unless asked to fix.
    - **Build-pipeline / fix request**: merge confirmed P0 + Top-3 visual defects into **1 single surgical repair pass** instead of fragmented multi-pass rewrites.
 
 2. Step 1 · Deterministic Rendered DOM QA (Multi-Viewport + 9 Runtime Anti-AI-Slop Guards):
-   - For HTML webpages, run \`loom_web_design_kit(action: "audit_webpage", file_path, capture_screenshots: true, check_tablet: true, check_mobile: true)\` (auto-inherits bound project \`DESIGN.md\` for reference-fidelity checks).
+   - For HTML webpages, run \`loom_webpage(action: "audit", file_path, capture_screenshots: true, check_tablet: true, check_mobile: true)\` (auto-inherits bound project \`DESIGN.md\` for reference-fidelity checks).
    - Treat \`horizontal-overflow\`, \`broken-image\`, \`unhydrated-icon\`, \`placeholder-text\`, \`low-contrast-text\`, \`hero-stuck-invisible\`, \`ref-polarity-mismatch\`, and runtime JS errors as **P0 Blockers**. Also resolve runtime DOM AI-slop hits (\`slop-deco-icon-circles\`, \`slop-filled-card-wall\`, \`slop-boxed-groups\`, \`slop-heavy-weight-overuse\`, \`slop-heavy-display-num\`, \`slop-ai-status-slop\`, \`slop-bilingual-leakage\`, \`mobile-input-zoom\`).
 
 3. Step 2 · Blind Screenshot Aesthetic Critique (4 Hard Vetoes + \`keep\` Strengths):
@@ -284,34 +204,7 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
 
 5. Step 4 · Severity-Ranked Report & 1-Pass Surgical Repair:
    - Rank confirmed issues strictly into **P0 阻断必修 / P1 明显体验伤 / P2 可选打磨** and cite cards as \`[卡片标题](canvas:<projectId>/<cardId>)\`.
-   - If 0 P0 and 0 P1 visual/slop flaws exist, return **PASS** immediately. When fixing is permitted, apply all P0 + Top-3 P1 fixes in **one** surgical \`loom_edit_canvas(action: "patch_webpage")\` (or file edit) and re-run \`audit_webpage\` once to verify P0 closure.`,
-  },
-  {
-    name: "DesignPod Storyboard",
-    description:
-      "Plan shot-by-shot storyboards, bind assets & batch-render（分镜脚本/角色绑定/批量出图）",
-    body: `Plan, cast-bind, and render visual storyboards and short-form video sequences on DesignPod.
-
-1. Shot-by-shot craft & asset continuity:
-   - Break scenes into clear beats specifying shot goal, framing/camera movement, lighting & mood, dialogue/caption, and duration.
-   - Maintain character, wardrobe, and product continuity by recalling reference sheets via Personal Library tools and binding them to the storyboard card via \`loom_card_tools(action: "bind_storyboard_assets", card_id, assets)\` (supports \`personal-asset:<id>\` auto-staging).
-2. Canvas editing & batch shot generation:
-   - Persist and refine structured shot lists with \`loom_edit_canvas\` (\`add_storyboard\` / \`update_storyboard\`).
-   - Batch-render missing or selected shot keyframes consistently from bound character/scene references via \`loom_card_tools(action: "generate_storyboard_shots", card_id, shot_indices?)\`.
-   - Generate motion clips with \`loom_generate_media\`, checking models via \`loom_list_media_models\` and using two reference frames with \`video_mode: "firstlast"\` when smooth start-to-end transitions are needed.`,
-  },
-  {
-    name: "DesignPod Brief & Compare",
-    description:
-      "Decompose briefs, compare options & track project decisions（需求拆解/方案对比/项目决策）",
-    body: `Turn ambiguous creative requests into clear scope, side-by-side trade-offs, and tracked project decisions.
-
-1. Clarify only high-leverage unknowns:
-   - When key direction is missing (audience, style direction, format, or deliverable scope), ask 2–4 crisp, non-redundant questions (using \`ask_user\` when available). If the user already specified enough to start cleanly, proceed without stalling.
-2. Structured comparison:
-   - When evaluating concepts, layouts, tools, or references, present a scannable comparison table highlighting strengths, risks, cost/effort, and a concrete recommendation.
-3. Sync project state:
-   - Record approved goals, audience, style constraints, todos, stage transitions, and active decisions (or rules to avoid) with \`loom_manage_project(action: "update_meta")\`.`,
+   - If 0 P0 and 0 P1 visual/slop flaws exist, return **PASS** immediately. When fixing is permitted, apply all P0 + Top-3 P1 fixes in **one** surgical \`loom_webpage(action: "patch")\` (or file edit) and re-run \`loom_webpage(action: "audit")\` once to verify P0 closure.`,
   },
   {
     name: "DesignPod Browser",
@@ -337,8 +230,7 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "DesignPod Web QA",
-    description:
-      "Dogfood & QA a live webpage for bugs, UX flaws & broken flows（网页质检/交互体验测试）",
+    description: "Dogfood & QA live webpages for bugs & UX flaws（网页质检/交互体验测试）",
     body: `Systematically explore and test a live web page or web app using \`loom_browser\` from a **stranger-perspective blind UX walk** — completely separate from aesthetic scoring — capturing repro-first canvas evidence for every issue.
 
 1. Stranger-Perspective Orientation (No Leading Assumptions):
@@ -352,55 +244,36 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "DesignPod Skill Creator",
-    description: "Create, update or assign custom local skills（自建/修改本地技能/助手技能分配）",
-    body: `Help the user design, refine, persist, and assign reusable **local/custom** Agent Skills cleanly while keeping DesignPod's three skill layers strictly isolated: **built-in skills**, **user local skills** (\`AgentSkill\`), and the **official marketplace** (use \`DesignPod Skill Market\` + \`loom_skill_marketplace\` — NEVER mix uninstalled marketplace skills into local/active lists).
+    description: "Author local skills, assign bots & install marketplace（自建技能/市场安装）",
+    body: `Help the user design, refine, persist, assign, and install Agent Skills cleanly while keeping DesignPod's three skill layers strictly isolated: **built-in skills**, **user local skills** (\`AgentSkill\`), and the **official marketplace** (NEVER mix uninstalled marketplace skills into local/active lists).
 
 1. Clarify only high-leverage unknowns:
-   - Discover \`loom_bot_skills\` via \`find_tool\` to inspect locally installed skills and which ones are enabled/disabled on the target assistant; load \`DesignPod Skill Market\` / call \`loom_skill_marketplace\` if searching official templates.
+   - Discover \`loom_skills\` via \`find_tool\` to inspect locally installed skills (\`action: "list"\`) and per-assistant toggles, or search/preview official templates (\`action: "search" | "preview"\`).
    - If the user's description already clearly covers the goal, trigger scenario, and desired output/style, draft and save the skill immediately without unnecessary back-and-forth.
    - If critical intent is missing (what deliverable it produces, key style/quality constraints, or step workflow), ask 2–3 crisp, focused questions first.
 2. Author clean, reusable SKILL.md recipes:
    - Choose a short, clear \`name\` (concise Chinese or kebab-case title, ≤40 chars) and a crisp one-sentence \`description\` describing *when* and *why* an assistant should use it.
    - Structure \`body\` with numbered execution steps, concrete quality criteria, and explicit anti-patterns to avoid.
    - Never hardcode secrets, API keys, account IDs, or private channel links into a reusable skill.
-3. Persist directly to the DesignPod skill library:
-   - **Create a new skill**: call \`skill_create({ name, description, body })\` directly — it immediately saves into the user's space skill library (\`source: "user"\`) and appears under **灵感发现 → 技能 → 我的 → 我创建的**.
-   - **Modify an existing personal skill**: call \`skill_read({ name })\` first to inspect the current recipe, then apply the requested changes via \`skill_update({ name, newName?, description?, body? })\`. Built-in skills are read-only; if the user wants a customized version of a built-in skill, create a new personal skill via \`skill_create\`.
-   - **Assign or toggle skills per assistant**: call \`loom_bot_skills(action: "assign" | "unassign", skill_name | skill_names, bot_id?)\` to enable or disable already-installed skills on a specific assistant cleanly.
-   - **Delete a personal skill**: only call \`skill_delete({ name })\` after explicit user confirmation.
+3. Persist, assign, or install from Official Marketplace:
+   - **Create / update local skill**: call \`skill_create({ name, description, body })\` (saves into **灵感发现 → 技能 → 我的 → 我创建的**); to modify an existing personal skill, call \`skill_read({ name })\` first then \`skill_update\`. Built-in skills are read-only; fork via \`skill_create\`. Delete only after explicit confirmation (\`skill_delete\`).
+   - **Assign or toggle per assistant**: call \`loom_skills(action: "assign" | "unassign", skill_name | skill_names, bot_id?)\`.
+   - **Install from Official Marketplace**: call \`loom_skills(action: "search" | "preview", ...)\` first, summarize the skill, and call \`loom_skills(action: "install", slug, custom_name?, assign_to_bot?: true, confirm: true)\` ONLY after explicit user confirmation.
 4. Confirm clearly after saving:
-   - Report the saved skill name as \`/<name>\`, summarize its workflow in 1–2 plain sentences, and tell the user it is now live in **灵感发现 → 技能 → 我的 → 我创建的** and ready to invoke via \`/<name>\` or assign to assistants.`,
-  },
-  {
-    name: "DesignPod Skill Market",
-    description:
-      "Browse, preview & install official marketplace skills with confirmation（官方技能市场搜索/预览/安装）",
-    body: `Browse, preview, and install skills from DesignPod's Official Skill Marketplace (\`官方技能广场\`) using \`loom_skill_marketplace\` (discover via \`find_tool\`), keeping marketplace browsing strictly separated from active local skills until explicitly installed.
-
-1. Strict Three-Layer Isolation:
-   - **Built-in skills**: always present in DesignPod core.
-   - **User local skills**: custom or installed skills in the user's space (managed via \`skill_create/update/delete\` + \`loom_bot_skills\`).
-   - **Official Marketplace**: curated catalog of 100+ official recipes queried ONLY via \`loom_skill_marketplace\`. NEVER pretend an uninstalled marketplace skill is already active locally.
-2. Search & preview before installing:
-   - Call \`loom_skill_marketplace(action: "search", query?, category?, limit?)\` to find candidate marketplace skills (each item reports \`installed: true | false\`).
-   - Call \`loom_skill_marketplace(action: "preview", slug)\` to inspect its full \`SKILL.md\` instructions and sample prompts before recommending installation.
-3. Explicit confirmation gate on install:
-   - Call \`loom_skill_marketplace(action: "install", slug, custom_name?, assign_to_bot?: true, confirm: true)\` ONLY after presenting the skill summary and getting the user's explicit confirmation (without \`confirm: true\`, the tool safely returns \`requiresConfirmation: true\`).
-   - After installation, manage per-assistant enablement cleanly via \`loom_bot_skills(action: "list" | "assign" | "unassign")\`.`,
+   - Report the saved/installed skill name as \`/<name>\`, summarize its workflow in 1–2 plain sentences, and tell the user it is ready to invoke via \`/<name>\` or assign to assistants.`,
   },
   {
     name: "DesignPod Workflow Creator",
-    description:
-      "Design, convert from canvas, run & control DesignPod workflows（工作流编排/画布转工作流/审批重跑）",
-    body: `Help the user turn a creative or operational need into a real, clean, runnable DesignPod workflow using native workflow tools. Call \`loom_save_workflow\` directly (native Tier-1 tool — no \`find_tool\` needed) to create, update, or convert a canvas project into a workflow. Discover \`loom_list_workflows\` / \`loom_run_workflow\` via \`find_tool\` + \`use_tool\` to query workflows, match intents, list official presets, start runs, inspect status, approve steps, rerun steps, or cancel runs. NEVER use terminal or shell commands to inspect or edit workflows.
+    description: "Design, convert from canvas, run & steer workflows（工作流编排/画布转工作流）",
+    body: `Help the user turn a creative or operational need into a real, clean, runnable DesignPod workflow using native \`loom_workflow\` (Tier-1 tool — no \`find_tool\` needed) for querying capabilities/presets/flows, authoring/patching/converting from canvas, and starting/controlling runs. NEVER use terminal or shell commands to inspect or edit workflows.
 
 1. Match existing flows, presets, or convert from canvas before designing from scratch:
-   - Call \`loom_list_workflows(action: "capabilities")\` when the user asks what workflows can do or before configuring models/channels/assets; call \`action: "match_intent"\` for recurring chat intents, \`action: "list_presets"\` for official presets, or \`action: "list"\` / \`action: "get"\` (\`workflow_id\`) to inspect existing flows.
-   - **Canvas → Workflow (\`from_canvas_project\`)**: When the user asks to turn cards/connections on the active (or a named) canvas into a reusable workflow, call \`loom_save_workflow(from_canvas_project: "active" | projectId, node_ids?, name?)\` directly.
+   - Call \`loom_workflow(action: "capabilities")\` when the user asks what workflows can do or before configuring models/channels/assets; call \`action: "match_intent"\` for recurring chat intents, \`action: "list_presets"\` for official presets, or \`action: "list"\` / \`action: "get"\` (\`workflow_id\`) to inspect existing flows.
+   - **Canvas → Workflow (\`from_canvas_project\`)**: When the user asks to turn cards/connections on the active (or a named) canvas into a reusable workflow, call \`loom_workflow(action: "save", from_canvas_project: "active" | projectId, node_ids?, name?)\` directly.
    - If critical intent is genuinely missing for a brand-new flow (trigger mode, target deliverable formats, or whether a human approval gate is needed), ask 2–3 crisp questions first.
    - Pre-flight checks before saving:
-     * If the workflow includes \`image\` or \`video\` artifacts, call \`loom_list_media_models\` first and pick an **already-configured** model ID.
-     * If the user mentions saved brand guides, templates, or reference images, call \`loom_search_library_assets\` and bind real \`assetIds\`.
+     * If the workflow includes \`image\` or \`video\` artifacts, call \`loom_media(action: "list_models")\` first and pick an **already-configured** model ID.
+     * If the user mentions saved brand guides, templates, or reference images, call \`loom_library(action: "search")\` and bind real \`assetIds\`.
    - Map every workflow cleanly into up to 5 stages (keep it lean — typically 3–8 nodes, never add filler nodes):
      **Input** (\`trigger\` + optional \`asset\`) → **AI Reasoning** (\`llm\`) → **Human Gate / Routing** (\`approval\` / \`condition\`) → **Multi-modal Deliverables** (\`artifact\`) → **Closure** (\`notify\`).
 
@@ -445,7 +318,7 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
      * For \`channel\`: optional \`config.targetBotId\`.
      * For \`messaging\`: first call \`loom_notification(action: "list_channels")\` to inspect real configured \`channelIds\` (never invent channel IDs); for \`webhook\`: real \`config.webhookUrl\` only.
    - **\`browser\` (自动浏览节点)**: \`config.url\` (supports \`{{input}}\` / \`{{prev}}\`), \`config.action\` (\`"open"\` | \`"snapshot"\` | \`"extract"\` | \`"screenshot"\`), optional \`config.instruction\`.
-   - **\`tool\` (通用工具节点)**: \`config.toolName\` (DesignPod tool name excluding \`loom_run_workflow\`), \`config.args\` (object with template interpolation).
+   - **\`tool\` (通用工具节点)**: \`config.toolName\` (DesignPod tool name excluding \`loom_workflow\`), \`config.args\` (object with template interpolation).
    - **\`canvas_op\` (画布编排节点)**: \`config.operation\` (\`"upsert_card"\` | \`"touch_card"\` etc.), \`config.args\`.
    - **\`subworkflow\` (子工作流复用节点)**: \`config.workflowId\`, optional \`config.triggerInput\` (guards cycles & depth <= 3).
    - **\`note\` (批注便签)**: non-executing annotation card (\`config.text\`); never wire edges into or out of a \`note\`.
@@ -455,7 +328,7 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
    - **Always wire fallback branches**: every \`condition\` node should wire at least 2 outgoing branches (e.g., \`yes\` to production artifacts, \`no\` to either a bounded loop-back to the upstream \`llm\` node OR a \`notify\` fallback).
    - **Deterministic routing**: when an \`llm\` feeds a \`condition\`, instruct the \`llm\` to produce structured sections or an explicit pass/fail verdict so routing never misfires.
    - **Never fabricate IDs or secrets**: never invent fake \`assetIds\`, \`channelIds\`, or webhook URLs.
-   - **Let \`loom_save_workflow\` auto-layout**: keep \`auto_layout: true\` (default) so cards render left-to-right with zero overlap in both the Workflows editor and Canvas.
+   - **Let \`loom_workflow\` auto-layout**: keep \`auto_layout: true\` (default) so cards render left-to-right with zero overlap in both the Workflows editor and Canvas.
 
 4. Proven Archetype Blueprints (adapt, don't copy blindly):
    - **品牌视觉 / 落地页提案流**: \`trigger(manual, includeCanvasContext: true)\` + \`asset(品牌规范)\` → \`llm(双方向企划)\` → \`approval(ai, 2题)\` → \`condition(yes/no)\` → parallel \`artifact(document)\` + \`artifact(webpage)\` + \`artifact(image)\` → \`notify(file)\` (and \`no\` → \`notify\`).
@@ -464,9 +337,9 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
    - **对话快捷接管流**: \`trigger(chat, scenario)\` → \`llm\` → \`artifact(slides or webpage)\`.
 
 5. Save, Canvas-Embed & Control Runs Cleanly:
-   - Persist directly via \`loom_save_workflow\`: omit \`workflow_id\` to create a new flow, pass \`workflow_id\` with \`action: "patch"\` (\`patch_nodes\` / \`add_nodes\` / \`remove_node_ids\` / \`add_edges\` / \`remove_edge_ids\`) for surgical refinements without disturbing untouched nodes, \`action: "duplicate"\` / \`"delete"\` for lifecycle ops, or \`from_canvas_project\` / \`node_ids\` to convert a canvas subgraph.
-   - **Workflow → Canvas embedding & execution**: call \`loom_run_workflow(action: "start", workflow_id, trigger_input?, project_id?)\`. Passing \`project_id\` (or running inside a Canvas flow frame) delivers \`artifact\` nodes directly onto the canvas without duplicate cards.
-   - **Runtime inspection & step control (\`loom_run_workflow\`)**:
+   - Persist directly via \`loom_workflow\`: use \`action: "save"\` omitting \`workflow_id\` to create a new flow, pass \`workflow_id\` with \`action: "patch"\` (\`patch_nodes\` / \`add_nodes\` / \`remove_node_ids\` / \`add_edges\` / \`remove_edge_ids\`) for surgical refinements without disturbing untouched nodes, \`action: "duplicate"\` / \`"delete"\` for lifecycle ops, or \`from_canvas_project\` / \`node_ids\` to convert a canvas subgraph.
+   - **Workflow → Canvas embedding & execution**: call \`loom_workflow(action: "start", workflow_id, trigger_input?, project_id?)\`. Passing \`project_id\` (or running inside a Canvas flow frame) delivers \`artifact\` nodes directly onto the canvas without duplicate cards.
+   - **Runtime inspection & step control (\`loom_workflow\`)**:
      * \`action: "get_status"\` (\`run_id\`) — read live step states and any pending \`approvalQuestions\`.
      * \`action: "approve_step"\` (\`run_id\`, \`node_id?\`, \`answers?\` / \`multi_answers?\` / \`skipped?\` / \`regenerate?\` / \`custom_note?\`) — submit the user's approval decision or bounce back to regenerate.
      * \`action: "rerun_step"\` (\`run_id\`, \`node_id\`, \`cascade?\`) — re-execute from a specific node onward.
@@ -474,30 +347,16 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
    - After saving, report the workflow **name**, a plain-language **step-by-step summary**, any required setup notes, and remind the user they can open **工作流编排**, click **画布左侧「置入工作流」** to spread/run it right inside any canvas project, or run and steer it right here in chat.`,
   },
   {
-    name: "DesignPod Document",
-    description: "Author structured PRDs/reports & export PDF or HTML（长文档/PRD/研报撰写与导出）",
-    body: `Create, refine, and export crisp long-form documents, PRDs, research reports, and editorial copy on the DesignPod canvas.
-
-1. Author cleanly & decisively:
-   - Use \`loom_generate_artifact(format: "document", title, prompt)\` on Turn 1 when drafting substantive docs, PRDs, or scripts onto canvas, or \`loom_write_file\` (\`sources/text/<name>.md\`) when exact text is ready.
-   - Structure with scannable headings, executive summary upfront, concrete decision tables/lists, and zero fluff or fabricated metrics.
-2. Refine & export deliverables:
-   - Update existing document files directly via \`loom_write_file\` using the same \`card_id\` / \`path\` instead of spawning duplicate cards.
-   - To hand off printable/shareable files, discover \`loom_export_artifact\` via \`find_tool\` and call \`format: "pdf"\` or \`format: "html"\` with the document \`card_id\` or \`file_path\`.`,
-  },
-  {
     name: "DesignPod Whiteboard",
-    description:
-      "Studio-grade whiteboards with widescreen layouts, visual restraint & zero-loop discipline（思维白板/多阶段流程图/架构分层/四象限/时间轴/导图）",
+    description: "Studio whiteboards: widescreen layouts & zero-loop craft（思维白板/流程图/导图）",
     body: `Build publication-grade interactive Reasoning Whiteboards (\`outputs/sketches/<name>.reasoning.json\`, native \`loom-whiteboard-v3\` format) using the dedicated Tier-1 tool \`loom_whiteboard\`. Open whiteboards hot-reload automatically.
 
-1. Match Diagram Type to Human Reading Logic (Unified Studio Diagram Engine — Zero Overlap, Zero Crooked Lines):
-   - **System architecture / multi-stage workflow / product experience flow (DEFAULT)** → \`loom_whiteboard(action: "draw_diagram", title, replace_board: true, diagram: { type: "architecture", direction: "LR", title, groups, nodes, edges })\`:
-     - Include **2–4 stage \`groups\`** (use \`"row": 1\`, \`"row": 2\` to wrap multi-stage pipelines cleanly across balanced rows with an outer rounded corridor bus!), a top \`"variant": "supply"\` group whenever shared libraries/assets/specs/data feed downstream stages, **8–16 crisp nodes** with \`title\` + concise \`subtitle\`, \`"kind": "focus"\` on 2–3 key milestones (obsidian border), \`"kind": "decision"\` on 1–2 genuine branching/QA gates, parallel stacked cards where tasks run concurrently, and \`"kind": "muted"\` + \`"role": "loop"\` / \`"style": "dashed"\` for clarification/fallback/QA-repair sub-lanes tucked neatly below the main spine.
-   - **Small linear flow (≤ 6 steps, no groups)** → \`loom_whiteboard(action: "draw_diagram", diagram: { type: "flow", direction: "LR"|"TD", nodes, edges })\` (auto-wraps wide chains into 2 balanced rows).
-   - **Brainstorming / taxonomy / IA / mind map** → \`loom_whiteboard(action: "draw_diagram", diagram: { type: "tree", direction: "LR", root: { title, subtitle?, children: [...] } })\` (compiles to a native collapsible Plait mind map) or \`draw_mindmap\` for incremental branch edits (\`append_to_topic\` / \`update_topic\` / \`delete_topic\` / \`add_summary\`).
+1. Choose the right \`loom_whiteboard\` action (shares the studio \`architecture\` / \`flow\` / \`tree\` diagram schema — zero overlap, zero crooked lines):
+   - **Multi-stage architecture / workflow / experience flow (DEFAULT)** → \`loom_whiteboard(action: "draw_diagram", title, replace_board: true, diagram: { type: "architecture", direction: "LR", title, groups, nodes, edges })\` (supports multi-row \`row: 1|2\` corridor wrapping, top \`variant: "supply"\` lane, and \`role: "loop"\` / dashed recovery lanes).
+   - **Small linear flow (≤ 6 steps, no groups)** → \`draw_diagram\` with \`type: "flow"\` (\`LR\`|\`TD\`).
+   - **Mind map / IA / taxonomy** → \`draw_diagram\` with \`type: "tree"\` (compiles to native collapsible Plait mind map), or \`draw_mindmap\` for incremental branch edits (\`append_to_topic\` / \`update_topic\` / \`delete_topic\` / \`add_summary\`).
    - **2×2 comparison / SWOT matrix or milestone timeline** → \`draw_flowchart\` with \`diagram_type: "matrix"\` (4 groups) or \`"timeline"\`.
-   - **NEVER supply manual x/y coordinates** — the unified engine guarantees CJK text measuring, Swiss column alignment, supply-lane docking, corridor routing, and zero crossings.
+   - **NEVER supply manual x/y coordinates** — the deterministic engine handles CJK text measuring, column alignment, corridor routing, and zero crossings.
 
 2. Editorial Visual Aesthetics & Information Restraint:
    - **No Diamond Inflation**: Use \`kind: "decision"\` ONLY for **1–2 genuine branching or loopback gates** across the entire diagram.
@@ -510,158 +369,31 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
    - Use \`add_elements\` only to append standalone \`text\` titles, \`note\` callouts, workspace \`image\` nodes (\`image_path\`), or extra connectors; use \`inspect\` + \`update_element\` / \`delete_elements\` only when the user explicitly asks for a surgical edit to an existing board.`,
   },
   {
-    name: "DesignPod Table",
-    description: "Author CSV tables, surgical cell edits & export（数据表格/CSV精准修改与导出）",
-    body: `Create, surgically edit, and export structured data tables (\`outputs/tables/<name>.csv\`) on the DesignPod canvas.
-
-1. Author valid RFC-4180 CSV:
-   - Create tables via \`loom_write_file\` (\`path: "outputs/tables/<name>.csv"\`, \`card_title\`, quoted CSV \`text\`) or \`loom_upsert_canvas_card(kind: "table", title, content)\`. Keep column headers clear, consistent, and free of placeholder fluff.
-2. Surgical edits without rewriting whole files:
-   - Discover \`loom_card_tools\` via \`find_tool\` and use \`action: "patch_table"\` with \`table_action\` (\`add_row\`, \`update_cell\`, \`update_row\`, \`delete_row\`, \`add_column\`, \`delete_column\`, \`sort\`) to inspect or mutate exact rows/cells safely.
-3. Multi-format export:
-   - Discover \`loom_export_artifact\` via \`find_tool\` and call \`format: "csv" | "tsv" | "json"\` when the user needs downloadable spreadsheet or structured JSON deliverables.`,
-  },
-  {
-    name: "DesignPod Video Edit",
-    description:
-      "Assemble clip timelines, markers, audio & export video（视频剪辑/时间轴/配乐导出）",
-    body: `Manage multi-track video clip timelines (\`outputs/clips/<name>.clip.json\`) and render finished videos on the DesignPod canvas.
-
-1. Discover & build timelines:
-   - Discover \`loom_edit_clip\` via \`find_tool\`. Start a project with \`action: "create"\` (\`title\`, initial \`clips\`, optional \`width\`/\`height\`/\`export_format\`), which places an interactive Clip Editor card on canvas.
-2. Timeline surgical operations:
-   - Use \`add_clip\`, \`update_clip\` (\`start\`, \`source_in\`, \`duration\`, \`track\`, \`volume\`, \`muted\`, \`fit\`, \`fade_in\`, \`fade_out\`, \`playback_rate\`), \`remove_clip\`, \`reorder_clips\`, \`add_marker\`, \`remove_marker\`, and \`set_settings\`.
-   - Always pass real workspace paths from video/image/audio cards; normalize pacing and volume balance before rendering.
-3. Export finished render:
-   - Call \`loom_edit_clip(action: "export_video", card_id, output_path?, place_on_canvas: true)\` to concatenate and render the final \`mp4\`/\`webm\`/\`mov\` video via ffmpeg onto the canvas.`,
-  },
-  {
     name: "DesignPod Music & Sound",
-    description:
-      "Compose AI music, vocal tracks, BGM & SFX onto audio cards（AI音乐/人声/配乐/音效）",
+    description: "Compose AI music, vocals, BGM & SFX audio cards（AI音乐/人声/配乐/音效）",
     body: `Compose original background music, vocal tracks, trailers, and soundscapes directly onto native DesignPod canvas audio cards.
 
 1. Check ready music models:
-   - Discover \`loom_list_media_models\` and call with \`surface: "music"\` to inspect available music engines and supported durations (\`musicLengthsSec\`, typically \`15s–180s\`). Use \`loom_media_tasks\` to track long audio renders.
+   - Call \`loom_media(action: "list_models", surface: "music")\` to inspect available music engines and supported durations (\`musicLengthsSec\`, typically \`15s–180s\`). Use \`loom_media(action: "list_tasks" | "get_task")\` to track long audio renders.
 2. Prompt recipes by track intent:
    - **Instrumental BGM / Trailer**: specify \`[Genre & Era] + [Lead/Backing Instruments] + [BPM & Rhythm] + [Dynamic Arc: intro→drop→outro] + [Mix Space]\`.
    - **Vocal Song with Lyrics**: structure clear \`[Verse]\`, \`[Chorus]\`, \`[Bridge]\` sections with vocal timbre, harmony, and language cues.
    - **Short SFX / Sting**: pass short \`length\` (\`5–15s\`) with tactile acoustic texture and clean decay tail.
 3. Canvas & video integration:
-   - Call \`loom_generate_media(kind: "music", prompt, length?)\`, which places a native playable \`audio\` card onto canvas by default (or pass \`place_on_canvas: false\` for workspace-only audio), ready to drop straight into a \`loom_edit_clip\` timeline.`,
-  },
-  {
-    name: "DesignPod Design System",
-    description:
-      "Extract, audit, version, export & apply DESIGN.md systems（设计系统提取/审计/版本/导出）",
-    body: `Manage, extract, audit, version, export, and apply brand design systems (\`DESIGN.md\`) using \`loom_design_system\` and \`loom_card_tools\`.
-
-1. Discover & read specs with 6-axis precision (and cross-search Brand Inspiration):
-   - Always map explicit style cues (light/dark, brand hue, industry, layout, font temperament) onto the structured 6-axis filters of \`loom_design_system(action: "list", query?, source?: "all" | "preset" | "custom", tone?: "all" | "light" | "dark", color_hue?, domain?, style?, layout?, font_style?)\` instead of dumping everything into free-text \`query\`.
-   - Call \`loom_design_system(action: "get", asset_id)\` to read the full \`DESIGN.md\`, \`tokensCss\`, and version history (\`versions\`).
-2. Extract v4.0 specs from webpages, browsers, images, or videos:
-   - **Webpage URL**: \`extract_url(url, capture_mode?: "quick" | "deep", name?)\` — outputs v4.0 \`DESIGN.md\` with auto-captured hero cover screenshot.
-   - **Logged-in browser page**: use \`loom_browser\` first to reach the target page, then call \`extract_browser(session_id, capture_mode?, name?)\` for v4.0 \`DESIGN.md\` + cover capture.
-   - **Reference screenshot / visual**: \`extract_image(file_path, capture_mode?, name?)\` (supports \`personal-asset:<id>\` or workspace image path) to reverse-engineer palette, polarity, and visual DNA into v4.0 \`DESIGN.md\` under 「我的提取」.
-   - **Reference motion / video clip**: \`extract_video(file_path, capture_mode?, name?)\` to extract color & motion tokens from video keyframes.
-   - **Markdown import**: \`import_markdown(markdown, name?)\`.
-3. Audit quality, iterate versions & safeguard deletes:
-   - Call \`audit(asset_id | markdown)\` to inspect WCAG contrast gates, light/dark token symmetry, font fallbacks, and actionable fix recommendations.
-   - Update specs via \`patch(asset_id, markdown?, name?, description?)\` and revert mistakes cleanly via \`rollback(asset_id, version_id)\`.
-   - Only delete user-created specs after explicit confirmation via \`delete(asset_id, confirm: true)\`; official curated presets are protected.
-4. Apply multimodally on canvas & export tokens:
-   - Lock \`design_system_id\` on \`loom_generate_artifact\` (automatically hydrates both full \`DESIGN.md\` tokens AND the spec's cover visual directly to the multimodal generator), or place a live Design System card wired to target cards via \`loom_card_tools(action: "place_design_system", design_system_id, target_card_ids?)\`.
-   - Export developer-ready \`DESIGN.md\`, \`tokens.css\`, or \`design-tokens.json\` via \`loom_design_system(action: "export", asset_id, format?: "css" | "json" | "markdown" | "all", output_path?)\`.`,
-  },
-  {
-    name: "DesignPod Inspiration",
-    description:
-      "Search visual, web & brand inspiration galleries & pin refs（灵感广场/网页灵感/品牌灵感）",
-    body: `Explore DesignPod's Inspiration Center (\`灵感广场 / 网页灵感 / 品牌灵感 / 行业资讯\`) via \`loom_inspiration\` (directly available core tool), keeping it strictly separate from the user's saved \`创作资料库\` (\`DesignPod Library\`).
-
-1. Discover live channels dynamically & choose the right track:
-   - **Dynamic Schema (\`get_schema\`)**: call \`loom_inspiration(action: "get_schema")\` whenever you want the exact live channel list (\`visual\`, \`web\`, \`slides\`, \`dataviz\`) and their server-maintained categories, styles, tones, hues, and item counts (never guess hardcoded categories).
-   - **Visual / Pure-Aesthetic Gallery**: call \`search_gallery\` with aesthetic query \`q\`, \`domain\` (\`editorial_poster\` | \`object_space\` | \`portrait_char\` | \`illus_graphic\`), \`exclude_words\` (anti-copy subject exclusion), optional visual craft filters (\`purpose\`, \`style\`, \`aspect\`, \`tone\`, \`skeleton\`, \`angle\`, \`has_text\`, \`colors: [{ hex, pct? }]\`), then call \`get_gallery_item(item_id, search_id)\` to read the picked item's full 6-dimension aesthetic DNA or \`similar_gallery(item_id, channel?, q?, mix_alpha?)\` for Pinterest-style visual siblings & Image+Text Remix across any channel.
-   - **Web UI, Apps, Slides & Dataviz**: all three channels run on the same unified cloud hybrid search engine (\`search_web\`, \`search_slides\`, \`search_dataviz\`, plus \`similar_gallery(channel: "web"|"slides"|"dataviz", item_id)\`); for full-site desktop websites & landing pages, call \`loom_design_system(action="list", ...)\` first.
-   - **Design & AI News / Digest**: call \`read_news\` (\`category: "design" | "ai" | "all"\`, \`q\`, \`refresh?\`) or \`read_ai_digest\`.
-2. Closed-loop hand-off onto canvas, generation, or Design System:
-   - **Moodboard / live browsing**: call \`loom_inspiration(action: "add_to_canvas", ...)\` with \`card_kind: "image"\` (\`item_id\` or \`url\`, \`title\`, \`prompt?\`) to place a reference image card, or \`card_kind: "browser"\` (\`browser_url\`, \`title\`) to spawn an interactive live webpage reference card.
-   - **User-picked reference generation**: ONLY when the user explicitly asked to browse/pick visual references first, pass their chosen item via \`reference_images: ["inspiration:gallery:<id>"]\` to \`loom_generate_media\`; for direct generation requests without pre-browsing, skip this skill and call \`loom_generate_media\` directly.
-   - **Style-system replication**: when the user wants to replicate an entire showcase's visual system onto new pages, pass its \`liveUrl\` or screenshot into \`loom_design_system(action: "extract_url" | "extract_image")\` to build a v4.0 \`DESIGN.md\`, then bind \`design_system_id\` on \`loom_generate_artifact\`.`,
-  },
-  {
-    name: "DesignPod Daily Report",
-    description:
-      "Read, generate & configure AI & Design Daily Reports（每日设计日报/AI日报/资讯源管理）",
-    body: `Read, generate, and configure DesignPod's AI & Design Daily Reports (\`每日设计日报 / 每日 AI 日报\`) using \`loom_inspiration\`.
-
-1. Read & browse reports:
-   - Call \`loom_inspiration\` directly (no \`find_tool\` needed).
-   - Use \`list_daily_reports(kind?: "design" | "ai", limit?)\` to see available editions, and \`get_daily_report(kind?, date?, version?)\` to read curated highlights, takeaways, and source links.
-2. Trigger fresh synthesis & monitor progress:
-   - Call \`generate_daily_report(kind?: "design" | "ai", date?, force?)\`, then check \`get_daily_report(job_id)\` when tracking completion.
-3. Configure feeds & schedule preferences:
-   - Use \`manage_sources(kind?, sources?, disabled?, opted_in?, enabled?)\` to inspect or update subscribed RSS/community sources and automatic daily report generation toggles.`,
+   - Call \`loom_media(action: "generate", kind: "music", prompt, length?)\`, which places a native playable \`audio\` card onto canvas by default (or pass \`place_on_canvas: false\` for workspace-only audio), ready to drop straight into a \`loom_clip\` timeline.`,
   },
   {
     name: "DesignPod Figma",
-    description:
-      "Import .fig files or live Figma links via MCP into canvas & DESIGN.md（Figma导入/还原页面/提取规范）",
+    description: "Import .fig files or Figma links into canvas & DESIGN.md（Figma导入/还原）",
     body: `Import offline Figma design archives (\`.fig\` / \`.jam\` / \`.deck\`) or inspect live Figma URLs via connected MCP servers to extract tokens and build high-fidelity canvas deliverables.
 
-1. Offline \`.fig\` / \`.jam\` / \`.deck\` Import (\`loom_import_figma\`):
-   - Discover \`loom_import_figma\` via \`find_tool\`. Pass the workspace or local file path (\`file_path\`, \`notes?\`, \`project_id?\`, \`place_on_canvas?: true\`).
-   - \`loom_import_figma\` unpacks \`tree.json\`, \`tokens.json\`, \`assets/\`, \`thumbnail.png\`, and \`DESIGN-context.md\` directly into the workspace and places the context doc + preview thumbnail onto the canvas.
-   - Next step: read \`DESIGN-context.md\` / \`tokens.json\` via \`loom_read_file\`, optionally distill them into a reusable \`DESIGN.md\` with \`loom_design_system(action: "import_markdown")\`, or reconstruct the page via \`loom_generate_artifact\`.
-2. Online Figma URL (Figma MCP):
-   - First check \`find_tool\` for connected Figma MCP tools (e.g. Figma Desktop MCP or Official Figma Dev Mode MCP).
-   - If no Figma MCP server is connected yet, honestly guide the user to connect Figma MCP in **设置 → MCP 集成**（或直接导出本地 \`.fig\` 文件发在对话里，由 \`loom_import_figma\` 离线解析导入）。`,
-  },
-  {
-    name: "DesignPod Team & Delegation",
-    description:
-      "Coordinate subagents, specialist bots, group handoffs & fleets（多助手协作/子代理并行/群聊转交/编队）",
-    body: `Coordinate multi-assistant collaboration cleanly by picking the exact mechanism for the job instead of mixing up subagents, bots, group handoffs, and workflows.
-
-1. Choose the right collaboration mode:
-   - **\`run_subagent\` (Temporary parallel worker)**: Best for parallel research, independent subtasks, or specialized analysis within the current task. Define a clear scope and expected return payload; never spawn a bot and a subagent for the same subtask.
-   - **\`message_bot\` / \`handoff_to_bot\` / \`post_to_group\` (Existing teammate / group chat)**: Use when another specialist bot already owns that domain or when transferring responsibility visibly inside a group conversation.
-   - **\`spawn_bot\` / \`update_bot\` / \`loom_bot_skills\` (Permanent team expansion & capability assembly)**: Create a persistent role-specific assistant, update its instructions/model, and assign only relevant local skills via \`loom_bot_skills\`.
-   - **\`loom_save_workflow\` (Repeatable multi-stage pipeline)**: When the user wants a reusable visual DAG that runs repeatedly with human gates and canvas outputs, author a Workflow instead of ad-hoc delegation.
-2. Clean delegation brief contract:
-   - Always pass exact workspace paths, project IDs, and done criteria so downstream teammates/subagents never guess missing context or duplicate existing work.`,
-  },
-  {
-    name: "DesignPod Automation & Routines",
-    description:
-      "Choose Routines vs scheduled Workflows, manage IM notifications & habits（定时任务/通知渠道推送/创作习惯边界）",
-    body: `Orchestrate recurring tasks, external IM/Webhook notifications, and persistent assistant Creative Habits without confusing them with general memory.
-
-1. Routines (\`schedule_create\`) vs. Scheduled Workflows (\`loom_save_workflow\`):
-   - **Use \`schedule_create\` / \`schedule_list\` / \`schedule_update\`** for lightweight recurring reminders, single-assistant check-ins, inbox/news digests, or chat follow-ups.
-   - **Use \`loom_save_workflow(triggerType: "schedule")\`** for multi-step creative pipelines (AI drafting → image/webpage/doc artifact generation onto canvas → conditional checks → multi-channel delivery). Remember unattended scheduled workflows must omit interactive \`approval\` nodes unless intentional pausing is desired.
-2. External Notification Delivery (\`loom_notification\`):
-   - Discover \`loom_notification\` via \`find_tool\`. Call \`action: "list_channels"\` first to inspect real configured channels (Feishu, DingTalk, WeCom, Slack, Telegram, Webhook) — pass their real IDs into workflows or notifications.
-   - Before calling \`loom_notification(action: "send", ...)\`, summarize recipients + message content and get explicit user confirmation (\`confirm: true\`). Never leak raw webhook secrets.
-3. Creative Habits (\`loom_habits\`) vs. Durable Memory (\`remember\`):
-   - Use **\`loom_habits\`** (\`list\` / \`propose\` / \`confirm\` / \`reject\` / \`delete\`) for recurring visual/copy preferences, banned patterns, aspect ratios (\`image_ratio\`), and default export formats (\`export_format\`) visible in the assistant's **创作习惯** panel.
-   - Use **\`remember\` / \`save_memory\`** for user profile facts, team/project background, and ongoing context — plus native email/calendar/reminder/vault tools when those domains are directly requested.`,
-  },
-  {
-    name: "DesignPod MCP & Integrations",
-    description:
-      "Connect external MCP servers (Figma/Notion/GitHub/Linear) or expose DesignPod MCP Server（外部MCP接入与排错/对外开放 DesignPod MCP）",
-    body: `Connect external MCP servers cleanly inside DesignPod and help external agents connect to DesignPod's own MCP Server (\`@designpod/mcp-server\`).
-
-1. Discover existing & built-in catalog apps first:
-   - Always call \`find_tool\` before assuming an integration is missing — both already-connected MCP servers AND DesignPod's built-in 48-app catalog (MasterGo, Figma, Pixso, Lanhu, Google Stitch, Google Workspace Drive/Docs/Sheets/Slides/Gmail/Calendar, Feishu, DingTalk, WeCom, Notion, Linear, GitHub, etc.) appear there.
-   - Whenever the user asks whether DesignPod supports an app, shares a link to an unconnected app, or asks to read/sync from one that is not yet connected, immediately call \`connect_app(app: "<id>")\` in the same turn so an interactive card pops up right in chat for one-click OAuth, QR sign-in, or encrypted token setup instead of stopping at text.
-2. Connect or remove external MCP servers (MCP Client):
-   - Discover \`add_mcp_server\` / \`remove_mcp_server\` via \`find_tool\` when the user provides a server URL/command to connect (e.g. Figma Dev Mode / Desktop MCP, GitHub, Notion, Linear, Feishu/Lark, or custom HTTP/SSE/stdio endpoints).
-   - Never ask the user to paste raw API tokens or OAuth secrets in plain chat text; use OAuth approval flows or \`request_secret\`, and end with a concise sentence asking the user to approve if an approval card is shown.
-   - If an external MCP tool fails with 401/403 or timeout, report the exact failure reason clearly and guide the user to re-authorize or check **设置 → MCP 集成**.
-3. Expose DesignPod to External Coding Agents (\`@designpod/mcp-server\`):
-   - When the user wants Claude Code, Codex, OpenClaw, or Cursor to read/write DesignPod canvases, search & stage Personal Library assets (\`loom_library_search\` with \`folder_id\`/\`space_id\` + \`loom_library_use_asset\`), inspect media models/tasks, match workflows, 6-axis filter \`DESIGN.md\` systems (\`loom_design_system_list\` / \`get\`), or search Visual/Web/Brand Inspiration galleries (\`loom_inspiration_search\` / \`web_search\` / \`brand_search\`), guide them to configure the stdio server \`@designpod/mcp-server\` (\`loom-mcp-server --data-dir <DESIGNPOD_DATA_DIR>\`).`,
+1. Online Figma Link & Offline \`.fig\` Import (\`loom_canvas(action: "import_figma")\`):
+   - **Online Figma URL (DEFAULT for \`figma.com/design/...\` links)**: call \`loom_canvas(action: "import_figma", url: "https://www.figma.com/design/...", notes?, project_id?, place_on_canvas?: true)\`. It fetches the node tree, tokens, images, and preview using the user's connected Figma PAT and places the context + preview cards onto the canvas. If it returns \`FIGMA_TOKEN_REQUIRED\`, immediately call \`connect_app(app: "figma")\` so the user can enter their Figma Personal Access Token in chat.
+   - **Offline \`.fig\` / \`.jam\` / \`.deck\` Archive**: call \`loom_canvas(action: "import_figma", file_path, notes?, project_id?, place_on_canvas?: true)\`.
+   - Both modes unpack \`tree.json\`, \`tokens.json\`, \`assets/\`, \`thumbnail.png\`, and \`DESIGN-context.md\` directly into the workspace and place the context doc + preview thumbnail onto the canvas.
+   - Next step: read \`DESIGN-context.md\` / \`tokens.json\` via \`loom_canvas_query(action: "read_file", path: ...)\`, optionally distill them into a reusable \`DESIGN.md\` with \`loom_library(action: "import_design_system")\`, or reconstruct the page via \`loom_webpage(action: "generate")\`.
+2. Optional Live Figma MCP:
+   - If a Figma MCP server (e.g. Figma Desktop MCP) is also connected, check \`find_tool\` when live selection or comments are needed.`,
   },
 ];
 

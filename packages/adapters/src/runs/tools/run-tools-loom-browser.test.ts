@@ -142,7 +142,8 @@ describe("loom browser tools canvas placement, edge linking, and empty prompts",
       expectedRevision: 0,
     });
 
-    const opened = await runBrowserTool("loom_browser_open", ctx, {
+    const opened = await runBrowserTool("loom_browser", ctx, {
+      action: "open",
       url: mockBrowserState.url,
     });
     expect(opened.ok).toBe(true);
@@ -168,19 +169,22 @@ describe("loom browser tools canvas placement, edge linking, and empty prompts",
     expect(overlapsExisting).toBe(false);
 
     // Collect screenshot, text summary, and images using only session_id (omitting node_id).
-    const shotRes = await runBrowserTool("loom_browser_collect", ctx, {
+    const shotRes = await runBrowserTool("loom_browser", ctx, {
+      action: "collect",
       mode: "screenshot",
       session_id: sessionId,
     });
     expect(shotRes.ok).toBe(true);
 
-    const textRes = await runBrowserTool("loom_browser_collect", ctx, {
+    const textRes = await runBrowserTool("loom_browser", ctx, {
+      action: "collect",
       mode: "text",
       session_id: sessionId,
     });
     expect(textRes.ok).toBe(true);
 
-    const imagesRes = await runBrowserTool("loom_browser_collect", ctx, {
+    const imagesRes = await runBrowserTool("loom_browser", ctx, {
+      action: "collect",
       mode: "images",
       session_id: sessionId,
       max_images: 1,

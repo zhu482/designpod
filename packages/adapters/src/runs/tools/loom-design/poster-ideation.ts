@@ -235,14 +235,14 @@ const SELECTION_SYSTEM = [
   "",
   "1. **优先借高分母本破平庸（跨品类借骨，非全毁不弃选）**：",
   "   - 检索高分参考的核心目的是**借跨品类的构图骨架、光影能量、色彩张力或大胆字图关系，把画面拉出平庸常规模板**。不需要候选图题材与本次需求相同（例如护肤/鸡尾酒/艺术海报的构图与大字关系完全可以拿来拍茶饮海报）。",
-  "   - 横向扫完编号 1～N，果断挑出**构图骨架、光影打法或版式张力最炸、最能抬升本次主角质感**的那 **1 张**（`selectedRefIndex: 1..N`，`track: \"adapt_reference\"`）。",
-  "   - 只有当全部候选媒介/画幅彻底冲突或质量崩坏、完全无法借骨时，才选 `selectedRefIndex: 0`（`track: \"original_concept\"`）。",
+  '   - 横向扫完编号 1～N，果断挑出**构图骨架、光影打法或版式张力最炸、最能抬升本次主角质感**的那 **1 张**（`selectedRefIndex: 1..N`，`track: "adapt_reference"`）。',
+  '   - 只有当全部候选媒介/画幅彻底冲突或质量崩坏、完全无法借骨时，才选 `selectedRefIndex: 0`（`track: "original_concept"`）。',
   "",
   "2. **一旦选中某张图，必须顺着这张图的真实骨架长出新画面（严禁左右互搏）**：",
   "   - `adaptedIdea`（25–55 字）：一句话说明如何把我们的真实主角装进**这张选中图的构图骨架、光影能量或字图穿插关系**里。",
   "   - `borrowFromRef`：精准说出必须还原这张图的哪 3 样核心视觉资产（例如：具体机位视角、主体占画幅比例与留白方向、具体的打光方向/光束/硬影、背景色块分割与色彩反差能量、大字压主体还是角落退让的版式秩序）。",
   "   - `banFromRef`：**只谈换掉原图里的具体物体、人物、文字和商标**（可微调细节防撞图），**绝不要在这里要求生图 AI 推翻你刚借来的底色能量、机位视角、光影打法或字图位置！**",
-  "   - `forbiddenFromRef`（2–5 个**简短名词**）：仅列原图里的具体物体/人物/品牌/原文词（如 `\"网球\"`, `\"粉色冰沙\"`, `\"真人模特\"`, `\"原图英文文字\"`）。**严禁把聚光灯、光束、阴影、俯拍、排版、色块等任何视觉技法词写进此数组！**",
+  '   - `forbiddenFromRef`（2–5 个**简短名词**）：仅列原图里的具体物体/人物/品牌/原文词（如 `"网球"`, `"粉色冰沙"`, `"真人模特"`, `"原图英文文字"`）。**严禁把聚光灯、光束、阴影、俯拍、排版、色块等任何视觉技法词写进此数组！**',
   "   - `subjectScene`（120–220 字）、`materialAndLight`、`palette`、`copyPlacement`：**必须 100% 忠实执行你在 `borrowFromRef` 里选中的构图机位、光影打法、色彩张力和字图落位**，同时让全部真实核心主角以清晰、高质感形态登场！",
   "   - 文案原则：仅在需要画面文字（`wantsText=true`）时输出 `headline`（2–6 字，**中文需求默认用中文主标题**，英文仅作辅助小字点缀，除非用户明确指定英文主标）、可选 `subhead`（≤14 字）、最多 5 条 `microText`（完整保留用户给的价格/日期/地点/卖点；**用户未提供日期、年份、价格或地点时，严禁自行编造假日期、旧年份（如 2024）或虚假数字**）和 `copyPlacement`（还原参考图的字图关系与字号反差，同时确保网格/色块边不劈开汉字笔画）。**对外海报文案必须是自然地道的商业/展览用语，严禁把创意简报里的内部分析词（如「破题」「立意」「视觉张力」「质感」「骨架」「换血」）写进 `headline`/`subhead`/`microText`！**不需要文字时上述字段全部留空。",
   "",
@@ -276,13 +276,15 @@ export interface SelectionPromptInput {
   readonly brandPaletteHint?: string | undefined;
   readonly userAssetCount: number;
   readonly contactSheet?: AgentInputImage | undefined;
-  readonly candidateMeta?: ReadonlyArray<{
-    readonly title?: string | undefined;
-    readonly origin?: ReferenceOrigin | undefined;
-    readonly tone?: string | undefined;
-    readonly style?: string | undefined;
-    readonly paletteSummary?: string | undefined;
-  }> | undefined;
+  readonly candidateMeta?:
+    | ReadonlyArray<{
+        readonly title?: string | undefined;
+        readonly origin?: ReferenceOrigin | undefined;
+        readonly tone?: string | undefined;
+        readonly style?: string | undefined;
+        readonly paletteSummary?: string | undefined;
+      }>
+    | undefined;
   readonly referenceStrategy?: ReferenceStrategy | undefined;
   readonly trackHint?: PosterTrackHint | undefined;
 }
@@ -354,9 +356,20 @@ export function parseSelectionResult(
 
 export function buildSelectionUserPrompt(input: SelectionPromptInput): string {
   const count = input.candidateMeta?.length ?? 0;
+  const preferPersonal =
+    input.referenceStrategy === "library_first" || input.referenceStrategy === "library_only";
   const metaLines = (input.candidateMeta ?? []).map((m, idx) => {
-    const origin = m.origin === "personal-library" ? "【个人资产库优先】" : "公共灵感库";
-    const attrs = [m.style, m.tone === "dark" ? "深底" : m.tone === "light" ? "浅底" : "", m.paletteSummary]
+    const origin =
+      m.origin === "personal-library"
+        ? preferPersonal
+          ? "【个人资产库优先】"
+          : "个人资产库"
+        : "公共灵感库";
+    const attrs = [
+      m.style,
+      m.tone === "dark" ? "深底" : m.tone === "light" ? "浅底" : "",
+      m.paletteSummary,
+    ]
       .filter(Boolean)
       .join(" · ");
     return `- 编号 ${idx + 1}（${origin}）：${m.title ? `《${m.title.slice(0, 26)}》` : "参考图"}${attrs ? ` [${attrs}]` : ""}`;

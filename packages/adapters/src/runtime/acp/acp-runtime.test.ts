@@ -1019,12 +1019,12 @@ describe("acpAgentRuntime", () => {
 
   it("injects system instructions and Loom ACP rules into prompt when CLI lacks native system prompt", async () => {
     const loomWriteTool: ConnectorTool = {
-      name: "loom_write_file",
-      description: "Write a file onto the Loom canvas.",
+      name: "loom_canvas",
+      description: "Unified Loom canvas orchestration.",
       inputSchema: {
         type: "object",
-        properties: { path: { type: "string" }, text: { type: "string" } },
-        required: ["path", "text"],
+        properties: { action: { type: "string" }, path: { type: "string" }, text: { type: "string" } },
+        required: ["action"],
       },
     };
     const runtime = acpAgentRuntime(fallback, descriptor({ injectInstructionsInPrompt: true }), {
@@ -1045,7 +1045,7 @@ describe("acpAgentRuntime", () => {
     expect(sent).toContain("<system_instructions>");
     expect(sent).toContain("You are Loom Assistant.");
     expect(sent).toContain("NEVER run built-in local coding/filesystem tools (`grep`");
-    expect(sent).toContain("loom_upsert_canvas_card");
+    expect(sent).toContain("loom_canvas");
   });
 
   it("propagates user-selected thinkingLevel consistently to both runZeroToolOneShot and launch", async () => {
@@ -1299,7 +1299,7 @@ describe("acpAgentRuntime", () => {
         prompt: "devin-mcp-flow",
         tools: [
           {
-            name: "loom_read_canvas",
+            name: "loom_canvas_query",
             description: "Read canvas",
             inputSchema: { type: "object", properties: { boardId: { type: "string" } } },
           },
@@ -1322,7 +1322,7 @@ describe("acpAgentRuntime", () => {
     );
     const loomTools: ConnectorTool[] = [
       {
-        name: "loom_read_canvas",
+        name: "loom_canvas_query",
         description: "Read canvas",
         inputSchema: { type: "object", properties: {} },
       },
@@ -1355,7 +1355,7 @@ describe("acpAgentRuntime", () => {
         prompt: "hermes-editor-odb-flow",
         tools: [
           {
-            name: "loom_read_canvas",
+            name: "loom_canvas_query",
             description: "Read canvas",
             inputSchema: { type: "object", properties: {} },
           },

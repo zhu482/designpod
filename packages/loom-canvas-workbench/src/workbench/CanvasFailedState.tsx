@@ -21,7 +21,8 @@ export type CanvasFailedKind =
 export function humanizeCanvasFailureReason(raw?: string | null, locale?: string | null): string {
   const isZh = resolveCanvasLocale(locale ?? getCanvasActiveLocale()) === "zh-CN";
   const cleaned = (raw ?? "").trim().replace(/^Error:\s*/i, "");
-  if (!cleaned) return isZh ? "本次生成未能完成，请重试" : "Generation could not complete. Please try again.";
+  if (!cleaned)
+    return isZh ? "本次生成未能完成，请重试" : "Generation could not complete. Please try again.";
 
   if (
     /502|503|504|bad gateway|econnreset|econnrefused|failed to fetch|networkerror|load failed|服务连接暂时中断/i.test(
@@ -29,6 +30,11 @@ export function humanizeCanvasFailureReason(raw?: string | null, locale?: string
     )
   ) {
     return isZh ? "服务连接暂时中断，请重试" : "Service connection interrupted. Please try again.";
+  }
+  if (/后台生成已中断|background generation interrupted/i.test(cleaned)) {
+    return isZh
+      ? "后台生成意外中断，请重试"
+      : "Background generation was interrupted. Please try again.";
   }
   if (/timeout|timed out|超时|aborted|abort/i.test(cleaned)) {
     return isZh ? "服务响应超时，本次未扣除额度" : "Request timed out. No credits were deducted.";
@@ -40,18 +46,23 @@ export function humanizeCanvasFailureReason(raw?: string | null, locale?: string
     return isZh ? "模型通道未就绪，请检查设置" : "Model provider is not ready. Check Settings.";
   }
   if (/model.*not\s*found|unsupported\s*model|模型不可用|未找到模型/i.test(cleaned)) {
-    return isZh ? "当前模型暂不可用，请切换后重试" : "Selected model is unavailable. Switch models and retry.";
+    return isZh
+      ? "当前模型暂不可用，请切换后重试"
+      : "Selected model is unavailable. Switch models and retry.";
   }
   if (
     /codex\s*cli|claude\s*cli|退出码|exit\s*code|reading prompt from|spawn\s+|enoent|sigkill|sigterm|command failed|subprocess|stderr|traceback/i.test(
       cleaned,
     )
   ) {
-    return isZh ? "生成服务执行异常，请重试" : "Generation service failed unexpectedly. Please try again.";
+    return isZh
+      ? "生成服务执行异常，请重试"
+      : "Generation service failed unexpectedly. Please try again.";
   }
 
   const firstLine = (cleaned.split(/\r?\n/)[0] ?? "").replace(/\s+/g, " ").trim();
-  if (!firstLine) return isZh ? "本次生成未能完成，请重试" : "Generation could not complete. Please try again.";
+  if (!firstLine)
+    return isZh ? "本次生成未能完成，请重试" : "Generation could not complete. Please try again.";
   return firstLine.length > 44 ? `${firstLine.slice(0, 41)}...` : firstLine;
 }
 

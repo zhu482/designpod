@@ -297,9 +297,61 @@ export type LoomCustomMediaProviderId =
   | LoomBaseCustomMediaProviderId
   | LoomDynamicCustomMediaProviderId;
 
-export type LoomBuiltInMediaProviderId =
+export type LoomMediaCliProviderId =
   | "codex"
   | "grok-cli"
+  | "dreamina-cli"
+  | "kling-cli"
+  | "pixverse-cli"
+  | "minimax-cli"
+  | "ark-cli";
+
+export const DESIGNPOD_MEDIA_CLI_PROVIDER_IDS: readonly LoomMediaCliProviderId[] = [
+  "codex",
+  "grok-cli",
+  "dreamina-cli",
+  "kling-cli",
+  "pixverse-cli",
+  "minimax-cli",
+  "ark-cli",
+];
+
+const MEDIA_CLI_PROVIDER_ID_SET = new Set<string>(DESIGNPOD_MEDIA_CLI_PROVIDER_IDS);
+
+export function isLoomMediaCliProviderId(id: string): id is LoomMediaCliProviderId {
+  return MEDIA_CLI_PROVIDER_ID_SET.has(id);
+}
+
+export interface LoomMediaReadyConfigLike {
+  readonly cliStatus?: {
+    readonly codex?: { readonly available?: boolean };
+    readonly grok?: { readonly available?: boolean };
+    readonly providers?: Readonly<Record<string, { readonly available?: boolean } | undefined>>;
+  };
+  readonly providers?: Readonly<Record<string, { readonly configured?: boolean } | undefined>>;
+}
+
+export function isLoomMediaProviderReady(
+  config: LoomMediaReadyConfigLike,
+  providerId: string,
+): boolean {
+  if (providerId === "codex" || providerId === "codex-cli") {
+    return Boolean(config.cliStatus?.codex?.available);
+  }
+  if (providerId === "grok-cli") {
+    return Boolean(config.cliStatus?.grok?.available);
+  }
+  if (isLoomMediaCliProviderId(providerId)) {
+    return Boolean(
+      config.cliStatus?.providers?.[providerId]?.available ||
+        config.providers?.[providerId]?.configured,
+    );
+  }
+  return Boolean(config.providers?.[providerId]?.configured);
+}
+
+export type LoomBuiltInMediaProviderId =
+  | LoomMediaCliProviderId
   | "fal"
   | "replicate"
   | "openrouter"
@@ -370,6 +422,14 @@ export function createCustomMediaProviderId(
   return `custom-${modality}:${cleanSuffix}`;
 }
 
+export interface LoomMediaCliGuide {
+  readonly binary: string;
+  readonly installCommand: string;
+  readonly loginCommand: string;
+  readonly cliProviderId?: LoomCliProviderId | undefined;
+  readonly note?: string | undefined;
+}
+
 export interface LoomMediaProviderSpec {
   readonly id: LoomMediaProviderId;
   readonly label: string;
@@ -383,6 +443,7 @@ export interface LoomMediaProviderSpec {
   readonly credentialsRequired: boolean;
   readonly supportsCustomModel?: boolean | undefined;
   readonly customModelPlaceholder?: string | undefined;
+  readonly cliGuide?: LoomMediaCliGuide | undefined;
 }
 
 export interface LoomMediaImageCapabilities {
@@ -438,6 +499,7 @@ export interface LoomMediaConfigSnapshot {
   readonly cliStatus: {
     readonly codex: LoomMediaCliStatus;
     readonly grok: LoomMediaCliStatus;
+    readonly providers?: { readonly [key: string]: LoomMediaCliStatus } | undefined;
   };
 }
 
@@ -989,6 +1051,11 @@ export type LoomCliProviderId =
   | "codex"
   | "cursor-agent"
   | "grok"
+  | "dreamina-cli"
+  | "kling-cli"
+  | "pixverse-cli"
+  | "minimax-cli"
+  | "ark-cli"
   | "gemini-cli"
   | "opencode"
   | "antigravity"

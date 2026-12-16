@@ -1759,7 +1759,7 @@ export class LoomWorkflowRunner {
               ),
             };
           }
-          if (toolName === "loom_run_workflow") {
+          if (toolName === "loom_workflow") {
             return {
               nodeId: node.id,
               status: "failed",
@@ -1767,8 +1767,8 @@ export class LoomWorkflowRunner {
               finishedAt: Date.now(),
               error: pickLoomText(
                 locale,
-                "tool 节点禁止递归调用 loom_run_workflow，请改用 subworkflow 节点",
-                "tool node cannot recursively invoke loom_run_workflow; use a subworkflow node instead",
+                "tool 节点禁止递归调用 loom_workflow，请改用 subworkflow 节点",
+                "tool node cannot recursively invoke loom_workflow; use a subworkflow node instead",
               ),
             };
           }

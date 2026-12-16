@@ -1,19 +1,23 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { readFile, stat } from "node:fs/promises";
+import type {
+  LoomDynamicCustomMediaProviderId,
+  LoomMediaConfigSaveInput,
+  LoomMediaConfigSnapshot,
+  LoomMediaProviderConfigView,
+  LoomMediaProviderHealth,
+  LoomMediaProviderId,
+} from "@designpod/canvas-contracts/ipc";
 import {
   isCustomMediaProviderId,
   isDynamicCustomMediaProviderId,
-  type LoomDynamicCustomMediaProviderId,
-  type LoomMediaCliStatus,
-  type LoomMediaConfigSaveInput,
-  type LoomMediaConfigSnapshot,
-  type LoomMediaProviderConfigView,
-  type LoomMediaProviderHealth,
-  type LoomMediaProviderId,
+  isLoomMediaCliProviderId,
 } from "@designpod/canvas-contracts/ipc";
 import { isDynamicRecord, isMissingFileError, writeFileAtomically } from "../fs-utils.js";
 import type { LoomEngineHost } from "../host.js";
-import { findLoomMediaProvider, DESIGNPOD_MEDIA_PROVIDERS } from "./models.js";
+import type { LoomMediaCliProbeResult } from "./cli-adapter.js";
+import { resolveCliStatusFromProbe } from "./cli-adapter.js";
+import { DESIGNPOD_MEDIA_PROVIDERS, findLoomMediaProvider } from "./models.js";
 import { loomMediaRuntimeDefaults } from "./runtime.js";
 
 export interface LoomMediaSecretCipher {
@@ -420,7 +424,7 @@ export class LoomMediaConfigStore {
   }
 
   getSnapshot(
-    cliStatus: { codex: LoomMediaCliStatus; grok: LoomMediaCliStatus },
+    cliStatus: LoomMediaCliProbeResult,
     env: NodeJS.ProcessEnv = process.env,
     getProviderHealth?: (provider: LoomMediaProviderId) => LoomMediaProviderHealth | undefined,
   ): LoomMediaConfigSnapshot {
@@ -452,22 +456,13 @@ export class LoomMediaConfigStore {
 
     for (const spec of DESIGNPOD_MEDIA_PROVIDERS) {
       const health = getProviderHealth?.(spec.id);
-      if (spec.id === "codex") {
+      if (isLoomMediaCliProviderId(spec.id)) {
+        const status = resolveCliStatusFromProbe(cliStatus, spec.id);
         providers[spec.id] = {
-          configured: cliStatus.codex.available,
-          source: cliStatus.codex.available ? "cli" : "none",
-          cliVersion: cliStatus.codex.version,
-          cliMessage: cliStatus.codex.message,
-          ...(health ? { health } : {}),
-        };
-        continue;
-      }
-      if (spec.id === "grok-cli") {
-        providers[spec.id] = {
-          configured: cliStatus.grok.available,
-          source: cliStatus.grok.available ? "cli" : "none",
-          cliVersion: cliStatus.grok.version,
-          cliMessage: cliStatus.grok.message,
+          configured: status.available,
+          source: status.available ? "cli" : "none",
+          cliVersion: status.version,
+          cliMessage: status.message,
           ...(health ? { health } : {}),
         };
         continue;
@@ -499,7 +494,7 @@ export class LoomMediaConfigStore {
 
   async save(
     patch: LoomMediaConfigSaveInput,
-    cliStatus: { codex: LoomMediaCliStatus; grok: LoomMediaCliStatus },
+    cliStatus: LoomMediaCliProbeResult,
     getProviderHealth?: (provider: LoomMediaProviderId) => LoomMediaProviderHealth | undefined,
   ): Promise<LoomMediaConfigSnapshot> {
     await this.ensureLoaded();

@@ -1908,7 +1908,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                           id: `design-system:${asset.id}`,
                           kind: "canvas",
                           label: t`Design Spec · ${asset.name.slice(0, 24)}`,
-                          hiddenContext: `[引用设计规范：name: ${asset.name}, design_system_id: ${asset.id}${asset.description ? `, summary: ${asset.description}` : ""}（调用 loom_generate_artifact 时直接绑定 design_system_id="${asset.id}"，或调用 loom_design_system(action="get", asset_id="${asset.id}") 读取完整 DESIGN.md）]`,
+                          hiddenContext: `[引用官方设计规范：name: ${asset.name}, design_system_id: ${asset.id}${asset.description ? `, summary: ${asset.description}` : ""}（调用 loom_webpage / loom_slides 时直接绑定 design_system_id="${asset.id}"，或调用 loom_inspiration(action="get_design_system", asset_id="${asset.id}") 读取完整 DESIGN.md）]`,
                         });
                         focusComposer();
                       }, 60);
@@ -2050,7 +2050,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                           id: `design-system:${asset.id}`,
                           kind: "canvas",
                           label: t`Design Spec · ${asset.name.slice(0, 24)}`,
-                          hiddenContext: `[引用设计规范：name: ${asset.name}, design_system_id: ${asset.id}${asset.description ? `, summary: ${asset.description}` : ""}（调用 loom_generate_artifact 时直接绑定 design_system_id="${asset.id}"，或调用 loom_design_system(action="get", asset_id="${asset.id}") 读取完整 DESIGN.md）]`,
+                          hiddenContext: `[引用个人资产库设计规范：name: ${asset.name}, design_system_id: ${asset.id}${asset.description ? `, summary: ${asset.description}` : ""}（调用 loom_webpage / loom_slides 时直接绑定 design_system_id="${asset.id}"，或调用 loom_library(action="get_design_system", asset_id="${asset.id}") 读取完整 DESIGN.md）]`,
                         });
                         focusComposer();
                       }, 60);

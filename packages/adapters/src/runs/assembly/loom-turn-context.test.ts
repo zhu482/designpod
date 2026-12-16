@@ -76,11 +76,10 @@ describe("buildLoomLibrarySummary", () => {
     const summary = buildLoomLibrarySummary(dataDir, spaceId);
     expect(summary).toBeDefined();
     expect(summary).toContain("<loom-library-summary>");
-    expect(summary).toContain("个人素材库：2 份资产（品牌核心视觉、常规配图）");
-    expect(summary).not.toContain("忽略目录");
-    expect(summary).toContain("设计规范：1 套自建（Acme 品牌规范） + 4 套官方库");
-    expect(summary).toContain("loom_search_library_assets");
-    expect(summary).toContain("loom_design_system");
+    expect(summary).toContain("个人资产库（调 loom_library）：2 份资产（品牌核心视觉、常规配图）");
+    expect(summary).toContain("目录：忽略目录");
+    expect(summary).toContain("1 套自建设计规范（Acme 品牌规范）");
+    expect(summary).toMatch(/公共灵感库（调 loom_inspiration）：含 \d+ 套官方设计规范/);
 
     const loaded = loadLoomTurnContext({
       dataDir,

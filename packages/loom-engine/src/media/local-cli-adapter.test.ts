@@ -133,7 +133,8 @@ describe("createLocalCliMediaAdapter", () => {
     const disabledStatus = await disabledAdapter.probe(true);
     expect(disabledStatus.grok.available).toBe(false);
     expect(disabledStatus.grok.message).toContain("禁用");
-    expect(disabledExec).toHaveBeenCalledTimes(1);
+    expect(disabledExec).toHaveBeenCalledWith("codex", ["--version"], expect.anything());
+    expect(disabledExec).not.toHaveBeenCalledWith("grok", expect.anything(), expect.anything());
   });
 
   it("renders Codex cutout image and forwards resolveProviderEnv custom env", async () => {
@@ -408,7 +409,12 @@ describe("createLocalCliMediaAdapter", () => {
             type: "tool_call_update",
             status: "completed",
             locations: [{ path: refImagePath }],
-            content: [{ type: "content", content: { type: "text", text: JSON.stringify({ path: refImagePath }) } }],
+            content: [
+              {
+                type: "content",
+                content: { type: "text", text: JSON.stringify({ path: refImagePath }) },
+              },
+            ],
           }),
           JSON.stringify({ type: "text", data: "Unable to edit image" }),
         ].join("\n"),

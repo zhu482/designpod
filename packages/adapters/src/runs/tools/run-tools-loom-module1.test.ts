@@ -3,10 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { resolveFfmpegBinary } from "@designpod/studio-engine/web-design";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BUILTIN_AGENT_SKILLS } from "../../tools/builtin-skills.prompt.js";
 import { loomTools } from "../../tools/builtin-loom.tool-definition.js";
-import { DESIGNPOD_STUDIO_SYSTEM_PROMPT } from "../assembly/run-instructions.prompt.js";
+import { BUILTIN_AGENT_SKILLS } from "../../tools/builtin-skills.prompt.js";
 import type { RunContext } from "../assembly/run-context.js";
+import { DESIGNPOD_STUDIO_SYSTEM_PROMPT } from "../assembly/run-instructions.prompt.js";
 import type { ToolCall } from "./run-tool-gate.js";
 import { loomToolHandlers } from "./run-tools-loom.js";
 import { getLoomServices } from "./run-tools-loom-shared.js";
@@ -84,7 +84,8 @@ describe("Module 1: Infinite Canvas & 8 Detail Editors end-to-end", () => {
       path: "outputs/images/v2.png",
       base64: TINY_PNG_BYTES.toString("base64"),
     });
-    const imgCard = await runTool("loom_upsert_canvas_card", ctx, {
+    const imgCard = await runTool("loom_canvas", ctx, {
+      action: "upsert_card",
       kind: "image",
       title: "主视觉海报",
       file_path: "outputs/images/v1.png",
@@ -92,14 +93,14 @@ describe("Module 1: Infinite Canvas & 8 Detail Editors end-to-end", () => {
     expect(imgCard.ok).toBe(true);
     const imgCardId = String(imgCard.nodeId);
 
-    const promoted = await runTool("loom_card_tools", ctx, {
+    const promoted = await runTool("loom_canvas", ctx, {
       action: "set_primary_version",
       card_id: imgCardId,
       file_path: "outputs/images/v2.png",
     });
     expect(promoted.ok).toBe(true);
 
-    const history = await runTool("loom_card_tools", ctx, {
+    const history = await runTool("loom_canvas", ctx, {
       action: "list_card_history",
       card_id: imgCardId,
     });
@@ -112,7 +113,8 @@ describe("Module 1: Infinite Canvas & 8 Detail Editors end-to-end", () => {
       <section class="loom-slide" data-loom-slide="1" data-slide-title="开篇" data-speaker-notes="开场"><h1>A</h1></section>
       <section class="loom-slide" data-loom-slide="2" data-slide-title="结论" data-speaker-notes="总结"><h2>B</h2></section>
     </body></html>`;
-    const deckCard = await runTool("loom_write_file", ctx, {
+    const deckCard = await runTool("loom_canvas", ctx, {
+      action: "write_file",
       path: "outputs/presentations/q4.html",
       card_title: "Q4 汇报",
       text: deckHtml,
@@ -120,7 +122,7 @@ describe("Module 1: Infinite Canvas & 8 Detail Editors end-to-end", () => {
     expect(deckCard.ok).toBe(true);
     const deckCardId = String((deckCard.canvasCard as { nodeId: string }).nodeId);
 
-    const reordered = await runTool("loom_edit_canvas", ctx, {
+    const reordered = await runTool("loom_slides", ctx, {
       action: "update_slide",
       card_id: deckCardId,
       slide_action: "reorder",
@@ -129,7 +131,7 @@ describe("Module 1: Infinite Canvas & 8 Detail Editors end-to-end", () => {
     });
     expect(reordered.ok).toBe(true);
 
-    const ratioRes = await runTool("loom_edit_canvas", ctx, {
+    const ratioRes = await runTool("loom_slides", ctx, {
       action: "update_slide",
       card_id: deckCardId,
       slide_action: "set_aspect_ratio",
@@ -137,7 +139,8 @@ describe("Module 1: Infinite Canvas & 8 Detail Editors end-to-end", () => {
     });
     expect(ratioRes.aspectRatio).toBe("4:3");
 
-    const pptxRes = await runTool("loom_export_artifact", ctx, {
+    const pptxRes = await runTool("loom_slides", ctx, {
+      action: "export",
       format: "pptx",
       card_id: deckCardId,
       aspect_ratio: "4:3",
@@ -151,16 +154,16 @@ describe("Module 1: Infinite Canvas & 8 Detail Editors end-to-end", () => {
     expect(pptxBytes.includes("ppt/slides/slide1.xml")).toBe(true);
 
     // Reasoning whiteboard structured nodes/edges
-    const boardCard = await runTool("loom_write_file", ctx, {
+    const boardCard = await runTool("loom_canvas", ctx, {
+      action: "write_file",
       path: "outputs/sketches/plan.reasoning.json",
       card_title: "方案结构图",
       text: "{}",
     });
     const boardCardId = String((boardCard.canvasCard as { nodeId: string }).nodeId);
-    const boardUpdated = await runTool("loom_edit_canvas", ctx, {
-      action: "update_reasoning",
+    const boardUpdated = await runTool("loom_whiteboard", ctx, {
+      action: "draw_flowchart",
       card_id: boardCardId,
-      add_note: "已梳理因果链路",
       nodes: [
         { id: "a", label: "需求输入" },
         { id: "b", label: "设计方案" },
@@ -172,13 +175,14 @@ describe("Module 1: Infinite Canvas & 8 Detail Editors end-to-end", () => {
     expect(boardUpdated.edgeCount).toBe(1);
 
     // Table surgical edits + TSV/JSON export
-    const tableCard = await runTool("loom_write_file", ctx, {
+    const tableCard = await runTool("loom_canvas", ctx, {
+      action: "write_file",
       path: "outputs/tables/budget.csv",
       card_title: "渠道预算表",
       text: "渠道,预算\n抖音,5000\n",
     });
     const tableCardId = String((tableCard.canvasCard as { nodeId: string }).nodeId);
-    const patched = await runTool("loom_card_tools", ctx, {
+    const patched = await runTool("loom_doc", ctx, {
       action: "patch_table",
       card_id: tableCardId,
       table_action: "add_row",
@@ -188,7 +192,7 @@ describe("Module 1: Infinite Canvas & 8 Detail Editors end-to-end", () => {
     expect(patched.rowCount).toBe(2);
     expect(patched.columns).toEqual(["渠道", "预算"]);
 
-    const sortedTable = await runTool("loom_card_tools", ctx, {
+    const sortedTable = await runTool("loom_doc", ctx, {
       action: "patch_table",
       card_id: tableCardId,
       table_action: "sort",
@@ -197,7 +201,8 @@ describe("Module 1: Infinite Canvas & 8 Detail Editors end-to-end", () => {
     });
     expect(sortedTable.ok).toBe(true);
 
-    const tsvExport = await runTool("loom_export_artifact", ctx, {
+    const tsvExport = await runTool("loom_doc", ctx, {
+      action: "export",
       format: "tsv",
       card_id: tableCardId,
     });
@@ -205,7 +210,8 @@ describe("Module 1: Infinite Canvas & 8 Detail Editors end-to-end", () => {
     const absTsv = await canvasStore.resolveSafeFilePath(agentKey, String(tsvExport.outputPath));
     expect(readFileSync(absTsv, "utf8")).toContain("小红书\t8000");
 
-    const jsonExport = await runTool("loom_export_artifact", ctx, {
+    const jsonExport = await runTool("loom_doc", ctx, {
+      action: "export",
       format: "json",
       card_id: tableCardId,
     });
@@ -277,25 +283,27 @@ describe("Module 1: Infinite Canvas & 8 Detail Editors end-to-end", () => {
       } as never;
     });
 
-    // Storyboard create -> bind_storyboard_assets -> generate_storyboard_shots
-    const sb = await runTool("loom_edit_canvas", ctx, {
-      action: "add_storyboard",
+    // Storyboard create -> bind_assets -> generate_shots
+    const sb = await runTool("loom_storyboard", ctx, {
+      action: "create",
       title: "新品短片分镜",
       shots: [{ id: "s1", title: "主角登场", prompt: "霓虹雨夜回头" }],
     });
     expect(sb.ok).toBe(true);
     const sbId = String((sb.touchedNodeIds as string[])[0]);
 
-    const bound = await runTool("loom_card_tools", ctx, {
-      action: "bind_storyboard_assets",
+    const bound = await runTool("loom_storyboard", ctx, {
+      action: "bind_assets",
       card_id: sbId,
-      assets: [{ id: "char-1", kind: "character", name: "主角小夏", imagePath: "inputs/char-hero.png" }],
+      assets: [
+        { id: "char-1", kind: "character", name: "主角小夏", imagePath: "inputs/char-hero.png" },
+      ],
     });
     expect(bound.ok).toBe(true);
     expect(bound.boundCount).toBe(1);
 
-    const generatedShots = await runTool("loom_card_tools", ctx, {
-      action: "generate_storyboard_shots",
+    const generatedShots = await runTool("loom_storyboard", ctx, {
+      action: "generate_shots",
       card_id: sbId,
       shot_indices: [0],
     });
@@ -303,12 +311,13 @@ describe("Module 1: Infinite Canvas & 8 Detail Editors end-to-end", () => {
     expect(generatedShots.succeededCount).toBe(1);
 
     // Image edit_image (AI cutout)
-    const imgCard = await runTool("loom_upsert_canvas_card", ctx, {
+    const imgCard = await runTool("loom_canvas", ctx, {
+      action: "upsert_card",
       kind: "image",
       title: "待抠图商品",
       file_path: "outputs/images/shot-1.png",
     });
-    const cutout = await runTool("loom_card_tools", ctx, {
+    const cutout = await runTool("loom_media", ctx, {
       action: "edit_image",
       card_id: imgCard.nodeId,
       edit_mode: "cutout",
@@ -317,7 +326,7 @@ describe("Module 1: Infinite Canvas & 8 Detail Editors end-to-end", () => {
     expect(cutout.filePath).toBe("outputs/images/cutout-1.png");
 
     // Local image edit validation guard (negative crop dimensions rejected cleanly)
-    const badCrop = await runTool("loom_card_tools", ctx, {
+    const badCrop = await runTool("loom_media", ctx, {
       action: "edit_image",
       card_id: imgCard.nodeId,
       edit_mode: "crop",
@@ -326,7 +335,8 @@ describe("Module 1: Infinite Canvas & 8 Detail Editors end-to-end", () => {
     expect(badCrop.error).toMatch(/positive width and height/i);
 
     // Music generation landing on canvas as native kind="audio" card
-    const musicRes = await runTool("loom_generate_media", ctx, {
+    const musicRes = await runTool("loom_media", ctx, {
+      action: "generate",
       kind: "music",
       title: "赛博朋克主题曲",
       prompt: "Synthwave electronic BGM at 118 BPM with warm analog bass",
@@ -337,7 +347,7 @@ describe("Module 1: Infinite Canvas & 8 Detail Editors end-to-end", () => {
     expect(audioNodeId).toBeTruthy();
 
     // Clip timeline create -> add_clip -> add_marker -> set_settings
-    const clipCreated = await runTool("loom_edit_clip", ctx, {
+    const clipCreated = await runTool("loom_clip", ctx, {
       action: "create",
       title: "产品宣传片剪辑",
       clips: [{ kind: "audio", name: "主题曲", path: "outputs/music/theme.mp3", duration: 6 }],
@@ -345,7 +355,7 @@ describe("Module 1: Infinite Canvas & 8 Detail Editors end-to-end", () => {
     expect(clipCreated.ok).toBe(true);
     const clipCardId = String(clipCreated.cardId);
 
-    const clipAdded = await runTool("loom_edit_clip", ctx, {
+    const clipAdded = await runTool("loom_clip", ctx, {
       action: "add_clip",
       card_id: clipCardId,
       kind: "image",
@@ -356,7 +366,7 @@ describe("Module 1: Infinite Canvas & 8 Detail Editors end-to-end", () => {
     expect(clipAdded.ok).toBe(true);
     expect(clipAdded.clipCount).toBe(2);
 
-    const markerRes = await runTool("loom_edit_clip", ctx, {
+    const markerRes = await runTool("loom_clip", ctx, {
       action: "add_marker",
       card_id: clipCardId,
       time: 3,
@@ -370,7 +380,7 @@ describe("Module 1: Infinite Canvas & 8 Detail Editors end-to-end", () => {
     const firstDs = dsList.assets[0]!;
     expect(firstDs).toBeDefined();
 
-    const placedDs = await runTool("loom_card_tools", ctx, {
+    const placedDs = await runTool("loom_canvas", ctx, {
       action: "place_design_system",
       design_system_id: firstDs.id,
       target_card_ids: [String(imgCard.nodeId)],
@@ -378,7 +388,10 @@ describe("Module 1: Infinite Canvas & 8 Detail Editors end-to-end", () => {
     expect(placedDs.ok).toBe(true);
 
     // Verify persisted storyboard assets & shot imagePath, audio card, and design-system wiring
-    const canvasSnap = await runTool("loom_read_canvas", ctx, {});
+    const canvasSnap = await runTool("loom_canvas_query", ctx, {
+      action: "overview",
+      include_raw_state: true,
+    });
     const state = canvasSnap.state as {
       workbenchBasicNodes: Array<Record<string, unknown>>;
       workbenchEdges: Array<Record<string, unknown>>;
@@ -394,7 +407,7 @@ describe("Module 1: Infinite Canvas & 8 Detail Editors end-to-end", () => {
 
     // Verify local ffmpeg rotate edit if ffmpeg binary is available on this machine
     if (await resolveFfmpegBinary()) {
-      const rotated = await runTool("loom_card_tools", ctx, {
+      const rotated = await runTool("loom_media", ctx, {
         action: "edit_image",
         card_id: imgCard.nodeId,
         edit_mode: "rotate",
@@ -416,24 +429,27 @@ describe("Module 1: Infinite Canvas & 8 Detail Editors end-to-end", () => {
       state.workbenchEdges.some((e) => e.source === dsCard?.id && e.target === imgCard.nodeId),
     ).toBe(true);
 
-    const webDesignSchema = loomTools.find((t) => t.name === "loom_web_design_kit");
+    const webDesignSchema = loomTools.find((t) => t.name === "loom_webpage");
     const webDesignProps = webDesignSchema?.inputSchema.properties as
       | Record<string, unknown>
       | undefined;
     expect(webDesignProps?.check_tablet).toBeDefined();
 
     const byName = new Map(BUILTIN_AGENT_SKILLS.map((s) => [s.name, s]));
-    expect(byName.get("DesignPod Canvas")?.content).toContain("loom_card_tools");
-    expect(byName.get("DesignPod Media")?.content).toContain("图像与视频创作");
     expect(byName.get("DesignPod Slides")?.content).toContain("set_aspect_ratio");
-    expect(byName.get("DesignPod Storyboard")?.content).toContain("bind_storyboard_assets");
-    expect(byName.get("DesignPod Document")?.content).toContain("loom_export_artifact");
-    expect(byName.get("DesignPod Whiteboard")?.content).toContain("update_reasoning");
-    expect(byName.get("DesignPod Table")?.content).toContain("patch_table");
-    expect(byName.get("DesignPod Video Edit")?.content).toContain("loom_edit_clip");
+    expect(byName.get("DesignPod Whiteboard")?.content).toContain("loom_whiteboard");
     expect(byName.get("DesignPod Music & Sound")?.content).toContain('kind: "music"');
-    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_card_tools");
-    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_export_artifact");
-    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_edit_clip");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("图像与视频创作");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("outputs/pages/*.html");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("[卡片标题](canvas:");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("分镜脚本");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("视频剪辑时间轴");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_canvas");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_webpage");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_slides");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_doc");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_media");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_storyboard");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_clip");
   });
 });

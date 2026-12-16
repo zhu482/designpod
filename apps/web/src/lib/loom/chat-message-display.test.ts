@@ -78,7 +78,7 @@ describe("chat-message-display", () => {
     const raw = [
       "生成一份官网首页",
       "【上游附件：brief.md】\n一大段参考文档正文...",
-      "[画布落盘要求：请务必使用 loom_write_file 工具保存最终完整 HTML...]",
+      '[画布落盘要求：请务必使用 loom_canvas(action="write_file") 工具保存最终完整 HTML...]',
     ].join("\n\n");
 
     expect(parseUserMessageDisplay(raw)).toEqual({

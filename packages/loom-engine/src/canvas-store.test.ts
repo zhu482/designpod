@@ -123,6 +123,84 @@ describe("applyQueuedOp add-image layout", () => {
     }
   });
 
+  it("keeps long-running ai-* cards alive when tracked in-process or refreshed by heartbeat", async () => {
+    const root = mkdtempSync(join(tmpdir(), "loom-canvas-live-"));
+    try {
+      const store = new LoomCanvasStore(() => root);
+      const staleAt = Date.now() - 10 * 60 * 1000;
+      await store.patchCanvasState({
+        agentId: "space::bot",
+        projectId: "default",
+        changes: {
+          workbenchBasicNodes: [
+            {
+              id: "basic-page-tracked",
+              kind: "page",
+              title: "长耗时运行中网页",
+              generation: {
+                requestId: "ai-basic-page-tracked",
+                status: "running",
+                startedAt: staleAt,
+              },
+            },
+            {
+              id: "basic-page-heartbeat",
+              kind: "page",
+              title: "心跳续命网页",
+              generation: {
+                requestId: "ai-basic-page-heartbeat",
+                status: "running",
+                startedAt: staleAt,
+              },
+            },
+          ],
+        },
+        base: {},
+        expectedRevision: 0,
+      });
+
+      const release = store.trackActiveAiGeneration("space::bot", "default", "basic-page-tracked");
+      await store.touchAiGenerationHeartbeat("space::bot", "default", "basic-page-heartbeat");
+
+      const whileActive = await store.getCanvasState("space::bot", "default");
+      const activeNodes = whileActive.state.workbenchBasicNodes as Array<Record<string, unknown>>;
+      expect(
+        (
+          activeNodes.find((n) => n.id === "basic-page-tracked")?.generation as {
+            status?: string;
+          }
+        )?.status,
+      ).toBe("running");
+      expect(
+        (
+          activeNodes.find((n) => n.id === "basic-page-heartbeat")?.generation as {
+            status?: string;
+          }
+        )?.status,
+      ).toBe("running");
+
+      release();
+      const afterRelease = await store.getCanvasState("space::bot", "default");
+      const afterNodes = afterRelease.state.workbenchBasicNodes as Array<Record<string, unknown>>;
+      expect(
+        (
+          afterNodes.find((n) => n.id === "basic-page-tracked")?.generation as {
+            status?: string;
+          }
+        )?.status,
+      ).toBe("failed");
+      expect(
+        (
+          afterNodes.find((n) => n.id === "basic-page-heartbeat")?.generation as {
+            status?: string;
+          }
+        )?.status,
+      ).toBe("running");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("places unparented AI ops inside a panned user viewport instead of jumping back to origin", () => {
     const state: LoomCanvasRecord = {
       workbenchViewport: { x: -5289.7, y: -1105.1, scale: 0.4817 },
@@ -940,5 +1018,153 @@ describe("applyQueuedOp add-image layout", () => {
       height: 240,
       videoAspect: "21:9",
     });
+  });
+
+  it("supports resize, rename, duplicate, viewport, and view-settings queued ops", () => {
+    const base: LoomCanvasRecord = {
+      workbenchBasicNodes: [
+        {
+          id: "note-1",
+          kind: "note",
+          title: "原始便签",
+          text: "内容",
+          x: 100,
+          y: 120,
+          width: 320,
+          height: 220,
+        },
+      ],
+      workbenchImages: [
+        {
+          id: "img-1",
+          title: "海报初稿",
+          path: "outputs/images/a.png",
+          x: 500,
+          y: 120,
+          width: 300,
+          height: 400,
+        },
+      ],
+      workbenchInstances: [],
+      workbenchEdges: [],
+    };
+
+    const resized = applyQueuedOp(base, { type: "resize", id: "note-1", width: 480, height: 30 })!;
+    expect((resized.workbenchBasicNodes as Array<Record<string, unknown>>)[0]).toMatchObject({
+      width: 480,
+      height: 80, // clamped to >= 80
+    });
+
+    const renamed = applyQueuedOp(resized, { type: "rename", id: "img-1", title: "海报终稿" })!;
+    expect((renamed.workbenchImages as Array<Record<string, unknown>>)[0]).toMatchObject({
+      title: "海报终稿",
+    });
+
+    const duplicated = applyQueuedOp(renamed, {
+      type: "duplicate",
+      id: "note-1",
+      title: "便签副本",
+      offsetX: 60,
+      offsetY: 30,
+    })!;
+    const basicNodes = duplicated.workbenchBasicNodes as Array<Record<string, unknown>>;
+    expect(basicNodes).toHaveLength(2);
+    expect(basicNodes[1]).toMatchObject({
+      title: "便签副本",
+      x: 160,
+      y: 150,
+      width: 480,
+    });
+    expect(basicNodes[1]!.id).not.toBe("note-1");
+
+    const withViewport = applyQueuedOp(duplicated, {
+      type: "viewport",
+      mode: "focus",
+      nodeIds: ["note-1"],
+      zoom: 5, // clamped to 3
+      select: true,
+    })!;
+    const withSettings = applyQueuedOp(withViewport, {
+      type: "view-settings",
+      background: "grid",
+      tone: "cool-gray",
+      connectionsVisible: false,
+    })!;
+    const queue = withSettings.loomAiActionQueue as Array<Record<string, unknown>>;
+    expect(queue).toHaveLength(2);
+    expect(queue[0]).toMatchObject({
+      type: "viewport",
+      mode: "focus",
+      nodeIds: ["note-1"],
+      zoom: 3,
+      select: true,
+    });
+    expect(queue[1]).toMatchObject({
+      type: "view-settings",
+      background: "grid",
+      tone: "cool-gray",
+      connectionsVisible: false,
+    });
+  });
+
+  it("marks completed page cards artifact.status='ready' and keeps server-deleted keys absent during 3-way merge", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "loom-canvas-merge-"));
+    try {
+      const store = new LoomCanvasStore(() => tmpDir);
+      const created = applyQueuedOp(
+        {},
+        {
+          type: "add-page",
+          id: "page-merge-1",
+          title: "流式测试页",
+          status: "generating",
+          format: "html",
+        },
+      )!;
+      const r1 = await store.patchCanvasState({
+        agentId: "agent-1",
+        projectId: "default",
+        changes: created,
+        base: {},
+        expectedRevision: 0,
+      });
+
+      const completed = applyQueuedOp(r1.state, {
+        type: "update-card",
+        id: "page-merge-1",
+        file: "outputs/pages/demo.html",
+        status: "done",
+      })!;
+      const doneNode = (completed.workbenchBasicNodes as Array<Record<string, unknown>>)[0]!;
+      expect(doneNode.artifact).toMatchObject({ status: "ready" });
+      expect("generation" in doneNode).toBe(false);
+
+      await store.patchCanvasState({
+        agentId: "agent-1",
+        projectId: "default",
+        changes: { workbenchBasicNodes: completed.workbenchBasicNodes ?? [] },
+        base: r1.state,
+        expectedRevision: r1.revision,
+      });
+
+      // Concurrent browser PATCH updates height from stale r1 base (where generation was still running)
+      const localNodes = (r1.state.workbenchBasicNodes as Array<Record<string, unknown>>).map(
+        (n) => ({ ...n, height: 1420 }),
+      );
+      const merged = await store.patchCanvasState({
+        agentId: "agent-1",
+        projectId: "default",
+        changes: { workbenchBasicNodes: localNodes },
+        base: r1.state,
+        expectedRevision: r1.revision,
+      });
+      const finalNode = (merged.state.workbenchBasicNodes as Array<Record<string, unknown>>)[0]!;
+      expect(finalNode.height).toBe(1420);
+      expect(finalNode.projectFilePath).toBe("outputs/pages/demo.html");
+      expect(finalNode.artifact).toMatchObject({ status: "ready" });
+      expect("generation" in finalNode).toBe(false);
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });

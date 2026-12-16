@@ -334,6 +334,11 @@ describe("Loom HTTP routes (/api/loom/*)", () => {
       "codex",
       "cursor-agent",
       "grok",
+      "dreamina-cli",
+      "kling-cli",
+      "pixverse-cli",
+      "minimax-cli",
+      "ark-cli",
       "opencode",
       "kimi",
       "hermes",
@@ -509,14 +514,24 @@ describe("Loom HTTP routes (/api/loom/*)", () => {
       error: "AI analysis service is not enabled",
     });
 
-    const inspEn = await app.request("/api/loom/inspiration/gallery/item/missing-item-id", {
-      headers: { "x-odb-locale": "en" },
-    });
-    expect(inspEn.status).toBe(404);
-    expect(await inspEn.json()).toEqual({
-      ok: false,
-      error: "Inspiration item not found",
-    });
+    const prevGalleryFlag = process.env.DESIGNPOD_VISUAL_GALLERY_ENABLED;
+    process.env.DESIGNPOD_VISUAL_GALLERY_ENABLED = "1";
+    try {
+      const inspEn = await app.request("/api/loom/inspiration/gallery/item/missing-item-id", {
+        headers: { "x-odb-locale": "en" },
+      });
+      expect(inspEn.status).toBe(404);
+      expect(await inspEn.json()).toEqual({
+        ok: false,
+        error: "Inspiration item not found",
+      });
+    } finally {
+      if (prevGalleryFlag === undefined) {
+        delete process.env.DESIGNPOD_VISUAL_GALLERY_ENABLED;
+      } else {
+        process.env.DESIGNPOD_VISUAL_GALLERY_ENABLED = prevGalleryFlag;
+      }
+    }
 
     const channelEn = await app.request("/api/loom/notification-channels/missing-chan/test", {
       method: "POST",

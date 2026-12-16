@@ -1,12 +1,14 @@
+import type {
+  LoomBuiltInMediaProviderId,
+  LoomMediaImageCapabilities,
+  LoomMediaModelSpec,
+  LoomMediaModelsResult,
+  LoomMediaProviderId,
+  LoomMediaProviderSpec,
+} from "@designpod/canvas-contracts/ipc";
 import {
   getBaseCustomMediaProviderId,
   isDynamicCustomMediaProviderId,
-  type LoomBuiltInMediaProviderId,
-  type LoomMediaImageCapabilities,
-  type LoomMediaModelSpec,
-  type LoomMediaModelsResult,
-  type LoomMediaProviderId,
-  type LoomMediaProviderSpec,
 } from "@designpod/canvas-contracts/ipc";
 import { isLoomZhLocale, pickLoomText } from "../locale-utils.js";
 
@@ -69,7 +71,15 @@ export const DESIGNPOD_MEDIA_PROVIDERS: readonly LoomMediaProviderSpec[] = [
     integrated: true,
     capabilities: ["image"],
     authMode: "cli",
+    docsUrl: "https://github.com/openai/codex",
     credentialsRequired: false,
+    cliGuide: {
+      binary: "codex",
+      installCommand: "npm install -g @openai/codex@latest",
+      loginCommand: "codex login",
+      cliProviderId: "codex",
+      note: "使用 ChatGPT / Codex 本机订阅免密钥生图与透明抠图。",
+    },
   },
   {
     id: "grok-cli",
@@ -79,7 +89,105 @@ export const DESIGNPOD_MEDIA_PROVIDERS: readonly LoomMediaProviderSpec[] = [
     integrated: true,
     capabilities: ["image", "video"],
     authMode: "cli",
+    docsUrl: "https://docs.x.ai/build/overview",
     credentialsRequired: false,
+    cliGuide: {
+      binary: "grok",
+      installCommand: "前往 https://x.ai/cli 安装 Grok CLI",
+      loginCommand: "grok login",
+      cliProviderId: "grok",
+      note: "支持本机订阅登录或 XAI_API_KEY，直接文生图、改图与生视频。",
+    },
+  },
+  {
+    id: "dreamina-cli",
+    label: "即梦 Dreamina CLI",
+    hint: "字节即梦官方 CLI · 浏览器或抖音扫码登录，直接用网页免费积分与会员生图/Seedance 生视频",
+    transport: "cli",
+    integrated: true,
+    capabilities: ["image", "video"],
+    authMode: "cli",
+    docsUrl: "https://jimeng.jianying.com",
+    credentialsRequired: false,
+    cliGuide: {
+      binary: "dreamina",
+      installCommand: "curl -fsSL https://jimeng.jianying.com/cli | bash",
+      loginCommand: "dreamina login",
+      cliProviderId: "dreamina-cli",
+      note: "支持浏览器授权或 dreamina login --headless 终端扫码登录，直接共享即梦网页积分与 Seedance 视频额度。",
+    },
+  },
+  {
+    id: "kling-cli",
+    label: "可灵 Kling CLI",
+    hint: "快手可灵官方 CLI · 浏览器 OAuth 登录，直接用网页免费积分与会员生图/生视频",
+    transport: "cli",
+    integrated: true,
+    capabilities: ["image", "video"],
+    authMode: "cli",
+    docsUrl: "https://klingai.com",
+    credentialsRequired: false,
+    cliGuide: {
+      binary: "kling",
+      installCommand: "npm i -g @klingai/cli-cn --registry=https://registry.npmjs.org",
+      loginCommand: "kling login",
+      cliProviderId: "kling-cli",
+      note: "国内站安装 @klingai/cli-cn，海外站安装 @klingai/cli-global；登录后自动发现当前账号可用模型与积分。",
+    },
+  },
+  {
+    id: "pixverse-cli",
+    label: "PixVerse CLI",
+    hint: "拍我 AI 官方 CLI · OAuth 设备码登录，直接调用 PixVerse / Seedance / Kling 多模型生图与生视频",
+    transport: "cli",
+    integrated: true,
+    capabilities: ["image", "video"],
+    authMode: "cli",
+    docsUrl: "https://github.com/PixVerseAI/cli",
+    credentialsRequired: false,
+    cliGuide: {
+      binary: "pixverse",
+      installCommand: "npm install -g pixverse",
+      loginCommand: "pixverse auth login",
+      cliProviderId: "pixverse-cli",
+      note: "支持 OAuth 设备码授权，直接使用 PixVerse 订阅账号积分（需 Node.js 22.12+）。",
+    },
+  },
+  {
+    id: "minimax-cli",
+    label: "MiniMax 海螺 CLI",
+    hint: "MiniMax 官方 mmx CLI · OAuth 登录绑定 Token/Coding 套餐，支持 H3 生图与海螺视频生成",
+    transport: "cli",
+    integrated: true,
+    capabilities: ["image", "video"],
+    authMode: "cli",
+    docsUrl: "https://github.com/MiniMax-AI/cli",
+    credentialsRequired: false,
+    cliGuide: {
+      binary: "mmx",
+      installCommand: "npm install -g mmx-cli",
+      loginCommand: "mmx auth login",
+      cliProviderId: "minimax-cli",
+      note: "支持浏览器 OAuth 登录或 API Key 登录，自动适配国际站与国内站。",
+    },
+  },
+  {
+    id: "ark-cli",
+    label: "火山方舟 Ark CLI",
+    hint: "火山方舟官方 arkcli · SSO 登录复用本地 profile，直接生图 (Seedream) 与生视频 (Seedance)",
+    transport: "cli",
+    integrated: true,
+    capabilities: ["image", "video"],
+    authMode: "cli",
+    docsUrl: "https://www.npmjs.com/package/@volcengine/ark-cli",
+    credentialsRequired: false,
+    cliGuide: {
+      binary: "arkcli",
+      installCommand: "npm i -g @volcengine/ark-cli@latest --registry=https://registry.npmjs.org",
+      loginCommand: "arkcli auth login",
+      cliProviderId: "ark-cli",
+      note: "直接复用本地 arkcli 激活的 profile 与默认生图/生视频模型。",
+    },
   },
   {
     id: "fal",
@@ -398,6 +506,51 @@ export const DESIGNPOD_IMAGE_MODELS: readonly LoomMediaModelSpec[] = [
     label: "Grok Imagine (Grok CLI)",
     hint: "Grok CLI · 本机订阅免密钥生图与改图",
     provider: "grok-cli",
+    transport: "cli",
+    caps: ["t2i", "i2i"],
+    imageCapabilities: BASIC_IMAGE_EDIT,
+  },
+  {
+    id: "dreamina-cli-image",
+    label: "即梦生图 (Dreamina CLI)",
+    hint: "即梦 CLI · 本机账号免密钥文生图与参考图编辑",
+    provider: "dreamina-cli",
+    transport: "cli",
+    caps: ["t2i", "i2i"],
+    imageCapabilities: BASIC_IMAGE_EDIT,
+  },
+  {
+    id: "kling-cli-image",
+    label: "可灵生图 (Kling CLI)",
+    hint: "可灵 CLI · 本机账号免密钥文生图与参考图生图",
+    provider: "kling-cli",
+    transport: "cli",
+    caps: ["t2i", "i2i"],
+    imageCapabilities: BASIC_IMAGE_EDIT,
+  },
+  {
+    id: "pixverse-cli-image",
+    label: "PixVerse 生图 (PixVerse CLI)",
+    hint: "PixVerse CLI · 本机订阅免密钥文生图与参考改图",
+    provider: "pixverse-cli",
+    transport: "cli",
+    caps: ["t2i", "i2i"],
+    imageCapabilities: BASIC_IMAGE_EDIT,
+  },
+  {
+    id: "minimax-cli-image",
+    label: "MiniMax 生图 (海螺 CLI)",
+    hint: "MiniMax mmx CLI · 本机订阅免密钥文生图与 H3 多图编辑",
+    provider: "minimax-cli",
+    transport: "cli",
+    caps: ["t2i", "i2i"],
+    imageCapabilities: BASIC_IMAGE_EDIT,
+  },
+  {
+    id: "ark-cli-image",
+    label: "Seedream (火山方舟 CLI)",
+    hint: "火山方舟 arkcli · 复用本地 profile 免密钥生图",
+    provider: "ark-cli",
     transport: "cli",
     caps: ["t2i", "i2i"],
     imageCapabilities: BASIC_IMAGE_EDIT,
@@ -764,6 +917,46 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
     transport: "cli",
     caps: ["t2v", "i2v", "omni", "audio"],
     default: true,
+  },
+  {
+    id: "dreamina-cli-video",
+    label: "即梦 Seedance (Dreamina CLI)",
+    hint: "即梦 CLI · 本机账号免密钥文生视频 / 图生视频 / 首尾帧与全能参考",
+    provider: "dreamina-cli",
+    transport: "cli",
+    caps: ["t2v", "i2v", "firstlast", "omni", "audio"],
+  },
+  {
+    id: "kling-cli-video",
+    label: "可灵视频 (Kling CLI)",
+    hint: "可灵 CLI · 本机账号免密钥文生视频 / 图生视频 / 首尾帧与全能参考",
+    provider: "kling-cli",
+    transport: "cli",
+    caps: ["t2v", "i2v", "firstlast", "omni", "audio"],
+  },
+  {
+    id: "pixverse-cli-video",
+    label: "PixVerse 视频 (PixVerse CLI)",
+    hint: "PixVerse CLI · 本机订阅免密钥文生视频 / 图生视频 / 过渡帧与参考视频",
+    provider: "pixverse-cli",
+    transport: "cli",
+    caps: ["t2v", "i2v", "firstlast", "omni", "audio"],
+  },
+  {
+    id: "minimax-cli-video",
+    label: "海螺视频 (MiniMax CLI)",
+    hint: "MiniMax mmx CLI · 本机订阅免密钥 Hailuo / H3 文生、图生与首尾帧视频",
+    provider: "minimax-cli",
+    transport: "cli",
+    caps: ["t2v", "i2v", "firstlast", "omni"],
+  },
+  {
+    id: "ark-cli-video",
+    label: "Seedance (火山方舟 CLI)",
+    hint: "火山方舟 arkcli · 复用本地 profile 免密钥文生视频与首尾帧视频",
+    provider: "ark-cli",
+    transport: "cli",
+    caps: ["t2v", "i2v", "firstlast", "omni", "audio"],
   },
   {
     id: "doubao-seedance-2-0-260128",
@@ -1258,7 +1451,11 @@ export function buildCustomMediaModelSpec(
     ...localized,
     id: providerId,
     provider: providerId,
-    ...(cleanModel ? { label: cleanModel } : cleanProviderLabel ? { label: cleanProviderLabel } : {}),
+    ...(cleanModel
+      ? { label: cleanModel }
+      : cleanProviderLabel
+        ? { label: cleanProviderLabel }
+        : {}),
     ...(cleanProviderLabel ? { hint: `${cleanProviderLabel} · ${localized.hint}` } : {}),
   };
 }
@@ -1277,14 +1474,47 @@ export function findLoomMediaProvider(
 interface LocalizedCopy {
   readonly label?: string;
   readonly hint: string;
+  readonly installCommand?: string;
+  readonly note?: string;
 }
 
-export const DESIGNPOD_MEDIA_PROVIDER_EN: Readonly<Record<LoomBuiltInMediaProviderId, LocalizedCopy>> = {
+export const DESIGNPOD_MEDIA_PROVIDER_EN: Readonly<
+  Record<LoomBuiltInMediaProviderId, LocalizedCopy>
+> = {
   codex: {
     hint: "Generate images via locally signed-in Codex CLI (no extra API key required)",
+    note: "Uses your local ChatGPT / Codex subscription for keyless image generation and transparent cutouts.",
   },
   "grok-cli": {
     hint: "Generate/edit images and videos via locally signed-in Grok CLI (no extra API key required)",
+    installCommand: "Visit https://x.ai/cli to install Grok CLI",
+    note: "Supports local subscription login or XAI_API_KEY for direct text-to-image, image editing, and video generation.",
+  },
+  "dreamina-cli": {
+    label: "Dreamina CLI",
+    hint: "Official ByteDance Dreamina CLI · OAuth/QR sign-in using your web credits & membership for images and Seedance videos",
+    note: "Sign in via browser or `dreamina login --headless` QR code to share your Dreamina web credits and membership.",
+  },
+  "kling-cli": {
+    label: "Kling CLI",
+    hint: "Official Kling AI CLI · Browser OAuth sign-in using your web credits & membership for images and videos",
+    installCommand: "npm i -g @klingai/cli-global --registry=https://registry.npmjs.org",
+    note: "Install `@klingai/cli-global` for global accounts or `@klingai/cli-cn` for China accounts; models are discovered live after sign-in.",
+  },
+  "pixverse-cli": {
+    label: "PixVerse CLI",
+    hint: "Official PixVerse CLI · OAuth device login using your subscription credits for video and image generation",
+    note: "Uses OAuth device flow with your PixVerse subscription balance (requires Node.js 22.12+).",
+  },
+  "minimax-cli": {
+    label: "MiniMax Hailuo CLI",
+    hint: "Official MiniMax mmx CLI · OAuth sign-in for Token/Coding plans supporting H3 image and Hailuo video generation",
+    note: "Supports browser OAuth or API key login with automatic Global / CN region detection.",
+  },
+  "ark-cli": {
+    label: "Volcengine Ark CLI",
+    hint: "Official Volcengine arkcli · SSO login reusing your local profile for Seedream images and Seedance videos",
+    note: "Reuses the active local arkcli profile and its default image/video models.",
   },
   fal: {
     hint: "All-modality gateway · FLUX 2 / Nano Banana / Veo 3.1 / Kling / Seedance / MiniMax Music",
@@ -1375,6 +1605,46 @@ export const DESIGNPOD_MEDIA_MODEL_EN: Readonly<Record<string, LocalizedCopy>> =
   },
   "grok-cli-imagine": {
     hint: "Grok CLI · Local subscription image generation & editing without API key",
+  },
+  "dreamina-cli-image": {
+    label: "Dreamina Image (Dreamina CLI)",
+    hint: "Dreamina CLI · Keyless local account text-to-image and reference editing",
+  },
+  "kling-cli-image": {
+    label: "Kling Image (Kling CLI)",
+    hint: "Kling CLI · Keyless local account text-to-image and reference generation",
+  },
+  "pixverse-cli-image": {
+    label: "PixVerse Image (PixVerse CLI)",
+    hint: "PixVerse CLI · Keyless subscription text-to-image and image editing",
+  },
+  "minimax-cli-image": {
+    label: "MiniMax Image (mmx CLI)",
+    hint: "MiniMax mmx CLI · Keyless subscription text-to-image and H3 multi-image edits",
+  },
+  "ark-cli-image": {
+    label: "Seedream (Ark CLI)",
+    hint: "Volcengine arkcli · Local profile image generation",
+  },
+  "dreamina-cli-video": {
+    label: "Dreamina Seedance (Dreamina CLI)",
+    hint: "Dreamina CLI · Keyless text/image/start-end-frame/omni video generation",
+  },
+  "kling-cli-video": {
+    label: "Kling Video (Kling CLI)",
+    hint: "Kling CLI · Keyless text/image/start-end-frame/omni video generation",
+  },
+  "pixverse-cli-video": {
+    label: "PixVerse Video (PixVerse CLI)",
+    hint: "PixVerse CLI · Keyless video, transition, and reference generation",
+  },
+  "minimax-cli-video": {
+    label: "Hailuo Video (mmx CLI)",
+    hint: "MiniMax mmx CLI · Keyless Hailuo / H3 text and image-to-video generation",
+  },
+  "ark-cli-video": {
+    label: "Seedance (Ark CLI)",
+    hint: "Volcengine arkcli · Local profile text and start-end-frame video generation",
   },
   "doubao-seedream-4-5-251128": {
     label: "Seedream 4.5 (Doubao)",
@@ -1716,6 +1986,15 @@ export function localizeMediaProvider(
     ...provider,
     ...(!hasCustomLabel && en.label ? { label: en.label } : {}),
     hint: en.hint,
+    ...(provider.cliGuide
+      ? {
+          cliGuide: {
+            ...provider.cliGuide,
+            ...(en.installCommand ? { installCommand: en.installCommand } : {}),
+            ...(en.note ? { note: en.note } : {}),
+          },
+        }
+      : {}),
   };
 }
 

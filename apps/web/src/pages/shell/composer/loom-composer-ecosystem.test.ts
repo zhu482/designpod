@@ -267,6 +267,6 @@ describe("loom-composer-ecosystem", () => {
     );
     const diag = filterLoomSlashCommands({ start: 0, query: "/诊断" }, DESIGNPOD_SLASH_COMMANDS);
     expect(diag[0]?.id).toBe("workspace-diagnostics");
-    expect(diag[0]?.buildPrompt?.("")).toContain("loom_list_media_models");
+    expect(diag[0]?.buildPrompt?.("")).toContain("loom_media(action='list_models'");
   });
 });

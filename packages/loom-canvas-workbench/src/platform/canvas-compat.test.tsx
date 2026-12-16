@@ -1,17 +1,14 @@
 // @vitest-environment jsdom
 import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import type { Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CanvasCompatProvider, useCanvasState } from "./canvas-compat";
+import { CanvasCompatProvider, mergeDirtyCanvasValue, useCanvasState } from "./canvas-compat";
 
 function TestCanvasEditor() {
   const [title, setTitle] = useCanvasState("testTitle", "initial");
   return (
-    <button
-      type="button"
-      data-testid="mutate-btn"
-      onClick={() => setTitle(`${title}-edited`)}
-    >
+    <button type="button" data-testid="mutate-btn" onClick={() => setTitle(`${title}-edited`)}>
       {title}
     </button>
   );
@@ -119,5 +116,52 @@ describe("CanvasProvider save-error visibility and beforeunload protection", () 
     const recoveredUnload = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(recoveredUnload);
     expect(recoveredUnload.defaultPrevented).toBe(false);
+  });
+
+  it("merges locally dirty card geometry with concurrent server completion fields at node-field granularity", () => {
+    const base = [{ id: "page-1", x: 100, y: 100, height: 400, generation: { status: "running" } }];
+    const local = [
+      { id: "page-1", x: 140, y: 100, height: 1280, generation: { status: "running" } },
+    ];
+    const remote = [
+      {
+        id: "page-1",
+        x: 100,
+        y: 100,
+        height: 400,
+        projectFilePath: "outputs/pages/demo.html",
+        artifact: { status: "ready" },
+      },
+      { id: "proc-bp-1", kind: "text", title: "蓝图" },
+    ];
+
+    const merged = mergeDirtyCanvasValue(base, local, remote) as Array<Record<string, unknown>>;
+    expect(merged).toHaveLength(2);
+    expect(merged[0]).toEqual({
+      id: "page-1",
+      x: 140,
+      y: 100,
+      height: 1280,
+      projectFilePath: "outputs/pages/demo.html",
+      artifact: { status: "ready" },
+    });
+    expect("generation" in merged[0]!).toBe(false);
+    expect(merged[1]?.id).toBe("proc-bp-1");
+  });
+
+  it("ignores explicit undefined local keys absent in base so server fields are never erased", () => {
+    const base = [{ id: "page-1", x: 100, height: 400 }];
+    const local = [{ id: "page-1", x: 120, height: 400, projectFilePath: undefined }];
+    const remote = [
+      { id: "page-1", x: 100, height: 400, projectFilePath: "outputs/pages/final.html" },
+    ];
+
+    const merged = mergeDirtyCanvasValue(base, local, remote) as Array<Record<string, unknown>>;
+    expect(merged[0]).toEqual({
+      id: "page-1",
+      x: 120,
+      height: 400,
+      projectFilePath: "outputs/pages/final.html",
+    });
   });
 });

@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { emitLoomCanvasEvent } from "../platform/canvas-event-bus";
 import {
+  measureDocumentContentHeight,
   morphProgressiveDocument,
   PROGRESSIVE_IFRAME_SHELL_HTML,
   progressiveHtmlStreamStore,
@@ -229,5 +230,46 @@ describe("Idiomorph Progressive Webpage Preview", () => {
     expect(PROGRESSIVE_IFRAME_SHELL_HTML).toContain(
       ".min-h-screen,.min-h-dvh,.min-h-svh,.min-h-lvh",
     );
+  });
+
+  it("pins inline vh styles during streaming and measures real content bottom without ratcheting on stretched viewports", () => {
+    const doc = createLiveIframeDoc();
+    morphProgressiveDocument(
+      doc,
+      `<!DOCTYPE html><html><head><style>body{margin:0;}</style></head><body><div data-loom-canvas-backdrop="1" style="height:100vh;"></div><main style="min-height:100vh;"><section id="s1">One</section><footer id="f1">End</footer></main></body></html>`,
+      {},
+      { foldHeight: 900 },
+    );
+
+    const main = doc.querySelector("main") as HTMLElement | null;
+    expect(main?.getAttribute("style")).toContain("min-height:900px");
+
+    const backdrop = doc.querySelector('[data-loom-canvas-backdrop="1"]') as HTMLElement;
+    const s1 = doc.getElementById("s1") as HTMLElement;
+    const f1 = doc.getElementById("f1") as HTMLElement;
+    // Simulate a previously over-stretched 12344px iframe viewport + stretched wrapper while real content ends at 4619px.
+    Object.defineProperty(doc, "defaultView", {
+      configurable: true,
+      value: {
+        scrollY: 0,
+        innerHeight: 12344,
+        getComputedStyle: (el: Element) => ({
+          display: "block",
+          position: el === backdrop ? "fixed" : "relative",
+          marginBottom: "0px",
+          paddingBottom: "0px",
+        }),
+      },
+    });
+    backdrop.getBoundingClientRect = () =>
+      ({ top: 0, bottom: 12344, height: 12344, width: 1440, left: 0, right: 1440 }) as DOMRect;
+    main!.getBoundingClientRect = () =>
+      ({ top: 0, bottom: 12344, height: 12344, width: 1440, left: 0, right: 1440 }) as DOMRect;
+    s1.getBoundingClientRect = () =>
+      ({ top: 0, bottom: 2400, height: 2400, width: 1440, left: 0, right: 1440 }) as DOMRect;
+    f1.getBoundingClientRect = () =>
+      ({ top: 4100, bottom: 4619, height: 519, width: 1440, left: 0, right: 1440 }) as DOMRect;
+
+    expect(measureDocumentContentHeight(doc, 900)).toBe(4619);
   });
 });

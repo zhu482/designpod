@@ -548,7 +548,7 @@ class TurnAborted extends Error {}
 
 const ACP_LOOM_DIRECTIVE = [
   "## Loom ACP Runtime Boundary",
-  "- Your working directory is an empty isolated folder. NEVER run built-in local coding/filesystem tools (`grep`, `glob`, `find`, `ls`, `bash`, `read_file`, `write`, `write_file`, `search_replace`) to search skills, specs, or Loom canvas files — all canvas cards and project files live ONLY in the `odb` MCP tools (`loom_generate_artifact`, `loom_generate_media`, `loom_upsert_canvas_card`, `loom_write_file`, `loom_edit_canvas`, `loom_whiteboard`, `loom_design_system`, `loom_read_canvas`, `loom_read_file`, `loom_browser_*`).",
+  "- Your working directory is an empty isolated folder. NEVER run built-in local coding/filesystem tools (`grep`, `glob`, `find`, `ls`, `bash`, `read_file`, `write`, `write_file`, `search_replace`) to search skills, specs, or Loom canvas files — all canvas cards and project files live ONLY in the `odb` MCP tools (`loom_canvas_query`, `loom_canvas`, `loom_webpage`, `loom_slides`, `loom_doc`, `loom_media`, `loom_library`, `loom_inspiration`, `loom_whiteboard`, `loom_workflow`, `loom_browser`, `loom_storyboard`, `loom_clip`).",
   "- If `odb` MCP tools are behind a tool-search gate, query only the exact target tool name(s) in one search call and invoke them directly.",
 ].join("\n");
 
@@ -727,7 +727,7 @@ async function runAcpTurn(
   );
   await mkdir(cwd, { recursive: true, mode: 0o700 });
   const hasLoomTools = request.tools.some(
-    (tool) => tool.name === "loom_write_file" || tool.name === "loom_upsert_canvas_card",
+    (tool) => tool.name === "loom_canvas",
   );
   const baseInstructions = request.instructions || fallbackSystemPrompt(false);
   const instructionsText = hasLoomTools

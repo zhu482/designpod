@@ -23871,3 +23871,219 @@ msgstr "Star on GitHub"
 #: apps/web/src/components/shell/StarNudgeToast.tsx
 msgid "Maybe later"
 msgstr "Maybe later"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "e.g., Prefer 3:4 for social covers and 16:9 for hero banners; keep clean whitespace without text clutter"
+msgstr "e.g., Prefer 3:4 for social covers and 16:9 for hero banners; keep clean whitespace without text clutter"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "e.g., Put the key takeaway in each title, max 3 bullets per slide, prefer charts and PPTX export"
+msgstr "e.g., Put the key takeaway in each title, max 3 bullets per slide, prefer charts and PPTX export"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "e.g., Favor our minimal hairline design system, one clear hero CTA, and generous section spacing"
+msgstr "e.g., Favor our minimal hairline design system, one clear hero CTA, and generous section spacing"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Prefer 3:4 for social posts and 16:9 for wide banners, keeping generous breathing room"
+msgstr "Prefer 3:4 for social posts and 16:9 for wide banners, keeping generous breathing room"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Keep generated images clean without long blocks of embedded text"
+msgstr "Keep generated images clean without long blocks of embedded text"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Favor natural soft lighting and matte tactile materials, avoiding oversaturated neon"
+msgstr "Favor natural soft lighting and matte tactile materials, avoiding oversaturated neon"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Lead every slide title with the core takeaway and keep at most 3 points per slide"
+msgstr "Lead every slide title with the core takeaway and keep at most 3 points per slide"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Prefer visual charts and split layouts over dense text blocks"
+msgstr "Prefer visual charts and split layouts over dense text blocks"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Use a restrained light palette with one accent color, commonly exported as PPTX"
+msgstr "Use a restrained light palette with one accent color, commonly exported as PPTX"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Keep the hero focused on one primary action with generous whitespace between sections"
+msgstr "Keep the hero focused on one primary action with generous whitespace between sections"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Prefer hairline grids or soft elevated cards over loud background gradients"
+msgstr "Prefer hairline grids or soft elevated cards over loud background gradients"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Use clean sans-serif hierarchy and avoid decorative motion that distracts from reading"
+msgstr "Use clean sans-serif hierarchy and avoid decorative motion that distracts from reading"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Please write a preference description before saving"
+msgstr "Please write a preference description before saving"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Preference saved"
+msgstr "Preference saved"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Auto-summarize habits"
+msgstr "Auto-summarize habits"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Auto-summarize turned off"
+msgstr "Auto-summarize turned off"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Auto-summarize turned on"
+msgstr "Auto-summarize turned on"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Auto-summarize"
+msgstr "Auto-summarize"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Summarize now"
+msgstr "Summarize now"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Proposes updates from this assistant's assets, usage, and chats for review."
+msgstr "Proposes updates from this assistant's assets, usage, and chats for review."
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Paused. You can still summarize manually anytime."
+msgstr "Paused. You can still summarize manually anytime."
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Review before applying"
+msgstr "Review before applying"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Overall Style"
+msgstr "Overall Style"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Avoid: {cleanedAvoid}"
+msgstr "Avoid: {cleanedAvoid}"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Update suggestion"
+msgstr "Update suggestion"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Previous: {0}"
+msgstr "Previous: {0}"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "New: {0}"
+msgstr "New: {0}"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Replaced previous preference"
+msgstr "Replaced previous preference"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Replace existing"
+msgstr "Replace existing"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Kept both preferences"
+msgstr "Kept both preferences"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Keep both"
+msgstr "Keep both"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Preference remembered"
+msgstr "Preference remembered"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Remember"
+msgstr "Remember"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Overall Preferences"
+msgstr "Overall Preferences"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Default aesthetic direction for reference search (flexible)."
+msgstr "Default aesthetic direction for reference search (flexible)."
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Add a style direction or lock reference images to steer default visual search."
+msgstr "Add a style direction or lock reference images to steer default visual search."
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Describe your preferred visual direction, or save assets to Library to summarize automatically."
+msgstr "Describe your preferred visual direction, or save assets to Library to summarize automatically."
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Delete style \"{sceneLabel}\"?"
+msgstr "Delete style \"{sceneLabel}\"?"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "This will permanently remove it from this assistant's overall preferences and cannot be undone."
+msgstr "This will permanently remove it from this assistant's overall preferences and cannot be undone."
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Deliverable Preferences"
+msgstr "Deliverable Preferences"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Flexible default tendencies per format."
+msgstr "Flexible default tendencies per format."
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Tap an example to start, or write your own preference above:"
+msgstr "Tap an example to start, or write your own preference above:"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Edit preference"
+msgstr "Edit preference"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Delete preference"
+msgstr "Delete preference"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Delete this preference?"
+msgstr "Delete this preference?"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "This preference will no longer guide assistant outputs and cannot be undone."
+msgstr "This preference will no longer guide assistant outputs and cannot be undone."
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Preference deleted"
+msgstr "Preference deleted"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Edit Deliverable Preference"
+msgstr "Edit Deliverable Preference"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "New Deliverable Preference"
+msgstr "New Deliverable Preference"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Write a flexible default tendency for this deliverable type. The assistant treats it as a reference, not a rigid rule."
+msgstr "Write a flexible default tendency for this deliverable type. The assistant treats it as a reference, not a rigid rule."
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Deliverable Type"
+msgstr "Deliverable Type"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Preference details"
+msgstr "Preference details"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Topic (optional)"
+msgstr "Topic (optional)"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "e.g., Ratio & framing, visual texture, layout density"
+msgstr "e.g., Ratio & framing, visual texture, layout density"

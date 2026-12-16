@@ -81,7 +81,7 @@ export function buildWorkflowScopeContext(scope: WorkflowComposerScope): string 
     "The user is currently working inside the dedicated Workflow Editor page.",
     "Scope rules:",
     "- Focus exclusively on this workflow canvas: designing new workflows, explaining full workflow capabilities, optimizing/refining nodes & prompts, patching steps, and running/debugging workflows.",
-    "- Prefer native workflow tools: `loom_list_workflows` (including `action: \"capabilities\"` and `action: \"list_presets\"`), `loom_save_workflow` (prefer `action: \"patch\"` with `patch_nodes`/`add_nodes`/`remove_node_ids`/`add_edges`/`remove_edge_ids` when editing an existing workflow so untouched nodes stay intact; omit `workflow_id` to create a new workflow; use `action: \"duplicate\"` or `\"delete\"` for lifecycle actions), and `loom_run_workflow`.",
+    "- Prefer native workflow tool `loom_workflow`: query (`action: \"list\" | \"get\" | \"capabilities\" | \"list_presets\"`), author (prefer `action: \"patch\"` with `patch_nodes`/`add_nodes`/`remove_node_ids`/`add_edges`/`remove_edge_ids` when editing an existing workflow so untouched nodes stay intact; use `action: \"save\"` omitting `workflow_id` to create a new workflow; use `action: \"duplicate\"` or `\"delete\"` for lifecycle actions), and execute (`action: \"start\" | \"status\" | \"approve_step\" | \"rerun_step\" | \"cancel\"`).",
     "- Do NOT create unrelated loose cards on the regular creative canvas unless the user explicitly asks to switch to the regular canvas.",
   ];
 
@@ -131,7 +131,7 @@ export function buildWorkflowScopeContext(scope: WorkflowComposerScope): string 
       `Focused node on canvas: id=${sel.id}, kind=${sel.kind}, title="${sel.title}", config=${configJson}`,
     );
     lines.push(
-      `When the user says "this node / this step", operate on node_id="${sel.id}" in workflow_id="${wf.id}" using loom_save_workflow(action: "patch").`,
+      `When the user says "this node / this step", operate on node_id="${sel.id}" in workflow_id="${wf.id}" using loom_workflow(action: "patch").`,
     );
   }
 
@@ -184,7 +184,7 @@ const WORKFLOW_SLASH_COMMAND_DEFS: readonly WorkflowSlashCommandDef[] = [
     placeholderMsg: msg`Describe the workflow goal, trigger, and desired outputs…`,
     buildPrompt: (draft) =>
       wrapWorkflowCommand(
-        "[Workflow Command: Design and create a new runnable workflow via loom_save_workflow. Check loom_list_workflows(action='capabilities') first if media models or notification channels are needed.]",
+        "[Workflow Command: Design and create a new runnable workflow via loom_workflow(action='save'). Check loom_workflow(action='capabilities') first if media models or notification channels are needed.]",
         draft,
       ),
   },
@@ -199,7 +199,7 @@ const WORKFLOW_SLASH_COMMAND_DEFS: readonly WorkflowSlashCommandDef[] = [
     placeholderMsg: msg`Optional: specify what you want to improve or speed up…`,
     buildPrompt: (draft) =>
       wrapWorkflowCommand(
-        "[Workflow Command: Audit the active workflow graph (prompts, node order, approval/condition gates, model/output settings), explain concrete improvements, and offer or apply incremental patches via loom_save_workflow(action='patch').]",
+        "[Workflow Command: Audit the active workflow graph (prompts, node order, approval/condition gates, model/output settings), explain concrete improvements, and offer or apply incremental patches via loom_workflow(action='patch').]",
         draft,
         "Please review the current workflow and suggest concrete structural and prompt optimizations.",
       ),
@@ -214,7 +214,7 @@ const WORKFLOW_SLASH_COMMAND_DEFS: readonly WorkflowSlashCommandDef[] = [
     placeholderMsg: msg`Describe the step to add and where it should connect…`,
     buildPrompt: (draft) =>
       wrapWorkflowCommand(
-        "[Workflow Command: Add and wire the requested step(s) into the active workflow using loom_save_workflow(action='patch', add_nodes, add_edges) without disturbing untouched nodes.]",
+        "[Workflow Command: Add and wire the requested step(s) into the active workflow using loom_workflow(action='patch', add_nodes, add_edges) without disturbing untouched nodes.]",
         draft,
       ),
   },
@@ -229,7 +229,7 @@ const WORKFLOW_SLASH_COMMAND_DEFS: readonly WorkflowSlashCommandDef[] = [
     placeholderMsg: msg`Optional: ask about a specific node type or integration…`,
     buildPrompt: (draft) =>
       wrapWorkflowCommand(
-        "[Workflow Command: Call loom_list_workflows(action='capabilities') and present a clear, plain-language overview of everything workflows can do in this workspace (triggers, node types, live configured image/video models, notification channels, and typical use cases).]",
+        "[Workflow Command: Call loom_workflow(action='capabilities') and present a clear, plain-language overview of everything workflows can do in this workspace (triggers, node types, live configured image/video models, notification channels, and typical use cases).]",
         draft,
         "Show me the complete capabilities of workflows in this workspace and what we can build.",
       ),
@@ -245,7 +245,7 @@ const WORKFLOW_SLASH_COMMAND_DEFS: readonly WorkflowSlashCommandDef[] = [
     placeholderMsg: msg`Optional: enter test input brief or describe a step failure…`,
     buildPrompt: (draft) =>
       wrapWorkflowCommand(
-        "[Workflow Command: Run or debug the active workflow using loom_run_workflow (start with trigger_input, check status, or diagnose/rerun failed steps).]",
+        "[Workflow Command: Run or debug the active workflow using loom_workflow (action='start' with trigger_input, action='status', or diagnose/rerun failed steps via action='rerun_step').]",
         draft,
         "Run the active workflow (or diagnose the latest run if it failed or is waiting for approval).",
       ),

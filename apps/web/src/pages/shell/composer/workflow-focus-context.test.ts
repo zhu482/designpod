@@ -69,7 +69,7 @@ describe("workflow-focus-context", () => {
     expect(ctx).toContain('Active workflow: "Launch Poster Flow" (workflow_id: wf-poster)');
     expect(ctx).toContain('n-llm (llm) "Creative Concept" [SELECTED]');
     expect(ctx).toContain('Focused node on canvas: id=n-llm, kind=llm, title="Creative Concept"');
-    expect(ctx).toContain("loom_save_workflow(action: \"patch\")");
+    expect(ctx).toContain('loom_workflow(action: "patch")');
     expect(ctx).toContain("Failed steps: n-img: Image model quota exceeded");
   });
 

@@ -108,7 +108,7 @@ describe("buildLoomCanvasMapForPrompt", () => {
     expect(map).toContain("【当前用户焦点");
     expect(map).toContain("封面文案(card-hero)");
     expect(map).toContain("★已选中");
-    expect(map).toContain("loom_read_canvas");
+    expect(map).toContain("loom_canvas_query");
     expect(map).toContain("[卡片标题](canvas:proj-1/<cardId>)");
     expect(map).not.toContain("canvas-tool.mjs");
   });

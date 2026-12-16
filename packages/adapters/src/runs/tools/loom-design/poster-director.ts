@@ -381,7 +381,7 @@ export async function directPosterPrompt(
 
   const pureNoText = lane === "layered-pure";
   const userAssetCount = input.userAssetCount ?? 0;
-  const referenceStrategy = parseReferenceStrategy(input.referenceStrategy, "library_first");
+  const referenceStrategy = parseReferenceStrategy(input.referenceStrategy, "auto");
   const canRunLlm =
     Boolean(input.runtime) &&
     Boolean(input.runModel) &&

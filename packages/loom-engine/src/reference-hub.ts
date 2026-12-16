@@ -6,7 +6,9 @@
  *
  * Core invariants:
  * 1. Explicit user/AI-selected references always win at the caller layer (L0).
- * 2. When auto-resolving references, `library_first` (default) always consults the user's
+ * 2. When auto-resolving references, `auto` (default) balances Personal Asset Library and Public
+ *    Inspiration fairly (capping personal slots at half when maxTotal >= 2 so public benchmarks
+ *    always compete side-by-side); `library_first` prioritizes personal assets when explicitly asked.
  *    Personal Asset Library FIRST, and only supplements remaining slots from Public Inspiration.
  * 3. `brand-logo` and `brand-document` assets are never misclassified as visual style references.
  * 4. Reuses `searchPersonalAssetsWithGraph` (including its `semanticScorer` hook) so future
@@ -14,18 +16,22 @@
  */
 
 import type { LoomPersonalAsset, LoomPersonalAssetKind } from "@designpod/canvas-contracts/ipc";
-import {
-  type AssetRecallSemanticScorer,
-  searchPersonalAssetsWithGraph,
-} from "./personal-asset-recall.js";
+import type { AssetRecallSemanticScorer } from "./personal-asset-recall.js";
+import { searchPersonalAssetsWithGraph } from "./personal-asset-recall.js";
 import type { LoomPersonalAssetStore } from "./personal-assets-store.js";
 
-export type ReferenceStrategy = "library_first" | "library_only" | "inspiration_only" | "off";
+export type ReferenceStrategy =
+  | "auto"
+  | "library_first"
+  | "library_only"
+  | "inspiration_only"
+  | "off";
 export type ReferenceOrigin = "personal-library" | "public-inspiration";
 export type ReferenceModality = "poster" | "slides" | "dataviz" | "webpage";
 export type PersonalAssetUsageRole = "style-reference" | "subject-embed";
 
 export const REFERENCE_STRATEGIES: readonly ReferenceStrategy[] = [
+  "auto",
   "library_first",
   "library_only",
   "inspiration_only",
@@ -34,11 +40,12 @@ export const REFERENCE_STRATEGIES: readonly ReferenceStrategy[] = [
 
 export function parseReferenceStrategy(
   raw: unknown,
-  fallback: ReferenceStrategy = "library_first",
+  fallback: ReferenceStrategy = "auto",
 ): ReferenceStrategy {
   if (typeof raw !== "string") return fallback;
   const clean = raw.trim().toLowerCase();
   if (
+    clean === "auto" ||
     clean === "library_first" ||
     clean === "library_only" ||
     clean === "inspiration_only" ||
@@ -52,6 +59,7 @@ export function parseReferenceStrategy(
 export interface LayeredReferencePlan {
   readonly allowPersonal: boolean;
   readonly allowPublic: boolean;
+  readonly personalCap: number;
   readonly publicNeeded: number;
 }
 
@@ -66,24 +74,34 @@ export function planLayeredReferenceCounts(
   const safeMax = Math.max(0, Math.floor(maxTotal));
   const safePersonal = Math.max(0, Math.floor(personalCount));
   if (strategy === "off" || safeMax === 0) {
-    return { allowPersonal: false, allowPublic: false, publicNeeded: 0 };
+    return { allowPersonal: false, allowPublic: false, personalCap: 0, publicNeeded: 0 };
   }
   if (strategy === "library_only") {
-    return { allowPersonal: true, allowPublic: false, publicNeeded: 0 };
+    return { allowPersonal: true, allowPublic: false, personalCap: safeMax, publicNeeded: 0 };
   }
   if (strategy === "inspiration_only") {
-    return { allowPersonal: false, allowPublic: true, publicNeeded: safeMax };
+    return { allowPersonal: false, allowPublic: true, personalCap: 0, publicNeeded: safeMax };
+  }
+  if (strategy === "auto") {
+    // Balanced dynamic mode: cap personal refs at half the slots when maxTotal >= 2 so
+    // fresh public inspiration always competes side-by-side without getting sliced off.
+    const personalCap = safeMax >= 2 ? Math.floor(safeMax / 2) : safeMax;
+    const effectivePersonal = Math.min(safePersonal, personalCap);
+    const publicNeeded = Math.max(0, safeMax - effectivePersonal);
+    return { allowPersonal: true, allowPublic: true, personalCap, publicNeeded };
   }
   return {
     allowPersonal: true,
     allowPublic: true,
+    personalCap: safeMax,
     publicNeeded: Math.max(0, safeMax - safePersonal),
   };
 }
 
 const STYLE_REF_CUE_RE =
   /(?:参考|标杆|模板|灵感|样页|海报参考|视觉参考|风格参考|style[\s-]?ref|reference|benchmark|moodboard|inspiration)/i;
-const LOGO_OR_DOC_NAME_RE = /(?:^|[\s_-])(?:logo|标志|商标|徽标|品牌手册|文档|prd|pdf|spec)(?:$|[\s_.-])/i;
+const LOGO_OR_DOC_NAME_RE =
+  /(?:^|[\s_-])(?:logo|标志|商标|徽标|品牌手册|文档|prd|pdf|spec)(?:$|[\s_.-])/i;
 const POSTER_VISUAL_CUE_RE =
   /(?:海报|poster|主视觉|key\s*visual|\bkv\b|封面|banner|宣传|广告|展板|易拉宝|活动|节气|中秋|新品|视觉)/i;
 const SLIDE_CUE_RE =
@@ -98,7 +116,10 @@ function isLogoOrDocumentAsset(asset: LoomPersonalAsset): boolean {
   if (role === "brand-logo" || role === "brand-document") return true;
   if (asset.kind === "text" || asset.kind === "script" || asset.kind === "file") return true;
   if (role === "style-reference-only") return false;
-  return LOGO_OR_DOC_NAME_RE.test(asset.name) && !STYLE_REF_CUE_RE.test(`${asset.name} ${asset.usage ?? ""} ${asset.tags.join(" ")}`);
+  return (
+    LOGO_OR_DOC_NAME_RE.test(asset.name) &&
+    !STYLE_REF_CUE_RE.test(`${asset.name} ${asset.usage ?? ""} ${asset.tags.join(" ")}`)
+  );
 }
 
 /**
@@ -108,7 +129,10 @@ function isLogoOrDocumentAsset(asset: LoomPersonalAsset): boolean {
  */
 export function classifyPersonalAssetUsageRole(asset: LoomPersonalAsset): PersonalAssetUsageRole {
   if (asset.taxonomy?.assetRole === "style-reference-only") return "style-reference";
-  if (asset.taxonomy?.slotFit === "not-for-embed" && asset.taxonomy.assetRole !== "brand-document") {
+  if (
+    asset.taxonomy?.slotFit === "not-for-embed" &&
+    asset.taxonomy.assetRole !== "brand-document"
+  ) {
     return "style-reference";
   }
   if (asset.kind === "slides" || asset.kind === "webpage") return "style-reference";
@@ -255,7 +279,7 @@ function extractSpecificRecallQuery(rawQuery: string, modality: ReferenceModalit
 export async function recallPersonalStyleReferences(
   input: RecallPersonalStyleReferencesInput,
 ): Promise<PersonalStyleReferenceHit[]> {
-  const strategy = parseReferenceStrategy(input.strategy, "library_first");
+  const strategy = parseReferenceStrategy(input.strategy, "auto");
   const maxRefs = Math.max(0, Math.floor(input.maxRefs ?? 3));
   if (!input.store || maxRefs <= 0) return [];
   const plan = planLayeredReferenceCounts(strategy, maxRefs, 0);

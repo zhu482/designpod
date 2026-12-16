@@ -1074,8 +1074,9 @@ function pickMatchingCustomDesignSystem(
 
 /**
  * Builds a diverse shortlist of design systems for semantic LLM selection.
- * Under `library_first` (default), relevant active-space custom Design Systems rank above official
- * v4 presets; `library_only` restricts to custom DS; `inspiration_only` uses official presets only;
+ * Under `auto` (default), relevant active-space custom Design Systems and official v4 presets
+ * compete fairly on relevance score; `library_first` boosts custom DS above presets;
+ * `library_only` restricts to custom DS; `inspiration_only` uses official presets only;
  * `off` returns `[]`.
  */
 export function buildV4DesignSystemShortlist(input: {
@@ -1087,15 +1088,15 @@ export function buildV4DesignSystemShortlist(input: {
   readonly limit?: number;
   readonly referenceStrategy?: ReferenceStrategy | undefined;
 }): readonly DesignSystemAssetSummary[] {
-  const strategy = parseReferenceStrategy(input.referenceStrategy, "library_first");
+  const strategy = parseReferenceStrategy(input.referenceStrategy, "auto");
   if (strategy === "off") return [];
 
   const customSummaries =
-    strategy === "library_first" || strategy === "library_only"
+    strategy === "auto" || strategy === "library_first" || strategy === "library_only"
       ? loadLocalCustomDesignSystems(input.dataDir, input.spaceId)
       : [];
   const presetSummaries =
-    strategy === "library_first" || strategy === "inspiration_only"
+    strategy === "auto" || strategy === "library_first" || strategy === "inspiration_only"
       ? loadLocalV4DesignSystems(input.dataDir, input.spaceId)
       : [];
   const summaries = [...customSummaries, ...presetSummaries];
@@ -1111,14 +1112,16 @@ export function buildV4DesignSystemShortlist(input: {
       const isCustom = !s.isPreset;
       const hit = scoreV4Summary(s, ctx, isCustom ? false : allowExclude);
       if (hit.excluded) continue;
-      // Under `library_first`, only promote custom Design Systems that actually relate to the query
-      // so an unrelated personal spec does not hijack a fresh topic.
-      if (isCustom && strategy === "library_first" && hit.score <= 0) continue;
+      // Under `auto` or `library_first`, only include custom Design Systems that actually relate to
+      // the query so an unrelated personal spec never hijacks a fresh topic.
+      if (isCustom && (strategy === "auto" || strategy === "library_first") && hit.score <= 0) {
+        continue;
+      }
       const tax = s.taxonomy ?? projectDesignSystemToWebTaxonomy(s);
       const isDark = s.previewTheme?.isDark === true;
       let softScore = hit.score + (s.auditPassed ? 3 : 0) + (s.coverImageUrl ? 2 : 0);
       softScore += Math.max(0, Math.min(10, tax.aestheticScore ?? 7)) * 0.5;
-      if (isCustom) {
+      if (isCustom && strategy === "library_first") {
         softScore += 18;
       }
       // Unless dark mode is requested on showcase pages, favor clean light/editorial systems
@@ -1177,7 +1180,7 @@ export function retrieveWebDesignReference(input: {
   const start = Date.now();
   const fullQuery = `${input.title ?? ""}\n${input.prompt}`.trim();
   const track = classifyWebpageTrack(fullQuery, input.explicitDesignSystem?.markdown);
-  const strategy = parseReferenceStrategy(input.referenceStrategy, "library_first");
+  const strategy = parseReferenceStrategy(input.referenceStrategy, "auto");
 
   // L0: User explicitly attached or recalled a DESIGN.md
   if (input.explicitDesignSystem?.markdown?.trim()) {
@@ -1213,23 +1216,31 @@ export function retrieveWebDesignReference(input: {
   }
 
   const customSummaries =
-    !input.fastMode && (strategy === "library_first" || strategy === "library_only")
+    !input.fastMode &&
+    (strategy === "auto" || strategy === "library_first" || strategy === "library_only")
       ? loadLocalCustomDesignSystems(input.dataDir, input.spaceId)
       : [];
   const matchedCustom = pickMatchingCustomDesignSystem(customSummaries, fullQuery, track, strategy);
 
   const v4Summaries =
     !input.fastMode &&
-    !matchedCustom &&
-    (strategy === "library_first" || strategy === "inspiration_only")
+    (!matchedCustom || strategy === "auto") &&
+    (strategy === "auto" || strategy === "library_first" || strategy === "inspiration_only")
       ? loadLocalV4DesignSystems(input.dataDir, input.spaceId)
       : [];
-  const matchedPreset = !matchedCustom
-    ? pickMatchingV4DesignSystem(v4Summaries, fullQuery, track)
-    : undefined;
-  const matchedDesignSystem: MatchedV4DesignSystem | undefined =
-    matchedCustom ??
-    (matchedPreset ? { ...matchedPreset, origin: "public-inspiration" } : undefined);
+  const matchedPreset =
+    !matchedCustom || strategy === "auto"
+      ? pickMatchingV4DesignSystem(v4Summaries, fullQuery, track)
+      : undefined;
+  const preferPresetInAuto =
+    strategy === "auto" &&
+    matchedCustom &&
+    matchedPreset &&
+    matchedPreset.score > matchedCustom.score;
+  const matchedDesignSystem: MatchedV4DesignSystem | undefined = preferPresetInAuto
+    ? { ...matchedPreset, origin: "public-inspiration" }
+    : (matchedCustom ??
+      (matchedPreset ? { ...matchedPreset, origin: "public-inspiration" } : undefined));
   const matchedDsLine = matchedDesignSystem
     ? matchedDesignSystem.isCustom
       ? `[用户自建设计规范优先匹配：${matchedDesignSystem.name}（id: ${matchedDesignSystem.id}）${matchedDesignSystem.coverImageUrl ? " · 已附带封面截图参考" : ""}]`
@@ -1320,7 +1331,7 @@ export async function retrieveWebDesignReferenceAsync(input: {
   }
 
   // Re-run full sync resolution only for local custom/v4 DS matching + preset baseline when not fastMode
-  const strategy = parseReferenceStrategy(input.referenceStrategy, "library_first");
+  const strategy = parseReferenceStrategy(input.referenceStrategy, "auto");
   const fullQuery = `${input.title ?? ""}\n${input.prompt}`.trim();
   const track = base.track;
   if (track !== "c-side-showcase" || !cloudWebRetriever.isConfigured()) {
@@ -1328,15 +1339,27 @@ export async function retrieveWebDesignReferenceAsync(input: {
   }
 
   const customSummaries =
-    strategy === "library_first" ? loadLocalCustomDesignSystems(input.dataDir, input.spaceId) : [];
+    strategy === "auto" || strategy === "library_first"
+      ? loadLocalCustomDesignSystems(input.dataDir, input.spaceId)
+      : [];
   const matchedCustom = pickMatchingCustomDesignSystem(customSummaries, fullQuery, track, strategy);
-  const v4Summaries = !matchedCustom ? loadLocalV4DesignSystems(input.dataDir, input.spaceId) : [];
-  const matchedPreset = !matchedCustom
-    ? pickMatchingV4DesignSystem(v4Summaries, fullQuery, track)
-    : undefined;
-  const matchedDesignSystem: MatchedV4DesignSystem | undefined =
-    matchedCustom ??
-    (matchedPreset ? { ...matchedPreset, origin: "public-inspiration" } : undefined);
+  const v4Summaries =
+    !matchedCustom || strategy === "auto"
+      ? loadLocalV4DesignSystems(input.dataDir, input.spaceId)
+      : [];
+  const matchedPreset =
+    !matchedCustom || strategy === "auto"
+      ? pickMatchingV4DesignSystem(v4Summaries, fullQuery, track)
+      : undefined;
+  const preferPresetInAuto =
+    strategy === "auto" &&
+    matchedCustom &&
+    matchedPreset &&
+    matchedPreset.score > matchedCustom.score;
+  const matchedDesignSystem: MatchedV4DesignSystem | undefined = preferPresetInAuto
+    ? { ...matchedPreset, origin: "public-inspiration" }
+    : (matchedCustom ??
+      (matchedPreset ? { ...matchedPreset, origin: "public-inspiration" } : undefined));
   const matchedDsLine = matchedDesignSystem
     ? matchedDesignSystem.isCustom
       ? `[用户自建设计规范优先匹配：${matchedDesignSystem.name}（id: ${matchedDesignSystem.id}）${matchedDesignSystem.coverImageUrl ? " · 已附带封面截图参考" : ""}]`

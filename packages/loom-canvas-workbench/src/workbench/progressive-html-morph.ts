@@ -221,6 +221,15 @@ export interface ProgressiveMorphResult {
 }
 
 const STREAM_VH_UNIT_RE = /(-?\d+(?:\.\d+)?)[sdl]?vh\b/gi;
+const NON_CONTENT_TAGS = new Set([
+  "SCRIPT",
+  "STYLE",
+  "LINK",
+  "META",
+  "TITLE",
+  "NOSCRIPT",
+  "TEMPLATE",
+]);
 
 function stabilizeStreamCssVh(css: string, foldHeight: number): string {
   if (!STREAM_VH_UNIT_RE.test(css)) return css;
@@ -229,6 +238,122 @@ function stabilizeStreamCssVh(css: string, foldHeight: number): string {
     const px = Math.round(Number(num) * foldHeight) / 100;
     return `${px}px`;
   });
+}
+
+function measureElementContentBottom(
+  el: Element,
+  win: Window | null,
+  scrollY: number,
+  viewportH: number,
+  depth: number,
+): number {
+  if (NON_CONTENT_TAGS.has(el.tagName)) return 0;
+  if (el.hasAttribute("hidden")) return 0;
+  if (el.getAttribute("data-loom-canvas-backdrop") === "1") return 0;
+
+  let cs: CSSStyleDeclaration | null = null;
+  if (win && typeof win.getComputedStyle === "function") {
+    try {
+      cs = win.getComputedStyle(el);
+    } catch {
+      cs = null;
+    }
+  }
+  if (cs) {
+    if (cs.display === "none") return 0;
+    // Fixed overlays/backdrops/toasts float relative to the viewport and do not define document length.
+    if (cs.position === "fixed") return 0;
+  }
+
+  const rect = typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect() : null;
+  const rectBottom = rect && Number.isFinite(rect.bottom) ? rect.bottom + scrollY : 0;
+  const rectHeight = rect && Number.isFinite(rect.height) ? rect.height : 0;
+  const marginBottom = cs ? Math.max(0, Number.parseFloat(cs.marginBottom) || 0) : 0;
+
+  // If a top-level wrapper stretches to match the iframe viewport height (e.g. `min-height: 100%`
+  // or `height: 100vh` when the iframe was previously tall), inspect its children instead so
+  // a stale viewport height never ratchets document height upward.
+  const looksViewportStretched =
+    viewportH > 0 &&
+    depth < 3 &&
+    el.children.length > 0 &&
+    rectHeight >= viewportH - 4 &&
+    rectBottom >= viewportH - 4;
+  if (looksViewportStretched) {
+    let innerMax = 0;
+    for (const child of Array.from(el.children)) {
+      const childBottom = measureElementContentBottom(child, win, scrollY, viewportH, depth + 1);
+      if (childBottom > innerMax) innerMax = childBottom;
+    }
+    const paddingBottom = cs ? Math.max(0, Number.parseFloat(cs.paddingBottom) || 0) : 0;
+    if (innerMax > 0) return innerMax + paddingBottom + marginBottom;
+  }
+
+  if (rectHeight <= 0 && el.children.length > 0 && depth < 3) {
+    let innerMax = 0;
+    for (const child of Array.from(el.children)) {
+      const childBottom = measureElementContentBottom(child, win, scrollY, viewportH, depth + 1);
+      if (childBottom > innerMax) innerMax = childBottom;
+    }
+    if (innerMax > 0) return innerMax + marginBottom;
+  }
+
+  return rectBottom > 0 ? rectBottom + marginBottom : 0;
+}
+
+/**
+ * Side-effect-free measurement of a webpage document's true rendered content height.
+ * Measures visible in-flow children in `doc.body` without ever resizing the host `<iframe>`,
+ * eliminating viewport-height ratcheting (`documentElement.scrollHeight >= innerHeight`)
+ * and `ResizeObserver` shrink/stretch feedback loops.
+ */
+export function measureDocumentContentHeight(
+  doc: Document | null | undefined,
+  fallbackHeight: number,
+  maxHeight = 16000,
+): number {
+  const safeFallback = Math.max(240, Math.min(maxHeight, Math.ceil(fallbackHeight || 900)));
+  if (!doc) return safeFallback;
+
+  const win = doc.defaultView ?? null;
+  const scrollY = win && Number.isFinite(win.scrollY) ? win.scrollY : 0;
+  const viewportH = win && Number.isFinite(win.innerHeight) ? win.innerHeight : 0;
+  const body = doc.body;
+
+  let contentBottom = 0;
+  if (body && body.children && body.children.length > 0) {
+    for (const child of Array.from(body.children)) {
+      const childBottom = measureElementContentBottom(child, win, scrollY, viewportH, 0);
+      if (childBottom > contentBottom) contentBottom = childBottom;
+    }
+    if (contentBottom > 0 && win && typeof win.getComputedStyle === "function") {
+      try {
+        const bodyPaddingBottom = Math.max(
+          0,
+          Number.parseFloat(win.getComputedStyle(body).paddingBottom) || 0,
+        );
+        contentBottom += bodyPaddingBottom;
+      } catch {
+        // Ignore computed-style errors on detached documents.
+      }
+    }
+  }
+
+  if (contentBottom > 0 && Number.isFinite(contentBottom)) {
+    return Math.max(safeFallback, Math.min(maxHeight, Math.ceil(contentBottom)));
+  }
+
+  // Fallback for environments without layout geometry (e.g. jsdom unit tests or text-only bodies).
+  const htmlHeight = doc.documentElement?.scrollHeight ?? 0;
+  const bodyHeight = body?.scrollHeight ?? 0;
+  const effectiveHtmlHeight =
+    bodyHeight > 0 && viewportH > 0 && htmlHeight <= viewportH + 2 && bodyHeight < htmlHeight - 4
+      ? bodyHeight
+      : htmlHeight;
+  const rawH = Math.max(effectiveHtmlHeight, bodyHeight, safeFallback);
+  return Number.isFinite(rawH) && rawH > 0
+    ? Math.max(safeFallback, Math.min(maxHeight, Math.ceil(rawH)))
+    : safeFallback;
 }
 
 export interface MorphProgressiveDocumentOptions {
@@ -303,6 +428,15 @@ export function morphProgressiveDocument(
   // 2. Morph <body> via Idiomorph so existing elements stay alive (zero flicker) while new sections grow in.
   let addedElements = 0;
   if (parsed.body) {
+    // Pin inline `vh` styles in streamed markup so hero/full-screen blocks never stretch with iframe height.
+    for (const el of Array.from(parsed.body.querySelectorAll('[style*="vh" i]'))) {
+      const rawStyle = el.getAttribute("style");
+      if (!rawStyle) continue;
+      const pinned = stabilizeStreamCssVh(rawStyle, safeFoldHeight);
+      if (pinned !== rawStyle) {
+        el.setAttribute("style", pinned);
+      }
+    }
     const importedBody = doc.importNode(parsed.body, true);
     const incomingChildren = Array.from(importedBody.childNodes).filter((node) => {
       if (node.nodeType === 1 && (node as Element).tagName === "SCRIPT") return false;

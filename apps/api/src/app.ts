@@ -865,7 +865,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
       model?: string | undefined;
       agentId?: string | undefined;
       executionMode?: "model" | "agent" | undefined;
-      reasoning?: "low" | "medium" | "high" | undefined;
+      reasoning?: "off" | "low" | "medium" | "high" | undefined;
       maxTokens?: number | undefined;
       timeoutMs?: number | undefined;
     },

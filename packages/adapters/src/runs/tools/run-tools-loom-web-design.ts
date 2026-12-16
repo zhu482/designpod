@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { isLoomMediaProviderReady } from "@designpod/canvas-contracts/ipc";
 import { getLoomMediaModelsCatalog } from "@designpod/studio-engine/media/models";
 import type { FontMood, ReferenceFidelityTarget } from "@designpod/studio-engine/web-design";
 import {
@@ -16,6 +17,7 @@ import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import {
   getLoomServices,
   resolveLoomWorkspacePathForRun,
+  resolveTargetProjectId,
   scopedKeyForRun,
 } from "./run-tools-loom-shared.js";
 
@@ -85,16 +87,9 @@ async function loomWebDesignKit(ctx: RunContext, call: ToolCall) {
         Promise.resolve(getLoomMediaModelsCatalog()),
         mediaService.getConfig(),
       ]);
-      const isProviderReady = (providerId: string): boolean => {
-        if (providerId === "codex" || providerId === "codex-cli") {
-          return config.cliStatus.codex.available;
-        }
-        if (providerId === "grok-cli") {
-          return config.cliStatus.grok.available;
-        }
-        return Boolean(config.providers[providerId]?.configured);
-      };
-      const readyImageModels = catalog.image.filter((m) => isProviderReady(m.provider));
+      const readyImageModels = catalog.image.filter((m) =>
+        isLoomMediaProviderReady(config, m.provider),
+      );
       return call.finish({
         ok: true,
         imageGenerationReady: readyImageModels.length > 0,
@@ -115,12 +110,34 @@ async function loomWebDesignKit(ctx: RunContext, call: ToolCall) {
       if (!scoped || !ctx.deps.dataDir) {
         return call.finish({ error: "Unable to resolve Loom workspace for webpage audit." });
       }
-      const filePath = cleanStr(call.args.file_path);
-      if (!filePath) {
-        return call.finish({ error: "file_path is required for action='audit_webpage'." });
-      }
       const services = getLoomServices(ctx.deps.dataDir);
       const { canvasStore } = services;
+      let filePath = cleanStr(call.args.file_path);
+      if (!filePath) {
+        const cardId = cleanStr(call.args.card_id);
+        if (cardId) {
+          const projectId = await resolveTargetProjectId(
+            canvasStore,
+            scoped.key,
+            cleanStr(call.args.project_id),
+          ).catch(() => "default");
+          const snap = await canvasStore.getCanvasState(scoped.key, projectId).catch(() => null);
+          const basicNodes = Array.isArray(snap?.state?.workbenchBasicNodes)
+            ? (snap!.state!.workbenchBasicNodes as Array<Record<string, unknown>>)
+            : [];
+          const hit = basicNodes.find((n) => n && typeof n === "object" && n.id === cardId);
+          const resolved =
+            typeof hit?.projectFilePath === "string" && hit.projectFilePath.trim()
+              ? hit.projectFilePath.trim()
+              : undefined;
+          if (resolved) filePath = resolved;
+        }
+      }
+      if (!filePath) {
+        return call.finish({
+          error: "file_path or card_id is required for action='audit_webpage'.",
+        });
+      }
       const read = await canvasStore.readTextFile(scoped.key, filePath);
       if (!read.content.trim()) {
         return call.finish({ error: `Target HTML file is empty: ${filePath}` });
@@ -172,7 +189,7 @@ async function loomWebDesignKit(ctx: RunContext, call: ToolCall) {
         | { readonly desktop?: string; readonly tablet?: string; readonly mobile?: string }
         | undefined;
       if (captureScreenshots) {
-        // Save screenshots INSIDE workspace (`outputs/audits/`) so `loom_read_file` can inspect them
+        // Save screenshots INSIDE workspace (`outputs/audits/`) so `loom_canvas_query(action: "read_file")` can inspect them
         // directly without hitting outside-workspace access restrictions.
         const auditDir = workspacePath
           ? join(workspacePath, "outputs", "audits")
@@ -242,12 +259,10 @@ async function loomWebDesignKit(ctx: RunContext, call: ToolCall) {
       );
     }
 
-    return call.finish({ error: `Unsupported loom_web_design_kit action: ${action}` });
+    return call.finish({ error: `Unsupported loom_webpage toolkit action: ${action}` });
   } catch (error) {
     return call.finish({ error: error instanceof Error ? error.message : String(error) });
   }
 }
 
-export const loomWebDesignToolHandlers: ToolHandlers = {
-  loom_web_design_kit: loomWebDesignKit,
-};
+export { loomWebDesignKit };

@@ -1,7 +1,12 @@
 import type { ConnectorCall, ConnectorTool } from "@designpod/adapter-kit";
-import { BOT_INSTRUCTIONS_MAX_LENGTH, BotSecretAuth, OneTimeCodeTarget } from "@designpod/contracts";
+import {
+  BOT_INSTRUCTIONS_MAX_LENGTH,
+  BotSecretAuth,
+  OneTimeCodeTarget,
+} from "@designpod/contracts";
 import { approvalCardExpires, redactSecrets } from "@designpod/core";
 import { runLoginKind } from "@designpod/db";
+import { pickLoomText } from "@designpod/studio-engine";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
 import type { TerminatingToolResult } from "../../approvals/approval-effect.js";
 import {
@@ -68,7 +73,6 @@ import {
   CATALOG_APPROVAL_TOOL,
   isSubagentToolExecution,
 } from "../lifecycle/run-effects.js";
-import { pickLoomText } from "@designpod/studio-engine";
 import { fleetPrepareDeps } from "../turn/run-model.js";
 import { refusal } from "../turn/tool-refusal.js";
 import { BUILTIN_AGENT_TOOL_NAMES, FLEET_WRITE_TOOL_NAMES_SET } from "./run-tool-selection.js";
@@ -963,7 +967,11 @@ function holdLoomApproval(request: ToolRequest, title: string, lines: string[]):
 }
 
 function findHighRiskChromeActionDetail(args: Record<string, unknown>): string | null {
-  const steps = Array.isArray(args.actions) ? args.actions : Array.isArray(args.steps) ? args.steps : [];
+  const steps = Array.isArray(args.actions)
+    ? args.actions
+    : Array.isArray(args.steps)
+      ? args.steps
+      : [];
   for (const rawStep of steps) {
     if (!rawStep || typeof rawStep !== "object") continue;
     const step = rawStep as Record<string, unknown>;
@@ -997,26 +1005,22 @@ export function applyLoomDestructiveApprovalHold(
   const loc = locale ?? request.locale;
   const action = readTrimmedStringArg(request.args, "action", "operation");
 
-  if (request.name === "loom_manage_project" && action === "delete") {
+  if (request.name === "loom_canvas" && action === "delete_project") {
     const projectId = readTrimmedStringArg(request.args, "project_id", "projectId");
-    holdLoomApproval(
-      request,
-      pickLoomText(loc, "删除画布项目", "Delete canvas project"),
-      [
-        projectId
-          ? pickLoomText(loc, `目标项目：${projectId}`, `Target project: ${projectId}`)
-          : pickLoomText(loc, "目标项目：未指定", "Target project: Unspecified"),
-        pickLoomText(
-          loc,
-          "此操作会删除该项目及其画布状态，且不可撤销。",
-          "This will permanently delete the project and its canvas state.",
-        ),
-      ],
-    );
+    holdLoomApproval(request, pickLoomText(loc, "删除画布项目", "Delete canvas project"), [
+      projectId
+        ? pickLoomText(loc, `目标项目：${projectId}`, `Target project: ${projectId}`)
+        : pickLoomText(loc, "目标项目：未指定", "Target project: Unspecified"),
+      pickLoomText(
+        loc,
+        "此操作会删除该项目及其画布状态，且不可撤销。",
+        "This will permanently delete the project and its canvas state.",
+      ),
+    ]);
     return;
   }
 
-  if (request.name === "loom_manage_library" && action === "delete_asset") {
+  if (request.name === "loom_library" && action === "delete_asset") {
     const assetId = readTrimmedStringArg(request.args, "asset_id", "assetId");
     holdLoomApproval(
       request,
@@ -1035,28 +1039,34 @@ export function applyLoomDestructiveApprovalHold(
     return;
   }
 
-  if (request.name === "loom_design_system" && action === "delete") {
+  if (request.name === "loom_library" && action === "delete_design_system") {
     const target = readTrimmedStringArg(request.args, "asset_id", "id", "name");
     holdLoomApproval(
       request,
-      pickLoomText(loc, "删除设计规范（DESIGN.md）", "Delete design system (DESIGN.md)"),
+      pickLoomText(
+        loc,
+        "删除个人设计规范（DESIGN.md）",
+        "Delete personal design system (DESIGN.md)",
+      ),
       [
         target
           ? pickLoomText(loc, `目标规范：${target}`, `Target design system: ${target}`)
           : pickLoomText(loc, "目标规范：未指定", "Target design system: Unspecified"),
         pickLoomText(
           loc,
-          "此操作会从设计规范库永久移除该 DESIGN.md 及其历史版本。",
-          "This will permanently remove this DESIGN.md and its version history.",
+          "此操作会从个人资产库永久移除该 DESIGN.md 及其历史版本。",
+          "This will permanently remove this DESIGN.md and its version history from your personal library.",
         ),
       ],
     );
     return;
   }
 
-  if (request.name === "loom_edit_canvas" && action === "delete") {
+  if (request.name === "loom_canvas" && action === "delete") {
     const nodeIds = Array.isArray(request.args.node_ids)
-      ? request.args.node_ids.filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+      ? request.args.node_ids.filter(
+          (v): v is string => typeof v === "string" && v.trim().length > 0,
+        )
       : [];
     const singleId = readTrimmedStringArg(request.args, "node_id", "card_id");
     const count = nodeIds.length > 0 ? nodeIds.length : singleId ? 1 : 0;
@@ -1070,27 +1080,22 @@ export function applyLoomDestructiveApprovalHold(
         : singleId
           ? pickLoomText(loc, `目标卡片：${singleId}`, `Target card: ${singleId}`)
           : pickLoomText(loc, "目标卡片：当前选中项", "Target card: Current selection");
-    holdLoomApproval(
-      request,
-      pickLoomText(loc, "删除画布卡片", "Delete canvas card"),
-      [
-        detail,
-        pickLoomText(
-          loc,
-          "此操作会从当前画布移除对应节点。",
-          "This will remove the selected node(s) from the canvas.",
-        ),
-      ],
-    );
+    holdLoomApproval(request, pickLoomText(loc, "删除画布卡片", "Delete canvas card"), [
+      detail,
+      pickLoomText(
+        loc,
+        "此操作会从当前画布移除对应节点。",
+        "This will remove the selected node(s) from the canvas.",
+      ),
+    ]);
     return;
   }
 
-  if (
-    request.name === "loom_notification" &&
-    (action === "send" || action === "test_channel")
-  ) {
+  if (request.name === "loom_notification" && (action === "send" || action === "test_channel")) {
     const channelIds = Array.isArray(request.args.channel_ids)
-      ? request.args.channel_ids.filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+      ? request.args.channel_ids.filter(
+          (v): v is string => typeof v === "string" && v.trim().length > 0,
+        )
       : [];
     const singleChannel = readTrimmedStringArg(request.args, "channel_id");
     const targetDesc =
@@ -1112,7 +1117,7 @@ export function applyLoomDestructiveApprovalHold(
     return;
   }
 
-  if (request.name === "loom_skill_marketplace" && action === "install") {
+  if (request.name === "loom_skills" && action === "install") {
     const target = readTrimmedStringArg(request.args, "slug", "skill_name", "name");
     holdLoomApproval(
       request,
@@ -1193,7 +1198,11 @@ export function applyLoomDestructiveApprovalHold(
       if (riskDetail) {
         holdLoomApproval(
           request,
-          pickLoomText(loc, "在用户本机 Chrome 执行高风险交互", "Perform high-risk action in local Chrome"),
+          pickLoomText(
+            loc,
+            "在用户本机 Chrome 执行高风险交互",
+            "Perform high-risk action in local Chrome",
+          ),
           [
             pickLoomText(loc, `触发动作：${riskDetail}`, `Triggered action: ${riskDetail}`),
             pickLoomText(

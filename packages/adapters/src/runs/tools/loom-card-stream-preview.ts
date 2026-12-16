@@ -319,10 +319,15 @@ export function extractStreamingLoomCardDelta(
   if (!unwrapped) return null;
   const { name, args } = unwrapped;
 
-  if (name === "loom_write_file") {
+  if (name === "loom_canvas" && trimmedString(args.action) === "write_file") {
     if (args.add_to_canvas === false) return null;
-    const path = trimmedString(args.path);
-    const text = typeof args.text === "string" ? args.text : "";
+    const path = trimmedString(args.path) ?? trimmedString(args.file_path);
+    const text =
+      typeof args.text === "string"
+        ? args.text
+        : typeof args.content === "string"
+          ? args.content
+          : "";
     if (!path || text.length < 24) return null;
     const kind = inferArtifactKind(path, text);
 
@@ -384,7 +389,7 @@ export function extractStreamingLoomCardDelta(
     };
   }
 
-  if (name === "loom_upsert_canvas_card") {
+  if (name === "loom_canvas" && args.action === "upsert_card") {
     const content = typeof args.content === "string" ? args.content : "";
     if (content.length < 24) return null;
     const filePath = trimmedString(args.file_path);
@@ -423,7 +428,7 @@ export function extractStreamingLoomCardDelta(
     };
   }
 
-  if (name === "loom_edit_canvas" && args.action === "add_storyboard") {
+  if (name === "loom_storyboard" && args.action === "create") {
     const shots = Array.isArray(args.shots) ? args.shots.length : 0;
     if (shots <= 0) return null;
     return {
@@ -451,13 +456,21 @@ export function extractStreamableLoomCardPreview(
   const projectId = trimmedString(args.project_id);
   const cardId = trimmedString(args.card_id);
 
-  if (name === "loom_write_file") {
+  if (name === "loom_canvas" && trimmedString(args.action) === "write_file") {
     if (args.add_to_canvas === false) return null;
-    const path = trimmedString(args.path);
-    const pathClosed = Boolean(path && isJsonStringPropClosed(rawJson, "path"));
-    const titleClosed = isJsonStringPropClosed(rawJson, "card_title");
-    const textStarted = hasJsonPropStarted(rawJson, "text");
-    const partialText = typeof args.text === "string" ? args.text : "";
+    const path = trimmedString(args.path) ?? trimmedString(args.file_path);
+    const pathClosed = Boolean(
+      path && (isJsonStringPropClosed(rawJson, "path") || isJsonStringPropClosed(rawJson, "file_path")),
+    );
+    const titleClosed =
+      isJsonStringPropClosed(rawJson, "card_title") || isJsonStringPropClosed(rawJson, "title");
+    const textStarted = hasJsonPropStarted(rawJson, "text") || hasJsonPropStarted(rawJson, "content");
+    const partialText =
+      typeof args.text === "string"
+        ? args.text
+        : typeof args.content === "string"
+          ? args.content
+          : "";
 
     // Trigger as soon as path + (card_title | text) arrive, OR when the model emits text before path
     // (skipping JSON-prefixed payloads until path closes so storyboard/sketch/clip keep exact node kinds).
@@ -479,7 +492,7 @@ export function extractStreamableLoomCardPreview(
       ? (inferredKindRaw as StreamableLoomCardPreview["kind"])
       : "document";
 
-    let title = trimmedString(args.card_title);
+    let title = trimmedString(args.card_title) ?? trimmedString(args.title);
     if (!title && path) {
       const rawLeaf = path.split("/").at(-1) ?? path;
       const cleanedLeaf = rawLeaf
@@ -514,7 +527,10 @@ export function extractStreamableLoomCardPreview(
     };
   }
 
-  if (name === "loom_upsert_canvas_card") {
+  if (name === "loom_canvas") {
+    if (args.action !== "upsert_card" || !isJsonStringPropClosed(rawJson, "action")) {
+      return null;
+    }
     const title = trimmedString(args.title);
     if (!title || !isJsonStringPropClosed(rawJson, "title")) return null;
     const ready =
@@ -543,8 +559,8 @@ export function extractStreamableLoomCardPreview(
     };
   }
 
-  if (name === "loom_edit_canvas") {
-    if (args.action !== "add_storyboard" || !isJsonStringPropClosed(rawJson, "action")) {
+  if (name === "loom_storyboard") {
+    if (args.action !== "create" || !isJsonStringPropClosed(rawJson, "action")) {
       return null;
     }
     const ready =
@@ -562,20 +578,14 @@ export function extractStreamableLoomCardPreview(
     };
   }
 
-  if (name === "loom_generate_artifact") {
-    const rawFormat = trimmedString(args.format)?.toLowerCase();
-    if (!rawFormat || !isJsonStringPropClosed(rawJson, "format")) return null;
+  if (name === "loom_webpage" || name === "loom_slides" || name === "loom_doc") {
+    if (args.action !== "generate" || !isJsonStringPropClosed(rawJson, "action")) {
+      return null;
+    }
     const ready = isJsonStringPropClosed(rawJson, "title") || hasJsonPropStarted(rawJson, "prompt");
     if (!ready) return null;
     const kind: StreamableLoomCardPreview["kind"] =
-      rawFormat === "presentation" || rawFormat === "ppt" || rawFormat === "slides"
-        ? "presentation"
-        : rawFormat === "document" ||
-            rawFormat === "doc" ||
-            rawFormat === "story" ||
-            rawFormat === "markdown"
-          ? "document"
-          : "webpage";
+      name === "loom_slides" ? "presentation" : name === "loom_doc" ? "document" : "webpage";
     const prompt = trimmedString(args.prompt);
     const title =
       trimmedString(args.title) ??
@@ -597,7 +607,10 @@ export function extractStreamableLoomCardPreview(
     };
   }
 
-  if (name === "loom_generate_media") {
+  if (name === "loom_media") {
+    if (args.action !== "generate" || !isJsonStringPropClosed(rawJson, "action")) {
+      return null;
+    }
     if (args.place_on_canvas === false) return null;
     const mediaKind =
       args.kind === "video"

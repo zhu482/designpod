@@ -1858,12 +1858,14 @@ function OutputIcon({ format, size = 15 }: { format: "html" | "presentation"; si
  * and ReactFlow's outer node wrapper always agree (even for legacy nodes whose saved width < 534).
  */
 export function resolveHtmlPageCardWidth(
-  node: Pick<CanvasBasicNode, "width" | "artifactFormat" | "viewportPreset" | "projectFilePath">,
+  node: Pick<CanvasBasicNode, "width" | "artifactFormat" | "viewportPreset" | "projectFilePath"> & {
+    generation?: CanvasBasicNode["generation"];
+  },
 ): number {
   if (node.artifactFormat === "presentation") {
     return Math.max(node.width || 0, HTML_PAGE_CARD_SIZE.width);
   }
-  const isEmptyPage = !node.projectFilePath;
+  const isEmptyPage = !node.projectFilePath && node.generation?.status !== "running";
   if (isEmptyPage && node.width === 640) {
     return HTML_PAGE_CARD_SIZE.width;
   }
@@ -1899,6 +1901,7 @@ function PageBody({
   onGeneration,
   onNaturalSizeChange,
   onNaturalHeightChange,
+  manualHeightLockedRef,
 }: {
   node: CanvasBasicNode;
   selected: boolean;
@@ -1930,6 +1933,7 @@ function PageBody({
   ) => void;
   onNaturalSizeChange?: (size: { width: number; height: number }) => void;
   onNaturalHeightChange?: (height: number) => void;
+  manualHeightLockedRef?: React.MutableRefObject<boolean>;
 }) {
   const uiHost = useCanvasUiHost();
   const isZh = useCanvasLocale() === "zh-CN";
@@ -1973,7 +1977,18 @@ function PageBody({
     height: figmaIntrinsicSize?.height ?? WEBPAGE_FOLD_HEIGHTS[viewportPreset],
   }));
   const previewPath = node.projectFilePath || node.generation?.previewPath;
+  const prevPreviewPathRef = React.useRef<string | undefined>(previewPath);
+  const prevViewportPresetRef = React.useRef<WebpageViewportPreset>(viewportPreset);
   React.useEffect(() => {
+    const prevPath = prevPreviewPathRef.current;
+    const prevPreset = prevViewportPresetRef.current;
+    prevPreviewPathRef.current = previewPath;
+    prevViewportPresetRef.current = viewportPreset;
+    // Keep the streamed contentSize intact on initial `undefined -> path` v1 commit so the
+    // header dimension badge and height math never briefly snap back to 900px fold height.
+    if (prevPreset === viewportPreset && !prevPath && previewPath) {
+      return;
+    }
     setContentSize({
       width: figmaIntrinsicSize?.width ?? viewportWidth,
       height: figmaIntrinsicSize?.height ?? WEBPAGE_FOLD_HEIGHTS[viewportPreset],
@@ -2131,7 +2146,53 @@ function PageBody({
     (progressStatus ? progressStatus === "failed" : nodeGenStatus === "failed");
   const liveStream = useProgressiveHtmlStream(node.id);
   const polishingStatus = useCardPolishingStatus(node.id);
-  const showProgressiveStream = Boolean(running && liveStream?.html);
+  const [handoffStream, setHandoffStream] = React.useState<{
+    readonly html: string;
+    readonly imageSlots: Readonly<Record<string, string>>;
+    readonly statusText?: string;
+  } | null>(null);
+  const [previewVisualReady, setPreviewVisualReady] = React.useState(false);
+  const prevRunningForStreamRef = React.useRef(running);
+  React.useEffect(() => {
+    const wasRunning = prevRunningForStreamRef.current;
+    prevRunningForStreamRef.current = running;
+    if (running && !wasRunning) {
+      setPreviewVisualReady(false);
+      setHandoffStream(null);
+      if (manualHeightLockedRef) manualHeightLockedRef.current = false;
+    }
+  }, [running, manualHeightLockedRef]);
+  React.useEffect(() => {
+    if (liveStream?.html) {
+      setHandoffStream({
+        html: liveStream.html,
+        imageSlots: liveStream.imageSlots,
+        ...(liveStream.statusText ? { statusText: liveStream.statusText } : {}),
+      });
+    }
+  }, [liveStream]);
+  React.useEffect(() => {
+    if (failed || awaitingConfirmation) {
+      setHandoffStream(null);
+    }
+  }, [failed, awaitingConfirmation]);
+  const activeStreamSnapshot = liveStream?.html ? liveStream : handoffStream;
+  const showProgressiveStream = Boolean(running && activeStreamSnapshot?.html);
+  const showHandoffBackdrop = Boolean(
+    !running && !failed && !awaitingConfirmation && handoffStream?.html && !previewVisualReady,
+  );
+  React.useEffect(() => {
+    if (!showHandoffBackdrop) return;
+    const timer = window.setTimeout(() => {
+      setPreviewVisualReady(true);
+      setHandoffStream(null);
+    }, 4500);
+    return () => window.clearTimeout(timer);
+  }, [showHandoffBackdrop]);
+  const handlePreviewVisualReady = React.useCallback(() => {
+    setPreviewVisualReady(true);
+    setHandoffStream(null);
+  }, []);
   const structuredVersions = React.useMemo(() => {
     const raw = Array.isArray(node.resultHistory) ? node.resultHistory : [];
     const items: Array<{
@@ -2293,9 +2354,6 @@ function PageBody({
           .join(":");
         if (!fileFingerprintRef.current) {
           fileFingerprintRef.current = fingerprint;
-          if (!hasPersistedArtifact) {
-            setFilePreviewRevision((revision) => revision + 1);
-          }
         } else if (fingerprint !== fileFingerprintRef.current) {
           fileFingerprintRef.current = fingerprint;
           setFilePreviewRevision((revision) => revision + 1);
@@ -2347,15 +2405,7 @@ function PageBody({
       unsubCanvasUpdate();
       window.clearInterval(timer);
     };
-  }, [
-    previewUrl,
-    running,
-    node.id,
-    hasPersistedArtifact,
-    probeNonce,
-    polishingStatus?.phase,
-    isCanvasInteractionActive,
-  ]);
+  }, [previewUrl, running, node.id, hasPersistedArtifact, probeNonce, isCanvasInteractionActive]);
   React.useEffect(() => {
     if (!previewPath) return;
     const normalizedPreviewPath = previewPath.replace(/\\/g, "/").replace(/^\/+/, "");
@@ -2843,16 +2893,17 @@ function PageBody({
       });
       const currentHeight = node.height || HTML_PAGE_CARD_SIZE.height;
       if (running) {
-        // While streaming HTML, grow the card height smoothly (monotonically, throttled) so
-        // users see every newly streamed section below the fold instead of a Hero-clipped box.
-        if (targetHeight <= currentHeight + 16) return;
+        // Grow monotonically while streaming so stripped-script frames never ratchet the card
+        // shorter mid-stream and bounce back once final scripts/fonts execute.
+        if (targetHeight <= currentHeight + 24) return;
         const now = Date.now();
-        if (now - lastStreamHeightPatchAtRef.current < 260) return;
+        if (now - lastStreamHeightPatchAtRef.current < 400) return;
         lastStreamHeightPatchAtRef.current = now;
         onPatch({ height: targetHeight });
         return;
       }
-      if (Math.abs(currentHeight - targetHeight) > 8) {
+      if (manualHeightLockedRef?.current) return;
+      if (Math.abs(currentHeight - targetHeight) > 16) {
         onPatch({ height: targetHeight });
       }
     },
@@ -2868,6 +2919,7 @@ function PageBody({
       onPatch,
       onNaturalSizeChange,
       onNaturalHeightChange,
+      manualHeightLockedRef,
     ],
   );
   // Once generation / auto-polish finishes (`running: true -> false`), reconcile any
@@ -2875,7 +2927,15 @@ function PageBody({
   React.useEffect(() => {
     const wasRunning = wasRunningForHeightRef.current;
     wasRunningForHeightRef.current = running;
-    if (!wasRunning || running || isPresentation || !hasMeasuredContentSizeRef.current) return;
+    if (
+      !wasRunning ||
+      running ||
+      isPresentation ||
+      !hasMeasuredContentSizeRef.current ||
+      manualHeightLockedRef?.current
+    ) {
+      return;
+    }
     const targetHeight = computeWebpageCardHeight({
       cardWidth,
       viewportPreset,
@@ -2884,7 +2944,7 @@ function PageBody({
       collapsed: node.contentCollapsed,
     });
     const currentHeight = node.height || HTML_PAGE_CARD_SIZE.height;
-    if (Math.abs(currentHeight - targetHeight) > 8) {
+    if (Math.abs(currentHeight - targetHeight) > 16) {
       onPatch({ height: targetHeight });
     }
   }, [
@@ -2897,6 +2957,7 @@ function PageBody({
     node.contentCollapsed,
     node.height,
     onPatch,
+    manualHeightLockedRef,
   ]);
   const handleContentSizeChange = React.useCallback(
     (next: { width: number; height: number }) => {
@@ -2927,9 +2988,17 @@ function PageBody({
         designWidth: nextDesignWidth,
         collapsed: node.contentCollapsed,
       });
+      if (manualHeightLockedRef) manualHeightLockedRef.current = false;
       onPatch({ viewportPreset: nextPreset, width: nextWidth, height: nextHeight });
     },
-    [viewportPreset, naturalHeight, node.contentCollapsed, figmaSource?.frameSize?.width, onPatch],
+    [
+      viewportPreset,
+      naturalHeight,
+      node.contentCollapsed,
+      figmaSource?.frameSize?.width,
+      onPatch,
+      manualHeightLockedRef,
+    ],
   );
 
   const handleAttachElementToComposer = React.useCallback(
@@ -2954,6 +3023,7 @@ function PageBody({
       designWidth: effectiveViewportWidth,
       collapsed: nextCollapsed,
     });
+    if (manualHeightLockedRef) manualHeightLockedRef.current = false;
     onPatch({ contentCollapsed: nextCollapsed, height: nextHeight });
   }, [
     node.contentCollapsed,
@@ -2962,6 +3032,7 @@ function PageBody({
     naturalHeight,
     effectiveViewportWidth,
     onPatch,
+    manualHeightLockedRef,
   ]);
 
   const handlePersistHtml = React.useCallback(
@@ -2994,6 +3065,7 @@ function PageBody({
           });
         }
         onPatch?.({ activeVersionId: entry.id });
+        if (manualHeightLockedRef) manualHeightLockedRef.current = false;
         setFilePreviewRevision((revision) => revision + 1);
         emitLoomCanvasEvent(isPresentation ? "loom:presentation-saved" : "loom:webpage-saved", {
           path: previewPath,
@@ -3212,10 +3284,14 @@ function PageBody({
             }
           }
           if (updatedHtml && !cancelled) {
-            if (doc && liveEl) {
-              applyImageReplace(liveEl, nextSrc, produced.name);
-            }
-            await uiHost.writeWebPageFile!({ path: previewPath, html: updatedHtml, notify: true });
+            const mutatedLiveDom = Boolean(
+              doc && liveEl && applyImageReplace(liveEl, nextSrc, produced.name),
+            );
+            await uiHost.writeWebPageFile!({
+              path: previewPath,
+              html: updatedHtml,
+              notify: !mutatedLiveDom,
+            });
             nextBindings = nextBindings.map((item) =>
               item.imageNodeId === binding.imageNodeId
                 ? {
@@ -3234,7 +3310,6 @@ function PageBody({
       }
       if (mutated && !cancelled) {
         onPatch({ webpageImageBindings: nextBindings });
-        setFilePreviewRevision((revision) => revision + 1);
       }
     })();
     return () => {
@@ -3282,165 +3357,202 @@ function PageBody({
         }}
       >
         <CanvasOutputFrame
-          state={running ? "generating" : failed ? "failed" : previewReady ? "preview" : "empty"}
+          state={
+            running
+              ? "generating"
+              : failed
+                ? "failed"
+                : previewReady || showHandoffBackdrop
+                  ? "preview"
+                  : "empty"
+          }
           hasContent={previewReady && !showProgressiveStream}
           generatingLabel={progressDetail}
           streaming={showProgressiveStream || polishingStatus?.phase === "working"}
         >
-          {showProgressiveStream ? (
+          {showProgressiveStream || previewReady || showHandoffBackdrop ? (
             <>
-              <ProgressiveWebpagePreview
-                html={liveStream!.html}
-                imageSlots={liveStream!.imageSlots}
-                title={node.title}
-                presentation={isPresentation}
-                viewportWidth={viewportWidth}
-                onContentHeightChange={isPresentation ? undefined : handleContentHeightChange}
-              />
-              <div
-                className="basic-output-stream-pill nodrag nopan"
-                data-hint={streamingClickHint ? "true" : undefined}
-                role="status"
-                aria-live="polite"
-              >
-                <span className="basic-output-stream-dot" aria-hidden="true" />
-                <span>
-                  {streamingClickHint
-                    ? isZh
-                      ? "正在生成收尾，完成后即可进入详情"
-                      : "Finishing up — detail view unlocks once ready"
-                    : liveStream?.statusText ||
-                      progressDetail ||
-                      (isZh ? "实时生成中…" : "Generating live…")}
-                </span>
-              </div>
-            </>
-          ) : previewReady ? (
-            <>
-              {uiHost?.renderArtifactPreview ? (
-                uiHost.renderArtifactPreview({
-                  src: previewSrc,
-                  title: node.title,
-                  presentation: isPresentation,
-                  detail,
-                  nearby,
-                  active,
-                  viewportWidth: isPresentation ? undefined : viewportWidth,
-                  ...(figmaIntrinsicSize ? { intrinsicSize: figmaIntrinsicSize } : {}),
-                  allowPointerEvents: allowWebPointerEvents,
-                  onContentSizeChange: isPresentation ? undefined : handleContentSizeChange,
-                  onContentHeightChange: isPresentation ? undefined : handleContentHeightChange,
-                  onFrameReady: preparePreviewFrame,
-                })
-              ) : nearby && detail ? (
-                <iframe
-                  ref={previewFrameRef}
-                  key={`${previewPath}:${previewRevision}`}
-                  className="basic-output-live-preview nodrag nopan"
-                  style={{ pointerEvents: allowWebPointerEvents ? "auto" : "none" }}
-                  src={previewSrc}
-                  title={isPresentation ? bn().panels.pptLivePreview : bn().panels.webLivePreview}
-                  sandbox="allow-scripts allow-same-origin"
-                  onLoad={(event) => preparePreviewFrame(event.currentTarget)}
+              {(showProgressiveStream || showHandoffBackdrop) &&
+              (showProgressiveStream ? activeStreamSnapshot : handoffStream) ? (
+                <ProgressiveWebpagePreview
+                  html={(showProgressiveStream ? activeStreamSnapshot : handoffStream)!.html}
+                  imageSlots={
+                    (showProgressiveStream ? activeStreamSnapshot : handoffStream)!.imageSlots
+                  }
+                  title={node.title}
+                  presentation={isPresentation}
+                  viewportWidth={viewportWidth}
+                  onContentHeightChange={
+                    showProgressiveStream && !isPresentation ? handleContentHeightChange : undefined
+                  }
                 />
-              ) : (
-                <div className="canvas-static-preview" data-canvas-preview="static">
-                  {nearby && uiHost?.renderArtifactThumbnail ? (
-                    uiHost.renderArtifactThumbnail({
-                      src: previewSrc,
-                      title: node.title,
-                      presentation: isPresentation,
-                    })
-                  ) : (
-                    <span>{node.title || (isPresentation ? "PPT" : bn().labels.web)}</span>
-                  )}
-                </div>
-              )}
-              {figmaSyncing ? (
+              ) : null}
+              {showProgressiveStream ? (
                 <div
                   className="basic-output-stream-pill nodrag nopan"
+                  data-hint={streamingClickHint ? "true" : undefined}
                   role="status"
                   aria-live="polite"
                 >
                   <span className="basic-output-stream-dot" aria-hidden="true" />
-                  <span>{isZh ? "正在同步 Figma 最新稿…" : "Syncing latest from Figma…"}</span>
-                </div>
-              ) : polishingStatus ? (
-                <div
-                  className={`basic-output-stream-pill${polishingStatus.phase === "done" ? " is-done" : ""} nodrag nopan`}
-                  data-polish-phase={polishingStatus.phase}
-                  role="status"
-                  aria-live="polite"
-                >
-                  {polishingStatus.phase === "done" ? (
-                    <Check size={12.5} strokeWidth={2.2} aria-hidden="true" />
-                  ) : (
-                    <span className="basic-output-stream-dot" aria-hidden="true" />
-                  )}
-                  <span>{polishingStatus.text}</span>
-                </div>
-              ) : justFinished ? (
-                <div
-                  className="basic-output-stream-pill is-done nodrag nopan"
-                  role="status"
-                  aria-live="polite"
-                >
-                  <Check size={12.5} strokeWidth={2.2} aria-hidden="true" />
-                  <span>{isZh ? "已生成" : "Ready"}</span>
-                </div>
-              ) : isSoleSelected && isLongWebpage ? (
-                <button
-                  type="button"
-                  className="basic-output-fold-toggle nodrag nopan"
-                  onPointerDown={(event) => event.stopPropagation()}
-                  onClick={handleToggleCollapse}
-                >
-                  {node.contentCollapsed ? (
-                    <Maximize2 size={13} strokeWidth={1.75} aria-hidden="true" />
-                  ) : (
-                    <Minimize2 size={13} strokeWidth={1.75} aria-hidden="true" />
-                  )}
                   <span>
-                    {node.contentCollapsed
-                      ? bn().actions.webExpandFullPage
-                      : bn().actions.webCollapseFold}
+                    {streamingClickHint
+                      ? isZh
+                        ? "正在生成收尾，完成后即可进入详情"
+                        : "Finishing up — detail view unlocks once ready"
+                      : activeStreamSnapshot?.statusText ||
+                        progressDetail ||
+                        (isZh ? "实时生成中…" : "Generating live…")}
                   </span>
-                </button>
-              ) : null}
-              {isPresentation && isSoleSelected && (
-                <div
-                  className="basic-output-preview-nav nodrag nopan"
-                  aria-label={bn().panels.pptPager}
-                  onPointerDown={(event) => event.stopPropagation()}
-                >
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={bn().actions.prevSlide}
-                    onClick={() => stepPreview("previous")}
-                  >
-                    <ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={bn().actions.nextSlide}
-                    onClick={() => stepPreview("next")}
-                  >
-                    <ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" />
-                  </Button>
                 </div>
+              ) : (
+                <>
+                  {previewReady ? (
+                    <div
+                      style={{
+                        position: "absolute",
+                        inset: 0,
+                        ...(showHandoffBackdrop
+                          ? { opacity: 0, pointerEvents: "none" as const }
+                          : {}),
+                      }}
+                    >
+                      {uiHost?.renderArtifactPreview ? (
+                        uiHost.renderArtifactPreview({
+                          src: previewSrc,
+                          title: node.title,
+                          presentation: isPresentation,
+                          detail,
+                          nearby,
+                          active,
+                          viewportWidth: isPresentation ? undefined : viewportWidth,
+                          ...(figmaIntrinsicSize ? { intrinsicSize: figmaIntrinsicSize } : {}),
+                          allowPointerEvents: allowWebPointerEvents,
+                          onContentSizeChange: isPresentation ? undefined : handleContentSizeChange,
+                          onContentHeightChange: isPresentation
+                            ? undefined
+                            : handleContentHeightChange,
+                          onVisualReady: handlePreviewVisualReady,
+                          onFrameReady: preparePreviewFrame,
+                        })
+                      ) : nearby && detail ? (
+                        <iframe
+                          ref={previewFrameRef}
+                          key={`${previewPath}:${previewRevision}`}
+                          className="basic-output-live-preview nodrag nopan"
+                          style={{ pointerEvents: allowWebPointerEvents ? "auto" : "none" }}
+                          src={previewSrc}
+                          title={
+                            isPresentation ? bn().panels.pptLivePreview : bn().panels.webLivePreview
+                          }
+                          sandbox="allow-scripts allow-same-origin"
+                          onLoad={(event) => {
+                            preparePreviewFrame(event.currentTarget);
+                            handlePreviewVisualReady();
+                          }}
+                        />
+                      ) : (
+                        <div className="canvas-static-preview" data-canvas-preview="static">
+                          {nearby && uiHost?.renderArtifactThumbnail ? (
+                            uiHost.renderArtifactThumbnail({
+                              src: previewSrc,
+                              title: node.title,
+                              presentation: isPresentation,
+                            })
+                          ) : (
+                            <span>{node.title || (isPresentation ? "PPT" : bn().labels.web)}</span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ) : null}
+                  {figmaSyncing ? (
+                    <div
+                      className="basic-output-stream-pill nodrag nopan"
+                      role="status"
+                      aria-live="polite"
+                    >
+                      <span className="basic-output-stream-dot" aria-hidden="true" />
+                      <span>{isZh ? "正在同步 Figma 最新稿…" : "Syncing latest from Figma…"}</span>
+                    </div>
+                  ) : polishingStatus ? (
+                    <div
+                      className={`basic-output-stream-pill${polishingStatus.phase === "done" ? " is-done" : ""} nodrag nopan`}
+                      data-polish-phase={polishingStatus.phase}
+                      role="status"
+                      aria-live="polite"
+                    >
+                      {polishingStatus.phase === "done" ? (
+                        <Check size={12.5} strokeWidth={2.2} aria-hidden="true" />
+                      ) : (
+                        <span className="basic-output-stream-dot" aria-hidden="true" />
+                      )}
+                      <span>{polishingStatus.text}</span>
+                    </div>
+                  ) : justFinished ? (
+                    <div
+                      className="basic-output-stream-pill is-done nodrag nopan"
+                      role="status"
+                      aria-live="polite"
+                    >
+                      <Check size={12.5} strokeWidth={2.2} aria-hidden="true" />
+                      <span>{isZh ? "已生成" : "Ready"}</span>
+                    </div>
+                  ) : isSoleSelected && isLongWebpage ? (
+                    <button
+                      type="button"
+                      className="basic-output-fold-toggle nodrag nopan"
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onClick={handleToggleCollapse}
+                    >
+                      {node.contentCollapsed ? (
+                        <Maximize2 size={13} strokeWidth={1.75} aria-hidden="true" />
+                      ) : (
+                        <Minimize2 size={13} strokeWidth={1.75} aria-hidden="true" />
+                      )}
+                      <span>
+                        {node.contentCollapsed
+                          ? bn().actions.webExpandFullPage
+                          : bn().actions.webCollapseFold}
+                      </span>
+                    </button>
+                  ) : null}
+                  {isPresentation && isSoleSelected && (
+                    <div
+                      className="basic-output-preview-nav nodrag nopan"
+                      aria-label={bn().panels.pptPager}
+                      onPointerDown={(event) => event.stopPropagation()}
+                    >
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={bn().actions.prevSlide}
+                        onClick={() => stepPreview("previous")}
+                      >
+                        <ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={bn().actions.nextSlide}
+                        onClick={() => stepPreview("next")}
+                      >
+                        <ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" />
+                      </Button>
+                    </div>
+                  )}
+                  {failed ? (
+                    <CanvasFailedState
+                      compact
+                      kind={isPresentation ? "presentation" : "page"}
+                      error={generationError}
+                      onRetry={() => {
+                        void submit({ useSavedPrompt: true });
+                      }}
+                    />
+                  ) : null}
+                </>
               )}
-              {failed ? (
-                <CanvasFailedState
-                  compact
-                  kind={isPresentation ? "presentation" : "page"}
-                  error={generationError}
-                  onRetry={() => {
-                    void submit({ useSavedPrompt: true });
-                  }}
-                />
-              ) : null}
             </>
           ) : running ? (
             <>
@@ -4140,6 +4252,7 @@ function PageCanvasNode({
   const figmaSource = !isPresentation ? resolveNodeFigmaSource(item) : undefined;
   const figmaIntrinsicSize =
     !isPresentation && viewportPreset === "desktop" ? figmaSource?.frameSize : undefined;
+  const manualHeightLockedRef = React.useRef(false);
   const [contentSize, setContentSize] = React.useState<{ width: number; height: number }>(() => ({
     width: figmaIntrinsicSize?.width ?? viewportWidth,
     height: figmaIntrinsicSize?.height ?? WEBPAGE_FOLD_HEIGHTS[viewportPreset],
@@ -4188,7 +4301,10 @@ function PageCanvasNode({
       keepAspectRatio={isPresentation}
       onRemove={() => data.onRemove(item.id)}
       onDuplicate={() => data.onDuplicate(item.id)}
-      onResizeEnd={(width, height) => data.onPatch(item.id, { width, height })}
+      onResizeEnd={(width, height) => {
+        manualHeightLockedRef.current = true;
+        data.onPatch(item.id, { width, height });
+      }}
       onRenameTitle={(title) => data.onPatch(item.id, { title })}
       sourceOrigin={{
         x: item.x,
@@ -4229,6 +4345,7 @@ function PageCanvasNode({
           })
         }
         onNaturalSizeChange={setContentSize}
+        manualHeightLockedRef={manualHeightLockedRef}
       />
     </CanvasOutputNode>
   );

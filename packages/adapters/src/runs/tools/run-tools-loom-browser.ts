@@ -807,9 +807,5 @@ async function loomUserChrome(ctx: RunContext, call: ToolCall) {
 
 export const loomBrowserToolHandlers: ToolHandlers = {
   loom_browser: loomBrowserUnified,
-  loom_browser_open: loomBrowserOpen,
-  loom_browser_snapshot: loomBrowserSnapshot,
-  loom_browser_act: loomBrowserAct,
-  loom_browser_collect: loomBrowserCollect,
   loom_user_chrome: loomUserChrome,
 };

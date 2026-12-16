@@ -1,15 +1,21 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { extname, join } from "node:path";
+import { join } from "node:path";
+import { composeVisualContactSheet } from "@designpod/adapters/visual-contact-sheet";
 import type {
   LoomHabitDecisionInput,
+  LoomHabitSettingsInput,
   LoomHabitStyleRuleUpsertInput,
   LoomHabitSynthesizeInput,
   LoomHabitToolboxActionInput,
   LoomHabitVisualBoardUpsertInput,
 } from "@designpod/canvas-contracts/habits";
+import type { Actor } from "@designpod/contracts";
+import type { PrismaClient } from "@designpod/db";
+import { personalOrOrganizationItemIn, runAsTenant } from "@designpod/db";
 import { pickLoomText, resolveRequestLocale } from "@designpod/studio-engine";
 import type {
+  LoomBotHabitDesignSystemSignal,
   LoomBotHabitSkillSignal,
   LoomBotHabitsContext,
   LoomBotHabitUserMessage,
@@ -23,11 +29,9 @@ import {
   parseRulesHabitsAiJson,
   parseVisualHabitsAiJson,
   sanitizeUserMessageForHabits,
+  selectBotScopedVisualAssets,
 } from "@designpod/studio-engine/bot-habits";
 import type { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
-import type { Actor } from "@designpod/contracts";
-import type { PrismaClient } from "@designpod/db";
-import { personalOrOrganizationItemIn, runAsTenant } from "@designpod/db";
 import type { Context, Hono } from "hono";
 
 export type LoomBotHabitsAiRunner = (
@@ -41,11 +45,38 @@ export type LoomBotHabitsAiRunner = (
   },
 ) => Promise<string>;
 
+export interface LoomBotHabitCardMediaSignal {
+  readonly id: string;
+  readonly prompt?: string | undefined;
+  readonly aspect?: string | undefined;
+  readonly surface?: string | undefined;
+  readonly createdAt: number;
+}
+
+export interface LoomBotHabitCardArtifactSignal {
+  readonly id: string;
+  readonly format: "html" | "presentation";
+  readonly prompt: string;
+  readonly createdAt: number;
+}
+
 export interface MountLoomBotHabitsRoutesDeps {
   readonly engineDataRoot: string;
   readonly requireActor: (c: Context) => Promise<Actor | null>;
   readonly getPersonalAssetStore: (spaceId: string) => LoomPersonalAssetStore;
   readonly getDisabledSkillsForBot: (spaceId: string, botId: string) => readonly string[];
+  readonly getCanvasDesignSystemsForBot?: (
+    spaceId: string,
+    botId: string,
+  ) => Promise<readonly LoomBotHabitDesignSystemSignal[]>;
+  readonly getRecentMediaTasksForBot?: (
+    spaceId: string,
+    botId: string,
+  ) => Promise<readonly LoomBotHabitCardMediaSignal[]>;
+  readonly getRecentCanvasArtifactPromptsForBot?: (
+    spaceId: string,
+    botId: string,
+  ) => Promise<readonly LoomBotHabitCardArtifactSignal[]>;
   readonly prisma?: PrismaClient;
   readonly runPrompt?: LoomBotHabitsAiRunner;
 }
@@ -73,11 +104,13 @@ function extractTextFromBlocks(blocks: unknown): string {
 export interface ExtractedBotToolSignals {
   readonly skills: Map<string, { label: string; count: number; lastUsedAt: number | null }>;
   readonly inferredExportFormat: string | null;
+  readonly inferredImageRatio: string | null;
+  readonly imageRatioCounts?: Map<string, number>;
 }
 
 /**
- * Extracts real skill invocations (`skill_read`) and dominant artifact output format
- * from bot message `toolHistory` JSON records.
+ * Extracts real skill invocations (`skill_read`), dominant image aspect ratio,
+ * and dominant artifact output format from bot message `toolHistory` JSON records.
  */
 export function extractBotToolHistorySignals(
   botMessages: ReadonlyArray<{ toolHistory?: string | null; createdAt?: Date | number | null }>,
@@ -85,9 +118,16 @@ export function extractBotToolHistorySignals(
 ): ExtractedBotToolSignals {
   const skills = new Map<string, { label: string; count: number; lastUsedAt: number | null }>();
   const formatCounts = new Map<string, number>();
+  const ratioCounts = new Map<string, number>();
 
   const bumpFormat = (fmt: string, weight = 1) => {
     formatCounts.set(fmt, (formatCounts.get(fmt) ?? 0) + weight);
+  };
+  const bumpRatio = (ratio: string) => {
+    const clean = ratio.trim();
+    if (/^\d{1,2}:\d{1,2}$/.test(clean)) {
+      ratioCounts.set(clean, (ratioCounts.get(clean) ?? 0) + 1);
+    }
   };
 
   for (const msg of botMessages) {
@@ -135,42 +175,53 @@ export function extractBotToolHistorySignals(
             // Skip malformed tool args
           }
         }
-      } else if (tool === "loom_generate_media") {
+      } else if (tool === "loom_media") {
         for (const call of calls) {
           let kind = "image";
           if (typeof call.arguments === "string") {
             try {
-              const args = JSON.parse(call.arguments) as { kind?: unknown };
+              const args = JSON.parse(call.arguments) as {
+                kind?: unknown;
+                aspect_ratio?: unknown;
+                aspectRatio?: unknown;
+              };
               if (args.kind === "video") kind = "video";
+              const ratio =
+                typeof args.aspect_ratio === "string"
+                  ? args.aspect_ratio
+                  : typeof args.aspectRatio === "string"
+                    ? args.aspectRatio
+                    : "";
+              if (kind === "image" && ratio) bumpRatio(ratio);
             } catch {
               // default image
             }
           }
           if (kind === "image") bumpFormat("PNG", 1);
         }
-      } else if (tool === "loom_generate_artifact") {
-        for (const call of calls) {
-          let fmt = "HTML";
-          if (typeof call.arguments === "string") {
-            try {
-              const args = JSON.parse(call.arguments) as { format?: unknown; outputPath?: unknown };
-              const outPath =
-                typeof args.outputPath === "string" ? args.outputPath.toLowerCase() : "";
-              if (args.format === "presentation" || outPath.includes("presentations/")) {
-                fmt = "PPTX";
-              }
-            } catch {
-              // default HTML
-            }
-          }
-          bumpFormat(fmt, 1);
-        }
-      } else if (tool === "loom_write_file") {
+      } else if (tool === "loom_webpage") {
+        bumpFormat("HTML", calls.length);
+      } else if (tool === "loom_slides") {
+        bumpFormat("PPTX", calls.length);
+      } else if (tool === "loom_doc") {
+        bumpFormat("DOCX", calls.length);
+      } else if (tool === "loom_canvas") {
         for (const call of calls) {
           if (typeof call.arguments !== "string") continue;
           try {
-            const args = JSON.parse(call.arguments) as { path?: unknown };
-            const p = typeof args.path === "string" ? args.path.toLowerCase() : "";
+            const args = JSON.parse(call.arguments) as {
+              action?: unknown;
+              path?: unknown;
+              file_path?: unknown;
+            };
+            if (args.action !== "write_file") continue;
+            const rawPath =
+              typeof args.path === "string"
+                ? args.path
+                : typeof args.file_path === "string"
+                  ? args.file_path
+                  : "";
+            const p = rawPath.toLowerCase();
             if (p.includes("presentations/")) bumpFormat("PPTX", 1);
             else if (p.endsWith(".html") || p.endsWith(".htm")) bumpFormat("HTML", 1);
             else if (p.endsWith(".md") || p.endsWith(".docx")) bumpFormat("DOCX", 1);
@@ -184,20 +235,67 @@ export function extractBotToolHistorySignals(
 
   const topFormat = [...formatCounts.entries()].sort((a, b) => b[1] - a[1])[0];
   const inferredExportFormat = topFormat && topFormat[1] >= 2 ? topFormat[0] : null;
-  return { skills, inferredExportFormat };
+  const topRatio = [...ratioCounts.entries()].sort((a, b) => b[1] - a[1])[0];
+  const inferredImageRatio = topRatio && topRatio[1] >= 2 ? topRatio[0] : null;
+  return { skills, inferredExportFormat, inferredImageRatio, imageRatioCounts: ratioCounts };
 }
 
-export function mountLoomBotHabitsRoutes(app: Hono, deps: MountLoomBotHabitsRoutesDeps): void {
-  const store = new LoomBotHabitsStore(deps.engineDataRoot);
+export interface MountedLoomBotHabitsHandles {
+  readonly maybeAutoSynthesize: (
+    scope: { userId: string; spaceId: string },
+    botId: string,
+  ) => Promise<void>;
+}
 
-  async function buildContext(actor: Actor, botId: string): Promise<LoomBotHabitsContext> {
+export function mountLoomBotHabitsRoutes(
+  app: Hono,
+  deps: MountLoomBotHabitsRoutesDeps,
+): MountedLoomBotHabitsHandles {
+  const store = new LoomBotHabitsStore(deps.engineDataRoot);
+  const autoSynthInFlight = new Set<string>();
+
+  async function buildContext(
+    actor: Pick<Actor, "userId" | "spaceId"> & Partial<Actor>,
+    botId: string,
+  ): Promise<LoomBotHabitsContext> {
     const assetStore = deps.getPersonalAssetStore(actor.spaceId);
-    const assets = assetStore.list();
+    const rawAssets = assetStore.list();
+    const safeSpace = sanitizeBotId(actor.spaceId) ?? "default";
+    const thumbDir = join(deps.engineDataRoot, "personal-asset-thumbs", safeSpace);
+    const thumbNames = await readdir(thumbDir).catch(() => [] as string[]);
+    const existingThumbs = new Set(thumbNames.filter((name) => name.endsWith(".jpg")));
+    const assets =
+      existingThumbs.size > 0
+        ? rawAssets.map((asset) => {
+            const safeId = sanitizeBotId(asset.id);
+            const rev = Math.max(
+              0,
+              Math.floor(Number.isFinite(asset.revision) ? asset.revision : 0),
+            );
+            const fileName = safeId ? `${safeId}-r${rev}.jpg` : null;
+            if (!fileName || !existingThumbs.has(fileName)) return asset;
+            return {
+              ...asset,
+              thumbnailUrl: `/api/loom/personal-assets/${encodeURIComponent(asset.id)}/thumbnail/${encodeURIComponent(fileName)}`,
+            };
+          })
+        : rawAssets;
     const assetUseCounts = assetStore.listUseCountsForAgent(botId);
     const disabledSet = new Set(deps.getDisabledSkillsForBot(actor.spaceId, botId));
     const skillSignals: LoomBotHabitSkillSignal[] = [];
     const recentMessages: LoomBotHabitUserMessage[] = [];
     let inferredExportFormat: string | null = null;
+    let inferredImageRatio: string | null = null;
+    const mergedRatioCounts = new Map<string, number>();
+    const bumpImageRatio = (raw: string | undefined) => {
+      const clean = (raw ?? "").trim();
+      if (!clean || clean === "auto") return;
+      if (!/^\d{1,2}:\d{1,2}$/.test(clean)) return;
+      mergedRatioCounts.set(clean, (mergedRatioCounts.get(clean) ?? 0) + 1);
+    };
+    const canvasDesignSystems = deps.getCanvasDesignSystemsForBot
+      ? await deps.getCanvasDesignSystemsForBot(actor.spaceId, botId).catch(() => [])
+      : [];
 
     if (deps.prisma) {
       const prisma = deps.prisma;
@@ -263,6 +361,9 @@ export function mountLoomBotHabitsRoutes(app: Hono, deps: MountLoomBotHabitsRout
             });
             const extracted = extractBotToolHistorySignals(botMessages, disabledSet);
             inferredExportFormat = extracted.inferredExportFormat;
+            for (const [ratio, count] of extracted.imageRatioCounts?.entries() ?? []) {
+              mergedRatioCounts.set(ratio, (mergedRatioCounts.get(ratio) ?? 0) + count);
+            }
             for (const [id, entry] of extracted.skills.entries()) {
               const prev = skillUsage.get(id);
               skillUsage.set(id, {
@@ -278,25 +379,28 @@ export function mountLoomBotHabitsRoutes(app: Hono, deps: MountLoomBotHabitsRout
       }
 
       // 3. Enabled custom/space skills for this bot
-      try {
-        await runAsTenant({ userId: actor.userId, spaceId: actor.spaceId }, async () => {
-          const skills = await prisma.agentSkill.findMany({
-            where: personalOrOrganizationItemIn(actor),
-            select: { id: true, name: true, updatedAt: true },
-            take: 80,
-          });
-          for (const skill of skills) {
-            if (disabledSet.has(skill.name)) continue;
-            const prev = skillUsage.get(skill.name);
-            skillUsage.set(skill.name, {
-              label: skill.name,
-              count: (prev?.count ?? 0) + 1,
-              lastUsedAt: Math.max(prev?.lastUsedAt ?? 0, skill.updatedAt?.getTime() ?? 0) || null,
+      if (actor.email) {
+        try {
+          await runAsTenant({ userId: actor.userId, spaceId: actor.spaceId }, async () => {
+            const skills = await prisma.agentSkill.findMany({
+              where: personalOrOrganizationItemIn(actor as Actor),
+              select: { id: true, name: true, updatedAt: true },
+              take: 80,
             });
-          }
-        });
-      } catch {
-        // Non-fatal: skill metadata lookup is optional.
+            for (const skill of skills) {
+              if (disabledSet.has(skill.name)) continue;
+              const prev = skillUsage.get(skill.name);
+              skillUsage.set(skill.name, {
+                label: skill.name,
+                count: (prev?.count ?? 0) + 1,
+                lastUsedAt:
+                  Math.max(prev?.lastUsedAt ?? 0, skill.updatedAt?.getTime() ?? 0) || null,
+              });
+            }
+          });
+        } catch {
+          // Non-fatal: skill metadata lookup is optional.
+        }
       }
 
       for (const [id, entry] of skillUsage.entries()) {
@@ -309,13 +413,198 @@ export function mountLoomBotHabitsRoutes(app: Hono, deps: MountLoomBotHabitsRout
       }
     }
 
+    // 4. Direct canvas card conversations & prompts (Image cards via media tasks; Webpage & Slides cards via artifact jobs)
+    const [cardMediaTasks, cardArtifactPrompts] = await Promise.all([
+      deps.getRecentMediaTasksForBot
+        ? deps.getRecentMediaTasksForBot(actor.spaceId, botId).catch(() => [])
+        : Promise.resolve([]),
+      deps.getRecentCanvasArtifactPromptsForBot
+        ? deps.getRecentCanvasArtifactPromptsForBot(actor.spaceId, botId).catch(() => [])
+        : Promise.resolve([]),
+    ]);
+    for (const task of cardMediaTasks) {
+      if (task.surface && task.surface !== "image") continue;
+      bumpImageRatio(task.aspect);
+      const cleaned = sanitizeUserMessageForHabits(task.prompt ?? "");
+      if (cleaned.length >= 6) {
+        recentMessages.push({
+          id: `card-media:${task.id}`,
+          content: `[图片卡片] ${cleaned}`.slice(0, 800),
+          createdAt: task.createdAt,
+        });
+      }
+    }
+    for (const item of cardArtifactPrompts) {
+      const cleaned = sanitizeUserMessageForHabits(item.prompt);
+      if (cleaned.length >= 6) {
+        const tag = item.format === "presentation" ? "[幻灯片卡片]" : "[网页卡片]";
+        recentMessages.push({
+          id: `card-artifact:${item.id}`,
+          content: `${tag} ${cleaned}`.slice(0, 800),
+          createdAt: item.createdAt,
+        });
+      }
+    }
+    recentMessages.sort((a, b) => b.createdAt - a.createdAt);
+    const topMergedRatio = [...mergedRatioCounts.entries()].sort((a, b) => b[1] - a[1])[0];
+    inferredImageRatio = topMergedRatio && topMergedRatio[1] >= 2 ? topMergedRatio[0] : null;
+
     return {
       assets,
       skillSignals,
       assetUseCounts,
-      recentMessages,
+      recentMessages: recentMessages.slice(0, 80),
       inferredExportFormat,
+      inferredImageRatio,
+      canvasDesignSystems,
     };
+  }
+
+  async function executeSynthesis(
+    actor: Pick<Actor, "userId" | "spaceId"> & Partial<Actor>,
+    botId: string,
+    body: LoomHabitSynthesizeInput,
+    locale?: string | null,
+  ) {
+    const ctx = await buildContext(actor, botId);
+
+    let aiProposals: LoomHabitSynthesisProposals | undefined;
+    if (deps.runPrompt) {
+      const includeVisual = body.includeVisual !== false;
+      const includeRules = body.includeRules !== false;
+      const known = store.getKnownScenesAndRules(actor.spaceId, botId);
+      const proposals: {
+        visualBoards?: ReturnType<typeof parseVisualHabitsAiJson>;
+        styleRules?: ReturnType<typeof parseRulesHabitsAiJson>;
+      } = {};
+
+      const strictScored = selectBotScopedVisualAssets(ctx.assets, botId, ctx.assetUseCounts, {
+        includeUnmarkedSpaceGlobals: false,
+      });
+      const candidateScored =
+        strictScored.length > 0
+          ? strictScored
+          : selectBotScopedVisualAssets(ctx.assets, botId, ctx.assetUseCounts, {
+              includeUnmarkedSpaceGlobals: true,
+            });
+      const candidateAssets = candidateScored.slice(0, 8).map((item) => item.asset);
+
+      const runVisualTask = async () => {
+        if (!includeVisual || candidateAssets.length === 0) return;
+        const assetStore = deps.getPersonalAssetStore(actor.spaceId);
+
+        // Reuse L1 structured metadata (pure text, 0 duplicate vision tokens) whenever available.
+        const hasStructuredMeta = (a: (typeof candidateAssets)[number]) =>
+          Boolean(
+            a.description?.trim() ||
+              a.style?.trim() ||
+              a.taxonomy ||
+              (a.aiTags && a.aiTags.length > 0),
+          );
+        const unanalyzedImages = candidateAssets.filter(
+          (a) => a.kind === "image" && a.versions.length > 0 && !hasStructuredMeta(a),
+        );
+
+        let tmpDir: string | null = null;
+        try {
+          let imagePaths: string[] | undefined;
+          // Only attach a single compact 2x2 contact sheet when candidate images lack L1 metadata.
+          if (unanalyzedImages.length > 0) {
+            const tiles: Array<{ slot: number; label: string; bytes: Buffer }> = [];
+            for (const img of unanalyzedImages.slice(0, 4)) {
+              try {
+                const blob = assetStore.content(img.id);
+                if (blob.bytes.byteLength > 0 && blob.bytes.byteLength <= 10 * 1024 * 1024) {
+                  tiles.push({ slot: tiles.length + 1, label: "图片", bytes: blob.bytes });
+                }
+              } catch {
+                // Skip unreadable blob
+              }
+            }
+            if (tiles.length > 0) {
+              const sheet = await composeVisualContactSheet(tiles);
+              if (sheet) {
+                tmpDir = await mkdtemp(join(tmpdir(), "loom-habits-vis-"));
+                const filePath = join(tmpDir, "habits-grid.jpg");
+                await writeFile(filePath, sheet.bytes);
+                imagePaths = [filePath];
+              }
+            }
+          }
+
+          const prompt = buildVisualHabitsAiPrompt({
+            images: candidateAssets,
+            existingScenes: known.existingScenes,
+            assetUseCounts: ctx.assetUseCounts,
+            canvasDesignSystems: ctx.canvasDesignSystems,
+          });
+          const raw = await deps.runPrompt!(
+            { userId: actor.userId, spaceId: actor.spaceId },
+            prompt,
+            imagePaths,
+            { agentId: botId, maxTokens: 1400 },
+          );
+          const parsed = parseVisualHabitsAiJson(raw);
+          if (parsed.length > 0) {
+            proposals.visualBoards = parsed;
+          }
+        } catch {
+          // Non-fatal: fall back cleanly to deterministic visual clustering
+        } finally {
+          if (tmpDir) {
+            await rm(tmpDir, { recursive: true, force: true }).catch(() => undefined);
+          }
+        }
+      };
+
+      const runRulesTask = async () => {
+        const hasSignalData =
+          (ctx.recentMessages?.length ?? 0) > 0 ||
+          candidateScored.length > 0 ||
+          Boolean(ctx.inferredImageRatio) ||
+          (ctx.canvasDesignSystems?.length ?? 0) > 0;
+        if (!includeRules || !hasSignalData) return;
+        try {
+          const prompt = buildRulesHabitsAiPrompt({
+            messages: ctx.recentMessages ?? [],
+            existingRules: known.existingRules,
+            usageSignals: {
+              imageRatio: ctx.inferredImageRatio ?? null,
+              exportFormat: ctx.inferredExportFormat ?? null,
+              designSystems: ctx.canvasDesignSystems,
+              visualAssetsSummary: candidateScored.slice(0, 8).map((item) => ({
+                id: item.asset.id,
+                kind: item.asset.kind,
+                style: item.asset.style,
+                usage: item.asset.usage,
+                description: item.asset.description,
+                useCount: item.useCount,
+              })),
+            },
+          });
+          const raw = await deps.runPrompt!(
+            { userId: actor.userId, spaceId: actor.spaceId },
+            prompt,
+            undefined,
+            { agentId: botId, maxTokens: 1400 },
+          );
+          const parsed = parseRulesHabitsAiJson(raw);
+          if (raw.includes('"rules"') || parsed.length > 0) {
+            proposals.styleRules = parsed;
+          }
+        } catch {
+          // Non-fatal: fall back cleanly to deterministic preference extraction
+        }
+      };
+
+      await Promise.all([runVisualTask(), runRulesTask()]);
+
+      if (proposals.visualBoards !== undefined || proposals.styleRules !== undefined) {
+        aiProposals = proposals;
+      }
+    }
+
+    return store.synthesize(actor.spaceId, botId, body, ctx, aiProposals, locale);
   }
 
   const handle =
@@ -444,116 +733,54 @@ export function mountLoomBotHabitsRoutes(app: Hono, deps: MountLoomBotHabitsRout
     }),
   );
 
+  app.patch(
+    "/api/loom/bots/:botId/habits/settings",
+    handle(async (c, actor, botId) => {
+      const locale = resolveRequestLocale(c.req.raw.headers);
+      const body = (await c.req.json().catch(() => ({}))) as Partial<LoomHabitSettingsInput>;
+      if (typeof body.autoSummarize !== "boolean") {
+        return c.json({ ok: false, error: "autoSummarize boolean is required" }, 400);
+      }
+      const ctx = await buildContext(actor, botId);
+      const overview = store.updateSettings(
+        actor.spaceId,
+        botId,
+        { autoSummarize: body.autoSummarize },
+        ctx,
+        locale,
+      );
+      return c.json({ ok: true, overview });
+    }),
+  );
+
   app.post(
     "/api/loom/bots/:botId/habits/synthesize",
     handle(async (c, actor, botId) => {
       const body = (await c.req.json().catch(() => ({}))) as LoomHabitSynthesizeInput;
-      const ctx = await buildContext(actor, botId);
-
-      let aiProposals: LoomHabitSynthesisProposals | undefined;
-      if (deps.runPrompt) {
-        const includeVisual = body.includeVisual !== false;
-        const includeRules = body.includeRules !== false;
-        const known = store.getKnownScenesAndRules(actor.spaceId, botId);
-        const proposals: {
-          visualBoards?: ReturnType<typeof parseVisualHabitsAiJson>;
-          styleRules?: ReturnType<typeof parseRulesHabitsAiJson>;
-        } = {};
-
-        const runVisualTask = async () => {
-          if (!includeVisual) return;
-          const assetStore = deps.getPersonalAssetStore(actor.spaceId);
-          const candidateImgs = ctx.assets
-            .filter((a) => !a.deletedAt && a.kind === "image" && a.versions.length > 0)
-            .sort((a, b) => {
-              const favDiff = Number(Boolean(b.favorite)) - Number(Boolean(a.favorite));
-              if (favDiff !== 0) return favDiff;
-              const ratingDiff = (b.rating ?? 0) - (a.rating ?? 0);
-              if (ratingDiff !== 0) return ratingDiff;
-              return b.updatedAt - a.updatedAt;
-            })
-            .slice(0, 6);
-
-          if (candidateImgs.length === 0) return;
-
-          let tmpDir: string | null = null;
-          try {
-            tmpDir = await mkdtemp(join(tmpdir(), "loom-habits-vis-"));
-            const materializedImgs: typeof candidateImgs = [];
-            const imagePaths: string[] = [];
-            for (let i = 0; i < candidateImgs.length; i += 1) {
-              const img = candidateImgs[i]!;
-              try {
-                const blob = assetStore.content(img.id);
-                if (blob.bytes.byteLength === 0 || blob.bytes.byteLength > 8 * 1024 * 1024) {
-                  continue;
-                }
-                const ext = extname(blob.version.filename) || ".png";
-                const filePath = join(tmpDir, `img-${i + 1}${ext}`);
-                await writeFile(filePath, blob.bytes);
-                materializedImgs.push(img);
-                imagePaths.push(filePath);
-              } catch {
-                // Skip unreadable asset blob
-              }
-            }
-            if (materializedImgs.length > 0) {
-              const prompt = buildVisualHabitsAiPrompt({
-                images: materializedImgs,
-                existingScenes: known.existingScenes,
-              });
-              const raw = await deps.runPrompt!(
-                { userId: actor.userId, spaceId: actor.spaceId },
-                prompt,
-                imagePaths,
-                { agentId: botId, maxTokens: 1600 },
-              );
-              const parsed = parseVisualHabitsAiJson(raw);
-              if (parsed.length > 0) {
-                proposals.visualBoards = parsed;
-              }
-            }
-          } catch {
-            // Non-fatal: fall back cleanly to deterministic visual clustering
-          } finally {
-            if (tmpDir) {
-              await rm(tmpDir, { recursive: true, force: true }).catch(() => undefined);
-            }
-          }
-        };
-
-        const runRulesTask = async () => {
-          if (!includeRules || (ctx.recentMessages?.length ?? 0) === 0) return;
-          try {
-            const prompt = buildRulesHabitsAiPrompt({
-              messages: ctx.recentMessages ?? [],
-              existingRules: known.existingRules,
-            });
-            const raw = await deps.runPrompt!(
-              { userId: actor.userId, spaceId: actor.spaceId },
-              prompt,
-              undefined,
-              { agentId: botId, maxTokens: 1400 },
-            );
-            const parsed = parseRulesHabitsAiJson(raw);
-            if (raw.includes('"rules"') || parsed.length > 0) {
-              proposals.styleRules = parsed;
-            }
-          } catch {
-            // Non-fatal: fall back cleanly to deterministic preference extraction
-          }
-        };
-
-        await Promise.all([runVisualTask(), runRulesTask()]);
-
-        if (proposals.visualBoards !== undefined || proposals.styleRules !== undefined) {
-          aiProposals = proposals;
-        }
-      }
-
       const locale = resolveRequestLocale(c.req.raw.headers);
-      const result = store.synthesize(actor.spaceId, botId, body, ctx, aiProposals, locale);
+      const result = await executeSynthesis(actor, botId, body, locale);
       return c.json({ ok: true, ...result });
     }),
   );
+
+  return {
+    maybeAutoSynthesize: async (scope, rawBotId) => {
+      const botId = sanitizeBotId(rawBotId);
+      if (!botId) return;
+      if (!store.getAutoSummarize(scope.spaceId, botId)) return;
+      const key = `${scope.spaceId}::${botId}`;
+      if (autoSynthInFlight.has(key)) return;
+      autoSynthInFlight.add(key);
+      try {
+        const ctx = await buildContext(scope, botId);
+        const overview = store.overview(scope.spaceId, botId, ctx);
+        if (!overview.summary.refreshSuggested) return;
+        await executeSynthesis(scope, botId, { includeVisual: true, includeRules: true });
+      } catch {
+        // Non-fatal background refresh
+      } finally {
+        autoSynthInFlight.delete(key);
+      }
+    },
+  };
 }

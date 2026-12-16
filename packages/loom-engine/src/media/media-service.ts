@@ -13,7 +13,7 @@ import {
 import type {
   LoomCanvasJsonValue,
   LoomCanvasRecord,
-  LoomMediaCliStatus,
+  LoomMediaCliProviderId,
   LoomMediaConfigSaveInput,
   LoomMediaConfigSnapshot,
   LoomMediaGenerateInput,
@@ -31,6 +31,7 @@ import {
   getCustomMediaProviderModality,
   isCustomMediaProviderId,
   isDynamicCustomMediaProviderId,
+  isLoomMediaCliProviderId,
 } from "@designpod/canvas-contracts/ipc";
 import { isProcessAlive, withAdvisoryFileLock } from "../atomic-fs.js";
 import type { LoomCanvasStore } from "../canvas-store.js";
@@ -59,10 +60,12 @@ import {
 } from "./api-providers.js";
 import type {
   LoomMediaCliAdapter,
+  LoomMediaCliProbeResult,
   LoomMediaCliRenderInput,
   LoomMediaCliRenderResult,
   LoomMediaCliVideoRenderInput,
 } from "./cli-adapter.js";
+import { resolveCliStatusFromProbe } from "./cli-adapter.js";
 import type {
   ExternalMediaProviderCredential,
   LoomMediaSecretCipher,
@@ -74,15 +77,15 @@ import {
   buildCustomMediaProviderSpec,
   canonicalizeLoomMediaModelId,
   cutoutCapabilityError,
+  DESIGNPOD_MEDIA_PROVIDERS,
+  DESIGNPOD_MUSIC_LENGTHS_SEC,
+  DESIGNPOD_MUSIC_MODELS,
+  DESIGNPOD_VIDEO_MODELS,
   findLoomImageModel,
   findLoomMediaProvider,
   findLoomMusicModel,
   findLoomVideoModel,
   getLoomMediaModelsCatalog,
-  DESIGNPOD_MEDIA_PROVIDERS,
-  DESIGNPOD_MUSIC_LENGTHS_SEC,
-  DESIGNPOD_MUSIC_MODELS,
-  DESIGNPOD_VIDEO_MODELS,
   localizeMediaModel,
   localizeMediaProvider,
 } from "./models.js";
@@ -108,6 +111,12 @@ const unavailableCliAdapter: LoomMediaCliAdapter = {
   },
   renderGrokVideo: async () => {
     throw new Error("ODB media CLI adapter is not configured (grok video).");
+  },
+  renderCliImage: async (providerId) => {
+    throw new Error(`ODB media CLI adapter is not configured (${providerId} image).`);
+  },
+  renderCliVideo: async (providerId) => {
+    throw new Error(`ODB media CLI adapter is not configured (${providerId} video).`);
   },
 };
 
@@ -232,12 +241,18 @@ export interface LoomMediaServiceDependencies {
   readonly host?: Pick<LoomEngineHost, "registerSecretValue">;
   /** OpenBot (or another host) supplies Codex and Grok CLI calls through this plug. */
   readonly cliAdapter?: LoomMediaCliAdapter;
-  readonly probeCli?: (
-    force?: boolean,
-  ) => Promise<{ codex: LoomMediaCliStatus; grok: LoomMediaCliStatus }>;
+  readonly probeCli?: (force?: boolean) => Promise<LoomMediaCliProbeResult>;
   readonly renderCodexCli?: (input: LoomMediaCliRenderInput) => Promise<LoomMediaCliRenderResult>;
   readonly renderGrokCli?: (input: LoomMediaCliRenderInput) => Promise<LoomMediaCliRenderResult>;
   readonly renderGrokCliVideo?: (
+    input: LoomMediaCliVideoRenderInput,
+  ) => Promise<LoomMediaCliRenderResult>;
+  readonly renderCliImage?: (
+    providerId: LoomMediaCliProviderId,
+    input: LoomMediaCliRenderInput,
+  ) => Promise<LoomMediaCliRenderResult>;
+  readonly renderCliVideo?: (
+    providerId: LoomMediaCliProviderId,
     input: LoomMediaCliVideoRenderInput,
   ) => Promise<LoomMediaCliRenderResult>;
   readonly renderApi?: (req: ApiImageRenderRequest) => Promise<ApiImageRenderResult>;
@@ -499,6 +514,35 @@ export class LoomMediaService {
       renderCodexCli: deps.renderCodexCli ?? ((input) => cli.renderCodexImage(input)),
       renderGrokCli: deps.renderGrokCli ?? ((input) => cli.renderGrokImage(input)),
       renderGrokCliVideo: deps.renderGrokCliVideo ?? ((input) => cli.renderGrokVideo(input)),
+      renderCliImage:
+        deps.renderCliImage ??
+        ((providerId, input) => {
+          if (providerId === "codex") {
+            return (deps.renderCodexCli ?? ((i) => cli.renderCodexImage(i)))(input);
+          }
+          if (providerId === "grok-cli") {
+            return (deps.renderGrokCli ?? ((i) => cli.renderGrokImage(i)))(input);
+          }
+          if (cli.renderCliImage) {
+            return cli.renderCliImage(providerId, input);
+          }
+          return Promise.reject(
+            new Error(`Local CLI image adapter is not configured for ${providerId}.`),
+          );
+        }),
+      renderCliVideo:
+        deps.renderCliVideo ??
+        ((providerId, input) => {
+          if (providerId === "grok-cli") {
+            return (deps.renderGrokCliVideo ?? ((i) => cli.renderGrokVideo(i)))(input);
+          }
+          if (cli.renderCliVideo) {
+            return cli.renderCliVideo(providerId, input);
+          }
+          return Promise.reject(
+            new Error(`Local CLI video adapter is not configured for ${providerId}.`),
+          );
+        }),
       renderApi: deps.renderApi ?? renderApiImage,
       renderApiVideo: deps.renderApiVideo ?? renderApiVideo,
       renderApiMusic: deps.renderApiMusic ?? renderApiMusic,
@@ -618,18 +662,21 @@ export class LoomMediaService {
     const resolvedLocale = locale ?? input.locale;
     await this.#configStore.ensureLoaded();
     return this.#withExternalCredentials(async () => {
-      if (input.provider === "codex" || input.provider === "grok-cli") {
+      if (isLoomMediaCliProviderId(input.provider)) {
         const cliStatus = await this.#deps.probeCli(true);
-        const status = input.provider === "codex" ? cliStatus.codex : cliStatus.grok;
-        const cliLabel = input.provider === "codex" ? "Codex" : "Grok";
+        const status = resolveCliStatusFromProbe(cliStatus, input.provider);
+        const providerSpec = findLoomMediaProvider(input.provider);
+        const cliLabel = providerSpec
+          ? localizeMediaProvider(providerSpec, resolvedLocale).label
+          : input.provider;
         if (status.available) {
           this.#health.recordSuccess(input.provider);
           return {
             ok: true,
             message: pickLoomText(
               resolvedLocale,
-              `${cliLabel} CLI 已就绪 (${status.version ?? "installed"})`,
-              `${cliLabel} CLI is ready (${status.version ?? "installed"})`,
+              `${cliLabel} 已就绪 (${status.version ?? "installed"})`,
+              `${cliLabel} is ready (${status.version ?? "installed"})`,
             ),
           };
         }
@@ -639,8 +686,8 @@ export class LoomMediaService {
             status.message ||
             pickLoomText(
               resolvedLocale,
-              `未检测到可用的 ${cliLabel} CLI`,
-              `No usable ${cliLabel} CLI detected`,
+              `未检测到可用的 ${cliLabel}`,
+              `No usable ${cliLabel} detected`,
             ),
         };
       }
@@ -1564,7 +1611,8 @@ export class LoomMediaService {
       const videoCatalog = this.getModels(locale).video ?? DESIGNPOD_VIDEO_MODELS;
       for (const candidate of videoCatalog) {
         const ready =
-          (candidate.provider === "grok-cli" && cliStatus.grok.available) ||
+          (isLoomMediaCliProviderId(candidate.provider) &&
+            resolveCliStatusFromProbe(cliStatus, candidate.provider).available) ||
           (candidate.transport === "api" && (await this.#isModelReady(candidate)));
         if (!ready) continue;
         if (!this.#health.isDegraded(candidate.provider)) return candidate;
@@ -1574,8 +1622,8 @@ export class LoomMediaService {
       throw new Error(
         pickLoomText(
           locale,
-          "当前没有可用的视频生成渠道。请先在「服务商 → 视频」配置 API Key，或登录本机 Grok CLI。",
-          "No video generation provider is available. Configure an API Key under Providers -> Video or sign in to Grok CLI first.",
+          "当前没有可用的视频生成渠道。请先在「服务商 → 视频」配置 API Key，或登录本机免密钥视频 CLI。",
+          "No video generation provider is available. Configure an API Key under Providers -> Video or sign in to a local media CLI first.",
         ),
       );
     }
@@ -1588,8 +1636,8 @@ export class LoomMediaService {
         continue;
       }
       const ready =
-        (candidate.provider === "codex" && cliStatus.codex.available) ||
-        (candidate.provider === "grok-cli" && cliStatus.grok.available) ||
+        (isLoomMediaCliProviderId(candidate.provider) &&
+          resolveCliStatusFromProbe(cliStatus, candidate.provider).available) ||
         (candidate.transport === "api" && (await this.#isModelReady(candidate)));
       if (!ready) continue;
       if (!this.#health.isDegraded(candidate.provider)) return candidate;
@@ -1599,15 +1647,16 @@ export class LoomMediaService {
     throw new Error(
       pickLoomText(
         locale,
-        "当前没有可用的生图渠道。请先在「服务商 → 生图」配置 API Key，或登录本机 Codex / Grok CLI。",
-        "No image generation provider is available. Configure an API Key under Providers -> Image or sign in to Codex / Grok CLI first.",
+        "当前没有可用的生图渠道。请先在「服务商 → 生图」配置 API Key，或登录本机免密钥生图 CLI。",
+        "No image generation provider is available. Configure an API Key under Providers -> Image or sign in to a local media CLI first.",
       ),
     );
   }
 
   async #isModelReady(model: LoomMediaModelSpec): Promise<boolean> {
-    if (model.provider === "codex") return (await this.#deps.probeCli(false)).codex.available;
-    if (model.provider === "grok-cli") return (await this.#deps.probeCli(false)).grok.available;
+    if (isLoomMediaCliProviderId(model.provider)) {
+      return resolveCliStatusFromProbe(await this.#deps.probeCli(false), model.provider).available;
+    }
     const creds = this.#configStore.resolveCredentials(model.provider);
     const providerSpec = findLoomMediaProvider(model.provider);
     if (providerSpec?.authMode === "ak_sk") {
@@ -1620,22 +1669,16 @@ export class LoomMediaService {
   }
 
   async #assertProviderReady(model: LoomMediaModelSpec, locale?: string | null): Promise<void> {
-    if (model.provider === "codex") {
-      const status = (await this.#deps.probeCli(false)).codex;
+    if (isLoomMediaCliProviderId(model.provider)) {
+      const status = resolveCliStatusFromProbe(await this.#deps.probeCli(false), model.provider);
       if (!status.available) {
+        const providerSpec = findLoomMediaProvider(model.provider);
+        const label = providerSpec
+          ? localizeMediaProvider(providerSpec, locale).label
+          : model.provider;
         throw new Error(
           status.message ||
-            pickLoomText(locale, "未检测到已就绪的 Codex CLI。", "Codex CLI is not ready."),
-        );
-      }
-      return;
-    }
-    if (model.provider === "grok-cli") {
-      const status = (await this.#deps.probeCli(false)).grok;
-      if (!status.available) {
-        throw new Error(
-          status.message ||
-            pickLoomText(locale, "未检测到已就绪的 Grok CLI。", "Grok CLI is not ready."),
+            pickLoomText(locale, `未检测到已就绪的 ${label}。`, `${label} is not ready.`),
         );
       }
       return;
@@ -1817,8 +1860,8 @@ export class LoomMediaService {
         });
       }
       if (surface === "video") {
-        if (spec.provider === "grok-cli") {
-          return await this.#deps.renderGrokCliVideo({
+        if (isLoomMediaCliProviderId(spec.provider)) {
+          return await this.#deps.renderCliVideo(spec.provider, {
             prompt,
             videoMode: input.videoMode,
             aspect: input.aspect,
@@ -1844,17 +1887,8 @@ export class LoomMediaService {
           ...(locale != null ? { locale } : {}),
         });
       }
-      if (spec.provider === "codex") {
-        return await this.#deps.renderCodexCli({
-          prompt,
-          aspect: input.aspect,
-          resolution: input.resolution,
-          operation: input.operation,
-          referencePaths,
-        });
-      }
-      if (spec.provider === "grok-cli") {
-        return await this.#deps.renderGrokCli({
+      if (isLoomMediaCliProviderId(spec.provider)) {
+        return await this.#deps.renderCliImage(spec.provider, {
           prompt,
           aspect: input.aspect,
           resolution: input.resolution,

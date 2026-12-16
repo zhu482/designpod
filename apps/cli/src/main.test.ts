@@ -45,7 +45,7 @@ describe("loom CLI", () => {
       mcpRequest: vi.fn(async (method: string, params?: Record<string, unknown>) => {
         mcpCalls.push({ method, params });
         if (method === "tools/list") {
-          return { tools: [{ name: "loom_canvas_read", description: "Read canvas" }] };
+          return { tools: [{ name: "loom_canvas_query", description: "Query active canvas" }] };
         }
         if (method === "resources/list") {
           return { resources: [{ uri: "loom://canvas/state", name: "当前画布状态" }] };
@@ -89,13 +89,13 @@ describe("loom CLI", () => {
       "resources/read",
     ]);
     expect(mcpCalls[1]?.params).toEqual({
-      name: "loom_canvas_read",
-      arguments: { project_id: "proj-2" },
+      name: "loom_canvas_query",
+      arguments: { action: "overview", include_raw_state: true },
     });
     expect(mcpCalls[2]?.params).toEqual({
-      name: "loom_workflow_match_intent",
-      arguments: { intent: "生成竞品日报" },
+      name: "loom_workflow",
+      arguments: { action: "match_intent", intent: "生成竞品日报" },
     });
-    expect(outputs.join("\n")).toContain("loom_canvas_read");
+    expect(outputs.join("\n")).toContain("loom_canvas_query");
   });
 });

@@ -1,5 +1,3 @@
-import { msg, t as coreT } from "@lingui/core/macro";
-import { Trans, useLingui } from "@lingui/react/macro";
 import type {
   LoomCliActionKind,
   LoomCliCatalogSnapshot,
@@ -26,6 +24,8 @@ import {
   SelectValue,
   Spinner,
 } from "@designpod/ui-web";
+import { t as coreT, msg } from "@lingui/core/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { ArrowLeft, Copy, Download, ExternalLink, RefreshCw, Search, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FoundModelPicker } from "../../components/models/FoundModelPicker";
@@ -80,10 +80,14 @@ function isCliUsable(
 }
 
 function isChatCapableCli(
-  item: Pick<LoomCliProviderStatus, "id" | "runtimeSupported" | "adapterProviderId" | "models">,
+  item: Pick<
+    LoomCliProviderStatus,
+    "id" | "category" | "runtimeSupported" | "adapterProviderId" | "models"
+  >,
 ): boolean {
   return (
     !HIDDEN_CLI_IDS.has(item.id) &&
+    item.category !== "media" &&
     item.runtimeSupported !== false &&
     Boolean(item.adapterProviderId) &&
     item.models.length > 0
@@ -96,10 +100,7 @@ interface CliJobProgressView {
   readonly detail: string;
 }
 
-function computeCliJobProgress(
-  job: LoomCliJobRecord,
-  nowMs: number,
-): CliJobProgressView {
+function computeCliJobProgress(job: LoomCliJobRecord, nowMs: number): CliJobProgressView {
   const lastLog = job.logs.length > 0 ? (job.logs[job.logs.length - 1] ?? "") : "";
   const isInstall = job.action === "install" || job.action === "update";
 
@@ -109,7 +110,9 @@ function computeCliJobProgress(
       stage: isInstall ? coreT`Download & install complete` : coreT`Account authorized`,
       detail:
         lastLog ||
-        (isInstall ? coreT`Local program installed, updating status…` : coreT`Signed in, enabling…`),
+        (isInstall
+          ? coreT`Local program installed, updating status…`
+          : coreT`Signed in, enabling…`),
     };
   }
 
@@ -290,32 +293,35 @@ export function ModelStep({
     }
   }, []);
 
-  const loadCliProviders = useCallback(async (checkUpdates = false) => {
-    setCliError(null);
-    if (checkUpdates) {
-      setCliRefreshing(true);
-    } else {
-      setCliLoading((prev) => prev);
-    }
-    try {
-      const snapshot = await loomCliProvidersApi.list(checkUpdates);
-      setCliSnapshot(snapshot);
-      const running: Partial<Record<LoomCliProviderId, LoomCliJobRecord>> = {};
-      for (const job of snapshot.activeJobs) {
-        if (job.status === "running") running[job.providerId] = job;
+  const loadCliProviders = useCallback(
+    async (checkUpdates = false) => {
+      setCliError(null);
+      if (checkUpdates) {
+        setCliRefreshing(true);
+      } else {
+        setCliLoading((prev) => prev);
       }
-      if (Object.keys(running).length > 0) {
-        setActiveJobByProvider((prev) => ({ ...prev, ...running }));
+      try {
+        const snapshot = await loomCliProvidersApi.list(checkUpdates);
+        setCliSnapshot(snapshot);
+        const running: Partial<Record<LoomCliProviderId, LoomCliJobRecord>> = {};
+        for (const job of snapshot.activeJobs) {
+          if (job.status === "running") running[job.providerId] = job;
+        }
+        if (Object.keys(running).length > 0) {
+          setActiveJobByProvider((prev) => ({ ...prev, ...running }));
+        }
+        return snapshot;
+      } catch (err) {
+        setCliError(errorText(err, t`Could not read local CLI status. Click Rescan to retry.`));
+        return null;
+      } finally {
+        setCliLoading(false);
+        setCliRefreshing(false);
       }
-      return snapshot;
-    } catch (err) {
-      setCliError(errorText(err, t`Could not read local CLI status. Click Rescan to retry.`));
-      return null;
-    } finally {
-      setCliLoading(false);
-      setCliRefreshing(false);
-    }
-  }, [t]);
+    },
+    [t],
+  );
 
   useEffect(() => {
     void Promise.all([loadCliProviders(false), loadAccountModelState()]);
@@ -1063,9 +1069,7 @@ export function ModelStep({
                         ) : null}
                       </div>
                       <p className="mt-0.5 truncate text-label leading-[18px] text-muted-foreground">
-                        {existingCred?.label
-                          ? t`Connected: ${existingCred.label}`
-                          : cardSubtitle}
+                        {existingCred?.label ? t`Connected: ${existingCred.label}` : cardSubtitle}
                       </p>
                     </div>
 
@@ -1094,9 +1098,7 @@ export function ModelStep({
                       <button
                         type="button"
                         disabled={!availableInCatalog}
-                        onClick={() =>
-                          model.startSubscriptionProvider(card.optionValue, cardTitle)
-                        }
+                        onClick={() => model.startSubscriptionProvider(card.optionValue, cardTitle)}
                         className={`h-8 shrink-0 rounded-full px-4 text-label leading-[16px] font-medium transition-colors disabled:opacity-50 ${
                           card.primary || active
                             ? "bg-primary text-primary-foreground hover:bg-primary/90"

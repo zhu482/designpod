@@ -144,6 +144,111 @@ export interface LoomCanvasRefreshEventDetail {
   streamPatch?: LoomCanvasRefreshStreamPatch;
 }
 
+function recordId(value: unknown): string | null {
+  if (!isPlainRecord(value)) return null;
+  return typeof value.id === "string" && value.id.length > 0 ? value.id : null;
+}
+
+/**
+ * Field-level 3-way merge for locally dirty canvas state against incoming server revisions.
+ * Preserves local unpersisted edits (e.g. card drag x/y or streaming height) while accepting
+ * concurrent server-authored fields (e.g. projectFilePath, artifact, generation, resultHistory,
+ * newly added process cards) instead of clobbering the entire top-level array.
+ */
+export function mergeDirtyCanvasValue(base: unknown, local: unknown, remote: unknown): unknown {
+  if (sameValue(base, local)) return remote;
+  if (remote === undefined) return local;
+
+  if (Array.isArray(base) && Array.isArray(local) && Array.isArray(remote)) {
+    const allIdentified = [...base, ...local, ...remote].every((item) => recordId(item) !== null);
+    if (!allIdentified) return local;
+
+    const baseById = new Map<string, unknown>();
+    const localById = new Map<string, unknown>();
+    const remoteById = new Map<string, unknown>();
+    for (const item of base) {
+      const id = recordId(item);
+      if (id !== null) baseById.set(id, item);
+    }
+    for (const item of local) {
+      const id = recordId(item);
+      if (id !== null) localById.set(id, item);
+    }
+    for (const item of remote) {
+      const id = recordId(item);
+      if (id !== null) remoteById.set(id, item);
+    }
+
+    const mergedById = new Map(remoteById);
+    for (const [id, baseItem] of baseById) {
+      if (!localById.has(id)) {
+        mergedById.delete(id);
+        continue;
+      }
+      const localItem = localById.get(id);
+      if (sameValue(baseItem, localItem)) continue;
+      mergedById.set(id, mergeDirtyCanvasValue(baseItem, localItem, remoteById.get(id)));
+    }
+    for (const [id, localItem] of localById) {
+      if (!baseById.has(id)) {
+        mergedById.set(id, localItem);
+      }
+    }
+
+    const ordered: unknown[] = [];
+    const emitted = new Set<string>();
+    for (const item of local) {
+      const id = recordId(item);
+      if (id !== null && !emitted.has(id)) {
+        const value = mergedById.get(id);
+        if (value !== undefined) {
+          ordered.push(value);
+          emitted.add(id);
+        }
+      }
+    }
+    for (const item of remote) {
+      const id = recordId(item);
+      if (id !== null && !emitted.has(id) && !baseById.has(id)) {
+        const value = mergedById.get(id);
+        if (value !== undefined) {
+          ordered.push(value);
+          emitted.add(id);
+        }
+      }
+    }
+    return ordered;
+  }
+
+  if (isPlainRecord(base) && isPlainRecord(local) && isPlainRecord(remote)) {
+    const merged: Record<string, unknown> = { ...remote };
+    for (const key of Object.keys(base)) {
+      if (!Object.hasOwn(local, key)) {
+        delete merged[key];
+      }
+    }
+    for (const [key, localVal] of Object.entries(local)) {
+      if (!Object.hasOwn(base, key)) {
+        // Explicit `undefined` keys produced by object spreads when absent in base carry no local
+        // edit and must not erase server-authored fields such as `projectFilePath`.
+        if (localVal === undefined) continue;
+        merged[key] = localVal;
+        continue;
+      }
+      if (sameValue(base[key], localVal)) {
+        if (!Object.hasOwn(remote, key)) {
+          delete merged[key];
+        }
+        continue;
+      }
+      merged[key] = mergeDirtyCanvasValue(base[key], localVal, remote[key]);
+    }
+    return merged;
+  }
+
+  return local;
+}
+
 function upsertById(
   list: unknown,
   incoming: ReadonlyArray<Record<string, unknown>>,
@@ -348,6 +453,7 @@ export function CanvasCompatProvider({
   const saveErrorRef = React.useRef<unknown>(undefined);
   const [hasSaveError, setHasSaveError] = React.useState(false);
   const pendingChangesRef = React.useRef(new Map<string, PendingCanvasChange>());
+  const inFlightChangesRef = React.useRef(new Map<string, PendingCanvasChange>());
   const saveQueueRef = React.useRef<Promise<void>>(Promise.resolve());
   const saveInFlightRef = React.useRef(false);
   const flushTimerRef = React.useRef<number | undefined>(undefined);
@@ -392,8 +498,24 @@ export function CanvasCompatProvider({
           const nextState = { ...remoteState };
           const overlayDirtyState = () => {
             for (const key of dirtyVersionsRef.current.keys()) {
-              if (Object.hasOwn(stateRef.current, key)) {
-                nextState[key] = stateRef.current[key];
+              if (!Object.hasOwn(stateRef.current, key)) continue;
+              const localVal = stateRef.current[key];
+              const remoteVal = remoteState[key];
+              const pending = pendingChangesRef.current.get(key);
+              const inFlight = inFlightChangesRef.current.get(key);
+              const baseVal = inFlight ? inFlight.baseValue : pending?.baseValue;
+              if (baseVal !== undefined && remoteVal !== undefined) {
+                const merged = mergeDirtyCanvasValue(baseVal, localVal, remoteVal);
+                nextState[key] = merged;
+                if (pending && !inFlight) {
+                  pendingChangesRef.current.set(key, {
+                    ...pending,
+                    value: merged,
+                    baseValue: remoteVal,
+                  });
+                }
+              } else {
+                nextState[key] = localVal;
               }
             }
           };
@@ -442,6 +564,7 @@ export function CanvasCompatProvider({
             onlyStale?: boolean;
             at: number;
           }> = [];
+          const pendingViewEffects: Array<() => void> = [];
           const rawActionQueue = (remoteState as { loomAiActionQueue?: unknown }).loomAiActionQueue;
           if (Array.isArray(rawActionQueue)) {
             const now = Date.now();
@@ -452,28 +575,103 @@ export function CanvasCompatProvider({
                 id?: unknown;
                 type?: unknown;
                 nodeId?: unknown;
+                nodeIds?: unknown;
                 onlyStale?: unknown;
+                mode?: unknown;
+                zoom?: unknown;
+                select?: unknown;
+                background?: unknown;
+                tone?: unknown;
+                connectionsVisible?: unknown;
                 at?: unknown;
               };
               if (
                 typeof rec.id !== "string" ||
                 !rec.id ||
                 processedAiActionIdsRef.current.has(rec.id) ||
-                typeof rec.nodeId !== "string" ||
-                !rec.nodeId ||
-                (rec.type !== "refresh-downstream" && rec.type !== "run-node") ||
                 typeof rec.at !== "number"
               ) {
                 continue;
               }
-              processedAiActionIdsRef.current.add(rec.id);
-              if (now - rec.at <= maxAgeMs) {
-                pendingAiActions.push({
-                  id: rec.id,
-                  type: rec.type,
-                  nodeId: rec.nodeId,
-                  ...(typeof rec.onlyStale === "boolean" ? { onlyStale: rec.onlyStale } : {}),
-                  at: rec.at,
+              if (rec.type === "refresh-downstream" || rec.type === "run-node") {
+                if (typeof rec.nodeId !== "string" || !rec.nodeId) continue;
+                processedAiActionIdsRef.current.add(rec.id);
+                if (now - rec.at <= maxAgeMs) {
+                  pendingAiActions.push({
+                    id: rec.id,
+                    type: rec.type,
+                    nodeId: rec.nodeId,
+                    ...(typeof rec.onlyStale === "boolean" ? { onlyStale: rec.onlyStale } : {}),
+                    at: rec.at,
+                  });
+                }
+                continue;
+              }
+              if (rec.type === "viewport") {
+                processedAiActionIdsRef.current.add(rec.id);
+                if (now - rec.at > maxAgeMs) continue;
+                const mode = typeof rec.mode === "string" ? rec.mode : "";
+                const zoom =
+                  typeof rec.zoom === "number" && Number.isFinite(rec.zoom) ? rec.zoom : undefined;
+                const nodeIds = Array.isArray(rec.nodeIds)
+                  ? rec.nodeIds.filter(
+                      (v): v is string => typeof v === "string" && v.trim().length > 0,
+                    )
+                  : [];
+                const select = typeof rec.select === "boolean" ? rec.select : true;
+                pendingViewEffects.push(() => {
+                  if (mode === "fit_view") {
+                    emitLoomCanvasEvent("loom:canvas-view-action", { action: "fit-view" });
+                  } else if (mode === "zoom_in") {
+                    emitLoomCanvasEvent("loom:canvas-view-action", { action: "zoom-in" });
+                  } else if (mode === "zoom_out") {
+                    emitLoomCanvasEvent("loom:canvas-view-action", { action: "zoom-out" });
+                  } else if (mode === "zoom_to" && zoom !== undefined) {
+                    emitLoomCanvasEvent("loom:canvas-view-action", { action: "zoom-to", zoom });
+                  } else if (mode === "focus" && nodeIds.length > 0) {
+                    emitLoomCanvasEvent("loom:locate-canvas-node", {
+                      nodeIds,
+                      select,
+                      ...(zoom !== undefined ? { zoom } : {}),
+                    });
+                  }
+                });
+                continue;
+              }
+              if (rec.type === "view-settings") {
+                processedAiActionIdsRef.current.add(rec.id);
+                if (now - rec.at > maxAgeMs) continue;
+                const background =
+                  rec.background === "dots" ||
+                  rec.background === "grid" ||
+                  rec.background === "none"
+                    ? rec.background
+                    : undefined;
+                const tone =
+                  rec.tone === "default" || rec.tone === "warm-gray" || rec.tone === "cool-gray"
+                    ? rec.tone
+                    : undefined;
+                const connectionsVisible =
+                  typeof rec.connectionsVisible === "boolean" ? rec.connectionsVisible : undefined;
+                pendingViewEffects.push(() => {
+                  if (background !== undefined) {
+                    emitLoomCanvasEvent("loom:canvas-view-action", {
+                      action: "set-background",
+                      background,
+                    });
+                  }
+                  if (tone !== undefined) {
+                    emitLoomCanvasEvent("loom:canvas-view-action", {
+                      action: "set-tone",
+                      tone,
+                    });
+                  }
+                  if (connectionsVisible !== undefined) {
+                    emitLoomCanvasEvent("loom:canvas-view-action", {
+                      action: "toggle-connections",
+                      connectionsVisible,
+                    });
+                  }
                 });
               }
             }
@@ -490,6 +688,9 @@ export function CanvasCompatProvider({
           }
           for (const action of pendingAiActions) {
             emitLoomCanvasEvent("loom:ai-canvas-action", action);
+          }
+          for (const runEffect of pendingViewEffects) {
+            runEffect();
           }
         }
       } catch (error) {
@@ -651,6 +852,7 @@ export function CanvasCompatProvider({
     saveInFlightRef.current = true;
     const batch = new Map(pendingChangesRef.current);
     pendingChangesRef.current.clear();
+    inFlightChangesRef.current = new Map(batch);
     const changes = Object.fromEntries(Array.from(batch, ([key, entry]) => [key, entry.value]));
     const base = Object.fromEntries(Array.from(batch, ([key, entry]) => [key, entry.baseValue]));
     const expectedRevision = revisionRef.current;
@@ -683,8 +885,23 @@ export function CanvasCompatProvider({
           if (payload.state) {
             const nextState = { ...payload.state };
             for (const key of dirtyVersionsRef.current.keys()) {
-              if (Object.hasOwn(stateRef.current, key)) {
-                nextState[key] = stateRef.current[key];
+              if (!Object.hasOwn(stateRef.current, key)) continue;
+              const localVal = stateRef.current[key];
+              const remoteVal = payload.state[key];
+              const pending = pendingChangesRef.current.get(key);
+              const baseVal = pending?.baseValue ?? batch.get(key)?.baseValue;
+              if (baseVal !== undefined && remoteVal !== undefined) {
+                const merged = mergeDirtyCanvasValue(baseVal, localVal, remoteVal);
+                nextState[key] = merged;
+                if (pending) {
+                  pendingChangesRef.current.set(key, {
+                    ...pending,
+                    value: merged,
+                    baseValue: remoteVal,
+                  });
+                }
+              } else {
+                nextState[key] = localVal;
               }
             }
             const sharedState = shareUnchangedFields(stateRef.current, nextState);
@@ -718,6 +935,7 @@ export function CanvasCompatProvider({
       })
       .finally(() => {
         saveInFlightRef.current = false;
+        inFlightChangesRef.current.clear();
         if (pendingChangesRef.current.size && retryTimerRef.current === undefined) {
           if (flushTimerRef.current === undefined) {
             flushTimerRef.current = window.setTimeout(() => {

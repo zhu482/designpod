@@ -22,6 +22,8 @@ import { discoverVersionManagerBinDirs } from "./cli-path.js";
 import { isMissingFileError, writeFileAtomically } from "./fs-utils.js";
 import { isLoomZhLocale, pickLoomText } from "./locale-utils.js";
 import type { LoomMediaSecretCipher } from "./media/config-store.js";
+import type { ExtraMediaCliProviderId } from "./media/media-cli-drivers.js";
+import { EXTRA_MEDIA_CLI_PROVIDER_IDS, probeExtraMediaCli } from "./media/media-cli-drivers.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -30,6 +32,11 @@ export const DESIGNPOD_CLI_PROVIDER_IDS: readonly LoomCliProviderId[] = [
   "codex",
   "cursor-agent",
   "grok",
+  "dreamina-cli",
+  "kling-cli",
+  "pixverse-cli",
+  "minimax-cli",
+  "ark-cli",
   "gemini-cli",
   "opencode",
   "antigravity",
@@ -89,7 +96,8 @@ const CLI_DESCRIPTORS: readonly CliDescriptor[] = [
     npmPackage: "@anthropic-ai/claude-code",
     category: "chat",
     description: "Anthropic 官方终端编码与深度推理助手 CLI，支持订阅账号与自定义端点。",
-    descriptionEn: "Anthropic's official terminal coding and reasoning CLI, supporting subscription login and custom endpoints.",
+    descriptionEn:
+      "Anthropic's official terminal coding and reasoning CLI, supporting subscription login and custom endpoints.",
     managedInstallSupported: true,
     runtimeSupported: true,
     adapterProviderId: "claude-code",
@@ -113,7 +121,8 @@ const CLI_DESCRIPTORS: readonly CliDescriptor[] = [
     npmPackage: "@openai/codex",
     category: "both",
     description: "OpenAI Codex CLI，支持对话及本机 ChatGPT 订阅免密钥生图与透明抠图。",
-    descriptionEn: "OpenAI Codex CLI, supporting chat and local ChatGPT subscription image generation and transparent cutouts without an API key.",
+    descriptionEn:
+      "OpenAI Codex CLI, supporting chat and local ChatGPT subscription image generation and transparent cutouts without an API key.",
     managedInstallSupported: true,
     runtimeSupported: true,
     adapterProviderId: "codex-cli",
@@ -137,7 +146,8 @@ const CLI_DESCRIPTORS: readonly CliDescriptor[] = [
     installScript: "curl https://cursor.com/install -fsS | bash",
     category: "chat",
     description: "Cursor 终端智能编程代理 CLI，支持 Composer / Claude / Codex 多模型。",
-    descriptionEn: "Cursor terminal coding agent CLI supporting Composer, Claude, and Codex models.",
+    descriptionEn:
+      "Cursor terminal coding agent CLI supporting Composer, Claude, and Codex models.",
     managedInstallSupported: true,
     runtimeSupported: true,
     adapterProviderId: "cursor-agent-cli",
@@ -159,7 +169,8 @@ const CLI_DESCRIPTORS: readonly CliDescriptor[] = [
     binary: "grok",
     category: "both",
     description: "xAI Grok Build CLI，支持终端对话、ACP 编排及免密钥生图与视频生成。",
-    descriptionEn: "xAI Grok Build CLI supporting terminal chat, ACP orchestration, and keyless image/video generation.",
+    descriptionEn:
+      "xAI Grok Build CLI supporting terminal chat, ACP orchestration, and keyless image/video generation.",
     managedInstallSupported: false,
     runtimeSupported: true,
     adapterProviderId: "grok-cli",
@@ -176,13 +187,111 @@ const CLI_DESCRIPTORS: readonly CliDescriptor[] = [
     docsUrl: "https://docs.x.ai/build/overview",
   },
   {
+    id: "dreamina-cli",
+    name: "即梦 Dreamina CLI",
+    binary: "dreamina",
+    installScript: "curl -fsSL https://jimeng.jianying.com/cli | bash",
+    category: "media",
+    description:
+      "字节跳动即梦官方 CLI，浏览器或抖音扫码登录后直接复用网页积分与会员生图与 Seedance 生视频。",
+    descriptionEn:
+      "Official ByteDance Dreamina CLI for keyless image and Seedance video generation using your web credits.",
+    managedInstallSupported: true,
+    runtimeSupported: false,
+    models: [],
+    loginArgs: ["login"],
+    installCommand: "curl -fsSL https://jimeng.jianying.com/cli | bash",
+    loginCommand: "dreamina login",
+    docsUrl: "https://jimeng.jianying.com",
+  },
+  {
+    id: "kling-cli",
+    name: "可灵 Kling CLI",
+    binary: "kling",
+    npmPackage: "@klingai/cli-cn",
+    category: "media",
+    description: "快手可灵官方 CLI，浏览器 OAuth 登录后直接共享网页积分与会员生图、生视频。",
+    descriptionEn:
+      "Official Kling AI CLI with browser OAuth sign-in sharing web credits and membership for image and video generation.",
+    managedInstallSupported: true,
+    runtimeSupported: false,
+    models: [],
+    loginArgs: ["login"],
+    installCommand: "npm i -g @klingai/cli-cn --registry=https://registry.npmjs.org",
+    installCommandEn: "npm i -g @klingai/cli-global --registry=https://registry.npmjs.org",
+    updateCommand: "npm i -g @klingai/cli-cn@latest --registry=https://registry.npmjs.org",
+    uninstallCommand: "npm uninstall -g @klingai/cli-cn",
+    loginCommand: "kling login",
+    docsUrl: "https://klingai.com",
+  },
+  {
+    id: "pixverse-cli",
+    name: "PixVerse CLI",
+    binary: "pixverse",
+    npmPackage: "pixverse",
+    category: "media",
+    description: "PixVerse 官方 CLI，通过 OAuth 设备码授权直连订阅积分，支持多模型视频与图片生成。",
+    descriptionEn:
+      "Official PixVerse CLI with OAuth device login using subscription credits for multi-model video and image generation.",
+    managedInstallSupported: true,
+    runtimeSupported: false,
+    models: [],
+    loginArgs: ["auth", "login"],
+    installCommand: "npm install -g pixverse",
+    updateCommand: "npm install -g pixverse@latest",
+    uninstallCommand: "npm uninstall -g pixverse",
+    loginCommand: "pixverse auth login",
+    docsUrl: "https://github.com/PixVerseAI/cli",
+  },
+  {
+    id: "minimax-cli",
+    name: "MiniMax 海螺 CLI",
+    binary: "mmx",
+    npmPackage: "mmx-cli",
+    category: "media",
+    description:
+      "MiniMax 官方 mmx CLI，支持 OAuth 绑定 Token/Coding 订阅套餐进行 H3 生图与海螺生视频。",
+    descriptionEn:
+      "Official MiniMax mmx CLI supporting OAuth login for Token/Coding plans for H3 image and Hailuo video generation.",
+    managedInstallSupported: true,
+    runtimeSupported: false,
+    models: [],
+    loginArgs: ["auth", "login"],
+    installCommand: "npm install -g mmx-cli",
+    updateCommand: "npm install -g mmx-cli@latest",
+    uninstallCommand: "npm uninstall -g mmx-cli",
+    loginCommand: "mmx auth login",
+    docsUrl: "https://github.com/MiniMax-AI/cli",
+  },
+  {
+    id: "ark-cli",
+    name: "火山方舟 Ark CLI",
+    binary: "arkcli",
+    npmPackage: "@volcengine/ark-cli",
+    category: "media",
+    description:
+      "火山方舟官方 arkcli，SSO 登录复用本地 profile 执行 Seedream 生图与 Seedance 生视频。",
+    descriptionEn:
+      "Official Volcengine arkcli reusing local SSO profile for Seedream image and Seedance video generation.",
+    managedInstallSupported: true,
+    runtimeSupported: false,
+    models: [],
+    loginArgs: ["auth", "login"],
+    installCommand: "npm i -g @volcengine/ark-cli@latest --registry=https://registry.npmjs.org",
+    updateCommand: "npm i -g @volcengine/ark-cli@latest --registry=https://registry.npmjs.org",
+    uninstallCommand: "npm uninstall -g @volcengine/ark-cli",
+    loginCommand: "arkcli auth login",
+    docsUrl: "https://www.npmjs.com/package/@volcengine/ark-cli",
+  },
+  {
     id: "gemini-cli",
     name: "Gemini CLI",
     binary: "gemini",
     npmPackage: "@google/gemini-cli",
     category: "chat",
     description: "Google 官方 Gemini 命令行与代码助手，支持 Google 账号或 Gemini API Key。",
-    descriptionEn: "Google's official Gemini CLI and coding assistant, supporting Google accounts or a Gemini API Key.",
+    descriptionEn:
+      "Google's official Gemini CLI and coding assistant, supporting Google accounts or a Gemini API Key.",
     managedInstallSupported: true,
     runtimeSupported: true,
     adapterProviderId: "gemini-cli",
@@ -230,7 +339,8 @@ const CLI_DESCRIPTORS: readonly CliDescriptor[] = [
     binary: "agy",
     category: "chat",
     description: "Antigravity 本地 ACP 运行时（随桌面端安装，支持应用内登录引导）。",
-    descriptionEn: "Antigravity local ACP runtime (bundled with the desktop app, with guided in-app sign-in).",
+    descriptionEn:
+      "Antigravity local ACP runtime (bundled with the desktop app, with guided in-app sign-in).",
     managedInstallSupported: false,
     runtimeSupported: true,
     adapterProviderId: "antigravity-cli",
@@ -269,7 +379,8 @@ const CLI_DESCRIPTORS: readonly CliDescriptor[] = [
     binary: "hermes",
     category: "chat",
     description: "Nous Research Hermes Agent CLI，支持 Grok / Codex OAuth 与多模型 ACP。",
-    descriptionEn: "Nous Research Hermes Agent CLI supporting Grok / Codex OAuth and multi-model ACP.",
+    descriptionEn:
+      "Nous Research Hermes Agent CLI supporting Grok / Codex OAuth and multi-model ACP.",
     managedInstallSupported: false,
     runtimeSupported: true,
     adapterProviderId: "hermes-cli",
@@ -292,7 +403,8 @@ const CLI_DESCRIPTORS: readonly CliDescriptor[] = [
     npmPackage: "@deepseek-ai/dsh",
     category: "chat",
     description: "DeepSeek 官方终端 Harness (`dsh`)，支持深度推理与多步编码执行。",
-    descriptionEn: "DeepSeek's official terminal Harness (`dsh`), supporting deep reasoning and multi-step coding.",
+    descriptionEn:
+      "DeepSeek's official terminal Harness (`dsh`), supporting deep reasoning and multi-step coding.",
     managedInstallSupported: true,
     runtimeSupported: true,
     loginSupported: false,
@@ -307,7 +419,8 @@ const CLI_DESCRIPTORS: readonly CliDescriptor[] = [
     updateCommand: "npm install -g @deepseek-ai/dsh@latest",
     uninstallCommand: "npm uninstall -g @deepseek-ai/dsh",
     loginCommand: "在下方环境变量配置 DEEPSEEK_API_KEY，或在终端运行 dsh tui",
-    loginCommandEn: "Configure DEEPSEEK_API_KEY in environment variables below, or run `dsh tui` in terminal",
+    loginCommandEn:
+      "Configure DEEPSEEK_API_KEY in environment variables below, or run `dsh tui` in terminal",
     docsUrl: "https://platform.deepseek.com",
   },
   {
@@ -316,7 +429,8 @@ const CLI_DESCRIPTORS: readonly CliDescriptor[] = [
     binary: "devin",
     category: "chat",
     description: "Cognition Devin 终端代理 CLI，支持自主任务规划与仓库级改造。",
-    descriptionEn: "Cognition Devin terminal agent CLI supporting autonomous task planning and repo-scale edits.",
+    descriptionEn:
+      "Cognition Devin terminal agent CLI supporting autonomous task planning and repo-scale edits.",
     managedInstallSupported: false,
     runtimeSupported: true,
     adapterProviderId: "devin-cli",
@@ -334,7 +448,8 @@ const CLI_DESCRIPTORS: readonly CliDescriptor[] = [
     npmPackage: "@earendil-works/pi-coding-agent",
     category: "chat",
     description: "轻量级多模型编码代理 CLI，兼容 Anthropic / OpenAI / Gemini 凭证。",
-    descriptionEn: "Lightweight multi-model coding agent CLI compatible with Anthropic, OpenAI, and Gemini credentials.",
+    descriptionEn:
+      "Lightweight multi-model coding agent CLI compatible with Anthropic, OpenAI, and Gemini credentials.",
     managedInstallSupported: true,
     runtimeSupported: false,
     models: [],
@@ -384,8 +499,9 @@ const AUTH_SUMMARIES_EN: Readonly<Record<string, string>> = {
     "No official credentials detected; sign in via `claude auth login`",
   "已通过 OPENAI_API_KEY 就绪": "Ready via OPENAI_API_KEY",
   "已登录 Codex 订阅账号（~/.codex/auth.json）": "Signed in to Codex (~/.codex/auth.json)",
-  "尚未登录 Codex（缺少 ~/.codex/auth.json）": "Not signed in to Codex (missing ~/.codex/auth.json)",
-  "已通过环境变量或接入密钥就绪": "Ready via environment variable or API key",
+  "尚未登录 Codex（缺少 ~/.codex/auth.json）":
+    "Not signed in to Codex (missing ~/.codex/auth.json)",
+  已通过环境变量或接入密钥就绪: "Ready via environment variable or API key",
   "已检测到 OpenCode 本地登录配置": "Local OpenCode auth configuration detected",
   "已检测到 OpenCode 本地自定义模型配置": "Local OpenCode custom model configuration detected",
   "可直接使用免费模型或本机配置，也可运行 opencode auth login 绑定账号":
@@ -548,6 +664,7 @@ interface InternalJobState {
 function augmentedEnv(baseEnv: NodeJS.ProcessEnv, home: string): NodeJS.ProcessEnv {
   const extraPaths = [
     path.join(home, ".local", "bin"),
+    path.join(home, ".dreamina_cli"),
     path.join(home, ".kimi-code", "bin"),
     path.join(home, ".grok", "bin"),
     path.join(home, ".hermes", "bin"),
@@ -663,7 +780,10 @@ async function envFileHasAssignedSecret(filePath: string): Promise<boolean> {
       if (!line || line.startsWith("#")) continue;
       const eqIdx = line.indexOf("=");
       if (eqIdx <= 0) continue;
-      const key = line.slice(0, eqIdx).replace(/^export\s+/, "").trim();
+      const key = line
+        .slice(0, eqIdx)
+        .replace(/^export\s+/, "")
+        .trim();
       const val = line
         .slice(eqIdx + 1)
         .trim()
@@ -1001,9 +1121,7 @@ const NO_THINKING_CLI_IDS: ReadonlySet<LoomCliProviderId> = new Set([
   "deepseek-cli",
 ]);
 
-function parseCodexSupportedReasoningLevels(
-  raw: unknown,
-): readonly CliThinkingLevel[] | undefined {
+function parseCodexSupportedReasoningLevels(raw: unknown): readonly CliThinkingLevel[] | undefined {
   if (!Array.isArray(raw)) return undefined;
   const levels = new Set<CliThinkingLevel>();
   for (const entry of raw) {
@@ -1250,7 +1368,8 @@ export class LoomCliRuntimeManager {
     this.#cipher = options.cipher;
     this.#hasCustomExecFile = Boolean(options.deps?.execFileImpl);
     const envFlag =
-      options.deps?.env?.DESIGNPOD_CLI_MANAGEMENT_ENABLED ?? process.env.DESIGNPOD_CLI_MANAGEMENT_ENABLED;
+      options.deps?.env?.DESIGNPOD_CLI_MANAGEMENT_ENABLED ??
+      process.env.DESIGNPOD_CLI_MANAGEMENT_ENABLED;
     this.#managementEnabled =
       options.managementEnabled ?? (envFlag !== "0" && envFlag?.toLowerCase() !== "false");
     this.#deps = {
@@ -1656,6 +1775,18 @@ export class LoomCliRuntimeManager {
         }
       }
       return { loggedIn: false, authSummary: "请使用一键登录或运行 traecli login 完成授权" };
+    }
+
+    if ((EXTRA_MEDIA_CLI_PROVIDER_IDS as readonly string[]).includes(descriptor.id)) {
+      const probe = await probeExtraMediaCli(descriptor.id as ExtraMediaCliProviderId, mergedEnv, {
+        execFileImpl: (file, args, opts) => this.#deps.execFileImpl(file, args, opts),
+        homedir: this.#deps.homedir,
+      });
+      return {
+        loggedIn: probe.available,
+        authSummary:
+          probe.message || (probe.available ? "已登录就绪" : `请运行 ${descriptor.loginCommand}`),
+      };
     }
 
     // antigravity

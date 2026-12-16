@@ -249,6 +249,4 @@ async function loomExportArtifact(ctx: RunContext, call: ToolCall) {
   }
 }
 
-export const loomExportToolHandlers: ToolHandlers = {
-  loom_export_artifact: loomExportArtifact,
-};
+export { loomExportArtifact };

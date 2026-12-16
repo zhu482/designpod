@@ -434,12 +434,12 @@ function buildWorkflowRunner(
       }
     },
     invokeTool: async (input) => {
-      if (input.toolName === "loom_run_workflow") {
+      if (input.toolName === "loom_workflow") {
         throw new Error(
           pickLoomText(
             locale,
-            "工作流 tool 节点禁止调用 loom_run_workflow，请改用 subworkflow 节点。",
-            "Workflow tool nodes cannot invoke loom_run_workflow; use a subworkflow node instead.",
+            "工作流 tool 节点禁止调用 loom_workflow，请改用 subworkflow 节点。",
+            "Workflow tool nodes cannot invoke loom_workflow; use a subworkflow node instead.",
           ),
         );
       }
@@ -805,7 +805,7 @@ async function loomListWorkflows(ctx: RunContext, call: ToolCall) {
     }
 
     if (action !== "list") {
-      return call.finish({ error: `Unsupported loom_list_workflows action: ${action}` });
+      return call.finish({ error: `Unsupported loom_workflow query action: ${action}` });
     }
 
     const workflows = store.list().map((wf) => {
@@ -990,7 +990,7 @@ async function loomRunWorkflow(ctx: RunContext, call: ToolCall) {
     }
 
     if (action !== "start") {
-      return call.finish({ error: `Unsupported loom_run_workflow action: ${rawAction}` });
+      return call.finish({ error: `Unsupported loom_workflow run action: ${rawAction}` });
     }
 
     const workflowId =
@@ -1583,7 +1583,7 @@ async function loomSaveWorkflow(ctx: RunContext, call: ToolCall) {
     }
 
     if (resolvedAction !== "save") {
-      return call.finish({ error: `Unsupported loom_save_workflow action: ${resolvedAction}` });
+      return call.finish({ error: `Unsupported loom_workflow save action: ${resolvedAction}` });
     }
     let rawNodesArg = call.args.nodes;
     let rawEdgesArg = call.args.edges;
@@ -1721,8 +1721,36 @@ async function loomSaveWorkflow(ctx: RunContext, call: ToolCall) {
   }
 }
 
+const WORKFLOW_QUERY_ACTIONS = new Set(["list", "get", "match_intent", "list_presets", "capabilities"]);
+const WORKFLOW_SAVE_ACTIONS = new Set(["save", "patch", "duplicate", "delete"]);
+const WORKFLOW_RUN_ACTIONS = new Set([
+  "start",
+  "get_status",
+  "status",
+  "approve_step",
+  "rerun_step",
+  "cancel",
+]);
+
+async function loomWorkflow(ctx: RunContext, call: ToolCall) {
+  const action =
+    typeof call.args.action === "string" && call.args.action.trim()
+      ? call.args.action.trim()
+      : "";
+  if (WORKFLOW_QUERY_ACTIONS.has(action)) {
+    return loomListWorkflows(ctx, call);
+  }
+  if (WORKFLOW_SAVE_ACTIONS.has(action)) {
+    return loomSaveWorkflow(ctx, call);
+  }
+  if (WORKFLOW_RUN_ACTIONS.has(action)) {
+    return loomRunWorkflow(ctx, call);
+  }
+  return call.finish({
+    error: `Unsupported loom_workflow action: "${action || "(empty)"}". Use list, get, match_intent, list_presets, capabilities, save, patch, duplicate, delete, start, get_status, status, approve_step, rerun_step, or cancel.`,
+  });
+}
+
 export const loomWorkflowToolHandlers: ToolHandlers = {
-  loom_list_workflows: loomListWorkflows,
-  loom_save_workflow: loomSaveWorkflow,
-  loom_run_workflow: loomRunWorkflow,
+  loom_workflow: loomWorkflow,
 };

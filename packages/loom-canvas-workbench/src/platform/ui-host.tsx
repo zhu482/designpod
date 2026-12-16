@@ -166,6 +166,7 @@ export interface CanvasUiHost {
     allowPointerEvents?: boolean;
     onContentSizeChange?: (size: { width: number; height: number }) => void;
     onContentHeightChange?: (naturalHeight: number) => void;
+    onVisualReady?: () => void;
     onFrameReady: (frame: HTMLIFrameElement) => void;
   }) => React.ReactNode;
   /** Inert overview thumbnail; must never execute artifact scripts or fall back to a live iframe. */

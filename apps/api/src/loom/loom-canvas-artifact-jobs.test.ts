@@ -367,10 +367,8 @@ describe("mountLoomCanvasArtifactJobRoutes", () => {
       outputPath: "outputs/pages/hardware.html",
     });
 
-    expect(prompt).toMatch(/去 AI 模板化|去 AI 味底线/);
-    expect(prompt).toContain("高对比度");
+    expect(prompt).toMatch(/反 AI 味|HTML 网页写码工艺核心铁律/);
     expect(prompt).toContain("var(--loom-font-display)");
-    expect(prompt).toContain("data-loom-icon");
     expect(prompt).toContain("390px");
     // Compact token anchor replaces the bloated 330-line YAML dump
     expect(prompt).toContain("基础视觉令牌锚点");
@@ -526,10 +524,7 @@ describe("mountLoomCanvasArtifactJobRoutes", () => {
       expect(body.job.status).toBe("succeeded");
     });
 
-    const snapAfterTwo = await canvasStore.getCanvasState(
-      `${ACTOR_A.spaceId}::chief`,
-      projectId,
-    );
+    const snapAfterTwo = await canvasStore.getCanvasState(`${ACTOR_A.spaceId}::chief`, projectId);
     const basicNodes = (snapAfterTwo.state.workbenchBasicNodes ?? []) as Array<{
       id: string;
       kind: string;

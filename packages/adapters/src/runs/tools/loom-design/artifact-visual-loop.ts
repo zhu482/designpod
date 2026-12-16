@@ -1,25 +1,41 @@
 import { randomUUID } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
+import type { DesignSystemAsset } from "@designpod/canvas-contracts/design-system";
+import {
+  buildWebReferenceCraftBrief,
+  deriveWebAntiPatternRedLines,
+} from "@designpod/studio-engine/inspiration/web-grounding-core";
 import type {
   DeckReadingMode,
+  HydratedInspirationReference,
   LoomImageGeneratorCallback,
   ReferenceFidelityTarget,
   WebpageAuditIssue,
   WebpageTrack,
 } from "@designpod/studio-engine/web-design";
 import {
+  auditRenderedPresentationHtml,
+  auditRenderedWebpageHtml,
   postProcessGeneratedWebpageHtml,
   shouldAttachAppUiCraft,
 } from "@designpod/studio-engine/web-design";
-import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import { runArtifactAudit } from "./artifact-audit-runner.js";
+import type { StagedExistingAsset } from "./design-packet.js";
 import type { SlideOutline } from "./slide-outline.js";
+import type { ArtifactEditMode } from "./surgical-patch.js";
 import {
   applySurgicalPatches,
+  buildSurgicalPatchPrompt,
+  extractPreservedImageUrlsFromHtml,
   parseSurgicalPatchBlocks,
   SURGICAL_PATCH_INSTRUCTIONS,
+  shouldUseSurgicalPatch,
 } from "./surgical-patch.js";
 import type { VisualEvaluationResult } from "./visual-evaluator.js";
 import { buildVisualRepairPrompt, evaluateRenderedArtifactVisually } from "./visual-evaluator.js";
+import { loadLocalImageFileBytes } from "./visual-tool-results.js";
 
 export {
   formatProjectConstitutionPromptBlock,
@@ -40,16 +56,6 @@ export { buildVisualRepairPrompt, evaluateRenderedArtifactVisually } from "./vis
 
 /** Decks get one extra merged repair round when blocking errors survive the first pass. */
 const MAX_DECK_REPAIR_ROUNDS = 2;
-
-const REFERENCE_FIDELITY_REWRITE_INSTRUCTIONS = [
-  "You are an Apple Design Award / Figma Principal Visual Designer performing an optical-grade reference-fidelity polish on an HTML5 webpage/App with NO tools.",
-  "Compare Image #1 (the Reference UI) against the rendered screenshot(s) and eliminate every 'CSS knockoff / imitation' flaw listed in the prompt:",
-  "  - Liquid Glass: REPLACE thick uniform white borders (`border: 1px solid #fff`) with directional gradient-mask rims (`::before` linear-gradient 145deg from rgba(255,255,255,0.6) to 0.03 + mask-composite: exclude), make top preview mini-cards borderless fading into the background, and remove opaque dark gray dock boxes.",
-  "  - Soft Aurora & Micro-Charts: Upgrade muddy desaturated washes into clean luminous pastel light (#C7F2D0 mint / #FFD4AE peach / #FAD9E5 blush blending smoothly into #FFFFFF), replace crude 4-arc Wi-Fi or jagged lines with layered translucent SVG curves + soft glow dots + rounded gradient bars, and replace any raw browser `<select>` dropdowns with minimal text/pill triggers.",
-  "  - Typography Restraint: Recede micro-meta (axis ticks, units, timestamps, corner labels) to crisp 11-12px muted ink and keep CJK display headings/numbers at light-crisp 400-500 weight.",
-  "Output ONLY the complete polished HTML5 document starting with <!DOCTYPE html> and ending with </html> (no markdown commentary).",
-  'CRITICAL CONSTRAINTS: Preserve every existing embedded asset URL verbatim (`<img src="...">`), preserve interactive JS behavior cleanly, use `<i data-loom-icon="lucide:...">` for static icons (and static `<template>` for any JS-rendered icons), and keep 0px horizontal overflow.',
-].join("\n");
 
 /** High-signal typography & layout warnings that warrant webpage polish when 2+ co-occur. */
 const ACTIONABLE_WEBPAGE_CRAFT_WARNINGS: ReadonlySet<WebpageAuditIssue["code"]> = new Set([
@@ -241,12 +247,6 @@ export async function auditAndPolishRenderedArtifact(
       embeddedAssetUrls,
     });
 
-    const rewriteScoreCeiling = isAppUi ? 8.0 : 7.0;
-    const useStructuralReferenceRewrite =
-      input.format === "webpage" &&
-      referenceCompareImages.length > 0 &&
-      Boolean(visualReview && !visualReview.skipped && visualReview.score < rewriteScoreCeiling);
-
     const repairChunks: string[] = [];
     let repairDone: string | undefined;
     const repairRunId = `loom-artifact-repair-${randomUUID()}`;
@@ -256,9 +256,7 @@ export async function auditAndPolishRenderedArtifact(
         threadId: repairRunId,
         runId: repairRunId,
         model: input.runModel,
-        instructions: useStructuralReferenceRewrite
-          ? REFERENCE_FIDELITY_REWRITE_INSTRUCTIONS
-          : SURGICAL_PATCH_INSTRUCTIONS,
+        instructions: SURGICAL_PATCH_INSTRUCTIONS,
         prompt: repairPrompt,
         ...(repairImages.length > 0 ? { currentTurnImages: repairImages } : {}),
         history: [],
@@ -371,5 +369,298 @@ export async function auditAndPolishRenderedArtifact(
     blockingErrors: finalBlockingErrors,
     visualReview,
     anchorScreenshotPath: finalAnchorShot,
+  };
+}
+
+export interface ReferenceFidelityContext {
+  readonly referenceCraftBrief?: string;
+  readonly referenceCraftChecklist?: string;
+  readonly referenceFidelityTarget?: ReferenceFidelityTarget;
+}
+
+/**
+ * Shared reference craft brief & fidelity target builder used by BOTH Main Chat and Canvas Card
+ * artifact generators so both entrypoints honor identical visual craft rules and anti-patterns.
+ */
+export function buildReferenceFidelityContext(input: {
+  readonly designSystemAsset?: DesignSystemAsset;
+  readonly explicitInspirationRefs?: readonly HydratedInspirationReference[];
+  readonly hydratedRefs?: readonly HydratedInspirationReference[];
+  readonly fallbackTitle: string;
+}): ReferenceFidelityContext {
+  const rawPrimaryTax =
+    input.designSystemAsset?.taxonomy ??
+    input.explicitInspirationRefs?.[0]?.ref.taxonomy ??
+    input.hydratedRefs?.[0]?.ref.taxonomy;
+  const primaryRefTaxonomy =
+    rawPrimaryTax && (rawPrimaryTax.kind === "web" || rawPrimaryTax.kind === "design-system")
+      ? rawPrimaryTax
+      : undefined;
+  if (!primaryRefTaxonomy) return {};
+
+  const primaryRefTitle =
+    input.designSystemAsset?.name ??
+    input.explicitInspirationRefs?.[0]?.ref.title ??
+    input.hydratedRefs?.[0]?.ref.title ??
+    input.fallbackTitle;
+  const referenceCraftBrief = buildWebReferenceCraftBrief(
+    {
+      title: primaryRefTitle,
+      scope: primaryRefTaxonomy.surfaceScope === "section-module" ? "module" : "full-site",
+      category: primaryRefTaxonomy.pageType ?? "",
+      styles: [...primaryRefTaxonomy.style],
+      description: primaryRefTaxonomy.visualSummary ?? input.designSystemAsset?.description ?? "",
+      ...(input.designSystemAsset?.liveUrl ? { liveUrl: input.designSystemAsset.liveUrl } : {}),
+      taxonomy: primaryRefTaxonomy,
+    },
+    { hasBoundDesignSystem: Boolean(input.designSystemAsset) },
+  );
+  const referenceRedLines = deriveWebAntiPatternRedLines(primaryRefTaxonomy);
+  const referenceCraftChecklist =
+    [
+      referenceCraftBrief,
+      referenceRedLines.length > 0 ? `反模式红线：${referenceRedLines.join("；")}` : undefined,
+    ]
+      .filter(Boolean)
+      .join("\n")
+      .trim() || undefined;
+  const tone =
+    primaryRefTaxonomy.tone === "light" || primaryRefTaxonomy.tone === "dark"
+      ? primaryRefTaxonomy.tone
+      : undefined;
+  const fontStyle = primaryRefTaxonomy.fontStyle;
+  const surfaceCraft = primaryRefTaxonomy.surfaceCraft;
+  const surfaceScope = primaryRefTaxonomy.surfaceScope;
+  const referenceFidelityTarget: ReferenceFidelityTarget | undefined =
+    tone || fontStyle || surfaceCraft || surfaceScope
+      ? {
+          referenceName: primaryRefTitle,
+          ...(tone ? { tone } : {}),
+          ...(fontStyle ? { fontStyle } : {}),
+          ...(surfaceCraft ? { surfaceCraft } : {}),
+          ...(surfaceScope ? { surfaceScope } : {}),
+        }
+      : undefined;
+  return {
+    ...(referenceCraftBrief ? { referenceCraftBrief } : {}),
+    ...(referenceCraftChecklist ? { referenceCraftChecklist } : {}),
+    ...(referenceFidelityTarget ? { referenceFidelityTarget } : {}),
+  };
+}
+
+export interface RunSurgicalArtifactPatchInput {
+  readonly runtime: AgentRuntime;
+  readonly runModel: AgentRunModel;
+  readonly botId: string;
+  readonly spaceId: string;
+  readonly userId: string;
+  readonly traceId?: string;
+  readonly signal?: AbortSignal;
+  readonly format: "webpage" | "presentation" | "document";
+  readonly cardId: string;
+  readonly existingContent: string;
+  readonly prompt: string;
+  readonly editMode?: ArtifactEditMode;
+  readonly targetSelector?: string;
+  readonly designBriefText?: string;
+  readonly projectConstitutionBlock?: string;
+  readonly designSystemMarkdown?: string;
+  readonly referenceCraftChecklist?: string;
+  readonly workspacePath?: string;
+  readonly modelSeesImages?: boolean;
+  readonly referenceImages?: readonly AgentInputImage[];
+  readonly existingAssets?: readonly StagedExistingAsset[];
+  readonly preserveExistingImages?: boolean;
+  readonly onActivity?: () => void;
+}
+
+export interface RunSurgicalArtifactPatchResult {
+  readonly content: string | null;
+  readonly usedSurgicalPatch: boolean;
+  readonly appliedCount: number;
+  readonly preservedExistingImageUrls: readonly string[];
+}
+
+/**
+ * Shared visually-grounded surgical patch pass for existing webpages, decks, and documents.
+ * Captures the current rendered screenshot (when available) so local edits never edit blind,
+ * applies `<<<SEARCH / === / >>>REPLACE` blocks, and guards against dropping existing image URLs.
+ */
+export async function runSurgicalArtifactPatch(
+  input: RunSurgicalArtifactPatchInput,
+): Promise<RunSurgicalArtifactPatchResult> {
+  const preservedExistingImageUrls =
+    input.format !== "document" ? extractPreservedImageUrlsFromHtml(input.existingContent) : [];
+  const shouldPreserve =
+    (input.preserveExistingImages ?? true) && preservedExistingImageUrls.length > 0;
+
+  if (
+    !shouldUseSurgicalPatch({
+      existingContent: input.existingContent,
+      editMode: input.editMode,
+      prompt: input.prompt,
+      targetSelector: input.targetSelector,
+      format: input.format,
+    })
+  ) {
+    return {
+      content: null,
+      usedSurgicalPatch: false,
+      appliedCount: 0,
+      preservedExistingImageUrls,
+    };
+  }
+
+  const patchTurnImages: AgentInputImage[] = [];
+  let hasCurrentPreviewImage = false;
+  if (input.format !== "document" && input.modelSeesImages !== false && input.workspacePath) {
+    const previewDir = path.join(input.workspacePath, ".loom", "previews");
+    const currentShotPath = path.join(
+      previewDir,
+      input.format === "presentation"
+        ? `${input.cardId}-slide1.png`
+        : `${input.cardId}-desktop.png`,
+    );
+    let currentBytes = loadLocalImageFileBytes(currentShotPath);
+    if (!currentBytes && !process.env.VITEST) {
+      try {
+        mkdirSync(previewDir, { recursive: true });
+        if (input.format === "presentation") {
+          await auditRenderedPresentationHtml(input.existingContent, {
+            coverScreenshotPath: currentShotPath,
+            baseDir: input.workspacePath,
+          });
+        } else {
+          await auditRenderedWebpageHtml(input.existingContent, {
+            desktopScreenshotPath: currentShotPath,
+            checkMobile: false,
+            checkTablet: false,
+            baseDir: input.workspacePath,
+          });
+        }
+        currentBytes = loadLocalImageFileBytes(currentShotPath);
+      } catch {
+        // Non-blocking: proceed with source + reference images if headless capture fails.
+      }
+    }
+    if (currentBytes) {
+      hasCurrentPreviewImage = true;
+      patchTurnImages.push({
+        name: "current-card-rendered.png",
+        mimeType: "image/png",
+        data: currentBytes,
+      });
+    }
+  }
+  for (const refImg of input.referenceImages ?? []) {
+    patchTurnImages.push(refImg);
+  }
+
+  const patchPrompt = buildSurgicalPatchPrompt({
+    format: input.format,
+    existingContent: input.existingContent,
+    prompt: input.prompt,
+    targetSelector: input.targetSelector,
+    designBriefText: input.designBriefText,
+    projectConstitutionBlock: input.projectConstitutionBlock,
+    designSystemMarkdown: input.designSystemMarkdown,
+    referenceCraftChecklist: input.referenceCraftChecklist,
+    hasCurrentPreviewImage,
+    hasReferenceImages: (input.referenceImages?.length ?? 0) > 0,
+    existingAssets: input.existingAssets,
+    ...(preservedExistingImageUrls.length > 0
+      ? { preservedImageUrls: preservedExistingImageUrls }
+      : {}),
+  });
+
+  const patchRunId = `loom-artifact-patch-${randomUUID()}`;
+  const patchChunks: string[] = [];
+  let patchDone: string | undefined;
+  for await (const event of input.runtime.run(
+    {
+      botId: input.botId,
+      threadId: patchRunId,
+      runId: patchRunId,
+      model: input.runModel,
+      instructions: SURGICAL_PATCH_INSTRUCTIONS,
+      prompt: patchPrompt,
+      ...(input.modelSeesImages !== false && patchTurnImages.length > 0
+        ? { currentTurnImages: patchTurnImages }
+        : {}),
+      history: [],
+      tools: [],
+      allowSilentEmpty: true,
+      usageOperationKind: "answer",
+    },
+    {
+      operationId: patchRunId,
+      traceId: input.traceId ?? patchRunId,
+      spaceId: input.spaceId,
+      userId: input.userId,
+      botId: input.botId,
+      runId: patchRunId,
+      ...(input.signal ? { signal: input.signal } : {}),
+    },
+  )) {
+    input.onActivity?.();
+    if (event.type === "text" && event.text) {
+      patchChunks.push(event.text);
+    } else if (event.type === "done" && typeof event.text === "string" && event.text.trim()) {
+      patchDone = event.text;
+    }
+  }
+
+  const patchRaw = patchChunks.join("").trim() ? patchChunks.join("") : (patchDone ?? "");
+  const parsedBlocks = parseSurgicalPatchBlocks(patchRaw);
+  if (parsedBlocks.length > 0) {
+    const applied = applySurgicalPatches(input.existingContent, parsedBlocks, input.format);
+    const droppedPreservedImage =
+      shouldPreserve &&
+      preservedExistingImageUrls.some(
+        (url) => input.existingContent.includes(url) && !applied.content.includes(url),
+      );
+    if (applied.appliedCount > 0 && !droppedPreservedImage) {
+      return {
+        content: applied.content,
+        usedSurgicalPatch: true,
+        appliedCount: applied.appliedCount,
+        preservedExistingImageUrls,
+      };
+    }
+  }
+
+  if (patchRaw) {
+    const fallbackFull =
+      input.format === "document"
+        ? (() => {
+            const trimmed = patchRaw.trim();
+            const fenced = trimmed.match(
+              /^```(?:markdown|md|text|txt)?[ \t]*\r?\n([\s\S]*?)\r?\n```$/i,
+            );
+            const inner = (fenced?.[1] ?? trimmed).trim();
+            return inner.length > 0 ? inner : null;
+          })()
+        : extractFallbackHtml(patchRaw);
+    const droppedPreservedImage =
+      Boolean(fallbackFull) &&
+      shouldPreserve &&
+      preservedExistingImageUrls.some(
+        (url) => input.existingContent.includes(url) && !fallbackFull!.includes(url),
+      );
+    if (fallbackFull && !droppedPreservedImage) {
+      return {
+        content: fallbackFull,
+        usedSurgicalPatch: false,
+        appliedCount: 0,
+        preservedExistingImageUrls,
+      };
+    }
+  }
+
+  return {
+    content: null,
+    usedSurgicalPatch: false,
+    appliedCount: 0,
+    preservedExistingImageUrls,
   };
 }

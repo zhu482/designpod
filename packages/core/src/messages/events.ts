@@ -422,49 +422,28 @@ type StepCategory = NonNullable<ToolStep["category"]>;
  * Classifies a tool invocation into a high-level user-facing category and optional source label
  * (such as the skill name or MCP connector name) so step rows and receipts need no fragile regexes.
  */
-const DESIGNPOD_SKILL_TOOLS = new Set(["loom_bot_skills", "loom_skill_marketplace"]);
+const DESIGNPOD_SKILL_TOOLS = new Set(["loom_skills"]);
 const DESIGNPOD_WEB_TOOLS = new Set([
   "loom_browser",
-  "loom_browser_open",
-  "loom_browser_snapshot",
-  "loom_browser_act",
-  "loom_browser_collect",
   "loom_user_chrome",
   "loom_inspiration",
 ]);
 const DESIGNPOD_WORKFLOW_TOOLS = new Set([
   "loom_app_cli",
-  "loom_list_workflows",
-  "loom_save_workflow",
-  "loom_run_workflow",
+  "loom_workflow",
   "loom_notification",
 ]);
-const DESIGNPOD_FILE_TOOLS = new Set([
-  "loom_export_artifact",
-  "loom_read_file",
-  "loom_write_file",
-  "loom_manage_library",
-  "loom_search_library_assets",
-  "loom_use_library_asset",
-  "loom_save_library_asset",
-]);
+const DESIGNPOD_FILE_TOOLS = new Set(["loom_doc", "loom_library"]);
 const DESIGNPOD_CANVAS_TOOLS = new Set([
-  "loom_design_system",
-  "loom_edit_clip",
-  "loom_card_tools",
-  "loom_import_figma",
-  "loom_generate_media",
-  "loom_media_tasks",
-  "loom_web_design_kit",
+  "loom_canvas_query",
+  "loom_canvas",
+  "loom_webpage",
+  "loom_slides",
+  "loom_clip",
+  "loom_storyboard",
+  "loom_media",
   "loom_whiteboard",
   "loom_habits",
-  "loom_manage_project",
-  "loom_list_projects",
-  "loom_generate_artifact",
-  "loom_edit_canvas",
-  "loom_upsert_canvas_card",
-  "loom_read_canvas",
-  "loom_list_media_models",
 ]);
 
 function readLoomArgString(
@@ -480,43 +459,73 @@ function readLoomArgString(
 }
 
 const DESIGNPOD_ACTION_SUFFIX: Readonly<Record<string, Record<string, string>>> = {
-  loom_design_system: {
-    list: "列表",
-    get: "读取",
-    extract_url: "从网页提取",
-    extract_browser: "从浏览器提取",
-    extract_image: "从图片提取",
-    extract_video: "从视频提取",
-    import_markdown: "导入规范",
-    patch: "局部修改",
-    rollback: "版本回滚",
-    delete: "删除",
-    audit: "对比度审计",
-    export_tokens: "导出 Token",
+  loom_library: {
+    overview: "目录概览",
+    search: "检索",
+    use: "载入复用",
+    save: "存入资产",
+    create_folder: "新建文件夹",
+    move_asset: "移动分组",
+    update_asset: "更新素材",
+    delete_asset: "删除素材",
+    analyze_asset: "智能解析",
+    get_lineage: "追踪血缘",
+    create_space: "新建空间",
+    delete_space: "删除空间",
+    get_design_system: "读取规范",
+    extract_design_system: "提取规范",
+    import_design_system: "导入规范",
+    patch_design_system: "修改规范",
+    rollback_design_system: "回滚规范",
+    delete_design_system: "删除规范",
+    audit_design_system: "审计规范",
+    export_design_system: "导出 Token",
   },
   loom_inspiration: {
-    gallery_search: "广场检索",
-    gallery_facets: "筛选维度",
-    gallery_item: "详情查看",
-    web_search: "网页灵感检索",
-    brand_search: "品牌风格检索",
+    get_schema: "频道全貌",
+    search_gallery: "视觉检索",
+    similar_gallery: "相似灵感",
+    get_gallery_facets: "筛选维度",
+    get_gallery_item: "详情查看",
+    search_web: "网页灵感",
+    search_dataviz: "图表灵感",
+    search_slides: "样页灵感",
+    search_design_systems: "官方设计规范",
+    get_design_system: "查看官方规范",
+    adopt_design_system: "采纳至资产库",
     add_to_canvas: "上画布",
-    news: "前沿资讯",
-    news_digest: "今日热点简报",
-    daily_report_get: "查看灵感日报",
-    daily_report_list: "历史日报",
-    daily_report_generate: "生成灵感日报",
-    daily_report_delete: "删除灵感日报",
+    read_news: "前沿资讯",
+    read_ai_digest: "今日热点简报",
+    get_daily_report: "查看灵感日报",
+    list_daily_reports: "历史日报",
+    generate_daily_report: "生成灵感日报",
+    manage_sources: "管理订阅源",
   },
-  loom_bot_skills: {
+  loom_skills: {
     list: "查看已安装技能",
     assign: "启用技能",
     unassign: "停用技能",
-  },
-  loom_skill_marketplace: {
     search: "检索技能广场",
+    preview: "预览技能详情",
     detail: "查看技能详情",
     install: "安装到本地",
+  },
+  loom_workflow: {
+    list: "列表",
+    get: "查看详情",
+    match_intent: "意图匹配",
+    list_presets: "预设模板",
+    capabilities: "查询能力",
+    save: "保存",
+    patch: "局部修改",
+    duplicate: "复制",
+    delete: "删除",
+    start: "运行",
+    get_status: "查看状态",
+    status: "查看状态",
+    approve_step: "审批通过",
+    rerun_step: "重跑步骤",
+    cancel: "取消运行",
   },
   loom_notification: {
     list_channels: "查看渠道",
@@ -530,28 +539,58 @@ const DESIGNPOD_ACTION_SUFFIX: Readonly<Record<string, Record<string, string>>> 
     reject: "拒绝规则",
     delete: "删除规则",
   },
-  loom_manage_library: {
-    list: "列表",
-    update_asset: "更新素材",
-    delete_asset: "删除素材",
-    create_folder: "新建文件夹",
-    move_asset: "移动分组",
-    analyze: "智能解析",
-    lineage: "追踪谱系",
+  loom_canvas: {
+    upsert_card: "创建/更新卡片",
+    write_file: "写入工作区文件",
+    import_figma: "导入 Figma 设计稿",
+    move: "移动卡片",
+    resize: "调整尺寸",
+    rename: "重命名卡片",
+    duplicate: "复制卡片",
+    delete: "删除卡片",
+    align: "对齐卡片",
+    auto_layout: "自动排版",
+    group: "编组",
+    rename_group: "重命名分组",
+    ungroup: "解散分组",
+    connect: "连接卡片",
+    disconnect: "断开连线",
+    pause_edge: "暂停连线",
+    resume_edge: "恢复连线",
+    refresh_downstream: "刷新下游卡片",
+    viewport: "调整画布视口",
+    view_settings: "画布视图设置",
+    place_design_system: "置入设计规范",
+    list_card_history: "查看版本历史",
+    set_primary_version: "切换主版本",
+    list_projects: "项目列表",
+    create_project: "新建项目",
+    select_project: "切换项目",
+    rename_project: "重命名项目",
+    delete_project: "删除项目",
+    get_project_meta: "读取项目元信息",
+    update_project_meta: "更新项目元信息",
+    mark_deliverable: "标记定稿交付",
+    unmark_deliverable: "取消交付标记",
   },
-  loom_manage_project: {
-    create: "新建项目",
-    select: "切换项目",
-    rename: "重命名",
-    delete: "删除项目",
-    get_meta: "读取元信息",
-    update_meta: "更新元信息",
-  },
-  loom_web_design_kit: {
+  loom_webpage: {
+    generate: "生成/改版网页",
+    patch: "局部修改网页",
+    audit: "视觉审计",
     list_fonts: "字体搭配",
     list_icons: "图标检索",
     check_image_capability: "检查生图能力",
-    audit_webpage: "网页视觉审计",
+    export: "导出网页",
+  },
+  loom_slides: {
+    generate: "生成演示文稿",
+    update_slide: "修改幻灯片",
+    export: "导出演示文稿",
+  },
+  loom_doc: {
+    generate: "生成长文档",
+    patch_table: "编辑表格",
+    export: "导出文档/表格",
   },
   loom_whiteboard: {
     inspect: "查看白板元素",
@@ -580,22 +619,21 @@ const DESIGNPOD_ACTION_SUFFIX: Readonly<Record<string, Record<string, string>>> 
     act: "页面交互",
     collect: "采集回画布",
   },
-  loom_edit_canvas: {
-    update_slide: "修改幻灯片",
-    patch_webpage: "局部修改网页",
-    add_storyboard: "新增分镜",
-    update_storyboard: "修改分镜",
+  loom_media: {
+    generate: "生成媒体",
+    edit_image: "图像精修",
     update_visual: "修改视觉卡",
-    update_reasoning: "更新推理卡",
-    move: "移动卡片",
-    delete: "删除卡片",
-    align: "对齐卡片",
-    auto_layout: "自动排版",
-    group: "编组",
-    connect: "连接卡片",
-    disconnect: "断开连线",
+    list_models: "模型与诊断",
+    list_tasks: "任务列表",
+    get_task: "查看任务",
   },
-  loom_edit_clip: {
+  loom_storyboard: {
+    create: "新建分镜",
+    update: "修改分镜",
+    bind_assets: "绑定分镜资产",
+    generate_shots: "批量生成分镜图",
+  },
+  loom_clip: {
     create: "新建剪辑时间轴",
     add_clip: "添加片段",
     trim: "裁剪片段",
@@ -603,52 +641,31 @@ const DESIGNPOD_ACTION_SUFFIX: Readonly<Record<string, Record<string, string>>> 
     remove: "移除片段",
     set_audio: "设置配乐",
     inspect: "查看时间轴",
+    export_video: "导出成片",
   },
-  loom_card_tools: {
-    remove_bg: "一键抠图",
-    upscale: "高清放大",
-    crop: "裁切构图",
-    adjust: "调色修正",
-    rotate: "旋转",
-    extract_frame: "抽取关键帧",
+  loom_canvas_query: {
+    overview: "画布概览",
+    get_card: "查看卡片",
+    read_file: "读取文件",
   },
 };
 
 const DESIGNPOD_BASE_LABELS: Readonly<Record<string, string>> = {
-  loom_list_projects: "项目管理 · 列表",
-  loom_manage_project: "项目管理",
-  loom_read_canvas: "画布读取",
-  loom_read_file: "工作区读取文件",
-  loom_write_file: "工作区写入文件",
-  loom_upsert_canvas_card: "画布卡片写入",
-  loom_edit_canvas: "画布编辑",
-  loom_generate_artifact: "画布作品生成",
-  loom_generate_media: "媒体生成",
-  loom_list_media_models: "工作区诊断与模型检查",
-  loom_media_tasks: "媒体任务查询",
-  loom_search_library_assets: "个人资料库 · 检索",
-  loom_use_library_asset: "个人资料库 · 载入",
-  loom_save_library_asset: "个人资料库 · 存入",
-  loom_manage_library: "个人资料库",
-  loom_design_system: "设计规范",
-  loom_web_design_kit: "网页设计工具箱",
+  loom_canvas_query: "画布查询",
+  loom_canvas: "画布编排",
+  loom_webpage: "网页设计",
+  loom_slides: "演示文稿",
+  loom_doc: "文档与表格",
+  loom_media: "媒体创作",
+  loom_library: "个人资产库",
   loom_whiteboard: "思维白板",
-  loom_list_workflows: "工作流 · 列表",
-  loom_save_workflow: "工作流 · 保存",
-  loom_run_workflow: "工作流 · 运行",
+  loom_workflow: "工作流",
   loom_browser: "画布浏览器",
-  loom_browser_open: "画布浏览器 · 打开网页",
-  loom_browser_snapshot: "画布浏览器 · 页面快照",
-  loom_browser_act: "画布浏览器 · 页面交互",
-  loom_browser_collect: "画布浏览器 · 采集回画布",
   loom_user_chrome: "我的 Chrome",
-  loom_export_artifact: "导出交付产物",
-  loom_edit_clip: "视频剪辑",
-  loom_card_tools: "画布卡片智能处理",
+  loom_clip: "视频剪辑",
+  loom_storyboard: "分镜脚本",
   loom_inspiration: "灵感发现",
-  loom_bot_skills: "本地技能",
-  loom_skill_marketplace: "技能广场",
-  loom_import_figma: "导入 Figma 设计稿",
+  loom_skills: "技能管理",
   loom_notification: "消息渠道",
   loom_habits: "审美习惯",
   loom_app_cli: "本地应用 CLI",
@@ -668,26 +685,20 @@ export function formatLoomToolStepLabel(
   const base = DESIGNPOD_BASE_LABELS[lower];
   const action = readLoomArgString(args, "action", "operation", "mode")?.toLowerCase();
   if (base) {
+    if (lower === "loom_media" && action === "generate") {
+      const kind = readLoomArgString(args, "kind")?.toLowerCase();
+      if (kind === "image") return "媒体创作 · 图片";
+      if (kind === "video") return "媒体创作 · 视频";
+      if (kind === "music" || kind === "audio") return "媒体创作 · 配乐";
+    }
+    if ((lower === "loom_webpage" || lower === "loom_slides" || lower === "loom_doc") && action === "export") {
+      const format = readLoomArgString(args, "format")?.toUpperCase();
+      if (format) return `${base} · 导出 ${format}`;
+    }
     if (action) {
       const actionMap = DESIGNPOD_ACTION_SUFFIX[lower];
       const suffix = actionMap?.[action];
       if (suffix) return `${base} · ${suffix}`;
-    }
-    if (lower === "loom_generate_media") {
-      const kind = readLoomArgString(args, "kind")?.toLowerCase();
-      if (kind === "image") return "媒体生成 · 图片";
-      if (kind === "video") return "媒体生成 · 视频";
-      if (kind === "music" || kind === "audio") return "媒体生成 · 配乐";
-    }
-    if (lower === "loom_generate_artifact") {
-      const format = readLoomArgString(args, "format")?.toLowerCase();
-      if (format === "webpage") return "画布作品生成 · 网页";
-      if (format === "presentation") return "画布作品生成 · 演示文稿";
-      if (format === "document") return "画布作品生成 · 文档";
-    }
-    if (lower === "loom_export_artifact") {
-      const format = readLoomArgString(args, "format")?.toUpperCase();
-      if (format) return `导出交付产物 · ${format}`;
     }
     if (lower === "loom_app_cli") {
       const app = readLoomArgString(args, "app")?.toLowerCase();

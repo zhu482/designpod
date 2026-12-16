@@ -82,6 +82,51 @@ describe("webpage-process-planner", () => {
     expect(res.promptBlock).toContain("<webpage-blueprint");
   });
 
+  it("injects a strict user-language lock and trims long planner fields cleanly without chopping words", async () => {
+    let seenInstructions = "";
+    const longLayout =
+      "非对称社论双栏首屏：左侧保留超大炭墨衬线主标题、极细发丝分隔线与克制行动按钮，右侧整幅展示暖金逆光幼犬摄影；下方衔接品牌哲学、产品矩阵与材质档案三大策展区块，严格遵守一页一焦点与大面积纸感留白规范。".repeat(
+        4,
+      );
+    const runtime = {
+      async *run(req: { instructions: string }) {
+        seenInstructions = req.instructions;
+        const text = JSON.stringify({
+          canvasMilestones: ["blueprint"],
+          positioning: "GOLDEN HOUR 静奢宠物生活方式官网，严格沿用暖亚麻浅底与炭墨衬线体系。",
+          sections: [
+            {
+              title: "首屏 · 金色时刻",
+              role: "hero",
+              layout: longLayout,
+              copyHook: "与它共度的每一个金色时刻。",
+              imagePrompt:
+                "Golden retriever puppy sitting on a warm sunlit wooden porch wearing a minimalist brushed brass paw tag collar, soft amber rim light, shallow depth of field, quiet luxury editorial film photography, natural linen tones and organic shadows across aged oak planks",
+            },
+          ],
+        });
+        yield { type: "text" as const, text };
+        yield { type: "done" as const, text };
+      },
+    };
+    const res = await planWebpageProcessMilestones({
+      runtime: runtime as never,
+      runModel: { provider: "openai", id: "gpt-5" } as never,
+      botId: "chief",
+      spaceId: "s",
+      userId: "u",
+      title: "GOLDEN HOUR · 品牌官网",
+      prompt: "同样的设计规范下做一个品牌官网",
+      hasBoundLibraryDesignSystem: true,
+      designSystemName: "静奢画册 · 视觉规范",
+      enableInTests: true,
+    });
+    expect(seenInstructions).toContain("Language lock");
+    expect(res.sections[0]?.layout.length).toBeLessThanOrEqual(361);
+    expect(/[。！？；]$/.test(res.sections[0]?.layout ?? "")).toBe(true);
+    expect(res.sections[0]?.imagePrompt).toContain("aged oak planks");
+  });
+
   it("emits moodboard + design-spec + blueprint when no Brand DS is bound and preserves locked user edits", async () => {
     const generate = vi.fn(async function* () {
       const text = JSON.stringify({
@@ -288,5 +333,23 @@ describe("webpage-process-planner", () => {
       treatment: "borderless-feathered",
     });
     expect(res.designSpecMarkdown).toContain("Do NOT invent bottom CRUD table");
+  });
+
+  it("skips duplicate inner blueprint planner when main agent already provided a structured design_brief", () => {
+    expect(
+      shouldSkipWebpageProcessPlanner({
+        prompt: "做一个独立咖啡品牌官网首页",
+        designBrief:
+          "1. 平台与形态：1440px 响应式品牌官网；2. 视觉锚点：暖纸白底 #F8F5F0 + 墨黑字 #181614 + 唯一焦糖强调色；3. 编号区块：顶栏导航 → 满幅手冲主视觉首屏 → 产地风味档案 → 线下烘焙馆预约 → 页脚；4. 交互：风味筛选 Tab 与预约抽屉。",
+      }),
+    ).toBe(true);
+    expect(
+      shouldSkipWebpageProcessPlanner({
+        prompt: "做一个独立咖啡品牌官网首页",
+        designBrief:
+          "1. 平台与形态：1440px 响应式品牌官网；2. 视觉锚点：暖纸白底 #F8F5F0 + 墨黑字 #181614 + 唯一焦糖强调色；3. 编号区块：顶栏导航 → 满幅手冲主视觉首屏 → 产地风味档案 → 线下烘焙馆预约 → 页脚；4. 交互：风味筛选 Tab 与预约抽屉。",
+        requirePlanForPause: true,
+      }),
+    ).toBe(false);
   });
 });

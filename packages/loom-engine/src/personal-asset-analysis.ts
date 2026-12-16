@@ -1,8 +1,12 @@
 /**
  * Background AI summary & reverse-prompt queue for Loom Personal Assets.
- * Supports vision models (image files up to 10 MB via temporary file path), text/code/document
- * extraction, and metadata-guided fallback for binary assets. Respects the persistent
- * `autoAnalyzeOnSave` toggle while allowing explicit manual runs anytime.
+ *
+ * Token-optimized visual pipeline:
+ * - Auto-summary focuses on the 3 visual deliverable kinds (`image`, `webpage`, `slides`).
+ * - L0 local pre-pass: hash deduplication (0-token reuse) + local dominant color extraction.
+ * - L1 visual pass: downscales single images (<= 768px) or batches up to 4 visual assets
+ *   into a single labeled 2x2 contact sheet to amortize prompt and vision tokens.
+ * - Distinguishes auto-summary (fill empty fields only) from manual re-analyze (overwrite old AI fields).
  */
 
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -20,11 +24,24 @@ import type {
   LoomPersonalAssetKind,
   LoomPersonalAssetPreviewAnalyzeResult,
 } from "@designpod/canvas-contracts/ipc";
-import type { LoomPersonalAssetStore } from "./personal-assets-store.js";
 import { pickLoomText } from "./locale-utils.js";
+import type { LoomPersonalAssetStore } from "./personal-assets-store.js";
 
 const MAX_VISION_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_TEXT_SNIPPET_CHARS = 12_000;
+const MAX_BATCH_VISUAL_SLOTS = 4;
+const DEFAULT_BATCH_WINDOW_MS = 1_500;
+
+/** Deliverable kinds eligible for automatic background visual summary. */
+export const AUTO_SUMMARIZABLE_ASSET_KINDS = new Set<LoomPersonalAssetKind>([
+  "image",
+  "webpage",
+  "slides",
+]);
+
+export function isAutoSummarizableAssetKind(kind: LoomPersonalAssetKind): boolean {
+  return AUTO_SUMMARIZABLE_ASSET_KINDS.has(kind);
+}
 
 const SUPPORTED_VISION_MIMES = new Set([
   "image/png",
@@ -80,34 +97,35 @@ export interface ParsedAnalysisMetadata {
   taxonomy?: PersonalAssetTaxonomy;
 }
 
+export interface ContactSheetTileForAnalysis {
+  readonly slot: number;
+  readonly label: string;
+  readonly bytes: Buffer;
+}
+
+export interface ContactSheetResultForAnalysis {
+  readonly bytes: Buffer;
+  readonly mime: string;
+  readonly slots: readonly number[];
+}
+
+export interface ExtractedPaletteForAnalysis {
+  readonly colors: ReadonlyArray<{ readonly hex: string; readonly weight: number }>;
+  readonly tone: "light" | "dark";
+}
+
 function stripCodeFences(raw: string): string {
   const trimmed = raw.trim();
   const fenced = trimmed.match(/^```(?:[a-zA-Z0-9_-]+)?\s*\n([\s\S]*?)\n?```$/);
   return fenced ? fenced[1]!.trim() : trimmed;
 }
 
-/** Extracts structured metadata fields from a model's JSON response. */
-export function parseAnalysisMetadataJson(
-  raw: string,
-  locale?: string | null,
+function parseMetadataRecord(
+  parsed: Record<string, unknown>,
   dimensions?: { readonly width?: number | null; readonly height?: number | null },
 ): ParsedAnalysisMetadata {
-  const cleaned = stripCodeFences(raw);
-  const firstBrace = cleaned.indexOf("{");
-  const lastBrace = cleaned.lastIndexOf("}");
-  if (firstBrace < 0 || lastBrace <= firstBrace) {
-    throw new Error(
-      pickLoomText(
-        locale,
-        "AI 返回结果中未包含有效 JSON。",
-        "AI response did not contain valid JSON.",
-      ),
-    );
-  }
-  const jsonText = cleaned.slice(firstBrace, lastBrace + 1);
-  const parsed = JSON.parse(jsonText) as Record<string, unknown>;
-
-  const description = typeof parsed.description === "string" ? parsed.description.trim() : undefined;
+  const description =
+    typeof parsed.description === "string" ? parsed.description.trim() : undefined;
   const style = typeof parsed.style === "string" ? parsed.style.trim() : undefined;
   const usage = typeof parsed.usage === "string" ? parsed.usage.trim() : undefined;
   const ocrText = typeof parsed.ocrText === "string" ? parsed.ocrText.trim() : undefined;
@@ -134,6 +152,71 @@ export function parseAnalysisMetadataJson(
   };
 }
 
+/** Extracts structured metadata fields from a model's JSON response. */
+export function parseAnalysisMetadataJson(
+  raw: string,
+  locale?: string | null,
+  dimensions?: { readonly width?: number | null; readonly height?: number | null },
+): ParsedAnalysisMetadata {
+  const cleaned = stripCodeFences(raw);
+  const firstBrace = cleaned.indexOf("{");
+  const lastBrace = cleaned.lastIndexOf("}");
+  if (firstBrace < 0 || lastBrace <= firstBrace) {
+    throw new Error(
+      pickLoomText(
+        locale,
+        "AI 返回结果中未包含有效 JSON。",
+        "AI response did not contain valid JSON.",
+      ),
+    );
+  }
+  const jsonText = cleaned.slice(firstBrace, lastBrace + 1);
+  const parsed = JSON.parse(jsonText) as Record<string, unknown>;
+  return parseMetadataRecord(parsed, dimensions);
+}
+
+/** Extracts per-slot metadata records from a 2x2 contact-sheet batch JSON response. */
+export function parseBatchAnalysisMetadataJson(
+  raw: string,
+  dimensionsBySlot?: ReadonlyMap<
+    number,
+    { readonly width?: number | null; readonly height?: number | null }
+  >,
+): Map<number, ParsedAnalysisMetadata> {
+  const out = new Map<number, ParsedAnalysisMetadata>();
+  const cleaned = stripCodeFences(raw);
+  const firstBrace = cleaned.indexOf("{");
+  const lastBrace = cleaned.lastIndexOf("}");
+  if (firstBrace < 0 || lastBrace <= firstBrace) return out;
+  try {
+    const parsed = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1)) as Record<string, unknown>;
+    const items = Array.isArray(parsed.items) ? parsed.items : [];
+    for (const item of items) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+      const rec = item as Record<string, unknown>;
+      const rawSlot =
+        typeof rec.slot === "number"
+          ? rec.slot
+          : typeof rec.slot === "string"
+            ? Number.parseInt(rec.slot.replace(/[^0-9]/g, ""), 10)
+            : Number.NaN;
+      if (!Number.isInteger(rawSlot) || rawSlot < 1 || rawSlot > MAX_BATCH_VISUAL_SLOTS) continue;
+      const meta = parseMetadataRecord(rec, dimensionsBySlot?.get(rawSlot));
+      if (
+        meta.description ||
+        meta.style ||
+        (meta.aiTags && meta.aiTags.length > 0) ||
+        meta.taxonomy
+      ) {
+        out.set(rawSlot, meta);
+      }
+    }
+  } catch {
+    return out;
+  }
+  return out;
+}
+
 /** Cleans up model prose/fences into a reusable prompt string. */
 export function extractPromptText(raw: string, locale?: string | null): string {
   const cleaned = stripCodeFences(raw)
@@ -152,7 +235,26 @@ function isSupportedVisionImage(mime: string, size: number): boolean {
   return size > 0 && size <= MAX_VISION_IMAGE_BYTES && SUPPORTED_VISION_MIMES.has(baseMime);
 }
 
-function isTextReadableAsset(mime: string, filename: string): boolean {
+function isLikelyBinaryBytes(bytes: Buffer): boolean {
+  if (bytes.byteLength >= 4) {
+    // ZIP (PPTX/DOCX/XLSX), PDF, PNG, JPEG, GIF, WebP magic headers
+    if (bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04) {
+      return true;
+    }
+    if (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) {
+      return true;
+    }
+  }
+  const sampleLen = Math.min(bytes.byteLength, 512);
+  let nullBytes = 0;
+  for (let i = 0; i < sampleLen; i += 1) {
+    if (bytes[i] === 0x00) nullBytes += 1;
+  }
+  return nullBytes > 2;
+}
+
+function isTextReadableAsset(mime: string, filename: string, bytes?: Buffer): boolean {
+  if (bytes && isLikelyBinaryBytes(bytes)) return false;
   const baseMime = mime.toLowerCase().split(";")[0]?.trim() ?? "";
   if (TEXT_MIME_PREFIXES.some((prefix) => baseMime.startsWith(prefix))) return true;
   if (TEXT_MIMES.has(baseMime)) return true;
@@ -162,24 +264,33 @@ function isTextReadableAsset(mime: string, filename: string): boolean {
 
 function extFromImageMime(mime: string, filename: string): string {
   const existing = extname(filename);
-  if (existing) return existing;
+  if (existing && /^\.(png|jpe?g|webp|gif)$/i.test(existing)) return existing;
   const baseMime = mime.toLowerCase().split(";")[0]?.trim() ?? "";
   if (baseMime === "image/png") return ".png";
   if (baseMime === "image/jpeg" || baseMime === "image/jpg") return ".jpg";
   if (baseMime === "image/webp") return ".webp";
   if (baseMime === "image/gif") return ".gif";
-  return ".png";
+  return ".jpg";
 }
 
 type AnalysisModality = "visual" | "whiteboard" | "storyboard" | "web-deck" | "document";
 
-function resolveAnalysisModality(asset: LoomPersonalAsset, mime: string, filename: string): AnalysisModality {
+function resolveAnalysisModality(
+  asset: LoomPersonalAsset,
+  mime: string,
+  filename: string,
+): AnalysisModality {
   const lower = filename.toLowerCase();
   const baseMime = mime.toLowerCase().split(";")[0]?.trim() ?? "";
   if (/\.(?:reasoning|sketch)\.json$/i.test(lower)) return "whiteboard";
   if (/\.storyboard\.json$/i.test(lower) || asset.kind === "script") return "storyboard";
   if (asset.kind === "image" || asset.kind === "video" || asset.kind === "motion") return "visual";
-  if (asset.kind === "webpage" || asset.kind === "slides" || /\.html?$/i.test(lower) || baseMime === "text/html") {
+  if (
+    asset.kind === "webpage" ||
+    asset.kind === "slides" ||
+    /\.html?$/i.test(lower) ||
+    baseMime === "text/html"
+  ) {
     return "web-deck";
   }
   return "document";
@@ -221,7 +332,9 @@ function summarizeStoryboardJson(raw: string): string | null {
     const lines: string[] = [];
     if (typeof parsed.aspectRatio === "string") lines.push(`画面比例：${parsed.aspectRatio}`);
     const assets = Array.isArray(parsed.assets)
-      ? parsed.assets.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
+      ? parsed.assets.filter(
+          (item): item is Record<string, unknown> => Boolean(item) && typeof item === "object",
+        )
       : [];
     if (assets.length > 0) {
       lines.push(
@@ -237,7 +350,10 @@ function summarizeStoryboardJson(raw: string): string | null {
       .slice(0, 24)
       .forEach((shot, index) => {
         const desc = typeof shot.description === "string" ? shot.description.trim() : "";
-        const dialogue = typeof shot.dialogue === "string" && shot.dialogue.trim() ? `（台词：${shot.dialogue.trim()}）` : "";
+        const dialogue =
+          typeof shot.dialogue === "string" && shot.dialogue.trim()
+            ? `（台词：${shot.dialogue.trim()}）`
+            : "";
         if (desc || dialogue) {
           lines.push(`镜头 ${index + 1}：${desc}${dialogue}`);
         }
@@ -246,6 +362,29 @@ function summarizeStoryboardJson(raw: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** Extracts compact heading skeleton (title + h1-h3) from HTML without dumping body bloat. */
+export function extractCompactHtmlHeadingSkeleton(raw: string): string {
+  const titleMatch = raw.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const title = titleMatch ? titleMatch[1]!.replace(/\s+/g, " ").trim() : "";
+  const headings: string[] = [];
+  const headingMatches = raw.matchAll(/<h[1-3]\b[^>]*>([\s\S]*?)<\/h[1-3]>/gi);
+  for (const m of headingMatches) {
+    const clean = (m[1] ?? "")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&nbsp;/gi, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (clean && !headings.includes(clean)) {
+      headings.push(clean.slice(0, 80));
+      if (headings.length >= 8) break;
+    }
+  }
+  const lines: string[] = [];
+  if (title) lines.push(`标题：${title}`);
+  if (headings.length > 0) lines.push(`核心标题骨架：${headings.join(" / ")}`);
+  return lines.join("\n").slice(0, 600);
 }
 
 function extractReadableHtmlExcerpt(raw: string): string {
@@ -260,7 +399,7 @@ function extractReadableHtmlExcerpt(raw: string): string {
     .replace(/&nbsp;/gi, " ")
     .replace(/\s+/g, " ")
     .trim();
-  const body = stripped.slice(0, MAX_TEXT_SNIPPET_CHARS);
+  const body = stripped.slice(0, 2_400);
   return title ? `页面标题：${title}\n页面正文节选：${body}` : body;
 }
 
@@ -277,11 +416,18 @@ function prepareStructuredTextExcerpt(modality: AnalysisModality, raw: string): 
   return raw.slice(0, MAX_TEXT_SNIPPET_CHARS);
 }
 
+function kindBadgeLabel(kind: LoomPersonalAssetKind): string {
+  if (kind === "webpage") return "网页";
+  if (kind === "slides") return "幻灯片";
+  return "图片";
+}
+
 function buildMetadataInstruction(
   asset: LoomPersonalAsset,
   modality: AnalysisModality,
   textExcerpt?: string,
   hasImageInput?: boolean,
+  paletteHint?: ExtractedPaletteForAnalysis | null,
 ): string {
   const contextLines = [
     `资料名称：${asset.name}`,
@@ -289,30 +435,42 @@ function buildMetadataInstruction(
     `来源网址：${asset.source.url || "无"}`,
     `现有标签：${asset.tags.join(", ") || "无"}`,
   ];
+  if (paletteHint && paletteHint.colors.length > 0) {
+    contextLines.push(
+      `本地实测主色板：${paletteHint.colors.map((c) => c.hex).join(" / ")}（明暗倾向：${paletteHint.tone === "dark" ? "深色" : "浅色"}）`,
+    );
+  }
   if (textExcerpt !== undefined) {
-    contextLines.push("--- 资料正文节选 ---", textExcerpt);
+    contextLines.push("--- 资料线索 ---", textExcerpt);
   }
 
   let fieldSpec: string[];
-  if (modality === "visual") {
+  if (modality === "visual" || (modality === "web-deck" && hasImageInput)) {
+    const isWebOrDeck = asset.kind === "webpage" || asset.kind === "slides";
     fieldSpec = [
-      '- "description": 一到两句简洁中文概述（明确主体、内容、结构或视觉核心）',
-      '- "style": 简短风格描述（例如“自然光写实摄影”、“极简棚拍静物”等，控制在 10 字以内）',
-      '- "usage": 1句使用场景（适合放在什么项目、页面或环节中复用）',
-      '- "aiTags": 3 到 5 个简短精准的实体与主题标签数组（每个 2~8 字，优先提取具体产品/物体、人物/动物、场景、材质或核心风格，如 ["咖啡杯", "胡桃木", "极简静物", "自然光"]；禁止输出“图片”“视觉”“素材”等泛泛大类词）',
-      '- "ocrText": 若图中/素材中有明显可见文字则提取，否则返回空字符串 ""',
-      '- "taxonomy": 结构化统一标签对象（严格按以下枚举值填写，供跨库检索与自动版位匹配使用）：',
+      isWebOrDeck
+        ? '- "description": 1~2 句简洁中文概述（明确版式骨架、配色明暗、材质工艺、留白密度与核心内容主题）'
+        : '- "description": 1~2 句简洁中文概述（明确主体、媒介形态、构图、光影材质与视觉核心）',
+      isWebOrDeck
+        ? '- "style": 简短设计风格与工艺（如“浅雾极细线极简”、“暗黑毛玻璃科技”，12 字以内）'
+        : '- "style": 简短风格描述（例如“自然光写实摄影”、“极简棚拍静物”，10 字以内）',
+      '- "usage": 1句使用场景（适合放在什么项目、页面或汇报环节中复用）',
+      '- "aiTags": 3 到 5 个简短精准的实体与视觉特征标签数组（每个 2~8 字，禁止输出“图片”“网页”“幻灯片”“素材”等泛泛大类词）',
+      '- "ocrText": 若图中有明显可见标题/品牌字样则提取，否则返回空字符串 ""',
+      '- "taxonomy": 结构化统一视觉指纹（严格按以下枚举值填写，供跨库检索与审美偏好归纳复用）：',
       ...buildTaxonomyPromptSpec("personal")
         .split("\n")
         .map((line) => `  ${line}`),
-      ...(hasImageInput ? [] : ["若未提供图像画面，请仅根据已知文本线索谨慎概括，不要臆造未见画面。"]),
+      ...(hasImageInput
+        ? []
+        : ["若未提供图像画面，请仅根据已知文本线索谨慎概括，不要臆造未见画面。"]),
     ];
   } else if (modality === "web-deck") {
     fieldSpec = [
-      '- "description": 一到两句简洁中文概述（概括该网页或演示文稿的核心主题与内容，不分析视觉风格和版式）',
-      '- "style": 固定返回空字符串 ""',
+      '- "description": 一到两句简洁中文概述（概括该网页或演示文稿的核心主题与内容）',
+      '- "style": 若可推断风格则简述，否则返回空字符串 ""',
       '- "usage": 1句适用场景（适合放在什么汇报、落地页或参考场景中复用）',
-      '- "aiTags": 3 到 5 个具体实体与主题关键词数组（每个 2~8 字，如产品名、项目名、核心议题，禁止输出“网页”“文档”等泛词）',
+      '- "aiTags": 3 到 5 个具体实体与主题关键词数组（每个 2~8 字，禁止输出“网页”“文档”等泛词）',
       '- "ocrText": 固定返回空字符串 ""',
     ];
   } else if (modality === "whiteboard") {
@@ -336,18 +494,64 @@ function buildMetadataInstruction(
       '- "description": 一到两句简洁中文总结（提炼该文档、数据或文件的核心要点）',
       '- "style": 固定返回空字符串 ""',
       '- "usage": 1句适用场景（适合在什么工作流、文案或调研中检索引用）',
-      '- "aiTags": 3 到 5 个具体实体、项目名或主题词数组（每个 2~8 字，如 ["OpenBot 发布", "财务账单", "留存指标"]；禁止输出“文档”“表格”“文件”“数据”等泛词）',
+      '- "aiTags": 3 到 5 个具体实体、项目名或主题词数组（每个 2~8 字，禁止输出“文档”“表格”“文件”“数据”等泛词）',
       '- "ocrText": 固定返回空字符串 ""',
     ];
   }
 
   return [
-    "你是设计团队的资料归档专家，请为下面这份资料生成结构化元数据。",
+    "你是设计团队的视觉资料归档专家，请为下面这份资料生成结构化元数据。",
     "请严格只输出一个合法 JSON 对象，不要附加解释文字或 Markdown 代码块以外的说明。",
     "JSON 字段定义：",
     ...fieldSpec,
     "",
     ...contextLines,
+  ].join("\n");
+}
+
+/** Builds a single prompt that analyzes 2..4 assets stitched into a labeled 2x2 contact sheet. */
+export function buildBatchVisualMetadataInstruction(
+  slots: ReadonlyArray<{
+    readonly slot: number;
+    readonly asset: LoomPersonalAsset;
+    readonly palette?: ExtractedPaletteForAnalysis | null;
+    readonly headingHint?: string | undefined;
+  }>,
+): string {
+  const slotLines = slots.map((entry) => {
+    const parts = [
+      `#${entry.slot} [${kindBadgeLabel(entry.asset.kind)}] 名称：${entry.asset.name}`,
+    ];
+    if (entry.palette && entry.palette.colors.length > 0) {
+      parts.push(
+        `实测色板：${entry.palette.colors.map((c) => c.hex).join("/")}（${entry.palette.tone === "dark" ? "深色" : "浅色"}）`,
+      );
+    }
+    if (entry.headingHint) {
+      parts.push(`标题线索：${entry.headingHint.replace(/\n+/g, "；").slice(0, 140)}`);
+    }
+    return `- ${parts.join(" | ")}`;
+  });
+
+  return [
+    `你是设计团队的视觉资料归档专家。附带的图片是一张带有白边分隔与左上角编号（#1 ~ #${slots.length}）的拼图，请严格按编号逐格独立分析，绝不把相邻格子的元素混在一起。`,
+    "请严格只输出一个合法 JSON 对象，格式为：",
+    '{"items":[{"slot":1,"description":"...","style":"...","usage":"...","aiTags":["..."],"ocrText":"...","taxonomy":{...}}]}',
+    "",
+    "每个格子的字段要求：",
+    '- "slot": 必须与图片左上角编号完全一致的整数（1 到 4）',
+    '- "description": 1~2 句简洁中文视觉概述（图片写主体、媒介、光影材质与构图；网页写明暗、首屏布局、表面工艺与字体质感；幻灯片写配色、版式网格与信息密度）',
+    '- "style": 简短风格描述（12 字以内，如“自然光极简摄影”“浅雾细线科技风”“暖纸汇报版式”）',
+    '- "usage": 1 句适用复用场景',
+    '- "aiTags": 3~5 个具体实体或视觉特征词（每个 2~8 字，禁止“图片/网页/幻灯片/素材”等泛词）',
+    '- "ocrText": 若格内有清晰可见的主标题或品牌字样则提取，否则 ""',
+    '- "taxonomy": 结构化统一视觉指纹（严格按以下枚举填写，供跨库检索与审美偏好聚合）：',
+    ...buildTaxonomyPromptSpec("personal")
+      .split("\n")
+      .map((line) => `  ${line}`),
+    "",
+    "各编号对应资料：",
+    ...slotLines,
   ].join("\n");
 }
 
@@ -377,14 +581,37 @@ export interface LoomPersonalAssetAnalysisServiceOptions {
   store: LoomPersonalAssetStore;
   runPrompt: (prompt: string, imagePaths?: readonly string[]) => Promise<string>;
   onChanged?: () => void;
+  onAssetAnalyzed?: (asset: LoomPersonalAsset) => void;
+  composeContactSheet?: (
+    tiles: readonly ContactSheetTileForAnalysis[],
+  ) => Promise<ContactSheetResultForAnalysis | null>;
+  extractPalette?: (bytes: Buffer) => Promise<ExtractedPaletteForAnalysis | null>;
+  renderVisualPreview?: (
+    asset: LoomPersonalAsset,
+    payload: { mime: string; filename: string; bytes: Buffer },
+  ) => Promise<{ bytes: Buffer; mime: string } | null>;
+  batchWindowMs?: number;
   tempRoot?: string;
   locale?: string | null;
+}
+
+interface ClaimedAnalysisJob {
+  id: string;
+  assetId: string;
+  versionId: string;
+  kind: LoomPersonalAssetAnalysisKind;
+  overwriteExisting: boolean;
 }
 
 export class LoomPersonalAssetAnalysisService {
   readonly #store: LoomPersonalAssetStore;
   readonly #runPrompt: (prompt: string, imagePaths?: readonly string[]) => Promise<string>;
   readonly #onChanged?: () => void;
+  readonly #onAssetAnalyzed?: (asset: LoomPersonalAsset) => void;
+  readonly #composeContactSheet?: LoomPersonalAssetAnalysisServiceOptions["composeContactSheet"];
+  readonly #extractPalette?: LoomPersonalAssetAnalysisServiceOptions["extractPalette"];
+  readonly #renderVisualPreview?: LoomPersonalAssetAnalysisServiceOptions["renderVisualPreview"];
+  readonly #batchWindowMs: number;
   readonly #tempRoot: string;
   readonly #locale?: string | null;
 
@@ -392,11 +619,22 @@ export class LoomPersonalAssetAnalysisService {
   #stopped = false;
   #pumping = false;
   #pumpAgain = false;
+  #batchTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(options: LoomPersonalAssetAnalysisServiceOptions) {
     this.#store = options.store;
     this.#runPrompt = options.runPrompt;
     this.#onChanged = options.onChanged;
+    this.#onAssetAnalyzed = options.onAssetAnalyzed;
+    this.#composeContactSheet = options.composeContactSheet;
+    this.#extractPalette = options.extractPalette;
+    this.#renderVisualPreview = options.renderVisualPreview;
+    this.#batchWindowMs =
+      typeof options.batchWindowMs === "number"
+        ? Math.max(0, options.batchWindowMs)
+        : process.env.VITEST
+          ? 0
+          : DEFAULT_BATCH_WINDOW_MS;
     this.#tempRoot = options.tempRoot ?? tmpdir();
     this.#locale = options.locale;
   }
@@ -406,38 +644,67 @@ export class LoomPersonalAssetAnalysisService {
     this.#started = true;
     this.#stopped = false;
     this.#store.requeueStaleRunningJobs();
-    this.#schedulePump();
+    this.#schedulePump(true);
   }
 
   stop(): void {
     this.#stopped = true;
+    if (this.#batchTimer) {
+      clearTimeout(this.#batchTimer);
+      this.#batchTimer = null;
+    }
   }
 
-  /** Automatically enqueues metadata analysis when auto-summary is turned on. */
+  /**
+   * Automatically enqueues visual metadata analysis when auto-summary is enabled.
+   * Only the 3 visual deliverable kinds (`image`, `webpage`, `slides`) are auto-analyzed.
+   */
   onAssetSaved(asset: LoomPersonalAsset): void {
     if (!this.#store.getSettings().autoAnalyzeOnSave) return;
     if (asset.deletedAt) return;
-    this.enqueue(asset.id, "metadata");
+    if (!isAutoSummarizableAssetKind(asset.kind)) return;
+    this.enqueue(asset.id, "metadata", { overwriteExisting: false });
   }
 
-  enqueue(assetId: string, kind: LoomPersonalAssetAnalysisKind = "metadata"): LoomPersonalAssetAnalysisState {
+  enqueue(
+    assetId: string,
+    kind: LoomPersonalAssetAnalysisKind = "metadata",
+    options?: { readonly overwriteExisting?: boolean | undefined },
+  ): LoomPersonalAssetAnalysisState {
     const asset = this.#store.read(assetId);
     const versionId = asset.versions.at(-1)?.id ?? "no-version";
-    this.#store.enqueueAnalysisJob(asset.id, versionId, kind);
+    this.#store.enqueueAnalysisJob(asset.id, versionId, kind, options);
     this.#onChanged?.();
-    this.#schedulePump();
+    const flushNow =
+      kind === "prompt" ||
+      this.#batchWindowMs === 0 ||
+      this.#store.countQueuedAnalysisJobs("metadata") >= MAX_BATCH_VISUAL_SLOTS;
+    this.#schedulePump(flushNow);
     return this.#store.getAnalysisState(asset.id);
   }
 
-  #schedulePump(): void {
+  #schedulePump(immediate = false): void {
     if (this.#stopped) return;
     if (this.#pumping) {
       this.#pumpAgain = true;
       return;
     }
-    queueMicrotask(() => {
+    if (immediate || this.#batchWindowMs === 0) {
+      if (this.#batchTimer) {
+        clearTimeout(this.#batchTimer);
+        this.#batchTimer = null;
+      }
+      queueMicrotask(() => {
+        void this.#pumpLoop();
+      });
+      return;
+    }
+    if (this.#batchTimer) return;
+    this.#batchTimer = setTimeout(() => {
+      this.#batchTimer = null;
       void this.#pumpLoop();
-    });
+    }, this.#batchWindowMs);
+    this.#batchTimer.unref?.();
   }
 
   async #pumpLoop(): Promise<void> {
@@ -446,19 +713,23 @@ export class LoomPersonalAssetAnalysisService {
     try {
       while (!this.#stopped) {
         this.#pumpAgain = false;
-        const job = this.#store.claimNextAnalysisJob();
-        if (!job) {
+        const jobs = this.#store.claimAnalysisJobs(MAX_BATCH_VISUAL_SLOTS);
+        if (jobs.length === 0) {
           if (this.#pumpAgain) continue;
           break;
         }
         this.#onChanged?.();
-        await this.#executeJob(job);
+        if (jobs.length === 1) {
+          await this.#executeSingleJob(jobs[0]!);
+        } else {
+          await this.#executeMetadataBatch(jobs);
+        }
         this.#onChanged?.();
       }
     } finally {
       this.#pumping = false;
       if (this.#pumpAgain && !this.#stopped) {
-        this.#schedulePump();
+        this.#schedulePump(true);
       }
     }
   }
@@ -515,10 +786,222 @@ export class LoomPersonalAssetAnalysisService {
     return { metadata: parseAnalysisMetadataJson(result, effectiveLocale) };
   }
 
+  async #resolveVisualBytesForAsset(
+    asset: LoomPersonalAsset,
+    payload: {
+      mime: string;
+      filename: string;
+      bytes?: Buffer | undefined;
+      text?: string | undefined;
+    } | null,
+  ): Promise<{ bytes: Buffer; mime: string } | null> {
+    if (!payload?.bytes || payload.bytes.byteLength === 0) return null;
+    if (isSupportedVisionImage(payload.mime, payload.bytes.byteLength)) {
+      return { bytes: payload.bytes, mime: payload.mime };
+    }
+    if ((asset.kind === "webpage" || asset.kind === "slides") && this.#renderVisualPreview) {
+      try {
+        const rendered = await this.#renderVisualPreview(asset, {
+          mime: payload.mime,
+          filename: payload.filename,
+          bytes: payload.bytes,
+        });
+        if (rendered && rendered.bytes.byteLength > 0) {
+          return rendered;
+        }
+      } catch {
+        // Fall back cleanly to text/heading extraction when headless preview is unavailable.
+      }
+    }
+    return null;
+  }
+
+  async #executeMetadataBatch(jobs: readonly ClaimedAnalysisJob[]): Promise<void> {
+    interface VisualBatchEntry {
+      job: ClaimedAnalysisJob;
+      asset: LoomPersonalAsset;
+      payload: { mime: string; filename: string; bytes: Buffer };
+      visual: { bytes: Buffer; mime: string };
+      palette: ExtractedPaletteForAnalysis | null;
+      dimensions?: { readonly width?: number; readonly height?: number };
+      headingHint?: string;
+    }
+
+    const visualEntries: VisualBatchEntry[] = [];
+    const fallbackJobs: ClaimedAnalysisJob[] = [];
+
+    for (const job of jobs) {
+      try {
+        const asset = this.#store.read(job.assetId);
+        if (asset.deletedAt) {
+          this.#store.completeAnalysisJob(job.id);
+          continue;
+        }
+
+        // L0 hash deduplication: reuse existing metadata with zero LLM tokens.
+        const activeVer =
+          asset.versions.find((v) => v.id === job.versionId) ?? asset.versions.at(-1);
+        if (!job.overwriteExisting && activeVer?.hash) {
+          const duplicate = this.#store.findAnalyzedByHash(activeVer.hash, asset.id);
+          if (duplicate) {
+            const updated = this.#store.applyAnalysisMetadata(
+              asset.id,
+              job.versionId,
+              {
+                description: duplicate.description,
+                style: duplicate.style,
+                usage: duplicate.usage,
+                aiTags: duplicate.aiTags,
+                ocrText: duplicate.ocrText,
+                taxonomy: duplicate.taxonomy,
+              },
+              { overwriteExisting: false },
+            );
+            this.#store.completeAnalysisJob(job.id);
+            if (updated) this.#onAssetAnalyzed?.(updated);
+            continue;
+          }
+        }
+
+        if (asset.versions.length === 0) {
+          fallbackJobs.push(job);
+          continue;
+        }
+
+        const { version, bytes } = this.#store.content(asset.id, job.versionId);
+        const payload = { mime: version.mime, filename: version.filename, bytes };
+        const visual = await this.#resolveVisualBytesForAsset(asset, payload);
+        if (!visual) {
+          fallbackJobs.push(job);
+          continue;
+        }
+
+        const palette = this.#extractPalette
+          ? await this.#extractPalette(visual.bytes).catch(() => null)
+          : null;
+        if (palette && palette.colors.length > 0) {
+          this.#store.updateImageColors(asset.id, job.versionId, palette.colors);
+        }
+
+        const headingHint =
+          (asset.kind === "webpage" || asset.kind === "slides") && !isLikelyBinaryBytes(bytes)
+            ? extractCompactHtmlHeadingSkeleton(bytes.toString("utf8"))
+            : undefined;
+
+        visualEntries.push({
+          job,
+          asset,
+          payload,
+          visual,
+          palette,
+          ...(version.imageMetadata?.width && version.imageMetadata?.height
+            ? {
+                dimensions: {
+                  width: version.imageMetadata.width,
+                  height: version.imageMetadata.height,
+                },
+              }
+            : {}),
+          ...(headingHint ? { headingHint } : {}),
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        this.#store.failAnalysisJob(
+          job.id,
+          message || pickLoomText(this.#locale, "AI 分析失败", "AI analysis failed"),
+        );
+      }
+    }
+
+    // Run 2x2 contact sheet when 2..4 visual assets are ready and a composer is wired.
+    if (visualEntries.length >= 2 && this.#composeContactSheet) {
+      let tempDir: string | null = null;
+      try {
+        const tiles: ContactSheetTileForAnalysis[] = visualEntries.map((entry, idx) => ({
+          slot: idx + 1,
+          label: kindBadgeLabel(entry.asset.kind),
+          bytes: entry.visual.bytes,
+        }));
+        const sheet = await this.#composeContactSheet(tiles);
+        if (sheet && sheet.slots.length >= 2) {
+          tempDir = await mkdtemp(join(this.#tempRoot, "loom-asset-grid-"));
+          const sheetPath = join(tempDir, "contact-sheet.jpg");
+          await writeFile(sheetPath, sheet.bytes);
+
+          const slotSet = new Set(sheet.slots);
+          const included = visualEntries
+            .map((entry, idx) => ({ slot: idx + 1, entry }))
+            .filter((item) => slotSet.has(item.slot));
+          const dimsBySlot = new Map<
+            number,
+            { readonly width?: number; readonly height?: number }
+          >();
+          for (const item of included) {
+            if (item.entry.dimensions) dimsBySlot.set(item.slot, item.entry.dimensions);
+          }
+
+          const batchPrompt = buildBatchVisualMetadataInstruction(
+            included.map((item) => ({
+              slot: item.slot,
+              asset: item.entry.asset,
+              palette: item.entry.palette,
+              headingHint: item.entry.headingHint,
+            })),
+          );
+          const rawOutput = await this.#runPrompt(batchPrompt, [sheetPath]);
+          const parsedBySlot = parseBatchAnalysisMetadataJson(rawOutput, dimsBySlot);
+
+          for (let i = 0; i < visualEntries.length; i += 1) {
+            const slot = i + 1;
+            const entry = visualEntries[i]!;
+            const parsed = parsedBySlot.get(slot);
+            if (parsed) {
+              const updated = this.#store.applyAnalysisMetadata(
+                entry.asset.id,
+                entry.job.versionId,
+                parsed,
+                { overwriteExisting: entry.job.overwriteExisting },
+              );
+              this.#store.completeAnalysisJob(entry.job.id);
+              if (updated) this.#onAssetAnalyzed?.(updated);
+            } else {
+              // Missing or misaligned slot falls back to single-asset analysis.
+              fallbackJobs.push(entry.job);
+            }
+          }
+        } else {
+          for (const entry of visualEntries) fallbackJobs.push(entry.job);
+        }
+      } catch {
+        for (const entry of visualEntries) fallbackJobs.push(entry.job);
+      } finally {
+        if (tempDir) {
+          await rm(tempDir, { recursive: true, force: true }).catch(() => {});
+        }
+      }
+    } else {
+      for (const entry of visualEntries) fallbackJobs.push(entry.job);
+    }
+
+    for (const job of fallbackJobs) {
+      if (this.#stopped) break;
+      await this.#executeSingleJob(job);
+    }
+  }
+
   async #executePromptForAsset(
     asset: LoomPersonalAsset,
     analysisKind: LoomPersonalAssetAnalysisKind,
-    payload: { mime: string; filename: string; bytes?: Buffer | undefined; text?: string | undefined } | null,
+    payload: {
+      mime: string;
+      filename: string;
+      bytes?: Buffer | undefined;
+      text?: string | undefined;
+    } | null,
+    preResolved?: {
+      visual?: { bytes: Buffer; mime: string } | null;
+      palette?: ExtractedPaletteForAnalysis | null;
+    },
   ): Promise<string> {
     let tempDir: string | null = null;
     try {
@@ -530,34 +1013,75 @@ export class LoomPersonalAssetAnalysisService {
       let imagePaths: string[] | undefined;
       let textExcerpt: string | undefined;
       let fallbackBinaryContext: string | undefined;
+      let paletteHint: ExtractedPaletteForAnalysis | null = preResolved?.palette ?? null;
 
-      if (payload?.text !== undefined) {
+      const resolvedVisual =
+        preResolved?.visual !== undefined
+          ? preResolved.visual
+          : payload?.bytes
+            ? await this.#resolveVisualBytesForAsset(asset, payload)
+            : null;
+
+      if (resolvedVisual) {
+        let sendBytes = resolvedVisual.bytes;
+        let sendMime = resolvedVisual.mime;
+        if (this.#composeContactSheet) {
+          const shrunk = await this.#composeContactSheet([
+            { slot: 1, label: kindBadgeLabel(asset.kind), bytes: resolvedVisual.bytes },
+          ]).catch(() => null);
+          if (shrunk) {
+            sendBytes = shrunk.bytes;
+            sendMime = shrunk.mime;
+          }
+        }
+        if (!paletteHint && this.#extractPalette) {
+          paletteHint = await this.#extractPalette(resolvedVisual.bytes).catch(() => null);
+        }
+        tempDir = await mkdtemp(join(this.#tempRoot, "loom-asset-ai-"));
+        const imgPath = join(
+          tempDir,
+          `asset${extFromImageMime(sendMime, payload?.filename ?? asset.name)}`,
+        );
+        await writeFile(imgPath, sendBytes);
+        imagePaths = [imgPath];
+
+        if (
+          (asset.kind === "webpage" || asset.kind === "slides") &&
+          payload?.bytes &&
+          !isLikelyBinaryBytes(payload.bytes)
+        ) {
+          const skeleton = extractCompactHtmlHeadingSkeleton(payload.bytes.toString("utf8"));
+          if (skeleton) textExcerpt = skeleton;
+        }
+      } else if (payload?.text !== undefined) {
         textExcerpt = prepareStructuredTextExcerpt(modality, payload.text);
       } else if (payload?.bytes) {
-        if (isSupportedVisionImage(payload.mime, payload.bytes.byteLength)) {
-          tempDir = await mkdtemp(join(this.#tempRoot, "loom-asset-ai-"));
-          const imgPath = join(tempDir, `asset${extFromImageMime(payload.mime, payload.filename)}`);
-          await writeFile(imgPath, payload.bytes);
-          imagePaths = [imgPath];
-        } else if (
-          isTextReadableAsset(payload.mime, payload.filename) ||
-          modality === "web-deck" ||
-          modality === "whiteboard" ||
-          modality === "storyboard"
+        if (
+          isTextReadableAsset(payload.mime, payload.filename, payload.bytes) ||
+          ((modality === "web-deck" || modality === "whiteboard" || modality === "storyboard") &&
+            !isLikelyBinaryBytes(payload.bytes))
         ) {
           textExcerpt = prepareStructuredTextExcerpt(modality, payload.bytes.toString("utf8"));
         } else {
           fallbackBinaryContext = `文件名：${payload.filename}；MIME 类型：${payload.mime}；体积：${payload.bytes.byteLength} 字节。若缺少可读取正文，请仅根据文件名和补充说明谨慎概括，不要臆造具体细节。`;
         }
       } else {
-        fallbackBinaryContext = asset.description ? `已有描述：${asset.description}` : "暂无文件内容版本。";
+        fallbackBinaryContext = asset.description
+          ? `已有描述：${asset.description}`
+          : "暂无文件内容版本。";
       }
 
       const contentNote = textExcerpt ?? fallbackBinaryContext;
       const prompt =
         analysisKind === "prompt"
           ? buildReversePromptInstruction(asset, contentNote)
-          : buildMetadataInstruction(asset, modality, contentNote, Boolean(imagePaths?.length));
+          : buildMetadataInstruction(
+              asset,
+              modality,
+              contentNote,
+              Boolean(imagePaths?.length),
+              paletteHint,
+            );
 
       return await this.#runPrompt(prompt, imagePaths);
     } finally {
@@ -567,12 +1091,7 @@ export class LoomPersonalAssetAnalysisService {
     }
   }
 
-  async #executeJob(job: {
-    id: string;
-    assetId: string;
-    versionId: string;
-    kind: LoomPersonalAssetAnalysisKind;
-  }): Promise<void> {
+  async #executeSingleJob(job: ClaimedAnalysisJob): Promise<void> {
     try {
       const asset = this.#store.read(job.assetId);
       if (asset.deletedAt) {
@@ -584,6 +1103,28 @@ export class LoomPersonalAssetAnalysisService {
       let imageDimensions: { readonly width?: number; readonly height?: number } | undefined;
       if (asset.versions.length > 0) {
         const { version, bytes } = this.#store.content(asset.id, job.versionId);
+        // L0 hash deduplication for single metadata jobs as well.
+        if (job.kind === "metadata" && !job.overwriteExisting && version.hash) {
+          const duplicate = this.#store.findAnalyzedByHash(version.hash, asset.id);
+          if (duplicate) {
+            const updated = this.#store.applyAnalysisMetadata(
+              asset.id,
+              job.versionId,
+              {
+                description: duplicate.description,
+                style: duplicate.style,
+                usage: duplicate.usage,
+                aiTags: duplicate.aiTags,
+                ocrText: duplicate.ocrText,
+                taxonomy: duplicate.taxonomy,
+              },
+              { overwriteExisting: false },
+            );
+            this.#store.completeAnalysisJob(job.id);
+            if (updated) this.#onAssetAnalyzed?.(updated);
+            return;
+          }
+        }
         payload = { mime: version.mime, filename: version.filename, bytes };
         if (version.imageMetadata?.width && version.imageMetadata?.height) {
           imageDimensions = {
@@ -593,15 +1134,32 @@ export class LoomPersonalAssetAnalysisService {
         }
       }
 
-      const rawOutput = await this.#executePromptForAsset(asset, job.kind, payload);
+      const visual = payload ? await this.#resolveVisualBytesForAsset(asset, payload) : null;
+      const palette =
+        visual && this.#extractPalette
+          ? await this.#extractPalette(visual.bytes).catch(() => null)
+          : null;
+      if (palette && palette.colors.length > 0 && job.kind === "metadata") {
+        this.#store.updateImageColors(asset.id, job.versionId, palette.colors);
+      }
+
+      const rawOutput = await this.#executePromptForAsset(asset, job.kind, payload, {
+        visual,
+        palette,
+      });
       if (job.kind === "prompt") {
         const promptText = extractPromptText(rawOutput, this.#locale);
-        this.#store.applyAnalysisPrompt(asset.id, job.versionId, promptText);
+        const updated = this.#store.applyAnalysisPrompt(asset.id, job.versionId, promptText);
+        this.#store.completeAnalysisJob(job.id);
+        if (updated) this.#onAssetAnalyzed?.(updated);
       } else {
         const parsed = parseAnalysisMetadataJson(rawOutput, this.#locale, imageDimensions);
-        this.#store.applyAnalysisMetadata(asset.id, job.versionId, parsed);
+        const updated = this.#store.applyAnalysisMetadata(asset.id, job.versionId, parsed, {
+          overwriteExisting: job.overwriteExisting,
+        });
+        this.#store.completeAnalysisJob(job.id);
+        if (updated) this.#onAssetAnalyzed?.(updated);
       }
-      this.#store.completeAnalysisJob(job.id);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.#store.failAnalysisJob(

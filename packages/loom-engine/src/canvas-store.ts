@@ -1628,6 +1628,12 @@ function mergeJsonValues(
         merged[key] = localVal;
         continue;
       }
+      if (sameJsonValue(baseRecord[key], localVal)) {
+        if (!Object.hasOwn(remoteRecord, key)) {
+          delete merged[key];
+        }
+        continue;
+      }
       merged[key] = mergeJsonValues(baseRecord[key], localVal, remoteRecord[key]);
     }
     return merged;
@@ -1846,6 +1852,7 @@ function expireStaleAiGeneratingCards(
   state: LoomCanvasRecord,
   nowMs: number,
   locale?: string | null,
+  isCardActive?: (cardId: string) => boolean,
 ): LoomCanvasRecord | null {
   const basicNodes = Array.isArray(state.workbenchBasicNodes)
     ? (state.workbenchBasicNodes as LoomCanvasRecord[])
@@ -1862,15 +1869,23 @@ function expireStaleAiGeneratingCards(
   const nextNodes = basicNodes.map((node) => {
     if (!isDynamicRecord(node)) return node;
     const gen = isDynamicRecord(node.generation) ? node.generation : null;
-    if (!gen || gen.status !== "running") return node;
+    if (gen?.status !== "running") return node;
     const requestId = typeof gen.requestId === "string" ? gen.requestId : "";
     if (!requestId.startsWith("ai-")) return node;
+
+    const nodeId = typeof node.id === "string" ? node.id : "";
+    if (nodeId && isCardActive?.(nodeId)) {
+      return node;
+    }
 
     const startedAt =
       typeof gen.startedAt === "number" && Number.isFinite(gen.startedAt)
         ? gen.startedAt
         : fallbackAt;
-    if (startedAt > 0 && nowMs - startedAt < STALE_AI_GENERATING_MS) {
+    const heartbeatAt =
+      typeof gen.heartbeatAt === "number" && Number.isFinite(gen.heartbeatAt) ? gen.heartbeatAt : 0;
+    const lastActiveAt = Math.max(startedAt, heartbeatAt);
+    if (lastActiveAt > 0 && nowMs - lastActiveAt < STALE_AI_GENERATING_MS) {
       return node;
     }
 
@@ -2014,18 +2029,32 @@ function stampAiTouched(
   };
 }
 
+type QueuedAiCanvasAction =
+  | { type: "refresh-downstream" | "run-node"; nodeId: string; onlyStale?: boolean }
+  | {
+      type: "viewport";
+      mode: "fit_view" | "zoom_in" | "zoom_out" | "zoom_to" | "focus";
+      zoom?: number;
+      nodeIds?: string[];
+      select?: boolean;
+    }
+  | {
+      type: "view-settings";
+      background?: "dots" | "grid" | "none";
+      tone?: "default" | "warm-gray" | "cool-gray";
+      connectionsVisible?: boolean;
+    };
+
 function enqueueAiCanvasAction(
   state: LoomCanvasRecord,
-  action: { type: "refresh-downstream" | "run-node"; nodeId: string; onlyStale?: boolean },
+  action: QueuedAiCanvasAction,
 ): LoomCanvasRecord {
   const existing = Array.isArray(state.loomAiActionQueue)
     ? state.loomAiActionQueue.filter((item): item is LoomCanvasRecord => isDynamicRecord(item))
     : [];
   const nextEntry: LoomCanvasRecord = {
     id: `act-${randomUUID().slice(0, 8)}`,
-    type: action.type,
-    nodeId: action.nodeId,
-    ...(action.onlyStale !== undefined ? { onlyStale: action.onlyStale } : {}),
+    ...action,
     at: Date.now(),
   };
   return {
@@ -2463,6 +2492,15 @@ export function applyQueuedOp(
         if (file) updated.projectFilePath = file;
         if (status === "done" || file) {
           updated = omitRecordKey(updated, "generation");
+          if (item.kind === "page") {
+            const prevArtifact = isDynamicRecord(updated.artifact)
+              ? toCanvasRecord(updated.artifact)
+              : {};
+            updated.artifact = {
+              ...prevArtifact,
+              status: "ready",
+            };
+          }
         }
       }
 
@@ -2702,6 +2740,9 @@ export function applyQueuedOp(
             : pickLoomText(locale, "网页成果", "Webpage"),
       text: typeof rawOp.text === "string" ? rawOp.text : "",
       ...(file && status !== "generating" ? { projectFilePath: file } : {}),
+      ...(file && status !== "generating" && status !== "failed"
+        ? { artifact: { status: "ready" } }
+        : {}),
       sourceMime: "text/html",
       ...(status === "generating"
         ? {
@@ -3549,6 +3590,172 @@ export function applyQueuedOp(
     return changed ? stampAiTouched({ ...state, workbenchInstances: nextInstances }, [id]) : null;
   }
 
+  if (opType === "resize") {
+    const id = typeof rawOp.id === "string" ? rawOp.id : "";
+    const hasW = typeof rawOp.width === "number" && Number.isFinite(rawOp.width) && rawOp.width > 0;
+    const hasH =
+      typeof rawOp.height === "number" && Number.isFinite(rawOp.height) && rawOp.height > 0;
+    if (!id || (!hasW && !hasH)) return null;
+    const patchSize = (item: LoomCanvasRecord): LoomCanvasRecord => ({
+      ...item,
+      ...(hasW ? { width: Math.max(80, Math.round(rawOp.width as number)) } : {}),
+      ...(hasH ? { height: Math.max(80, Math.round(rawOp.height as number)) } : {}),
+    });
+    let changed = false;
+    const nextNodes = basicNodes.map((item) => {
+      if (item.id !== id) return item;
+      changed = true;
+      return patchSize(item);
+    });
+    if (changed) return stampAiTouched({ ...state, workbenchBasicNodes: nextNodes }, [id]);
+    const nextImages = images.map((item) => {
+      if (item.id !== id) return item;
+      changed = true;
+      return patchSize(item);
+    });
+    if (changed) return stampAiTouched({ ...state, workbenchImages: nextImages }, [id]);
+    const nextInstances = instances.map((item) => {
+      if (item.id !== id) return item;
+      changed = true;
+      return patchSize(item);
+    });
+    return changed ? stampAiTouched({ ...state, workbenchInstances: nextInstances }, [id]) : null;
+  }
+
+  if (opType === "rename") {
+    const id = typeof rawOp.id === "string" ? rawOp.id : "";
+    const title = typeof rawOp.title === "string" ? rawOp.title.trim() : "";
+    if (!id || !title) return null;
+    let changed = false;
+    const nextNodes = basicNodes.map((item) => {
+      if (item.id !== id) return item;
+      changed = true;
+      return { ...item, title };
+    });
+    if (changed) return stampAiTouched({ ...state, workbenchBasicNodes: nextNodes }, [id]);
+    const nextImages = images.map((item) => {
+      if (item.id !== id) return item;
+      changed = true;
+      return { ...item, title };
+    });
+    if (changed) return stampAiTouched({ ...state, workbenchImages: nextImages }, [id]);
+    const nextInstances = instances.map((item) => {
+      if (item.id !== id) return item;
+      changed = true;
+      return { ...item, label: title };
+    });
+    return changed ? stampAiTouched({ ...state, workbenchInstances: nextInstances }, [id]) : null;
+  }
+
+  if (opType === "duplicate") {
+    const id = typeof rawOp.id === "string" ? rawOp.id : "";
+    if (!id) return null;
+    const offsetX =
+      typeof rawOp.offsetX === "number" && Number.isFinite(rawOp.offsetX) ? rawOp.offsetX : 48;
+    const offsetY =
+      typeof rawOp.offsetY === "number" && Number.isFinite(rawOp.offsetY) ? rawOp.offsetY : 48;
+    const explicitTitle =
+      typeof rawOp.title === "string" && rawOp.title.trim() ? rawOp.title.trim() : undefined;
+    const explicitNewId =
+      typeof rawOp.newId === "string" && rawOp.newId.trim() ? rawOp.newId.trim() : undefined;
+
+    const srcNode = basicNodes.find((item) => item.id === id);
+    if (srcNode) {
+      const kind = typeof srcNode.kind === "string" ? srcNode.kind : "card";
+      const cloneId = explicitNewId ?? `basic-${kind}-${randomUUID().slice(0, 8)}`;
+      const baseTitle = typeof srcNode.title === "string" ? srcNode.title : "Card";
+      const cloned: LoomCanvasRecord = omitRecordKey(
+        {
+          ...srcNode,
+          id: cloneId,
+          title: explicitTitle ?? `${baseTitle} (副本)`,
+          x: finiteNumber(srcNode.x, 80) + offsetX,
+          y: finiteNumber(srcNode.y, 80) + offsetY,
+        },
+        "generation",
+      );
+      return stampAiTouched(
+        { ...state, workbenchBasicNodes: [...basicNodes, cloned] },
+        [cloneId],
+        "creating",
+      );
+    }
+
+    const srcImg = images.find((item) => item.id === id);
+    if (srcImg) {
+      const cloneId = explicitNewId ?? `image-${randomUUID().slice(0, 8)}`;
+      const baseTitle = typeof srcImg.title === "string" ? srcImg.title : "Image";
+      const cloned: LoomCanvasRecord = omitRecordKey(
+        {
+          ...srcImg,
+          id: cloneId,
+          title: explicitTitle ?? `${baseTitle} (副本)`,
+          x: finiteNumber(srcImg.x, 80) + offsetX,
+          y: finiteNumber(srcImg.y, 80) + offsetY,
+        },
+        "generation",
+      );
+      return stampAiTouched(
+        { ...state, workbenchImages: [...images, cloned] },
+        [cloneId],
+        "creating",
+      );
+    }
+    return null;
+  }
+
+  if (opType === "viewport") {
+    const mode = typeof rawOp.mode === "string" ? rawOp.mode : "";
+    if (
+      mode !== "fit_view" &&
+      mode !== "zoom_in" &&
+      mode !== "zoom_out" &&
+      mode !== "zoom_to" &&
+      mode !== "focus"
+    ) {
+      return null;
+    }
+    const rawZoom =
+      typeof rawOp.zoom === "number" && Number.isFinite(rawOp.zoom)
+        ? Math.max(0.1, Math.min(3, rawOp.zoom))
+        : undefined;
+    const nodeIds = Array.isArray(rawOp.nodeIds)
+      ? rawOp.nodeIds.filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+      : [];
+    if (mode === "zoom_to" && rawZoom === undefined) return null;
+    if (mode === "focus" && nodeIds.length === 0) return null;
+    const select = typeof rawOp.select === "boolean" ? rawOp.select : undefined;
+    return enqueueAiCanvasAction(state, {
+      type: "viewport",
+      mode,
+      ...(rawZoom !== undefined ? { zoom: rawZoom } : {}),
+      ...(nodeIds.length > 0 ? { nodeIds } : {}),
+      ...(select !== undefined ? { select } : {}),
+    });
+  }
+
+  if (opType === "view-settings") {
+    const background =
+      rawOp.background === "dots" || rawOp.background === "grid" || rawOp.background === "none"
+        ? rawOp.background
+        : undefined;
+    const tone =
+      rawOp.tone === "default" || rawOp.tone === "warm-gray" || rawOp.tone === "cool-gray"
+        ? rawOp.tone
+        : undefined;
+    const connectionsVisible =
+      typeof rawOp.connectionsVisible === "boolean" ? rawOp.connectionsVisible : undefined;
+    if (background === undefined && tone === undefined && connectionsVisible === undefined) {
+      return null;
+    }
+    return enqueueAiCanvasAction(state, {
+      type: "view-settings",
+      ...(background !== undefined ? { background } : {}),
+      ...(tone !== undefined ? { tone } : {}),
+      ...(connectionsVisible !== undefined ? { connectionsVisible } : {}),
+    });
+  }
+
   if (opType === "group") {
     const memberIds = Array.isArray(rawOp.memberIds)
       ? rawOp.memberIds.filter(
@@ -3881,12 +4088,14 @@ export function applyQueuedOp(
     const emptiedGroupIds = new Set<string>();
     const nextGroups = groups
       .filter((item) => item.id !== id)
-      .map((item): LoomCanvasRecord => ({
-        ...item,
-        ...(Array.isArray(item.memberIds)
-          ? { memberIds: item.memberIds.filter((member) => member !== id) }
-          : {}),
-      }))
+      .map(
+        (item): LoomCanvasRecord => ({
+          ...item,
+          ...(Array.isArray(item.memberIds)
+            ? { memberIds: item.memberIds.filter((member) => member !== id) }
+            : {}),
+        }),
+      )
       .filter((item) => {
         if (Array.isArray(item.memberIds) && item.memberIds.length === 0) {
           if (typeof item.id === "string" && item.id) emptiedGroupIds.add(item.id);
@@ -3896,12 +4105,14 @@ export function applyQueuedOp(
       });
     const nextImageGroups = imageGroups
       .filter((item) => item.id !== id)
-      .map((item): LoomCanvasRecord => ({
-        ...item,
-        ...(Array.isArray(item.memberIds)
-          ? { memberIds: item.memberIds.filter((member) => member !== id) }
-          : {}),
-      }))
+      .map(
+        (item): LoomCanvasRecord => ({
+          ...item,
+          ...(Array.isArray(item.memberIds)
+            ? { memberIds: item.memberIds.filter((member) => member !== id) }
+            : {}),
+        }),
+      )
       .filter((item) => {
         if (Array.isArray(item.memberIds) && item.memberIds.length === 0) {
           if (typeof item.id === "string" && item.id) emptiedGroupIds.add(item.id);
@@ -4339,8 +4550,86 @@ export class LoomCanvasStore {
   private readonly fileWrittenListeners = new Set<
     (event: { agentId: string; path: string; mtimeMs: number; size: number }) => void
   >();
+  private readonly activeAiGenerations = new Map<string, number>();
 
   constructor(private readonly resolveWorkspacePath: (agentId: string) => string | null) {}
+
+  trackActiveAiGeneration(agentId: string, projectId: string, cardId: string): () => void {
+    const cleanCardId = cardId.trim();
+    if (!cleanCardId) return () => undefined;
+    let scopeKey = agentId;
+    try {
+      scopeKey = this.workspaceRoot(agentId);
+    } catch {
+      scopeKey = agentId;
+    }
+    const targetProjectId = sanitizeProjectId(projectId) ?? DEFAULT_PROJECT_ID;
+    const entryKey = `${scopeKey}::${targetProjectId}::${cleanCardId}`;
+    this.activeAiGenerations.set(entryKey, (this.activeAiGenerations.get(entryKey) ?? 0) + 1);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const next = (this.activeAiGenerations.get(entryKey) ?? 1) - 1;
+      if (next <= 0) {
+        this.activeAiGenerations.delete(entryKey);
+      } else {
+        this.activeAiGenerations.set(entryKey, next);
+      }
+    };
+  }
+
+  async touchAiGenerationHeartbeat(
+    agentId: string,
+    projectId: string | undefined,
+    cardId: string,
+  ): Promise<void> {
+    const cleanCardId = cardId.trim();
+    if (!cleanCardId) return;
+    await this.withLock(agentId, async () => {
+      const root = this.workspaceRoot(agentId);
+      const { projectId: targetProjectId } = await this.resolveTargetProjectLocked(root, projectId);
+      const release = this.trackActiveAiGeneration(agentId, targetProjectId, cleanCardId);
+      let current: PersistedCanvasFile;
+      try {
+        current = await this.readAndDrainLocked(root, targetProjectId);
+      } finally {
+        release();
+      }
+      const basicNodes = Array.isArray(current.state.workbenchBasicNodes)
+        ? (current.state.workbenchBasicNodes as LoomCanvasRecord[])
+        : null;
+      if (!basicNodes || basicNodes.length === 0) return;
+
+      const nowMs = Date.now();
+      let updated = false;
+      const nextNodes = basicNodes.map((node) => {
+        if (!isDynamicRecord(node) || node.id !== cleanCardId) return node;
+        const gen = isDynamicRecord(node.generation) ? node.generation : null;
+        if (gen?.status !== "running") return node;
+        updated = true;
+        return {
+          ...node,
+          generation: {
+            ...gen,
+            heartbeatAt: nowMs,
+          },
+        };
+      });
+      if (!updated) return;
+
+      await this.writeCanvasFileLocked(root, targetProjectId, {
+        version: 1,
+        projectId: targetProjectId,
+        updatedAt: new Date(nowMs).toISOString(),
+        revision: current.revision,
+        state: {
+          ...current.state,
+          workbenchBasicNodes: nextNodes,
+        },
+      });
+    });
+  }
 
   onFileWritten(
     listener: (event: { agentId: string; path: string; mtimeMs: number; size: number }) => void,
@@ -4686,8 +4975,12 @@ export class LoomCanvasStore {
         projects: nextProjects,
       });
       if (cleanId === DEFAULT_PROJECT_ID) {
-        await rm(join(root, DESIGNPOD_DIR, CANVAS_STATE_FILE), { force: true }).catch(() => undefined);
-        await rm(join(root, DESIGNPOD_DIR, PROJECT_META_FILE), { force: true }).catch(() => undefined);
+        await rm(join(root, DESIGNPOD_DIR, CANVAS_STATE_FILE), { force: true }).catch(
+          () => undefined,
+        );
+        await rm(join(root, DESIGNPOD_DIR, PROJECT_META_FILE), { force: true }).catch(
+          () => undefined,
+        );
         await rm(join(root, DESIGNPOD_DIR, CANVAS_OPS_DIR), { recursive: true, force: true }).catch(
           () => undefined,
         );
@@ -5304,7 +5597,12 @@ export class LoomCanvasStore {
     }
 
     if (opFiles.length === 0) {
-      const expired = expireStaleAiGeneratingCards(doc.state, Date.now(), locale);
+      const expired = expireStaleAiGeneratingCards(
+        doc.state,
+        Date.now(),
+        locale,
+        (cardId) => (this.activeAiGenerations.get(`${root}::${projectId}::${cardId}`) ?? 0) > 0,
+      );
       const healed = pruneEmptyGhostGroups(expired ?? doc.state) ?? expired;
       if (healed) {
         doc = {

@@ -4,17 +4,25 @@ import { access, mkdir, mkdtemp, readdir, readFile, rm, stat } from "node:fs/pro
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import type { LoomMediaCliStatus } from "@designpod/canvas-contracts/ipc";
+import type { LoomMediaCliProviderId, LoomMediaCliStatus } from "@designpod/canvas-contracts/ipc";
 import {
   readCliConfigMtimeMs,
   readDisabledCliProvidersFromDisk,
 } from "../workspace-settings-reader.js";
 import type {
   LoomMediaCliAdapter,
+  LoomMediaCliProbeResult,
   LoomMediaCliRenderInput,
   LoomMediaCliRenderResult,
   LoomMediaCliVideoRenderInput,
 } from "./cli-adapter.js";
+import type { ExtraMediaCliProviderId } from "./media-cli-drivers.js";
+import {
+  EXTRA_MEDIA_CLI_PROVIDER_IDS,
+  probeExtraMediaCli,
+  runExtraMediaCliImage,
+  runExtraMediaCliVideo,
+} from "./media-cli-drivers.js";
 
 const execFileAsync = promisify(execFile);
 const PROBE_CACHE_TTL_MS = 60_000;
@@ -26,7 +34,7 @@ export interface LocalCliMediaAdapterDeps {
   readonly execFileImpl: (
     file: string,
     args: readonly string[],
-    opts: { env: NodeJS.ProcessEnv; timeout: number },
+    opts: { env: NodeJS.ProcessEnv; timeout: number; cwd?: string },
   ) => Promise<{ stdout: string; stderr: string }>;
   readonly spawnImpl: (
     command: string,
@@ -38,6 +46,7 @@ export interface LocalCliMediaAdapterDeps {
       stdio: ["pipe", "pipe", "pipe"];
     },
   ) => ChildProcess;
+  readonly fetchImpl?: typeof fetch;
   readonly env: NodeJS.ProcessEnv;
   readonly homedir: () => string;
 }
@@ -45,7 +54,7 @@ export interface LocalCliMediaAdapterDeps {
 export interface LocalCliMediaAdapterOptions {
   readonly dataDir?: string;
   readonly resolveProviderEnv?: (
-    providerId: "codex" | "grok-cli",
+    providerId: LoomMediaCliProviderId,
   ) => Promise<Record<string, string>> | Record<string, string>;
   readonly deps?: Partial<LocalCliMediaAdapterDeps>;
 }
@@ -62,7 +71,12 @@ interface GrokAdapterState {
 const DEFAULT_GROK_FAST_MODEL = "grok-4.7-build-fast";
 
 function augmentedEnv(baseEnv: NodeJS.ProcessEnv, home: string): NodeJS.ProcessEnv {
-  const extraPaths = [path.join(home, ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin"];
+  const extraPaths = [
+    path.join(home, ".local", "bin"),
+    path.join(home, ".dreamina_cli"),
+    "/opt/homebrew/bin",
+    "/usr/local/bin",
+  ];
   const current = (baseEnv.PATH ?? "").split(path.delimiter).filter(Boolean);
   const merged = [...new Set([...extraPaths, ...current])].join(path.delimiter);
   return { ...baseEnv, PATH: merged };
@@ -659,7 +673,10 @@ async function resolveGrokMediaOutputPath(
   home: string,
 ): Promise<string | null> {
   const excludedPaths = new Set(
-    (referencePaths ?? []).map((item) => item.trim()).filter(Boolean).map((item) => path.resolve(item)),
+    (referencePaths ?? [])
+      .map((item) => item.trim())
+      .filter(Boolean)
+      .map((item) => path.resolve(item)),
   );
   // 1. Prefer outputs written directly into workDir (preserves compatibility with custom scripts/tests).
   const direct = await findNewestMediaInDir(workDir, filePattern, preferPattern);
@@ -1117,6 +1134,7 @@ export function createLocalCliMediaAdapter(
       options.deps?.execFileImpl ?? ((file, args, opts) => execFileAsync(file, [...args], opts)),
     spawnImpl:
       options.deps?.spawnImpl ?? ((command, args, opts) => spawn(command, [...args], opts)),
+    ...(options.deps?.fetchImpl ? { fetchImpl: options.deps.fetchImpl } : {}),
     env: options.deps?.env ?? process.env,
     homedir: options.deps?.homedir ?? os.homedir,
   };
@@ -1132,17 +1150,20 @@ export function createLocalCliMediaAdapter(
   let cached: {
     at: number;
     configMtimeMs: number | null;
-    result: { codex: LoomMediaCliStatus; grok: LoomMediaCliStatus };
+    result: LoomMediaCliProbeResult;
   } | null = null;
-  let inFlightProbe: Promise<{ codex: LoomMediaCliStatus; grok: LoomMediaCliStatus }> | null = null;
+  let inFlightProbe: Promise<LoomMediaCliProbeResult> | null = null;
 
-  const isDisabledInSettings = (providerId: "codex" | "grok-cli"): boolean => {
+  const isDisabledInSettings = (providerId: LoomMediaCliProviderId): boolean => {
     const disabled = readDisabledCliProvidersFromDisk(options.dataDir);
     if (providerId === "codex") return disabled.has("codex");
-    return disabled.has("grok") || disabled.has("grok-cli");
+    if (providerId === "grok-cli") return disabled.has("grok") || disabled.has("grok-cli");
+    return disabled.has(providerId);
   };
 
-  const buildProviderEnv = async (providerId: "codex" | "grok-cli"): Promise<NodeJS.ProcessEnv> => {
+  const buildProviderEnv = async (
+    providerId: LoomMediaCliProviderId,
+  ): Promise<NodeJS.ProcessEnv> => {
     const extra = options.resolveProviderEnv ? await options.resolveProviderEnv(providerId) : {};
     return augmentedEnv({ ...deps.env, ...extra }, deps.homedir());
   };
@@ -1163,19 +1184,32 @@ export function createLocalCliMediaAdapter(
         return inFlightProbe;
       }
       const runProbe = (async () => {
-        const [codexEnv, grokEnv] = await Promise.all([
+        const [codexEnv, grokEnv, ...extraEnvs] = await Promise.all([
           buildProviderEnv("codex"),
           buildProviderEnv("grok-cli"),
+          ...EXTRA_MEDIA_CLI_PROVIDER_IDS.map((id) => buildProviderEnv(id)),
         ]);
-        const [rawCodex, rawGrok] = await Promise.all([
+        const [rawCodex, rawGrok, ...extraStatuses] = await Promise.all([
           isDisabledInSettings("codex")
             ? Promise.resolve<LoomMediaCliStatus>({ available: false, message: "已在设置中停用" })
             : probeCodexCli(codexEnv, deps),
           isDisabledInSettings("grok-cli")
             ? Promise.resolve<LoomMediaCliStatus>({ available: false, message: "已在设置中停用" })
             : probeGrokCli(grokEnv, deps),
+          ...EXTRA_MEDIA_CLI_PROVIDER_IDS.map((id, idx) =>
+            isDisabledInSettings(id)
+              ? Promise.resolve<LoomMediaCliStatus>({ available: false, message: "已在设置中停用" })
+              : probeExtraMediaCli(id, extraEnvs[idx]!, deps),
+          ),
         ]);
-        const result = { codex: rawCodex, grok: rawGrok };
+        const providers: Partial<Record<LoomMediaCliProviderId, LoomMediaCliStatus>> = {
+          codex: rawCodex,
+          "grok-cli": rawGrok,
+        };
+        EXTRA_MEDIA_CLI_PROVIDER_IDS.forEach((id, idx) => {
+          providers[id] = extraStatuses[idx]!;
+        });
+        const result: LoomMediaCliProbeResult = { codex: rawCodex, grok: rawGrok, providers };
         cached = { at: Date.now(), configMtimeMs: currentMtime, result };
         return result;
       })();
@@ -1200,13 +1234,80 @@ export function createLocalCliMediaAdapter(
       if (isDisabledInSettings("grok-cli")) {
         throw new Error("Grok CLI 已在设置中停用，请重新启用或切换其他媒体引擎。");
       }
-      return runGrokMediaGeneration("image", input, await buildProviderEnv("grok-cli"), deps, grokState);
+      return runGrokMediaGeneration(
+        "image",
+        input,
+        await buildProviderEnv("grok-cli"),
+        deps,
+        grokState,
+      );
     },
     renderGrokVideo: async (input) => {
       if (isDisabledInSettings("grok-cli")) {
         throw new Error("Grok CLI 已在设置中停用，请重新启用或切换其他媒体引擎。");
       }
-      return runGrokMediaGeneration("video", input, await buildProviderEnv("grok-cli"), deps, grokState);
+      return runGrokMediaGeneration(
+        "video",
+        input,
+        await buildProviderEnv("grok-cli"),
+        deps,
+        grokState,
+      );
+    },
+    renderCliImage: async (providerId, input) => {
+      if (providerId === "codex") {
+        if (isDisabledInSettings("codex")) {
+          throw new Error("Codex CLI 已在设置中停用，请重新启用或切换其他媒体引擎。");
+        }
+        return runCodexImageGeneration(input, await buildProviderEnv("codex"), deps, codexState);
+      }
+      if (providerId === "grok-cli") {
+        if (isDisabledInSettings("grok-cli")) {
+          throw new Error("Grok CLI 已在设置中停用，请重新启用或切换其他媒体引擎。");
+        }
+        return runGrokMediaGeneration(
+          "image",
+          input,
+          await buildProviderEnv("grok-cli"),
+          deps,
+          grokState,
+        );
+      }
+      if (isDisabledInSettings(providerId)) {
+        throw new Error(`${providerId} 已在设置中停用，请重新启用或切换其他媒体引擎。`);
+      }
+      return runExtraMediaCliImage(
+        providerId as ExtraMediaCliProviderId,
+        input,
+        await buildProviderEnv(providerId),
+        deps,
+      );
+    },
+    renderCliVideo: async (providerId, input) => {
+      if (providerId === "codex") {
+        throw new Error("Codex CLI 暂不支持视频生成。");
+      }
+      if (providerId === "grok-cli") {
+        if (isDisabledInSettings("grok-cli")) {
+          throw new Error("Grok CLI 已在设置中停用，请重新启用或切换其他媒体引擎。");
+        }
+        return runGrokMediaGeneration(
+          "video",
+          input,
+          await buildProviderEnv("grok-cli"),
+          deps,
+          grokState,
+        );
+      }
+      if (isDisabledInSettings(providerId)) {
+        throw new Error(`${providerId} 已在设置中停用，请重新启用或切换其他媒体引擎。`);
+      }
+      return runExtraMediaCliVideo(
+        providerId as ExtraMediaCliProviderId,
+        input,
+        await buildProviderEnv(providerId),
+        deps,
+      );
     },
   };
 }

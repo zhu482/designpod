@@ -122,7 +122,7 @@ async function loomBotSkills(ctx: RunContext, call: ToolCall) {
 
     if (missing.length > 0) {
       return call.finish({
-        error: `Skill(s) not installed locally: ${missing.join(", ")}. Marketplace skills stay isolated until explicitly installed via loom_skill_marketplace(action='install'), or create a custom local skill via skill_create.`,
+        error: `Skill(s) not installed locally: ${missing.join(", ")}. Marketplace skills stay isolated until explicitly installed via loom_skills(action='install'), or create a custom local skill via skill_create.`,
       });
     }
 
@@ -151,7 +151,7 @@ async function loomBotSkills(ctx: RunContext, call: ToolCall) {
     });
   }
 
-  return call.finish({ error: `Unsupported loom_bot_skills action: ${action}` });
+  return call.finish({ error: `Unsupported loom_skills bot action: ${action}` });
 }
 
 function matchesMarketplaceItem(
@@ -330,7 +330,7 @@ async function loomSkillMarketplace(ctx: RunContext, call: ToolCall) {
           categoryLabel: catalogItem?.categoryLabel ?? "",
         },
         message:
-          "Ask the user to confirm installing this marketplace skill into their local space library, then re-call loom_skill_marketplace(action='install', slug, confirm=true).",
+          "Ask the user to confirm installing this marketplace skill into their local space library, then re-call loom_skills(action='install', slug, confirm=true).",
       });
     }
 
@@ -389,10 +389,22 @@ async function loomSkillMarketplace(ctx: RunContext, call: ToolCall) {
     });
   }
 
-  return call.finish({ error: `Unsupported loom_skill_marketplace action: ${action}` });
+  return call.finish({ error: `Unsupported loom_skills marketplace action: ${action}` });
+}
+
+async function loomSkills(ctx: RunContext, call: ToolCall) {
+  const action = typeof call.args.action === "string" ? call.args.action.trim() : "";
+  if (action === "list" || action === "assign" || action === "unassign") {
+    return loomBotSkills(ctx, call);
+  }
+  if (action === "search" || action === "preview" || action === "install") {
+    return loomSkillMarketplace(ctx, call);
+  }
+  return call.finish({
+    error: `Unsupported loom_skills action: "${action || "(empty)"}". Use list, assign, unassign, search, preview, or install.`,
+  });
 }
 
 export const loomSkillsToolHandlers: ToolHandlers = {
-  loom_bot_skills: loomBotSkills,
-  loom_skill_marketplace: loomSkillMarketplace,
+  loom_skills: loomSkills,
 };

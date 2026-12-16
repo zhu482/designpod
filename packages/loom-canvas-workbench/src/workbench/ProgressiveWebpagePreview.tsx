@@ -4,6 +4,7 @@ import React from "react";
 import { useCanvasLocale } from "../platform/canvas-locale";
 import type { CardPolishingStatus, ProgressiveHtmlStreamEntry } from "./progressive-html-morph";
 import {
+  measureDocumentContentHeight,
   morphProgressiveDocument,
   PROGRESSIVE_IFRAME_SHELL_HTML,
   progressiveHtmlStreamStore,
@@ -70,7 +71,7 @@ export function ProgressiveWebpagePreview({
   const [webHeight, setWebHeight] = React.useState<number>(DEFAULT_WEB_DESIGN_HEIGHT);
   const heightCbRef = React.useRef(onContentHeightChange);
   heightCbRef.current = onContentHeightChange;
-  const measuringRef = React.useRef(false);
+  const lastReportedHeightRef = React.useRef<number>(DEFAULT_WEB_DESIGN_HEIGHT);
   const latestHtmlRef = React.useRef(html);
   latestHtmlRef.current = html;
 
@@ -109,36 +110,21 @@ export function ProgressiveWebpagePreview({
 
   const measureDocumentHeight = React.useCallback(
     (doc: Document) => {
-      if (measuringRef.current) return;
       const rawHtml = latestHtmlRef.current;
-      // Skip height expansion while an author <style> block is still mid-stream/unclosed,
-      // otherwise raw unstyled DOM/SVGs temporarily inflate scrollHeight far past the styled page.
+      // Skip height updates while an author <style> block is still mid-stream/unclosed or
+      // before any rendered content exists, so unstyled markup never inflates card height.
       const styleOpens = rawHtml.match(/<style\b/gi)?.length ?? 0;
       const styleCloses = rawHtml.match(/<\/style>/gi)?.length ?? 0;
       if (styleOpens > styleCloses) return;
-      const frame = frameRef.current;
-      measuringRef.current = true;
+      if (!doc.body || doc.body.children.length === 0) return;
       try {
-        // Probe at fold height synchronously before paint so 100vh rules and
-        // documentElement.scrollHeight (>= iframe.clientHeight) never ratchet upward.
-        if (frame) {
-          frame.style.height = `${foldHeight}px`;
-        }
-        const bodyH = Math.max(
-          doc.body?.scrollHeight ?? 0,
-          doc.documentElement?.scrollHeight ?? 0,
-          foldHeight,
-        );
-        const clamped = Math.min(Math.max(foldHeight, Math.round(bodyH)), 16000);
-        if (frame) {
-          frame.style.height = `${clamped}px`;
-        }
-        setWebHeight((prev) => (Math.abs(prev - clamped) <= 16 ? prev : clamped));
+        const clamped = measureDocumentContentHeight(doc, foldHeight, 16000);
+        if (Math.abs(clamped - lastReportedHeightRef.current) <= 8) return;
+        lastReportedHeightRef.current = clamped;
+        setWebHeight((prev) => (Math.abs(prev - clamped) <= 8 ? prev : clamped));
         heightCbRef.current?.(clamped);
       } catch {
         // Ignore measurement errors during unload.
-      } finally {
-        measuringRef.current = false;
       }
     },
     [foldHeight],
@@ -157,14 +143,25 @@ export function ProgressiveWebpagePreview({
     return undefined;
   }, [frameReady, html, imageSlots, presentation, foldHeight, measureDocumentHeight]);
 
-  // Keep streaming height synced when images load or fonts settle inside the live iframe.
+  // Keep streaming height synced when images load or fonts settle inside the live iframe,
+  // coalesced to a single animation frame without ever resizing the iframe to probe.
   React.useEffect(() => {
     if (!frameReady || presentation || typeof ResizeObserver === "undefined") return;
     const doc = frameRef.current?.contentDocument;
     if (!doc?.body) return;
-    const observer = new ResizeObserver(() => measureDocumentHeight(doc));
+    let rafId = 0;
+    const observer = new ResizeObserver(() => {
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        measureDocumentHeight(doc);
+      });
+    });
     observer.observe(doc.body);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, [frameReady, presentation, measureDocumentHeight]);
 
   const scale =

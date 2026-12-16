@@ -67,7 +67,8 @@ describe("parseSelectionResult", () => {
         borrowFromRef: "借鉴编号4的非对称结构网格切割、暗房银盐颗粒质感与左下阶梯巨字字阶反差",
         banFromRef: "严禁带入原图的人物半身与红底色，改用荧光酸绿与石墨黑对撞并微调为3×5斜向网格",
         forbiddenFromRef: ["男性肖像", "原猩红底", "英文专辑名"],
-        subjectScene: "哑光钛金属降噪头戴耳机沿斜轴贯穿石墨黑与酸绿切割网格，耳罩边缘一束冷白硬轮廓光",
+        subjectScene:
+          "哑光钛金属降噪头戴耳机沿斜轴贯穿石墨黑与酸绿切割网格，耳罩边缘一束冷白硬轮廓光",
         materialAndLight: "85mm微距硬光勾勒金属拉丝铣纹与微弱银盐颗粒",
         palette: "石墨黑55% 酸柠绿30% 冷纸白15%",
         headline: "“静界”",
@@ -130,7 +131,13 @@ describe("buildSelectionUserPrompt", () => {
       contactSheet: { name: "sheet.jpg", mimeType: "image/jpeg", data: Buffer.from("x") },
       candidateMeta: [
         { title: "个人品牌棚拍", origin: "personal-library", tone: "light", style: "摄影" },
-        { title: "公共静物参考", origin: "public-inspiration", tone: "light", style: "摄影", paletteSummary: "#F5F2EB(65%)" },
+        {
+          title: "公共静物参考",
+          origin: "public-inspiration",
+          tone: "light",
+          style: "摄影",
+          paletteSummary: "#F5F2EB(65%)",
+        },
       ],
       referenceStrategy: "library_only",
     });
@@ -140,5 +147,26 @@ describe("buildSelectionUserPrompt", () => {
     expect(prompt).toContain("编号 2（公共灵感库）：《公共静物参考》");
     expect(prompt).toContain("纯画面无字");
     expect(prompt).toContain("只参考个人资产库");
+  });
+
+  it("uses neutral origin labels under default auto strategy without biasing toward personal library", () => {
+    const prompt = buildSelectionUserPrompt({
+      userPrompt: "做一张极简茶罐静物图",
+      aspectRatio: "3:4",
+      pureNoText: false,
+      wantsText: false,
+      creativeIdea: "微缩失重宣纸山谷",
+      userAssetCount: 0,
+      contactSheet: { name: "sheet.jpg", mimeType: "image/jpeg", data: Buffer.from("x") },
+      candidateMeta: [
+        { title: "个人品牌棚拍", origin: "personal-library", tone: "light", style: "摄影" },
+        { title: "公共静物参考", origin: "public-inspiration", tone: "light", style: "摄影" },
+      ],
+      referenceStrategy: "auto",
+    });
+
+    expect(prompt).toContain("编号 1（个人资产库）：《个人品牌棚拍》");
+    expect(prompt).not.toContain("【个人资产库优先】");
+    expect(prompt).toContain("编号 2（公共灵感库）：《公共静物参考》");
   });
 });

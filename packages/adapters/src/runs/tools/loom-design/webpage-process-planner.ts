@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import type { WebpageTrack } from "@designpod/studio-engine/web-design";
 import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import { getLogger } from "@designpod/logging";
+import type { WebpageTrack } from "@designpod/studio-engine/web-design";
 import { normalizeReferenceImageForModel } from "../../../media/tool-result-image.js";
 import type {
   ProcessArtifactRole,
@@ -52,6 +52,8 @@ export interface PlanWebpageProcessInput {
   readonly traceId?: string | undefined;
   readonly title: string;
   readonly prompt: string;
+  readonly designBrief?: string | undefined;
+  readonly requirePlanForPause?: boolean | undefined;
   readonly existingHtml?: string | undefined;
   readonly editMode?: string | undefined;
   readonly track?: WebpageTrack | undefined;
@@ -77,6 +79,8 @@ const SITE_SCOPE_RE =
  */
 export function shouldSkipWebpageProcessPlanner(input: {
   readonly prompt: string;
+  readonly designBrief?: string | undefined;
+  readonly requirePlanForPause?: boolean | undefined;
   readonly existingHtml?: string | undefined;
   readonly editMode?: string | undefined;
   readonly upstreamProcessState?: TargetUpstreamProcessState | undefined;
@@ -87,6 +91,17 @@ export function shouldSkipWebpageProcessPlanner(input: {
     input.editMode !== "rewrite" &&
     !upstream?.hasAnyUserModification &&
     !upstream?.hasAnyProcessNodes
+  ) {
+    return true;
+  }
+  // When the main assistant already authored a structured `design_brief`, do not launch a
+  // second blind planner LLM to invent a competing blueprint unless pause-for-confirmation or
+  // user-modified upstream process cards explicitly require planning.
+  if (
+    !input.requirePlanForPause &&
+    !upstream?.hasAnyUserModification &&
+    !upstream?.hasAnyProcessNodes &&
+    (input.designBrief?.trim().length ?? 0) >= 120
   ) {
     return true;
   }
@@ -115,6 +130,7 @@ const WEBPAGE_PROCESS_INSTRUCTIONS = [
   "- When the prompt is a tiny single-screen widget/404/modal/badge tweak or local patch, set `canvasMilestones: []`, `heroImageSlot: null`, and keep `sections` minimal (1–2).",
   "- For a real multi-section landing page, showcase, or software/App workbench, plan 3–7 coherent zones (`sections[]`) matching the reference's real structure (never generic '3-column feature cards' or unrequested CRUD tables!).",
   "- Only include `insightMarkdown` (`# 核心洞察提炼`, 3–5 bullets) when distilling long >=900-char source material.",
+  "- Language lock: Write `positioning`, `sections[].title`, `sections[].layout`, `sections[].copyHook`, and `insightMarkdown` STRICTLY in the same language as the user's request (when the user writes in Chinese, write crisp natural Chinese — NEVER drift into English even if a bound design system is in English). Keep ONLY `imagePrompt` and `heroImageSlot.prompt` in concise English photography terms.",
 ].join("\n");
 
 const VALID_HERO_ASPECTS = new Set(["3:4", "2:3", "16:9", "4:3", "1:1", "3:2", "9:16"]);
@@ -123,6 +139,28 @@ const VALID_HERO_TREATMENTS = new Set([
   "full-bleed-editorial",
   "framed-card",
 ]);
+
+function trimCleanly(raw: string, maxChars: number): string {
+  const clean = raw.trim();
+  if (clean.length <= maxChars) return clean;
+  const slice = clean.slice(0, maxChars);
+  const sentenceBreak = Math.max(
+    slice.lastIndexOf("。"),
+    slice.lastIndexOf("！"),
+    slice.lastIndexOf("？"),
+    slice.lastIndexOf("；"),
+    slice.lastIndexOf(". "),
+    slice.lastIndexOf("; "),
+  );
+  if (sentenceBreak >= Math.floor(maxChars * 0.6)) {
+    return slice.slice(0, sentenceBreak + 1).trim();
+  }
+  const spaceBreak = slice.lastIndexOf(" ");
+  if (spaceBreak >= Math.floor(maxChars * 0.7) && /[A-Za-z0-9]$/.test(slice)) {
+    return `${slice.slice(0, spaceBreak).trimEnd()}…`;
+  }
+  return `${slice.trimEnd()}…`;
+}
 
 function parseHeroImageSlot(raw: unknown): WebpageHeroImageSlot | undefined {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
@@ -213,7 +251,7 @@ export function formatWebpageBlueprintPromptBlock(
     parts.push(
       `<webpage-blueprint${title ? ` title="${title.replaceAll('"', "")}"` : ""}>`,
       markdown.trim(),
-      "严格按上述用户确认的区块顺序、版式结构与信息钩子流式输出整站 HTML。",
+      "按上述区块顺序、版式结构与信息钩子流式输出整站 HTML（如与用户本轮明确要求冲突，以用户要求为准）。",
       "</webpage-blueprint>",
     );
   }
@@ -474,7 +512,7 @@ export async function planWebpageProcessMilestones(
     }
 
     const positioning =
-      typeof parsed.positioning === "string" ? parsed.positioning.trim().slice(0, 240) : "";
+      typeof parsed.positioning === "string" ? trimCleanly(parsed.positioning, 400) : "";
     const sections: WebpagePlannedSection[] = Array.isArray(parsed.sections)
       ? parsed.sections
           .filter(
@@ -486,10 +524,10 @@ export async function planWebpageProcessMilestones(
             title:
               typeof s.title === "string" && s.title.trim() ? s.title.trim() : `区块 ${idx + 1}`,
             role: typeof s.role === "string" && s.role.trim() ? s.role.trim() : "section",
-            layout: typeof s.layout === "string" ? s.layout.trim().slice(0, 160) : "",
-            copyHook: typeof s.copyHook === "string" ? s.copyHook.trim().slice(0, 180) : "",
+            layout: typeof s.layout === "string" ? trimCleanly(s.layout, 360) : "",
+            copyHook: typeof s.copyHook === "string" ? trimCleanly(s.copyHook, 300) : "",
             ...(typeof s.imagePrompt === "string" && s.imagePrompt.trim()
-              ? { imagePrompt: s.imagePrompt.trim().slice(0, 160) }
+              ? { imagePrompt: trimCleanly(s.imagePrompt, 420) }
               : {}),
           }))
       : [];

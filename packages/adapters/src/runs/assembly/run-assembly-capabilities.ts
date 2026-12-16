@@ -739,8 +739,11 @@ export async function selectRunTools(
       semanticMemoryEnabled,
       semanticMemoryForgets: Boolean(semanticMemory?.forget),
       semanticMemoryReflects: Boolean(semanticMemory?.reflect),
-      mediaImagesEnabled: !deps.dataDir && Boolean(deps.artifacts && parts.media.image),
-      mediaVideoEnabled: !deps.dataDir && Boolean(deps.artifacts && parts.media.video),
+      // Loom's loom_webpage and loom_media supersede legacy save_page / generate_image / generate_video
+      // in both local desktop and cloud deployments.
+      legacySavePageEnabled: false,
+      mediaImagesEnabled: false,
+      mediaVideoEnabled: false,
       paidServicesEnabled: Boolean(paidServices),
       cloudAgentEnabled: Boolean(cloudAgent),
       cloudAgentCleanupEnabled,

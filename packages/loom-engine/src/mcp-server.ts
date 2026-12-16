@@ -12,6 +12,7 @@ import {
   matchesDesignSystemFilters,
 } from "@designpod/canvas-contracts/design-system-filters";
 import type { LoomCanvasRecord } from "@designpod/canvas-contracts/ipc";
+import { isLoomMediaProviderReady } from "@designpod/canvas-contracts/ipc";
 import type { SearchableLibraryAssetKind } from "./agent-tools/library-assets.js";
 import { openLibraryAsset, searchLibraryAssets } from "./agent-tools/library-assets.js";
 import { sanitizeLoomSegment } from "./atomic-fs.js";
@@ -145,72 +146,55 @@ function cleanStr(value: unknown, fallback = ""): string {
 }
 
 const DESIGNPOD_MCP_TOOLS: LoomMcpToolDefinition[] = [
-  // Group 1: Canvas
+  // Group 1: Canvas (Active Project Only)
   {
-    name: "loom_canvas_list_projects",
-    description: "List Loom infinite canvas projects in the configured workspace.",
+    name: "loom_canvas_query",
+    description:
+      "Unified read-only active-project canvas & workspace query tool (strictly scoped to the active project): overview (cards, edges, groups, files), get_card (card detail + linked content), read_file (workspace UTF-8 file).",
     inputSchema: {
       type: "object",
       properties: {
-        agent_id: { type: "string", description: "Target assistant agent ID." },
-      },
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "loom_canvas_read",
-    description: "Read nodes, edges, and workspace files of a Loom canvas project.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        project_id: {
+        action: {
           type: "string",
-          description: "Canvas project ID (defaults to active project).",
+          enum: ["overview", "get_card", "read_file"],
+          description: "Canvas query action.",
+        },
+        kind: { type: "string", description: "Optional card kind filter for overview." },
+        query: { type: "string", description: "Optional keyword filter for overview." },
+        card_id: { type: "string", description: "Target card ID for get_card." },
+        design_system_id: { type: "string", description: "Canvas design-system ID for get_card." },
+        path: { type: "string", description: "Workspace-relative file path for read_file." },
+        include_content: { type: "boolean", description: "Include card content (default true)." },
+        include_raw_state: {
+          type: "boolean",
+          description: "Include raw canvas state JSON on overview (default false).",
         },
         agent_id: { type: "string", description: "Target assistant agent ID." },
       },
+      required: ["action"],
       additionalProperties: false,
     },
   },
   {
-    name: "loom_canvas_read_file",
-    description: "Read a UTF-8 text, Markdown, HTML, or JSON file from a Loom assistant workspace.",
+    name: "loom_canvas",
+    description:
+      "Unified Loom Canvas write tool (画布写文件与卡片编排). Action→key args: write_file(path,text,agent_id?); upsert_card(title,kind?,content?,file_path?,project_id?,agent_id?).",
     inputSchema: {
       type: "object",
       properties: {
-        path: { type: "string", description: "Workspace-relative file path to read." },
-        agent_id: { type: "string", description: "Target assistant agent ID." },
-      },
-      required: ["path"],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "loom_canvas_write_file",
-    description: "Write a UTF-8 text file into a Loom assistant workspace.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        path: { type: "string", description: "Workspace-relative destination file path." },
-        text: { type: "string", description: "UTF-8 file content to write." },
-        agent_id: { type: "string", description: "Target assistant agent ID." },
-      },
-      required: ["path", "text"],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "loom_canvas_upsert_card",
-    description: "Create or update a card on the target Loom canvas project.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        title: { type: "string", description: "Card display title." },
+        action: {
+          type: "string",
+          enum: ["write_file", "upsert_card"],
+          description: "Canvas write action.",
+        },
+        path: { type: "string", description: "Workspace-relative file path (write_file)." },
+        text: { type: "string", description: "UTF-8 file content to write (write_file)." },
+        title: { type: "string", description: "Card display title (upsert_card)." },
         kind: {
           type: "string",
-          description: "Card kind (e.g. note, table, webpage, presentation).",
+          description: "Card kind (note, table, webpage, presentation, document).",
         },
-        content: { type: "string", description: "Inline text or Markdown content for the card." },
+        content: { type: "string", description: "Inline text or Markdown content (upsert_card)." },
         file_path: {
           type: "string",
           description: "Optional workspace-relative file path linked to the card.",
@@ -221,459 +205,200 @@ const DESIGNPOD_MCP_TOOLS: LoomMcpToolDefinition[] = [
         },
         agent_id: { type: "string", description: "Target assistant agent ID." },
       },
-      required: ["title"],
+      required: ["action"],
       additionalProperties: false,
     },
   },
-  // Group 2: Library
+  // Group 2: Personal Asset Library (assets + user-owned Design Specs)
   {
-    name: "loom_library_search",
+    name: "loom_library",
     description:
-      "Search assets in the user's Loom Personal Library by keyword, tags, kind, folder, or shared space.",
+      "Unified Personal Asset Library & user-owned DESIGN.md tool: overview (spaces/folders/counts/custom specs), search (personal assets & custom design systems via kind='design_system'), use (stage into workspace & inspect), save (workspace file into Personal Library), get_design_system (user-owned DESIGN.md), create_folder, move_asset, update_asset, delete_asset.",
     inputSchema: {
       type: "object",
       properties: {
+        action: {
+          type: "string",
+          enum: [
+            "overview",
+            "search",
+            "use",
+            "save",
+            "get_design_system",
+            "create_folder",
+            "move_asset",
+            "update_asset",
+            "delete_asset",
+          ],
+          description: "Personal Library action.",
+        },
         query: { type: "string", description: "Search keyword query." },
         tags: {
           type: "array",
           items: { type: "string" },
-          description: "Filter by exact tag names.",
+          description: "Filter or update tag names.",
         },
         kind: {
           type: "string",
-          description: "Filter by asset kind (e.g. image, video, text, webpage).",
+          description:
+            "Filter by asset kind (image, video, text, webpage, slides, etc., or 'design_system' for user-owned DESIGN.md specs).",
         },
+        asset_id: { type: "string", description: "Target asset, folder, or custom spec ID." },
+        path: { type: "string", description: "Workspace-relative file path for action='save'." },
+        name: { type: "string", description: "Display or folder name." },
+        description: { type: "string", description: "Asset or folder description." },
+        parent_id: { type: ["string", "null"], description: "Parent folder ID (null for root)." },
         folder_id: { type: "string", description: "Optional folder ID filter (or 'root')." },
         space_id: { type: "string", description: "Optional shared space ID filter." },
-        limit: {
-          type: "integer",
-          minimum: 1,
-          maximum: 20,
-          description: "Maximum number of hits (1-20).",
-        },
-        agent_id: { type: "string", description: "Target assistant agent ID." },
-      },
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "loom_library_use_asset",
-    description:
-      "Open a Personal Library asset by asset_id, optionally stage its file into the assistant workspace, and inspect metadata, OCR text, and reverse-prompt.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        asset_id: {
-          type: "string",
-          description: "Target asset ID returned by loom_library_search.",
-        },
         stage_to_workspace: {
           type: "boolean",
-          description: "Copy the asset file into the Loom workspace (default true).",
+          description: "Copy the asset file into workspace on action='use' (default true).",
         },
         include_prompt: {
           type: "boolean",
-          description: "Include saved reverse-prompt, tags, style, and OCR text (default true).",
+          description: "Include prompt/tags/OCR on action='use' (default true).",
         },
+        tone: { type: "string", enum: ["all", "light", "dark"] },
+        color_hue: {
+          type: "string",
+          enum: ["neutral", "blue", "purple", "green", "red", "orange", "yellow"],
+        },
+        domain: { type: "string" },
+        style: { type: "string" },
+        layout: { type: "string" },
+        font_style: { type: "string", enum: ["sans", "geometric", "serif"] },
+        limit: { type: "integer", minimum: 1, maximum: 50, description: "Maximum results." },
         agent_id: { type: "string", description: "Target assistant agent ID." },
       },
-      required: ["asset_id"],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "loom_library_save_asset",
-    description: "Save an existing Loom workspace file into the Personal Library.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        path: { type: "string", description: "Workspace-relative file path to save." },
-        name: { type: "string", description: "Optional display name in the Personal Library." },
-        description: { type: "string", description: "Optional asset description." },
-        tags: {
-          type: "array",
-          items: { type: "string" },
-          description: "Optional tags to attach to the asset.",
-        },
-        agent_id: { type: "string", description: "Source assistant agent ID." },
-      },
-      required: ["path"],
+      required: ["action"],
       additionalProperties: false,
     },
   },
   // Group 3: Media Engine
   {
-    name: "loom_media_list_models",
-    description: "List ready image, video, and music generation models and workspace readiness.",
+    name: "loom_media",
+    description:
+      "Unified Loom Media Engine query tool. Action→key args: list_models(surface?:'image'|'video'|'music'|'all'); list_tasks(limit?,agent_id?).",
     inputSchema: {
       type: "object",
       properties: {
+        action: {
+          type: "string",
+          enum: ["list_models", "list_tasks"],
+          description: "Media query action.",
+        },
         surface: {
           type: "string",
           enum: ["image", "video", "music", "all"],
-          description: "Media modality filter.",
+          description: "Media modality filter (list_models).",
         },
-      },
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "loom_media_list_tasks",
-    description: "Inspect recent or running Loom media generation tasks.",
-    inputSchema: {
-      type: "object",
-      properties: {
         limit: {
           type: "integer",
           minimum: 1,
           maximum: 50,
-          description: "Maximum tasks to return (1-50).",
+          description: "Maximum tasks to return (list_tasks, 1-50).",
         },
         agent_id: { type: "string", description: "Target assistant agent ID." },
       },
+      required: ["action"],
       additionalProperties: false,
     },
   },
   // Group 4: Workflows
   {
-    name: "loom_workflow_list",
-    description: "List saved Loom workflows in this space.",
-    inputSchema: { type: "object", properties: {}, additionalProperties: false },
-  },
-  {
-    name: "loom_workflow_get",
-    description: "Get full node graph, edges, and recent runs for a Loom workflow.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        workflow_id: { type: "string", description: "Workflow ID to retrieve." },
-      },
-      required: ["workflow_id"],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "loom_workflow_match_intent",
-    description: "Match a natural-language user intent against chat-triggered Loom workflows.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        intent: { type: "string", description: "Natural-language user request or goal to match." },
-      },
-      required: ["intent"],
-      additionalProperties: false,
-    },
-  },
-  // Group 5: Design Systems & Inspiration
-  {
-    name: "loom_design_system_list",
+    name: "loom_workflow",
     description:
-      "List curated and extracted DESIGN.md design systems in Loom, with optional multi-axis filtering by polarity, brand hue, industry domain, visual style, layout structure, and display font.",
+      "Unified Loom Workflow query tool. Action→key args: list(); get(workflow_id); match_intent(intent).",
     inputSchema: {
       type: "object",
       properties: {
-        query: {
+        action: {
           type: "string",
-          description: "Optional search filter by name, description, font, URL, or tag.",
+          enum: ["list", "get", "match_intent"],
+          description: "Workflow query action.",
         },
-        source: {
+        workflow_id: { type: "string", description: "Workflow ID to retrieve (get)." },
+        intent: {
           type: "string",
-          enum: ["all", "preset", "custom"],
-          description: "Source filter ('all', 'preset', or 'custom').",
+          description: "Natural-language user request or goal to match (match_intent).",
         },
-        tone: {
+      },
+      required: ["action"],
+      additionalProperties: false,
+    },
+  },
+  // Group 5: Public Inspiration Center (Visual, Web, Dataviz, Slides & Official Design Systems)
+  {
+    name: "loom_inspiration",
+    description:
+      "Unified Public Inspiration Center tool (read-only): get_schema, search_gallery, similar_gallery, get_gallery_item, search_web, search_dataviz, search_slides, search_design_systems (official presets), get_design_system (official preset), and adopt_design_system (copy official spec into Personal Library).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: {
           type: "string",
-          enum: ["all", "light", "dark"],
-          description: "Color polarity filter ('light' or 'dark').",
+          enum: [
+            "get_schema",
+            "search_gallery",
+            "similar_gallery",
+            "get_gallery_item",
+            "search_web",
+            "search_dataviz",
+            "search_slides",
+            "search_design_systems",
+            "get_design_system",
+            "adopt_design_system",
+          ],
+          description: "Public Inspiration action.",
         },
+        q: { type: "string", description: "Search keyword." },
+        query: { type: "string", description: "Alias keyword for search_design_systems." },
+        mode: { type: "string", enum: ["gallery", "ai_reference", "search", "anchor_set"] },
+        seed_id: {
+          type: "string",
+          description: "Seed visual gallery item ID for similar_gallery.",
+        },
+        item_id: { type: "string", description: "Item ID for get_gallery_item." },
+        asset_id: { type: "string", description: "Official design system ID." },
+        name: { type: "string", description: "Optional name when adopting an official spec." },
+        search_id: { type: "string", description: "Optional searchId for telemetry linkage." },
+        domain: { type: "string", description: "Visual domain or design system industry filter." },
+        purpose: { type: "string" },
+        style: { type: "string" },
+        aspect: { type: "string" },
+        tone: { type: "string", enum: ["all", "light", "dark"] },
+        hue: { type: "string" },
         color_hue: {
           type: "string",
           enum: ["neutral", "blue", "purple", "green", "red", "orange", "yellow"],
-          description: "Brand primary/accent hue family filter.",
         },
-        domain: {
-          type: "string",
-          description:
-            "Industry/domain filter: ai|dev-tech|saas|fintech|creative|consumer|health|media or keyword.",
-        },
-        style: {
-          type: "string",
-          description:
-            "Visual style filter: minimal|editorial|precision|organic|dark-glow|swiss-grid|glass-3d|vibrant or keyword.",
-        },
-        layout: {
-          type: "string",
-          description:
-            "Layout structure filter: centered|bento|split|fullbleed|single-col|workspace or keyword.",
-        },
-        font_style: {
-          type: "string",
-          enum: ["sans", "geometric", "serif"],
-          description: "Display typography temperament filter.",
-        },
-        limit: {
-          type: "integer",
-          minimum: 1,
-          maximum: 50,
-          description: "Maximum results to return (default 20, max 50).",
-        },
-      },
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "loom_design_system_get",
-    description: "Read the full DESIGN.md markdown and CSS tokens of a Loom Design System.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        asset_id: { type: "string", description: "Design System asset ID." },
-      },
-      required: ["asset_id"],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "loom_inspiration_search",
-    description:
-      "Search Loom's cloud pure-aesthetic Visual Inspiration Gallery (supports 4 aesthetic transfer domains, anti-copy exclude_words, 8 visual craft tags, and CIELAB palette matching).",
-    inputSchema: {
-      type: "object",
-      properties: {
-        q: { type: "string", description: "Style, composition, lighting, or aesthetic query." },
-        mode: {
-          type: "string",
-          enum: ["gallery", "ai_reference"],
-          description: "Retrieval mode: 'ai_reference' (anti-copy pure aesthetic) or 'gallery'.",
-        },
-        domain: {
-          type: "string",
-          enum: ["all", "editorial_poster", "object_space", "portrait_char", "illus_graphic"],
-          description: "Aesthetic transfer domain lock.",
-        },
-        purpose: { type: "string", description: "Optional usage/purpose bucket filter." },
-        style: { type: "string", description: "Optional medium/style filter." },
-        aspect: {
-          type: "string",
-          description: "Optional aspect filter (竖图/横图/方图 or portrait/landscape/square).",
-        },
-        tone: {
-          type: "string",
-          enum: ["all", "light", "dark"],
-          description: "Light/dark polarity.",
-        },
-        hue: {
-          type: "string",
-          description: "Optional hue bucket (neutral/orange/blue/red/green/yellow/purple).",
-        },
-        density: { type: "string", description: "Visual density (minimal/moderate/rich)." },
-        skeleton: {
-          type: "string",
-          description:
-            "Composition skeleton (symmetrical/centered/asymmetrical/grid/framed/fullbleed/collage).",
-        },
-        has_text: {
-          type: "string",
-          enum: ["all", "yes", "no"],
-          description: "Typography presence.",
-        },
-        angle: { type: "string", description: "Camera angle (eye_level/flat/low_angle/top_down)." },
-        exclude_words: {
-          type: "array",
-          items: { type: "string" },
-          description: "Subject nouns to exclude for anti-copy cross-category borrowing.",
-        },
+        layout: { type: "string" },
+        font_style: { type: "string", enum: ["sans", "geometric", "serif"] },
+        density: { type: "string" },
+        skeleton: { type: "string" },
+        has_text: { type: "string", enum: ["all", "yes", "no"] },
+        angle: { type: "string" },
+        exclude_words: { type: "array", items: { type: "string" } },
         colors: {
           type: "array",
           items: {
             type: "object",
-            properties: {
-              hex: { type: "string" },
-              pct: { type: "number" },
-            },
+            properties: { hex: { type: "string" }, pct: { type: "number" } },
             required: ["hex"],
           },
-          description: "Optional CIELAB palette targets with optional percentage coverage.",
         },
-        limit: {
-          type: "integer",
-          minimum: 1,
-          maximum: 30,
-          description: "Maximum results to return (1-30).",
-        },
+        mix_alpha: { type: "number" },
+        same_domain: { type: "boolean" },
+        platform: { type: "string", enum: ["all", "web", "mobile"] },
+        web_scope: { type: "string", enum: ["all", "full-site", "section", "b-end"] },
+        industry: { type: "string" },
+        category: { type: "string" },
+        scope: { type: "string", enum: ["all", "full-site", "module"] },
+        carrier: { type: "string", enum: ["all", "live-page", "screenshot"] },
+        sort: { type: "string", enum: ["latest", "random"] },
+        limit: { type: "integer", minimum: 1, maximum: 50 },
       },
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "loom_inspiration_similar",
-    description:
-      "Find Pinterest-style visually similar aesthetic references from a seed item ID, or run Image+Text Remix with an optional delta query.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        seed_id: { type: "string", description: "Seed visual gallery item ID." },
-        q: {
-          type: "string",
-          description: "Optional remix delta text (e.g. 'dark gold minimalist').",
-        },
-        mix_alpha: { type: "number", description: "Seed image weight for remix (default 0.65)." },
-        same_domain: {
-          type: "boolean",
-          description: "Keep recommendations inside the same aesthetic domain (default true).",
-        },
-        exclude_words: {
-          type: "array",
-          items: { type: "string" },
-          description: "Optional anti-copy subject exclusions.",
-        },
-        search_id: { type: "string", description: "Optional searchId for telemetry linkage." },
-        limit: {
-          type: "integer",
-          minimum: 1,
-          maximum: 24,
-          description: "Max similar items (default 12).",
-        },
-      },
-      required: ["seed_id"],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "loom_inspiration_item",
-    description:
-      "Fetch full 6-dimension aesthetic DNA and high-res metadata for a picked visual inspiration item (step-2 after search).",
-    inputSchema: {
-      type: "object",
-      properties: {
-        item_id: { type: "string", description: "Visual inspiration item ID." },
-        search_id: {
-          type: "string",
-          description: "Optional searchId from loom_inspiration_search.",
-        },
-      },
-      required: ["item_id"],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "loom_inspiration_web_search",
-    description:
-      "Search Loom's curated Web Inspiration showcase library with platform, page scope, tone polarity, industry, category, and style filters.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        q: { type: "string", description: "Search keyword (Chinese or English)." },
-        platform: {
-          type: "string",
-          enum: ["all", "web", "mobile"],
-          description: "Platform filter.",
-        },
-        web_scope: {
-          type: "string",
-          enum: ["all", "full-site", "section", "b-end"],
-          description: "Page scope bucket filter.",
-        },
-        tone: {
-          type: "string",
-          enum: ["all", "light", "dark"],
-          description: "Theme polarity filter.",
-        },
-        industry: { type: "string", description: "Industry filter." },
-        category: { type: "string", description: "Web category filter." },
-        style: { type: "string", description: "Visual style filter." },
-        scope: {
-          type: "string",
-          enum: ["all", "full-site", "module"],
-          description: "Scope filter.",
-        },
-        carrier: {
-          type: "string",
-          enum: ["all", "live-page", "screenshot"],
-          description: "Carrier filter.",
-        },
-        sort: { type: "string", enum: ["latest", "random"], description: "Sort order." },
-        limit: {
-          type: "integer",
-          minimum: 1,
-          maximum: 40,
-          description: "Maximum results (1-40, default 12).",
-        },
-      },
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "loom_inspiration_dataviz_search",
-    description:
-      "Search Loom's curated Data Visualization, Charts, KPI Cards & Architecture Diagrams library by keyword, category, tone, and style.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        q: {
-          type: "string",
-          description:
-            "Search keyword (Chinese or English, e.g. 折线图, KPI, sankey, workflow diagram).",
-        },
-        tone: {
-          type: "string",
-          enum: ["all", "light", "dark"],
-          description: "Theme polarity filter.",
-        },
-        category: { type: "string", description: "Chart or diagram category filter." },
-        style: { type: "string", description: "Visual style filter." },
-        sort: { type: "string", enum: ["latest", "random"], description: "Sort order." },
-        limit: {
-          type: "integer",
-          minimum: 1,
-          maximum: 40,
-          description: "Maximum results (1-40, default 12).",
-        },
-      },
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "loom_inspiration_slides_search",
-    description:
-      "Search Loom's curated 16:9 PPT Single-Slide Inspiration library (9 slide roles x 6 design aesthetics) or fetch a 3-slide same-aesthetic anchor_set to lock a deck-level DESIGN.md.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        q: {
-          type: "string",
-          description:
-            "Search keyword (Chinese or English, e.g. 封面, KPI, 架构图, bento, roadmap).",
-        },
-        mode: {
-          type: "string",
-          enum: ["search", "anchor_set"],
-          description:
-            "Use 'anchor_set' to fetch 3 cohesive 8-9pt slides from the same aesthetic (Cover + KPI/Chart + Arch/Bento).",
-        },
-        tone: {
-          type: "string",
-          enum: ["all", "light", "dark"],
-          description: "Theme polarity filter.",
-        },
-        category: {
-          type: "string",
-          description:
-            "Slide role filter (9 roles, e.g. 封面 / 章节过渡, 核心指标 / KPI, 架构 / 流程拆解).",
-        },
-        style: {
-          type: "string",
-          description:
-            "Deck aesthetic filter (6 aesthetics: 国际瑞士网格, 当代编辑社论, 科技发布会, 工程蓝图, 先锋品牌视觉, 静奢画册).",
-        },
-        sort: { type: "string", enum: ["latest", "random"], description: "Sort order." },
-        limit: {
-          type: "integer",
-          minimum: 1,
-          maximum: 40,
-          description: "Maximum results (1-40, default 12).",
-        },
-      },
+      required: ["action"],
       additionalProperties: false,
     },
   },
@@ -774,479 +499,807 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
     const args = isRecord(rawArgs) ? rawArgs : {};
     try {
       switch (name) {
-        case "loom_canvas_list_projects": {
-          const list = await canvasStore.listProjects(compositeKeyFor(args.agent_id), locale);
-          return okResult({ ok: true, ...list });
-        }
-        case "loom_canvas_read": {
+        case "loom_canvas_query": {
+          const action = cleanStr(args.action);
+          if (!action) return errResult("action is required for loom_canvas_query.");
           const key = compositeKeyFor(args.agent_id);
+          if (action === "read_file") {
+            const path = cleanStr(args.path);
+            if (!path) return errResult("path is required for action='read_file'.");
+            const file = await canvasStore.readTextFile(key, path, locale);
+            return okResult({ ok: true, action, path, content: file.content, size: file.size });
+          }
+          // Strictly scoped to the active project canvas
           const list = await canvasStore.listProjects(key, locale);
-          const projectId = cleanStr(args.project_id, list.activeProjectId);
+          const projectId = list.activeProjectId;
           const [snapshot, files] = await Promise.all([
             canvasStore.getCanvasState(key, projectId, locale),
             canvasStore.listFiles(key).catch(() => []),
           ]);
-          return okResult({
-            ok: true,
-            projectId,
-            revision: snapshot.revision,
-            state: snapshot.state,
-            files: files.slice(0, 100),
-          });
-        }
-        case "loom_canvas_read_file": {
-          const path = cleanStr(args.path);
-          if (!path) return errResult("path is required.");
-          const file = await canvasStore.readTextFile(compositeKeyFor(args.agent_id), path, locale);
-          return okResult({ ok: true, path, content: file.content, size: file.size });
-        }
-        case "loom_canvas_write_file": {
-          const path = cleanStr(args.path);
-          if (!path) return errResult("path is required.");
-          const text = typeof args.text === "string" ? args.text : "";
-          const saved = await canvasStore.writeFile({
-            agentId: compositeKeyFor(args.agent_id),
-            path,
-            text,
-          });
-          return okResult({ ok: true, file: saved });
-        }
-        case "loom_canvas_upsert_card": {
-          const title = cleanStr(args.title);
-          if (!title) return errResult("title is required.");
-          const key = compositeKeyFor(args.agent_id);
-          const list = await canvasStore.listProjects(key, locale);
-          const projectId = cleanStr(args.project_id, list.activeProjectId);
-          const snap = await canvasStore.getCanvasState(key, projectId, locale);
-          const base = (snap.state ?? {}) as LoomCanvasRecord;
-          const kind = cleanStr(args.kind, "note");
-          const filePath = cleanStr(args.file_path);
-          const content = typeof args.content === "string" ? args.content : "";
-          const op: LoomCanvasRecord =
-            kind === "table"
-              ? {
-                  type: "add-table",
-                  title,
-                  ...(content ? { text: content } : {}),
-                  ...(filePath ? { file: filePath } : {}),
+          const state: Record<string, unknown> = isRecord(snapshot.state) ? snapshot.state : {};
+          const basicNodes: Record<string, unknown>[] = Array.isArray(state.workbenchBasicNodes)
+            ? (state.workbenchBasicNodes as unknown[]).filter(isRecord)
+            : [];
+          const imageNodes: Record<string, unknown>[] = Array.isArray(state.workbenchImages)
+            ? (state.workbenchImages as unknown[]).filter(isRecord)
+            : [];
+          if (action === "overview") {
+            const kindFilter = cleanStr(args.kind).toLowerCase();
+            const queryNeedle = cleanStr(args.query).toLowerCase();
+            const cards = [
+              ...basicNodes.map((n) => ({
+                id: cleanStr(n.id),
+                kind: cleanStr(n.kind, "card"),
+                title: cleanStr(n.title) || cleanStr(n.id),
+                ...(cleanStr(n.projectFilePath) || cleanStr(n.filePath)
+                  ? { filePath: cleanStr(n.projectFilePath) || cleanStr(n.filePath) }
+                  : {}),
+              })),
+              ...imageNodes.map((img) => {
+                const imgPath =
+                  cleanStr(img.imageFilePath) ||
+                  cleanStr(img.filePath) ||
+                  cleanStr(img.path) ||
+                  cleanStr(img.src);
+                return {
+                  id: cleanStr(img.id),
+                  kind: "image",
+                  title:
+                    cleanStr(img.title) ||
+                    cleanStr(img.name) ||
+                    cleanStr(img.caption) ||
+                    cleanStr(img.id),
+                  ...(imgPath ? { filePath: imgPath } : {}),
+                };
+              }),
+            ].filter((c) => {
+              if (!c.id) return false;
+              if (kindFilter && kindFilter !== "all" && c.kind !== kindFilter) return false;
+              if (
+                queryNeedle &&
+                !`${c.id} ${c.title} ${c.filePath ?? ""}`.toLowerCase().includes(queryNeedle)
+              ) {
+                return false;
+              }
+              return true;
+            });
+            return okResult({
+              ok: true,
+              action,
+              projectId,
+              revision: snapshot.revision,
+              cards,
+              files: files.slice(0, 100),
+              ...(args.include_raw_state === true ? { state: snapshot.state } : {}),
+            });
+          }
+          if (action === "get_card") {
+            const cardId = cleanStr(args.card_id);
+            const dsId = cleanStr(args.design_system_id);
+            if (!cardId && !dsId) {
+              return errResult("card_id or design_system_id is required for action='get_card'.");
+            }
+            const includeContent = args.include_content !== false;
+            const matchedBasic = basicNodes.find((n) => {
+              const nid = cleanStr(n.id);
+              const nodeDsId = cleanStr(n.designSystemId);
+              return (cardId && nid === cardId) || (dsId && (nodeDsId === dsId || nid === dsId));
+            });
+            if (matchedBasic) {
+              const filePath =
+                cleanStr(matchedBasic.projectFilePath) || cleanStr(matchedBasic.filePath);
+              let content = typeof matchedBasic.text === "string" ? matchedBasic.text : undefined;
+              if (includeContent && filePath) {
+                try {
+                  content = (await canvasStore.readTextFile(key, filePath, locale)).content;
+                } catch {
+                  // Fallback to inline text
                 }
-              : kind === "webpage" || kind === "presentation"
-                ? {
-                    type: "add-page",
-                    format: kind === "presentation" ? "presentation" : "html",
-                    title,
-                    ...(filePath ? { file: filePath } : {}),
-                    ...(content ? { text: content } : {}),
-                  }
-                : {
-                    type: "add-text",
-                    title,
-                    text: content,
-                    ...(filePath ? { file: filePath } : {}),
-                  };
-          const nextState = applyQueuedOp(base, op, locale);
-          if (!nextState) return errResult(`Failed to place card of kind "${kind}".`);
-          const patched = await canvasStore.patchCanvasState({
-            agentId: key,
-            projectId,
-            changes: nextState,
-            base,
-            expectedRevision: snap.revision,
-            locale,
-          });
-          const touched = nextState.loomLastAiEdit as { nodeIds?: string[] } | undefined;
-          return okResult({
-            ok: true,
-            projectId,
-            revision: patched.revision,
-            nodeId: touched?.nodeIds?.[0] ?? null,
-          });
+              }
+              return okResult({
+                ok: true,
+                action,
+                projectId,
+                revision: snapshot.revision,
+                card: {
+                  id: cleanStr(matchedBasic.id),
+                  kind: cleanStr(matchedBasic.kind, "card"),
+                  title: cleanStr(matchedBasic.title) || cleanStr(matchedBasic.id),
+                  ...(filePath ? { filePath } : {}),
+                  ...(includeContent && content !== undefined ? { content } : {}),
+                },
+              });
+            }
+            const matchedImg = cardId
+              ? imageNodes.find((img) => cleanStr(img.id) === cardId)
+              : undefined;
+            if (matchedImg) {
+              const imgPath =
+                cleanStr(matchedImg.imageFilePath) ||
+                cleanStr(matchedImg.filePath) ||
+                cleanStr(matchedImg.path) ||
+                cleanStr(matchedImg.src);
+              return okResult({
+                ok: true,
+                action,
+                projectId,
+                revision: snapshot.revision,
+                card: {
+                  id: cleanStr(matchedImg.id),
+                  kind: "image",
+                  title:
+                    cleanStr(matchedImg.title) ||
+                    cleanStr(matchedImg.name) ||
+                    cleanStr(matchedImg.caption) ||
+                    cleanStr(matchedImg.id),
+                  ...(imgPath ? { filePath: imgPath } : {}),
+                  ...(cleanStr(matchedImg.prompt) ? { prompt: cleanStr(matchedImg.prompt) } : {}),
+                },
+              });
+            }
+            return errResult(`Canvas card not found (${cardId || dsId}) in active project.`);
+          }
+          return errResult(`Unsupported loom_canvas_query action: ${action}`);
         }
-        case "loom_library_search": {
-          const result = await searchLibraryAssets(
-            compositeKeyFor(args.agent_id),
-            {
-              ...(typeof args.query === "string" ? { query: args.query } : {}),
+        case "loom_canvas": {
+          const action = cleanStr(args.action);
+          if (!action) return errResult("action is required for loom_canvas (write_file | upsert_card).");
+          if (action === "write_file") {
+            const path = cleanStr(args.path) || cleanStr(args.file_path);
+            if (!path) return errResult("path is required for loom_canvas(action='write_file').");
+            const text =
+              typeof args.text === "string"
+                ? args.text
+                : typeof args.content === "string"
+                  ? args.content
+                  : "";
+            const saved = await canvasStore.writeFile({
+              agentId: compositeKeyFor(args.agent_id),
+              path,
+              text,
+            });
+            return okResult({ ok: true, action: "write_file", file: saved });
+          }
+          if (action === "upsert_card") {
+            const title = cleanStr(args.title);
+            if (!title) return errResult("title is required for loom_canvas(action='upsert_card').");
+            const key = compositeKeyFor(args.agent_id);
+            const list = await canvasStore.listProjects(key, locale);
+            const projectId = cleanStr(args.project_id, list.activeProjectId);
+            const snap = await canvasStore.getCanvasState(key, projectId, locale);
+            const base = (snap.state ?? {}) as LoomCanvasRecord;
+            const kind = cleanStr(args.kind, "note");
+            const filePath = cleanStr(args.file_path);
+            const content = typeof args.content === "string" ? args.content : "";
+            const op: LoomCanvasRecord =
+              kind === "table"
+                ? {
+                    type: "add-table",
+                    title,
+                    ...(content ? { text: content } : {}),
+                    ...(filePath ? { file: filePath } : {}),
+                  }
+                : kind === "webpage" || kind === "presentation"
+                  ? {
+                      type: "add-page",
+                      format: kind === "presentation" ? "presentation" : "html",
+                      title,
+                      ...(filePath ? { file: filePath } : {}),
+                      ...(content ? { text: content } : {}),
+                    }
+                  : {
+                      type: "add-text",
+                      title,
+                      text: content,
+                      ...(filePath ? { file: filePath } : {}),
+                    };
+            const nextState = applyQueuedOp(base, op, locale);
+            if (!nextState) return errResult(`Failed to place card of kind "${kind}".`);
+            const patched = await canvasStore.patchCanvasState({
+              agentId: key,
+              projectId,
+              changes: nextState,
+              base,
+              expectedRevision: snap.revision,
+              locale,
+            });
+            const touched = nextState.loomLastAiEdit as { nodeIds?: string[] } | undefined;
+            return okResult({
+              ok: true,
+              action: "upsert_card",
+              projectId,
+              revision: patched.revision,
+              nodeId: touched?.nodeIds?.[0] ?? null,
+            });
+          }
+          return errResult(`Unsupported loom_canvas action: ${action}`);
+        }
+        case "loom_library": {
+          const action = cleanStr(args.action);
+          if (!action) return errResult("action is required for loom_library.");
+          const store = getAssetStore();
+          const dsStore = getDesignSystemStore();
+          if (action === "overview") {
+            const spaceFilter = cleanStr(args.space_id);
+            const spaces = store.listSpaces();
+            const active = store.list().filter((item) => !item.deletedAt);
+            const scoped = spaceFilter ? active.filter((i) => i.spaceId === spaceFilter) : active;
+            const countsByKind: Record<string, number> = {};
+            for (const item of scoped) {
+              if (item.kind !== "folder") {
+                countsByKind[item.kind] = (countsByKind[item.kind] ?? 0) + 1;
+              }
+            }
+            const customSpecs = dsStore
+              .list()
+              .assets.filter((item) => !item.isPreset)
+              .map((item) => ({ id: item.id, name: item.name, tags: [...item.tags] }));
+            if (customSpecs.length > 0) countsByKind.design_system = customSpecs.length;
+            return okResult({
+              ok: true,
+              action,
+              spaces,
+              folders: scoped
+                .filter((i) => i.kind === "folder")
+                .map((f) => ({ id: f.id, name: f.name, parentId: f.parentId, spaceId: f.spaceId })),
+              countsByKind,
+              totalAssets: scoped.filter((i) => i.kind !== "folder").length,
+              customDesignSystems: customSpecs,
+            });
+          }
+          if (action === "search") {
+            if (cleanStr(args.kind) === "design_system") {
+              const listed = await dsStore.listWithMirror();
+              const query = cleanStr(args.query);
+              const toneRaw = cleanStr(args.tone);
+              const tone: DesignSystemTone =
+                toneRaw === "light" || toneRaw === "dark" ? toneRaw : "all";
+              const hueRaw = cleanStr(args.color_hue);
+              const colorHue: DesignSystemColorHue =
+                hueRaw === "neutral" ||
+                hueRaw === "blue" ||
+                hueRaw === "purple" ||
+                hueRaw === "green" ||
+                hueRaw === "red" ||
+                hueRaw === "orange" ||
+                hueRaw === "yellow"
+                  ? hueRaw
+                  : "";
+              const fontRaw = cleanStr(args.font_style);
+              const fontStyle: DesignSystemFontStyle =
+                fontRaw === "sans" || fontRaw === "geometric" || fontRaw === "serif" ? fontRaw : "";
+              const filters = {
+                ...EMPTY_DESIGN_SYSTEM_FILTERS,
+                tone,
+                colorHue,
+                domain: cleanStr(args.domain),
+                style: cleanStr(args.style),
+                layout: cleanStr(args.layout),
+                fontStyle,
+              };
+              const limit =
+                typeof args.limit === "number" && Number.isFinite(args.limit)
+                  ? Math.max(1, Math.min(50, Math.round(args.limit)))
+                  : 20;
+              const customOnly = listed.assets.filter((item) => !item.isPreset);
+              const filtered = customOnly.filter((item) =>
+                matchesDesignSystemFilters(item, filters, query),
+              );
+              return okResult({
+                ok: true,
+                action,
+                kind: "design_system",
+                total: customOnly.length,
+                matched: filtered.length,
+                designSystems: filtered.slice(0, limit),
+              });
+            }
+            const result = await searchLibraryAssets(
+              compositeKeyFor(args.agent_id),
+              {
+                ...(typeof args.query === "string" ? { query: args.query } : {}),
+                ...(Array.isArray(args.tags)
+                  ? { tags: args.tags.filter((t): t is string => typeof t === "string") }
+                  : {}),
+                ...(typeof args.kind === "string"
+                  ? { kind: args.kind as SearchableLibraryAssetKind }
+                  : {}),
+                ...(cleanStr(args.folder_id) ? { folder_id: cleanStr(args.folder_id) } : {}),
+                ...(cleanStr(args.space_id) ? { space_id: cleanStr(args.space_id) } : {}),
+                ...(typeof args.limit === "number" ? { limit: args.limit } : {}),
+              },
+              {
+                listAssets: () => store.list(),
+                workflows: () => null,
+              },
+            );
+            return okResult({ ok: true, action, ...result });
+          }
+          if (action === "use") {
+            const assetId = cleanStr(args.asset_id);
+            if (!assetId) return errResult("asset_id is required.");
+            const key = compositeKeyFor(args.agent_id);
+            const opened = await openLibraryAsset(
+              key,
+              {
+                asset_id: assetId,
+                ...(typeof args.stage_to_workspace === "boolean"
+                  ? { stage_to_workspace: args.stage_to_workspace }
+                  : {}),
+                ...(typeof args.include_prompt === "boolean"
+                  ? { include_prompt: args.include_prompt }
+                  : {}),
+              },
+              {
+                readAsset: (id) => store.read(id),
+                useInWorkspace: async ({ assetId: id }) => {
+                  const used = await store.useInWorkspace(canvasStore, {
+                    assetId: id,
+                    agentId: key,
+                  });
+                  const asset = store.read(id);
+                  const latest = asset.versions.at(-1);
+                  return {
+                    stagedPath: used.file.path,
+                    mime: latest?.mime ?? "application/octet-stream",
+                    filename: latest?.filename ?? asset.name,
+                  };
+                },
+              },
+            );
+            return okResult({ ok: true, action, ...opened });
+          }
+          if (action === "save") {
+            const path = cleanStr(args.path);
+            if (!path) return errResult("path is required.");
+            const saved = await store.saveFromWorkspaceFile(
+              canvasStore,
+              {
+                agentId: compositeKeyFor(args.agent_id),
+                path,
+                ...(cleanStr(args.name) ? { name: cleanStr(args.name) } : {}),
+                ...(cleanStr(args.space_id) ? { spaceId: cleanStr(args.space_id) } : {}),
+              },
+              locale,
+            );
+            const desc = typeof args.description === "string" ? args.description : undefined;
+            const tags = Array.isArray(args.tags)
+              ? args.tags.filter((t): t is string => typeof t === "string")
+              : undefined;
+            const parentId = cleanStr(args.parent_id);
+            const finalAsset =
+              desc !== undefined || (tags && tags.length > 0) || parentId
+                ? store.patch(
+                    saved.id,
+                    {
+                      ...(desc !== undefined ? { description: desc } : {}),
+                      ...(tags && tags.length > 0 ? { tags } : {}),
+                      ...(parentId ? { parentId } : {}),
+                    },
+                    locale,
+                  )
+                : saved;
+            return okResult({
+              ok: true,
+              action,
+              asset: { id: finalAsset.id, name: finalAsset.name, kind: finalAsset.kind },
+            });
+          }
+          if (action === "get_design_system") {
+            const assetId = cleanStr(args.asset_id);
+            if (!assetId) return errResult("asset_id is required.");
+            const asset = await dsStore.getWithMirror(assetId);
+            if (!asset) return errResult(`Design system not found: ${assetId}`);
+            if (asset.isPreset) {
+              return errResult(
+                `Design system '${assetId}' is an official preset in Public Inspiration. Call loom_inspiration(action="get_design_system", asset_id="${assetId}") instead.`,
+              );
+            }
+            return okResult({ ok: true, action, asset });
+          }
+          if (action === "create_folder") {
+            const name = cleanStr(args.name);
+            if (!name) return errResult("name is required for create_folder.");
+            const created = store.create({
+              kind: "folder",
+              name,
+              parentId: cleanStr(args.parent_id) || null,
+              ...(cleanStr(args.space_id) ? { spaceId: cleanStr(args.space_id) } : {}),
+              ...(cleanStr(args.description) ? { description: cleanStr(args.description) } : {}),
+            });
+            return okResult({ ok: true, action, folder: created });
+          }
+          if (action === "move_asset") {
+            const assetId = cleanStr(args.asset_id);
+            if (!assetId) return errResult("asset_id is required for move_asset.");
+            const updated = store.patch(assetId, {
+              ...(Object.hasOwn(args, "parent_id")
+                ? {
+                    parentId:
+                      typeof args.parent_id === "string" && args.parent_id.trim()
+                        ? args.parent_id.trim()
+                        : null,
+                  }
+                : {}),
+              ...(cleanStr(args.space_id) ? { spaceId: cleanStr(args.space_id) } : {}),
+            });
+            return okResult({ ok: true, action, asset: updated });
+          }
+          if (action === "update_asset") {
+            const assetId = cleanStr(args.asset_id);
+            if (!assetId) return errResult("asset_id is required for update_asset.");
+            const updated = store.patch(assetId, {
+              ...(cleanStr(args.name) ? { name: cleanStr(args.name) } : {}),
+              ...(typeof args.description === "string" ? { description: args.description } : {}),
               ...(Array.isArray(args.tags)
                 ? { tags: args.tags.filter((t): t is string => typeof t === "string") }
                 : {}),
-              ...(typeof args.kind === "string"
-                ? { kind: args.kind as SearchableLibraryAssetKind }
-                : {}),
-              ...(cleanStr(args.folder_id) ? { folder_id: cleanStr(args.folder_id) } : {}),
-              ...(cleanStr(args.space_id) ? { space_id: cleanStr(args.space_id) } : {}),
-              ...(typeof args.limit === "number" ? { limit: args.limit } : {}),
-            },
-            {
-              listAssets: () => getAssetStore().list(),
-              workflows: () => null,
-            },
-          );
-          return okResult({ ok: true, ...result });
-        }
-        case "loom_library_use_asset": {
-          const assetId = cleanStr(args.asset_id);
-          if (!assetId) return errResult("asset_id is required.");
-          const store = getAssetStore();
-          const key = compositeKeyFor(args.agent_id);
-          const opened = await openLibraryAsset(
-            key,
-            {
-              asset_id: assetId,
-              ...(typeof args.stage_to_workspace === "boolean"
-                ? { stage_to_workspace: args.stage_to_workspace }
-                : {}),
-              ...(typeof args.include_prompt === "boolean"
-                ? { include_prompt: args.include_prompt }
-                : {}),
-            },
-            {
-              readAsset: (id) => store.read(id),
-              useInWorkspace: async ({ assetId: id }) => {
-                const used = await store.useInWorkspace(canvasStore, {
-                  assetId: id,
-                  agentId: key,
-                });
-                const asset = store.read(id);
-                const latest = asset.versions.at(-1);
-                return {
-                  stagedPath: used.file.path,
-                  mime: latest?.mime ?? "application/octet-stream",
-                  filename: latest?.filename ?? asset.name,
-                };
-              },
-            },
-          );
-          return okResult({ ok: true, ...opened });
-        }
-        case "loom_library_save_asset": {
-          const path = cleanStr(args.path);
-          if (!path) return errResult("path is required.");
-          const saved = await getAssetStore().saveFromWorkspaceFile(
-            canvasStore,
-            {
-              agentId: compositeKeyFor(args.agent_id),
-              path,
-              ...(cleanStr(args.name) ? { name: cleanStr(args.name) } : {}),
-            },
-            locale,
-          );
-          const desc = typeof args.description === "string" ? args.description : undefined;
-          const tags = Array.isArray(args.tags)
-            ? args.tags.filter((t): t is string => typeof t === "string")
-            : undefined;
-          const finalAsset =
-            desc !== undefined || (tags && tags.length > 0)
-              ? getAssetStore().patch(
-                  saved.id,
-                  {
-                    ...(desc !== undefined ? { description: desc } : {}),
-                    ...(tags && tags.length > 0 ? { tags } : {}),
-                  },
-                  locale,
-                )
-              : saved;
-          return okResult({
-            ok: true,
-            asset: { id: finalAsset.id, name: finalAsset.name, kind: finalAsset.kind },
-          });
-        }
-        case "loom_media_list_models": {
-          await ensureMediaReady();
-          const [catalog, config] = await Promise.all([
-            Promise.resolve(getLoomMediaModelsCatalog()),
-            mediaService.getConfig(),
-          ]);
-          const surface = cleanStr(args.surface, "all");
-          const isReady = (providerId: string) =>
-            providerId === "codex" || providerId === "codex-cli"
-              ? config.cliStatus.codex.available
-              : providerId === "grok-cli"
-                ? config.cliStatus.grok.available
-                : Boolean(config.providers[providerId]?.configured);
-          return okResult({
-            ok: true,
-            defaultImageModel: config.defaultImageModel ?? null,
-            defaultVideoModel: config.defaultVideoModel ?? null,
-            defaultMusicModel: config.defaultMusicModel ?? null,
-            imageModels:
-              surface === "all" || surface === "image"
-                ? catalog.image
-                    .filter((m) => isReady(m.provider))
-                    .map((m) => ({ id: m.id, label: m.label, provider: m.provider }))
-                : [],
-            videoModels:
-              surface === "all" || surface === "video"
-                ? catalog.video
-                    .filter((m) => isReady(m.provider))
-                    .map((m) => ({ id: m.id, label: m.label, provider: m.provider }))
-                : [],
-            musicModels:
-              surface === "all" || surface === "music"
-                ? (catalog.music ?? [])
-                    .filter((m) => isReady(m.provider))
-                    .map((m) => ({ id: m.id, label: m.label, provider: m.provider }))
-                : [],
-          });
-        }
-        case "loom_media_list_tasks": {
-          await ensureMediaReady();
-          const listed = await mediaService.listTasks({
-            agentId: compositeKeyFor(args.agent_id),
-            includeDone: true,
-          });
-          const limit =
-            typeof args.limit === "number" && Number.isFinite(args.limit)
-              ? Math.max(1, Math.min(50, Math.trunc(args.limit)))
-              : 20;
-          return okResult({
-            ok: true,
-            total: listed.tasks.length,
-            tasks: listed.tasks.slice(0, limit),
-          });
-        }
-        case "loom_workflow_list": {
-          const workflows = getWorkflowStore()
-            .list(locale)
-            .map((wf) => ({
-              id: wf.id,
-              name: wf.name,
-              description: wf.description,
-              nodeCount: wf.nodes.length,
-              edgeCount: wf.edges.length,
-            }));
-          return okResult({ ok: true, workflows });
-        }
-        case "loom_workflow_get": {
-          const wfId = cleanStr(args.workflow_id);
-          if (!wfId) return errResult("workflow_id is required.");
-          const wf = getWorkflowStore().get(wfId, locale);
-          if (!wf) return errResult(`Workflow not found: ${wfId}`);
-          return okResult({ ok: true, workflow: wf });
-        }
-        case "loom_workflow_match_intent": {
-          const intent = cleanStr(args.intent);
-          if (!intent) return errResult("intent is required.");
-          const matches = matchWorkflowsByIntent(getWorkflowStore().list(locale), intent);
-          return okResult({ ok: true, intent, matches });
-        }
-        case "loom_design_system_list": {
-          const listed = await getDesignSystemStore().listWithMirror();
-          const query = cleanStr(args.query);
-          const source = cleanStr(args.source) || "all";
-          const toneRaw = cleanStr(args.tone);
-          const tone: DesignSystemTone =
-            toneRaw === "light" || toneRaw === "dark" ? toneRaw : "all";
-          const hueRaw = cleanStr(args.color_hue);
-          const colorHue: DesignSystemColorHue =
-            hueRaw === "neutral" ||
-            hueRaw === "blue" ||
-            hueRaw === "purple" ||
-            hueRaw === "green" ||
-            hueRaw === "red" ||
-            hueRaw === "orange" ||
-            hueRaw === "yellow"
-              ? hueRaw
-              : "";
-          const fontRaw = cleanStr(args.font_style);
-          const fontStyle: DesignSystemFontStyle =
-            fontRaw === "sans" || fontRaw === "geometric" || fontRaw === "serif" ? fontRaw : "";
-          const filters = {
-            ...EMPTY_DESIGN_SYSTEM_FILTERS,
-            tone,
-            colorHue,
-            domain: cleanStr(args.domain),
-            style: cleanStr(args.style),
-            layout: cleanStr(args.layout),
-            fontStyle,
-          };
-          const limit =
-            typeof args.limit === "number" && Number.isFinite(args.limit)
-              ? Math.max(1, Math.min(50, Math.round(args.limit)))
-              : 20;
-          const filtered = listed.assets.filter((item) => {
-            if (source === "preset" && !item.isPreset) return false;
-            if (source === "custom" && item.isPreset) return false;
-            return matchesDesignSystemFilters(item, filters, query);
-          });
-          return okResult({
-            ok: true,
-            total: listed.assets.length,
-            matched: filtered.length,
-            assets: filtered.slice(0, limit),
-          });
-        }
-        case "loom_design_system_get": {
-          const assetId = cleanStr(args.asset_id);
-          if (!assetId) return errResult("asset_id is required.");
-          const asset = await getDesignSystemStore().getWithMirror(assetId);
-          if (!asset) return errResult(`Design system not found: ${assetId}`);
-          return okResult({ ok: true, asset });
-        }
-        case "loom_inspiration_search": {
-          if (!isLoomVisualGalleryEnabled()) {
-            return errResult(
-              "Visual gallery is disabled in this environment. Use loom_inspiration_web_search or loom_design_system_list instead.",
-            );
-          }
-          const modeRaw = cleanStr(args.mode);
-          const hasTextRaw = cleanStr(args.has_text);
-          const excludeWords = Array.isArray(args.exclude_words)
-            ? args.exclude_words.filter(
-                (w): w is string => typeof w === "string" && w.trim().length > 0,
-              )
-            : undefined;
-          const colors = Array.isArray(args.colors)
-            ? args.colors
-                .filter(
-                  (c): c is { hex: string; pct?: number } =>
-                    typeof c === "object" &&
-                    c !== null &&
-                    typeof (c as { hex?: unknown }).hex === "string",
-                )
-                .map((c) => ({ hex: c.hex, ...(typeof c.pct === "number" ? { pct: c.pct } : {}) }))
-            : undefined;
-          const res = await getInspiration().searchGallery({
-            mode: modeRaw === "gallery" ? "gallery" : "ai_reference",
-            ...(cleanStr(args.q) ? { q: cleanStr(args.q) } : {}),
-            ...(cleanStr(args.domain) ? { domain: cleanStr(args.domain) } : {}),
-            ...(cleanStr(args.purpose) ? { purpose: cleanStr(args.purpose) } : {}),
-            ...(cleanStr(args.style) ? { style: cleanStr(args.style) } : {}),
-            ...(cleanStr(args.aspect) ? { aspect: cleanStr(args.aspect) } : {}),
-            ...(cleanStr(args.tone) ? { tone: cleanStr(args.tone) } : {}),
-            ...(cleanStr(args.hue) ? { hue: cleanStr(args.hue) } : {}),
-            ...(cleanStr(args.density) ? { density: cleanStr(args.density) } : {}),
-            ...(cleanStr(args.skeleton) ? { skeleton: cleanStr(args.skeleton) } : {}),
-            ...(hasTextRaw === "all" || hasTextRaw === "yes" || hasTextRaw === "no"
-              ? { hasText: hasTextRaw }
-              : {}),
-            ...(cleanStr(args.angle) ? { angle: cleanStr(args.angle) } : {}),
-            ...(excludeWords?.length ? { excludeWords } : {}),
-            ...(colors?.length ? { colors } : {}),
-            ...(typeof args.limit === "number" ? { limit: args.limit } : {}),
-          });
-          return okResult({ ok: true, ...res });
-        }
-        case "loom_inspiration_similar": {
-          if (!isLoomVisualGalleryEnabled()) {
-            return errResult("Visual gallery is disabled in this environment.");
-          }
-          const seedId = cleanStr(args.seed_id);
-          if (!seedId) return errResult("seed_id is required.");
-          const excludeWords = Array.isArray(args.exclude_words)
-            ? args.exclude_words.filter(
-                (w): w is string => typeof w === "string" && w.trim().length > 0,
-              )
-            : undefined;
-          const res = await getInspiration().getSimilarGallery({
-            seedId,
-            ...(cleanStr(args.q) ? { q: cleanStr(args.q) } : {}),
-            ...(typeof args.mix_alpha === "number" ? { mixAlpha: args.mix_alpha } : {}),
-            ...(typeof args.same_domain === "boolean" ? { sameDomain: args.same_domain } : {}),
-            ...(excludeWords?.length ? { excludeWords } : {}),
-            ...(cleanStr(args.search_id) ? { searchId: cleanStr(args.search_id) } : {}),
-            ...(typeof args.limit === "number" ? { limit: args.limit } : {}),
-          });
-          return okResult({ ok: true, ...res });
-        }
-        case "loom_inspiration_item": {
-          if (!isLoomVisualGalleryEnabled()) {
-            return errResult("Visual gallery is disabled in this environment.");
-          }
-          const itemId = cleanStr(args.item_id);
-          if (!itemId) return errResult("item_id is required.");
-          const item = await getInspiration().getGalleryItemAsync(
-            itemId,
-            cleanStr(args.search_id) || undefined,
-          );
-          if (!item) return errResult(`Visual inspiration item not found: ${itemId}`);
-          return okResult({ ok: true, item });
-        }
-        case "loom_inspiration_web_search": {
-          const platformRaw = cleanStr(args.platform);
-          const webScopeRaw = cleanStr(args.web_scope);
-          const toneRaw = cleanStr(args.tone);
-          const scopeRaw = cleanStr(args.scope);
-          const carrierRaw = cleanStr(args.carrier);
-          const sortRaw = cleanStr(args.sort);
-          const limit =
-            typeof args.limit === "number" && Number.isFinite(args.limit)
-              ? Math.max(1, Math.min(40, Math.round(args.limit)))
-              : 12;
-          const res = await getInspiration().searchWebInspirationAsync({
-            ...(cleanStr(args.q) ? { q: cleanStr(args.q) } : {}),
-            ...(platformRaw === "web" || platformRaw === "mobile" || platformRaw === "all"
-              ? { platform: platformRaw }
-              : {}),
-            ...(webScopeRaw === "full-site" ||
-            webScopeRaw === "section" ||
-            webScopeRaw === "b-end" ||
-            webScopeRaw === "all"
-              ? { webScope: webScopeRaw }
-              : {}),
-            ...(toneRaw === "light" || toneRaw === "dark" || toneRaw === "all"
-              ? { tone: toneRaw }
-              : {}),
-            ...(cleanStr(args.industry) ? { industry: cleanStr(args.industry) } : {}),
-            ...(cleanStr(args.category) ? { category: cleanStr(args.category) } : {}),
-            ...(cleanStr(args.style) ? { style: cleanStr(args.style) } : {}),
-            ...(scopeRaw === "full-site" || scopeRaw === "module" || scopeRaw === "all"
-              ? { scope: scopeRaw }
-              : {}),
-            ...(carrierRaw === "live-page" || carrierRaw === "screenshot" || carrierRaw === "all"
-              ? { carrier: carrierRaw }
-              : {}),
-            ...(sortRaw === "latest" || sortRaw === "random" ? { sort: sortRaw } : {}),
-            limit,
-          });
-          return okResult({ ok: true, ...res });
-        }
-        case "loom_inspiration_dataviz_search": {
-          const sortRaw = cleanStr(args.sort);
-          const toneRaw = cleanStr(args.tone);
-          const limit =
-            typeof args.limit === "number" && Number.isFinite(args.limit)
-              ? Math.max(1, Math.min(40, Math.round(args.limit)))
-              : 12;
-          const res = await getInspiration().searchDatavizInspirationAsync({
-            ...(cleanStr(args.q) ? { q: cleanStr(args.q) } : {}),
-            ...(toneRaw === "light" || toneRaw === "dark" || toneRaw === "all"
-              ? { tone: toneRaw }
-              : {}),
-            ...(cleanStr(args.category) ? { category: cleanStr(args.category) } : {}),
-            ...(cleanStr(args.style) ? { style: cleanStr(args.style) } : {}),
-            ...(sortRaw === "latest" || sortRaw === "random" ? { sort: sortRaw } : {}),
-            limit,
-          });
-          return okResult({ ok: true, ...res });
-        }
-        case "loom_inspiration_slides_search": {
-          const mode = cleanStr(args.mode);
-          const toneRaw = cleanStr(args.tone);
-          const tone =
-            toneRaw === "light" || toneRaw === "dark" || toneRaw === "all" ? toneRaw : undefined;
-          if (mode === "anchor_set") {
-            const anchor = await getInspiration().pickSlidesAnchorSetAsync({
-              ...(cleanStr(args.style) ? { style: cleanStr(args.style) } : {}),
-              ...(tone ? { tone } : {}),
-              ...(cleanStr(args.q) ? { q: cleanStr(args.q) } : {}),
             });
-            return okResult({ ok: true, mode: "anchor_set", ...anchor });
+            return okResult({ ok: true, action, asset: updated });
           }
-          const sortRaw = cleanStr(args.sort);
-          const limit =
-            typeof args.limit === "number" && Number.isFinite(args.limit)
-              ? Math.max(1, Math.min(40, Math.round(args.limit)))
-              : 12;
-          const res = await getInspiration().searchSlidesInspirationAsync({
-            ...(cleanStr(args.q) ? { q: cleanStr(args.q) } : {}),
-            ...(tone ? { tone } : {}),
-            ...(cleanStr(args.category) ? { category: cleanStr(args.category) } : {}),
-            ...(cleanStr(args.style) ? { style: cleanStr(args.style) } : {}),
-            ...(sortRaw === "latest" || sortRaw === "random" ? { sort: sortRaw } : {}),
-            limit,
-          });
-          return okResult({ ok: true, ...res });
+          if (action === "delete_asset") {
+            const assetId = cleanStr(args.asset_id);
+            if (!assetId) return errResult("asset_id is required for delete_asset.");
+            const removedIds = store.remove([assetId]);
+            return okResult({ ok: true, action, deleted: true, removedIds });
+          }
+          return errResult(`Unsupported loom_library action: ${action}`);
+        }
+        case "loom_media": {
+          const action = cleanStr(args.action);
+          if (!action) return errResult("action is required for loom_media (list_models | list_tasks).");
+          if (action === "list_models") {
+            await ensureMediaReady();
+            const [catalog, config] = await Promise.all([
+              Promise.resolve(getLoomMediaModelsCatalog()),
+              mediaService.getConfig(),
+            ]);
+            const surface = cleanStr(args.surface, "all");
+            const isReady = (providerId: string) => isLoomMediaProviderReady(config, providerId);
+            return okResult({
+              ok: true,
+              action: "list_models",
+              defaultImageModel: config.defaultImageModel ?? null,
+              defaultVideoModel: config.defaultVideoModel ?? null,
+              defaultMusicModel: config.defaultMusicModel ?? null,
+              imageModels:
+                surface === "all" || surface === "image"
+                  ? catalog.image
+                      .filter((m) => isReady(m.provider))
+                      .map((m) => ({ id: m.id, label: m.label, provider: m.provider }))
+                  : [],
+              videoModels:
+                surface === "all" || surface === "video"
+                  ? catalog.video
+                      .filter((m) => isReady(m.provider))
+                      .map((m) => ({ id: m.id, label: m.label, provider: m.provider }))
+                  : [],
+              musicModels:
+                surface === "all" || surface === "music"
+                  ? (catalog.music ?? [])
+                      .filter((m) => isReady(m.provider))
+                      .map((m) => ({ id: m.id, label: m.label, provider: m.provider }))
+                  : [],
+            });
+          }
+          if (action === "list_tasks") {
+            await ensureMediaReady();
+            const listed = await mediaService.listTasks({
+              agentId: compositeKeyFor(args.agent_id),
+              includeDone: true,
+            });
+            const limit =
+              typeof args.limit === "number" && Number.isFinite(args.limit)
+                ? Math.max(1, Math.min(50, Math.trunc(args.limit)))
+                : 20;
+            return okResult({
+              ok: true,
+              action: "list_tasks",
+              total: listed.tasks.length,
+              tasks: listed.tasks.slice(0, limit),
+            });
+          }
+          return errResult(`Unsupported loom_media action: ${action}`);
+        }
+        case "loom_workflow": {
+          const action = cleanStr(args.action);
+          if (!action) return errResult("action is required for loom_workflow (list | get | match_intent).");
+          if (action === "list") {
+            const workflows = getWorkflowStore()
+              .list(locale)
+              .map((wf) => ({
+                id: wf.id,
+                name: wf.name,
+                description: wf.description,
+                nodeCount: wf.nodes.length,
+                edgeCount: wf.edges.length,
+              }));
+            return okResult({ ok: true, action: "list", workflows });
+          }
+          if (action === "get") {
+            const wfId = cleanStr(args.workflow_id);
+            if (!wfId) return errResult("workflow_id is required for loom_workflow(action='get').");
+            const wf = getWorkflowStore().get(wfId, locale);
+            if (!wf) return errResult(`Workflow not found: ${wfId}`);
+            return okResult({ ok: true, action: "get", workflow: wf });
+          }
+          if (action === "match_intent") {
+            const intent = cleanStr(args.intent);
+            if (!intent) return errResult("intent is required for loom_workflow(action='match_intent').");
+            const matches = matchWorkflowsByIntent(getWorkflowStore().list(locale), intent);
+            return okResult({ ok: true, action: "match_intent", intent, matches });
+          }
+          return errResult(`Unsupported loom_workflow action: ${action}`);
+        }
+        case "loom_inspiration": {
+          const action = cleanStr(args.action);
+          if (!action) return errResult("action is required for loom_inspiration.");
+          if (action === "get_schema") {
+            const schema = await getInspiration().getInspirationSchemaAsync();
+            const officialDsCount = (await getDesignSystemStore().listWithMirror()).assets.filter(
+              (item) => item.isPreset,
+            ).length;
+            return okResult({
+              ok: true,
+              action,
+              ...schema,
+              design_systems: { officialCount: officialDsCount },
+            });
+          }
+          if (action === "search_design_systems") {
+            const listed = await getDesignSystemStore().listWithMirror();
+            const query = cleanStr(args.query) || cleanStr(args.q);
+            const toneRaw = cleanStr(args.tone);
+            const tone: DesignSystemTone =
+              toneRaw === "light" || toneRaw === "dark" ? toneRaw : "all";
+            const hueRaw = cleanStr(args.color_hue);
+            const colorHue: DesignSystemColorHue =
+              hueRaw === "neutral" ||
+              hueRaw === "blue" ||
+              hueRaw === "purple" ||
+              hueRaw === "green" ||
+              hueRaw === "red" ||
+              hueRaw === "orange" ||
+              hueRaw === "yellow"
+                ? hueRaw
+                : "";
+            const fontRaw = cleanStr(args.font_style);
+            const fontStyle: DesignSystemFontStyle =
+              fontRaw === "sans" || fontRaw === "geometric" || fontRaw === "serif" ? fontRaw : "";
+            const filters = {
+              ...EMPTY_DESIGN_SYSTEM_FILTERS,
+              tone,
+              colorHue,
+              domain: cleanStr(args.domain),
+              style: cleanStr(args.style),
+              layout: cleanStr(args.layout),
+              fontStyle,
+            };
+            const limit =
+              typeof args.limit === "number" && Number.isFinite(args.limit)
+                ? Math.max(1, Math.min(50, Math.round(args.limit)))
+                : 20;
+            const officialOnly = listed.assets.filter((item) => item.isPreset);
+            const filtered = officialOnly.filter((item) =>
+              matchesDesignSystemFilters(item, filters, query),
+            );
+            return okResult({
+              ok: true,
+              action,
+              total: officialOnly.length,
+              matched: filtered.length,
+              assets: filtered.slice(0, limit),
+            });
+          }
+          if (action === "get_design_system") {
+            const assetId = cleanStr(args.asset_id) || cleanStr(args.item_id);
+            if (!assetId) return errResult("asset_id is required.");
+            const asset = await getDesignSystemStore().getWithMirror(assetId);
+            if (!asset) return errResult(`Official design system not found: ${assetId}`);
+            if (!asset.isPreset) {
+              return errResult(
+                `Design system '${assetId}' is user-owned in Personal Library. Call loom_library(action="get_design_system", asset_id="${assetId}") instead.`,
+              );
+            }
+            return okResult({ ok: true, action, asset });
+          }
+          if (action === "adopt_design_system") {
+            const assetId = cleanStr(args.asset_id) || cleanStr(args.item_id);
+            if (!assetId) return errResult("asset_id is required.");
+            const dsStore = getDesignSystemStore();
+            const detail = await dsStore.getWithMirror(assetId);
+            if (!detail) return errResult(`Official design system not found: ${assetId}`);
+            if (!detail.isPreset) {
+              return okResult({ ok: true, action, alreadyInLibrary: true, asset: detail });
+            }
+            const adopted = dsStore.importMarkdown({
+              name: cleanStr(args.name) || detail.name,
+              markdown: detail.markdown,
+              source: detail.source,
+              ...(detail.liveUrl ? { liveUrl: detail.liveUrl } : {}),
+              tags: [
+                ...new Set([
+                  ...detail.tags.filter(
+                    (tag) =>
+                      !["官方精选", "官方预置", "Official Pick", "Official Preset"].includes(tag),
+                  ),
+                  pickLoomText(locale, "来自灵感库", "From Inspiration"),
+                ]),
+              ],
+              ...(detail.coverImageUrl ? { coverImageUrl: detail.coverImageUrl } : {}),
+              ...(detail.brandIconUrl ? { brandIconUrl: detail.brandIconUrl } : {}),
+            });
+            return okResult({ ok: true, action, adoptedFromId: detail.id, asset: adopted });
+          }
+          if (action === "search_gallery") {
+            if (!isLoomVisualGalleryEnabled()) {
+              return errResult(
+                "Visual gallery is disabled in this environment. Use search_web or search_design_systems instead.",
+              );
+            }
+            const modeRaw = cleanStr(args.mode);
+            const hasTextRaw = cleanStr(args.has_text);
+            const excludeWords = Array.isArray(args.exclude_words)
+              ? args.exclude_words.filter(
+                  (w): w is string => typeof w === "string" && w.trim().length > 0,
+                )
+              : undefined;
+            const colors = Array.isArray(args.colors)
+              ? args.colors
+                  .filter(
+                    (c): c is { hex: string; pct?: number } =>
+                      typeof c === "object" &&
+                      c !== null &&
+                      typeof (c as { hex?: unknown }).hex === "string",
+                  )
+                  .map((c) => ({
+                    hex: c.hex,
+                    ...(typeof c.pct === "number" ? { pct: c.pct } : {}),
+                  }))
+              : undefined;
+            const res = await getInspiration().searchGallery({
+              mode: modeRaw === "gallery" ? "gallery" : "ai_reference",
+              ...(cleanStr(args.q) ? { q: cleanStr(args.q) } : {}),
+              ...(cleanStr(args.domain) ? { domain: cleanStr(args.domain) } : {}),
+              ...(cleanStr(args.purpose) ? { purpose: cleanStr(args.purpose) } : {}),
+              ...(cleanStr(args.style) ? { style: cleanStr(args.style) } : {}),
+              ...(cleanStr(args.aspect) ? { aspect: cleanStr(args.aspect) } : {}),
+              ...(cleanStr(args.tone) ? { tone: cleanStr(args.tone) } : {}),
+              ...(cleanStr(args.hue) ? { hue: cleanStr(args.hue) } : {}),
+              ...(cleanStr(args.density) ? { density: cleanStr(args.density) } : {}),
+              ...(cleanStr(args.skeleton) ? { skeleton: cleanStr(args.skeleton) } : {}),
+              ...(hasTextRaw === "all" || hasTextRaw === "yes" || hasTextRaw === "no"
+                ? { hasText: hasTextRaw }
+                : {}),
+              ...(cleanStr(args.angle) ? { angle: cleanStr(args.angle) } : {}),
+              ...(excludeWords?.length ? { excludeWords } : {}),
+              ...(colors?.length ? { colors } : {}),
+              ...(typeof args.limit === "number" ? { limit: args.limit } : {}),
+            });
+            return okResult({ ok: true, action, ...res });
+          }
+          if (action === "similar_gallery") {
+            if (!isLoomVisualGalleryEnabled()) {
+              return errResult("Visual gallery is disabled in this environment.");
+            }
+            const seedId = cleanStr(args.seed_id) || cleanStr(args.item_id);
+            if (!seedId) return errResult("seed_id is required.");
+            const excludeWords = Array.isArray(args.exclude_words)
+              ? args.exclude_words.filter(
+                  (w): w is string => typeof w === "string" && w.trim().length > 0,
+                )
+              : undefined;
+            const res = await getInspiration().getSimilarGallery({
+              seedId,
+              ...(cleanStr(args.q) ? { q: cleanStr(args.q) } : {}),
+              ...(typeof args.mix_alpha === "number" ? { mixAlpha: args.mix_alpha } : {}),
+              ...(typeof args.same_domain === "boolean" ? { sameDomain: args.same_domain } : {}),
+              ...(excludeWords?.length ? { excludeWords } : {}),
+              ...(cleanStr(args.search_id) ? { searchId: cleanStr(args.search_id) } : {}),
+              ...(typeof args.limit === "number" ? { limit: args.limit } : {}),
+            });
+            return okResult({ ok: true, action, ...res });
+          }
+          if (action === "get_gallery_item") {
+            if (!isLoomVisualGalleryEnabled()) {
+              return errResult("Visual gallery is disabled in this environment.");
+            }
+            const itemId = cleanStr(args.item_id);
+            if (!itemId) return errResult("item_id is required.");
+            const item = await getInspiration().getGalleryItemAsync(
+              itemId,
+              cleanStr(args.search_id) || undefined,
+            );
+            if (!item) return errResult(`Visual inspiration item not found: ${itemId}`);
+            return okResult({ ok: true, action, item });
+          }
+          if (action === "search_web") {
+            const platformRaw = cleanStr(args.platform);
+            const webScopeRaw = cleanStr(args.web_scope);
+            const toneRaw = cleanStr(args.tone);
+            const scopeRaw = cleanStr(args.scope);
+            const carrierRaw = cleanStr(args.carrier);
+            const sortRaw = cleanStr(args.sort);
+            const limit =
+              typeof args.limit === "number" && Number.isFinite(args.limit)
+                ? Math.max(1, Math.min(40, Math.round(args.limit)))
+                : 12;
+            const res = await getInspiration().searchWebInspirationAsync({
+              ...(cleanStr(args.q) ? { q: cleanStr(args.q) } : {}),
+              ...(platformRaw === "web" || platformRaw === "mobile" || platformRaw === "all"
+                ? { platform: platformRaw }
+                : {}),
+              ...(webScopeRaw === "full-site" ||
+              webScopeRaw === "section" ||
+              webScopeRaw === "b-end" ||
+              webScopeRaw === "all"
+                ? { webScope: webScopeRaw }
+                : {}),
+              ...(toneRaw === "light" || toneRaw === "dark" || toneRaw === "all"
+                ? { tone: toneRaw }
+                : {}),
+              ...(cleanStr(args.industry) ? { industry: cleanStr(args.industry) } : {}),
+              ...(cleanStr(args.category) ? { category: cleanStr(args.category) } : {}),
+              ...(cleanStr(args.style) ? { style: cleanStr(args.style) } : {}),
+              ...(scopeRaw === "full-site" || scopeRaw === "module" || scopeRaw === "all"
+                ? { scope: scopeRaw }
+                : {}),
+              ...(carrierRaw === "live-page" || carrierRaw === "screenshot" || carrierRaw === "all"
+                ? { carrier: carrierRaw }
+                : {}),
+              ...(sortRaw === "latest" || sortRaw === "random" ? { sort: sortRaw } : {}),
+              limit,
+            });
+            return okResult({ ok: true, action, ...res });
+          }
+          if (action === "search_dataviz") {
+            const sortRaw = cleanStr(args.sort);
+            const toneRaw = cleanStr(args.tone);
+            const limit =
+              typeof args.limit === "number" && Number.isFinite(args.limit)
+                ? Math.max(1, Math.min(40, Math.round(args.limit)))
+                : 12;
+            const res = await getInspiration().searchDatavizInspirationAsync({
+              ...(cleanStr(args.q) ? { q: cleanStr(args.q) } : {}),
+              ...(toneRaw === "light" || toneRaw === "dark" || toneRaw === "all"
+                ? { tone: toneRaw }
+                : {}),
+              ...(cleanStr(args.category) ? { category: cleanStr(args.category) } : {}),
+              ...(cleanStr(args.style) ? { style: cleanStr(args.style) } : {}),
+              ...(sortRaw === "latest" || sortRaw === "random" ? { sort: sortRaw } : {}),
+              limit,
+            });
+            return okResult({ ok: true, action, ...res });
+          }
+          if (action === "search_slides") {
+            const mode = cleanStr(args.mode);
+            const toneRaw = cleanStr(args.tone);
+            const tone =
+              toneRaw === "light" || toneRaw === "dark" || toneRaw === "all" ? toneRaw : undefined;
+            if (mode === "anchor_set") {
+              const anchor = await getInspiration().pickSlidesAnchorSetAsync({
+                ...(cleanStr(args.style) ? { style: cleanStr(args.style) } : {}),
+                ...(tone ? { tone } : {}),
+                ...(cleanStr(args.q) ? { q: cleanStr(args.q) } : {}),
+              });
+              return okResult({ ok: true, action, mode: "anchor_set", ...anchor });
+            }
+            const sortRaw = cleanStr(args.sort);
+            const limit =
+              typeof args.limit === "number" && Number.isFinite(args.limit)
+                ? Math.max(1, Math.min(40, Math.round(args.limit)))
+                : 12;
+            const res = await getInspiration().searchSlidesInspirationAsync({
+              ...(cleanStr(args.q) ? { q: cleanStr(args.q) } : {}),
+              ...(tone ? { tone } : {}),
+              ...(cleanStr(args.category) ? { category: cleanStr(args.category) } : {}),
+              ...(cleanStr(args.style) ? { style: cleanStr(args.style) } : {}),
+              ...(sortRaw === "latest" || sortRaw === "random" ? { sort: sortRaw } : {}),
+              limit,
+            });
+            return okResult({ ok: true, action, ...res });
+          }
+          return errResult(`Unsupported loom_inspiration action: ${action}`);
         }
         default:
           return errResult(`Unknown Loom MCP tool: ${name}`);
@@ -1375,8 +1428,8 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
               type: "text",
               text: pickLoomText(
                 locale,
-                `请先通过 loom_workflow_match_intent 匹配与「${args.intent || ""}」最相符的已保存工作流，检查其节点结构后执行并返回产出路径。`,
-                `Use loom_workflow_match_intent to find the saved workflow that best matches "${args.intent || ""}", inspect its node graph, execute it, and return the output paths.`,
+                `请先通过 loom_workflow(action="match_intent") 匹配与「${args.intent || ""}」最相符的已保存工作流，检查其节点结构后执行并返回产出路径。`,
+                `Use loom_workflow(action="match_intent") to find the saved workflow that best matches "${args.intent || ""}", inspect its node graph, execute it, and return the output paths.`,
               ),
             },
           },
@@ -1449,8 +1502,8 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
               type: "text",
               text: pickLoomText(
                 locale,
-                `请调用 loom_inspiration_search 检索「${args.query || "现代极简"}」相关高分视觉灵感案例，挑选 2-3 个参考放回画布并说明可复用的版式结构。`,
-                `Call loom_inspiration_search to find high-scoring visual inspiration for "${args.query || "modern minimalist"}", place 2-3 strong references back onto the canvas, and outline reusable layout patterns.`,
+                `请调用 loom_inspiration(action="search_gallery") 检索「${args.query || "现代极简"}」相关高分视觉灵感案例，挑选 2-3 个参考放回画布并说明可复用的版式结构。`,
+                `Call loom_inspiration(action="search_gallery") to find high-scoring visual inspiration for "${args.query || "modern minimalist"}", place 2-3 strong references back onto the canvas, and outline reusable layout patterns.`,
               ),
             },
           },

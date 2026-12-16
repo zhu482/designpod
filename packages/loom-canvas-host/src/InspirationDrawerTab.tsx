@@ -1602,10 +1602,7 @@ export function InspirationDrawerTab({
     !errorMsg &&
     !isDesignSystemMode &&
     ((channel === "visual" && Boolean(nextCursor)) ||
-      ((channel === "web" ||
-        channel === "dataviz" ||
-        channel === "slides") &&
-        webHasMore));
+      ((channel === "web" || channel === "dataviz" || channel === "slides") && webHasMore));
 
   // Automatic infinite lazy loading via IntersectionObserver (pre-fetches 320px ahead)
   React.useEffect(() => {
@@ -1794,7 +1791,7 @@ export function InspirationDrawerTab({
             id: `design-system:${ds.id}`,
             kind: "canvas",
             label: zh ? `规范 · ${ds.name.slice(0, 18)}` : `Spec · ${ds.name.slice(0, 18)}`,
-            hiddenContext: `[引用设计规范：name: ${ds.name}, design_system_id: ${ds.id}${ds.description ? `, summary: ${ds.description}` : ""}（调用 loom_generate_artifact 时直接绑定 design_system_id="${ds.id}"，或调用 loom_design_system(action="get", asset_id="${ds.id}") 读取完整 DESIGN.md）]`,
+            hiddenContext: `[引用官方设计规范：name: ${ds.name}, design_system_id: ${ds.id}${ds.description ? `, summary: ${ds.description}` : ""}（调用 loom_webpage / loom_slides 时直接绑定 design_system_id="${ds.id}"，或调用 loom_inspiration(action="get_design_system", asset_id="${ds.id}") 读取完整 DESIGN.md）]`,
           },
         }),
       );

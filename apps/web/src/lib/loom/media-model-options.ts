@@ -1,12 +1,12 @@
-import { t as coreT } from "@lingui/core/macro";
-import {
-  isCustomMediaProviderId,
-  type LoomMediaConfigSnapshot,
-  type LoomMediaModelSpec,
-  type LoomMediaModelsResult,
-  type LoomMediaProviderId,
-  type LoomMediaProviderSpec,
+import type {
+  LoomMediaConfigSnapshot,
+  LoomMediaModelSpec,
+  LoomMediaModelsResult,
+  LoomMediaProviderId,
+  LoomMediaProviderSpec,
 } from "@designpod/canvas-contracts/ipc";
+import { isCustomMediaProviderId } from "@designpod/canvas-contracts/ipc";
+import { t as coreT } from "@lingui/core/macro";
 
 export type LoomMediaModalityTab = "image" | "video" | "music";
 
@@ -23,11 +23,12 @@ export function resolveMediaProviderStatus(
   const view = config.providers[spec.id];
   if (spec.transport === "cli") {
     const cli =
-      spec.id === "codex"
+      config.cliStatus.providers?.[spec.id] ??
+      (spec.id === "codex"
         ? config.cliStatus.codex
         : spec.id === "grok-cli"
           ? config.cliStatus.grok
-          : undefined;
+          : undefined);
     const ready = Boolean(cli?.available || view?.configured);
     const version = cli?.version ?? view?.cliVersion;
     const message = cli?.message ?? view?.cliMessage;

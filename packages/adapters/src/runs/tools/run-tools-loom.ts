@@ -5,67 +5,51 @@ import type {
   LoomMediaGenerateInput,
   LoomMediaVideoMode,
 } from "@designpod/canvas-contracts/ipc";
+import { isLoomMediaProviderReady } from "@designpod/canvas-contracts/ipc";
+import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
 import { pickLoomText } from "@designpod/studio-engine";
-import type { SearchableLibraryAssetKind } from "@designpod/studio-engine/agent-tools/library-assets";
-import {
-  LIBRARY_ASSET_KINDS,
-  openLibraryAsset,
-  searchLibraryAssets,
-} from "@designpod/studio-engine/agent-tools/library-assets";
 import { readConfirmedLoomBotHabitDefaults } from "@designpod/studio-engine/bot-habits";
 import type { LoomCanvasStore } from "@designpod/studio-engine/canvas-store";
 import { getLoomMediaModelsCatalog } from "@designpod/studio-engine/media/models";
 import { LoomNotificationChannelStore } from "@designpod/studio-engine/notification-channels";
 import { parseReferenceStrategy } from "@designpod/studio-engine/reference-hub";
-import { hydrateLoomIconsInHtml } from "@designpod/studio-engine/web-design";
 import {
   readWorkspaceBotDefaults,
   readWorkspaceBrowserProfiles,
   readWorkspaceMediaOverrides,
 } from "@designpod/studio-engine/workspace-settings-reader";
-import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
-import type { MultiToolImageInput } from "../../media/tool-result-image.js";
-import { multiImageToolResult } from "../../media/tool-result-image.js";
 import type { RunContext } from "../assembly/run-context.js";
 import {
   enrichWebpageMediaPrompt,
   extractDesignSystemMediaDna,
 } from "./loom-design/brand-media-director.js";
 import { stageReferenceImageToWorkspace } from "./loom-design/design-packet.js";
-import {
-  directPosterPrompt,
-  type DirectPosterPromptResult,
-  type PosterEditMode,
-  type PosterQaPlan,
+import type {
+  DirectPosterPromptResult,
+  PosterEditMode,
+  PosterQaPlan,
 } from "./loom-design/poster-director.js";
-import {
-  summarizePosterQuality,
-  type PosterQualityOutcome,
-} from "./loom-design/poster-quality-loop.js";
+import { directPosterPrompt } from "./loom-design/poster-director.js";
+import type { PosterQualityOutcome } from "./loom-design/poster-quality-loop.js";
+import { summarizePosterQuality } from "./loom-design/poster-quality-loop.js";
 import { createPosterQualityRunner } from "./loom-design/poster-quality-runner.js";
-import { loadPersonalAssetPreview } from "./loom-design/visual-tool-results.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import { loomAppCliToolHandlers } from "./run-tools-loom-app-cli.js";
-import { loomArtifactToolHandlers } from "./run-tools-loom-artifact.js";
+import { loomAppToolHandlers } from "./run-tools-loom-apps.js";
 import { loomBrowserToolHandlers } from "./run-tools-loom-browser.js";
+import { loomCanvasQueryToolHandlers } from "./run-tools-loom-canvas-query.js";
 import { loomClipToolHandlers } from "./run-tools-loom-clip.js";
 import { loomCollabToolHandlers } from "./run-tools-loom-collab.js";
-import { loomDesignSystemToolHandlers } from "./run-tools-loom-design-systems.js";
-import { loomEditToolHandlers } from "./run-tools-loom-edit.js";
-import { loomExportToolHandlers } from "./run-tools-loom-export.js";
-import { loomFigmaToolHandlers } from "./run-tools-loom-figma.js";
+import { loomEditToolHandlers, loomMediaEditImage, loomMediaUpdateVisual } from "./run-tools-loom-edit.js";
 import { loomInspirationToolHandlers } from "./run-tools-loom-inspiration.js";
 import { loomLibraryToolHandlers } from "./run-tools-loom-library.js";
-import type { LoomCanvasDeltaPayload } from "./run-tools-loom-shared.js";
 import {
   applyCanvasOpOnProject,
   claimPrecreatedCanvasCard,
   createAesSecretCipher,
   defaultGeneratingStatusText,
   discardSupersededPrecreatedCard,
-  findExistingCardIdByPath,
   getLoomServices,
-  inferArtifactKind,
   notifyLoomCanvasUpdated,
   resolveLoomWorkspacePathForRun,
   resolveRunLocale,
@@ -75,371 +59,10 @@ import {
   upsertNodeOnCanvas,
 } from "./run-tools-loom-shared.js";
 import { loomSkillsToolHandlers } from "./run-tools-loom-skills.js";
-import { loomWebDesignToolHandlers } from "./run-tools-loom-web-design.js";
 import { loomWhiteboardToolHandlers } from "./run-tools-loom-whiteboard.js";
 import { loomWorkflowToolHandlers } from "./run-tools-loom-workflow.js";
 
 export { resolveLoomWorkspacePathForRun };
-
-async function loomListProjects(ctx: RunContext, call: ToolCall) {
-  const scoped = scopedKeyForRun(ctx);
-  if (!scoped || !ctx.deps.dataDir) {
-    return call.finish({ error: "Unable to resolve Loom workspace for this chat." });
-  }
-  const { canvasStore } = getLoomServices(ctx.deps.dataDir);
-  try {
-    const result = await canvasStore.listProjects(scoped.key);
-    return call.finish(result);
-  } catch (error) {
-    return call.finish({ error: error instanceof Error ? error.message : String(error) });
-  }
-}
-
-async function loomReadCanvas(ctx: RunContext, call: ToolCall) {
-  const scoped = scopedKeyForRun(ctx);
-  if (!scoped || !ctx.deps.dataDir) {
-    return call.finish({ error: "Unable to resolve Loom workspace for this chat." });
-  }
-  const projectId =
-    typeof call.args.project_id === "string" && call.args.project_id.trim()
-      ? call.args.project_id.trim()
-      : undefined;
-  const { canvasStore, mediaService, mediaReady } = getLoomServices(ctx.deps.dataDir);
-  const activeCardIds = new Set(
-    [...(ctx.state?.precreatedCanvasCards?.values() ?? [])].map((entry) => entry.cardId),
-  );
-  try {
-    await mediaReady;
-    await mediaService
-      .reconcileCanvasGeneratingCards(scoped.key, projectId, {
-        activeCardIds,
-      })
-      .catch(() => false);
-    const [snapshot, meta, files] = await Promise.all([
-      canvasStore.getCanvasState(scoped.key, projectId),
-      canvasStore.getProjectMeta(scoped.key, projectId).catch(() => null),
-      canvasStore.listFiles(scoped.key).catch(() => []),
-    ]);
-    return call.finish({
-      revision: snapshot.revision,
-      state: snapshot.state,
-      meta,
-      files: files.slice(0, 100),
-      ...(activeCardIds.size > 0 ? { activeTurnPrecreatedCardIds: [...activeCardIds] } : {}),
-    });
-  } catch (error) {
-    return call.finish({ error: error instanceof Error ? error.message : String(error) });
-  }
-}
-
-async function loomReadFile(ctx: RunContext, call: ToolCall) {
-  const scoped = scopedKeyForRun(ctx);
-  if (!scoped || !ctx.deps.dataDir) {
-    return call.finish({ error: "Unable to resolve Loom workspace for this chat." });
-  }
-  const relPath = typeof call.args.path === "string" ? call.args.path.trim() : "";
-  if (!relPath) return call.finish({ error: "path is required." });
-  const { canvasStore } = getLoomServices(ctx.deps.dataDir);
-  try {
-    const file = await canvasStore.readTextFile(scoped.key, relPath);
-    return call.finish({ path: relPath, content: file.content, size: file.size });
-  } catch (error) {
-    return call.finish({ error: error instanceof Error ? error.message : String(error) });
-  }
-}
-
-async function loomWriteFile(ctx: RunContext, call: ToolCall) {
-  const scoped = scopedKeyForRun(ctx);
-  if (!scoped || !ctx.deps.dataDir) {
-    return call.finish({ error: "Unable to resolve Loom workspace for this chat." });
-  }
-  const relPath = typeof call.args.path === "string" ? call.args.path.trim() : "";
-  const text = typeof call.args.text === "string" ? call.args.text : "";
-  const pre = await claimPrecreatedCanvasCard(ctx, call.executionId);
-  if (!relPath) {
-    if (pre && !pre.existedBefore) {
-      const { canvasStore } = getLoomServices(ctx.deps.dataDir);
-      await applyCanvasOpOnProject(canvasStore, scoped.key, pre.projectId, {
-        type: "delete",
-        id: pre.cardId,
-      }).catch(() => undefined);
-    }
-    return call.finish({ error: "path is required." });
-  }
-  const addToCanvas = call.args.add_to_canvas !== false;
-  const projectId =
-    typeof call.args.project_id === "string" && call.args.project_id.trim()
-      ? call.args.project_id.trim()
-      : pre?.projectId;
-  const explicitCardId =
-    typeof call.args.card_id === "string" && call.args.card_id.trim()
-      ? call.args.card_id.trim()
-      : undefined;
-  const kind = inferArtifactKind(relPath, text);
-  const locale = await resolveRunLocale(ctx);
-  const cardTitle = resolveSmartCardTitle({
-    explicitTitle: typeof call.args.card_title === "string" ? call.args.card_title : undefined,
-    filePath: relPath,
-    content: text,
-    kind,
-    locale,
-  });
-
-  const { canvasStore } = getLoomServices(ctx.deps.dataDir);
-  let cardId = explicitCardId;
-  if (!cardId) {
-    const resolvedProject = await resolveTargetProjectId(canvasStore, scoped.key, projectId).catch(
-      () => undefined,
-    );
-    if (resolvedProject) {
-      const snap = await canvasStore.getCanvasState(scoped.key, resolvedProject).catch(() => null);
-      if (snap?.state) {
-        cardId = findExistingCardIdByPath(
-          snap.state as LoomCanvasRecord,
-          relPath,
-          pre?.existedBefore ? undefined : pre?.cardId,
-        );
-      }
-    }
-  }
-  if (!cardId) {
-    cardId = pre?.cardId;
-  }
-  try {
-    let finalText = text;
-    if (/\.html?$/i.test(relPath) && /data-(?:loom-)?icon=/i.test(text)) {
-      const hydrated = await hydrateLoomIconsInHtml(text);
-      finalText = hydrated.html;
-    }
-    const saved = await canvasStore.writeFile({
-      agentId: scoped.key,
-      path: relPath,
-      text: finalText,
-    });
-    let canvasCard:
-      | {
-          nodeId: string;
-          revision: number;
-          projectId: string;
-          existedBefore?: boolean;
-          delta?: LoomCanvasDeltaPayload;
-        }
-      | undefined;
-    if (addToCanvas) {
-      const passContentToCanvas =
-        kind === "document" ||
-        kind === "note" ||
-        kind === "text" ||
-        kind === "table" ||
-        kind === "storyboard" ||
-        kind === "clip";
-      const resolvedPhase = pre || cardId ? "updated" : "creating";
-      canvasCard = await upsertNodeOnCanvas(canvasStore, scoped.key, {
-        projectId,
-        cardId,
-        title: cardTitle,
-        kind,
-        ...(passContentToCanvas ? { content: text } : {}),
-        filePath: relPath,
-        status: "done",
-        phase: resolvedPhase,
-      });
-      await notifyLoomCanvasUpdated(ctx, {
-        projectId: canvasCard.projectId,
-        revision: canvasCard.revision,
-        nodeIds: [canvasCard.nodeId],
-        phase: resolvedPhase,
-        kind,
-        title: cardTitle,
-        ...(canvasCard.delta ? { delta: canvasCard.delta } : {}),
-      });
-      await discardSupersededPrecreatedCard(ctx, canvasStore, scoped.key, pre, canvasCard.nodeId);
-    } else if (pre && !pre.existedBefore) {
-      const removed = await applyCanvasOpOnProject(canvasStore, scoped.key, pre.projectId, {
-        type: "delete",
-        id: pre.cardId,
-      }).catch(() => null);
-      if (removed) {
-        await notifyLoomCanvasUpdated(ctx, {
-          projectId: removed.projectId,
-          revision: removed.revision,
-          nodeIds: [],
-          phase: "updated",
-        });
-      }
-    }
-    return call.finish({
-      ok: true,
-      file: saved,
-      ...(canvasCard ? { canvasCard } : {}),
-    });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    if (pre) {
-      await upsertNodeOnCanvas(canvasStore, scoped.key, {
-        projectId: pre.projectId,
-        cardId: pre.cardId,
-        title: cardTitle,
-        kind: pre.kind,
-        status: "failed",
-        error: message,
-        phase: "failed",
-      })
-        .then((failedCard) =>
-          notifyLoomCanvasUpdated(ctx, {
-            projectId: failedCard.projectId,
-            revision: failedCard.revision,
-            nodeIds: [failedCard.nodeId],
-            phase: "failed",
-            kind: pre.kind,
-            title: cardTitle,
-          }),
-        )
-        .catch(() => undefined);
-    }
-    return call.finish({ error: message });
-  }
-}
-
-async function loomUpsertCanvasCard(ctx: RunContext, call: ToolCall) {
-  const scoped = scopedKeyForRun(ctx);
-  if (!scoped || !ctx.deps.dataDir) {
-    return call.finish({ error: "Unable to resolve Loom workspace for this chat." });
-  }
-  const pre = await claimPrecreatedCanvasCard(ctx, call.executionId);
-  const filePath =
-    typeof call.args.file_path === "string" && call.args.file_path.trim()
-      ? call.args.file_path.trim()
-      : undefined;
-  const content = typeof call.args.content === "string" ? call.args.content : undefined;
-  const rawTitle = typeof call.args.title === "string" ? call.args.title.trim() : "";
-  if (!rawTitle && !filePath && !content) {
-    if (pre && !pre.existedBefore) {
-      const { canvasStore } = getLoomServices(ctx.deps.dataDir);
-      await applyCanvasOpOnProject(canvasStore, scoped.key, pre.projectId, {
-        type: "delete",
-        id: pre.cardId,
-      }).catch(() => undefined);
-    }
-    return call.finish({ error: "title is required." });
-  }
-  const kind =
-    typeof call.args.kind === "string" && call.args.kind.trim()
-      ? call.args.kind.trim()
-      : filePath
-        ? inferArtifactKind(filePath, content)
-        : (pre?.kind ?? "note");
-  const locale = await resolveRunLocale(ctx);
-  const title = resolveSmartCardTitle({
-    explicitTitle: rawTitle || undefined,
-    filePath,
-    content,
-    kind,
-    locale,
-  });
-  const projectId =
-    typeof call.args.project_id === "string" && call.args.project_id.trim()
-      ? call.args.project_id.trim()
-      : pre?.projectId;
-  const cardId =
-    typeof call.args.card_id === "string" && call.args.card_id.trim()
-      ? call.args.card_id.trim()
-      : pre?.cardId;
-  const rawStatus = typeof call.args.status === "string" ? call.args.status.trim() : "";
-  const status: "generating" | "done" | "failed" =
-    rawStatus === "generating" || rawStatus === "failed" || rawStatus === "done"
-      ? rawStatus
-      : "done";
-  const statusText =
-    typeof call.args.status_text === "string" && call.args.status_text.trim()
-      ? call.args.status_text.trim()
-      : status === "generating"
-        ? defaultGeneratingStatusText(kind, locale)
-        : undefined;
-  const phase =
-    status === "generating"
-      ? "creating"
-      : status === "failed"
-        ? "failed"
-        : pre
-          ? "updated"
-          : "creating";
-
-  const { canvasStore } = getLoomServices(ctx.deps.dataDir);
-  let resolvedUpsertCardId =
-    typeof call.args.card_id === "string" && call.args.card_id.trim()
-      ? call.args.card_id.trim()
-      : undefined;
-  if (!resolvedUpsertCardId && filePath) {
-    const resolvedProject = await resolveTargetProjectId(canvasStore, scoped.key, projectId).catch(
-      () => undefined,
-    );
-    if (resolvedProject) {
-      const snap = await canvasStore.getCanvasState(scoped.key, resolvedProject).catch(() => null);
-      if (snap?.state) {
-        resolvedUpsertCardId = findExistingCardIdByPath(
-          snap.state as LoomCanvasRecord,
-          filePath,
-          pre?.existedBefore ? undefined : pre?.cardId,
-        );
-      }
-    }
-  }
-  const effectiveUpsertCardId = resolvedUpsertCardId ?? cardId;
-  try {
-    const result = await upsertNodeOnCanvas(canvasStore, scoped.key, {
-      projectId,
-      cardId: effectiveUpsertCardId,
-      title,
-      kind,
-      content,
-      filePath,
-      status,
-      statusText,
-      phase,
-      x: typeof call.args.x === "number" ? call.args.x : undefined,
-      y: typeof call.args.y === "number" ? call.args.y : undefined,
-      width: typeof call.args.width === "number" ? call.args.width : undefined,
-      height: typeof call.args.height === "number" ? call.args.height : undefined,
-    });
-    await notifyLoomCanvasUpdated(ctx, {
-      projectId: result.projectId,
-      revision: result.revision,
-      nodeIds: [result.nodeId],
-      phase,
-      kind,
-      title,
-      ...(result.delta ? { delta: result.delta } : {}),
-    });
-    await discardSupersededPrecreatedCard(ctx, canvasStore, scoped.key, pre, result.nodeId);
-    return call.finish({ ok: true, ...result });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    if (pre) {
-      await upsertNodeOnCanvas(canvasStore, scoped.key, {
-        projectId: pre.projectId,
-        cardId: pre.cardId,
-        title,
-        kind,
-        status: "failed",
-        error: message,
-        phase: "failed",
-      })
-        .then((failedCard) =>
-          notifyLoomCanvasUpdated(ctx, {
-            projectId: failedCard.projectId,
-            revision: failedCard.revision,
-            nodeIds: [failedCard.nodeId],
-            phase: "failed",
-            kind,
-            title,
-          }),
-        )
-        .catch(() => undefined);
-    }
-    return call.finish({ error: message });
-  }
-}
 
 async function loomListMediaModels(ctx: RunContext, call: ToolCall) {
   if (!ctx.deps.dataDir) {
@@ -457,15 +80,8 @@ async function loomListMediaModels(ctx: RunContext, call: ToolCall) {
       Promise.resolve(getLoomMediaModelsCatalog()),
       mediaService.getConfig(),
     ]);
-    const isProviderReady = (providerId: string): boolean => {
-      if (providerId === "codex" || providerId === "codex-cli") {
-        return config.cliStatus.codex.available;
-      }
-      if (providerId === "grok-cli") {
-        return config.cliStatus.grok.available;
-      }
-      return Boolean(config.providers[providerId]?.configured);
-    };
+    const isProviderReady = (providerId: string): boolean =>
+      isLoomMediaProviderReady(config, providerId);
 
     const availableImageModels =
       surface === "image" || surface === "all"
@@ -530,6 +146,18 @@ async function loomListMediaModels(ctx: RunContext, call: ToolCall) {
             ...(config.cliStatus.grok.version ? { version: config.cliStatus.grok.version } : {}),
             ...(config.cliStatus.grok.message ? { message: config.cliStatus.grok.message } : {}),
           },
+          ...Object.fromEntries(
+            Object.entries(config.cliStatus.providers ?? {})
+              .filter(([id]) => id !== "codex" && id !== "grok-cli")
+              .map(([id, status]) => [
+                id,
+                {
+                  available: Boolean(status?.available),
+                  ...(status?.version ? { version: status.version } : {}),
+                  ...(status?.message ? { message: status.message } : {}),
+                },
+              ]),
+          ),
         },
         mediaOverrides,
         browserPolicy: {
@@ -684,7 +312,7 @@ function appendPosterReferenceNote(
   return pickLoomText(
     locale,
     isPersonal
-      ? ` 本次海报已优先命中并绑定你个人资产库中的参考标杆「${summary.selectedRefTitle}」（候选 ${summary.candidateRefCount ?? 0} 张中选 1 张）；若用户询问参考图，请直接如实说明来自个人资产库。`
+      ? ` 本次海报已命中并绑定你个人资产库中的参考标杆「${summary.selectedRefTitle}」（候选 ${summary.candidateRefCount ?? 0} 张中选 1 张）；若用户询问参考图，请直接如实说明来自个人资产库。`
       : ` 本次海报已自动检索公共灵感库并绑定参考标杆「${summary.selectedRefTitle}」（来源：${summary.selectedRefSource ?? "gallery"}，候选 ${summary.candidateRefCount ?? 0} 张中选 1 张）；若用户询问参考图，请直接如实说明。`,
     isPersonal
       ? ` Built-in poster director matched and bound reference poster "${summary.selectedRefTitle}" from the user's Personal Asset Library (1 of ${summary.candidateRefCount ?? 0} candidates); report this origin accurately if asked.`
@@ -803,7 +431,9 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
       : requestedProjectId;
 
     const rawReferenceInputs = Array.isArray(call.args.reference_images)
-      ? call.args.reference_images.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+      ? call.args.reference_images.filter(
+          (item): item is string => typeof item === "string" && item.trim().length > 0,
+        )
       : [];
     const hasExplicitInspirationRef = rawReferenceInputs.some((item) =>
       item.trim().startsWith("inspiration:"),
@@ -813,10 +443,10 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
         ? call.args.reference_strategy.trim()
         : undefined;
     const effectiveReferenceStrategy = explicitReferenceStrategyArg
-      ? parseReferenceStrategy(explicitReferenceStrategyArg, "library_first")
+      ? parseReferenceStrategy(explicitReferenceStrategyArg, "auto")
       : hasExplicitInspirationRef
         ? "off"
-        : "library_first";
+        : "auto";
 
     const resolvedReferenceImages: string[] = [];
     if (rawReferenceInputs.length > 0) {
@@ -874,13 +504,10 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
       const posterTrackRaw =
         typeof call.args.poster_track === "string" ? call.args.poster_track.trim() : "";
       const posterTrack =
-        posterTrackRaw === "commercial" ||
-        posterTrackRaw === "concept" ||
-        posterTrackRaw === "auto"
+        posterTrackRaw === "commercial" || posterTrackRaw === "concept" || posterTrackRaw === "auto"
           ? posterTrackRaw
           : undefined;
-      const editModeRaw =
-        typeof call.args.edit_mode === "string" ? call.args.edit_mode.trim() : "";
+      const editModeRaw = typeof call.args.edit_mode === "string" ? call.args.edit_mode.trim() : "";
       const editMode: PosterEditMode | undefined =
         editModeRaw === "refine" || editModeRaw === "extend" ? editModeRaw : undefined;
 
@@ -1025,7 +652,9 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
           })
         : undefined;
 
-    const runPosterQuality = async (originalPath: string): Promise<PosterQualityOutcome | undefined> => {
+    const runPosterQuality = async (
+      originalPath: string,
+    ): Promise<PosterQualityOutcome | undefined> => {
       if (!posterQuality) return undefined;
       const outcome = await posterQuality(originalPath);
       if (outcome.keepRepaired && outcome.repaired && placeOnCanvas && resolvedProjectId) {
@@ -1285,220 +914,7 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
   }
 }
 
-async function loomSearchLibraryAssets(ctx: RunContext, call: ToolCall) {
-  const scoped = scopedKeyForRun(ctx);
-  if (!scoped || !ctx.deps.dataDir) {
-    return call.finish({ error: "Unable to resolve Loom workspace for this chat." });
-  }
-  const services = getLoomServices(ctx.deps.dataDir);
-  const store = services.getPersonalAssetStore(scoped.spaceKey);
-  const workflowStore = services.getWorkflowStore(scoped.spaceKey);
-  const rawKind = typeof call.args.kind === "string" ? call.args.kind.trim() : "";
-  const kind = LIBRARY_ASSET_KINDS.includes(rawKind as SearchableLibraryAssetKind)
-    ? (rawKind as SearchableLibraryAssetKind)
-    : undefined;
-  const tags = Array.isArray(call.args.tags)
-    ? call.args.tags
-        .filter((t): t is string => typeof t === "string" && t.trim().length > 0)
-        .map((t) => t.trim())
-    : undefined;
-  const folderId = typeof call.args.folder_id === "string" ? call.args.folder_id.trim() : "";
-  const spaceId = typeof call.args.space_id === "string" ? call.args.space_id.trim() : "";
-  const extraQueries = Array.isArray(call.args.queries)
-    ? call.args.queries
-        .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
-        .map((item) => item.trim())
-    : [];
-  const mergedLibraryQuery = [
-    typeof call.args.query === "string" ? call.args.query.trim() : "",
-    ...extraQueries,
-  ]
-    .filter(Boolean)
-    .join(" ")
-    .trim();
-  try {
-    const result = await searchLibraryAssets(
-      scoped.agentId,
-      {
-        ...(mergedLibraryQuery ? { query: mergedLibraryQuery } : {}),
-        ...(tags && tags.length > 0 ? { tags } : {}),
-        ...(kind ? { kind } : {}),
-        ...(folderId ? { folder_id: folderId } : {}),
-        ...(spaceId ? { space_id: spaceId } : {}),
-        only_current_agent: call.args.only_current_agent === true,
-        ...(typeof call.args.limit === "number" ? { limit: call.args.limit } : {}),
-      },
-      {
-        listAssets: () => store.list(),
-        workflows: () => ({
-          list: () => workflowStore.list(),
-          get: (workflowId: string) => workflowStore.get(workflowId),
-          runs: (input: { workflowId: string; limit: number }) =>
-            workflowStore.listRuns(input.workflowId, input.limit),
-        }),
-      },
-    );
-    const modelSeesImages = Boolean(ctx.computer?.modelSeesImages);
-    const previewImages: MultiToolImageInput[] = [];
-    const enrichedHits = result.hits.map((hit) => {
-      const preview = loadPersonalAssetPreview(store, hit.assetId);
-      if (preview.bytes && previewImages.length < 3) {
-        previewImages.push({
-          label: `${hit.name} (personal-asset:${hit.assetId})`,
-          bytes: preview.bytes,
-        });
-      }
-      return {
-        ...hit,
-        assetRef: `personal-asset:${hit.assetId}`,
-        previewUrl: `/api/loom/files/personal-asset/${encodeURIComponent(hit.assetId)}`,
-        ...(preview.textExcerpt ? { contentExcerpt: preview.textExcerpt } : {}),
-      };
-    });
-    const payload = await multiImageToolResult(
-      previewImages,
-      { ok: true, ...result, hits: enrichedHits },
-      modelSeesImages,
-      { maxImages: 3, maxEdge: 1024 },
-    );
-    return call.finish(payload);
-  } catch (error) {
-    return call.finish({ error: error instanceof Error ? error.message : String(error) });
-  }
-}
-
-async function loomUseLibraryAsset(ctx: RunContext, call: ToolCall) {
-  const scoped = scopedKeyForRun(ctx);
-  if (!scoped || !ctx.deps.dataDir) {
-    return call.finish({ error: "Unable to resolve Loom workspace for this chat." });
-  }
-  const assetId = typeof call.args.asset_id === "string" ? call.args.asset_id.trim() : "";
-  if (!assetId) return call.finish({ error: "asset_id is required." });
-
-  const services = getLoomServices(ctx.deps.dataDir);
-  const store = services.getPersonalAssetStore(scoped.spaceKey);
-  try {
-    const result = await openLibraryAsset(
-      scoped.agentId,
-      {
-        asset_id: assetId,
-        ...(typeof call.args.stage_to_workspace === "boolean"
-          ? { stage_to_workspace: call.args.stage_to_workspace }
-          : {}),
-        ...(typeof call.args.include_prompt === "boolean"
-          ? { include_prompt: call.args.include_prompt }
-          : {}),
-      },
-      {
-        readAsset: (id) => store.read(id),
-        useInWorkspace: async ({ assetId: id }) => {
-          const used = await store.useInWorkspace(services.canvasStore, {
-            assetId: id,
-            agentId: scoped.key,
-          });
-          const asset = store.read(id);
-          const latest = asset.versions.at(-1);
-          return {
-            stagedPath: used.file.path,
-            mime: latest?.mime ?? "application/octet-stream",
-            filename: latest?.filename ?? asset.name,
-          };
-        },
-      },
-    );
-    const preview = loadPersonalAssetPreview(store, assetId);
-    const enrichedDetails: Record<string, unknown> = {
-      ok: true,
-      ...result,
-      assetRef: `personal-asset:${assetId}`,
-      previewUrl: `/api/loom/files/personal-asset/${encodeURIComponent(assetId)}`,
-      ...(preview.textExcerpt ? { contentExcerpt: preview.textExcerpt } : {}),
-    };
-    const payload = preview.bytes
-      ? await multiImageToolResult(
-          [{ label: `${result.name} (personal-asset:${assetId})`, bytes: preview.bytes }],
-          enrichedDetails,
-          Boolean(ctx.computer?.modelSeesImages),
-          { maxImages: 1, maxEdge: 1280 },
-        )
-      : enrichedDetails;
-    return call.finish(payload);
-  } catch (error) {
-    return call.finish({ error: error instanceof Error ? error.message : String(error) });
-  }
-}
-
-async function loomSaveLibraryAsset(ctx: RunContext, call: ToolCall) {
-  const scoped = scopedKeyForRun(ctx);
-  if (!scoped || !ctx.deps.dataDir) {
-    return call.finish({ error: "Unable to resolve Loom workspace for this chat." });
-  }
-  const relPath = typeof call.args.path === "string" ? call.args.path.trim() : "";
-  if (!relPath) return call.finish({ error: "path is required." });
-
-  const services = getLoomServices(ctx.deps.dataDir);
-  const store = services.getPersonalAssetStore(scoped.spaceKey);
-  const parentId =
-    typeof call.args.parent_id === "string" && call.args.parent_id.trim()
-      ? call.args.parent_id.trim()
-      : undefined;
-  const spaceId =
-    typeof call.args.space_id === "string" && call.args.space_id.trim()
-      ? call.args.space_id.trim()
-      : undefined;
-  try {
-    if (parentId) {
-      const parent = store.read(parentId);
-      if (parent.kind !== "folder") {
-        return call.finish({ error: `Target parent_id '${parentId}' is not a folder.` });
-      }
-    }
-    const saved = await store.saveFromWorkspaceFile(services.canvasStore, {
-      agentId: scoped.key,
-      path: relPath,
-      ...(typeof call.args.name === "string" && call.args.name.trim()
-        ? { name: call.args.name.trim() }
-        : {}),
-      ...(spaceId ? { spaceId } : {}),
-    });
-    const description =
-      typeof call.args.description === "string" && call.args.description.trim()
-        ? call.args.description.trim()
-        : undefined;
-    const tags = Array.isArray(call.args.tags)
-      ? call.args.tags
-          .filter((t): t is string => typeof t === "string" && t.trim().length > 0)
-          .map((t) => t.trim())
-      : undefined;
-    const finalAsset =
-      description !== undefined ||
-      (tags && tags.length > 0) ||
-      parentId !== undefined ||
-      spaceId !== undefined
-        ? store.patch(saved.id, {
-            ...(description !== undefined ? { description } : {}),
-            ...(tags && tags.length > 0 ? { tags } : {}),
-            ...(parentId !== undefined ? { parentId } : {}),
-            ...(spaceId !== undefined ? { spaceId } : {}),
-          })
-        : saved;
-    return call.finish({
-      ok: true,
-      asset: {
-        id: finalAsset.id,
-        name: finalAsset.name,
-        kind: finalAsset.kind,
-        parentId: finalAsset.parentId,
-        spaceId: finalAsset.spaceId,
-        tags: [...finalAsset.tags],
-      },
-    });
-  } catch (error) {
-    return call.finish({ error: error instanceof Error ? error.message : String(error) });
-  }
-}
-
-async function loomMediaTasks(ctx: RunContext, call: ToolCall) {
+async function loomMediaTasks(ctx: RunContext, call: ToolCall, mode: "list" | "get") {
   const scoped = scopedKeyForRun(ctx);
   if (!scoped || !ctx.deps.dataDir) {
     return call.finish({ error: "Unable to resolve Loom workspace for this chat." });
@@ -1507,12 +923,11 @@ async function loomMediaTasks(ctx: RunContext, call: ToolCall) {
   await mediaReady;
 
   const taskId = typeof call.args.task_id === "string" ? call.args.task_id.trim() : "";
-  const action = call.args.action === "get" || (!call.args.action && taskId) ? "get" : "list";
 
   try {
-    if (action === "get") {
+    if (mode === "get") {
       if (!taskId) {
-        return call.finish({ error: "task_id is required for action='get'." });
+        return call.finish({ error: "task_id is required for action='get_task'." });
       }
       const listed = await mediaService.listTasks({
         agentId: scoped.key,
@@ -1524,7 +939,7 @@ async function loomMediaTasks(ctx: RunContext, call: ToolCall) {
       if (!task) {
         return call.finish({ error: `Media task "${taskId}" not found.` });
       }
-      return call.finish({ ok: true, action, task });
+      return call.finish({ ok: true, action: "get_task", task });
     }
 
     const surface =
@@ -1563,7 +978,7 @@ async function loomMediaTasks(ctx: RunContext, call: ToolCall) {
 
     return call.finish({
       ok: true,
-      action: "list",
+      action: "list_tasks",
       total: filtered.length,
       runningCount,
       tasks: filtered.slice(0, limit).map((t) => ({
@@ -1584,31 +999,41 @@ async function loomMediaTasks(ctx: RunContext, call: ToolCall) {
   }
 }
 
+async function loomMedia(ctx: RunContext, call: ToolCall) {
+  const action =
+    typeof call.args.action === "string" && call.args.action.trim() ? call.args.action.trim() : "";
+  switch (action) {
+    case "generate":
+      return loomGenerateMedia(ctx, call);
+    case "edit_image":
+      return loomMediaEditImage(ctx, call);
+    case "update_visual":
+      return loomMediaUpdateVisual(ctx, call);
+    case "list_models":
+      return loomListMediaModels(ctx, call);
+    case "list_tasks":
+      return loomMediaTasks(ctx, call, "list");
+    case "get_task":
+      return loomMediaTasks(ctx, call, "get");
+    default:
+      return call.finish({
+        error: `Unsupported loom_media action: "${action || "(empty)"}". Use generate, edit_image, update_visual, list_models, list_tasks, or get_task.`,
+      });
+  }
+}
+
 export const loomToolHandlers: ToolHandlers = {
-  loom_list_projects: loomListProjects,
-  loom_read_canvas: loomReadCanvas,
-  loom_read_file: loomReadFile,
-  loom_write_file: loomWriteFile,
-  loom_upsert_canvas_card: loomUpsertCanvasCard,
-  loom_list_media_models: loomListMediaModels,
-  loom_media_tasks: loomMediaTasks,
-  loom_generate_media: loomGenerateMedia,
-  loom_search_library_assets: loomSearchLibraryAssets,
-  loom_use_library_asset: loomUseLibraryAsset,
-  loom_save_library_asset: loomSaveLibraryAsset,
-  ...loomArtifactToolHandlers,
+  ...loomCanvasQueryToolHandlers,
+  loom_media: loomMedia,
+  ...loomAppToolHandlers,
   ...loomAppCliToolHandlers,
   ...loomBrowserToolHandlers,
   ...loomClipToolHandlers,
   ...loomCollabToolHandlers,
   ...loomEditToolHandlers,
-  ...loomExportToolHandlers,
-  ...loomFigmaToolHandlers,
   ...loomLibraryToolHandlers,
-  ...loomDesignSystemToolHandlers,
   ...loomInspirationToolHandlers,
   ...loomSkillsToolHandlers,
-  ...loomWebDesignToolHandlers,
   ...loomWhiteboardToolHandlers,
   ...loomWorkflowToolHandlers,
 };

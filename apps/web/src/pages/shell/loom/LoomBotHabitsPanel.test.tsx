@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { i18n } from "@lingui/core";
+
 import type { LoomBotHabitsOverview } from "@designpod/canvas-contracts/habits";
 import { flush } from "@designpod/core/test-async";
+import { i18n } from "@lingui/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps } from "react";
 import { act } from "react";
@@ -11,15 +12,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const {
   getLoomBotHabitsMock,
   synthesizeLoomBotHabitsMock,
-  updateLoomBotHabitToolboxMock,
+  updateLoomBotHabitSettingsMock,
   decideLoomBotHabitVisualBoardMock,
+  decideLoomBotHabitStyleRuleMock,
   upsertLoomBotHabitStyleRuleMock,
   listLoomBotHabitCertifiedImagesMock,
 } = vi.hoisted(() => ({
   getLoomBotHabitsMock: vi.fn(),
   synthesizeLoomBotHabitsMock: vi.fn(),
-  updateLoomBotHabitToolboxMock: vi.fn(),
+  updateLoomBotHabitSettingsMock: vi.fn(),
   decideLoomBotHabitVisualBoardMock: vi.fn(),
+  decideLoomBotHabitStyleRuleMock: vi.fn(),
   upsertLoomBotHabitStyleRuleMock: vi.fn(),
   listLoomBotHabitCertifiedImagesMock: vi.fn(async () => []),
 }));
@@ -27,11 +30,12 @@ const {
 vi.mock("../../../lib/loom/loom-habits-client", () => ({
   getLoomBotHabits: getLoomBotHabitsMock,
   synthesizeLoomBotHabits: synthesizeLoomBotHabitsMock,
-  updateLoomBotHabitToolbox: updateLoomBotHabitToolboxMock,
+  updateLoomBotHabitSettings: updateLoomBotHabitSettingsMock,
+  updateLoomBotHabitToolbox: vi.fn(),
   decideLoomBotHabitVisualBoard: decideLoomBotHabitVisualBoardMock,
   deleteLoomBotHabitVisualBoard: vi.fn(),
   upsertLoomBotHabitVisualBoard: vi.fn(),
-  decideLoomBotHabitStyleRule: vi.fn(),
+  decideLoomBotHabitStyleRule: decideLoomBotHabitStyleRuleMock,
   deleteLoomBotHabitStyleRule: vi.fn(),
   upsertLoomBotHabitStyleRule: upsertLoomBotHabitStyleRuleMock,
   listLoomBotHabitCertifiedImages: listLoomBotHabitCertifiedImagesMock,
@@ -53,6 +57,7 @@ function makeOverview(overrides?: Partial<LoomBotHabitsOverview>): LoomBotHabits
     spaceId: "space-1",
     revision: 1,
     updatedAt: Date.now(),
+    autoSummarize: true,
     toolbox: {
       skills: [
         {
@@ -152,7 +157,9 @@ describe("LoomBotHabitsCard & LoomBotHabitsPanel", () => {
       await act(flush);
 
       expect(container.textContent).toContain("Creative Habits");
-      expect(container.textContent).toContain("1 newly summarized preferences awaiting confirmation");
+      expect(container.textContent).toContain(
+        "1 newly summarized preferences awaiting confirmation",
+      );
       expect(
         container.querySelector('[data-testid="hub-habits-pending-badge"]')?.textContent,
       ).toContain("1 pending");
@@ -168,21 +175,68 @@ describe("LoomBotHabitsCard & LoomBotHabitsPanel", () => {
     }
   });
 
-  it("approves pending visual boards, lets users pick ratio pills & starter rule chips, and pins skills", async () => {
+  it("toggles auto-summarize, approves pending visual styles, replaces conflicting rules, and renders 3 flexible deliverable tabs", async () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-    const initial = makeOverview();
-    const approved = makeOverview({
+    const initial = makeOverview({
+      styleRules: [
+        {
+          id: "sr_confirmed_1",
+          type: "slides",
+          scene: "内部汇报",
+          text: "每页不超过 3 个要点",
+          status: "confirmed",
+          source: "manual",
+          evidence: null,
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        },
+        {
+          id: "sr_pending_conflict",
+          type: "image",
+          scene: "画幅与构图",
+          text: "常规配图优先 3:4 竖版，四周留白",
+          replacesRuleId: "sr_old_ratio",
+          replacesText: "默认 16:9 横版构图",
+          status: "pending",
+          source: "auto",
+          evidence: { sourceSummary: "近 6 次生成均为 3:4" },
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        },
+      ],
+      summary: {
+        ...makeOverview().summary,
+        pendingCount: 2,
+        pendingBoardsCount: 1,
+        pendingRulesCount: 1,
+      },
+    });
+    const afterToggle = makeOverview({ ...initial, autoSummarize: false });
+    const afterReplace = makeOverview({
+      autoSummarize: false,
       visualBoards: [{ ...initial.visualBoards[0]!, status: "confirmed" }],
+      styleRules: [
+        initial.styleRules[0]!,
+        {
+          ...initial.styleRules[1]!,
+          status: "confirmed",
+          replacesRuleId: undefined,
+          replacesText: undefined,
+        },
+      ],
       summary: {
         ...initial.summary,
         pendingCount: 0,
         pendingBoardsCount: 0,
+        pendingRulesCount: 0,
         confirmedBoardsCount: 1,
+        confirmedRulesCount: 2,
       },
     });
     getLoomBotHabitsMock.mockResolvedValue(initial);
-    decideLoomBotHabitVisualBoardMock.mockResolvedValue(approved);
-    updateLoomBotHabitToolboxMock.mockResolvedValue(approved);
+    updateLoomBotHabitSettingsMock.mockResolvedValue(afterToggle);
+    decideLoomBotHabitVisualBoardMock.mockResolvedValue(afterToggle);
+    decideLoomBotHabitStyleRuleMock.mockResolvedValue(afterReplace);
 
     const container = document.createElement("div");
     document.body.append(container);
@@ -200,64 +254,39 @@ describe("LoomBotHabitsCard & LoomBotHabitsPanel", () => {
       await act(flush);
       await act(flush);
 
-      // Zero internal jargon leaked onto UI
-      expect(container.textContent).not.toContain("独立于指令与记忆");
-      expect(container.textContent).not.toContain("自动统计");
-      expect(container.textContent).not.toContain("0/1000");
+      // Zero internal jargon, no rigid Default Aspect Ratio block, no Copy tab
+      expect(container.textContent).not.toContain("Default Aspect Ratio");
+      expect(container.textContent).not.toContain("Preferred Export Format");
+      expect(container.textContent).toContain("Overall Preferences");
+      expect(container.textContent).toContain("Deliverable Preferences");
 
-      // Pending visual board review
-      expect(container.querySelector('[data-testid="loom-habits-pending"]')).not.toBeNull();
-      expect(container.textContent).toContain("封面插画");
-
-      const approveBtn = [...container.querySelectorAll<HTMLButtonElement>("button")].find((btn) =>
-        btn.textContent?.includes("Remember style"),
+      // Toggle Auto-summarize switch
+      const autoSwitch = container.querySelector<HTMLButtonElement>(
+        '[data-testid="loom-habits-auto-toggle"]',
       );
-      expect(approveBtn).toBeDefined();
+      expect(autoSwitch?.getAttribute("aria-checked")).toBe("true");
       await act(async () => {
-        approveBtn?.click();
+        autoSwitch?.click();
       });
       await act(flush);
-      expect(decideLoomBotHabitVisualBoardMock).toHaveBeenCalledWith("chief", "vb_pending_1", {
-        action: "approve",
+      expect(updateLoomBotHabitSettingsMock).toHaveBeenCalledWith("chief", {
+        autoSummarize: false,
+      });
+
+      // Pending conflict card shows previous vs new and offers Replace existing
+      expect(container.textContent).toContain("默认 16:9 横版构图");
+      const replaceBtn = [...container.querySelectorAll<HTMLButtonElement>("button")].find((btn) =>
+        btn.textContent?.includes("Replace existing"),
+      );
+      expect(replaceBtn).toBeDefined();
+      await act(async () => {
+        replaceBtn?.click();
+      });
+      await act(flush);
+      expect(decideLoomBotHabitStyleRuleMock).toHaveBeenCalledWith("chief", "sr_pending_conflict", {
+        action: "replace",
       });
       expect(container.querySelector('[data-testid="loom-habits-pending"]')).toBeNull();
-
-      // Starter example chip on empty image tab opens centered portal modal (not nested inside panel)
-      const starterChip = [...container.querySelectorAll<HTMLButtonElement>("button")].find((btn) =>
-        btn.textContent?.includes("Leave breathing room and whitespace"),
-      );
-      expect(starterChip).toBeDefined();
-      await act(async () => {
-        starterChip?.click();
-      });
-      const ruleModal = document.body.querySelector('[data-testid="loom-habit-rule-modal"]');
-      expect(ruleModal).not.toBeNull();
-      expect(container.querySelector('[data-testid="loom-habit-rule-modal"]')).toBeNull();
-      const textarea = ruleModal?.querySelector<HTMLTextAreaElement>("textarea");
-      expect(textarea?.value).toBe("Leave breathing room and whitespace");
-
-      // Close rule modal
-      await act(async () => {
-        ruleModal?.querySelector<HTMLButtonElement>('button[aria-label="Close"]')?.click();
-      });
-      expect(document.body.querySelector('[data-testid="loom-habit-rule-modal"]')).toBeNull();
-
-      // Open visual board modal via "Add style"
-      const addBoardBtn = [...container.querySelectorAll<HTMLButtonElement>("button")].find((btn) =>
-        btn.textContent?.includes("Add style"),
-      );
-      expect(addBoardBtn).toBeDefined();
-      await act(async () => {
-        addBoardBtn?.click();
-      });
-      await act(flush);
-      const boardModal = document.body.querySelector('[data-testid="loom-habit-board-modal"]');
-      expect(boardModal).not.toBeNull();
-      expect(container.querySelector('[data-testid="loom-habit-board-modal"]')).toBeNull();
-      await act(async () => {
-        boardModal?.querySelector<HTMLButtonElement>('button[aria-label="Close"]')?.click();
-      });
-      expect(document.body.querySelector('[data-testid="loom-habit-board-modal"]')).toBeNull();
 
       // Switch to Slides tab and verify confirmed rule is shown
       const slidesTab = [...container.querySelectorAll<HTMLButtonElement>("button")].find((btn) =>
@@ -268,33 +297,6 @@ describe("LoomBotHabitsCard & LoomBotHabitsPanel", () => {
         slidesTab?.click();
       });
       expect(container.textContent).toContain("每页不超过 3 个要点");
-
-      // Click aspect ratio pill (3:4)
-      const ratioBtn = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
-        (btn) => btn.textContent?.trim() === "3:4",
-      );
-      expect(ratioBtn).toBeDefined();
-      await act(async () => {
-        ratioBtn?.click();
-      });
-      await act(flush);
-      expect(updateLoomBotHabitToolboxMock).toHaveBeenCalledWith("chief", {
-        defaults: { imageRatio: "3:4" },
-      });
-
-      // Pin skill in toolbox
-      const pinBtn = container.querySelector<HTMLButtonElement>('button[aria-label="Pin 海报设计"]');
-      expect(pinBtn).not.toBeNull();
-      await act(async () => {
-        pinBtn?.click();
-      });
-      await act(flush);
-      expect(updateLoomBotHabitToolboxMock).toHaveBeenCalledWith("chief", {
-        kind: "skill",
-        id: "poster-craft",
-        label: "海报设计",
-        action: "pin",
-      });
     } finally {
       await act(async () => root.unmount());
       container.remove();

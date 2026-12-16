@@ -637,10 +637,10 @@ const AUDIT_DOM_SCRIPT = `(() => {
   }
   const largeHandDrawnSvgs = Array.from(document.querySelectorAll("svg")).filter((s) => {
     if (s.getAttribute("data-loom-icon-hydrated") === "true") return false;
-    if (s.hasAttribute("data-loom-chart")) return false;
+    if (s.hasAttribute("data-loom-chart") || s.hasAttribute("data-loom-diagram")) return false;
     const cls = typeof s.className === "string" ? s.className : (s.className && s.className.baseVal) || "";
     if (/\\blucide\\b|\\bchart\\b|\\bgraph\\b|\\bsparkline\\b|\\brecharts\\b|\\becharts\\b/i.test(cls)) return false;
-    if (s.closest("[data-loom-chart], .chart, .recharts-wrapper, .echarts")) return false;
+    if (s.closest("[data-loom-chart], [data-loom-diagram], .chart, .recharts-wrapper, .echarts")) return false;
     const r = s.getBoundingClientRect();
     if (Math.max(r.width, r.height) < 120) return false;
     const primitives = s.querySelectorAll("path,circle,rect,ellipse,polygon,polyline,line").length;
@@ -789,6 +789,7 @@ const AUDIT_DOM_SCRIPT = `(() => {
     }
     return false;
   };
+  const isAppUiSurface = document.documentElement.getAttribute("data-ui-surface") === "software-app";
   const lowContrastSamples = [];
   for (const el of Array.from(document.querySelectorAll("h1, h2, h3, p, li, button, a, label, th, td, span")).slice(0, 320)) {
     const cs = getComputedStyle(el);
@@ -811,7 +812,8 @@ const AUDIT_DOM_SCRIPT = `(() => {
     const fg = blendOver(fgRaw, bg);
     const ratio = contrastRatio(fg, bg);
     const isLarge = fs >= 22 || (fs >= 18 && fw >= 600);
-    const threshold = el.tagName === "SPAN" ? (isLarge ? 3.0 : 3.5) : (isLarge ? 3.0 : 4.5);
+    const isAppMicroMeta = isAppUiSurface && fs <= 12.5 && directText.length <= 24;
+    const threshold = isAppMicroMeta ? 3.0 : el.tagName === "SPAN" ? (isLarge ? 3.0 : 3.5) : (isLarge ? 3.0 : 4.5);
     if (ratio < threshold) {
       lowContrastSamples.push(directText.slice(0, 16) + "(" + ratio.toFixed(1) + ":1)");
     }

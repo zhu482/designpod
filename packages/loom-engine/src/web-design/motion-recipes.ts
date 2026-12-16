@@ -109,7 +109,7 @@ export const DESIGNPOD_MOTION_RECIPES: readonly LoomMotionRecipe[] = [
       "Full-viewport 5-layer depth stage (oversized background word -> soft floor shadows -> crisp hero hardware/product -> floating mid-depth elements -> blurred foreground corner bokeh elements) transitioning via a 16-point measured 970ms `clip-path` panel wipe and differential layer parallax.",
     webpageBlueprint: [
       "### 招牌创意引擎：五层 Z 轴景深 + 970ms 实测帘幕擦除产品展台（支持纯矢量精工或透明抠图）",
-      "- **严格五层 Z 轴叠层（由底到顶）**：(1) 跨屏超大品牌/系列底字（精准基线居中、无截断） → (2) 柔和椭圆接触投影层 → (3) 核心产品雕塑主体（有透明抠图时用真图，纯代码档用高精细度多图层光学质感 SVG 工业设计硬件，含拉丝金属高光、倒角阴影与精密微细节，严禁粗糙简笔画！） → (4) 中景缓慢独立上下浮动元素（随机 `3.2s–5.0s` 周期、零同步呆板感） → (5) 前景角落放大并加 `filter: blur(8px–12px)` 的浅景深虚化前景件。",
+      '- **严格五层 Z 轴叠层（由底到顶）**：(1) 跨屏超大品牌/系列底字（精准基线居中、无截断） → (2) 柔和椭圆接触投影层 → (3) 核心产品主体（有配图能力时直接声明 `<img data-loom-image-prompt="..." data-loom-cutout="true" />` 真图；纯代码档用高质感参数化交互面板、规格卡片或巨型排印聚焦主体，严禁手绘大尺寸复杂 SVG！） → (4) 中景缓慢独立上下浮动元素（随机 `3.2s–5.0s` 周期、零同步呆板感） → (5) 前景角落柔和景深光晕装饰。',
       "- **16 点实测 970ms `clip-path` 帘幕擦除 + 5 层差速视差**：切换配色/型号时（支持顶部/底部标签滑动指示条、左右箭头、键盘 `←/→`、鼠标拖拽滑动），旧幕用分段平滑曲线（前慢、中猛冲、后轻柔落定）从右向左 `clip-path: inset(0 c*100% 0 0)` 擦除并轻微左漂（`0.14` 系数）；新幕 5 层按不同视差系数依次落位（底字 `0.40`、投影 `0.30`、主体 `0.15`、中景 `0.55`、前景虚化 `0.75`）。",
       "- **下半屏/弹层活交互仪表台**：附带可切换参数/规格/声学或性能曲线的精密交互控制台，让产品展台既震撼又可深入探索。",
     ].join("\n"),

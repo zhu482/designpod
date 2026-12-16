@@ -247,6 +247,7 @@ export class LoomPersonalAssetStore {
         status TEXT NOT NULL,
         attempts INTEGER NOT NULL DEFAULT 0,
         error TEXT,
+        overwrite INTEGER NOT NULL DEFAULT 0,
         created_at INTEGER NOT NULL,
         updated_at INTEGER NOT NULL
       );
@@ -257,7 +258,19 @@ export class LoomPersonalAssetStore {
       CREATE INDEX IF NOT EXISTS idx_pa_analysis_jobs_created
         ON personal_asset_analysis_jobs(created_at DESC);
     `);
+    this.#ensureAnalysisJobColumns();
     this.#ensureDefaultSpace();
+  }
+
+  #ensureAnalysisJobColumns(): void {
+    const cols = this.#db
+      .prepare("PRAGMA table_info(personal_asset_analysis_jobs)")
+      .all() as Array<{ name: string }>;
+    if (!cols.some((c) => c.name === "overwrite")) {
+      this.#db.exec(
+        "ALTER TABLE personal_asset_analysis_jobs ADD COLUMN overwrite INTEGER NOT NULL DEFAULT 0",
+      );
+    }
   }
 
   #ensureDefaultSpace(): void {
@@ -770,6 +783,65 @@ export class LoomPersonalAssetStore {
     );
   }
 
+  /** Finds an already-analyzed asset with identical content hash for zero-token metadata reuse. */
+  findAnalyzedByHash(hash: string, excludeAssetId?: string): LoomPersonalAsset | null {
+    const cleanHash = hash.trim();
+    if (!cleanHash) return null;
+    for (const asset of this.list()) {
+      if (asset.deletedAt) continue;
+      if (excludeAssetId && asset.id === excludeAssetId) continue;
+      const latest = asset.versions.at(-1);
+      if (!latest || latest.hash !== cleanHash) continue;
+      const hasMeta =
+        Boolean(asset.description?.trim()) ||
+        Boolean(asset.aiTags && asset.aiTags.length > 0) ||
+        Boolean(asset.taxonomy);
+      if (hasMeta) return asset;
+    }
+    return null;
+  }
+
+  /** Persists locally extracted dominant palette colors onto the active image version (0 token). */
+  updateImageColors(
+    assetId: string,
+    versionId: string,
+    colors: ReadonlyArray<{ readonly hex: string; readonly weight: number }>,
+  ): LoomPersonalAsset | null {
+    if (colors.length === 0) return null;
+    let current: LoomPersonalAsset;
+    try {
+      current = this.read(assetId);
+    } catch {
+      return null;
+    }
+    if (current.deletedAt) return null;
+    const idx = current.versions.findIndex((v) => v.id === versionId);
+    if (idx < 0) return null;
+    const nextVersions = current.versions.map((ver, i) =>
+      i === idx
+        ? {
+            ...ver,
+            imageMetadata: {
+              ...(ver.imageMetadata ?? { status: "ready" as const }),
+              colors: colors.slice(0, 6).map((c) => ({ hex: c.hex, weight: c.weight })),
+              status: "ready" as const,
+            },
+          }
+        : ver,
+    );
+    const updated: LoomPersonalAsset = {
+      ...current,
+      versions: nextVersions,
+      updatedAt: Date.now(),
+      revision: current.revision + 1,
+    };
+    this.#db
+      .prepare("UPDATE personal_assets SET body = ? WHERE id = ?")
+      .run(JSON.stringify(updated), assetId);
+    this.#emitChanged();
+    return updated;
+  }
+
   applyAnalysisMetadata(
     assetId: string,
     versionId: string,
@@ -781,6 +853,7 @@ export class LoomPersonalAssetStore {
       ocrText?: string | undefined;
       taxonomy?: PersonalAssetTaxonomy | undefined;
     },
+    options?: { readonly overwriteExisting?: boolean | undefined },
   ): LoomPersonalAsset | null {
     let current: LoomPersonalAsset;
     try {
@@ -792,26 +865,28 @@ export class LoomPersonalAssetStore {
     const activeVersionId = current.versions.at(-1)?.id ?? "no-version";
     if (activeVersionId !== versionId) return null;
 
+    const overwrite = options?.overwriteExisting === true;
     const existingTagSet = new Set(current.tags.map((item) => item.toLowerCase()));
-    const incomingAiTags = normalizeTags([
-      ...(current.aiTags ?? []),
-      ...(result.aiTags ?? []),
-    ]).filter((tag) => !existingTagSet.has(tag.toLowerCase()));
+    const incomingAiTags = normalizeTags(
+      overwrite
+        ? [...(result.aiTags ?? [])]
+        : [...(current.aiTags ?? []), ...(result.aiTags ?? [])],
+    ).filter((tag) => !existingTagSet.has(tag.toLowerCase()));
 
     const nextDescription =
-      !current.description.trim() && result.description?.trim()
+      result.description?.trim() && (overwrite || !current.description.trim())
         ? result.description.trim().slice(0, 4000)
         : current.description;
     const nextStyle =
-      !current.style?.trim() && result.style?.trim()
+      result.style?.trim() && (overwrite || !current.style?.trim())
         ? result.style.trim().slice(0, 4000)
         : current.style;
     const nextUsage =
-      !current.usage?.trim() && result.usage?.trim()
+      result.usage?.trim() && (overwrite || !current.usage?.trim())
         ? result.usage.trim().slice(0, 4000)
         : current.usage;
     const nextOcrText =
-      !current.ocrText?.trim() && result.ocrText?.trim()
+      result.ocrText?.trim() && (overwrite || !current.ocrText?.trim())
         ? result.ocrText.trim().slice(0, 8000)
         : current.ocrText;
     const nextTaxonomy = result.taxonomy ?? current.taxonomy;
@@ -873,24 +948,33 @@ export class LoomPersonalAssetStore {
     assetId: string,
     versionId: string,
     kind: LoomPersonalAssetAnalysisKind,
+    options?: { readonly overwriteExisting?: boolean | undefined },
   ): { id: string; status: LoomPersonalAssetAnalysisJobStatus } {
+    const overwriteFlag = options?.overwriteExisting ? 1 : 0;
     const active = this.#db
       .prepare(
-        "SELECT id, status FROM personal_asset_analysis_jobs WHERE asset_id = ? AND version_id = ? AND kind = ? AND status IN ('queued', 'running') ORDER BY created_at DESC LIMIT 1",
+        "SELECT id, status, overwrite FROM personal_asset_analysis_jobs WHERE asset_id = ? AND version_id = ? AND kind = ? AND status IN ('queued', 'running') ORDER BY created_at DESC LIMIT 1",
       )
       .get(assetId, versionId, kind) as
-      | { id: string; status: LoomPersonalAssetAnalysisJobStatus }
+      | { id: string; status: LoomPersonalAssetAnalysisJobStatus; overwrite?: number }
       | undefined;
     if (active) {
-      return active;
+      if (overwriteFlag === 1 && active.overwrite !== 1) {
+        this.#db
+          .prepare(
+            "UPDATE personal_asset_analysis_jobs SET overwrite = 1, updated_at = ? WHERE id = ?",
+          )
+          .run(Date.now(), active.id);
+      }
+      return { id: active.id, status: active.status };
     }
     const id = `job_${randomUUID().slice(0, 12)}`;
     const now = Date.now();
     this.#db
       .prepare(
-        "INSERT INTO personal_asset_analysis_jobs (id, asset_id, version_id, kind, status, attempts, error, created_at, updated_at) VALUES (?, ?, ?, ?, 'queued', 0, NULL, ?, ?)",
+        "INSERT INTO personal_asset_analysis_jobs (id, asset_id, version_id, kind, status, attempts, error, overwrite, created_at, updated_at) VALUES (?, ?, ?, ?, 'queued', 0, NULL, ?, ?, ?)",
       )
-      .run(id, assetId, versionId, kind, now, now);
+      .run(id, assetId, versionId, kind, overwriteFlag, now, now);
     this.#emitChanged();
     return { id, status: "queued" };
   }
@@ -904,32 +988,86 @@ export class LoomPersonalAssetStore {
     return Number(res.changes);
   }
 
+  countQueuedAnalysisJobs(kind?: LoomPersonalAssetAnalysisKind): number {
+    const row = kind
+      ? (this.#db
+          .prepare(
+            "SELECT COUNT(*) AS cnt FROM personal_asset_analysis_jobs WHERE status = 'queued' AND kind = ?",
+          )
+          .get(kind) as { cnt: number } | undefined)
+      : (this.#db
+          .prepare(
+            "SELECT COUNT(*) AS cnt FROM personal_asset_analysis_jobs WHERE status = 'queued'",
+          )
+          .get() as { cnt: number } | undefined);
+    return Number(row?.cnt) || 0;
+  }
+
   claimNextAnalysisJob(): {
     id: string;
     assetId: string;
     versionId: string;
     kind: LoomPersonalAssetAnalysisKind;
+    overwriteExisting: boolean;
   } | null {
-    const row = this.#db
+    const claimed = this.claimAnalysisJobs(1);
+    return claimed[0] ?? null;
+  }
+
+  /** Claims up to `limit` queued jobs of the same kind (preserving FIFO order) for 2x2 micro-batching. */
+  claimAnalysisJobs(limit: number): Array<{
+    id: string;
+    assetId: string;
+    versionId: string;
+    kind: LoomPersonalAssetAnalysisKind;
+    overwriteExisting: boolean;
+  }> {
+    const maxCount = Math.max(1, Math.min(8, Math.trunc(limit)));
+    const first = this.#db
       .prepare(
-        "SELECT id, asset_id, version_id, kind FROM personal_asset_analysis_jobs WHERE status = 'queued' ORDER BY created_at ASC LIMIT 1",
+        "SELECT id, asset_id, version_id, kind, overwrite FROM personal_asset_analysis_jobs WHERE status = 'queued' ORDER BY created_at ASC LIMIT 1",
       )
       .get() as
-      | { id: string; asset_id: string; version_id: string; kind: LoomPersonalAssetAnalysisKind }
+      | {
+          id: string;
+          asset_id: string;
+          version_id: string;
+          kind: LoomPersonalAssetAnalysisKind;
+          overwrite: number;
+        }
       | undefined;
-    if (!row) return null;
-    this.#db
-      .prepare(
-        "UPDATE personal_asset_analysis_jobs SET status = 'running', attempts = attempts + 1, updated_at = ? WHERE id = ?",
-      )
-      .run(Date.now(), row.id);
+    if (!first) return [];
+
+    const rows =
+      first.kind === "metadata" && maxCount > 1
+        ? (this.#db
+            .prepare(
+              "SELECT id, asset_id, version_id, kind, overwrite FROM personal_asset_analysis_jobs WHERE status = 'queued' AND kind = 'metadata' ORDER BY created_at ASC LIMIT ?",
+            )
+            .all(maxCount) as Array<{
+            id: string;
+            asset_id: string;
+            version_id: string;
+            kind: LoomPersonalAssetAnalysisKind;
+            overwrite: number;
+          }>)
+        : [first];
+
+    const now = Date.now();
+    const stmt = this.#db.prepare(
+      "UPDATE personal_asset_analysis_jobs SET status = 'running', attempts = attempts + 1, updated_at = ? WHERE id = ?",
+    );
+    for (const row of rows) {
+      stmt.run(now, row.id);
+    }
     this.#emitChanged();
-    return {
+    return rows.map((row) => ({
       id: row.id,
       assetId: row.asset_id,
       versionId: row.version_id,
       kind: row.kind,
-    };
+      overwriteExisting: row.overwrite === 1,
+    }));
   }
 
   completeAnalysisJob(jobId: string): void {

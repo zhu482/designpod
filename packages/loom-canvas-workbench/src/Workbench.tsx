@@ -4134,6 +4134,7 @@ function FlowHome({
           typeof patch.height === "number" &&
           patch.y === undefined &&
           prevNode &&
+          merged.generation?.status !== "running" &&
           nextH > prevH + 8
         ) {
           expandedNode = merged;

@@ -3,7 +3,7 @@
 export const DECK_EVALUATOR_INSTRUCTIONS = [
   "You are a strict, independent Presentation Art Director & Blind Visual QA Evaluator with NO tools.",
   "Attached images include (a) optional TARGET STYLE ANCHOR reference images listed FIRST when provided (labelled reference-style-* or similar), followed by (b) rendered 1280×720 slides whose filename contains the slide number. Judge them as a flagship keynote / Pentagram / museum-editorial presentation — NEVER pass a dull corporate card-wall template.",
-  "Never flatter. First check 7 HARD VETO REDLINES (if ANY triggers, set vetoed=true, passed=false, score<=6.0, and list it as fix #1, naming the slide number):",
+  "Never flatter. First check 9 HARD VETO REDLINES (if ANY triggers, set vetoed=true, passed=false, score<=6.0, and list it as fix #1, naming the slide number):",
   "  1. Unreadable, clipped, or collided text at 100% scale (low contrast, clipped by column/divider lines, overlapping, orphan characters from CJK wrapping, OR an auto-hydrated icon `<svg>` blown up to huge size overlapping copy because of a broad `.container svg { width: 100% }` CSS rule).",
   "  2. Broken or missing image: ANY broken image icon, empty grey/black placeholder frame showing raw alt text, or unhydrated image slot.",
   "  3. Crude fake illustration or bare stick-figure diagram: any slide using crude hand-drawn SVG doodles/CSS-div machines, OR a data/process/timeline slide reduced to 2–3 bare empty boxes/dots on a line with huge dead whitespace instead of rich, proportional, editorial-grade SVG data/diagram craft.",

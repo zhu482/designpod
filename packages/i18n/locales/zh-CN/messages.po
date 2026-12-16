@@ -24002,3 +24002,219 @@ msgstr "去点 Star"
 #: apps/web/src/components/shell/StarNudgeToast.tsx
 msgid "Maybe later"
 msgstr "以后再说"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "e.g., Prefer 3:4 for social covers and 16:9 for hero banners; keep clean whitespace without text clutter"
+msgstr "例如：社媒封面偏 3:4，横版头图偏 16:9；画面留白干净，不堆砌小字"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "e.g., Put the key takeaway in each title, max 3 bullets per slide, prefer charts and PPTX export"
+msgstr "例如：每页标题先写结论，要点不超过 3 条，优先用图表表达，常用 PPTX 导出"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "e.g., Favor our minimal hairline design system, one clear hero CTA, and generous section spacing"
+msgstr "例如：优先沿用浅色极细线设计系统，首屏只留一个主按钮，区块留白充足"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Prefer 3:4 for social posts and 16:9 for wide banners, keeping generous breathing room"
+msgstr "社媒配图偏 3:4，横幅偏 16:9，画面保留呼吸感与留白"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Keep generated images clean without long blocks of embedded text"
+msgstr "画面保持干净，不在图内堆砌大段文字"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Favor natural soft lighting and matte tactile materials, avoiding oversaturated neon"
+msgstr "偏好柔和自然光与哑光质感，避开高饱和霓虹色"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Lead every slide title with the core takeaway and keep at most 3 points per slide"
+msgstr "每页标题先抛核心结论，单页要点不超过 3 条"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Prefer visual charts and split layouts over dense text blocks"
+msgstr "优先用图表与左右分栏呈现，少堆大段纯文字"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Use a restrained light palette with one accent color, commonly exported as PPTX"
+msgstr "克制浅色系配单一强调色，常用 PPTX 导出"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Keep the hero focused on one primary action with generous whitespace between sections"
+msgstr "首屏只聚焦一个核心操作按钮，区块间留白充足"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Prefer hairline grids or soft elevated cards over loud background gradients"
+msgstr "偏好极细线网格与轻盈白卡，少用花哨背景渐变"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Use clean sans-serif hierarchy and avoid decorative motion that distracts from reading"
+msgstr "保持干净的无衬线字号层级，不做干扰阅读的装饰动效"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Please write a preference description before saving"
+msgstr "请先填写偏好内容再保存"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Preference saved"
+msgstr "偏好已保存"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Auto-summarize habits"
+msgstr "自动总结创作习惯"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Auto-summarize turned off"
+msgstr "已暂停自动总结"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Auto-summarize turned on"
+msgstr "已开启自动总结"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Auto-summarize"
+msgstr "自动总结"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Summarize now"
+msgstr "立即总结"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Proposes updates from this assistant's assets, usage, and chats for review."
+msgstr "自动从本助手的资产、使用记录与对话中提炼建议，确认后生效。"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Paused. You can still summarize manually anytime."
+msgstr "已暂停自动提炼，你仍可随时点击手动总结。"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Review before applying"
+msgstr "确认后生效"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Overall Style"
+msgstr "整体风格"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Avoid: {cleanedAvoid}"
+msgstr "避开：{cleanedAvoid}"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Update suggestion"
+msgstr "更新建议"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Previous: {0}"
+msgstr "原有：{0}"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "New: {0}"
+msgstr "建议改为：{0}"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Replaced previous preference"
+msgstr "已替换为新偏好"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Replace existing"
+msgstr "替换旧偏好"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Kept both preferences"
+msgstr "已同时保留两条偏好"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Keep both"
+msgstr "保留两条"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Preference remembered"
+msgstr "已记住这条偏好"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Remember"
+msgstr "记住"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Overall Preferences"
+msgstr "整体偏好"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Default aesthetic direction for reference search (flexible)."
+msgstr "搜图与视觉定调时的默认审美参考（非死限制）。"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Add a style direction or lock reference images to steer default visual search."
+msgstr "添加风格方向或选定参考图，引导默认搜图与审美倾向。"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Describe your preferred visual direction, or save assets to Library to summarize automatically."
+msgstr "写下偏好的视觉方向，或把喜欢的作品存入资料库自动提炼。"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Delete style \"{sceneLabel}\"?"
+msgstr "确定删除「{sceneLabel}」风格？"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "This will permanently remove it from this assistant's overall preferences and cannot be undone."
+msgstr "删除后将从本助手的整体偏好中永久移除，无法撤销。"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Deliverable Preferences"
+msgstr "产物偏好"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Flexible default tendencies per format."
+msgstr "各品类生成时的默认倾向，按题材灵活参考。"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Tap an example to start, or write your own preference above:"
+msgstr "点下方示例快速添加，或点右上角自行填写："
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Edit preference"
+msgstr "编辑偏好"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Delete preference"
+msgstr "删除偏好"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Delete this preference?"
+msgstr "确定删除这条偏好？"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "This preference will no longer guide assistant outputs and cannot be undone."
+msgstr "删除后将不再作为生成参考，且无法撤销。"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Preference deleted"
+msgstr "偏好已删除"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Edit Deliverable Preference"
+msgstr "编辑产物偏好"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "New Deliverable Preference"
+msgstr "新增产物偏好"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Write a flexible default tendency for this deliverable type. The assistant treats it as a reference, not a rigid rule."
+msgstr "用自然语言写下这类产物的默认倾向，助手会作为灵活参考而非死规定。"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Deliverable Type"
+msgstr "产物类型"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Preference details"
+msgstr "偏好内容"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "Topic (optional)"
+msgstr "主题标签（选填）"
+
+#: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
+msgid "e.g., Ratio & framing, visual texture, layout density"
+msgstr "例如：画幅比例、视觉质感、版式密度"

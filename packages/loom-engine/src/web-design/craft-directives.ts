@@ -171,9 +171,10 @@ export function loadOptionalWebCraftAddons(
   prompt: string,
   title?: string,
   refsDirOverride?: string,
+  options?: { readonly skipAppCraft?: boolean },
 ): string | undefined {
   const addons: string[] = [];
-  if (shouldAttachAppUiCraft(prompt, title)) {
+  if (!options?.skipAppCraft && shouldAttachAppUiCraft(prompt, title)) {
     const appDoc = loadAppCraftCoreDirective(refsDirOverride);
     if (appDoc) {
       addons.push(

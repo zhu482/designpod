@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, extname, join, resolve } from "node:path";
+import type { AgentInputImage } from "@designpod/adapter-kit";
 import type { LoomWorkflowDefinition } from "@designpod/canvas-contracts/workflow-graph";
 import {
   buildLoomCanvasMapForPrompt,
@@ -15,7 +16,6 @@ import {
 } from "@designpod/studio-engine/project-meta";
 import { matchWorkflowsByIntent } from "@designpod/studio-engine/workflows/workflow-match";
 import { LoomWorkflowStore } from "@designpod/studio-engine/workflows/workflow-store";
-import type { AgentInputImage } from "@designpod/adapter-kit";
 import { resolveLoomWorkspacePathForRun } from "../tools/run-tools-loom.js";
 import { sanitizeSegment } from "../tools/run-tools-loom-shared.js";
 
@@ -82,6 +82,8 @@ export function buildLoomLibrarySummary(
   let assetCount = 0;
   const sampleNames: string[] = [];
   const assetIndexRefs: string[] = [];
+  const topFolderNames: string[] = [];
+  const spaceNames: string[] = [];
   let customDsCount = 0;
   let officialDsCount = 0;
   const customDsNames: string[] = [];
@@ -97,7 +99,21 @@ export function buildLoomLibrarySummary(
     if (existsSync(personalSqlite)) {
       const store = new LoomPersonalAssetStore(join(engineRoot, "personal-assets", spaceKey));
       try {
-        const nonFolderAssets = store.list().filter((asset) => asset.kind !== "folder");
+        const allItems = store.list().filter((item) => !item.deletedAt);
+        for (const sp of store.listSpaces()) {
+          const shortSpace = truncateSampleName(sp.name);
+          if (shortSpace && !spaceNames.includes(shortSpace) && spaceNames.length < 4) {
+            spaceNames.push(shortSpace);
+          }
+        }
+        for (const folder of allItems) {
+          if (folder.kind !== "folder" || folder.parentId !== null) continue;
+          const shortFolder = truncateSampleName(folder.name);
+          if (shortFolder && !topFolderNames.includes(shortFolder) && topFolderNames.length < 6) {
+            topFolderNames.push(shortFolder);
+          }
+        }
+        const nonFolderAssets = allItems.filter((asset) => asset.kind !== "folder");
         assetCount = nonFolderAssets.length;
         if (assetCount > 0) {
           const ranked = [...nonFolderAssets].sort(
@@ -150,37 +166,36 @@ export function buildLoomLibrarySummary(
   }
 
   const parts: string[] = [];
-  if (assetCount > 0) {
-    const sampleText =
-      sampleNames.length > 0
-        ? `（${sampleNames.join("、")}${assetCount > sampleNames.length ? "等" : ""}）`
-        : "";
+  if (assetCount > 0 || customDsCount > 0 || topFolderNames.length > 0) {
+    const personalBits: string[] = [];
+    if (assetCount > 0) {
+      const sampleText =
+        sampleNames.length > 0
+          ? `（${sampleNames.join("、")}${assetCount > sampleNames.length ? "等" : ""}）`
+          : "";
+      personalBits.push(`${assetCount} 份资产${sampleText}`);
+    }
+    if (topFolderNames.length > 0) {
+      personalBits.push(`目录：${topFolderNames.join(" / ")}`);
+    }
+    if (spaceNames.length > 1) {
+      personalBits.push(`空间：${spaceNames.join(" / ")}`);
+    }
+    if (customDsCount > 0) {
+      const customText =
+        customDsNames.length > 0
+          ? `（${customDsNames.join("、")}${customDsCount > customDsNames.length ? "等" : ""}）`
+          : "";
+      personalBits.push(`${customDsCount} 套自建设计规范${customText}`);
+    }
     const indexHint =
       assetIndexRefs.length > 0 ? `；可直接预览/复用：${assetIndexRefs.join("、")}` : "";
-    parts.push(
-      `个人素材库：${assetCount} 份资产${sampleText}，做设计前先调 loom_search_library_assets 查看实图与详情${indexHint}`,
-    );
+    parts.push(`个人资产库（调 loom_library）：${personalBits.join("，")}${indexHint}`);
   }
-  if (customDsCount > 0 || officialDsCount > 0) {
-    if (customDsCount > 0 && officialDsCount > 0) {
-      const customText =
-        customDsNames.length > 0
-          ? `（${customDsNames.join("、")}${customDsCount > customDsNames.length ? "等" : ""}）`
-          : "";
-      parts.push(
-        `设计规范：${customDsCount} 套自建${customText} + ${officialDsCount} 套官方库，需要风格规范时调 loom_design_system`,
-      );
-    } else if (customDsCount > 0) {
-      const customText =
-        customDsNames.length > 0
-          ? `（${customDsNames.join("、")}${customDsCount > customDsNames.length ? "等" : ""}）`
-          : "";
-      parts.push(
-        `设计规范：${customDsCount} 套自建${customText}，需要风格规范时调 loom_design_system`,
-      );
-    } else {
-      parts.push(`设计规范：${officialDsCount} 套官方库，需要风格规范时调 loom_design_system`);
-    }
+  if (officialDsCount > 0) {
+    parts.push(
+      `公共灵感库（调 loom_inspiration）：含 ${officialDsCount} 套官方设计规范及视觉/网页/样页/图表与日报`,
+    );
   }
 
   const summary =
@@ -365,14 +380,14 @@ export function buildLoomWorkflowHint(
       .slice(0, 2)
       .map((m) => `「${m.name}」(id: ${m.workflowId}, score=${m.score})`)
       .join("、");
-    return `<loom-workflow-hint>\n命中已保存工作流：${topList}（如需直接执行或查看节点详情，可调用 loom_list_workflows / loom_run_workflow）。\n</loom-workflow-hint>`;
+    return `<loom-workflow-hint>\n命中已保存工作流：${topList}（如需直接执行或查看节点详情，可调用 loom_workflow）。\n</loom-workflow-hint>`;
   }
 
   const sampleNames = workflows
     .slice(0, 3)
     .map((item) => item.name)
     .join("、");
-  return `<loom-workflow-hint>\n当前空间共有 ${workflows.length} 条已保存工作流（如：${sampleNames}${workflows.length > 3 ? "等" : ""}），需要复用自动化流程时可查 loom_list_workflows。\n</loom-workflow-hint>`;
+  return `<loom-workflow-hint>\n当前空间共有 ${workflows.length} 条已保存工作流（如：${sampleNames}${workflows.length > 3 ? "等" : ""}），需要复用自动化流程时可查 loom_workflow(action="list")。\n</loom-workflow-hint>`;
 }
 
 export function buildLoomDelegationContextNote(options: {

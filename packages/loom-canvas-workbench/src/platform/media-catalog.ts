@@ -1,8 +1,8 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { onLoomCanvasEvent } from "./canvas-event-bus";
-import { platformFetch } from "./api-base";
-import { isCanvasMediaProviderEnabled } from "./media-policy";
 import { cr } from "../locales/canvas-remainder";
+import { platformFetch } from "./api-base";
+import { onLoomCanvasEvent } from "./canvas-event-bus";
+import { isCanvasMediaProviderEnabled } from "./media-policy";
 
 export type CanvasMediaProviderHealth = {
   status: "healthy" | "degraded";
@@ -88,10 +88,10 @@ export function configuredCanvasModels(
           return (
             surface === "image" && (codexInstalled || config.providers?.codex?.configured === true)
           );
-        if (model.provider === "grok-cli") {
+        if (model.transport === "cli") {
           return (
             (provider?.capabilities?.includes(surface) ?? surface === "image") &&
-            config.providers?.["grok-cli"]?.configured === true
+            config.providers?.[model.provider]?.configured === true
           );
         }
         return (
@@ -150,12 +150,7 @@ export function configuredCanvasModels(
         label: customId,
         provider: provider.id,
         transport: "api",
-        caps:
-          surface === "music"
-            ? ["t2m"]
-            : surface === "video"
-              ? ["t2v", "i2v"]
-              : ["t2i", "i2i"],
+        caps: surface === "music" ? ["t2m"] : surface === "video" ? ["t2v", "i2v"] : ["t2i", "i2i"],
         ...(providerCfg.health ? { health: providerCfg.health } : {}),
       });
     }

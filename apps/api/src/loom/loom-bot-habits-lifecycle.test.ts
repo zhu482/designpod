@@ -1,21 +1,26 @@
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Actor } from "@designpod/contracts";
 import {
   habitsFilePathForBot,
   readConfirmedLoomBotHabitDefaults,
   readConfirmedLoomBotHabitsPrompt,
+  readConfirmedLoomBotTasteProfile,
 } from "@designpod/studio-engine/bot-habits";
+import { searchPersonalAssetsWithGraph } from "@designpod/studio-engine/personal-asset-recall";
 import { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
-import type { Actor } from "@designpod/contracts";
 import { Hono } from "hono";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { LoomBotHabitsAiRunner } from "./loom-bot-habits-routes.js";
 import {
   extractBotToolHistorySignals,
   mountLoomBotHabitsRoutes,
-  type LoomBotHabitsAiRunner,
 } from "./loom-bot-habits-routes.js";
-import { mountLoomCanvasArtifactJobRoutes } from "./loom-canvas-artifact-jobs.js";
+import {
+  listRecentCanvasArtifactPrompts,
+  mountLoomCanvasArtifactJobRoutes,
+} from "./loom-canvas-artifact-jobs.js";
 
 const cleanups: Array<() => void> = [];
 afterEach(() => {
@@ -73,7 +78,7 @@ function createLifecycleFixture(options?: {
   );
   assetStore.patch(poster2.id, { favorite: true, rating: 5 });
 
-  // Cluster B: Warm Editorial Illustrations (from Inspiration)
+  // Cluster B: Warm Editorial Illustrations (from Inspiration, scoped to chief bot)
   const illus1 = assetStore.create(
     {
       name: "Stylized Mid-Century Modern Illustration",
@@ -82,6 +87,7 @@ function createLifecycleFixture(options?: {
       usage: "场景·空间",
       tags: ["编辑插画", "暖色调", "留白"],
       description: "暖色调中世纪现代风格插画，画面简洁舒展",
+      source: { projectId: `${ACTOR.spaceId}::chief` },
     },
     { bytes: PNG_1X1, filename: "illus-1.png", mime: "image/png" },
   );
@@ -154,11 +160,13 @@ describe("Creative Habits full-lifecycle stress & quality suite", () => {
     const materializedPathsSeen: string[] = [];
 
     const aiRunner: LoomBotHabitsAiRunner = vi.fn(async (_scope, prompt, imagePaths) => {
-      if (imagePaths && imagePaths.length > 0) {
+      if (prompt.includes('"boards"')) {
         visionCalls += 1;
-        for (const p of imagePaths) {
-          expect(existsSync(p)).toBe(true);
-          materializedPathsSeen.push(p);
+        if (imagePaths && imagePaths.length > 0) {
+          for (const p of imagePaths) {
+            expect(existsSync(p)).toBe(true);
+            materializedPathsSeen.push(p);
+          }
         }
         // Extract real assetIds from prompt JSON so we test real ID validation + hallucinated ID stripping
         const ids = [...prompt.matchAll(/"assetId":\s*"(pa_[^"]+)"/g)].map((m) => m[1]!);
@@ -299,8 +307,8 @@ describe("Creative Habits full-lifecycle stress & quality suite", () => {
 
     expect(synth1.createdBoards).toBe(2);
     expect(synth1.createdRules).toBe(3);
-    // Temp image files sent to VLM must be cleaned up immediately after synthesis
-    expect(materializedPathsSeen.length).toBeGreaterThanOrEqual(3);
+    // Only unanalyzed images (at most 1 compact 2x2 sheet) should touch disk, and temp files must be cleaned up immediately.
+    expect(materializedPathsSeen.length).toBeLessThanOrEqual(1);
     for (const tmpFile of materializedPathsSeen) {
       expect(existsSync(tmpFile)).toBe(false);
     }
@@ -313,7 +321,11 @@ describe("Creative Habits full-lifecycle stress & quality suite", () => {
     expect(posterSkill?.useCount).toBeGreaterThanOrEqual(2);
 
     // 2. STRICT PENDING GATE: no pending visual board or pending rule may leak into runtime prompts
-    const promptBeforeApproval = readConfirmedLoomBotHabitsPrompt(fx.dataDir, ACTOR.spaceId, "chief");
+    const promptBeforeApproval = readConfirmedLoomBotHabitsPrompt(
+      fx.dataDir,
+      ACTOR.spaceId,
+      "chief",
+    );
     expect(promptBeforeApproval).not.toContain("东方品牌海报");
     expect(promptBeforeApproval).not.toContain("暖色编辑插画");
     expect(promptBeforeApproval).not.toContain("每页只讲一个核心结论");
@@ -334,21 +346,27 @@ describe("Creative Habits full-lifecycle stress & quality suite", () => {
 
     expect(
       (
-        await fx.app.request(`/api/loom/bots/chief/habits/visual-boards/${posterBoard.id}/decision`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ action: "approve" }),
-        })
+        await fx.app.request(
+          `/api/loom/bots/chief/habits/visual-boards/${posterBoard.id}/decision`,
+          {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ action: "approve" }),
+          },
+        )
       ).status,
     ).toBe(200);
 
     expect(
       (
-        await fx.app.request(`/api/loom/bots/chief/habits/visual-boards/${illusBoard.id}/decision`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ action: "ignore" }),
-        })
+        await fx.app.request(
+          `/api/loom/bots/chief/habits/visual-boards/${illusBoard.id}/decision`,
+          {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ action: "ignore" }),
+          },
+        )
       ).status,
     ).toBe(200);
 
@@ -392,6 +410,20 @@ describe("Creative Habits full-lifecycle stress & quality suite", () => {
 
     expect(
       (
+        await fx.app.request("/api/loom/bots/chief/habits/style-rules", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            type: "image",
+            scene: "默认画幅与导出",
+            text: "社媒配图默认使用 3:4 竖版比例，常用 PNG 导出",
+          }),
+        })
+      ).status,
+    ).toBe(200);
+
+    expect(
+      (
         await fx.app.request("/api/loom/bots/chief/habits/toolbox", {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -400,7 +432,6 @@ describe("Creative Habits full-lifecycle stress & quality suite", () => {
             id: "poster-craft",
             label: "poster-craft",
             action: "pin",
-            defaults: { imageRatio: "3:4", exportFormat: "PNG" },
           }),
         })
       ).status,
@@ -414,6 +445,7 @@ describe("Creative Habits full-lifecycle stress & quality suite", () => {
         style: "摄影写实",
         usage: "建筑空间",
         tags: ["建筑摄影", "极简"],
+        source: { projectId: `${ACTOR.spaceId}::chief` },
       },
       { bytes: PNG_1X1, filename: "arch.png", mime: "image/png" },
     );
@@ -462,7 +494,7 @@ describe("Creative Habits full-lifecycle stress & quality suite", () => {
     expect(promptBlock).toContain(`personal-asset:${fx.assets.poster1.id}`);
     expect(promptBlock).toContain("手工产品首图");
     expect(promptBlock).toContain("每页只讲一个核心结论，要点严格不超过 3 条（手工确认）");
-    expect(promptBlock).toContain("默认生图比例 3:4");
+    expect(promptBlock).toContain("社媒配图默认使用 3:4 竖版比例");
     expect(promptBlock).not.toContain("极简建筑摄影");
     expect(promptBlock).not.toContain("首屏只保留一个核心行动按钮");
     expect(promptBlock).not.toContain("图上不要堆砌大段文字"); // still pending!
@@ -481,7 +513,7 @@ describe("Creative Habits full-lifecycle stress & quality suite", () => {
       sessionActor: async () => ACTOR,
       runPersonalAssetPrompt: async (_scope, p) => {
         capturedArtifactPrompts.push(p);
-        return "<!DOCTYPE html><html><body><section class=\"slide\">OK</section></body></html>";
+        return '<!DOCTYPE html><html><body><section class="slide">OK</section></body></html>';
       },
     });
 
@@ -506,7 +538,9 @@ describe("Creative Habits full-lifecycle stress & quality suite", () => {
       expect(((await poll.json()) as { job: { status: string } }).job.status).toBe("succeeded");
     });
 
-    expect(capturedArtifactPrompts[0]).toContain("每页只讲一个核心结论，要点严格不超过 3 条（手工确认）");
+    expect(capturedArtifactPrompts[0]).toContain(
+      "每页只讲一个核心结论，要点严格不超过 3 条（手工确认）",
+    );
     expect(capturedArtifactPrompts[0]).not.toContain("首屏只保留一个核心行动按钮");
   });
 
@@ -591,7 +625,9 @@ describe("Creative Habits full-lifecycle stress & quality suite", () => {
     expect(((await overflowRule.json()) as { code: string }).code).toBe("STYLE_RULE_LIMIT");
 
     // Cross-bot isolation: bot "designer" must NOT see "chief"'s habits
-    expect(readConfirmedLoomBotHabitsPrompt(fx.dataDir, ACTOR.spaceId, "chief")).toContain("画风场景 1");
+    expect(readConfirmedLoomBotHabitsPrompt(fx.dataDir, ACTOR.spaceId, "chief")).toContain(
+      "画风场景 1",
+    );
     expect(readConfirmedLoomBotHabitsPrompt(fx.dataDir, ACTOR.spaceId, "designer")).toBe("");
 
     // Corrupt JSON resilience: must never crash prompt reader or defaults reader
@@ -650,7 +686,11 @@ describe("Creative Habits full-lifecycle stress & quality suite", () => {
       createdRules: number;
       overview: {
         visualBoards: Array<{ scene: string; summary: string }>;
-        styleRules: Array<{ type: string; text: string; evidence?: { quote?: string | null } | null }>;
+        styleRules: Array<{
+          type: string;
+          text: string;
+          evidence?: { quote?: string | null } | null;
+        }>;
       };
     };
 
@@ -681,7 +721,7 @@ describe("Creative Habits full-lifecycle stress & quality suite", () => {
               ],
             },
             {
-              tool: "loom_generate_media",
+              tool: "loom_media",
               calls: [
                 { arguments: JSON.stringify({ kind: "image", prompt: "a" }) },
                 { arguments: JSON.stringify({ kind: "image", prompt: "b" }) },
@@ -703,8 +743,15 @@ describe("Creative Habits full-lifecycle stress & quality suite", () => {
               ],
             },
             {
-              tool: "loom_generate_artifact",
-              calls: [{ arguments: JSON.stringify({ format: "html", outputPath: "outputs/pages/a.html" }) }],
+              tool: "loom_webpage",
+              calls: [
+                {
+                  arguments: JSON.stringify({
+                    action: "generate",
+                    outputPath: "outputs/pages/a.html",
+                  }),
+                },
+              ],
             },
           ],
         }),
@@ -719,7 +766,9 @@ describe("Creative Habits full-lifecycle stress & quality suite", () => {
 
     const dataDir = mkdtempSync(join(tmpdir(), "loom-habits-tools-"));
     const engineDataRoot = join(dataDir, "loom-engine");
-    const assetStore = new LoomPersonalAssetStore(join(engineDataRoot, "personal-assets", ACTOR.spaceId));
+    const assetStore = new LoomPersonalAssetStore(
+      join(engineDataRoot, "personal-assets", ACTOR.spaceId),
+    );
     cleanups.push(() => {
       assetStore.close();
       rmSync(dataDir, { recursive: true, force: true });
@@ -749,7 +798,9 @@ describe("Creative Habits full-lifecycle stress & quality suite", () => {
     ];
 
     const mockPrisma = {
-      agentSkill: { findMany: async () => [{ id: "sk-u", name: "web-landing", updatedAt: new Date() }] },
+      agentSkill: {
+        findMany: async () => [{ id: "sk-u", name: "web-landing", updatedAt: new Date() }],
+      },
       thread: { findFirst: async () => ({ id: "t-1" }) },
       message: {
         findMany: async (args: { where?: { role?: string } }) =>
@@ -782,19 +833,30 @@ describe("Creative Habits full-lifecycle stress & quality suite", () => {
     );
     expect(getBody.overview.toolbox.defaults.exportFormat).toBe("PNG");
 
-    // Prompt injection includes observed frequent skills (>=2x) & inferred PNG default
+    // Prompt injection includes observed frequent skills (>=2x), while unconfirmed observed export format stays OUT of runtime prompts until user approves a visible rule
     const promptWithObserved = readConfirmedLoomBotHabitsPrompt(dataDir, ACTOR.spaceId, "chief");
     expect(promptWithObserved).toContain("Loom Web Design");
     expect(promptWithObserved).toContain("Loom Media");
-    expect(promptWithObserved).toContain("常用导出 PNG");
+    expect(promptWithObserved).not.toContain("常用导出 PNG");
+    expect(readConfirmedLoomBotHabitDefaults(dataDir, ACTOR.spaceId, "chief")).toEqual({
+      imageRatio: null,
+      exportFormat: null,
+    });
 
     // Muting Loom Media removes it from prompt immediately
     await app.request("/api/loom/bots/chief/habits/toolbox", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ kind: "skill", id: "Loom Media", label: "Loom Media", action: "mute" }),
+      body: JSON.stringify({
+        kind: "skill",
+        id: "Loom Media",
+        label: "Loom Media",
+        action: "mute",
+      }),
     });
-    expect(readConfirmedLoomBotHabitsPrompt(dataDir, ACTOR.spaceId, "chief")).not.toContain("Loom Media");
+    expect(readConfirmedLoomBotHabitsPrompt(dataDir, ACTOR.spaceId, "chief")).not.toContain(
+      "Loom Media",
+    );
 
     // Synthesize captures implicit inspiration & webpage quality preferences strictly as PENDING
     const synthRes = await app.request("/api/loom/bots/chief/habits/synthesize", {
@@ -809,7 +871,309 @@ describe("Creative Habits full-lifecycle stress & quality suite", () => {
     };
     expect(synthBody.createdRules).toBe(2);
     expect(synthBody.overview.styleRules.every((r) => r.status === "pending")).toBe(true);
-    expect(synthBody.overview.styleRules.some((r) => r.type === "image" && r.text.includes("写实厚涂"))).toBe(true);
-    expect(synthBody.overview.styleRules.some((r) => r.type === "webpage" && r.text.includes("精致精品"))).toBe(true);
+    expect(
+      synthBody.overview.styleRules.some((r) => r.type === "image" && r.text.includes("写实厚涂")),
+    ).toBe(true);
+    expect(
+      synthBody.overview.styleRules.some(
+        (r) => r.type === "webpage" && r.text.includes("精致精品"),
+      ),
+    ).toBe(true);
+  });
+
+  it("isolates bot-scoped assets, persists autoSummarize, resolves conflicting rules via replace, and exposes flexible taste profile", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "loom-habits-bot-scope-"));
+    const engineDataRoot = join(dataDir, "loom-engine");
+    const assetStore = new LoomPersonalAssetStore(
+      join(engineDataRoot, "personal-assets", ACTOR.spaceId),
+    );
+    cleanups.push(() => {
+      assetStore.close();
+      rmSync(dataDir, { recursive: true, force: true });
+    });
+
+    // Asset owned strictly by bot-alpha (must NEVER bleed into bot-beta!)
+    const alphaAsset = assetStore.create(
+      {
+        name: "Alpha Cyber Poster",
+        kind: "image",
+        style: "赛博霓虹",
+        description: "暗黑高饱和赛博朋克霓虹海报",
+        source: { projectId: `${ACTOR.spaceId}::bot-alpha` },
+      },
+      { bytes: PNG_1X1, filename: "alpha.png", mime: "image/png" },
+    );
+    assetStore.patch(alphaAsset.id, { favorite: true, rating: 5 });
+
+    // Asset owned strictly by bot-beta
+    const betaAsset = assetStore.create(
+      {
+        name: "Beta Minimal Landing",
+        kind: "webpage",
+        style: "浅色极细线极简",
+        description: "浅雾灰白底、高留白、1px 极细线极简产品官网",
+        source: { projectId: `${ACTOR.spaceId}::bot-beta` },
+      },
+      {
+        bytes: Buffer.from("<html><body><h1>Minimal</h1></body></html>"),
+        filename: "beta.html",
+        mime: "text/html",
+      },
+    );
+    assetStore.patch(betaAsset.id, { favorite: true, rating: 5 });
+
+    let capturedVisualPrompt = "";
+    const app = new Hono();
+    mountLoomBotHabitsRoutes(app, {
+      engineDataRoot,
+      requireActor: async () => ACTOR,
+      getPersonalAssetStore: () => assetStore,
+      getDisabledSkillsForBot: () => [],
+      getCanvasDesignSystemsForBot: async () => [{ id: "ds_mist", title: "浅雾黑曜石", count: 3 }],
+      runPrompt: async (_scope, prompt, imagePaths) => {
+        if (prompt.includes('"boards"')) {
+          capturedVisualPrompt = prompt;
+          // Because betaAsset already has L1 summary, zero images should be re-sent!
+          expect(imagePaths).toBeUndefined();
+          return JSON.stringify({
+            boards: [
+              {
+                scene: "浅色极简官网风",
+                summary: "浅暖灰白底、高留白、1px 极细线卡片",
+                avoid: "避免荧光霓虹色",
+                anchorAssetIds: [betaAsset.id],
+                evidenceSummary: "来自 1 份收藏网页与画布绑定",
+              },
+            ],
+          });
+        }
+        const existingMatch = prompt.match(/id=(sr_[a-zA-Z0-9_-]+)/);
+        return JSON.stringify({
+          rules: [
+            {
+              type: "image",
+              scene: "画幅与构图",
+              text: "常规配图优先 3:4 竖版，主体四周保留安全留白",
+              replacesRuleId: existingMatch?.[1] ?? null,
+              sourceSummary: "近 6 次生成均为 3:4",
+            },
+          ],
+        });
+      },
+    });
+
+    // 1. Toggle autoSummarize OFF and verify persistence
+    const setRes = await app.request("/api/loom/bots/bot-beta/habits/settings", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ autoSummarize: false }),
+    });
+    expect(setRes.status).toBe(200);
+    expect(
+      ((await setRes.json()) as { overview: { autoSummarize: boolean } }).overview.autoSummarize,
+    ).toBe(false);
+
+    // 2. Seed an existing confirmed 16:9 image rule on bot-beta
+    const seedRes = await app.request("/api/loom/bots/bot-beta/habits/style-rules", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        type: "image",
+        scene: "画幅习惯",
+        text: "默认使用 16:9 横版构图",
+      }),
+    });
+    expect(seedRes.status).toBe(200);
+    const oldRuleId = (
+      (await seedRes.json()) as { overview: { styleRules: Array<{ id: string }> } }
+    ).overview.styleRules[0]!.id;
+
+    // 3. Synthesize on bot-beta -> MUST NOT contain alphaAsset, MUST surface conflict replacesRuleId
+    const synthRes = await app.request("/api/loom/bots/bot-beta/habits/synthesize", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ includeVisual: true, includeRules: true }),
+    });
+    expect(synthRes.status).toBe(200);
+    expect(capturedVisualPrompt).toContain(betaAsset.id);
+    expect(capturedVisualPrompt).not.toContain(alphaAsset.id);
+
+    const synthJson = (await synthRes.json()) as {
+      overview: {
+        visualBoards: Array<{ id: string; status: string }>;
+        styleRules: Array<{
+          id: string;
+          status: string;
+          text: string;
+          replacesRuleId?: string | null;
+          replacesText?: string | null;
+        }>;
+      };
+    };
+    const pendingConflict = synthJson.overview.styleRules.find((r) => r.status === "pending")!;
+    expect(pendingConflict.replacesRuleId).toBe(oldRuleId);
+    expect(pendingConflict.replacesText).toContain("16:9");
+
+    // 4. Approve visual board and REPLACE old rule with new 3:4 rule
+    await app.request(
+      `/api/loom/bots/bot-beta/habits/visual-boards/${synthJson.overview.visualBoards[0]!.id}/decision`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "approve" }),
+      },
+    );
+    const replaceRes = await app.request(
+      `/api/loom/bots/bot-beta/habits/style-rules/${pendingConflict.id}/decision`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "replace" }),
+      },
+    );
+    expect(replaceRes.status).toBe(200);
+    const afterReplace = (await replaceRes.json()) as {
+      overview: { styleRules: Array<{ id: string; status: string; text: string }> };
+    };
+    expect(afterReplace.overview.styleRules.some((r) => r.id === oldRuleId)).toBe(false);
+    expect(afterReplace.overview.styleRules).toHaveLength(1);
+
+    // 5. Verify flexible ratio extraction & soft taste profile for downstream generation & search
+    const defaults = readConfirmedLoomBotHabitDefaults(dataDir, ACTOR.spaceId, "bot-beta");
+    expect(defaults.imageRatio).toBe("3:4");
+
+    const taste = readConfirmedLoomBotTasteProfile(dataDir, ACTOR.spaceId, "bot-beta");
+    expect(taste).not.toBeNull();
+    expect(taste!.overallStyleTerms.some((term) => term.includes("极简"))).toBe(true);
+    expect(taste!.avoidTerms.some((term) => term.includes("荧光霓虹色"))).toBe(true);
+
+    // 6. Soft preference boost in asset recall: ranks preferred aesthetic higher without hard-filtering others
+    const recall = await searchPersonalAssetsWithGraph(assetStore.list(), {
+      query: "",
+      preferenceTerms: taste!.overallStyleTerms,
+      avoidTerms: taste!.avoidTerms,
+      limit: 5,
+    });
+    expect(recall.hits.length).toBeGreaterThanOrEqual(2);
+    expect(recall.hits[0]!.assetId).toBe(betaAsset.id);
+    expect(recall.hits.some((h) => h.assetId === alphaAsset.id)).toBe(true);
+  });
+
+  it("includes direct canvas card conversations (image, webpage, and slides cards) in per-bot habit synthesis", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "loom-habits-card-chat-"));
+    const engineDataRoot = join(dataDir, "loom-engine");
+    const assetStore = new LoomPersonalAssetStore(
+      join(engineDataRoot, "personal-assets", ACTOR.spaceId),
+    );
+    cleanups.push(() => {
+      assetStore.close();
+      rmSync(dataDir, { recursive: true, force: true });
+    });
+
+    // Persist a direct webpage card job on bot-card-a and an unrelated one on bot-card-b
+    const artifactApp = new Hono();
+    mountLoomCanvasArtifactJobRoutes(artifactApp, {
+      dataDir,
+      sessionActor: async () => ACTOR,
+      runPersonalAssetPrompt: async () => "<!doctype html><html><body><h1>OK</h1></body></html>",
+    });
+    const webCardRes = await artifactApp.request(
+      "/api/loom/agents/bot-card-a/canvas/generate-artifact/jobs",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          prompt: "卡片改版要求：首屏只留一个核心行动按钮，卡片保持充足留白",
+          format: "html",
+          outputPath: "outputs/pages/card-a.html",
+        }),
+      },
+    );
+    expect(webCardRes.status).toBe(202);
+    const otherBotCardRes = await artifactApp.request(
+      "/api/loom/agents/bot-card-b/canvas/generate-artifact/jobs",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          prompt: "另一个助手的赛博霓虹页",
+          format: "html",
+          outputPath: "outputs/pages/card-b.html",
+        }),
+      },
+    );
+    expect(otherBotCardRes.status).toBe(202);
+
+    const scopedPrompts = listRecentCanvasArtifactPrompts(
+      engineDataRoot,
+      ACTOR.spaceId,
+      "bot-card-a",
+    );
+    expect(scopedPrompts).toHaveLength(1);
+    expect(scopedPrompts[0]!.prompt).toContain("首屏只留一个核心行动按钮");
+
+    let capturedRulesPrompt = "";
+    const habitsApp = new Hono();
+    mountLoomBotHabitsRoutes(habitsApp, {
+      engineDataRoot,
+      requireActor: async () => ACTOR,
+      getPersonalAssetStore: () => assetStore,
+      getDisabledSkillsForBot: () => [],
+      getRecentMediaTasksForBot: async () => [
+        {
+          id: "img-task-1",
+          surface: "image",
+          aspect: "3:4",
+          prompt: "小红书封面保持极简浅色留白，不要堆砌文字",
+          createdAt: Date.now() - 1_000,
+        },
+        {
+          id: "img-task-2",
+          surface: "image",
+          aspect: "3:4",
+          prompt: "竖版主图同样用柔和自然光与干净背景",
+          createdAt: Date.now(),
+        },
+      ],
+      getRecentCanvasArtifactPromptsForBot: async (spaceId, botId) =>
+        listRecentCanvasArtifactPrompts(engineDataRoot, spaceId, botId),
+      runPrompt: async (_scope, prompt) => {
+        capturedRulesPrompt = prompt;
+        return JSON.stringify({
+          rules: [
+            {
+              type: "webpage",
+              scene: "网页卡片",
+              text: "首屏只保留一个核心行动按钮，卡片保持充足留白",
+              messageId: `card-artifact:${scopedPrompts[0]!.id}`,
+              quote: "首屏只留一个核心行动按钮，卡片保持充足留白",
+            },
+          ],
+        });
+      },
+    });
+
+    const synthRes = await habitsApp.request("/api/loom/bots/bot-card-a/habits/synthesize", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ includeVisual: false, includeRules: true }),
+    });
+    expect(synthRes.status).toBe(200);
+    // Both direct image-card prompts/ratios AND webpage-card prompts reach the rules synthesizer
+    expect(capturedRulesPrompt).toContain("[图片卡片] 小红书封面保持极简浅色留白");
+    expect(capturedRulesPrompt).toContain("[网页卡片] 卡片改版要求：首屏只留一个核心行动按钮");
+    expect(capturedRulesPrompt).not.toContain("另一个助手的赛博霓虹页");
+    expect(capturedRulesPrompt).toContain("3:4");
+
+    const synthBody = (await synthRes.json()) as {
+      createdRules: number;
+      overview: { styleRules: Array<{ type: string; text: string; status: string }> };
+    };
+    expect(synthBody.createdRules).toBeGreaterThanOrEqual(1);
+    expect(
+      synthBody.overview.styleRules.some(
+        (r) => r.type === "webpage" && r.status === "pending" && r.text.includes("核心行动按钮"),
+      ),
+    ).toBe(true);
   });
 });

@@ -1,12 +1,10 @@
-import { msg } from "@lingui/core/macro";
-import { Trans, useLingui } from "@lingui/react/macro";
-import { emitLoomCanvasEvent } from "@designpod/canvas-workbench/events";
-import {
-  getBaseCustomMediaProviderId,
-  type LoomCliCatalogSnapshot,
-  type LoomCliProviderId,
-  type LoomMediaProviderId,
+import type {
+  LoomCliCatalogSnapshot,
+  LoomCliProviderId,
+  LoomMediaProviderId,
 } from "@designpod/canvas-contracts/ipc";
+import { getBaseCustomMediaProviderId } from "@designpod/canvas-contracts/ipc";
+import { emitLoomCanvasEvent } from "@designpod/canvas-workbench/events";
 import type { ModelSignInCancelReason, SettingsScope } from "@designpod/contracts";
 import {
   canonicalPiProviderId,
@@ -33,6 +31,8 @@ import {
   ListSearchInput,
   Spinner,
 } from "@designpod/ui-web";
+import { msg } from "@lingui/core/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Search, Unplug, X } from "lucide-react";
 import type { ReactNode } from "react";
@@ -75,6 +75,11 @@ const CLI_PROVIDER_TABS: ReadonlyArray<{ id: LoomCliProviderId; label: string }>
   { id: "codex", label: "Codex CLI" },
   { id: "cursor-agent", label: "Cursor Agent" },
   { id: "grok", label: "Grok CLI" },
+  { id: "dreamina-cli", label: "Dreamina CLI" },
+  { id: "kling-cli", label: "Kling CLI" },
+  { id: "pixverse-cli", label: "PixVerse CLI" },
+  { id: "minimax-cli", label: "MiniMax CLI" },
+  { id: "ark-cli", label: "Volcengine Ark CLI" },
   { id: "opencode", label: "OpenCode" },
   { id: "kimi", label: "Kimi CLI" },
   { id: "hermes", label: "Hermes CLI" },
@@ -90,6 +95,11 @@ const MEDIA_PROVIDER_TABS: ReadonlyArray<{
 }> = [
   { id: "codex", label: msg`Codex CLI`, capabilities: ["image"] },
   { id: "grok-cli", label: msg`Grok CLI`, capabilities: ["image", "video"] },
+  { id: "dreamina-cli", label: msg`Dreamina CLI`, capabilities: ["image", "video"] },
+  { id: "kling-cli", label: msg`Kling CLI`, capabilities: ["image", "video"] },
+  { id: "pixverse-cli", label: msg`PixVerse CLI`, capabilities: ["image", "video"] },
+  { id: "minimax-cli", label: msg`MiniMax Hailuo CLI`, capabilities: ["image", "video"] },
+  { id: "ark-cli", label: msg`Volcengine Ark CLI`, capabilities: ["image", "video"] },
   { id: "fal", label: msg`FAL.ai`, capabilities: ["image", "video", "music"] },
   { id: "replicate", label: msg`Replicate`, capabilities: ["image", "video", "music"] },
   { id: "openrouter", label: msg`OpenRouter`, capabilities: ["image", "video"] },
@@ -308,7 +318,10 @@ export function ModelSettingsOverlay({
   const apiCredentials = accountCredentials.filter((entry) => entry.authKind !== "oauth");
   const readyCliProviders = cliSnapshot
     ? cliSnapshot.providers.filter(
-        (item) => item.installed && (item.loggedIn || item.authOptional === true),
+        (item) =>
+          item.category !== "media" &&
+          item.installed &&
+          (item.loggedIn || item.authOptional === true),
       )
     : [];
   const chatReadyCount =

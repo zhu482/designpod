@@ -233,7 +233,10 @@ describe("LoomCliRuntimeManager", () => {
     mkdirSync(join(homeDir, ".kimi-code", "credentials"), { recursive: true });
     mkdirSync(join(homeDir, ".hermes"), { recursive: true });
     mkdirSync(join(homeDir, ".dsh"), { recursive: true });
-    writeFileSync(join(homeDir, ".cursor", "auth.json"), JSON.stringify({ accessToken: "cur-tok" }));
+    writeFileSync(
+      join(homeDir, ".cursor", "auth.json"),
+      JSON.stringify({ accessToken: "cur-tok" }),
+    );
     writeFileSync(join(homeDir, ".grok", "auth.json"), JSON.stringify({ token: "grok-tok" }));
     writeFileSync(
       join(homeDir, ".kimi-code", "credentials", "kimi-code.json"),
@@ -268,6 +271,11 @@ describe("LoomCliRuntimeManager", () => {
       "codex",
       "cursor-agent",
       "grok",
+      "dreamina-cli",
+      "kling-cli",
+      "pixverse-cli",
+      "minimax-cli",
+      "ark-cli",
       "opencode",
       "kimi",
       "hermes",
@@ -440,13 +448,13 @@ Available models:
       },
     });
 
-    // Parallel listSnapshot calls share one in-flight probe (10 visible CLIs total)
+    // Parallel listSnapshot calls share one in-flight probe (15 visible CLIs total)
     const [s1, s2, s3] = await Promise.all([
       manager.listSnapshot(),
       manager.listSnapshot(),
       manager.listSnapshot(),
     ]);
-    expect(probeCalls).toBe(10);
+    expect(probeCalls).toBe(15);
     expect(s1.providers.find((p) => p.id === "kimi")?.models).toEqual([
       {
         id: "kimi-code/k3",
@@ -807,12 +815,21 @@ Available models:
         { id: "gpt-5", label: "GPT-5" },
       ]),
     ).toEqual([
-      { id: "claude-4.5-sonnet", label: "Claude 4.5 Sonnet", contextWindow: 200_000, thinkingLevels: [] },
+      {
+        id: "claude-4.5-sonnet",
+        label: "Claude 4.5 Sonnet",
+        contextWindow: 200_000,
+        thinkingLevels: [],
+      },
       { id: "gpt-5", label: "GPT-5", contextWindow: 400_000, thinkingLevels: [] },
     ]);
     expect(
       withCliModelMeta("codex", [
-        { id: "gpt-5.3-codex", label: "GPT-5.3 Codex", thinkingLevels: ["low", "high", "xhigh", "max"] },
+        {
+          id: "gpt-5.3-codex",
+          label: "GPT-5.3 Codex",
+          thinkingLevels: ["low", "high", "xhigh", "max"],
+        },
         { id: "o3", label: "o3" },
         { id: "gpt-4o", label: "GPT-4o" },
       ]),

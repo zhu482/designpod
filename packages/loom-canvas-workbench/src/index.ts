@@ -5,153 +5,31 @@
  * 是内部实现，不作为公共 API。业务模块通过宿主配置启用，共用画布标准。
  */
 
-export { CanvasWorkbenchSurface, default } from './CanvasWorkbenchSurface';
-export { localizeDaemonMessage } from './locales/daemon-messages';
-export { focusCanvasObject, prepareCanvasObject, failCanvasObject, readCanvasObject, continueCanvasObject, registerCanvasNavigator, revealCanvasObject } from './platform/object-bridge';
-export type { CanvasObjectReference } from './platform/object-bridge';
-export { readCanvasObjectPreview, subscribeCanvasObjectPreviews } from './platform/object-bridge';
-export type { CanvasObjectPreview } from './platform/object-bridge';
-export { clipEditorTabId, clipNodeIdFromTab } from './platform/clip-editor-host';
-export type { ClipEditorHost, TimelineOpenRequest } from './platform/clip-editor-host';
-export type {
-  CanvasNodeCreationKind,
-  CanvasNodeCreationOption,
-  CanvasNodeCreationRequest,
-} from './workbench/canvas-node-catalog';
-export { canvasNodeCreationOptions } from './workbench/canvas-node-catalog';
+export type { ViewName } from "./app/router";
 export type {
   CanvasWorkbenchSurfaceProps,
   CanvasWorkflowPendingRequest,
-} from './CanvasWorkbenchSurface';
-
-export {
-  getCanvasNodeIdForFile,
-  tagFileWithCanvasNode,
-} from './platform/agent-bridge';
+} from "./CanvasWorkbenchSurface";
+export { CanvasWorkbenchSurface, default } from "./CanvasWorkbenchSurface";
+export { localizeDaemonMessage } from "./locales/daemon-messages";
 export type {
   AgentTaskDisplay,
   CanvasArtifactGenerationResult,
   CanvasTextGenerationResult,
   HostConversationMessage,
-} from './platform/agent-bridge';
+} from "./platform/agent-bridge";
+export {
+  getCanvasNodeIdForFile,
+  tagFileWithCanvasNode,
+} from "./platform/agent-bridge";
+export { type CanvasTransport, setCanvasTransport } from "./platform/api-base";
 export type {
   ArtifactOpener,
   TextDocumentChange,
+  TextDocumentOpener,
   TextDocumentOpenRequest,
   TextDocumentOpenResult,
-  TextDocumentOpener,
-} from './platform/artifact-bridge';
-export type { ViewName } from './app/router';
-export type {
-  CanvasDialogRenderProps,
-  CanvasDialogRenderer,
-  CanvasHoverCardRenderProps,
-  CanvasHoverCardRenderer,
-  CanvasMenuItem,
-  CanvasMenuRenderProps,
-  CanvasMenuRenderer,
-  CanvasPopoverRenderProps,
-  CanvasPopoverRenderer,
-  CanvasTabsItem,
-  CanvasTabsRenderProps,
-  CanvasTabsRenderer,
-  CanvasResourceGridItem,
-  CanvasResourceGridRenderProps,
-  CanvasResourceGridRenderer,
-  CanvasUiHost,
-  CanvasAssetPickerProps,
-  CanvasAssetPickerRenderer,
-} from './platform/ui-host';
-export { applyCanvasTextGenerationResults } from './workbench/canvas-text-generation';
-export { extractReadableCanvasAttachmentText } from './workbench/canvas-linked-attachments';
-export { CanvasSelectionItem } from './workbench/CanvasSelectionItem';
-export type {
-  CanvasSelectionItemProps,
-  CanvasSelectionSemantics,
-} from './workbench/CanvasSelectionItem';
-export {
-  createCanvasArtifactNode,
-} from './workbench/BasicCanvasNode';
-export {
-  isCanvasArtifactFile,
-  projectFileArtifactDescriptor,
-} from './workbench/canvas-artifact';
-export type { CanvasArtifactLaunchRequest } from './workbench/canvas-artifact';
-export type { CanvasBasicNode } from './workbench/BasicCanvasNode';
-export {
-  ImageReferenceResourcePicker,
-  CanvasDesignSystemResourcePicker,
-  PresentationTemplateResourcePicker,
-  WebpageTemplateResourcePicker,
-  downloadReferenceAssets,
-} from './workbench/ImageReferenceResourcePicker';
-export type {
-  CanvasReferenceResource,
-  CanvasReferenceResourceKind,
-  CanvasDesignSystemReference,
-  PresentationTemplateReference,
-  WebpageTemplateReference,
-  ReferenceImageAsset,
-  PositiveOperationReferenceAsset,
-  ReferenceUploadFiles,
-  ResourceDialogRenderProps,
-  ResourceDialogRenderer,
-  ResourceDialogTitleRenderer,
-  ImageReferenceResourceGridItem,
-  ImageReferenceResourceGridRenderProps,
-  ImageReferenceResourceGridRenderer,
-} from './workbench/ImageReferenceResourcePicker';
-export { mergeReferenceImagePrompt, REFERENCE_IMAGE_PROMPT } from './workbench/reference-image-prompt';
-export { ImageGenerationOptionControls } from './workbench/ImageGenerationOptionControls';
-export type {
-  ImageGenerationModelOption,
-  ImageGenerationPopoverRenderProps,
-  ImageGenerationPopoverRenderer,
-} from './workbench/ImageGenerationOptionControls';
-export {
-  CANVAS_IMAGE_GENERATION_MODELS,
-  CANVAS_IMAGE_GENERATION_RATIOS,
-  normalizeCanvasImageGenerationIntent,
-} from './workbench/image-generation-launch';
-export {
-  PRESENTATION_LENGTH_OPTIONS,
-  createPresentationGenerationTask,
-  normalizeCanvasPresentationGenerationIntent,
-} from './workbench/presentation-generation-launch';
-export {
-  createWebpageGenerationTask,
-  normalizeCanvasWebpageGenerationIntent,
-} from './workbench/webpage-generation-launch';
-export type { CanvasWebpageGenerationIntent } from './workbench/webpage-generation-launch';
-export type {
-  CanvasPresentationGenerationIntent,
-  CanvasPresentationGenerationLaunchRequest,
-  CanvasPresentationLength,
-} from './workbench/presentation-generation-launch';
-export type {
-  CanvasImageGenerationIntent,
-  CanvasImageGenerationLaunchRequest,
-  CanvasImageGenerationModel,
-  CanvasImageGenerationRatio,
-  CanvasImageGenerationReference,
-  CanvasImageGenerationResolution,
-} from './workbench/image-generation-launch';
-export {
-  POSITIVE_OPERATION_REFERENCE_PROMPT,
-  mergeOrdinaryGlowReferencePrompt,
-  mergePositiveOperationReferencePrompt,
-} from './workbench/positive-operation-reference-prompt';
-export { CanvasUiHostProvider } from './platform/ui-host';
-export { useCanvasMediaCatalog, useCanvasImageModels } from './platform/media-catalog';
-export { PageGenerationOptionControls } from './workbench/PageGenerationOptionControls';
-export { TextGenerationOptionControls } from './workbench/TextGenerationOptionControls';
-export { VideoGenerationOptionControls } from './workbench/VideoGenerationOptionControls';
-export { setCanvasTransport, type CanvasTransport } from './platform/api-base';
-export {
-  emitLoomCanvasEvent,
-  loomCanvasBus,
-  onLoomCanvasEvent,
-} from './platform/canvas-event-bus';
+} from "./platform/artifact-bridge";
 export type {
   LoomCanvasAiActionDetail,
   LoomCanvasAiTouchedNodesDetail,
@@ -174,27 +52,48 @@ export type {
   LoomCanvasToolStateDetail,
   LoomCanvasViewActionDetail,
   LoomCanvasViewStateDetail,
-} from './platform/canvas-event-bus';
+} from "./platform/canvas-event-bus";
 export {
-  BaseEdge,
-  EdgeLabelRenderer,
-  getBezierPath,
-  Handle,
-  LoomFlowCanvasShell,
-  Position,
-  useUpdateNodeInternals,
-} from './workbench/LoomFlowCanvasShell';
+  emitLoomCanvasEvent,
+  loomCanvasBus,
+  onLoomCanvasEvent,
+} from "./platform/canvas-event-bus";
+export type { ClipEditorHost, TimelineOpenRequest } from "./platform/clip-editor-host";
+export { clipEditorTabId, clipNodeIdFromTab } from "./platform/clip-editor-host";
+export { useCanvasImageModels, useCanvasMediaCatalog } from "./platform/media-catalog";
+export type { CanvasObjectPreview, CanvasObjectReference } from "./platform/object-bridge";
+export {
+  continueCanvasObject,
+  failCanvasObject,
+  focusCanvasObject,
+  prepareCanvasObject,
+  readCanvasObject,
+  readCanvasObjectPreview,
+  registerCanvasNavigator,
+  revealCanvasObject,
+  subscribeCanvasObjectPreviews,
+} from "./platform/object-bridge";
 export type {
-  FlowConnection,
-  FlowEdge,
-  FlowEdgeChange,
-  FlowEdgeProps,
-  FlowNode,
-  FlowNodeChange,
-  FlowNodeProps,
-  LoomFlowCanvasApi,
-  LoomFlowCanvasShellProps,
-} from './workbench/LoomFlowCanvasShell';
+  CanvasAssetPickerProps,
+  CanvasAssetPickerRenderer,
+  CanvasDialogRenderer,
+  CanvasDialogRenderProps,
+  CanvasHoverCardRenderer,
+  CanvasHoverCardRenderProps,
+  CanvasMenuItem,
+  CanvasMenuRenderer,
+  CanvasMenuRenderProps,
+  CanvasPopoverRenderer,
+  CanvasPopoverRenderProps,
+  CanvasResourceGridItem,
+  CanvasResourceGridRenderer,
+  CanvasResourceGridRenderProps,
+  CanvasTabsItem,
+  CanvasTabsRenderer,
+  CanvasTabsRenderProps,
+  CanvasUiHost,
+} from "./platform/ui-host";
+export { CanvasUiHostProvider } from "./platform/ui-host";
 export type {
   CanvasWorkflowBridge,
   CanvasWorkflowDetail,
@@ -205,4 +104,114 @@ export type {
   CanvasWorkflowRunDetail,
   CanvasWorkflowStep,
   CanvasWorkflowSummary,
-} from './platform/workflow-bridge';
+} from "./platform/workflow-bridge";
+export type { CanvasBasicNode } from "./workbench/BasicCanvasNode";
+export { createCanvasArtifactNode } from "./workbench/BasicCanvasNode";
+export type {
+  CanvasSelectionItemProps,
+  CanvasSelectionSemantics,
+} from "./workbench/CanvasSelectionItem";
+export { CanvasSelectionItem } from "./workbench/CanvasSelectionItem";
+export type { CanvasArtifactLaunchRequest } from "./workbench/canvas-artifact";
+export {
+  isCanvasArtifactFile,
+  projectFileArtifactDescriptor,
+} from "./workbench/canvas-artifact";
+export { extractReadableCanvasAttachmentText } from "./workbench/canvas-linked-attachments";
+export type {
+  CanvasNodeCreationKind,
+  CanvasNodeCreationOption,
+  CanvasNodeCreationRequest,
+} from "./workbench/canvas-node-catalog";
+export { canvasNodeCreationOptions } from "./workbench/canvas-node-catalog";
+export { applyCanvasTextGenerationResults } from "./workbench/canvas-text-generation";
+export type {
+  ImageGenerationModelOption,
+  ImageGenerationPopoverRenderer,
+  ImageGenerationPopoverRenderProps,
+} from "./workbench/ImageGenerationOptionControls";
+export { ImageGenerationOptionControls } from "./workbench/ImageGenerationOptionControls";
+export type {
+  CanvasDesignSystemReference,
+  CanvasReferenceResource,
+  CanvasReferenceResourceKind,
+  ImageReferenceResourceGridItem,
+  ImageReferenceResourceGridRenderer,
+  ImageReferenceResourceGridRenderProps,
+  PositiveOperationReferenceAsset,
+  PresentationTemplateReference,
+  ReferenceImageAsset,
+  ReferenceUploadFiles,
+  ResourceDialogRenderer,
+  ResourceDialogRenderProps,
+  ResourceDialogTitleRenderer,
+  WebpageTemplateReference,
+} from "./workbench/ImageReferenceResourcePicker";
+export {
+  CanvasDesignSystemResourcePicker,
+  downloadReferenceAssets,
+  ImageReferenceResourcePicker,
+  PresentationTemplateResourcePicker,
+  WebpageTemplateResourcePicker,
+} from "./workbench/ImageReferenceResourcePicker";
+export type {
+  CanvasImageGenerationIntent,
+  CanvasImageGenerationLaunchRequest,
+  CanvasImageGenerationModel,
+  CanvasImageGenerationRatio,
+  CanvasImageGenerationReference,
+  CanvasImageGenerationResolution,
+} from "./workbench/image-generation-launch";
+export {
+  CANVAS_IMAGE_GENERATION_MODELS,
+  CANVAS_IMAGE_GENERATION_RATIOS,
+  normalizeCanvasImageGenerationIntent,
+} from "./workbench/image-generation-launch";
+export type {
+  FlowConnection,
+  FlowEdge,
+  FlowEdgeChange,
+  FlowEdgeProps,
+  FlowNode,
+  FlowNodeChange,
+  FlowNodeProps,
+  LoomFlowCanvasApi,
+  LoomFlowCanvasShellProps,
+} from "./workbench/LoomFlowCanvasShell";
+export {
+  BaseEdge,
+  EdgeLabelRenderer,
+  getBezierPath,
+  Handle,
+  LoomFlowCanvasShell,
+  Position,
+  useUpdateNodeInternals,
+} from "./workbench/LoomFlowCanvasShell";
+export { PageGenerationOptionControls } from "./workbench/PageGenerationOptionControls";
+export {
+  mergeOrdinaryGlowReferencePrompt,
+  mergePositiveOperationReferencePrompt,
+  POSITIVE_OPERATION_REFERENCE_PROMPT,
+} from "./workbench/positive-operation-reference-prompt";
+export type {
+  CanvasPresentationGenerationIntent,
+  CanvasPresentationGenerationLaunchRequest,
+  CanvasPresentationLength,
+} from "./workbench/presentation-generation-launch";
+export {
+  createPresentationGenerationTask,
+  normalizeCanvasPresentationGenerationIntent,
+  PRESENTATION_LENGTH_OPTIONS,
+} from "./workbench/presentation-generation-launch";
+export { measureDocumentContentHeight } from "./workbench/progressive-html-morph";
+export {
+  mergeReferenceImagePrompt,
+  REFERENCE_IMAGE_PROMPT,
+} from "./workbench/reference-image-prompt";
+export { TextGenerationOptionControls } from "./workbench/TextGenerationOptionControls";
+export { VideoGenerationOptionControls } from "./workbench/VideoGenerationOptionControls";
+export type { CanvasWebpageGenerationIntent } from "./workbench/webpage-generation-launch";
+export {
+  createWebpageGenerationTask,
+  normalizeCanvasWebpageGenerationIntent,
+} from "./workbench/webpage-generation-launch";
