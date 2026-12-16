@@ -342,11 +342,7 @@ function verifyStagedBundle(stageDir, stagedEntrypoints, bundleMetafile) {
     const entryUrl = pathToFileURL(path.join(stageDir, relPath)).href;
     const result = spawnSync(
       process.execPath,
-      [
-        "--input-type=module",
-        "-e",
-        `await import(${JSON.stringify(entryUrl)}); process.exit(0);`,
-      ],
+      ["--input-type=module", "-e", `await import(${JSON.stringify(entryUrl)}); process.exit(0);`],
       { cwd: stageDir, env: cleanEnv, encoding: "utf8", timeout: 15_000 },
     );
     const combined = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
@@ -381,7 +377,9 @@ function verifyStagedBundle(stageDir, stagedEntrypoints, bundleMetafile) {
       const pkg = barePkg(spec);
       if (nodeBuiltins.has(pkg)) continue;
       if (!fs.existsSync(path.join(stageDir, "node_modules", pkg))) {
-        staticImportFailures.push(`${path.relative(stageDir, path.resolve(repo, outFile))} -> ${spec}`);
+        staticImportFailures.push(
+          `${path.relative(stageDir, path.resolve(repo, outFile))} -> ${spec}`,
+        );
       }
     }
   }
@@ -413,11 +411,20 @@ function verifyStagedBundle(stageDir, stagedEntrypoints, bundleMetafile) {
        if (!koffi.default) throw new Error("koffi failed");
        const abPkg = req.resolve("@agent-browser/cli-${process.platform}-${process.arch}/package.json");
        if (!fs.existsSync(abPkg)) throw new Error("missing agent-browser platform pkg");
+       const chunksDir = new URL("./chunks/", import.meta.url);
+       const codexChunk = fs.readdirSync(chunksDir).find((f) => f.startsWith("openai-codex-") && f.endsWith(".js"));
+       if (!codexChunk) throw new Error("missing openai-codex lazy chunk");
+       const codexMod = await import(new URL(codexChunk, chunksDir).href);
+       if (!codexMod.openaiCodexOAuth) throw new Error("openai-codex chunk missing openaiCodexOAuth export");
        process.stdout.write("RUNTIME_EXTERNALS_OK\\n");`,
     ],
     { cwd: stageDir, env: cleanEnv, encoding: "utf8", timeout: 15_000 },
   );
-  if (runtimeChecks.error || runtimeChecks.status !== 0 || !runtimeChecks.stdout.includes("RUNTIME_EXTERNALS_OK")) {
+  if (
+    runtimeChecks.error ||
+    runtimeChecks.status !== 0 ||
+    !runtimeChecks.stdout.includes("RUNTIME_EXTERNALS_OK")
+  ) {
     throw new Error(
       `Bundled runtime externals check failed:\n${runtimeChecks.stdout}\n${runtimeChecks.stderr}`,
     );

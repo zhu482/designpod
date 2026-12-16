@@ -41,6 +41,8 @@ export interface CreationPlacementOptions {
   readonly viewport?: CanvasViewportHint | undefined;
   /** When true, avoids landing above any existing obstacle so dynamic vertical growth never covers cards below. */
   readonly preserveBottomClearance?: boolean | undefined;
+  /** Reserves clear horizontal room to the left of the placed card for upcoming upstream process cards so the card never jumps rightward when milestones materialize. */
+  readonly reserveLeftWidth?: number | undefined;
 }
 
 export function extractCanvasViewportHint(raw: unknown): CanvasViewportHint | undefined {
@@ -434,6 +436,14 @@ export function isDesignSystemLayoutBox(box: { readonly nodeKind?: string | unde
   return box.nodeKind === "design-system";
 }
 
+export function isTopShelfDesignSystemCandidate(box: {
+  readonly nodeKind?: string | undefined;
+  readonly processRole?: string | undefined;
+  readonly processForCardId?: string | undefined;
+}): boolean {
+  return isDesignSystemLayoutBox(box) && !box.processForCardId && box.processRole !== "design-spec";
+}
+
 function asFiniteNumber(value: unknown, fallback: number): number {
   return typeof value === "number" && Number.isFinite(value) ? value : fallback;
 }
@@ -746,12 +756,7 @@ function isRectVisibleInViewport(
 }
 
 function isTopShelfDesignSystemBox(box: CanvasLayoutBox): boolean {
-  return (
-    isDesignSystemLayoutBox(box) &&
-    !box.processForCardId &&
-    box.processRole !== "design-spec" &&
-    box.y + box.height <= CREATION_ORIGIN_Y
-  );
+  return isTopShelfDesignSystemCandidate(box) && box.y + box.height <= CREATION_ORIGIN_Y;
 }
 
 export interface DesignSystemShelfPlacementOptions {
@@ -884,6 +889,12 @@ export function computeCreationZonePlacement(
       (options?.artifactGroup === "page" || height >= TALL_MONOLITH_HEIGHT),
   );
   const preserveBottomClearance = isMonolith;
+  const reserveLeftWidth =
+    typeof options?.reserveLeftWidth === "number" &&
+    Number.isFinite(options.reserveLeftWidth) &&
+    options.reserveLeftWidth > 0
+      ? Math.round(options.reserveLeftWidth)
+      : 0;
 
   const boxById = new Map(allObstacles.map((box) => [box.id, box]));
   const vis = options?.viewport ? computeVisibleViewportRect(options.viewport) : undefined;
@@ -918,13 +929,23 @@ export function computeCreationZonePlacement(
     rowY: number,
     gapX: number,
     requireBottomClear: boolean,
+    leftReserve = 0,
   ): { x: number; y: number } => {
+    const horizontalGap = leftReserve > 0 ? WIDESCREEN_BLOCK_GAP_X : FLOW_STANDALONE_GAP_X;
+    const collisionObstacles =
+      leftReserve > 0
+        ? allObstacles.filter((obs) => !isTopShelfDesignSystemBox(obs))
+        : allObstacles;
     let candX = Math.round(startX);
     for (let guard = 0; guard < 120; guard += 1) {
+      const checkBox =
+        leftReserve > 0
+          ? { x: candX - leftReserve, y: rowY, width: width + leftReserve, height }
+          : { x: candX, y: rowY, width, height };
       const blocker = findFirstBlocker(
-        { x: candX, y: rowY, width, height },
-        allObstacles,
-        FLOW_STANDALONE_GAP_X,
+        checkBox,
+        collisionObstacles,
+        horizontalGap,
         FLOW_STANDALONE_GAP_Y,
       );
       const bottomBlocked =
@@ -934,7 +955,12 @@ export function computeCreationZonePlacement(
         return { x: candX, y: rowY };
       }
       if (blocker) {
-        candX = Math.max(candX + gapX, Math.round(blocker.x + blocker.width + gapX));
+        candX = Math.max(
+          candX + gapX,
+          Math.round(
+            blocker.x + blocker.width + (leftReserve > 0 ? horizontalGap : gapX) + leftReserve,
+          ),
+        );
       } else {
         const clearanceBottom = rowY + Math.max(height + 1200, MONOLITH_BOTTOM_CLEARANCE_DEPTH);
         let nextX = candX + gapX;
@@ -1113,6 +1139,7 @@ export function computeCreationZonePlacement(
         CREATION_ORIGIN_Y,
         FLOW_STANDALONE_GAP_X,
         preserveBottomClearance,
+        reserveLeftWidth,
       );
     }
     const primaryIsland = selectPrimarySpatialIsland(subsetObstacles, vis);
@@ -1148,8 +1175,8 @@ export function computeCreationZonePlacement(
     }
 
     // Priority 2: Right-Frontier Modality Grid (joins ONLY when the frontier cluster is NOT buried
-    // behind newer blocks on the right; uses Organize-aligned column seams and 48x48 gaps).
-    if (effectiveGroup) {
+    // behind newer blocks on the right and this card does not need a reserved left upstream corridor).
+    if (effectiveGroup && reserveLeftWidth === 0) {
       const peers = primaryIsland.filter(
         (box) => box.artifactGroup === effectiveGroup && !horizontalConnectedIds.has(box.id),
       );
@@ -1347,10 +1374,11 @@ export function computeCreationZonePlacement(
 
     // Priority 3: Open a brand-new project/modality block on the Right Frontier (+200px, skyline-top aligned)
     return scanRightwardOnRow(
-      islandRightEdge + WIDESCREEN_BLOCK_GAP_X,
+      islandRightEdge + WIDESCREEN_BLOCK_GAP_X + reserveLeftWidth,
       skylineTopY,
       WIDESCREEN_BLOCK_GAP_X,
       preserveBottomClearance,
+      reserveLeftWidth,
     );
   };
 
@@ -1549,6 +1577,8 @@ export interface FlowBandLayoutNode {
   readonly nodeKind?: string | undefined;
   readonly artifactGroup?: CanvasArtifactGroup | undefined;
   readonly chatSyncZone?: CanvasPlacementZone | undefined;
+  readonly processRole?: string | undefined;
+  readonly processForCardId?: string | undefined;
 }
 
 export interface ShelfPlacementBox {
@@ -1689,8 +1719,8 @@ export function computeFlowBandMatrixLayout(
   const standaloneGapY = options?.standaloneGapY ?? FLOW_STANDALONE_GAP_Y;
   const maxStandalonePerRow = options?.maxStandalonePerRow ?? FLOW_STANDALONE_MAX_PER_ROW;
 
-  const designSystemNodes = nodes.filter(isDesignSystemLayoutBox);
-  const workNodes = nodes.filter((node) => !isDesignSystemLayoutBox(node));
+  const designSystemNodes = nodes.filter(isTopShelfDesignSystemCandidate);
+  const workNodes = nodes.filter((node) => !isTopShelfDesignSystemCandidate(node));
   const workIds = new Set(workNodes.map((n) => n.id));
   const workEdges = edges.filter(
     (edge) =>

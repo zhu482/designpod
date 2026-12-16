@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import type { AgentInputImage } from "@designpod/adapter-kit";
 import {
   CREATION_ORIGIN_Y,
   computeDesignSystemShelfPlacement,
@@ -13,7 +14,6 @@ import type { LoomCanvasRecord } from "@designpod/canvas-contracts/ipc";
 import type { LoomCanvasStore } from "@designpod/studio-engine/canvas-store";
 import { auditDesignSystemMarkdown, summarizeAsset } from "@designpod/studio-engine/design-system";
 import { imageSizeOfBytes } from "@designpod/studio-engine/image-size";
-import type { AgentInputImage } from "@designpod/adapter-kit";
 import { detectImageMimeType } from "../../../media/image-mime-type.js";
 
 export type ProcessArtifactRole = "insight" | "moodboard" | "design-spec" | "blueprint";
@@ -485,6 +485,10 @@ const THUMB_GAP = 12;
 const GROUP_PAD_X = 22;
 const GROUP_PAD_TOP = 46;
 const GROUP_PAD_BOTTOM = 22;
+const MAX_MOODBOARD_GROUP_WIDTH = 2 * THUMB_WIDTH + THUMB_GAP + GROUP_PAD_X * 2;
+/** Total horizontal span reserved left of a fresh generating PPT/webpage for col2 (moodboard) + col1 (design-spec/blueprint). */
+export const UPSTREAM_PROCESS_RESERVE_WIDTH =
+  MD_CARD_WIDTH + COL_GAP_X + MAX_MOODBOARD_GROUP_WIDTH + COL_GAP_X;
 
 export interface MoodboardMemberDimension {
   readonly width: number;
@@ -535,8 +539,7 @@ export function computeMoodboardGroupGeometry(
     rowHeights.push(maxH);
   }
   const innerW = cols * THUMB_WIDTH + (cols - 1) * THUMB_GAP;
-  const innerH =
-    rowHeights.reduce((sum, h) => sum + h, 0) + Math.max(0, rows - 1) * THUMB_GAP;
+  const innerH = rowHeights.reduce((sum, h) => sum + h, 0) + Math.max(0, rows - 1) * THUMB_GAP;
   const width = innerW + GROUP_PAD_X * 2;
   const height = innerH + GROUP_PAD_TOP + GROUP_PAD_BOTTOM;
   const memberBoxes: Box[] = [];
@@ -878,9 +881,13 @@ export function computeUpstreamProcessLayout(input: {
     );
 
   // Step 1: Ideal left-of-target placement at (0, 0) with zero target movement.
+  // Enforce the wide 200px block buffer only before the first process card is anchored so
+  // subsequent milestones (e.g. moodboard / design-spec arriving after blueprint) never
+  // re-jump an already-positioned cluster unless a real overlap occurs.
   const ideal = buildAtOffset(0, 0);
   const idealBoxes = collectPlanBoxes(ideal);
-  const idealClearForBlock = canShiftTarget
+  const enforceInitialBlockClearance = canShiftTarget && ownedProcessIds.size === 0;
+  const idealClearForBlock = enforceInitialBlockClearance
     ? !idealBoxes.some((box) =>
         horizontalBlockObstacles.some((obs) =>
           boxesOverlapXY(box, obs, WIDESCREEN_BLOCK_GAP_X - 1, ROW_GAP_Y),

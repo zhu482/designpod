@@ -1,16 +1,12 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import type { AuthInteraction, Credential, OAuthCredential } from "@earendil-works/pi-ai";
-import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import type { SecretStore } from "@designpod/adapter-kit";
-import type {
-  ModelOAuthBegin,
-  ModelSignInCancelReason,
-  SettingsScope,
-} from "@designpod/contracts";
+import type { ModelOAuthBegin, ModelSignInCancelReason, SettingsScope } from "@designpod/contracts";
 import { retry } from "@designpod/core";
 import type { Prisma, PrismaClient } from "@designpod/db";
 import { runAsSystem, runAsTenant } from "@designpod/db";
 import { getLogger } from "@designpod/logging";
+import type { AuthInteraction, Credential, OAuthCredential } from "@earendil-works/pi-ai";
+import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import { ModelProviderNotAllowedError } from "../../../models/model-provider-allowlist.js";
 import type { ModelProviderDefinition } from "../../../models/model-provider-registry.js";
 import { modelProviders } from "../../../models/model-provider-registry.js";
@@ -23,6 +19,7 @@ import {
   minimaxCnOAuth,
   minimaxGlobalOAuth,
 } from "./pi-minimax-oauth.js";
+import { ensurePiBundledLoaders } from "./pi-model-compat.js";
 
 import type { PiOAuthEnd, PiOAuthEnded, PiOAuthMeasure, PiOAuthPending } from "./pi-oauth-ended.js";
 import {
@@ -1240,6 +1237,7 @@ function defaultLogin(
   if (providerId === CHATGPT_OAUTH_PROVIDER) return createChatGptDeviceCodeLogin()(interaction);
   if (providerId === MINIMAX_OAUTH_PROVIDER) return minimaxGlobalOAuth.login(interaction);
   if (providerId === MINIMAX_CN_OAUTH_PROVIDER) return minimaxCnOAuth.login(interaction);
+  ensurePiBundledLoaders();
   return builtinModels().login(providerId, type, interaction);
 }
 

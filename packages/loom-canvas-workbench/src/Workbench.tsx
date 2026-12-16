@@ -3957,6 +3957,8 @@ function FlowHome({
     const isTopShelfDsSource = Boolean(
       sourceBasic &&
         sourceBasic.kind === "design-system" &&
+        sourceBasic.processRole !== "design-spec" &&
+        !sourceBasic.processForCardId &&
         sourceBasic.y + (sourceBasic.height || DESIGN_SYSTEM_CARD_DEFAULT_HEIGHT) <=
           CREATION_ORIGIN_Y,
     );
@@ -6634,7 +6636,12 @@ function FlowHome({
                   image,
                   {
                     ...patch,
-                    ...(isCanvasCardAspectMismatched(image.width, image.height, meta.width, meta.height)
+                    ...(isCanvasCardAspectMismatched(
+                      image.width,
+                      image.height,
+                      meta.width,
+                      meta.height,
+                    )
                       ? { width: nextDisplay.width, height: nextDisplay.height }
                       : {}),
                     replacementRequestId: undefined,
@@ -8186,7 +8193,10 @@ function FlowHome({
           status,
           taskId: task.id,
           slotId: slot.slotId,
-          ratio: (slot.ratio || task.ratio || task.ratios?.[0] || existing?.ratio) as WorkbenchImage["ratio"],
+          ratio: (slot.ratio ||
+            task.ratio ||
+            task.ratios?.[0] ||
+            existing?.ratio) as WorkbenchImage["ratio"],
           model: slot.model,
           variant: slot.variant,
           outputIndex: slot.outputIndex,

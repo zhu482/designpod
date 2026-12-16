@@ -1,4 +1,4 @@
-import type { Edge, Node } from '@xyflow/react';
+import type { CanvasArtifactGroup } from "@designpod/canvas-contracts/canvas-layout";
 import {
   ALL_CANVAS_MODALITIES,
   CANVAS_GAP_X,
@@ -24,16 +24,12 @@ import {
   packWidescreenBlocks,
   TALL_MONOLITH_HEIGHT,
   WIDESCREEN_BLOCK_GAP_X,
-  type CanvasArtifactGroup,
-} from '@designpod/canvas-contracts/canvas-layout';
-import type { BasicCanvasNodeData } from '../BasicCanvasNode';
-import type { ImageAssetData } from '../ImageAssetNode';
-import { computeFlowTopologyPositions, layoutNodeSize, layoutUnits } from '../canvas-flow-layout';
-import type {
-  CanvasLayoutPosition,
-  InstanceKind,
-  WorkbenchCardData,
-} from './canvas-domain';
+} from "@designpod/canvas-contracts/canvas-layout";
+import type { Edge, Node } from "@xyflow/react";
+import type { BasicCanvasNodeData } from "../BasicCanvasNode";
+import { computeFlowTopologyPositions, layoutNodeSize, layoutUnits } from "../canvas-flow-layout";
+import type { ImageAssetData } from "../ImageAssetNode";
+import type { CanvasLayoutPosition, InstanceKind, WorkbenchCardData } from "./canvas-domain";
 
 const MODALITY_ORDER: readonly CanvasArtifactGroup[] = ALL_CANVAS_MODALITIES;
 
@@ -49,28 +45,27 @@ export function tidyNodeSize(node: Node): { w: number; h: number } {
 }
 
 function stableCompare(a: Node, b: Node): number {
-  return (
-    a.position.y - b.position.y
-    || a.position.x - b.position.x
-    || a.id.localeCompare(b.id)
-  );
+  return a.position.y - b.position.y || a.position.x - b.position.x || a.id.localeCompare(b.id);
 }
 
-function workbenchKind(node: Node | undefined): InstanceKind | '' {
-  if (!node || node.type !== 'workbenchCard') return '';
-  return (node.data as WorkbenchCardData | undefined)?.instance?.kind || '';
+function workbenchKind(node: Node | undefined): InstanceKind | "" {
+  if (!node || node.type !== "workbenchCard") return "";
+  return (node.data as WorkbenchCardData | undefined)?.instance?.kind || "";
 }
 
 function isDesignSystemNode(node: Node): boolean {
-  if (node.type !== 'basicCanvas') return false;
-  return (node.data as BasicCanvasNodeData | undefined)?.node?.kind === 'design-system';
+  if (node.type !== "basicCanvas") return false;
+  const basic = (node.data as BasicCanvasNodeData | undefined)?.node;
+  if (basic?.kind !== "design-system") return false;
+  if (basic.processRole === "design-spec" || basic.processForCardId) return false;
+  return true;
 }
 
 function buildLinkedDesignSystemMap(
   unitNodes: readonly Node[],
   edges: readonly Edge[],
 ): Map<string, string> {
-  const dsIds = new Set(unitNodes.filter(isDesignSystemNode).map(node => node.id));
+  const dsIds = new Set(unitNodes.filter(isDesignSystemNode).map((node) => node.id));
   const map = new Map<string, string>();
   if (dsIds.size === 0) return map;
   for (const edge of edges) {
@@ -106,7 +101,7 @@ function placeDesignSystemShelfFromPositions(
       height: size.h,
     });
   }
-  const dsBoxes = designSystemUnits.map(node => {
+  const dsBoxes = designSystemUnits.map((node) => {
     const size = tidyNodeSize(node);
     return {
       id: node.id,
@@ -124,48 +119,48 @@ function placeDesignSystemShelfFromPositions(
 }
 
 function isMoodboardNode(node: Node): boolean {
-  if (node.type === 'imageAsset') {
+  if (node.type === "imageAsset") {
     const image = (node.data as ImageAssetData | undefined)?.image;
-    if (image?.chatSyncZone === 'moodboard') return true;
-    if (image?.chatSyncZone === 'creation') return false;
+    if (image?.chatSyncZone === "moodboard") return true;
+    if (image?.chatSyncZone === "creation") return false;
     if (
-      image?.sourceInstanceId
-      || image?.parentImageId
-      || image?.parentGroupId
-      || image?.taskId
-      || image?.assetKind
-      || image?.model
+      image?.sourceInstanceId ||
+      image?.parentImageId ||
+      image?.parentGroupId ||
+      image?.taskId ||
+      image?.assetKind ||
+      image?.model
     ) {
       return false;
     }
     if (
-      node.id.startsWith('insp-')
-      || node.id.startsWith('lib-')
-      || node.id.startsWith('chat-mb-')
-      || node.id.startsWith('img-')
-      || image?.source === 'inspiration'
-      || image?.path?.startsWith('assets/inspiration-')
-      || image?.path?.startsWith('assets/library-')
-      || image?.path?.startsWith('chat-sync/moodboard/')
-      || node.position.x < MOODBOARD_RIGHT_EDGE
+      node.id.startsWith("insp-") ||
+      node.id.startsWith("lib-") ||
+      node.id.startsWith("chat-mb-") ||
+      node.id.startsWith("img-") ||
+      image?.source === "inspiration" ||
+      image?.path?.startsWith("assets/inspiration-") ||
+      image?.path?.startsWith("assets/library-") ||
+      image?.path?.startsWith("chat-sync/moodboard/") ||
+      node.position.x < MOODBOARD_RIGHT_EDGE
     ) {
       return true;
     }
     return false;
   }
 
-  if (node.type === 'basicCanvas') {
+  if (node.type === "basicCanvas") {
     const basic = (node.data as BasicCanvasNodeData | undefined)?.node;
-    if (basic?.chatSyncZone === 'moodboard') return true;
-    if (basic?.chatSyncZone === 'creation') return false;
+    if (basic?.chatSyncZone === "moodboard") return true;
+    if (basic?.chatSyncZone === "creation") return false;
     const firstVideoModel = basic?.videoResults?.[0]?.model;
     if (
-      node.id.startsWith('insp-prompt-')
-      || node.id.startsWith('lib-')
-      || basic?.projectFilePath?.startsWith('chat-sync/moodboard/')
-      || firstVideoModel === 'upload'
-      || firstVideoModel === 'library'
-      || node.position.x < MOODBOARD_RIGHT_EDGE
+      node.id.startsWith("insp-prompt-") ||
+      node.id.startsWith("lib-") ||
+      basic?.projectFilePath?.startsWith("chat-sync/moodboard/") ||
+      firstVideoModel === "upload" ||
+      firstVideoModel === "library" ||
+      node.position.x < MOODBOARD_RIGHT_EDGE
     ) {
       return true;
     }
@@ -176,40 +171,41 @@ function isMoodboardNode(node: Node): boolean {
 }
 
 function classifyNodeArtifactGroup(node: Node): CanvasArtifactGroup {
-  if (node.type === 'workbenchCard') {
+  if (node.type === "workbenchCard") {
     const kind = String(workbenchKind(node));
-    if (kind === 'visual') return 'image';
-    if (kind === 'video') return 'video';
-    if (kind === 'presentation') return 'presentation';
-    if (kind === 'web') return 'page';
-    return 'text';
+    if (kind === "visual") return "image";
+    if (kind === "video") return "video";
+    if (kind === "presentation") return "presentation";
+    if (kind === "web") return "page";
+    return "text";
   }
   if (
-    node.type === 'imageAsset'
-    || node.type === 'imageGroup'
-    || node.type === 'storyboardImageStack'
+    node.type === "imageAsset" ||
+    node.type === "imageGroup" ||
+    node.type === "storyboardImageStack"
   ) {
-    return 'image';
+    return "image";
   }
-  if (node.type === 'video' || node.type === 'videoCanvas' || node.type === 'clip') {
-    return 'video';
+  if (node.type === "video" || node.type === "videoCanvas" || node.type === "clip") {
+    return "video";
   }
-  if (node.type === 'storyboardGallery' || node.type === 'storyboardAssetGroup') {
-    return 'storyboard';
+  if (node.type === "storyboardGallery" || node.type === "storyboardAssetGroup") {
+    return "storyboard";
   }
-  if (node.type === 'basicCanvas') {
+  if (node.type === "basicCanvas") {
     const basic = (node.data as BasicCanvasNodeData | undefined)?.node;
-    if (basic?.kind === 'image') return 'image';
-    if (basic?.kind === 'video' || basic?.kind === 'clip') return 'video';
-    if (basic?.kind === 'page') return basic.artifactFormat === 'presentation' ? 'presentation' : 'page';
-    if (basic?.kind === 'storyboard') return 'storyboard';
-    if (basic?.kind === 'sketch') return 'sketch';
-    if (basic?.kind === 'table') return 'table';
-    if (basic?.kind === 'chart') return 'chart';
-    if (basic?.kind === 'audio') return 'audio';
-    return 'text';
+    if (basic?.kind === "image") return "image";
+    if (basic?.kind === "video" || basic?.kind === "clip") return "video";
+    if (basic?.kind === "page")
+      return basic.artifactFormat === "presentation" ? "presentation" : "page";
+    if (basic?.kind === "storyboard") return "storyboard";
+    if (basic?.kind === "sketch") return "sketch";
+    if (basic?.kind === "table") return "table";
+    if (basic?.kind === "chart") return "chart";
+    if (basic?.kind === "audio") return "audio";
+    return "text";
   }
-  return 'text';
+  return "text";
 }
 
 /**
@@ -231,11 +227,12 @@ function layoutMoodboardPack(moodboardNodes: Node[]): CanvasLayoutPosition[] {
     }
     colItems[bestCol]!.push(node);
     const size = tidyNodeSize(node);
-    colHeights[bestCol] = colHeights[bestCol]! + size.h + MOODBOARD_ROW_GAP + MOODBOARD_LABEL_CLEARANCE;
+    colHeights[bestCol] =
+      colHeights[bestCol]! + size.h + MOODBOARD_ROW_GAP + MOODBOARD_LABEL_CLEARANCE;
   }
 
-  const colWidths = colItems.map(list =>
-    Math.max(80, ...list.map(node => Math.round(tidyNodeSize(node).w))),
+  const colWidths = colItems.map((list) =>
+    Math.max(80, ...list.map((node) => Math.round(tidyNodeSize(node).w))),
   );
   const positions: CanvasLayoutPosition[] = [];
   let cursorRight = MOODBOARD_RIGHT_EDGE;
@@ -262,9 +259,7 @@ function layoutModalityBlocks(
 ): { positions: CanvasLayoutPosition[]; maxBottom: number } {
   if (!aiNodes.length) return { positions: [], maxBottom: startY };
 
-  const buckets = new Map<CanvasArtifactGroup, Node[]>(
-    MODALITY_ORDER.map(group => [group, []]),
-  );
+  const buckets = new Map<CanvasArtifactGroup, Node[]>(MODALITY_ORDER.map((group) => [group, []]));
   for (const node of aiNodes) {
     buckets.get(classifyNodeArtifactGroup(node))!.push(node);
   }
@@ -278,9 +273,9 @@ function layoutModalityBlocks(
     if (!items.length) continue;
 
     items.sort(compareOverride ?? stableCompare);
-    const widestItem = Math.max(...items.map(node => tidyNodeSize(node).w));
+    const widestItem = Math.max(...items.map((node) => tidyNodeSize(node).w));
     const hasTallMonolith = items.some(
-      node => Math.round(tidyNodeSize(node).h) >= TALL_MONOLITH_HEIGHT,
+      (node) => Math.round(tidyNodeSize(node).h) >= TALL_MONOLITH_HEIGHT,
     );
     const laneMaxWidth = Math.max(MODALITY_LANE_WIDTHS[group], widestItem);
 
@@ -318,10 +313,10 @@ function extractConnectedComponents(
   incoming: Map<string, Set<string>>;
   outgoing: Map<string, Set<string>>;
 } {
-  const byId = new Map(unitNodes.map(node => [node.id, node]));
-  const outgoing = new Map<string, Set<string>>(unitNodes.map(node => [node.id, new Set()]));
-  const incoming = new Map<string, Set<string>>(unitNodes.map(node => [node.id, new Set()]));
-  const neighbours = new Map<string, Set<string>>(unitNodes.map(node => [node.id, new Set()]));
+  const byId = new Map(unitNodes.map((node) => [node.id, node]));
+  const outgoing = new Map<string, Set<string>>(unitNodes.map((node) => [node.id, new Set()]));
+  const incoming = new Map<string, Set<string>>(unitNodes.map((node) => [node.id, new Set()]));
+  const neighbours = new Map<string, Set<string>>(unitNodes.map((node) => [node.id, new Set()]));
 
   const addArc = (src?: string | null, dst?: string | null) => {
     if (!src || !dst || src === dst || !byId.has(src) || !byId.has(dst)) return;
@@ -333,24 +328,26 @@ function extractConnectedComponents(
 
   for (const edge of projectedEdges) addArc(edge.source, edge.target);
   for (const node of unitNodes) {
-    const data = node.data as {
-      parentId?: string;
-      node?: { storyboardVideoSource?: { storyboardId?: string } };
-      image?: {
-        sourceInstanceId?: string | null;
-        parentImageId?: string | null;
-        parentGroupId?: string | null;
-        cutoutSourceImageId?: string | null;
-      };
-    } | undefined;
+    const data = node.data as
+      | {
+          parentId?: string;
+          node?: { storyboardVideoSource?: { storyboardId?: string } };
+          image?: {
+            sourceInstanceId?: string | null;
+            parentImageId?: string | null;
+            parentGroupId?: string | null;
+            cutoutSourceImageId?: string | null;
+          };
+        }
+      | undefined;
     addArc(data?.parentId, node.id);
     addArc(data?.node?.storyboardVideoSource?.storyboardId, node.id);
-    if (node.type === 'imageAsset') {
+    if (node.type === "imageAsset") {
       addArc(
-        data?.image?.parentImageId
-        || data?.image?.parentGroupId
-        || data?.image?.sourceInstanceId
-        || data?.image?.cutoutSourceImageId,
+        data?.image?.parentImageId ||
+          data?.image?.parentGroupId ||
+          data?.image?.sourceInstanceId ||
+          data?.image?.cutoutSourceImageId,
         node.id,
       );
     }
@@ -359,10 +356,10 @@ function extractConnectedComponents(
   // Merge storyboard galleries/asset-groups with their storyboard script so
   // storyboard T-shape bundles stay cohesive as one workflow component.
   for (const node of unitNodes) {
-    if (node.type === 'storyboardGallery') {
+    if (node.type === "storyboardGallery") {
       const sbId = (node.data as { storyboardId?: string }).storyboardId;
       if (sbId && byId.has(sbId)) addArc(sbId, node.id);
-    } else if (node.type === 'storyboardAssetGroup') {
+    } else if (node.type === "storyboardAssetGroup") {
       const sbId = (node.data as { library?: { storyboardId?: string } }).library?.storyboardId;
       if (sbId && byId.has(sbId)) addArc(sbId, node.id);
     }
@@ -392,7 +389,7 @@ function extractConnectedComponents(
 }
 
 function collectRawSubsetForUnitIds(allNodes: Node[], rootIds: ReadonlySet<string>): Node[] {
-  const byId = new Map(allNodes.map(node => [node.id, node]));
+  const byId = new Map(allNodes.map((node) => [node.id, node]));
   const rootOf = (id: string): string => {
     const visited = new Set<string>();
     while (byId.get(id)?.parentId && byId.has(byId.get(id)!.parentId!)) {
@@ -402,25 +399,25 @@ function collectRawSubsetForUnitIds(allNodes: Node[], rootIds: ReadonlySet<strin
     }
     return id;
   };
-  return allNodes.filter(node => rootIds.has(node.id) || rootIds.has(rootOf(node.id)));
+  return allNodes.filter((node) => rootIds.has(node.id) || rootIds.has(rootOf(node.id)));
 }
 
 function extractTopicAffinityKey(node: Node): string | null {
-  if (node.type === 'imageAsset') {
+  if (node.type === "imageAsset") {
     const img = (node.data as ImageAssetData | undefined)?.image;
     if (img?.taskId) return `task:${img.taskId}`;
     if (img?.lastGeneratedInputsHash) return `hash:${img.lastGeneratedInputsHash}`;
-    const rawName = (img?.name || '').trim();
+    const rawName = (img?.name || "").trim();
     const prefix = rawName.split(/[·—|：:]|\s+-\s+/)[0]?.trim();
     if (prefix && prefix.length >= 2 && prefix.length < rawName.length) {
       return `topic:${prefix.toLowerCase()}`;
     }
     return null;
   }
-  if (node.type === 'basicCanvas') {
+  if (node.type === "basicCanvas") {
     const basic = (node.data as BasicCanvasNodeData | undefined)?.node;
     if (basic?.designSystemId) return `ds:${basic.designSystemId}`;
-    const rawTitle = (basic?.title || '').trim();
+    const rawTitle = (basic?.title || "").trim();
     const prefix = rawTitle.split(/[·—|：:]|\s+-\s+/)[0]?.trim();
     if (prefix && prefix.length >= 2 && prefix.length < rawTitle.length) {
       return `topic:${prefix.toLowerCase()}`;
@@ -443,8 +440,8 @@ function orderByTopicCohesion(
   const keyOf = new Map<string, string>();
   for (const node of baseSorted) {
     const key =
-      extractTopicAffinityKey(node)
-      ?? (linkedDesignSystemByNodeId?.has(node.id)
+      extractTopicAffinityKey(node) ??
+      (linkedDesignSystemByNodeId?.has(node.id)
         ? `ds-edge:${linkedDesignSystemByNodeId.get(node.id)}`
         : null);
     if (key) {
@@ -485,12 +482,12 @@ function layoutColumnAlignedGridLocal(
   if (!items.length) return { positions: [], width: 0, height: 0 };
 
   const sorted = orderByTopicCohesion(items, linkedDesignSystemByNodeId);
-  const maxItemWidth = Math.max(...sorted.map(node => Math.round(tidyNodeSize(node).w)));
+  const maxItemWidth = Math.max(...sorted.map((node) => Math.round(tidyNodeSize(node).w)));
   const hasTallMonolith = sorted.some(
-    node => Math.round(tidyNodeSize(node).h) >= TALL_MONOLITH_HEIGHT,
+    (node) => Math.round(tidyNodeSize(node).h) >= TALL_MONOLITH_HEIGHT,
   );
   const allPresentations = sorted.every(
-    node => classifyNodeArtifactGroup(node) === 'presentation',
+    (node) => classifyNodeArtifactGroup(node) === "presentation",
   );
   const cols = hasTallMonolith
     ? sorted.length
@@ -556,12 +553,12 @@ export function computeTidyPositions(nodes: Node[], edges: Edge[]): CanvasLayout
   const compact = compactStoryboardGroups(nodes);
   const compactNodes = compact.nodes;
   const { nodes: unitNodes, edges: projectedEdges } = layoutUnits(compactNodes, edges);
-  const unitById = new Map(unitNodes.map(node => [node.id, node]));
+  const unitById = new Map(unitNodes.map((node) => [node.id, node]));
   const designSystemUnits = unitNodes.filter(isDesignSystemNode);
-  const dsUnitIds = new Set(designSystemUnits.map(node => node.id));
-  const otherUnits = unitNodes.filter(node => !dsUnitIds.has(node.id));
+  const dsUnitIds = new Set(designSystemUnits.map((node) => node.id));
+  const otherUnits = unitNodes.filter((node) => !dsUnitIds.has(node.id));
   const otherEdges = projectedEdges.filter(
-    edge => !dsUnitIds.has(edge.source) && !dsUnitIds.has(edge.target),
+    (edge) => !dsUnitIds.has(edge.source) && !dsUnitIds.has(edge.target),
   );
   const linkedDesignSystemByNodeId = buildLinkedDesignSystemMap(unitNodes, projectedEdges);
   const { components } = extractConnectedComponents(otherUnits, otherEdges);
@@ -591,15 +588,15 @@ export function computeTidyPositions(nodes: Node[], edges: Edge[]): CanvasLayout
 
   for (let i = 0; i < connectedComponents.length; i += 1) {
     const comp = connectedComponents[i]!;
-    const compRootIds = new Set(comp.map(n => n.id));
+    const compRootIds = new Set(comp.map((n) => n.id));
     const subsetNodes = collectRawSubsetForUnitIds(compactNodes, compRootIds);
-    const subsetById = new Map(subsetNodes.map(n => [n.id, n]));
+    const subsetById = new Map(subsetNodes.map((n) => [n.id, n]));
     const raw = computeFlowTopologyPositions(subsetNodes, edges);
     if (!raw.length) continue;
 
-    const minX = Math.min(...raw.map(p => p.x));
-    const minY = Math.min(...raw.map(p => p.y));
-    const localPos = raw.map(p => ({ id: p.id, x: p.x - minX, y: p.y - minY }));
+    const minX = Math.min(...raw.map((p) => p.x));
+    const minY = Math.min(...raw.map((p) => p.y));
+    const localPos = raw.map((p) => ({ id: p.id, x: p.x - minX, y: p.y - minY }));
     let width = 0;
     let height = 0;
     for (const pos of localPos) {
@@ -647,7 +644,7 @@ export function computeTidyPositions(nodes: Node[], edges: Edge[]): CanvasLayout
       originY: CREATION_ORIGIN_Y,
       gapX: WIDESCREEN_BLOCK_GAP_X,
       gapY: WORKFLOW_LANE_GAP,
-    }).map(entry => [entry.id, entry]),
+    }).map((entry) => [entry.id, entry]),
   );
 
   const arranged: CanvasLayoutPosition[] = [];
@@ -686,41 +683,42 @@ export function computeSelectionTidyPositions(
   const compact = compactStoryboardGroups(nodes);
   const compactNodes = compact.nodes;
   const { nodes: unitNodes, edges: projectedEdges } = layoutUnits(compactNodes, edges);
-  const unitById = new Map(unitNodes.map(node => [node.id, node]));
-  const selectedUnits = unitNodes.filter(node => selectedIds.has(node.id));
+  const unitById = new Map(unitNodes.map((node) => [node.id, node]));
+  const selectedUnits = unitNodes.filter((node) => selectedIds.has(node.id));
   if (selectedUnits.length < 2) return [];
 
-  const anchorX = Math.round(Math.min(...selectedUnits.map(node => node.position.x)));
-  const anchorY = Math.round(Math.min(...selectedUnits.map(node => node.position.y)));
+  const anchorX = Math.round(Math.min(...selectedUnits.map((node) => node.position.x)));
+  const anchorY = Math.round(Math.min(...selectedUnits.map((node) => node.position.y)));
   const selectedDsUnits = selectedUnits.filter(isDesignSystemNode);
-  const selectedDsIds = new Set(selectedDsUnits.map(node => node.id));
-  const selectedOtherUnits = selectedUnits.filter(node => !selectedDsIds.has(node.id));
+  const selectedDsIds = new Set(selectedDsUnits.map((node) => node.id));
+  const selectedOtherUnits = selectedUnits.filter((node) => !selectedDsIds.has(node.id));
 
   if (selectedOtherUnits.length === 0) {
-    const maxDsHeight = Math.max(...selectedDsUnits.map(node => Math.round(tidyNodeSize(node).h)));
-    return placeDesignSystemShelfFromPositions(
-      selectedDsUnits,
-      [],
-      unitById,
-      [],
-      { originX: anchorX, shelfBottomY: Math.round(anchorY + maxDsHeight) },
+    const maxDsHeight = Math.max(
+      ...selectedDsUnits.map((node) => Math.round(tidyNodeSize(node).h)),
     );
+    return placeDesignSystemShelfFromPositions(selectedDsUnits, [], unitById, [], {
+      originX: anchorX,
+      shelfBottomY: Math.round(anchorY + maxDsHeight),
+    });
   }
 
-  const maxDsHeight = selectedDsUnits.length > 0
-    ? Math.max(...selectedDsUnits.map(node => Math.round(tidyNodeSize(node).h)))
-    : 0;
-  const minNonDsY = Math.round(Math.min(...selectedOtherUnits.map(node => node.position.y)));
-  const nonDsAnchorY = selectedDsUnits.length > 0
-    ? (minNonDsY >= anchorY + maxDsHeight + DESIGN_SYSTEM_SHELF_GAP_Y
+  const maxDsHeight =
+    selectedDsUnits.length > 0
+      ? Math.max(...selectedDsUnits.map((node) => Math.round(tidyNodeSize(node).h)))
+      : 0;
+  const minNonDsY = Math.round(Math.min(...selectedOtherUnits.map((node) => node.position.y)));
+  const nonDsAnchorY =
+    selectedDsUnits.length > 0
+      ? minNonDsY >= anchorY + maxDsHeight + DESIGN_SYSTEM_SHELF_GAP_Y
         ? minNonDsY
-        : Math.round(anchorY + maxDsHeight + DESIGN_SYSTEM_SHELF_GAP_Y))
-    : anchorY;
+        : Math.round(anchorY + maxDsHeight + DESIGN_SYSTEM_SHELF_GAP_Y)
+      : anchorY;
 
-  const selectedOtherIds = new Set(selectedOtherUnits.map(node => node.id));
-  const selectedUnitIds = new Set(selectedUnits.map(node => node.id));
+  const selectedOtherIds = new Set(selectedOtherUnits.map((node) => node.id));
+  const selectedUnitIds = new Set(selectedUnits.map((node) => node.id));
   const internalOtherEdges = projectedEdges.filter(
-    edge => selectedOtherIds.has(edge.source) && selectedOtherIds.has(edge.target),
+    (edge) => selectedOtherIds.has(edge.source) && selectedOtherIds.has(edge.target),
   );
   const linkedDesignSystemByNodeId = buildLinkedDesignSystemMap(selectedUnits, projectedEdges);
   const { components } = extractConnectedComponents(selectedOtherUnits, internalOtherEdges);
@@ -733,7 +731,7 @@ export function computeSelectionTidyPositions(
   }
 
   const rawSubset = collectRawSubsetForUnitIds(compactNodes, selectedOtherIds);
-  const rawSubsetIds = new Set(rawSubset.map(n => n.id));
+  const rawSubsetIds = new Set(rawSubset.map((n) => n.id));
   type LocalBlock = {
     readonly id: string;
     readonly width: number;
@@ -745,17 +743,17 @@ export function computeSelectionTidyPositions(
 
   for (let i = 0; i < connectedComponents.length; i += 1) {
     const comp = connectedComponents[i]!;
-    const compRootIds = new Set(comp.map(n => n.id));
+    const compRootIds = new Set(comp.map((n) => n.id));
     const flowNodes = collectRawSubsetForUnitIds(compactNodes, compRootIds);
-    const flowById = new Map(flowNodes.map(n => [n.id, n]));
+    const flowById = new Map(flowNodes.map((n) => [n.id, n]));
     const flowEdges = edges.filter(
-      edge => rawSubsetIds.has(edge.source) && rawSubsetIds.has(edge.target),
+      (edge) => rawSubsetIds.has(edge.source) && rawSubsetIds.has(edge.target),
     );
     const raw = computeFlowTopologyPositions(flowNodes, flowEdges);
     if (!raw.length) continue;
-    const minX = Math.min(...raw.map(p => p.x));
-    const minY = Math.min(...raw.map(p => p.y));
-    const localPos = raw.map(p => ({ id: p.id, x: p.x - minX, y: p.y - minY }));
+    const minX = Math.min(...raw.map((p) => p.x));
+    const minY = Math.min(...raw.map((p) => p.y));
+    const localPos = raw.map((p) => ({ id: p.id, x: p.x - minX, y: p.y - minY }));
     let width = 0;
     let height = 0;
     for (const pos of localPos) {
@@ -775,9 +773,12 @@ export function computeSelectionTidyPositions(
   }
 
   if (standaloneSelected.length > 0) {
-    const standaloneBlock = layoutColumnAlignedGridLocal(standaloneSelected, linkedDesignSystemByNodeId);
+    const standaloneBlock = layoutColumnAlignedGridLocal(
+      standaloneSelected,
+      linkedDesignSystemByNodeId,
+    );
     blocks.push({
-      id: 'sel-standalone',
+      id: "sel-standalone",
       width: standaloneBlock.width,
       height: standaloneBlock.height,
       positions: standaloneBlock.positions,
@@ -790,7 +791,7 @@ export function computeSelectionTidyPositions(
       originY: nonDsAnchorY,
       gapX: WIDESCREEN_BLOCK_GAP_X,
       gapY: WORKFLOW_LANE_GAP,
-    }).map(entry => [entry.id, entry]),
+    }).map((entry) => [entry.id, entry]),
   );
 
   const arranged: CanvasLayoutPosition[] = [];
@@ -811,12 +812,12 @@ export function computeSelectionTidyPositions(
     arranged,
     unitById,
     projectedEdges.filter(
-      edge => selectedUnitIds.has(edge.source) && selectedUnitIds.has(edge.target),
+      (edge) => selectedUnitIds.has(edge.source) && selectedUnitIds.has(edge.target),
     ),
     { originX: anchorX, shelfBottomY: Math.round(nonDsAnchorY - DESIGN_SYSTEM_SHELF_GAP_Y) },
   );
 
-  const selectedCompactPositions = compact.positions.filter(pos => rawSubsetIds.has(pos.id));
+  const selectedCompactPositions = compact.positions.filter((pos) => rawSubsetIds.has(pos.id));
   return [...arranged, ...selectedDsPositions, ...selectedCompactPositions];
 }
 
@@ -831,13 +832,15 @@ export function computeTypePositions(nodes: Node[], edges: Edge[]): CanvasLayout
   const compact = compactStoryboardGroups(nodes);
   const compactNodes = compact.nodes;
   const { nodes: unitNodes, edges: projectedEdges } = layoutUnits(compactNodes, edges);
-  const unitById = new Map(unitNodes.map(node => [node.id, node]));
-  const visible = unitNodes.filter(node => !(node.parentId && unitById.get(node.parentId)?.type === 'imageGroup'));
+  const unitById = new Map(unitNodes.map((node) => [node.id, node]));
+  const visible = unitNodes.filter(
+    (node) => !(node.parentId && unitById.get(node.parentId)?.type === "imageGroup"),
+  );
   const designSystemUnits = visible.filter(isDesignSystemNode);
-  const dsUnitIds = new Set(designSystemUnits.map(node => node.id));
-  const otherVisible = visible.filter(node => !dsUnitIds.has(node.id));
+  const dsUnitIds = new Set(designSystemUnits.map((node) => node.id));
+  const otherVisible = visible.filter((node) => !dsUnitIds.has(node.id));
   const otherEdges = projectedEdges.filter(
-    edge => !dsUnitIds.has(edge.source) && !dsUnitIds.has(edge.target),
+    (edge) => !dsUnitIds.has(edge.source) && !dsUnitIds.has(edge.target),
   );
 
   const { components, incoming } = extractConnectedComponents(otherVisible, otherEdges);
@@ -849,10 +852,10 @@ export function computeTypePositions(nodes: Node[], edges: Edge[]): CanvasLayout
   for (const comp of components) {
     if (comp.length > 1) {
       const hasMoodboard = comp.some(isMoodboardNode);
-      const hasAi = comp.some(node => !isMoodboardNode(node));
+      const hasAi = comp.some((node) => !isMoodboardNode(node));
       const modalitySet = new Set(comp.map(classifyNodeArtifactGroup));
       const hasStoryboardBundle = comp.some(
-        node => node.type === 'storyboardGallery' || node.type === 'storyboardAssetGroup',
+        (node) => node.type === "storyboardGallery" || node.type === "storyboardAssetGroup",
       );
       if ((hasMoodboard && hasAi) || modalitySet.size > 1 || hasStoryboardBundle) {
         for (const node of comp) crossWorkflowRootIds.add(node.id);
@@ -874,10 +877,10 @@ export function computeTypePositions(nodes: Node[], edges: Edge[]): CanvasLayout
     if (ancestry.has(id)) return 0;
     const nextAncestry = new Set(ancestry).add(id);
     const parents = [...(incoming.get(id) ?? [])].filter(
-      parentId => !crossWorkflowRootIds.has(parentId),
+      (parentId) => !crossWorkflowRootIds.has(parentId),
     );
     const depth = parents.length
-      ? Math.max(...parents.map(parentId => flowDepth(parentId, nextAncestry) + 1))
+      ? Math.max(...parents.map((parentId) => flowDepth(parentId, nextAncestry) + 1))
       : 0;
     depthMemo.set(id, depth);
     return depth;
@@ -894,19 +897,17 @@ export function computeTypePositions(nodes: Node[], edges: Edge[]): CanvasLayout
   if (crossWorkflowRootIds.size > 0) {
     const subsetNodes = collectRawSubsetForUnitIds(compactNodes, crossWorkflowRootIds);
     const rawFlowPositions = computeFlowTopologyPositions(subsetNodes, edges);
-    const offsetY = aiTypeUnits.length > 0
-      ? Math.round(aiBlocks.maxBottom + CROSS_WORKFLOW_TOP_GAP) - CREATION_ORIGIN_Y
-      : 0;
-    crossWorkflowPositions = offsetY > 0
-      ? rawFlowPositions.map(pos => ({ ...pos, y: pos.y + offsetY }))
-      : rawFlowPositions;
+    const offsetY =
+      aiTypeUnits.length > 0
+        ? Math.round(aiBlocks.maxBottom + CROSS_WORKFLOW_TOP_GAP) - CREATION_ORIGIN_Y
+        : 0;
+    crossWorkflowPositions =
+      offsetY > 0
+        ? rawFlowPositions.map((pos) => ({ ...pos, y: pos.y + offsetY }))
+        : rawFlowPositions;
   }
 
-  const nonDsPositions = [
-    ...moodboardPositions,
-    ...aiBlocks.positions,
-    ...crossWorkflowPositions,
-  ];
+  const nonDsPositions = [...moodboardPositions, ...aiBlocks.positions, ...crossWorkflowPositions];
   const designSystemPositions = placeDesignSystemShelfFromPositions(
     designSystemUnits,
     nonDsPositions,
@@ -914,28 +915,27 @@ export function computeTypePositions(nodes: Node[], edges: Edge[]): CanvasLayout
     projectedEdges,
   );
 
-  return [
-    ...nonDsPositions,
-    ...designSystemPositions,
-    ...compact.positions,
-  ];
+  return [...nonDsPositions, ...designSystemPositions, ...compact.positions];
 }
 
 /** Explicit tidy only: generated galleries have semantic order, unlike freeform groups. */
 export function compactStoryboardGroups(nodes: Node[]) {
   const updates = new Map<string, Node>();
   const positions: CanvasLayoutPosition[] = [];
-  for (const group of nodes.filter(node => node.type === 'storyboardGallery' && !node.parentId)) {
-    const members = nodes.filter(node => node.parentId === group.id && !node.hidden);
+  for (const group of nodes.filter((node) => node.type === "storyboardGallery" && !node.parentId)) {
+    const members = nodes.filter((node) => node.parentId === group.id && !node.hidden);
     if (!members.length) continue;
-    const order = (group.data as { members?: { id: string }[] }).members?.map(member => member.id) || [];
+    const order =
+      (group.data as { members?: { id: string }[] }).members?.map((member) => member.id) || [];
     members.sort((a, b) => {
-      const ai = order.indexOf(a.id), bi = order.indexOf(b.id);
+      const ai = order.indexOf(a.id),
+        bi = order.indexOf(b.id);
       return (ai < 0 ? Infinity : ai) - (bi < 0 ? Infinity : bi) || a.id.localeCompare(b.id);
     });
-    const controls = members.filter(node => node.id.startsWith('storyboard-assets:'));
-    const cards = members.filter(node => !controls.includes(node));
-    let controlWidth = 0, controlHeight = 0;
+    const controls = members.filter((node) => node.id.startsWith("storyboard-assets:"));
+    const cards = members.filter((node) => !controls.includes(node));
+    let controlWidth = 0,
+      controlHeight = 0;
     const place = (node: Node, x: number, y: number) => {
       positions.push({ id: node.id, x, y });
       updates.set(node.id, { ...node, position: { x, y } });
@@ -946,26 +946,43 @@ export function compactStoryboardGroups(nodes: Node[]) {
       controlHeight += tidyNodeSize(control).h + 32;
     }
     const groupKind = (group.data as { kind?: string }).kind;
-    const maxCols = groupKind === 'shot' ? 3 : 2;
+    const maxCols = groupKind === "shot" ? 3 : 2;
     const columns = Math.min(maxCols, cards.length);
     const cardHeight = (card: Node) => {
-      const basic = card.type === 'basicCanvas' ? (card.data as { node?: { kind?: string; videoResults?: unknown[] } } | undefined)?.node : undefined;
-      const extra = basic?.kind === 'video' && (basic.videoResults?.length || 0) > 1 ? 54 : 0;
+      const basic =
+        card.type === "basicCanvas"
+          ? (card.data as { node?: { kind?: string; videoResults?: unknown[] } } | undefined)?.node
+          : undefined;
+      const extra = basic?.kind === "video" && (basic.videoResults?.length || 0) > 1 ? 54 : 0;
       return tidyNodeSize(card).h + extra;
     };
-    const widths = Array.from({ length: columns }, (_, col) => Math.max(...cards.filter((_, i) => i % columns === col).map(card => tidyNodeSize(card).w)));
+    const widths = Array.from({ length: columns }, (_, col) =>
+      Math.max(...cards.filter((_, i) => i % columns === col).map((card) => tidyNodeSize(card).w)),
+    );
     let y = 24;
     for (let row = 0; row * columns < cards.length; row++) {
       const batch = cards.slice(row * columns, (row + 1) * columns);
       let x = 24 + (controlWidth ? controlWidth + 32 : 0);
       for (const [col, card] of batch.entries()) {
-        place(card, x, y); x += widths[col]! + 32;
+        place(card, x, y);
+        x += widths[col]! + 32;
       }
       y += Math.max(...batch.map(cardHeight)) + 64;
     }
-    const width = 48 + controlWidth + (controlWidth && cards.length ? 32 : 0) + widths.reduce((a, b) => a + b, 0) + Math.max(0, columns - 1) * 32;
+    const width =
+      48 +
+      controlWidth +
+      (controlWidth && cards.length ? 32 : 0) +
+      widths.reduce((a, b) => a + b, 0) +
+      Math.max(0, columns - 1) * 32;
     const height = 48 + Math.max(Math.max(0, controlHeight - 32), cards.length ? y - 24 - 64 : 0);
-    updates.set(group.id, { ...group, width, height, measured: { width, height }, style: { ...group.style, width, height } });
+    updates.set(group.id, {
+      ...group,
+      width,
+      height,
+      measured: { width, height },
+      style: { ...group.style, width, height },
+    });
   }
-  return { nodes: nodes.map(node => updates.get(node.id) || node), positions };
+  return { nodes: nodes.map((node) => updates.get(node.id) || node), positions };
 }

@@ -1,23 +1,16 @@
 "use client";
 
-import type { DesignSystemAsset } from "@designpod/canvas-contracts/design-system";
 import { Button } from "@designpod/canvas-components";
-import {
-  Copy,
-  FileText,
-  Moon,
-  Palette,
-  Sparkles,
-  Sun,
-} from "lucide-react";
+import type { DesignSystemAsset } from "@designpod/canvas-contracts/design-system";
+import { Copy, FileText, Moon, Palette, Sparkles, Sun } from "lucide-react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { useCanvasLocale } from "../platform/canvas-locale";
+import { notifyCanvasToast } from "../platform/canvas-toast";
 import type { BasicCanvasNodeData } from "./BasicCanvasNode";
 import { CanvasSendToChatButton } from "./BasicCanvasNode";
 import { CanvasCardMoreMenu } from "./CanvasCardMoreMenu";
-import { CanvasSaveAssetButton } from "./CanvasSaveAssetButton";
-import { notifyCanvasToast } from "../platform/canvas-toast";
-import { useCanvasLocale } from "../platform/canvas-locale";
 import { CanvasOutputNode } from "./CanvasOutputNode";
+import { CanvasSaveAssetButton } from "./CanvasSaveAssetButton";
 import { excludedCanvasDownstreamKinds } from "./canvas-node-catalog";
 
 export const DESIGN_SYSTEM_CARD_DEFAULT_WIDTH = 860;
@@ -239,7 +232,8 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
       const primary = c.primary || (isDark ? "#F5F5F7" : "#141518");
       const onPrimary = c["on-primary"] || readableOn(primary);
       const secondary = c.secondary || (isDark ? "#8A94A6" : "#4A5A7A");
-      const tertiary = topEntries[0]?.[1] || c["primary-container"] || (isDark ? "#C7BEDB" : "#9E4A16");
+      const tertiary =
+        topEntries[0]?.[1] || c["primary-container"] || (isDark ? "#C7BEDB" : "#9E4A16");
       const surface = c.surface || (isDark ? "#181A20" : "#FFFFFF");
       const background = c.background || (isDark ? "#101216" : "#F5F5F7");
       const outline = c.outline || (isDark ? "#525866" : "#8E929B");
@@ -334,7 +328,9 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
         ? prettyTokenLabel(monoPair[0]).replace(/\b(Xl|Lg|Md|Sm|Xs)\b/g, (m) => m.toUpperCase())
         : "Mono SM";
 
-      const elementRadii = asset.parsed.craft["element-radii"] as Record<string, string> | undefined;
+      const elementRadii = asset.parsed.craft["element-radii"] as
+        | Record<string, string>
+        | undefined;
       const btnRadius =
         elementRadii?.buttons ||
         asset.parsed.rounded.button ||
@@ -435,9 +431,33 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
         { key: "background", label: "Background", hex: background },
       ],
       typoTiers: [
-        { key: "display-md", label: "Display MD", fontFamily: displayFont, fontSize: "32px", fontWeight: 600, lineHeight: "38px", letterSpacing: "-0.6px" },
-        { key: "body-md", label: "Body MD", fontFamily: bodyFont, fontSize: "14px", fontWeight: 400, lineHeight: "21px", letterSpacing: "0px" },
-        { key: "mono-sm", label: "Mono SM", fontFamily: "JetBrains Mono", fontSize: "12px", fontWeight: 500, lineHeight: "18px", letterSpacing: "0px" },
+        {
+          key: "display-md",
+          label: "Display MD",
+          fontFamily: displayFont,
+          fontSize: "32px",
+          fontWeight: 600,
+          lineHeight: "38px",
+          letterSpacing: "-0.6px",
+        },
+        {
+          key: "body-md",
+          label: "Body MD",
+          fontFamily: bodyFont,
+          fontSize: "14px",
+          fontWeight: 400,
+          lineHeight: "21px",
+          letterSpacing: "0px",
+        },
+        {
+          key: "mono-sm",
+          label: "Mono SM",
+          fontFamily: "JetBrains Mono",
+          fontSize: "12px",
+          fontWeight: 500,
+          lineHeight: "18px",
+          letterSpacing: "0px",
+        },
       ],
       spacingEntries: [
         { key: "gutter-xs", value: "4px", px: 4 },
@@ -464,7 +484,8 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
       btnRadius: "9999px",
       cardRadius: "16px",
       inputRadius: "10px",
-      overview: snap?.description || (isZh ? "正在加载完整设计规范…" : "Loading full design system…"),
+      overview:
+        snap?.description || (isZh ? "正在加载完整设计规范…" : "Loading full design system…"),
       dos: [],
       donts: [],
     };
@@ -512,6 +533,7 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
     setActiveTab(current);
   };
 
+  const isProcessDesignSpec = item.processRole === "design-spec" || Boolean(item.processForCardId);
   return (
     <CanvasOutputNode
       className="basic-page-node basic-design-system-node"
@@ -521,8 +543,8 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
       titleRight={<span className="basic-output-meta-badge">DESIGN.md</span>}
       hideNodeActions
       icon={<Palette size={15} />}
-      minWidth={560}
-      minHeight={460}
+      minWidth={isProcessDesignSpec ? 420 : 560}
+      minHeight={isProcessDesignSpec ? 300 : 460}
       onRemove={() => data.onRemove(item.id)}
       onDuplicate={() => data.onDuplicate(item.id)}
       onResizeEnd={(width, height) => data.onPatch(item.id, { width, height })}
@@ -530,8 +552,12 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
       sourceOrigin={{
         x: item.x,
         y: item.y,
-        width: Math.max(item.width || 0, DESIGN_SYSTEM_CARD_DEFAULT_WIDTH),
-        height: Math.max(item.height || 0, DESIGN_SYSTEM_CARD_DEFAULT_HEIGHT),
+        width: isProcessDesignSpec
+          ? Math.max(item.width || 0, 460)
+          : Math.max(item.width || 0, DESIGN_SYSTEM_CARD_DEFAULT_WIDTH),
+        height: isProcessDesignSpec
+          ? Math.max(item.height || 0, 340)
+          : Math.max(item.height || 0, DESIGN_SYSTEM_CARD_DEFAULT_HEIGHT),
       }}
       onAddConnectedNode={(kind, origin) => data.onAddConnectedNode(item.id, kind, origin)}
     >
@@ -549,14 +575,22 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
             className="basic-output-open loom-tooltip"
             data-tooltip={
               themeMode === "dark"
-                ? isZh ? "切换浅色模式" : "Light mode"
-                : isZh ? "切换暗黑模式" : "Dark mode"
+                ? isZh
+                  ? "切换浅色模式"
+                  : "Light mode"
+                : isZh
+                  ? "切换暗黑模式"
+                  : "Dark mode"
             }
             aria-label={isZh ? "切换明暗预览" : "Toggle theme preview"}
             onClick={() => setThemeMode((m) => (m === "dark" ? "light" : "dark"))}
           >
-            {themeMode === "dark" ? <Sun size={14} strokeWidth={1.75} /> : <Moon size={14} strokeWidth={1.75} />}
-            <span>{themeMode === "dark" ? (isZh ? "浅色" : "Light") : (isZh ? "暗黑" : "Dark")}</span>
+            {themeMode === "dark" ? (
+              <Sun size={14} strokeWidth={1.75} />
+            ) : (
+              <Moon size={14} strokeWidth={1.75} />
+            )}
+            <span>{themeMode === "dark" ? (isZh ? "浅色" : "Light") : isZh ? "暗黑" : "Dark"}</span>
           </Button>
           <Button
             type="button"
@@ -604,7 +638,10 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
           backgroundColor: model.shellBg,
           color: model.shellInk,
           overflow: "hidden",
-          fontFamily: cssFontFamily(model.bodyFontStack, "-apple-system, BlinkMacSystemFont, sans-serif"),
+          fontFamily: cssFontFamily(
+            model.bodyFontStack,
+            "-apple-system, BlinkMacSystemFont, sans-serif",
+          ),
         }}
       >
         {/* Sticky Top Header with Quick-Jump Anchor Pills (Stitch Signature!) */}
@@ -622,7 +659,9 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
           }}
         >
           {/* Left: 4-Quadrant Swatch Emblem + Name */}
-          <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, flexShrink: 1 }}>
+          <div
+            style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, flexShrink: 1 }}
+          >
             <span
               style={{
                 width: 18,
@@ -702,8 +741,12 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
               type="button"
               title={
                 themeMode === "dark"
-                  ? isZh ? "切换浅色" : "Switch to light"
-                  : isZh ? "切换暗黑" : "Switch to dark"
+                  ? isZh
+                    ? "切换浅色"
+                    : "Switch to light"
+                  : isZh
+                    ? "切换暗黑"
+                    : "Switch to dark"
               }
               onClick={() => setThemeMode((m) => (m === "dark" ? "light" : "dark"))}
               style={{
@@ -854,8 +897,12 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
                   }}
                 >
                   <div>
-                    <div style={{ fontSize: 12, fontWeight: 600, color: model.shellInk }}>{t.title}</div>
-                    <div style={{ fontSize: 10.5, color: model.shellMuted, marginTop: 1 }}>{t.meta}</div>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: model.shellInk }}>
+                      {t.title}
+                    </div>
+                    <div style={{ fontSize: 10.5, color: model.shellMuted, marginTop: 1 }}>
+                      {t.meta}
+                    </div>
                   </div>
                   <div
                     style={{
@@ -908,12 +955,18 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
                     }}
                   >
                     {demoBtnClicks > 0
-                      ? isZh ? `已点 ${demoBtnClicks}` : `Clicked ${demoBtnClicks}`
-                      : isZh ? "主操作" : "Primary"}
+                      ? isZh
+                        ? `已点 ${demoBtnClicks}`
+                        : `Clicked ${demoBtnClicks}`
+                      : isZh
+                        ? "主操作"
+                        : "Primary"}
                   </button>
                   <button
                     type="button"
-                    onClick={() => flashNotice(isZh ? "触发次级按钮态" : "Secondary action triggered")}
+                    onClick={() =>
+                      flashNotice(isZh ? "触发次级按钮态" : "Secondary action triggered")
+                    }
                     style={{
                       border: `1px solid ${model.shellBorder}`,
                       borderRadius: model.btnRadius,
@@ -959,7 +1012,13 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
                     boxShadow: "0 4px 12px rgba(12,18,24,0.05)",
                   }}
                 >
-                  <div style={{ fontSize: 11.5, fontWeight: 650, fontFamily: cssFontFamily(model.displayFontStack, "sans-serif") }}>
+                  <div
+                    style={{
+                      fontSize: 11.5,
+                      fontWeight: 650,
+                      fontFamily: cssFontFamily(model.displayFontStack, "sans-serif"),
+                    }}
+                  >
                     {title.slice(0, 22)}
                   </div>
                   <div style={{ fontSize: 10.5, opacity: 0.72, marginTop: 2, lineHeight: 1.4 }}>
@@ -1115,7 +1174,13 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
                 {model.typoTiers.length}
               </span>
             </div>
-            <div style={{ display: "flex", flexDirection: "column", borderTop: `1px solid ${model.shellBorder}` }}>
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                borderTop: `1px solid ${model.shellBorder}`,
+              }}
+            >
               {model.typoTiers.map((t) => (
                 <div
                   key={t.key}
@@ -1129,7 +1194,9 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
                   }}
                 >
                   <div>
-                    <div style={{ fontSize: 12, fontWeight: 650, color: model.shellInk }}>{t.label}</div>
+                    <div style={{ fontSize: 12, fontWeight: 650, color: model.shellInk }}>
+                      {t.label}
+                    </div>
                     <div style={{ fontSize: 10.5, color: model.shellMuted, marginTop: 2 }}>
                       {t.fontFamily} · {t.fontWeight}
                     </div>
@@ -1157,7 +1224,9 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
                       whiteSpace: "nowrap",
                     }}
                   >
-                    {isZh ? `${t.label} — 设计系统字阶样本 Aa` : `${t.label} — Design System Type Scale Aa`}
+                    {isZh
+                      ? `${t.label} — 设计系统字阶样本 Aa`
+                      : `${t.label} — Design System Type Scale Aa`}
                   </div>
                 </div>
               ))}
@@ -1232,7 +1301,9 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
                       />
                     </div>
                     <div>
-                      <div style={{ fontSize: 12, fontWeight: 600, color: model.shellInk }}>{sp.key}</div>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: model.shellInk }}>
+                        {sp.key}
+                      </div>
                       <div
                         style={{
                           fontSize: 10.5,
@@ -1308,7 +1379,9 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
                       />
                     </div>
                     <div>
-                      <div style={{ fontSize: 12, fontWeight: 600, color: model.shellInk }}>{rd.key}</div>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: model.shellInk }}>
+                        {rd.key}
+                      </div>
                       <div
                         style={{
                           fontSize: 10.5,
@@ -1346,7 +1419,9 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
                   backgroundColor: model.shellCard,
                 }}
               >
-                <div style={{ fontSize: 11, color: model.shellMuted, marginBottom: 8 }}>Brand statement</div>
+                <div style={{ fontSize: 11, color: model.shellMuted, marginBottom: 8 }}>
+                  Brand statement
+                </div>
                 <div
                   style={{
                     fontSize: 17.5,
@@ -1372,7 +1447,14 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
                   gap: 8,
                 }}
               >
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 6,
+                  }}
+                >
                   <div style={{ fontSize: 11, color: model.shellMuted }}>
                     {coverUrl || fullPageUrl ? "Captured preview" : "Brand mark"}
                   </div>
@@ -1420,7 +1502,9 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
                   ) : null}
                 </div>
                 <div
-                  className={previewKind === "fullpage" && fullPageUrl ? "nowheel nopan" : undefined}
+                  className={
+                    previewKind === "fullpage" && fullPageUrl ? "nowheel nopan" : undefined
+                  }
                   style={{
                     flex: previewKind === "fullpage" && fullPageUrl ? undefined : 1,
                     height: previewKind === "fullpage" && fullPageUrl ? 220 : undefined,
@@ -1428,11 +1512,13 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
                     borderRadius: 10,
                     overflowX: "hidden",
                     overflowY: previewKind === "fullpage" && fullPageUrl ? "auto" : "hidden",
-                    overscrollBehavior: previewKind === "fullpage" && fullPageUrl ? "contain" : "auto",
+                    overscrollBehavior:
+                      previewKind === "fullpage" && fullPageUrl ? "contain" : "auto",
                     backgroundColor: model.shellSubtle,
                     display: previewKind === "fullpage" && fullPageUrl ? "block" : "flex",
                     alignItems: previewKind === "fullpage" && fullPageUrl ? undefined : "center",
-                    justifyContent: previewKind === "fullpage" && fullPageUrl ? undefined : "center",
+                    justifyContent:
+                      previewKind === "fullpage" && fullPageUrl ? undefined : "center",
                   }}
                 >
                   {previewKind === "fullpage" && fullPageUrl ? (
@@ -1445,7 +1531,12 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
                     <img
                       src={coverUrl}
                       alt={title}
-                      style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" }}
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        objectFit: "cover",
+                        objectPosition: "top",
+                      }}
                     />
                   ) : (
                     <span
@@ -1478,7 +1569,9 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
                   border: `1px solid ${model.shellBorder}`,
                 }}
               >
-                <div style={{ fontSize: 11, color: model.shellMuted, marginBottom: 6 }}>Description</div>
+                <div style={{ fontSize: 11, color: model.shellMuted, marginBottom: 6 }}>
+                  Description
+                </div>
                 <p style={{ margin: 0, fontSize: 12, lineHeight: 1.65, color: model.shellInk }}>
                   {model.overview}
                 </p>
@@ -1492,15 +1585,27 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
                   backgroundColor: model.shellCard,
                 }}
               >
-                <div style={{ fontSize: 11, color: model.shellMuted, marginBottom: 6 }}>Guardrails & Tone</div>
+                <div style={{ fontSize: 11, color: model.shellMuted, marginBottom: 6 }}>
+                  Guardrails & Tone
+                </div>
                 {model.dos.length > 0 ? (
-                  <ul style={{ margin: 0, paddingLeft: 16, fontSize: 11.5, lineHeight: 1.6, color: model.shellInk }}>
+                  <ul
+                    style={{
+                      margin: 0,
+                      paddingLeft: 16,
+                      fontSize: 11.5,
+                      lineHeight: 1.6,
+                      color: model.shellInk,
+                    }}
+                  >
                     {model.dos.slice(0, 3).map((d, i) => (
                       <li key={`do-${i}`}>{d}</li>
                     ))}
                   </ul>
                 ) : (
-                  <p style={{ margin: 0, fontSize: 11.5, lineHeight: 1.6, color: model.shellMuted }}>
+                  <p
+                    style={{ margin: 0, fontSize: 11.5, lineHeight: 1.6, color: model.shellMuted }}
+                  >
                     {isZh
                       ? "严格复用上方语义色值、字体层级与 4px 间距标尺，连线给网页或 PPT 卡片后自动生效。"
                       : "Strictly follows the semantic colors, type scale, and 4px spacing above. Wire to a webpage or slides card to apply."}
@@ -1517,7 +1622,14 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
             }}
             style={{ display: "flex", flexDirection: "column", gap: 10 }}
           >
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 8,
+              }}
+            >
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <FileText size={14} />
                 <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 650 }}>DESIGN.md</h3>

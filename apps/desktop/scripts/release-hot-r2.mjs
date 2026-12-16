@@ -127,7 +127,9 @@ function verifyHotStage(stageDir, baseServerDir, stagedEntrypoints) {
       );
       const combined = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
       if (result.error) {
-        throw new Error(`Hot-update entrypoint "${name}" failed to launch: ${result.error.message}`);
+        throw new Error(
+          `Hot-update entrypoint "${name}" failed to launch: ${result.error.message}`,
+        );
       }
       if (result.signal === "SIGTERM" || fatalImportPattern.test(combined)) {
         throw new Error(
@@ -146,8 +148,31 @@ function verifyHotStage(stageDir, baseServerDir, stagedEntrypoints) {
       throw new Error(`Bundled SQL migrations directory not found at ${migrationsDir}`);
     }
 
+    const chunksDir = path.join(stageDir, "chunks");
+    const codexChunk = fs
+      .readdirSync(chunksDir)
+      .find((file) => file.startsWith("openai-codex-") && file.endsWith(".js"));
+    if (!codexChunk) {
+      throw new Error("Hot-update bundle is missing pi-ai openai-codex lazy chunk");
+    }
+    const codexUrl = pathToFileURL(path.join(chunksDir, codexChunk)).href;
+    const codexCheck = spawnSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `const mod = await import(${JSON.stringify(codexUrl)}); if (!mod.openaiCodexOAuth) throw new Error("missing openaiCodexOAuth"); process.exit(0);`,
+      ],
+      { cwd: stageDir, env: cleanEnv, encoding: "utf8", timeout: 15_000 },
+    );
+    if (codexCheck.error || codexCheck.status !== 0) {
+      throw new Error(
+        `Hot-update openai-codex lazy chunk failed to load:\n${codexCheck.stdout ?? ""}\n${codexCheck.stderr ?? ""}`,
+      );
+    }
+
     process.stdout.write(
-      `Verified hot-update entrypoints (${Object.keys(stagedEntrypoints).join(", ")}) + native SQL migrations\n`,
+      `Verified hot-update entrypoints (${Object.keys(stagedEntrypoints).join(", ")}) + pi-ai OAuth chunks + native SQL migrations\n`,
     );
   } finally {
     for (const linkPath of tempLinks) {

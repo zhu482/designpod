@@ -14,7 +14,11 @@ vi.mock("./whiteboard", () => ({
 }));
 
 import { serializeDocumentHtml } from "../../loom-canvas-workbench/src/workbench/webpage-dom-editor";
-import { createLoomCanvasUiHost, stabilizeLiveCanvasIframeDocument } from "./LoomCanvasUiHost";
+import {
+  createLoomCanvasUiHost,
+  measureLiveWebDocumentSize,
+  stabilizeLiveCanvasIframeDocument,
+} from "./LoomCanvasUiHost";
 import type { LoomCanvasBackend } from "./types";
 import { dispatchWebPageSaved } from "./webpage";
 
@@ -443,5 +447,17 @@ describe("LoomArtifactPreview single-live static screenshot policy", () => {
       styleEl.remove();
       section.remove();
     }
+  });
+
+  it("ignores a stale stretched iframe viewport floor when measuring live webpage document height", () => {
+    const fakeDoc = {
+      defaultView: { innerHeight: 12344 },
+      documentElement: { scrollHeight: 12344 },
+      body: { scrollHeight: 4619, hasAttribute: () => false },
+      querySelector: () => null,
+    } as unknown as Document;
+
+    const measured = measureLiveWebDocumentSize(fakeDoc, 1440, 900, false);
+    expect(measured).toEqual({ width: 1440, height: 4619 });
   });
 });

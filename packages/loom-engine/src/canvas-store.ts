@@ -1702,6 +1702,7 @@ function computeNextGridPosition(
     upstreamNodeId?: string;
     viewport?: CanvasViewportHint;
     preserveBottomClearance?: boolean;
+    reserveLeftWidth?: number;
   } = {},
 ) {
   return computeCreationZonePlacement(
@@ -1720,6 +1721,9 @@ function computeNextGridPosition(
       viewport: options.viewport,
       ...(options.preserveBottomClearance !== undefined
         ? { preserveBottomClearance: options.preserveBottomClearance }
+        : {}),
+      ...(typeof options.reserveLeftWidth === "number" && options.reserveLeftWidth > 0
+        ? { reserveLeftWidth: options.reserveLeftWidth }
         : {}),
     },
   );
@@ -2662,6 +2666,12 @@ export function applyQueuedOp(
     const width = finiteNumber(rawOp.width, 640);
     const height = finiteNumber(rawOp.height, format === "presentation" ? 360 : 400);
     const upstreamNodeId = resolveUpstreamNodeId(rawOp);
+    const reserveLeftWidth =
+      typeof rawOp.reserveLeftWidth === "number" &&
+      Number.isFinite(rawOp.reserveLeftWidth) &&
+      rawOp.reserveLeftWidth > 0
+        ? Math.round(rawOp.reserveLeftWidth)
+        : undefined;
     const fallback = computeNextGridPosition(
       basicNodes,
       images,
@@ -2674,6 +2684,7 @@ export function applyQueuedOp(
         upstreamNodeId,
         viewport,
         preserveBottomClearance: format !== "presentation",
+        ...(reserveLeftWidth !== undefined ? { reserveLeftWidth } : {}),
       },
     );
     const statusText = typeof rawOp.statusText === "string" ? rawOp.statusText : undefined;
@@ -4230,6 +4241,12 @@ export function applyQueuedOp(
         nodeKind: typeof node.kind === "string" ? node.kind : undefined,
         artifactGroup: inferArtifactGroupFromNodeKind(node.kind, node.artifactFormat),
         chatSyncZone: resolveZone(node),
+        ...(typeof node.processRole === "string" && node.processRole.trim()
+          ? { processRole: node.processRole.trim() }
+          : {}),
+        ...(typeof node.processForCardId === "string" && node.processForCardId.trim()
+          ? { processForCardId: node.processForCardId.trim() }
+          : {}),
       });
     }
     for (const inst of instances) {

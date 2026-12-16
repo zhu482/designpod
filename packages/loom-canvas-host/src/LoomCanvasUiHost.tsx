@@ -1,3 +1,4 @@
+import { useAnchoredFloatingPosition } from "@designpod/canvas-components";
 import type {
   CanvasDialogRenderProps,
   CanvasHoverCardRenderProps,
@@ -6,7 +7,6 @@ import type {
   CanvasTabsRenderProps,
   CanvasUiHost,
 } from "@designpod/canvas-workbench";
-import { useAnchoredFloatingPosition } from "@designpod/canvas-components";
 import { Check, FilePenLine } from "lucide-react";
 import React from "react";
 import { createPortal } from "react-dom";
@@ -23,14 +23,18 @@ import { LoomInlineTextEditor } from "./LoomInlineTextEditor";
 import { renderLoomAssetPicker } from "./LoomUnifiedResourcePicker";
 import { isZhLocale, pickLocaleText } from "./locale-utils";
 import { OPENBOT_COLOR_SCHEME_ATTRIBUTE, readOpenbotColorScheme } from "./openbot-color-scheme";
-import { getDefaultNewPresentationHtml, DESIGNPOD_PRESENTATION_SAVED_EVENT } from "./presentation";
+import { DESIGNPOD_PRESENTATION_SAVED_EVENT, getDefaultNewPresentationHtml } from "./presentation";
 import type { LoomArtifactResource, LoomCanvasBackend, LoomPersonalAssetKind } from "./types";
 import { formatTemplateCategoryLabel } from "./unified-resource-picker-helpers";
-import { dispatchWebPageSaved, getDefaultNewWebpageHtml, DESIGNPOD_WEB_SAVED_EVENT } from "./webpage";
+import {
+  DESIGNPOD_WEB_SAVED_EVENT,
+  dispatchWebPageSaved,
+  getDefaultNewWebpageHtml,
+} from "./webpage";
 import type { LoomReasoningSavedDetail, LoomReasoningStats } from "./whiteboard";
 import {
-  formatReasoningStatsBadge,
   DESIGNPOD_REASONING_SAVED_EVENT,
+  formatReasoningStatsBadge,
   parseReasoningFileEnvelope,
   REASONING_PREVIEW_VERSION,
   reasoningDisplayName,
@@ -749,7 +753,18 @@ export function measureLiveWebDocumentSize(
 
   const htmlHeight = doc.documentElement?.scrollHeight ?? 0;
   const bodyHeight = doc.body?.scrollHeight ?? 0;
-  const rawH = Math.max(htmlHeight, bodyHeight, safeFallbackH);
+  const viewportHeight = doc.defaultView?.innerHeight ?? 0;
+  // documentElement.scrollHeight is always >= iframe viewport height, so if the iframe was
+  // previously stretched taller than the actual body content, avoid treating the stale viewport
+  // floor as real content height.
+  const effectiveHtmlHeight =
+    bodyHeight > 0 &&
+    viewportHeight > 0 &&
+    htmlHeight <= viewportHeight + 2 &&
+    bodyHeight < htmlHeight - 4
+      ? bodyHeight
+      : htmlHeight;
+  const rawH = Math.max(effectiveHtmlHeight, bodyHeight, safeFallbackH);
   const height =
     Number.isFinite(rawH) && rawH > 0
       ? Math.max(480, Math.min(MAX_WEB_DOC_HEIGHT, Math.ceil(rawH)))
@@ -810,6 +825,7 @@ function LoomArtifactPreview({
   const containerRef = React.useRef<HTMLDivElement>(null);
   const frameRef = React.useRef<HTMLIFrameElement>(null);
   const bodyObserverRef = React.useRef<ResizeObserver | null>(null);
+  const measuringWebSizeRef = React.useRef(false);
   const heightDebounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const retryTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastReportedThumbRef = React.useRef<string>("");
@@ -981,11 +997,15 @@ function LoomArtifactPreview({
 
   const syncWebSize = React.useCallback(
     (target: HTMLIFrameElement | null) => {
-      if (presentation || !target || !target.isConnected) return;
+      if (presentation || !target || !target.isConnected || measuringWebSizeRef.current) return;
+      measuringWebSizeRef.current = true;
       try {
         const doc = target.contentDocument;
         if (!doc) return;
         stabilizeLiveCanvasIframeDocument(doc, defaultWebHeight);
+        // Probe at fold height synchronously before paint so a previously tall iframe height
+        // never ratchets documentElement.scrollHeight above the real content bottom.
+        target.style.height = `${defaultWebHeight}px`;
         let measured = measureLiveWebDocumentSize(
           doc,
           requestedWebWidth,
@@ -1022,6 +1042,8 @@ function LoomArtifactPreview({
         }
       } catch {
         /* cross-origin fallback */
+      } finally {
+        measuringWebSizeRef.current = false;
       }
     },
     [presentation, requestedWebWidth, defaultWebHeight, allowIntrinsicWidth],

@@ -1,5 +1,7 @@
-import type { Api, Model, MutableModels } from "@earendil-works/pi-ai";
 import { canonicalPiProviderId } from "@designpod/contracts";
+import type { Api, Model, MutableModels } from "@earendil-works/pi-ai";
+import { registerLazyBedrockProvider } from "@earendil-works/pi-ai/lazy-bedrock-provider";
+import { registerLazyOAuthFlows } from "@earendil-works/pi-ai/lazy-oauth";
 import {
   MINIMAX_CN_OAUTH_PROVIDER,
   MINIMAX_OAUTH_PROVIDER,
@@ -7,8 +9,23 @@ import {
   minimaxGlobalOAuth,
 } from "./pi-minimax-oauth.js";
 
+let piBundledLoadersRegistered = false;
+
+/**
+ * Registers literal dynamic `import()` loaders for pi-ai's OAuth flows and Bedrock runtime so
+ * esbuild code-splitting bundles emit each lazy chunk into `chunks/` instead of falling back to
+ * unbundlable `new URL(..., import.meta.url)` runtime imports that break inside packaged builds.
+ */
+export function ensurePiBundledLoaders(): void {
+  if (piBundledLoadersRegistered) return;
+  piBundledLoadersRegistered = true;
+  registerLazyOAuthFlows();
+  registerLazyBedrockProvider();
+}
+
 /** Apply provider protocol capabilities before catalog and runtime selection. */
 export function applyPiModelCompatibility(models: MutableModels): MutableModels {
+  ensurePiBundledLoaders();
   const minimaxOAuthByProvider = new Map([
     [MINIMAX_OAUTH_PROVIDER, minimaxGlobalOAuth],
     [MINIMAX_CN_OAUTH_PROVIDER, minimaxCnOAuth],

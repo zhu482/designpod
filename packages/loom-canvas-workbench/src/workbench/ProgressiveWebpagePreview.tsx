@@ -70,6 +70,9 @@ export function ProgressiveWebpagePreview({
   const [webHeight, setWebHeight] = React.useState<number>(DEFAULT_WEB_DESIGN_HEIGHT);
   const heightCbRef = React.useRef(onContentHeightChange);
   heightCbRef.current = onContentHeightChange;
+  const measuringRef = React.useRef(false);
+  const latestHtmlRef = React.useRef(html);
+  latestHtmlRef.current = html;
 
   const designWidth = presentation ? DECK_DESIGN_WIDTH : viewportWidth;
   const designHeight = presentation ? DECK_DESIGN_HEIGHT : webHeight;
@@ -98,17 +101,36 @@ export function ProgressiveWebpagePreview({
   }, []);
 
   const measureDocumentHeight = React.useCallback((doc: Document) => {
+    if (measuringRef.current) return;
+    const rawHtml = latestHtmlRef.current;
+    // Skip height expansion while an author <style> block is still mid-stream/unclosed,
+    // otherwise raw unstyled DOM/SVGs temporarily inflate scrollHeight far past the styled page.
+    const styleOpens = rawHtml.match(/<style\b/gi)?.length ?? 0;
+    const styleCloses = rawHtml.match(/<\/style>/gi)?.length ?? 0;
+    if (styleOpens > styleCloses) return;
+    const frame = frameRef.current;
+    measuringRef.current = true;
     try {
+      // Probe at fold height (900px) synchronously before paint so 100vh rules and
+      // documentElement.scrollHeight (>= iframe.clientHeight) never ratchet upward.
+      if (frame) {
+        frame.style.height = `${DEFAULT_WEB_DESIGN_HEIGHT}px`;
+      }
       const bodyH = Math.max(
         doc.body?.scrollHeight ?? 0,
         doc.documentElement?.scrollHeight ?? 0,
         DEFAULT_WEB_DESIGN_HEIGHT,
       );
       const clamped = Math.min(Math.max(DEFAULT_WEB_DESIGN_HEIGHT, Math.round(bodyH)), 16000);
+      if (frame) {
+        frame.style.height = `${clamped}px`;
+      }
       setWebHeight((prev) => (Math.abs(prev - clamped) <= 16 ? prev : clamped));
       heightCbRef.current?.(clamped);
     } catch {
       // Ignore measurement errors during unload.
+    } finally {
+      measuringRef.current = false;
     }
   }, []);
 

@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 
-import { i18n } from "@lingui/core";
 import type { LoginFieldInput } from "@designpod/contracts";
 import {
   AGENT_IMPORT_ASK_ACTION_ID,
   BLOCKED_ITEM_ANSWER,
   UNCHOSEN_ITEM_ANSWER,
 } from "@designpod/contracts";
+import { i18n } from "@lingui/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { act } from "react";
@@ -48,8 +48,8 @@ vi.mock("../../lib/query/rpc", () => ({
 // A card's editor lists the vault's saved contacts; these cards need none.
 vi.mock("../vault/use-vault-contacts", () => ({ useVaultContacts: () => [] }));
 
-import { LoomCanvasNavigationProvider } from "../../lib/loom/loom-canvas-navigation";
 import { loomProjectsApi } from "../../lib/loom/loom-api-client";
+import { LoomCanvasNavigationProvider } from "../../lib/loom/loom-canvas-navigation";
 import { ChoiceCard } from "../../pages/shell/chat/message-cards";
 import type { AskBlock } from "./AskCard";
 import { AskCard } from "./AskCard";
@@ -1196,6 +1196,8 @@ it("renders visual option cards with images and color swatches and submits selec
 
   const grid = container.querySelector('[data-testid="ask-visual-options"]');
   expect(grid).not.toBeNull();
+  expect(grid?.className).toContain("flex-col");
+  expect(grid?.className).not.toContain("sm:grid-cols-2");
   expect(grid?.querySelector("img")?.getAttribute("src")).toBe("https://example.test/mist.png");
   expect(container.textContent).toContain("高透白卡 + 低对比中性灰");
 
@@ -1263,7 +1265,9 @@ it("supports multi-select options, asset picker from canvas, and custom note sub
   )!;
   await act(async () => canvasCardBtn.click());
 
-  const textarea = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Additional notes"]')!;
+  const textarea = container.querySelector<HTMLTextAreaElement>(
+    'textarea[aria-label="Additional notes"]',
+  )!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
       textarea,
@@ -1278,7 +1282,9 @@ it("supports multi-select options, asset picker from canvas, and custom note sub
   const firstCall = onAnswer.mock.calls[0] as unknown[] | undefined;
   const submitted = typeof firstCall?.[0] === "string" ? firstCall[0] : "";
   expect(submitted).toContain("Selected options: 圆角极简 (choice-1), 黑金质感 (choice-2)");
-  expect(submitted).toContain("- [Canvas · Image] 首图草稿 (canvas:proj-1/img-card-1, path: images/draft-1.png)");
+  expect(submitted).toContain(
+    "- [Canvas · Image] 首图草稿 (canvas:proj-1/img-card-1, path: images/draft-1.png)",
+  );
   expect(submitted).toContain("Additional notes: 主色调偏暖一点");
   canvasSpy.mockRestore();
 });

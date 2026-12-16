@@ -247,4 +247,89 @@ describe("deck-codec stage & slide style preservation", () => {
     const healed = parsePresentationDeck(clobbered, "Loom 2.0", "zh-CN");
     expect(healed.slides.map((s) => s.loomSlideAttr)).toEqual(["1", "2", "3"]);
   });
+
+  it("preserves authored .loom-deck-stage background when body uses a dark outer letterbox and slide roots are transparent", () => {
+    const WARM_STAGE_DECK = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>GOLDEN HOUR · 金毛高端品牌画册</title>
+  <style>
+    :root { --bg: #F0EDE8; --bg-flip: #171718; --ink: #171718; }
+    html, body { background: #111112; color: var(--ink); }
+    .loom-deck-stage { width: 1280px; height: 720px; background: var(--bg); box-shadow: 0 24px 80px rgba(0,0,0,0.45); }
+    .loom-slide { position: absolute; inset: 0; opacity: 0; }
+    .loom-slide.is-active { opacity: 1; }
+    [data-loom-slide-root="1"] { background: transparent; }
+  </style>
+  <style data-loom-slide-css="2">
+    [data-loom-slide="2"] .s2-root { background: var(--bg-flip); color: var(--bg); }
+  </style>
+</head>
+<body>
+  <div class="loom-deck-viewport">
+    <main class="loom-deck-stage" id="loom-deck-stage">
+      <section class="loom-slide is-active" data-loom-slide="1" data-slide-title="封面">
+        <div data-loom-slide-root="1" style="width:1280px;height:720px;background:transparent;"><h1>GOLDEN HOUR</h1></div>
+      </section>
+      <section class="loom-slide" data-loom-slide="2" data-slide-title="品牌哲学">
+        <div data-loom-slide-root="1" class="s2-root"><h2>克制美学</h2></div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>`;
+
+    const deck = parsePresentationDeck(WARM_STAGE_DECK, "GOLDEN HOUR", "zh-CN");
+    expect(deck.hasDeckStage).toBe(true);
+    expect(deck.stageClassAttr).toBeUndefined();
+
+    // 1. Single-slide editor & thumbnail document MUST wrap with .loom-deck-stage so var(--bg) (#F0EDE8) applies instead of leaking body's #111112
+    const single1 = buildSingleSlideDocument(deck, deck.slides[0]!);
+    const doc1 = new DOMParser().parseFromString(single1, "text/html");
+    const stage1 = doc1.body.querySelector("[data-loom-slide-stage]");
+    expect(stage1).not.toBeNull();
+    expect(stage1?.classList.contains("loom-deck-stage")).toBe(true);
+    expect(
+      stage1?.querySelector('[data-loom-slide="1"] [data-loom-slide-root="1"]'),
+    ).not.toBeNull();
+
+    // 2. Printable HTML MUST include .loom-deck-stage and NOT clobber it with hardcoded background: #ffffff
+    const printable = buildPrintableDeckHtml(deck, "zh-CN");
+    expect(printable).toContain('class="loom-print-slide loom-deck-stage"');
+    const printStyle =
+      new DOMParser()
+        .parseFromString(printable, "text/html")
+        .head.querySelector("style[data-loom-print-runtime]")?.textContent ?? "";
+    expect(printStyle).not.toMatch(/\.loom-print-slide\s*\{[^}]*background:\s*#ffffff/);
+
+    // 3. Round-trip extract -> serialize MUST keep <main class="loom-deck-stage"> without duplicating loom-deck-stage on <section> or painting #ffffff over .loom-slide
+    const edited1 = extractSlideFromSingleDocument(
+      single1.replace("GOLDEN HOUR", "GOLDEN HOUR 2026"),
+      deck.slides[0]!,
+      0,
+      "zh-CN",
+    );
+    const serialized = serializePresentationDeck(
+      { ...deck, slides: [edited1, deck.slides[1]!] },
+      "zh-CN",
+    );
+    const serDoc = new DOMParser().parseFromString(serialized, "text/html");
+    const serSection1 = serDoc.querySelector('section[data-loom-slide="1"]');
+    expect(serSection1?.classList.contains("loom-deck-stage")).toBe(false);
+    const runtimeStyle =
+      serDoc.head.querySelector("style[data-loom-deck-runtime]")?.textContent ?? "";
+    expect(runtimeStyle).not.toMatch(/\.loom-slide\s*\{[^}]*background:\s*#ffffff/);
+
+    // 4. Re-opening the saved deck MUST still preserve hasDeckStage & .loom-deck-stage in editor
+    const reopened = parsePresentationDeck(serialized, "GOLDEN HOUR", "zh-CN");
+    expect(reopened.hasDeckStage).toBe(true);
+    const reopenedSingle1 = buildSingleSlideDocument(reopened, reopened.slides[0]!);
+    const reopenedDoc1 = new DOMParser().parseFromString(reopenedSingle1, "text/html");
+    expect(
+      reopenedDoc1.body
+        .querySelector("[data-loom-slide-stage]")
+        ?.classList.contains("loom-deck-stage"),
+    ).toBe(true);
+  });
 });

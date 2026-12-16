@@ -341,6 +341,7 @@ function cloneDeckState(deck: LoomPresentationDeck): LoomPresentationDeck {
     aspectRatio: deck.aspectRatio,
     ...(deck.stageClassAttr ? { stageClassAttr: deck.stageClassAttr } : {}),
     ...(deck.stageStyleAttr ? { stageStyleAttr: deck.stageStyleAttr } : {}),
+    ...(deck.hasDeckStage ? { hasDeckStage: true } : {}),
     slides: deck.slides.map((slide) => ({ ...slide })),
   };
 }
@@ -1247,7 +1248,9 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
           if (parsed.slides.length === 0) return;
           const prevIdx = Math.max(
             0,
-            workingDeckRef.current.slides.findIndex((slide) => slide.id === activeSlideIdRef.current),
+            workingDeckRef.current.slides.findIndex(
+              (slide) => slide.id === activeSlideIdRef.current,
+            ),
           );
           const nextSlideItem =
             parsed.slides.find((slide) => slide.id === activeSlideIdRef.current) ??
@@ -1349,7 +1352,9 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
     const applyReparsed = (resolvedHtml: string) => {
       if (mountedKeyRef.current !== `${targetAgentId}::${targetFilePath}`) return;
       const prevSlideId = activeSlideIdRef.current;
-      const prevIndex = workingDeckRef.current.slides.findIndex((slide) => slide.id === prevSlideId);
+      const prevIndex = workingDeckRef.current.slides.findIndex(
+        (slide) => slide.id === prevSlideId,
+      );
       const reparsed = cloneDeckState(
         parsePresentationDeck(
           resolvedHtml,
@@ -1577,7 +1582,7 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
   // Cache per-slide thumbnail HTML across re-renders so clicking slides, changing tools, or
   // updating selection never re-runs DOMParser across all slides synchronously.
   const thumbDocBySlideId = React.useMemo(() => {
-    const deckSig = `${deck.aspectRatio ?? "16:9"}::${deck.stageClassAttr ?? ""}::${deck.stageStyleAttr ?? ""}::${deck.headMarkup}`;
+    const deckSig = `${deck.aspectRatio ?? "16:9"}::${deck.stageClassAttr ?? ""}::${deck.stageStyleAttr ?? ""}::${deck.hasDeckStage ? "1" : "0"}::${deck.headMarkup}`;
     if (thumbDocCacheRef.current.deckSig !== deckSig) {
       thumbDocCacheRef.current = { deckSig, bySlideKey: new Map() };
     }

@@ -6,6 +6,7 @@
 // node_modules stays external, but a bare specifier only resolves from the package that
 // declares it (pnpm keeps dependencies strict), not from dist/. Each one is therefore
 // rewritten to the relative path of the file it resolves to from its importer.
+import fs from "node:fs";
 import { builtinModules } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -190,6 +191,31 @@ export async function buildSlimServerEntrypoints({ repo, outDir, entrypoints }) 
       },
     ],
   });
+
+  const requiredPiLazyChunks = [
+    "openai-codex",
+    "openai-chatgpt",
+    "anthropic",
+    "github-copilot",
+    "openrouter",
+    "kimi-coding",
+    "meta",
+    "xai",
+    "radius",
+    "bedrock-converse-stream",
+  ];
+  const emittedChunks = fs.existsSync(path.join(outDir, "chunks"))
+    ? fs.readdirSync(path.join(outDir, "chunks"))
+    : [];
+  const missingPiChunks = requiredPiLazyChunks.filter(
+    (prefix) =>
+      !emittedChunks.some((file) => file.startsWith(`${prefix}-`) && file.endsWith(".js")),
+  );
+  if (missingPiChunks.length > 0) {
+    throw new Error(
+      `Slim server bundle is missing pi-ai lazy chunks (${missingPiChunks.join(", ")}). Ensure registerLazyOAuthFlows() and registerLazyBedrockProvider() are registered before bundling.`,
+    );
+  }
 
   return { metafile: result.metafile, resolvedExternals };
 }

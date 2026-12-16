@@ -2817,11 +2817,14 @@ function PageBody({
   }
 
   const lastStreamHeightPatchAtRef = React.useRef(0);
+  const hasMeasuredContentSizeRef = React.useRef(false);
+  const wasRunningForHeightRef = React.useRef(running);
   const applyMeasuredContentSize = React.useCallback(
     (nextWidth: number, nextHeight: number) => {
       const safeWidth =
         viewportPreset === "desktop" && nextWidth >= 320 ? Math.round(nextWidth) : viewportWidth;
       const safeHeight = Math.max(240, Math.round(nextHeight));
+      hasMeasuredContentSizeRef.current = true;
       setContentSize((prev) =>
         prev.width === safeWidth && Math.abs(prev.height - safeHeight) <= 4
           ? prev
@@ -2867,6 +2870,34 @@ function PageBody({
       onNaturalHeightChange,
     ],
   );
+  // Once generation / auto-polish finishes (`running: true -> false`), reconcile any
+  // inflated mid-stream card height down to the final settled content/thumbnail height.
+  React.useEffect(() => {
+    const wasRunning = wasRunningForHeightRef.current;
+    wasRunningForHeightRef.current = running;
+    if (!wasRunning || running || isPresentation || !hasMeasuredContentSizeRef.current) return;
+    const targetHeight = computeWebpageCardHeight({
+      cardWidth,
+      viewportPreset,
+      naturalHeight: contentSize.height,
+      designWidth: effectiveViewportWidth,
+      collapsed: node.contentCollapsed,
+    });
+    const currentHeight = node.height || HTML_PAGE_CARD_SIZE.height;
+    if (Math.abs(currentHeight - targetHeight) > 8) {
+      onPatch({ height: targetHeight });
+    }
+  }, [
+    running,
+    isPresentation,
+    cardWidth,
+    viewportPreset,
+    contentSize.height,
+    effectiveViewportWidth,
+    node.contentCollapsed,
+    node.height,
+    onPatch,
+  ]);
   const handleContentSizeChange = React.useCallback(
     (next: { width: number; height: number }) => {
       applyMeasuredContentSize(next.width, next.height);

@@ -1,5 +1,3 @@
-import { t } from "@lingui/core/macro";
-import { Trans, useLingui } from "@lingui/react/macro";
 import { ChatMarkdown } from "@designpod/chat-ui/web";
 import type { AskReceipt, LoginFieldInput, ThreadMessage } from "@designpod/contracts";
 import { AGENT_IMPORT_ASK_ACTION_ID, BOT_INSTRUCTIONS_MAX_LENGTH } from "@designpod/contracts";
@@ -22,6 +20,8 @@ import {
   DropdownMenuTrigger,
   Textarea,
 } from "@designpod/ui-web";
+import { t } from "@lingui/core/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { Check, Ellipsis as MoreHorizontal, Paperclip, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { loomProjectsApi } from "../../lib/loom/loom-api-client";
@@ -30,7 +30,12 @@ import type { RpcClient } from "../../lib/query/rpc";
 import { rpc as selectedSpaceRpc } from "../../lib/query/rpc";
 import { errorText } from "../../lib/query/user-error";
 import { BuiCard } from "../ai/primitives";
-import { AskAssetPicker, extractCanvasSelectableItems, materializePickedAssets, type AskPickedAsset } from "./AskAssetPicker";
+import type { AskPickedAsset } from "./AskAssetPicker";
+import {
+  AskAssetPicker,
+  extractCanvasSelectableItems,
+  materializePickedAssets,
+} from "./AskAssetPicker";
 import {
   formatMultimodalAskAnswer,
   isInteractiveMultiModeAsk,
@@ -204,9 +209,14 @@ function PromptAskCard({
     !approvalActions && !block.instructionUpdate && Boolean(askActions?.length);
   const visualOptionQuestion = optionQuestion && Boolean(askActions?.some(isVisualAskAction));
   const multimodalQuestion =
-    !approvalActions && !block.instructionUpdate && isQuestionAskBlock(block) && isInteractiveMultiModeAsk(block);
+    !approvalActions &&
+    !block.instructionUpdate &&
+    isQuestionAskBlock(block) &&
+    isInteractiveMultiModeAsk(block);
   const explicitSubmitMode = multimodalQuestion || extraDrawerOpen;
-  const hasAgentImportOption = Boolean(askActions?.some((action) => action.id === AGENT_IMPORT_ASK_ACTION_ID));
+  const hasAgentImportOption = Boolean(
+    askActions?.some((action) => action.id === AGENT_IMPORT_ASK_ACTION_ID),
+  );
   const parsedAnsweredSummary = useMemo(
     () =>
       answered
@@ -271,7 +281,9 @@ function PromptAskCard({
   function toggleQuestionOption(actionId: string) {
     if (block.allowMultiple) {
       setSelectedOptionIds((current) =>
-        current.includes(actionId) ? current.filter((id) => id !== actionId) : [...current, actionId],
+        current.includes(actionId)
+          ? current.filter((id) => id !== actionId)
+          : [...current, actionId],
       );
       return;
     }
@@ -280,7 +292,9 @@ function PromptAskCard({
 
   async function submitMultimodalQuestion() {
     if (submitting) return;
-    const selectedActions = (askActions ?? []).filter((action) => selectedOptionIds.includes(action.id));
+    const selectedActions = (askActions ?? []).filter((action) =>
+      selectedOptionIds.includes(action.id),
+    );
     if (selectedActions.length === 0 && pickedAssets.length === 0 && !customNote.trim()) return;
     setPendingAction("multimodal-submit");
     setError(null);
@@ -429,10 +443,7 @@ function PromptAskCard({
         <div className="mt-2.5 space-y-2.5">
           {askActions?.length ? (
             visualOptionQuestion ? (
-              <div
-                data-testid="ask-visual-options"
-                className="grid grid-cols-1 gap-2 sm:grid-cols-2"
-              >
+              <div data-testid="ask-visual-options" className="flex flex-col gap-2">
                 {askActions.map((action, index) => {
                   const thumbUrl =
                     action.imageUrl ??
@@ -461,7 +472,7 @@ function PromptAskCard({
                         }
                       }}
                       className={cn(
-                        "group flex flex-col overflow-hidden rounded-xl border text-start transition-all",
+                        "group flex w-full flex-col overflow-hidden rounded-xl border text-start transition-all",
                         selected
                           ? "border-foreground bg-accent/60 ring-2 ring-foreground/20 disabled:opacity-100"
                           : "border-border/80 bg-background/70 hover:border-foreground/40 hover:bg-accent/40",
@@ -489,7 +500,7 @@ function PromptAskCard({
                           ))}
                         </div>
                       ) : null}
-                      <div className="flex items-start gap-2.5 p-2.5">
+                      <div className="flex items-start gap-2.5 px-3 py-2.5">
                         <span
                           aria-hidden
                           className={cn(
@@ -627,7 +638,11 @@ function PromptAskCard({
             </div>
           ) : null}
 
-          {!answered && canAnswer && !explicitSubmitMode && optionQuestion && !hasAgentImportOption ? (
+          {!answered &&
+          canAnswer &&
+          !explicitSubmitMode &&
+          optionQuestion &&
+          !hasAgentImportOption ? (
             <div className="pt-0.5">
               <button
                 type="button"

@@ -29,6 +29,7 @@ import { readWorkspaceMediaOverrides } from "@designpod/studio-engine/workspace-
 import type { PrecreatedCanvasCard, RunContext } from "../assembly/run-context.js";
 import type { StreamableLoomCardPreview } from "./loom-card-stream-preview.js";
 import { defaultGeneratingStatusText, inferArtifactKind } from "./loom-card-stream-preview.js";
+import { UPSTREAM_PROCESS_RESERVE_WIDTH } from "./loom-design/canvas-process-artifacts.js";
 
 export { defaultGeneratingStatusText, inferArtifactKind };
 
@@ -882,11 +883,16 @@ function buildUpsertCanvasOp(
     };
   }
   if (options.kind === "webpage" || options.kind === "presentation") {
+    const shouldReserveUpstreamCorridor =
+      options.status === "generating" && !options.upstreamNodeId && typeof options.x !== "number";
     return {
       type: "add-page",
       format: options.kind === "presentation" ? "presentation" : "html",
       ...(options.filePath ? { file: options.filePath } : {}),
       ...(options.content !== undefined ? { text: options.content } : {}),
+      ...(shouldReserveUpstreamCorridor
+        ? { reserveLeftWidth: UPSTREAM_PROCESS_RESERVE_WIDTH }
+        : {}),
       ...coords,
     };
   }

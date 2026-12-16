@@ -299,6 +299,28 @@ export function agentMain() {
             ))
         )
     );
+    const isTransparentColor = (bg) => !bg || bg === "transparent" || /^rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0(?:\.0+)?\s*\)$/i.test(bg);
+    const resolveSlideBackgroundTarget = () => {
+        if (!isSlideMode()) return null;
+        return document.querySelector("[data-loom-slide-root]")
+            || document.querySelector("[data-loom-slide-shell]")
+            || document.querySelector("[data-loom-slide-stage]")
+            || null;
+    };
+    const resolveSlideBackgroundSource = () => {
+        if (!isSlideMode()) return null;
+        const candidates = [
+            document.querySelector("[data-loom-slide-root]"),
+            document.querySelector("[data-loom-slide-shell]"),
+            document.querySelector("[data-loom-slide-stage]"),
+        ];
+        for (const node of candidates) {
+            if (!node) continue;
+            const cs = getComputedStyle(node);
+            if (!isTransparentColor(cs.backgroundColor) || (cs.backgroundImage && cs.backgroundImage !== "none")) return node;
+        }
+        return null;
+    };
     const SLIDE_INLINE_TAGS = new Set(["SPAN", "B", "STRONG", "EM", "I", "U", "MARK", "CODE", "SMALL", "SUB", "SUP", "BR", "TIME", "ABBR"]);
     const SLIDE_TEXT_BLOCK_TAGS = new Set(["H1", "H2", "H3", "H4", "H5", "H6", "P", "LI", "BLOCKQUOTE", "FIGCAPTION", "BUTTON", "A", "TD", "TH", "DT", "DD", "LABEL"]);
     const SLIDE_MEDIA_LEAF_TAGS = new Set(["IMG", "VIDEO", "AUDIO", "CANVAS", "HR", "WC-MODEL", "INPUT", "TEXTAREA", "SELECT"]);
@@ -1086,7 +1108,18 @@ export function agentMain() {
             clips: el._clips ? el._clips.map((c) => c.name) : undefined, // a <wc-model>'s animations, for the panel's picker
             geom: geomOf(el),
             rect: el === document.body ? null : pageRect(el),
-            computed: computedOf(el),
+            computed: (() => {
+                const base = computedOf(el);
+                if (el === document.body && isSlideMode()) {
+                    const bgEl = resolveSlideBackgroundSource();
+                    if (bgEl) {
+                        const bgCs = getComputedStyle(bgEl);
+                        if (!isTransparentColor(bgCs.backgroundColor)) base.backgroundColor = bgCs.backgroundColor;
+                        if (bgCs.backgroundImage && bgCs.backgroundImage !== "none") base.backgroundImage = bgCs.backgroundImage;
+                    }
+                }
+                return base;
+            })(),
             sources: sourcesOf(el, cssProps),
             flexItem: flexItemOf(el),
             parentLayout: el !== document.body && el.parentElement ? layoutOf(el.parentElement) : null,
@@ -3812,7 +3845,14 @@ export function agentMain() {
         if (m.cmd === "autoLayout") { autoLayout(); return; }
         if (m.cmd === "gridLayout") { gridLayout(); return; }
         if (m.cmd === "setProp") {
-            const el = elAt(m.path);
+            let el = elAt(m.path);
+            if (el === document.body && isSlideMode()) {
+                const props = m.props || [m.prop];
+                if (props.length > 0 && props.every((p) => typeof p === "string" && /^background/i.test(p))) {
+                    const slideTarget = resolveSlideBackgroundTarget();
+                    if (slideTarget) el = slideTarget;
+                }
+            }
             if (el) setProp(el, m).then(() => { changed(false, m.key); if (primary() && alive(primary())) post({ type: "selected", info: describe(primary()) }); });
             return;
         }

@@ -13,6 +13,7 @@ import {
   stampTargetLastGeneratedInputsHash,
   stripAppendedCanvasAttachmentBlocks,
   syncProcessMilestoneOnCanvas,
+  UPSTREAM_PROCESS_RESERVE_WIDTH,
 } from "./canvas-process-artifacts.js";
 
 const SAMPLE_PNG = Buffer.from(
@@ -749,5 +750,120 @@ describe("canvas-process-artifacts", () => {
     expect(portrait.memberBoxes[0]).toEqual({ x: 22, y: 46, width: 194, height: 260 });
     expect(portrait.memberBoxes[1]).toEqual({ x: 238, y: 46, width: 204, height: 115 });
     expect(portrait.groupBox).toEqual({ x: 0, y: 0, width: 464, height: 328 });
+  });
+
+  it("keeps a generating PPT card anchored with zero jumps across blueprint, moodboard, and design-spec when upstream width is reserved up front", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "loom-proc-no-jump-"));
+    dirs.push(dir);
+    const store = new LoomCanvasStore(() => dir);
+    const { applyQueuedOp } = await import("@designpod/studio-engine/canvas-store");
+
+    const seed = await store.patchCanvasState({
+      agentId: "space::chief",
+      projectId: "default",
+      changes: {
+        workbenchImages: [
+          {
+            id: "existing-img",
+            path: "outputs/images/dog.png",
+            x: 489,
+            y: 321,
+            width: 360,
+            height: 360,
+          },
+        ],
+      },
+      base: {},
+      expectedRevision: 0,
+    });
+
+    const withGeneratingPpt = applyQueuedOp(seed.state, {
+      type: "add-page",
+      id: "fresh-ppt-anchored",
+      format: "presentation",
+      title: "GOLDEN HOUR",
+      status: "generating",
+      reserveLeftWidth: UPSTREAM_PROCESS_RESERVE_WIDTH,
+    });
+    expect(withGeneratingPpt).not.toBeNull();
+    await store.patchCanvasState({
+      agentId: "space::chief",
+      projectId: "default",
+      changes: {
+        workbenchBasicNodes: withGeneratingPpt!.workbenchBasicNodes as never,
+      },
+      base: seed.state,
+      expectedRevision: seed.revision,
+    });
+
+    const initialSnap = await store.getCanvasState("space::chief", "default");
+    const initialPpt = (
+      initialSnap.state.workbenchBasicNodes as Array<Record<string, unknown>>
+    ).find((n) => n.id === "fresh-ppt-anchored")!;
+    const initialX = initialPpt.x;
+    const initialY = initialPpt.y;
+
+    await syncProcessMilestoneOnCanvas({
+      canvasStore: store,
+      agentKey: "space::chief",
+      projectId: "default",
+      targetCardId: "fresh-ppt-anchored",
+      slug: "golden-hour",
+      milestone: {
+        role: "blueprint",
+        title: "演示架构蓝图",
+        markdown: "# 蓝图\n## P1",
+        plannedRoles: ["moodboard", "design-spec", "blueprint"],
+      },
+    });
+    const afterBp = await store.getCanvasState("space::chief", "default");
+    const pptAfterBp = (afterBp.state.workbenchBasicNodes as Array<Record<string, unknown>>).find(
+      (n) => n.id === "fresh-ppt-anchored",
+    )!;
+    expect(pptAfterBp.x).toBe(initialX);
+    expect(pptAfterBp.y).toBe(initialY);
+
+    await syncProcessMilestoneOnCanvas({
+      canvasStore: store,
+      agentKey: "space::chief",
+      projectId: "default",
+      targetCardId: "fresh-ppt-anchored",
+      slug: "golden-hour",
+      milestone: {
+        role: "moodboard",
+        title: "风格锚点",
+        images: [
+          { image: { name: "a1.png", mimeType: "image/png", data: new Uint8Array(SAMPLE_PNG) } },
+          { image: { name: "a2.png", mimeType: "image/png", data: new Uint8Array(SAMPLE_PNG) } },
+        ],
+        plannedRoles: ["moodboard", "design-spec", "blueprint"],
+      },
+    });
+    const afterMb = await store.getCanvasState("space::chief", "default");
+    const pptAfterMb = (afterMb.state.workbenchBasicNodes as Array<Record<string, unknown>>).find(
+      (n) => n.id === "fresh-ppt-anchored",
+    )!;
+    expect(pptAfterMb.x).toBe(initialX);
+    expect(pptAfterMb.y).toBe(initialY);
+
+    await syncProcessMilestoneOnCanvas({
+      canvasStore: store,
+      agentKey: "space::chief",
+      projectId: "default",
+      targetCardId: "fresh-ppt-anchored",
+      slug: "golden-hour",
+      milestone: {
+        role: "design-spec",
+        title: "视觉规范",
+        markdown: "# 视觉规范\n- `--bg: #F0EDE8`",
+        plannedRoles: ["moodboard", "design-spec", "blueprint"],
+      },
+    });
+    const afterDs = await store.getCanvasState("space::chief", "default");
+    const pptAfterDs = (afterDs.state.workbenchBasicNodes as Array<Record<string, unknown>>).find(
+      (n) => n.id === "fresh-ppt-anchored",
+    )!;
+    expect(pptAfterDs.x).toBe(initialX);
+    expect(pptAfterDs.y).toBe(initialY);
   });
 });
