@@ -16,6 +16,15 @@
   <a href="#el-ciclo-de-diseño-en-cuatro-etapas">Ciclo en 4 etapas</a> &nbsp;·&nbsp; <a href="#galería-de-obras-reales">Galería</a> &nbsp;·&nbsp; <a href="#ecosistema-abierto-y-byok">Ecosistema abierto</a> &nbsp;·&nbsp; <a href="#inicio-rápido-en-3-minutos">Inicio rápido</a> &nbsp;·&nbsp; <a href="#contribuir">Contribuir</a>
 </p>
 
+<p align="center">
+  <a href="https://assets.bezier.top/releases/desktop/DesignPod-0.16.9-arm64.dmg"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v40/cta-download-macos-es-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v40/cta-download-macos-es-light.png" />
+    <img src="https://assets.bezier.top/readme/v40/cta-download-macos-es-light.png" height="72" alt="Descargar DesignPod para macOS (.dmg)" />
+  </picture></a><br />
+  <sub>macOS Apple Silicon &nbsp;·&nbsp; Código Abierto Gratuito &nbsp;·&nbsp; <a href="#inicio-rápido-en-3-minutos">Homebrew / Autohospedaje →</a></sub>
+</p>
+
 https://github.com/user-attachments/assets/766aa63e-bcd1-4126-a69a-ef0c771d2038
 
 <p align="center">

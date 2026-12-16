@@ -16,6 +16,15 @@
   <a href="#4ステップのデザインループ">4ステップループ</a> &nbsp;·&nbsp; <a href="#制作事例ギャラリー">制作事例</a> &nbsp;·&nbsp; <a href="#オープンエコシステムと-byok">オープンエコシステム</a> &nbsp;·&nbsp; <a href="#3分でクイックスタート">クイックスタート</a> &nbsp;·&nbsp; <a href="#コントリビューション">コントリビューション</a>
 </p>
 
+<p align="center">
+  <a href="https://assets.bezier.top/releases/desktop/DesignPod-0.16.9-arm64.dmg"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v40/cta-download-macos-ja-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v40/cta-download-macos-ja-light.png" />
+    <img src="https://assets.bezier.top/readme/v40/cta-download-macos-ja-light.png" height="72" alt="DesignPod macOS 版をダウンロード (.dmg)" />
+  </picture></a><br />
+  <sub>macOS Apple Silicon &nbsp;·&nbsp; 無料オープンソース &nbsp;·&nbsp; <a href="#3分でクイックスタート">Homebrew / セルフホスト →</a></sub>
+</p>
+
 https://github.com/user-attachments/assets/766aa63e-bcd1-4126-a69a-ef0c771d2038
 
 <p align="center">

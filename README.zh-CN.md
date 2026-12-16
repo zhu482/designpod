@@ -16,6 +16,15 @@
   <a href="#四步设计闭环">四步闭环</a> &nbsp;·&nbsp; <a href="#真实作品墙">真实作品墙</a> &nbsp;·&nbsp; <a href="#开放生态与模型接入">开放生态</a> &nbsp;·&nbsp; <a href="#3-分钟快速开始">3 分钟部署</a> &nbsp;·&nbsp; <a href="#参与共建">参与共建</a>
 </p>
 
+<p align="center">
+  <a href="https://assets.bezier.top/releases/desktop/DesignPod-0.16.9-arm64.dmg"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v40/cta-download-macos-zh-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v40/cta-download-macos-zh-light.png" />
+    <img src="https://assets.bezier.top/readme/v40/cta-download-macos-zh-light.png" height="72" alt="下载 DesignPod macOS 客户端 (.dmg)" />
+  </picture></a><br />
+  <sub>macOS Apple Silicon (M 系列) &nbsp;·&nbsp; 免费开源 &nbsp;·&nbsp; <a href="#3-分钟快速开始">Homebrew / 源码部署 →</a></sub>
+</p>
+
 https://github.com/user-attachments/assets/93b94ca9-2d15-470d-9b07-0876e636a1f7
 
 <p align="center">
