@@ -215,10 +215,10 @@ components:    # 组件级 Token 绑定（navbar / button / card / input 等）
 ### 交互式网页
 
 <p>
-  <a href="https://assets.bezier.top/readme/v39/gallery-web-v39-zh-light.webp"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v39/gallery-web-v39-zh-dark.webp" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v39/gallery-web-v39-zh-light.webp" />
-    <img src="https://assets.bezier.top/readme/v39/gallery-web-v39-zh-light.webp" width="100%" alt="DesignPod 9 套交互式网页作品墙：KOFFI.BAR 精品咖啡烘焙、NORDVIND 极地静音帆船、SOLSTICE TEA 高山冷萃茶坊、TACTILE 01 桌面旋钮硬件、ATELIER VERRERIE 米兰玻璃艺廊、AURELIA 瑞士机械陀飞轮、Solaera 建筑声学与采光、HELM 京都自主实验室与 KINETIK+FORM 空间创意机构" />
+  <a href="https://assets.bezier.top/readme/v41/gallery-web-v41-zh-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v41/gallery-web-v41-zh-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v41/gallery-web-v41-zh-light.webp" />
+    <img src="https://assets.bezier.top/readme/v41/gallery-web-v41-zh-light.webp" width="100%" alt="DesignPod 9 套交互式网页作品墙：KOFFI.BAR 精品咖啡烘焙、NORDVIND 极地静音帆船、KLANGWERK M1 瑞士监听音箱、TACTILE 01 桌面旋钮硬件、ATELIER VERRERIE 米兰玻璃艺廊、AURELIA 瑞士机械陀飞轮、Solaera 建筑声学与采光、HELM 京都自主实验室与 KINETIK+FORM 空间创意机构" />
   </picture></a>
 </p>
 

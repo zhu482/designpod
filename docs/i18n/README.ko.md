@@ -215,10 +215,10 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 ### 인터랙티브 웹
 
 <p>
-  <a href="https://assets.bezier.top/readme/v39/gallery-web-v39-en-light.webp"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v39/gallery-web-v39-en-dark.webp" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v39/gallery-web-v39-en-light.webp" />
-    <img src="https://assets.bezier.top/readme/v39/gallery-web-v39-en-light.webp" width="100%" alt="DesignPod 9종 인터랙티브 웹 갤러리: KOFFI.BAR 커피 로스터리, NORDVIND 북극 항해, SOLSTICE TEA 콜드브루 티, TACTILE 01 데스크톱 하드웨어, ATELIER VERRERIE 밀라노 유리 갤러리, AURELIA 스위스 투르비용, Solaera 북유럽 건축 음향, HELM 교토 자율 연구소, KINETIK+FORM 공간 스튜디오" />
+  <a href="https://assets.bezier.top/readme/v41/gallery-web-v41-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v41/gallery-web-v41-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v41/gallery-web-v41-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v41/gallery-web-v41-en-light.webp" width="100%" alt="DesignPod 9종 인터랙티브 웹 갤러리: KOFFI.BAR 커피 로스터리, NORDVIND 북극 항해, KLANGWERK M1 스튜디오 모니터, TACTILE 01 데스크톱 하드웨어, ATELIER VERRERIE 밀라노 유리 갤러리, AURELIA 스위스 투르비용, Solaera 북유럽 건축 음향, HELM 교토 자율 연구소, KINETIK+FORM 공간 스튜디오" />
   </picture></a>
 </p>
 

@@ -215,10 +215,10 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 ### インタラクティブ Web
 
 <p>
-  <a href="https://assets.bezier.top/readme/v39/gallery-web-v39-en-light.webp"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v39/gallery-web-v39-en-dark.webp" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v39/gallery-web-v39-en-light.webp" />
-    <img src="https://assets.bezier.top/readme/v39/gallery-web-v39-en-light.webp" width="100%" alt="DesignPod 9作品インタラクティブ Web 制作事例：KOFFI.BAR コーヒーロースタリー、NORDVIND 北極帆船、SOLSTICE TEA 高山冷茶、TACTILE 01 ハードウェア、ATELIER VERRERIE ミラノガラスギャラリー、AURELIA スイス時計、Solaera 北欧建築音響、HELM 京都自律ラボ、KINETIK+FORM 空間スタジオ" />
+  <a href="https://assets.bezier.top/readme/v41/gallery-web-v41-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v41/gallery-web-v41-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v41/gallery-web-v41-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v41/gallery-web-v41-en-light.webp" width="100%" alt="DesignPod 9作品インタラクティブ Web 制作事例：KOFFI.BAR コーヒーロースタリー、NORDVIND 北極帆船、KLANGWERK M1 スタジオモニター、TACTILE 01 ハードウェア、ATELIER VERRERIE ミラノガラスギャラリー、AURELIA スイス時計、Solaera 北欧建築音響、HELM 京都自律ラボ、KINETIK+FORM 空間スタジオ" />
   </picture></a>
 </p>
 
