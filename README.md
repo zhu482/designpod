@@ -206,10 +206,10 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 ### Interactive Web
 
 <p>
-  <a href="https://assets.bezier.top/readme/v21/gallery-web-v21-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v21/gallery-web-v21-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v21/gallery-web-v21-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v21/gallery-web-v21-en-light.png" width="100%" alt="DesignPod Interactive Web Showcase: Icelandic Cliff Hotel, Pop-Brutalist Craft Soda, 3D Spatial Audio Hardware, Dark Industrial Horology, and Haute Couture Lookbook" />
+  <a href="https://assets.bezier.top/readme/v39/gallery-web-v39-en-light.png"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v39/gallery-web-v39-en-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v39/gallery-web-v39-en-light.png" />
+    <img src="https://assets.bezier.top/readme/v39/gallery-web-v39-en-light.png" width="100%" alt="DesignPod 9-Site Interactive Web Showcase: KOFFI.BAR Coffee Roastery, NORDVIND Arctic Sailing, SOLSTICE TEA Cold-Brew Oolong, TACTILE 01 Hardware Controller, ATELIER VERRERIE Milan Glass Gallery, AURELIA Swiss Tourbillon, Solaera Nordic Architecture, HELM Kyoto Autonomous Lab, and KINETIK+FORM Spatial Studio" />
   </picture></a>
 </p>
 

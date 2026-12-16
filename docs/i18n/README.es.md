@@ -206,10 +206,10 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 ### Web interactiva
 
 <p>
-  <a href="https://assets.bezier.top/readme/v21/gallery-web-v21-en-light.png"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v21/gallery-web-v21-en-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v21/gallery-web-v21-en-light.png" />
-    <img src="https://assets.bezier.top/readme/v21/gallery-web-v21-en-light.png" width="100%" alt="Galería web interactiva de DesignPod: hotel en acantilado islandés, refresco artesanal pop-brutalista, audio espacial 3D, relojería industrial oscura y lookbook de alta costura" />
+  <a href="https://assets.bezier.top/readme/v39/gallery-web-v39-en-light.png"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v39/gallery-web-v39-en-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v39/gallery-web-v39-en-light.png" />
+    <img src="https://assets.bezier.top/readme/v39/gallery-web-v39-en-light.png" width="100%" alt="Galería web interactiva de 9 sitios de DesignPod: KOFFI.BAR tostador de café, NORDVIND navegación ártica, SOLSTICE TEA té frío de montaña, TACTILE 01 controlador de hardware, ATELIER VERRERIE galería de vidrio en Milán, AURELIA alta relojería suiza, Solaera arquitectura nórdica, HELM laboratorio autónomo en Kioto y KINETIK+FORM estudio espacial" />
   </picture></a>
 </p>
 
