@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://assets.bezier.top/releases/desktop/DesignPod-0.16.10-arm64.dmg"><picture>
+  <a href="https://designpod.cc/download/mac"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v40/cta-download-macos-zh-dark.webp" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v40/cta-download-macos-zh-light.webp" />
     <img src="https://assets.bezier.top/readme/v40/cta-download-macos-zh-light.webp" height="72" alt="下载 DesignPod macOS 客户端 (.dmg)" />
@@ -280,7 +280,7 @@ components:    # 组件级 Token 绑定（navbar / button / card / input 等）
 
 内置原生 PostgreSQL 16 与完整后端服务，**无需安装 Docker**，已通过 Apple 官方签名与公证，支持应用内一键增量自动更新：
 
-- **直接下载安装包（Apple Silicon）**：[下载 DesignPod-0.16.10-arm64.dmg](https://assets.bezier.top/releases/desktop/DesignPod-0.16.10-arm64.dmg)
+- **直接下载安装包（Apple Silicon）**：[下载最新版 macOS 安装包 (.dmg)](https://designpod.cc/download/mac)
 - **Homebrew 一行安装**：
   ```bash
   brew tap zhu482/designpod

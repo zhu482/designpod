@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://assets.bezier.top/releases/desktop/DesignPod-0.16.10-arm64.dmg"><picture>
+  <a href="https://designpod.cc/download/mac"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v40/cta-download-macos-en-dark.webp" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v40/cta-download-macos-en-light.webp" />
     <img src="https://assets.bezier.top/readme/v40/cta-download-macos-en-light.webp" height="72" alt="Download DesignPod for macOS (.dmg)" />
@@ -280,7 +280,7 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 
 Bundles native PostgreSQL 16 and the full backend — **no Docker required**. Signed and notarized by Apple, with built-in differential auto-updates:
 
-- **Direct Download (Apple Silicon)**: [Download DesignPod-0.16.10-arm64.dmg](https://assets.bezier.top/releases/desktop/DesignPod-0.16.10-arm64.dmg)
+- **Direct Download (Apple Silicon)**: [Download latest macOS .dmg](https://designpod.cc/download/mac)
 - **Install via Homebrew**:
   ```bash
   brew tap zhu482/designpod

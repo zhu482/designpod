@@ -170,12 +170,16 @@ function updateHomebrewCask(version) {
     (name) => name.includes(version) && name.endsWith(".dmg"),
   );
   if (!dmgName) return;
-  const sha256 = createHash("sha256").update(readFileSync(path.join(outDir, dmgName))).digest("hex");
+  const sha256 = createHash("sha256")
+    .update(readFileSync(path.join(outDir, dmgName)))
+    .digest("hex");
   let cask = readFileSync(caskPath, "utf8");
   cask = cask.replace(/version "[^"]+"/, `version "${version}"`);
   cask = cask.replace(/sha256 (?::no_check|"[a-f0-9]{64}")/, `sha256 "${sha256}"`);
   writeFileSync(caskPath, cask);
-  process.stdout.write(`Updated Casks/designpod.rb -> v${version} (sha256 ${sha256.slice(0, 12)}…)\n`);
+  process.stdout.write(
+    `Updated Casks/designpod.rb -> v${version} (sha256 ${sha256.slice(0, 12)}…)\n`,
+  );
 }
 
 function syncHomebrewTap(version) {
@@ -218,28 +222,6 @@ function syncHomebrewTap(version) {
   }
 }
 
-function updateReadmeDownloadLinks(version) {
-  for (const relPath of [
-    "README.md",
-    "README.zh-CN.md",
-    "docs/i18n/README.es.md",
-    "docs/i18n/README.ja.md",
-    "docs/i18n/README.ko.md",
-  ]) {
-    const filePath = path.join(repoRoot, relPath);
-    if (!existsSync(filePath)) continue;
-    const before = readFileSync(filePath, "utf8");
-    const after = before.replace(
-      /DesignPod-\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?-arm64\.dmg/g,
-      `DesignPod-${version}-arm64.dmg`,
-    );
-    if (after !== before) {
-      writeFileSync(filePath, after);
-      process.stdout.write(`Updated ${relPath} download link -> v${version}\n`);
-    }
-  }
-}
-
 async function uploadToR2(version, latestMacPath) {
   const assets = collectUploadFiles(version);
   log(`Uploading ${assets.length} artifact(s) in parallel to ${r2Dest}`);
@@ -251,18 +233,10 @@ async function uploadToR2(version, latestMacPath) {
       const t0 = Date.now();
       await execFileAsync(
         "rclone",
-        [
-          "copyto",
-          file,
-          `${r2Dest}/${name}`,
-          "--s3-upload-concurrency=8",
-          "--s3-chunk-size=32M",
-        ],
+        ["copyto", file, `${r2Dest}/${name}`, "--s3-upload-concurrency=8", "--s3-chunk-size=32M"],
         { cwd: repoRoot, env: process.env, maxBuffer: 10 * 1024 * 1024 },
       );
-      process.stdout.write(
-        `  -> [done]  ${name} (${((Date.now() - t0) / 1000).toFixed(1)}s)\n`,
-      );
+      process.stdout.write(`  -> [done]  ${name} (${((Date.now() - t0) / 1000).toFixed(1)}s)\n`);
     }),
   );
   process.stdout.write(
@@ -351,10 +325,11 @@ async function main() {
   await uploadToR2(latestMac.version, latestMacPath);
   updateHomebrewCask(latestMac.version);
   syncHomebrewTap(latestMac.version);
-  updateReadmeDownloadLinks(latestMac.version);
 }
 
 main().catch((error) => {
-  process.stderr.write(`\n[release-mac-r2] ${error instanceof Error ? error.message : String(error)}\n`);
+  process.stderr.write(
+    `\n[release-mac-r2] ${error instanceof Error ? error.message : String(error)}\n`,
+  );
   process.exit(1);
 });
