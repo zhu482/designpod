@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://assets.bezier.top/releases/desktop/DesignPod-0.16.9-arm64.dmg"><picture>
+  <a href="https://assets.bezier.top/releases/desktop/DesignPod-0.16.10-arm64.dmg"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v40/cta-download-macos-ko-dark.webp" />
     <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v40/cta-download-macos-ko-light.webp" />
     <img src="https://assets.bezier.top/readme/v40/cta-download-macos-ko-light.webp" height="72" alt="DesignPod macOS 앱 다운로드 (.dmg)" />
@@ -279,7 +279,7 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 
 내장 PostgreSQL 16과 전체 백엔드가 함께 패키징되어 있어 **Docker 없이** 바로 실행됩니다. Apple 서명 및 공증을 완료했으며 앱 내 차등 자동 업데이트를 지원합니다:
 
-- **직접 다운로드 (Apple Silicon)**: [DesignPod-0.16.9-arm64.dmg 다운로드](https://assets.bezier.top/releases/desktop/DesignPod-0.16.9-arm64.dmg)
+- **직접 다운로드 (Apple Silicon)**: [DesignPod-0.16.10-arm64.dmg 다운로드](https://assets.bezier.top/releases/desktop/DesignPod-0.16.10-arm64.dmg)
 - **Homebrew로 설치**:
   ```bash
   brew tap zhu482/designpod
