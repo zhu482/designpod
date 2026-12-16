@@ -23833,16 +23833,16 @@ msgid "WeChat Official"
 msgstr "WeChat Official"
 
 #: apps/web/src/components/shell/CommunityGuidePopover.tsx
-msgid "Design notes and community"
-msgstr "Design notes and community"
+msgid "Design breakdowns and templates"
+msgstr "Design breakdowns and templates"
 
 #: apps/web/src/components/shell/CommunityGuidePopover.tsx
 msgid "Scan to follow WeChat"
 msgstr "Scan to follow WeChat"
 
 #: apps/web/src/components/shell/CommunityGuidePopover.tsx
-msgid "Reply to join the community group and get release updates"
-msgstr "Reply to join the community group and get release updates"
+msgid "Follow for release updates, design breakdowns, and templates"
+msgstr "Follow for release updates, design breakdowns, and templates"
 
 #: apps/web/src/components/shell/CommunityGuidePopover.tsx
 msgid "Changelog"

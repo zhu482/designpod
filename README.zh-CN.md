@@ -355,7 +355,7 @@ docker compose up -d --build
     </td>
     <td>
       <strong>微信公众号 · 贝塞尔砍刀</strong><br />
-      <sub>微信扫一扫关注，回复<strong>「进群」</strong>获取最新 DesignPod 设计师交流群，同步发版动态、设计逻辑拆解与模板分享。</sub><br /><br />
+      <sub>微信扫一扫关注，同步获取 DesignPod 发版动态、设计逻辑拆解与模板分享。</sub><br /><br />
       <strong>更多官方入口</strong><br />
       <sub><a href="https://designpod.cc">官方网站 (designpod.cc)</a> &nbsp;·&nbsp; <a href="https://x.com/bezier_zhu">X / Twitter (@bezier_zhu)</a> &nbsp;·&nbsp; <a href="https://github.com/zhu482/designpod/issues">GitHub Issues</a></sub>
     </td>

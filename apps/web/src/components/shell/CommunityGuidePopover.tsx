@@ -226,7 +226,7 @@ export function CommunityGuideCard({
                 {t`WeChat Official`}
               </h3>
               <p className="truncate text-[11.5px] leading-4 font-normal text-muted-foreground">
-                {t`Design notes and community`}
+                {t`Design breakdowns and templates`}
               </p>
             </div>
           </button>
@@ -257,7 +257,7 @@ export function CommunityGuideCard({
                 {t`Scan to follow WeChat`}
               </span>
               <span className="text-[11.5px] leading-[17px] font-normal text-muted-foreground">
-                {t`Reply to join the community group and get release updates`}
+                {t`Follow for release updates, design breakdowns, and templates`}
               </span>
             </div>
           </div>

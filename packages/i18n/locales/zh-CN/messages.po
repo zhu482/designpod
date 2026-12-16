@@ -23964,16 +23964,16 @@ msgid "WeChat Official"
 msgstr "微信公众号"
 
 #: apps/web/src/components/shell/CommunityGuidePopover.tsx
-msgid "Design notes and community"
-msgstr "设计拆解 · 关注领进群"
+msgid "Design breakdowns and templates"
+msgstr "设计拆解 · 模板分享"
 
 #: apps/web/src/components/shell/CommunityGuidePopover.tsx
 msgid "Scan to follow WeChat"
 msgstr "微信扫一扫关注公众号"
 
 #: apps/web/src/components/shell/CommunityGuidePopover.tsx
-msgid "Reply to join the community group and get release updates"
-msgstr "回复「进群」获取最新交流群，同步更新与设计拆解"
+msgid "Follow for release updates, design breakdowns, and templates"
+msgstr "关注「贝塞尔砍刀」，同步获取发版动态、设计拆解与模板分享"
 
 #: apps/web/src/components/shell/CommunityGuidePopover.tsx
 msgid "Changelog"
