@@ -209,8 +209,64 @@ export interface PrepareThumbnailHtmlOptions {
   readonly workspaceDir: string;
 }
 
+const EXTERNAL_CSS_IMPORT_RE =
+  /@import\s+(?:url\(\s*(?:"((?:https?:)?\/\/[^"]*)"|'((?:https?:)?\/\/[^']*)'|([^)\s]*\/\/[^)\s]*))\s*\)|"((?:https?:)?\/\/[^"]*)"|'((?:https?:)?\/\/[^']*)')[^;]*;?/gi;
+
+const THUMBNAIL_SCROLL_REVEAL_CSS = [
+  "::-webkit-scrollbar{display:none!important}",
+  "html,body{scrollbar-width:none!important}",
+  "[data-reveal]:not([aria-hidden='true']):not([hidden]):not(.is-hidden),",
+  "[data-aos]:not([aria-hidden='true']):not([hidden]):not(.is-hidden),",
+  "[data-scroll]:not([aria-hidden='true']):not([hidden]):not(.is-hidden),",
+  ".reveal:not([aria-hidden='true']):not([hidden]):not(.is-hidden),",
+  ".reveal-up:not([aria-hidden='true']):not([hidden]):not(.is-hidden),",
+  ".reveal-item:not([aria-hidden='true']):not([hidden]):not(.is-hidden),",
+  ".fade-up:not([aria-hidden='true']):not([hidden]):not(.is-hidden),",
+  ".fade-in:not([aria-hidden='true']):not([hidden]):not(.is-hidden),",
+  ".scroll-reveal:not([aria-hidden='true']):not([hidden]):not(.is-hidden),",
+  ".animate-on-scroll:not([aria-hidden='true']):not([hidden]):not(.is-hidden),",
+  ".stagger-item:not([aria-hidden='true']):not([hidden]):not(.is-hidden){",
+  "opacity:1!important;transform:none!important;visibility:visible!important;",
+  "}",
+].join("");
+
+/**
+ * Prevents non-premultiplied semi-transparent WebGL shaders (common when authors call
+ * `getContext('webgl2', { alpha: true })` without `premultipliedAlpha: false` and output
+ * `vec4(rgb, 0.55)`) from blowing out to solid `#FFFFFF` white over light backgrounds.
+ */
+const THUMBNAIL_WEBGL_PREMULTIPLIED_GUARD_SCRIPT = `<script data-loom-thumb-webgl-guard="1">(function(){try{var p=HTMLCanvasElement.prototype,o=p.getContext;if(!o||o.__loomWglGuard)return;var w=function(t,a){if((t==="webgl"||t==="webgl2"||t==="experimental-webgl")&&a&&typeof a==="object"&&a.alpha!==false&&a.premultipliedAlpha===undefined){var n=Object.assign({},a,{premultipliedAlpha:false});return o.call(this,t,n);}return o.call(this,t,a);};w.__loomWglGuard=true;p.getContext=w;}catch(_){}})();</script>`;
+
+function convertExternalStyleImports(html: string): { html: string; importLinks: string[] } {
+  const seen = new Set<string>();
+  const importLinks: string[] = [];
+  const nextHtml = html.replace(
+    /(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi,
+    (_m, open: string, css: string, close: string) => {
+      const cleaned = css.replace(
+        EXTERNAL_CSS_IMPORT_RE,
+        (_im, u1?: string, u2?: string, u3?: string, u4?: string, u5?: string) => {
+          const rawUrl = (u1 || u2 || u3 || u4 || u5 || "").trim();
+          const href = rawUrl.startsWith("//") ? `https:${rawUrl}` : rawUrl;
+          if (href && /^https?:\/\//i.test(href) && !seen.has(href)) {
+            seen.add(href);
+            const escaped = href.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+            importLinks.push(
+              `<link rel="stylesheet" href="${escaped}" media="print" onload="this.media='all'" />`,
+            );
+          }
+          return "";
+        },
+      );
+      return `${open}${cleaned}${close}`;
+    },
+  );
+  return { html: nextHtml, importLinks };
+}
+
 /**
  * Rewrites workspace asset URLs, forces `<img>` tags to eager/sync loading, injects `<base>`,
+ * guards WebGL premultiplied-alpha blowouts, ensures scroll-reveal blocks stay visible,
  * and hides scrollbars so headless screenshots render all illustrations cleanly.
  */
 export function prepareThumbnailHtml(html: string, options: PrepareThumbnailHtmlOptions): string {
@@ -256,14 +312,20 @@ export function prepareThumbnailHtml(html: string, options: PrepareThumbnailHtml
     );
   });
 
-  const hideScrollbarsCss =
-    "<style>::-webkit-scrollbar{display:none!important}html,body{scrollbar-width:none!important}</style>";
-  const baseTag = !/<base\b/i.test(nonBlockingStyles)
-    ? `<base href="${pathToFileURL(baseDir).href.replace(/\/?$/, "/")}" />`
-    : "";
-  return /<head\b[^>]*>/i.test(nonBlockingStyles)
-    ? nonBlockingStyles.replace(/<head\b[^>]*>/i, (m) => `${m}${baseTag}${hideScrollbarsCss}`)
-    : `${baseTag}${hideScrollbarsCss}${nonBlockingStyles}`;
+  const { html: withSafeImports, importLinks } = convertExternalStyleImports(nonBlockingStyles);
+  const injectedHead = [
+    !/<base\b/i.test(withSafeImports)
+      ? `<base href="${pathToFileURL(baseDir).href.replace(/\/?$/, "/")}" />`
+      : "",
+    THUMBNAIL_WEBGL_PREMULTIPLIED_GUARD_SCRIPT,
+    ...importLinks,
+    `<style data-loom-thumb-stabilizer="1">${THUMBNAIL_SCROLL_REVEAL_CSS}</style>`,
+  ]
+    .filter(Boolean)
+    .join("");
+  return /<head\b[^>]*>/i.test(withSafeImports)
+    ? withSafeImports.replace(/<head\b[^>]*>/i, (m) => `${m}${injectedHead}`)
+    : `${injectedHead}${withSafeImports}`;
 }
 
 function buildThumbnailSettleScript(fullPage: boolean): string {
@@ -293,32 +355,76 @@ function buildThumbnailSettleScript(fullPage: boolean): string {
     );
     await Promise.race([waitImages, new Promise((r) => setTimeout(r, 3000))]);
     if (${fullPage ? "true" : "false"}) {
-      // Scroll only the top-level window so pending below-the-fold lazy images load
-      // without mutating nested overflow:hidden containers or clipped artboard frames.
-      const pending = imgs.filter((img) => !img.complete || img.naturalWidth === 0);
-      const maxScrollY = Math.max(
-        0,
-        (document.documentElement?.scrollHeight ?? document.body?.scrollHeight ?? 0) - window.innerHeight,
+      // Sweep top-level window scroll once so IntersectionObserver-driven scroll-reveal
+      // sections and any pending below-the-fold lazy images settle visible before full capture.
+      const totalH = Math.max(
+        document.documentElement?.scrollHeight ?? 0,
+        document.body?.scrollHeight ?? 0,
       );
-      if (pending.length > 0 && maxScrollY > 0) {
-        const deadline = Date.now() + 800;
-        const limit = Math.min(pending.length, 24);
-        for (let i = 0; i < limit && Date.now() < deadline; i += 1) {
-          const rect = pending[i].getBoundingClientRect();
-          const targetY = Math.max(
-            0,
-            Math.min(maxScrollY, Math.round(rect.top + window.scrollY - window.innerHeight / 2)),
-          );
-          window.scrollTo({ top: targetY, left: 0, behavior: "instant" });
+      const vh = Math.max(300, window.innerHeight || 900);
+      const maxScrollY = Math.max(0, totalH - vh);
+      if (maxScrollY > 0) {
+        const deadline = Date.now() + 700;
+        const step = Math.max(320, Math.round(vh * 0.85));
+        for (let y = step; y <= maxScrollY + step && Date.now() < deadline; y += step) {
+          window.scrollTo({ top: Math.min(maxScrollY, y), left: 0, behavior: "instant" });
           await new Promise((r) => requestAnimationFrame(() => r(undefined)));
         }
         window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+        await new Promise((r) => requestAnimationFrame(() => r(undefined)));
+      }
+      const pending = imgs.filter((img) => !img.complete || img.naturalWidth === 0);
+      if (pending.length > 0) {
+        await Promise.race([
+          Promise.all(
+            pending.map((img) =>
+              typeof img.decode === "function" ? img.decode().catch(() => undefined) : Promise.resolve(),
+            ),
+          ),
+          new Promise((r) => setTimeout(r, 900)),
+        ]);
       }
     }
     if (document.fonts && document.fonts.ready) {
       await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1000))]);
     }
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(undefined))));
+  })()`;
+}
+
+/**
+ * Promotes full-viewport `position: fixed` background layers (`z-index <= 0`, visible, covering
+ * the viewport) to span the full document height right before `--full` screenshot capture so
+ * tall canvas thumbnails never exhibit a hard horizontal cut seam at the 900px fold line.
+ */
+function buildFullPageBackdropExpandScript(): string {
+  return `(() => {
+    const docH = Math.max(
+      document.documentElement?.scrollHeight ?? 0,
+      document.body?.scrollHeight ?? 0,
+      window.innerHeight || 900,
+    );
+    const vw = window.innerWidth || 1440;
+    const vh = window.innerHeight || 900;
+    if (docH <= vh + 24) return;
+    for (const el of Array.from(document.body?.querySelectorAll("*") ?? [])) {
+      if (!(el instanceof HTMLElement)) continue;
+      const cs = getComputedStyle(el);
+      if (cs.position !== "fixed") continue;
+      if (cs.display === "none" || cs.visibility === "hidden") continue;
+      const opacity = Number.parseFloat(cs.opacity || "1");
+      if (!Number.isFinite(opacity) || opacity <= 0.01) continue;
+      const z = Number.parseInt(cs.zIndex || "0", 10);
+      if (!Number.isFinite(z) || z > 0) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width >= vw * 0.9 && rect.height >= vh * 0.85) {
+        el.style.setProperty("position", "absolute", "important");
+        el.style.setProperty("top", "0px", "important");
+        el.style.setProperty("left", "0px", "important");
+        el.style.setProperty("width", "100%", "important");
+        el.style.setProperty("height", docH + "px", "important");
+      }
+    }
   })()`;
 }
 
@@ -494,6 +600,7 @@ export async function renderHtmlThumbnailsToBuffers(
 
     let canvasBytes: Buffer | null = null;
     if (wantFullPage && !options.signal?.aborted) {
+      await run(["eval", buildFullPageBackdropExpandScript()], true);
       if (
         await run([
           "screenshot",

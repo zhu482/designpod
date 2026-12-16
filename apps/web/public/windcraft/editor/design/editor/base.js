@@ -52,7 +52,7 @@ export const isTailwindScript = (s) => s.src && /tailwindcss/i.test(s.src);
 
 // ── State ────────────────────────────────────────────────────────────────────
 
-export const DEFAULT_W = 1280;
+export const DEFAULT_W = 1440;
 export const collapsed = new Set();
 
 export const frame = $("frame");

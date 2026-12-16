@@ -431,7 +431,7 @@ export function LoomWebDetailWorkspace(props: LoomWebDetailWorkspaceProps) {
             <button
               type="button"
               className="loom-web-hud-vp"
-              title={isEn ? "Desktop (1280px)" : "桌面视口 (1280px)"}
+              title={isEn ? "Desktop (1440px)" : "桌面视口 (1440px)"}
               aria-label={isEn ? "Desktop viewport" : "桌面视口"}
               aria-pressed={editorUi.viewport === "1280"}
               onClick={() => handleRef.current?.setViewport("1280")}

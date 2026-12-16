@@ -211,4 +211,23 @@ describe("Idiomorph Progressive Webpage Preview", () => {
     expect(imgAfter?.getAttribute("src")).toBe("/api/files/hero.png");
     expect(doc.body.textContent).toContain("Section 2");
   });
+
+  it("pins 100vh stylesheet rules and --loom-fold-height during streaming so hero sections never stretch with iframe height", () => {
+    const doc = createLiveIframeDoc();
+    morphProgressiveDocument(
+      doc,
+      `<!DOCTYPE html><html><head><style>.hero{min-height:100vh;padding-top:10dvh;}</style></head><body><section class="hero min-h-screen">Hero</section></body></html>`,
+      {},
+      { foldHeight: 900 },
+    );
+
+    expect(doc.documentElement.style.getPropertyValue("--loom-fold-height")).toBe("900px");
+    const streamedCss =
+      doc.head.querySelector('style[data-loom-stream-style="1"]')?.textContent ?? "";
+    expect(streamedCss).toContain("min-height:900px");
+    expect(streamedCss).toContain("padding-top:90px");
+    expect(PROGRESSIVE_IFRAME_SHELL_HTML).toContain(
+      ".min-h-screen,.min-h-dvh,.min-h-svh,.min-h-lvh",
+    );
+  });
 });

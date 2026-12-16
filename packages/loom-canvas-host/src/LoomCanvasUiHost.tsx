@@ -167,19 +167,98 @@ function collectStylesheetVhOverrides(
   }
 }
 
+const CANVAS_SCROLL_REVEAL_CSS = [
+  "[data-reveal]:not([aria-hidden='true']):not([hidden]):not(.is-hidden),",
+  "[data-aos]:not([aria-hidden='true']):not([hidden]):not(.is-hidden),",
+  "[data-scroll]:not([aria-hidden='true']):not([hidden]):not(.is-hidden),",
+  ".reveal:not([aria-hidden='true']):not([hidden]):not(.is-hidden),",
+  ".reveal-up:not([aria-hidden='true']):not([hidden]):not(.is-hidden),",
+  ".reveal-item:not([aria-hidden='true']):not([hidden]):not(.is-hidden),",
+  ".fade-up:not([aria-hidden='true']):not([hidden]):not(.is-hidden),",
+  ".fade-in:not([aria-hidden='true']):not([hidden]):not(.is-hidden),",
+  ".scroll-reveal:not([aria-hidden='true']):not([hidden]):not(.is-hidden),",
+  ".animate-on-scroll:not([aria-hidden='true']):not([hidden]):not(.is-hidden),",
+  ".stagger-item:not([aria-hidden='true']):not([hidden]):not(.is-hidden){",
+  "opacity:1!important;transform:none!important;visibility:visible!important;",
+  "}",
+].join("");
+
+const UNPREMULTIPLIED_GLSL_OUTPUT_RE =
+  /\b(?:gl_FragColor|outColor|fragColor|color)\s*=\s*vec4\(\s*([^,()]+(?:\([^)]*\)[^,()]*)*),\s*(0?\.\d+)\s*\)/gi;
+
+/**
+ * Returns true when a WebGL fragment shader writes a non-premultiplied semi-transparent color
+ * (e.g. `outColor = vec4(col, 0.55)`) that overflows to solid white under WebGL's default
+ * `premultipliedAlpha: true` compositing mode.
+ */
+export function hasUnpremultipliedWebglShader(source: string): boolean {
+  if (!source) return false;
+  UNPREMULTIPLIED_GLSL_OUTPUT_RE.lastIndex = 0;
+  let match: RegExpExecArray | null = UNPREMULTIPLIED_GLSL_OUTPUT_RE.exec(source);
+  while (match !== null) {
+    const rgbExpr = (match[1] ?? "").trim();
+    const alphaVal = Number.parseFloat(match[2] ?? "");
+    if (Number.isFinite(alphaVal) && alphaVal > 0.01 && alphaVal < 0.98 && !/\*/.test(rgbExpr)) {
+      return true;
+    }
+    match = UNPREMULTIPLIED_GLSL_OUTPUT_RE.exec(source);
+  }
+  return false;
+}
+
+function isCanvasOverexposedPremultipliedWebgl(doc: Document, canvas: HTMLCanvasElement): boolean {
+  try {
+    const gl =
+      (canvas.getContext("webgl2") as WebGL2RenderingContext | null) ??
+      (canvas.getContext("webgl") as WebGLRenderingContext | null);
+    if (!gl) return false;
+    const attrs = gl.getContextAttributes();
+    if (!attrs?.alpha || !attrs.premultipliedAlpha) return false;
+
+    const currentProg = gl.getParameter(gl.CURRENT_PROGRAM);
+    if (currentProg) {
+      const shaders = gl.getAttachedShaders(currentProg) ?? [];
+      for (const shader of shaders) {
+        const src = gl.getShaderSource(shader);
+        if (src && hasUnpremultipliedWebglShader(src)) return true;
+      }
+    }
+    // Fallback: inspect inline scripts if the program is unbound between animation frames.
+    for (const script of Array.from(doc.scripts ?? [])) {
+      if (script.src) continue;
+      const text = script.textContent ?? "";
+      if (
+        /getContext\(\s*['"]webgl2?['"]/i.test(text) &&
+        !/premultipliedAlpha\s*:\s*false/i.test(text) &&
+        hasUnpremultipliedWebglShader(text)
+      ) {
+        return true;
+      }
+    }
+  } catch {
+    // Ignore unsupported WebGL inspection environments (e.g. jsdom).
+  }
+  return false;
+}
+
 /**
  * Stabilizes a live scaled canvas preview iframe so it renders identically to a static thumbnail:
  * - hides scrollbars (`scrollbar-width: none` / `::-webkit-scrollbar`)
+ * - reveals scroll-triggered blocks (`[data-reveal]`, `.reveal`, `.fade-up`, etc.)
  * - pins Tailwind `.h-screen` / `.min-h-screen` / `*vh` rules and inline `vh` declarations to
- *   the desktop/tablet/mobile fold height instead of expanding to the tall full-page iframe height.
+ *   the desktop/tablet/mobile fold height instead of expanding to the tall full-page iframe height
+ * - promotes full-viewport `position: fixed` background layers (`z-index <= 0`) to span the full
+ *   page height so tall canvas cards never exhibit a horizontal cut seam at the 900px fold line
+ * - neutralizes legacy WebGL canvases whose unpremultiplied alpha blows out to solid white
  * Never mutates original stylesheets or inline `style` attributes; all overrides live inside a
- * single `<style data-loom-canvas-stabilizer>` tag and transient `data-loom-vh-id` markers that
+ * single `<style data-loom-canvas-stabilizer>` tag and transient `data-loom-*` markers that
  * `serializeDocumentHtml` strips automatically on save.
  */
 export function stabilizeLiveCanvasIframeDocument(doc: Document, foldHeight: number): void {
   const safeFold = Math.max(320, Math.round(foldHeight));
   const chunks: string[] = [
     "::-webkit-scrollbar{display:none!important}html,body{scrollbar-width:none!important}",
+    CANVAS_SCROLL_REVEAL_CSS,
     buildScreenHeightOverrideCss(safeFold),
   ];
 
@@ -218,6 +297,48 @@ export function stabilizeLiveCanvasIframeDocument(doc: Document, foldHeight: num
       chunks.push(`[data-loom-vh-id="${token}"]{${overrides.join("")}}`);
     }
   }
+
+  const win = doc.defaultView;
+  for (const prev of Array.from(doc.querySelectorAll("[data-loom-canvas-backdrop]"))) {
+    prev.removeAttribute("data-loom-canvas-backdrop");
+  }
+  for (const prev of Array.from(doc.querySelectorAll("[data-loom-webgl-overexposed]"))) {
+    prev.removeAttribute("data-loom-webgl-overexposed");
+  }
+  if (win && doc.body) {
+    const vw = win.innerWidth || WEB_VIEWPORT.designWidth;
+    for (const el of Array.from(doc.body.querySelectorAll("*"))) {
+      if (
+        el.tagName === "CANVAS" &&
+        isCanvasOverexposedPremultipliedWebgl(doc, el as HTMLCanvasElement)
+      ) {
+        el.setAttribute("data-loom-webgl-overexposed", "1");
+        continue;
+      }
+      try {
+        const cs = win.getComputedStyle(el);
+        if (cs.position !== "fixed") continue;
+        if (cs.display === "none" || cs.visibility === "hidden") continue;
+        const opacity = Number.parseFloat(cs.opacity || "1");
+        if (!Number.isFinite(opacity) || opacity <= 0.01) continue;
+        const z = Number.parseInt(cs.zIndex || "0", 10);
+        if (!Number.isFinite(z) || z > 0) continue;
+        const rect = el.getBoundingClientRect();
+        if (
+          rect.width >= vw * 0.9 &&
+          (rect.height >= safeFold * 0.85 || rect.height >= (win.innerHeight || safeFold) * 0.85)
+        ) {
+          el.setAttribute("data-loom-canvas-backdrop", "1");
+        }
+      } catch {
+        // Ignore elements without computed layout.
+      }
+    }
+  }
+  chunks.push(
+    "[data-loom-canvas-backdrop='1']{position:absolute!important;top:0!important;left:0!important;right:0!important;bottom:0!important;width:100%!important;height:100%!important;}",
+    "[data-loom-webgl-overexposed='1']{opacity:0!important;}",
+  );
 
   const nextCss = chunks.join("\n");
   const container = doc.head || doc.documentElement;
@@ -853,7 +974,7 @@ function LoomArtifactPreview({
   // so discovering a wide artboard width (e.g. 1728px) from the loaded image never triggers a cache miss.
   const thumbVariant = presentation ? "presentation" : `canvas-${requestedWebWidth}`;
   const srcQueryKey = src.includes("?") ? src.slice(src.indexOf("?") + 1) : "";
-  const thumbIdentityKey = `canvas:v2:${agentId}:${baseSrc}:${thumbVariant}`;
+  const thumbIdentityKey = `canvas:v3:${agentId}:${baseSrc}:${thumbVariant}`;
   const thumbCacheKey = `${thumbIdentityKey}:${srcQueryKey}:r${thumbRevision}:m${Math.floor(savedMtimeMs)}`;
   const [requestedThumbSrc, setRequestedThumbSrc] = React.useState<string | null>(
     () => getCachedStaticHtmlThumbnail(thumbCacheKey) ?? null,
@@ -1139,7 +1260,7 @@ function LoomArtifactPreview({
     const renderMode = presentation ? "presentation" : "canvas";
     const retrySuffix = retryAttempt > 0 ? `&try=${retryAttempt}` : "";
     const mtimeSuffix = savedMtimeMs > 0 ? `&m=${Math.floor(savedMtimeMs)}` : "";
-    const renderUrl = `/api/loom/agents/${encodeURIComponent(agentId)}/thumbnails/render?path=${encodeURIComponent(relPath)}&mode=${renderMode}&w=${requestedWebWidth}&v=2&rev=${thumbRevision}${mtimeSuffix}${srcQueryKey ? `&q=${encodeURIComponent(srcQueryKey)}` : ""}${retrySuffix}`;
+    const renderUrl = `/api/loom/agents/${encodeURIComponent(agentId)}/thumbnails/render?path=${encodeURIComponent(relPath)}&mode=${renderMode}&w=${requestedWebWidth}&v=3&rev=${thumbRevision}${mtimeSuffix}${srcQueryKey ? `&q=${encodeURIComponent(srcQueryKey)}` : ""}${retrySuffix}`;
 
     if (hasDesktopThumbnailBridge()) {
       const attemptCacheKey =

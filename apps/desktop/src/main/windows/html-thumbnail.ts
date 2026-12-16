@@ -49,7 +49,125 @@ html, body {
   overflow: hidden !important;
 }
 ::-webkit-scrollbar { display: none !important; }
+[data-reveal]:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
+[data-aos]:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
+[data-scroll]:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
+.reveal:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
+.reveal-up:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
+.reveal-item:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
+.fade-up:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
+.fade-in:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
+.scroll-reveal:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
+.animate-on-scroll:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
+.stagger-item:not([aria-hidden="true"]):not([hidden]):not(.is-hidden) {
+  opacity: 1 !important;
+  transform: none !important;
+  visibility: visible !important;
+}
 `;
+
+function buildDesktopFoldPinScript(foldHeight: number): string {
+  return `(() => {
+    const fold = ${Math.max(320, Math.round(foldHeight))};
+    const vhRe = /(-?\\d+(?:\\.\\d+)?)[sdl]?vh\\b/gi;
+    const screenClasses = [
+      "h-screen","min-h-screen","max-h-screen",
+      "h-dvh","min-h-dvh","max-h-dvh",
+      "h-svh","min-h-svh","max-h-svh",
+      "h-lvh","min-h-lvh","max-h-lvh",
+      "h-[100vh]","min-h-[100vh]","h-[100dvh]","min-h-[100dvh]"
+    ];
+    const chunks = screenClasses.map((c) => {
+      const esc = c.replace(/[\\[\\]]/g, "\\\\$&");
+      const prop = c.startsWith("min-") ? "min-height" : c.startsWith("max-") ? "max-height" : "height";
+      return "." + esc + "{" + prop + ":" + fold + "px !important;}";
+    });
+    const walk = (rules) => {
+      if (!rules) return;
+      for (const r of Array.from(rules)) {
+        if (r.selectorText && r.style) {
+          const ov = [];
+          for (let i = 0; i < r.style.length; i += 1) {
+            const p = r.style.item(i);
+            const v = p ? r.style.getPropertyValue(p) : "";
+            if (!v || !vhRe.test(v)) continue;
+            vhRe.lastIndex = 0;
+            const next = v.replace(vhRe, (_, n) => (Math.round(Number(n) * fold) / 100) + "px");
+            ov.push(p + ":" + next + ";");
+          }
+          if (ov.length) chunks.push(r.selectorText + "{" + ov.join("") + "}");
+        } else if (r.cssRules) {
+          walk(r.cssRules);
+        }
+      }
+    };
+    for (const s of Array.from(document.styleSheets || [])) {
+      try { walk(s.cssRules); } catch (_) {}
+    }
+    const vw = window.innerWidth || 1440;
+    const vh = window.innerHeight || fold;
+    const docH = Math.max(document.documentElement?.scrollHeight || 0, document.body?.scrollHeight || 0, fold);
+    const unpremRe = /\\b(?:gl_FragColor|outColor|fragColor|color)\\s*=\\s*vec4\\(\\s*([^,()]+(?:\\([^)]*\\)[^,()]*)*),\\s*(0?\\.\\d+)\\s*\\)/gi;
+    const hasUnprem = (src) => {
+      if (!src) return false;
+      unpremRe.lastIndex = 0;
+      let m;
+      while ((m = unpremRe.exec(src)) !== null) {
+        const a = parseFloat(m[2] || "");
+        if (Number.isFinite(a) && a > 0.01 && a < 0.98 && !/\\*/.test(m[1] || "")) return true;
+      }
+      return false;
+    };
+    for (const el of Array.from(document.body?.querySelectorAll("*") || [])) {
+      if (!(el instanceof HTMLElement)) continue;
+      if (el.tagName === "CANVAS") {
+        try {
+          const gl = el.getContext("webgl2") || el.getContext("webgl");
+          const attrs = gl && gl.getContextAttributes ? gl.getContextAttributes() : null;
+          if (gl && attrs && attrs.alpha && attrs.premultipliedAlpha) {
+            let bad = false;
+            const prog = gl.getParameter(gl.CURRENT_PROGRAM);
+            if (prog) {
+              for (const sh of gl.getAttachedShaders(prog) || []) {
+                if (hasUnprem(gl.getShaderSource(sh) || "")) { bad = true; break; }
+              }
+            }
+            if (!bad) {
+              for (const sc of Array.from(document.scripts || [])) {
+                if (!sc.src && /getContext\\(\\s*['"]webgl2?['"]/i.test(sc.textContent || "") && !/premultipliedAlpha\\s*:\\s*false/i.test(sc.textContent || "") && hasUnprem(sc.textContent || "")) {
+                  bad = true; break;
+                }
+              }
+            }
+            if (bad) {
+              el.style.setProperty("opacity", "0", "important");
+              continue;
+            }
+          }
+        } catch (_) {}
+      }
+      const cs = getComputedStyle(el);
+      if (cs.position !== "fixed") continue;
+      if (cs.display === "none" || cs.visibility === "hidden") continue;
+      const op = parseFloat(cs.opacity || "1");
+      if (!Number.isFinite(op) || op <= 0.01) continue;
+      const z = parseInt(cs.zIndex || "0", 10);
+      if (!Number.isFinite(z) || z > 0) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width >= vw * 0.9 && rect.height >= vh * 0.85) {
+        el.style.setProperty("position", "absolute", "important");
+        el.style.setProperty("top", "0px", "important");
+        el.style.setProperty("left", "0px", "important");
+        el.style.setProperty("width", "100%", "important");
+        el.style.setProperty("height", docH + "px", "important");
+      }
+    }
+    const st = document.createElement("style");
+    st.textContent = chunks.join("\\n");
+    (document.head || document.documentElement).appendChild(st);
+    return Math.max(document.documentElement?.scrollHeight || 0, document.body?.scrollHeight || 0, fold);
+  })()`;
+}
 
 interface CaptureQueueEntry {
   readonly input: OdbDesktopHtmlThumbnailInput;
@@ -205,10 +323,10 @@ async function runSingleCapture(
           ? 1024
           : 900
       : 800;
-  const maxHeight = Math.max(800, Math.min(6400, Math.round(input.maxHeight ?? 5600)));
+  const maxHeight = Math.max(800, Math.min(16_000, Math.round(input.maxHeight ?? 16_000)));
   const outputWidth = Math.max(
     240,
-    Math.min(1200, Math.round(input.outputWidth ?? (fullPage ? 1080 : 560))),
+    Math.min(1920, Math.round(input.outputWidth ?? (fullPage ? 1440 : 560))),
   );
 
   let targetUrl: string | null = null;
@@ -256,11 +374,10 @@ async function runSingleCapture(
 
     if (fullPage) {
       try {
+        // Pin fold-height vh/screen units, neutralize blown-out premultiplied WebGL backdrops,
+        // and expand full-viewport fixed backdrops BEFORE resizing the offscreen window.
         const measured = await win.webContents.executeJavaScript(
-          `Math.max(
-            document.documentElement ? document.documentElement.scrollHeight : 0,
-            document.body ? document.body.scrollHeight : 0
-          )`,
+          buildDesktopFoldPinScript(initialHeight),
           true,
         );
         if (typeof measured === "number" && Number.isFinite(measured) && measured > initialHeight) {

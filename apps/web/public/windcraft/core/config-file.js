@@ -22,13 +22,56 @@ export const MAX_FILE = 60000;
 export const isExternalLinkTag = (tag) => /\bhref\s*=\s*["']?(?:https?:)?\/\//i.test(String(tag || ""));
 
 /**
+ * Converts an external `<link rel="stylesheet" href="https://...">` tag into a non-render-blocking
+ * stylesheet (`media="print" onload="this.media='all'"`) so editor boot stays instant offline while
+ * external web fonts still load and match the outer canvas card when online.
+ */
+export function toNonBlockingLinkTag(tag) {
+    const raw = String(tag || "");
+    if (!isExternalLinkTag(raw)) return raw;
+    if (!/\brel\s*=\s*(?:["']?stylesheet["']?)/i.test(raw)) return raw;
+    if (/\bmedia\s*=/i.test(raw) || /\bonload\s*=/i.test(raw)) return raw;
+    return raw.replace(
+        /\s*\/?>\s*$/,
+        (end) => ` media="print" onload="this.media='all'"${end.includes("/") ? " />" : ">"}`,
+    );
+}
+
+/**
  * Strips parser/render-blocking external `@import` rules (e.g. Google Fonts CDN) from CSS
  * rendered inside sandboxed `srcdoc` iframes so editor boot never stalls on external networks.
  * Original styles remain untouched in `S.parsed.styles` for lossless HTML saving.
  */
 const EXTERNAL_CSS_IMPORT_RE =
-    /@import\s+(?:url\(\s*(?:"(?:https?:)?\/\/[^"]*"|'(?:https?:)?\/\/[^']*'|[^)]*\/\/[^)]*)\s*\)|"(?:https?:)?\/\/[^"]*"|'(?:https?:)?\/\/[^']*')[^;]*;?/gi;
+    /@import\s+(?:url\(\s*(?:"((?:https?:)?\/\/[^"]*)"|'((?:https?:)?\/\/[^']*)'|([^)\s]*\/\/[^)\s]*))\s*\)|"((?:https?:)?\/\/[^"]*)"|'((?:https?:)?\/\/[^']*)')[^;]*;?/gi;
 export const stripExternalCssImports = (css) => String(css || "").replace(EXTERNAL_CSS_IMPORT_RE, "");
+
+/**
+ * Extracts external `@import` font/stylesheet URLs from CSS as non-render-blocking `<link>` tags
+ * so stripping blocking `@import` never drops external design fonts in the detail editor.
+ */
+export function extractExternalCssImportLinks(css) {
+    const seen = new Set();
+    const out = [];
+    String(css || "").replace(EXTERNAL_CSS_IMPORT_RE, (_m, u1, u2, u3, u4, u5) => {
+        const raw = String(u1 || u2 || u3 || u4 || u5 || "").trim();
+        const href = raw.startsWith("//") ? `https:${raw}` : raw;
+        if (href && /^https?:\/\//i.test(href) && !seen.has(href)) {
+            seen.add(href);
+            const escaped = href.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+            out.push(`<link rel="stylesheet" href="${escaped}" media="print" onload="this.media='all'" data-wc-external-font />`);
+        }
+        return "";
+    });
+    return out;
+}
+
+/**
+ * Prevents non-premultiplied semi-transparent WebGL shaders (`getContext('webgl2', { alpha: true })`
+ * without `premultipliedAlpha: false`) from blowing out to solid `#FFFFFF` white in live Preview/Interact mode.
+ */
+export const WEBGL_PREMULTIPLIED_ALPHA_GUARD_SCRIPT =
+    `<script data-wc-webgl-guard="1">(function(){try{var p=HTMLCanvasElement.prototype,o=p.getContext;if(!o||o.__wcWglGuard)return;var w=function(t,a){if((t==="webgl"||t==="webgl2"||t==="experimental-webgl")&&a&&typeof a==="object"&&a.alpha!==false&&a.premultipliedAlpha===undefined){var n=Object.assign({},a,{premultipliedAlpha:false});return o.call(this,t,n);}return o.call(this,t,a);};w.__wcWglGuard=true;p.getContext=w;}catch(_){}})();<\/script>`;
 
 /** Rewrites Tailwind Play CDN references (or local paths) to the absolute local runtime URL so srcdoc iframes work 100% offline. */
 export function resolveLocalTailwindSrc(src) {

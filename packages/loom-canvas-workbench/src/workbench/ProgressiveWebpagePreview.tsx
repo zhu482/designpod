@@ -74,6 +74,13 @@ export function ProgressiveWebpagePreview({
   const latestHtmlRef = React.useRef(html);
   latestHtmlRef.current = html;
 
+  const foldHeight = presentation
+    ? DECK_DESIGN_HEIGHT
+    : viewportWidth <= 420
+      ? 844
+      : viewportWidth <= 900
+        ? 1024
+        : DEFAULT_WEB_DESIGN_HEIGHT;
   const designWidth = presentation ? DECK_DESIGN_WIDTH : viewportWidth;
   const designHeight = presentation ? DECK_DESIGN_HEIGHT : webHeight;
 
@@ -100,52 +107,55 @@ export function ProgressiveWebpagePreview({
     return () => observer.disconnect();
   }, []);
 
-  const measureDocumentHeight = React.useCallback((doc: Document) => {
-    if (measuringRef.current) return;
-    const rawHtml = latestHtmlRef.current;
-    // Skip height expansion while an author <style> block is still mid-stream/unclosed,
-    // otherwise raw unstyled DOM/SVGs temporarily inflate scrollHeight far past the styled page.
-    const styleOpens = rawHtml.match(/<style\b/gi)?.length ?? 0;
-    const styleCloses = rawHtml.match(/<\/style>/gi)?.length ?? 0;
-    if (styleOpens > styleCloses) return;
-    const frame = frameRef.current;
-    measuringRef.current = true;
-    try {
-      // Probe at fold height (900px) synchronously before paint so 100vh rules and
-      // documentElement.scrollHeight (>= iframe.clientHeight) never ratchet upward.
-      if (frame) {
-        frame.style.height = `${DEFAULT_WEB_DESIGN_HEIGHT}px`;
+  const measureDocumentHeight = React.useCallback(
+    (doc: Document) => {
+      if (measuringRef.current) return;
+      const rawHtml = latestHtmlRef.current;
+      // Skip height expansion while an author <style> block is still mid-stream/unclosed,
+      // otherwise raw unstyled DOM/SVGs temporarily inflate scrollHeight far past the styled page.
+      const styleOpens = rawHtml.match(/<style\b/gi)?.length ?? 0;
+      const styleCloses = rawHtml.match(/<\/style>/gi)?.length ?? 0;
+      if (styleOpens > styleCloses) return;
+      const frame = frameRef.current;
+      measuringRef.current = true;
+      try {
+        // Probe at fold height synchronously before paint so 100vh rules and
+        // documentElement.scrollHeight (>= iframe.clientHeight) never ratchet upward.
+        if (frame) {
+          frame.style.height = `${foldHeight}px`;
+        }
+        const bodyH = Math.max(
+          doc.body?.scrollHeight ?? 0,
+          doc.documentElement?.scrollHeight ?? 0,
+          foldHeight,
+        );
+        const clamped = Math.min(Math.max(foldHeight, Math.round(bodyH)), 16000);
+        if (frame) {
+          frame.style.height = `${clamped}px`;
+        }
+        setWebHeight((prev) => (Math.abs(prev - clamped) <= 16 ? prev : clamped));
+        heightCbRef.current?.(clamped);
+      } catch {
+        // Ignore measurement errors during unload.
+      } finally {
+        measuringRef.current = false;
       }
-      const bodyH = Math.max(
-        doc.body?.scrollHeight ?? 0,
-        doc.documentElement?.scrollHeight ?? 0,
-        DEFAULT_WEB_DESIGN_HEIGHT,
-      );
-      const clamped = Math.min(Math.max(DEFAULT_WEB_DESIGN_HEIGHT, Math.round(bodyH)), 16000);
-      if (frame) {
-        frame.style.height = `${clamped}px`;
-      }
-      setWebHeight((prev) => (Math.abs(prev - clamped) <= 16 ? prev : clamped));
-      heightCbRef.current?.(clamped);
-    } catch {
-      // Ignore measurement errors during unload.
-    } finally {
-      measuringRef.current = false;
-    }
-  }, []);
+    },
+    [foldHeight],
+  );
 
   React.useEffect(() => {
     if (!frameReady) return;
     const doc = frameRef.current?.contentDocument;
     if (!doc) return;
-    morphProgressiveDocument(doc, html, imageSlots);
+    morphProgressiveDocument(doc, html, imageSlots, { foldHeight });
 
     if (!presentation) {
       const raf = requestAnimationFrame(() => measureDocumentHeight(doc));
       return () => cancelAnimationFrame(raf);
     }
     return undefined;
-  }, [frameReady, html, imageSlots, presentation, measureDocumentHeight]);
+  }, [frameReady, html, imageSlots, presentation, foldHeight, measureDocumentHeight]);
 
   // Keep streaming height synced when images load or fonts settle inside the live iframe.
   React.useEffect(() => {

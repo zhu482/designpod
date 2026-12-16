@@ -1,5 +1,13 @@
 import { themeHead } from "../../core/theme.js";
-import { isExternalLinkTag, resolveLocalTailwindSrc, stripExternalCssImports, tailwindTag } from "../../core/config-file.js";
+import {
+    extractExternalCssImportLinks,
+    isExternalLinkTag,
+    resolveLocalTailwindSrc,
+    stripExternalCssImports,
+    tailwindTag,
+    toNonBlockingLinkTag,
+    WEBGL_PREMULTIPLIED_ALPHA_GUARD_SCRIPT,
+} from "../../core/config-file.js";
 import { INTERACT_MARK, INTERACT_SCRIPT } from "../../core/interactions.js";
 import { MOTION_MARK, MOTION_SCRIPT } from "../../core/animation-triggers.js";
 import { MODEL_MARK, MODEL_SCRIPT, withModelScript } from "../../core/model3d.js";
@@ -156,7 +164,7 @@ export function parseComponentSource(code) {
  * Where a frame follows its content (the editor's canvas), a screen is the device's for that width instead (as the wireframe tiles
  * and the Interact tool show it): 800 tall on a desktop, 1024 on a tablet, 844 on a phone.
  */
-export const screenHeightFor = (w) => (w >= 1024 ? 800 : w >= 768 ? 1024 : 844);
+export const screenHeightFor = (w) => (w >= 1024 ? 900 : w >= 768 ? 1024 : 844);
 const SCREEN_SIZED = ["h-screen", "min-h-screen", "max-h-screen", "h-dvh", "min-h-dvh", "max-h-dvh", "h-svh", "min-h-svh", "max-h-svh", "h-lvh", "min-h-lvh", "max-h-lvh", "h-[100vh]", "min-h-[100vh]", "h-[100dvh]", "min-h-[100dvh]"];
 export function screenHeightCss(px) {
     return SCREEN_SIZED.map((c) => `.${c.replace(/[[\]]/g, "\\$&")}{${c.startsWith("min-") ? "min-height" : c.startsWith("max-") ? "max-height" : "height"}:${px}px !important}`).join("");
@@ -234,8 +242,10 @@ export function buildPreviewDocument(parsed, { width, fixedScreen = false, theme
     } else if (!parsed.hasTailwindScript && resolvedTheme) {
         head.push(theme ? themeHead(theme) : themeMarkup());
     }
-    head.push(...parsed.links.filter((tag) => !isExternalLinkTag(tag)));
+    head.push(WEBGL_PREMULTIPLIED_ALPHA_GUARD_SCRIPT);
+    head.push(...parsed.links.map((tag) => (isExternalLinkTag(tag) ? toNonBlockingLinkTag(tag) : tag)));
     parsed.styles.forEach((s) => {
+        head.push(...extractExternalCssImportLinks(s.text));
         const type = s.type ? ` type="${escapeAttr(s.type)}"` : "";
         head.push(`<style${type}>${stripExternalCssImports(s.text).replace(/<\/style/gi, "<\\/style")}</style>`);
     });
@@ -259,7 +269,7 @@ export function buildPreviewDocument(parsed, { width, fixedScreen = false, theme
 <html>
 <head>
 ${head.join("\n")}
-<style>html,body{margin:0}${still ? "*,*::before,*::after{transition:none!important;animation:none!important}" : ""}${fixedScreen ? screenHeightCss(screenHeightFor(width || 1280)) : ""}</style>
+<style>html,body{margin:0}${still ? "*,*::before,*::after{transition:none!important;animation:none!important}" : ""}${fixedScreen ? screenHeightCss(screenHeightFor(width || 1440)) : ""}</style>
 </head>
 <body${bodyAttrs}>
 ${parsed.markup}

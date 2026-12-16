@@ -4924,7 +4924,7 @@ export class LoomCanvasStore {
     const clean = sanitizeWorkspaceRelativePath(relPath) ?? relPath.replaceAll("\\", "/");
     const cleanVariant = variant?.trim() ? `::${variant.trim()}` : "";
     const hash = createHash("sha1")
-      .update(`v2::${clean}${cleanVariant}`)
+      .update(`v3::${clean}${cleanVariant}`)
       .digest("hex")
       .slice(0, 16);
     const stamp = Math.max(0, Math.floor(Number.isFinite(mtimeMs) ? mtimeMs : 0));

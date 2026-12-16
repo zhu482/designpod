@@ -71,7 +71,7 @@ export function agentMain() {
     // The page gets a white backdrop (what the editor shows behind it anyway; any background the design sets wins): the dashed outlines of
     // what the selection holds are drawn by inverting what is under them, and over a transparent page there is nothing to invert, so they
     // stayed white on white. Now they are black on light pages and white on dark ones.
-    stillStyle.textContent = "*, *::before, *::after { transition: none !important; animation: none !important; } html { scrollbar-width: none; } html::-webkit-scrollbar { display: none; } :where(html) { background-color: #fff; }";
+    stillStyle.textContent = "*, *::before, *::after { transition: none !important; animation: none !important; } html { scrollbar-width: none; } html::-webkit-scrollbar { display: none; } :where(html) { background-color: #fff; } [data-reveal]:not([aria-hidden='true']):not([hidden]):not(.is-hidden), [data-aos]:not([aria-hidden='true']):not([hidden]):not(.is-hidden), [data-scroll]:not([aria-hidden='true']):not([hidden]):not(.is-hidden), .reveal:not([aria-hidden='true']):not([hidden]):not(.is-hidden), .reveal-up:not([aria-hidden='true']):not([hidden]):not(.is-hidden), .reveal-item:not([aria-hidden='true']):not([hidden]):not(.is-hidden), .fade-up:not([aria-hidden='true']):not([hidden]):not(.is-hidden), .fade-in:not([aria-hidden='true']):not([hidden]):not(.is-hidden), .scroll-reveal:not([aria-hidden='true']):not([hidden]):not(.is-hidden), .animate-on-scroll:not([aria-hidden='true']):not([hidden]):not(.is-hidden), .stagger-item:not([aria-hidden='true']):not([hidden]):not(.is-hidden) { opacity: 1 !important; transform: none !important; visibility: visible !important; }";
     document.head.appendChild(stillStyle);
     // Screen-sized content (min-h-screen, h-screen, 100vh) is the device's screen tall, not the frame's: the frame follows its content,
     // so two screen-tall blocks would grow it, and themselves, without end (playground/component-source.js says more; same rules).
@@ -79,7 +79,7 @@ export function agentMain() {
     screenStyle.setAttribute("data-wc-agent-style", "");
     const SCREEN_SIZED = ["h-screen", "min-h-screen", "max-h-screen", "h-dvh", "min-h-dvh", "max-h-dvh", "h-svh", "min-h-svh", "max-h-svh", "h-lvh", "min-h-lvh", "max-h-lvh", "h-[100vh]", "min-h-[100vh]", "h-[100dvh]", "min-h-[100dvh]"];
     const fitScreen = () => {
-        const w = innerWidth, px = w >= 1024 ? 800 : w >= 768 ? 1024 : 844;
+        const w = innerWidth, px = w >= 1024 ? 900 : w >= 768 ? 1024 : 844;
         screenStyle.textContent = SCREEN_SIZED.map((c) => `.${c.replace(/[[\]]/g, "\\$&")}{${c.startsWith("min-") ? "min-height" : c.startsWith("max-") ? "max-height" : "height"}:${px}px !important}`).join("");
     };
     fitScreen();

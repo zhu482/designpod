@@ -332,4 +332,46 @@ describe("deck-codec stage & slide style preservation", () => {
         ?.classList.contains("loom-deck-stage"),
     ).toBe(true);
   });
+
+  it("preserves authored <body> background/theme classes and non-framing inline styles across single-slide, print, and serialized outputs", () => {
+    const BODY_STYLED_DECK = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>暖纸画册</title>
+  <style>.loom-slide { display: none; } .loom-slide.is-active { display: block; }</style>
+</head>
+<body class="bg-[#F6F1EA] text-[#1D1B18] antialiased" style="font-family: Georgia, serif; margin: 24px; overflow: auto;">
+  <main class="loom-deck-stage">
+    <section class="loom-slide is-active" data-loom-slide="1"><h1>封面</h1></section>
+    <section class="loom-slide" data-loom-slide="2"><h2>目录</h2></section>
+  </main>
+</body>
+</html>`;
+
+    const deck = parsePresentationDeck(BODY_STYLED_DECK, "暖纸画册", "zh-CN");
+    expect(deck.bodyClassAttr).toBe("bg-[#F6F1EA] text-[#1D1B18] antialiased");
+    expect(deck.bodyStyleAttr).toBe("font-family: Georgia, serif");
+
+    const single = buildSingleSlideDocument(deck, deck.slides[0]!);
+    const singleDoc = new DOMParser().parseFromString(single, "text/html");
+    expect(singleDoc.body.className).toContain("bg-[#F6F1EA]");
+    expect(singleDoc.body.getAttribute("style")).toContain("font-family: Georgia, serif");
+    expect(singleDoc.body.getAttribute("style")).toContain("width:1280px;height:720px");
+
+    const printable = buildPrintableDeckHtml(deck, "zh-CN");
+    const printDoc = new DOMParser().parseFromString(printable, "text/html");
+    expect(printDoc.body.className).toContain("bg-[#F6F1EA]");
+    expect(printDoc.head.querySelector("style[data-loom-print-runtime]")?.textContent).not.toMatch(
+      /\.loom-print-slide\s*\{[^}]*background:\s*#ffffff/,
+    );
+
+    const serialized = serializePresentationDeck(deck, "zh-CN");
+    const serDoc = new DOMParser().parseFromString(serialized, "text/html");
+    expect(serDoc.body.className).toContain("bg-[#F6F1EA]");
+    expect(serDoc.body.getAttribute("style")).toContain("font-family: Georgia, serif");
+    expect(serDoc.head.querySelector("style[data-loom-deck-runtime]")?.textContent).not.toMatch(
+      /\.loom-slide\s*\{[^}]*background:\s*#ffffff/,
+    );
+  });
 });

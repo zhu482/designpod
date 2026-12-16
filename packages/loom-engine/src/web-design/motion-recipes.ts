@@ -66,7 +66,7 @@ export const DESIGNPOD_MOTION_RECIPES: readonly LoomMotionRecipe[] = [
       "Zero-external-asset native WebGL2 GLSL fragment shader strictly locked to monochrome/brand physical materials (brushed liquid titanium, warm ceramic light-folds, darkroom single-hue glass refraction, or 1-bit Bayer print dither) — strictly NO purple-blue aurora clouds.",
     webpageBlueprint: [
       "### 招牌创意引擎：WebGL2 单色物理光学着色器 + 克制实心/微玻璃活产品台（零外部素材依赖）",
-      "- **原生单文件 WebGL2 片元着色器（`<canvas>` 铺满底层 `fixed inset: 0; z-index: 0`，含 WebGL1/CSS 无损降级）**：基于 domain-warped FBM 与解析法线渲染宽阔有雕塑感的实时物理光影；传入 `u_time`、`u_resolution`、`u_mouse`（0.08 阻尼追踪）、`u_scroll` 与 `u_mode`。",
+      "- **原生单文件 WebGL2 片元着色器（`<canvas>` 铺满底层 `fixed inset: 0; z-index: 0`，含 WebGL1/CSS 无损降级）**：基于 domain-warped FBM 与解析法线渲染宽阔有雕塑感的实时物理光影；传入 `u_time`、`u_resolution`、`u_mouse`（0.08 阻尼追踪）、`u_scroll` 与 `u_mode`。**透明度混合铁律**：凡调用 `getContext('webgl2'/'webgl', { alpha: true })` 必须显式传入 `premultipliedAlpha: false`（或输出预乘色 `vec4(col * a, a)` / 不透明 `alpha: false`），严禁在默认 `premultipliedAlpha: true` 下输出未预乘半透明 `vec4(col, 0.55)`（会导致浅色底过曝发白）；且各分段背景应与底层光影自然衔接，避免不透明首屏紧接透明第二屏造成硬截缝。",
       "- **严格反 AI 蓝紫铁律（`never violet`）**：**严禁青+蓝+紫三色极光/霓虹彩雾！**若绑定了 `DESIGN.md`，着色器底色与光带必须严格吃进该品牌的底色与唯一强调色；无设计系统时只允许在 4 套克制物理色域内切换：「暗室液态暖钛银（炭黑 `#0A0A0B` × 暖银 `#E4DFD3`）」「暖白纸墨柔光（`#F4F2EC` × 陶土砂 `#C85A32`）」「暗房单色光学玻璃（纯黑 × 单色琥珀或纯白折射）」「1-bit 黑白印刷网点抖动」。",
       "- **静默外壳 + 唯一焦点**：导航、按钮、面板边界全部走单一微调中性灰阶与 6%–10% 低透细线（禁发光蓝边、禁彩色投影、禁科幻 HUD 假参数角标）；中文主标采用 `400/500` **纯色主文字**（**严禁渐变文字**）。",
     ].join("\n"),
@@ -325,7 +325,11 @@ export function resolveMotionRecipe(input: {
       tier,
       surface,
       recipe,
-      pickLoomText(locale, `显式指定招牌引擎 ${recipe.id}`, `Explicitly selected recipe ${recipe.id}`),
+      pickLoomText(
+        locale,
+        `显式指定招牌引擎 ${recipe.id}`,
+        `Explicitly selected recipe ${recipe.id}`,
+      ),
       paletteHint,
       locale,
     );

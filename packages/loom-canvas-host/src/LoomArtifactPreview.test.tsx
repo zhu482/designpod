@@ -16,6 +16,7 @@ vi.mock("./whiteboard", () => ({
 import { serializeDocumentHtml } from "../../loom-canvas-workbench/src/workbench/webpage-dom-editor";
 import {
   createLoomCanvasUiHost,
+  hasUnpremultipliedWebglShader,
   measureLiveWebDocumentSize,
   stabilizeLiveCanvasIframeDocument,
 } from "./LoomCanvasUiHost";
@@ -441,11 +442,69 @@ describe("LoomArtifactPreview single-live static screenshot policy", () => {
       const serialized = serializeDocumentHtml(document);
       expect(serialized).not.toContain("data-loom-canvas-stabilizer");
       expect(serialized).not.toContain("data-loom-vh-id");
+      expect(serialized).not.toContain("data-loom-canvas-backdrop");
+      expect(serialized).not.toContain("data-loom-webgl-overexposed");
       expect(serialized).toContain("min-height:100vh");
     } finally {
       document.querySelector("style[data-loom-canvas-stabilizer]")?.remove();
       styleEl.remove();
       section.remove();
+    }
+  });
+
+  it("detects unpremultiplied semi-transparent WebGL shaders without flagging premultiplied or opaque outputs", () => {
+    expect(hasUnpremultipliedWebglShader("void main() { outColor = vec4(col, 0.55); }")).toBe(true);
+    expect(hasUnpremultipliedWebglShader("void main() { gl_FragColor = vec4(base, .72); }")).toBe(
+      true,
+    );
+    expect(
+      hasUnpremultipliedWebglShader("void main() { outColor = vec4(col * 0.55, 0.55); }"),
+    ).toBe(false);
+    expect(hasUnpremultipliedWebglShader("void main() { outColor = vec4(col, 1.0); }")).toBe(false);
+  });
+
+  it("reveals scroll-reveal sections, expands fixed backdrops, and hides overexposed premultiplied WebGL canvases cleanly", () => {
+    const backdrop = document.createElement("div");
+    backdrop.className = "optics-fallback";
+    backdrop.style.cssText = "position:fixed;inset:0;z-index:0;opacity:1;";
+    backdrop.getBoundingClientRect = () =>
+      ({ width: 1440, height: 900, top: 0, left: 0, right: 1440, bottom: 900 }) as DOMRect;
+
+    const canvas = document.createElement("canvas");
+    canvas.id = "optics-canvas";
+    canvas.style.cssText = "position:fixed;inset:0;z-index:0;opacity:0.72;";
+    const fakeProgram = {};
+    const fakeShader = {};
+    const fakeGl = {
+      CURRENT_PROGRAM: 1,
+      getContextAttributes: () => ({ alpha: true, premultipliedAlpha: true }),
+      getParameter: () => fakeProgram,
+      getAttachedShaders: () => [fakeShader],
+      getShaderSource: () => "void main() { outColor = vec4(col, 0.55); }",
+    };
+    canvas.getContext = vi.fn((kind: string) =>
+      kind === "webgl2" ? fakeGl : null,
+    ) as unknown as typeof canvas.getContext;
+
+    document.body.appendChild(backdrop);
+    document.body.appendChild(canvas);
+
+    try {
+      stabilizeLiveCanvasIframeDocument(document, 900);
+      const stabilizer = document.querySelector("style[data-loom-canvas-stabilizer]");
+      expect(stabilizer?.textContent).toContain(
+        ".reveal:not([aria-hidden='true']):not([hidden]):not(.is-hidden)",
+      );
+      expect(backdrop.getAttribute("data-loom-canvas-backdrop")).toBe("1");
+      expect(canvas.getAttribute("data-loom-webgl-overexposed")).toBe("1");
+
+      const serialized = serializeDocumentHtml(document);
+      expect(serialized).not.toContain("data-loom-canvas-backdrop");
+      expect(serialized).not.toContain("data-loom-webgl-overexposed");
+    } finally {
+      document.querySelector("style[data-loom-canvas-stabilizer]")?.remove();
+      backdrop.remove();
+      canvas.remove();
     }
   });
 

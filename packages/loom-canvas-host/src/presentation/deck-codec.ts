@@ -51,6 +51,10 @@ export interface LoomPresentationDeck {
   title: string;
   headMarkup: string;
   aspectRatio?: LoomPresentationAspectRatioId | undefined;
+  /** Preserved non-framing classes from the deck's `<body>` (e.g. Tailwind theme/bg/text/font tokens). */
+  bodyClassAttr?: string | undefined;
+  /** Preserved non-framing inline styles from the deck's `<body>` (e.g. background/color/font/CSS vars). */
+  bodyStyleAttr?: string | undefined;
   stageClassAttr?: string | undefined;
   stageStyleAttr?: string | undefined;
   /** True when the source deck's `<main class="loom-deck-stage">` carries authored `.loom-deck-stage` CSS rules (such as slide canvas background/tokens). */
@@ -237,6 +241,57 @@ function readSpeakerNotes(el: Element): string {
   return aside?.textContent?.trim() ?? "";
 }
 
+const BODY_FRAMING_STYLE_KEYS = new Set([
+  "margin",
+  "margin-top",
+  "margin-right",
+  "margin-bottom",
+  "margin-left",
+  "padding",
+  "padding-top",
+  "padding-right",
+  "padding-bottom",
+  "padding-left",
+  "width",
+  "height",
+  "min-width",
+  "max-width",
+  "min-height",
+  "max-height",
+  "overflow",
+  "overflow-x",
+  "overflow-y",
+  "display",
+  "position",
+]);
+
+function extractPreservedBodyStyle(rawStyle: string | null): string {
+  return (rawStyle || "")
+    .split(";")
+    .map((part) => part.trim())
+    .filter((part) => {
+      if (!part) return false;
+      const colon = part.indexOf(":");
+      if (colon < 0) return false;
+      const prop = part.slice(0, colon).trim().toLowerCase();
+      return !BODY_FRAMING_STYLE_KEYS.has(prop);
+    })
+    .join("; ");
+}
+
+function hasBodyBackgroundToken(classAttr?: string, styleAttr?: string): boolean {
+  if (styleAttr && /\bbackground(?:-color|-image)?\s*:/i.test(styleAttr)) return true;
+  if (
+    classAttr &&
+    /(?:^|\s)bg-(?!clip-|origin-|repeat|no-repeat|cover|contain|center|top|bottom|left|right|fixed|local|scroll)/i.test(
+      classAttr,
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export function parsePresentationDeck(
   rawHtml: string,
   fallbackTitle?: string,
@@ -260,6 +315,9 @@ export function parsePresentationDeck(
   const aspectRatio = resolveAspectRatioId(doc);
   const headMarkup = collectHeadMarkup(doc);
   const candidates = detectSlideElements(doc);
+
+  const bodyClassAttr = (doc.body.getAttribute("class") || "").trim();
+  const bodyStyleAttr = extractPreservedBodyStyle(doc.body.getAttribute("style"));
 
   if (candidates.length > 0) {
     let stageClassAttr = "";
@@ -335,6 +393,8 @@ export function parsePresentationDeck(
       title,
       headMarkup,
       aspectRatio,
+      ...(bodyClassAttr ? { bodyClassAttr } : {}),
+      ...(bodyStyleAttr ? { bodyStyleAttr } : {}),
       ...(stageClassAttr ? { stageClassAttr } : {}),
       ...(stageStyleAttr ? { stageStyleAttr } : {}),
       ...(hasDeckStage ? { hasDeckStage: true } : {}),
@@ -375,7 +435,13 @@ export function parsePresentationDeck(
 export function buildSingleSlideDocument(
   deck: Pick<
     LoomPresentationDeck,
-    "headMarkup" | "aspectRatio" | "stageClassAttr" | "stageStyleAttr" | "hasDeckStage"
+    | "headMarkup"
+    | "aspectRatio"
+    | "bodyClassAttr"
+    | "bodyStyleAttr"
+    | "stageClassAttr"
+    | "stageStyleAttr"
+    | "hasDeckStage"
   >,
   slide: LoomPresentationSlide,
 ): string {
@@ -400,6 +466,8 @@ export function buildSingleSlideDocument(
     ? `<div data-loom-slide-stage="1"${stageClassAttr} style="width:${width}px;height:${height}px;position:relative;overflow:hidden;box-sizing:border-box;${stageStyle}">${slideContent}</div>`
     : slideContent;
 
+  const bodyClass = deck.bodyClassAttr ? ` class="${escapeAttr(deck.bodyClassAttr)}"` : "";
+  const bodyCustomStyle = deck.bodyStyleAttr ? `${escapeAttr(deck.bodyStyleAttr)};` : "";
   return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -449,7 +517,7 @@ export function buildSingleSlideDocument(
     }
   </style>
 </head>
-<body style="margin:0;padding:0;width:${width}px;height:${height}px;overflow:hidden;display:block;">
+<body${bodyClass} style="${bodyCustomStyle}margin:0;padding:0;width:${width}px;height:${height}px;overflow:hidden;display:block;">
 ${inner}
 </body>
 </html>`;
@@ -569,6 +637,9 @@ export function buildPrintableDeckHtml(deck: LoomPresentationDeck, locale?: stri
     })
     .join("\n");
 
+  const hasBodyBg = hasBodyBackgroundToken(deck.bodyClassAttr, deck.bodyStyleAttr);
+  const bodyClass = deck.bodyClassAttr ? ` class="${escapeAttr(deck.bodyClassAttr)}"` : "";
+  const bodyStyleAttr = deck.bodyStyleAttr ? ` style="${escapeAttr(deck.bodyStyleAttr)}"` : "";
   const docLang = isZhLocale(locale) ? "zh-CN" : "en";
   return `<!DOCTYPE html>
 <html lang="${docLang}">
@@ -581,10 +652,12 @@ export function buildPrintableDeckHtml(deck: LoomPresentationDeck, locale?: stri
       size: ${(width / 96).toFixed(4)}in ${(height / 96).toFixed(4)}in;
       margin: 0;
     }
+    :where(html, body) {
+      background: #ffffff;
+    }
     html, body {
       margin: 0;
       padding: 0;
-      background: #ffffff;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
@@ -600,7 +673,7 @@ export function buildPrintableDeckHtml(deck: LoomPresentationDeck, locale?: stri
       margin: 0 !important;
       transform: none !important;
       box-shadow: none !important;
-      ${includeDeckStage || deck.stageClassAttr || deck.stageStyleAttr ? "" : "background: #ffffff;"}
+      ${includeDeckStage || deck.stageClassAttr || deck.stageStyleAttr || hasBodyBg ? "" : "background: #ffffff;"}
     }
     .loom-print-slide:last-child {
       page-break-after: auto;
@@ -620,7 +693,7 @@ export function buildPrintableDeckHtml(deck: LoomPresentationDeck, locale?: stri
     }
   </style>
 </head>
-<body>
+<body${bodyClass}${bodyStyleAttr}>
 ${pages}
 </body>
 </html>`;
@@ -641,11 +714,15 @@ export function serializePresentationDeck(
   const nextLabel = pickLocaleText(locale, "下一页", "Next");
 
   const activeClasses = resolveDeckActiveClasses(deck.headMarkup);
+  const hasBodyBg = hasBodyBackgroundToken(deck.bodyClassAttr, deck.bodyStyleAttr);
+  const bodyClass = deck.bodyClassAttr ? ` class="${escapeAttr(deck.bodyClassAttr)}"` : "";
+  const bodyStyleAttr = deck.bodyStyleAttr ? ` style="${escapeAttr(deck.bodyStyleAttr)}"` : "";
   const hasStageBackground = Boolean(
     deck.stageClassAttr ||
       deck.stageStyleAttr ||
       deck.hasDeckStage ||
-      hasAuthoredDeckStageCss(deck.headMarkup),
+      hasAuthoredDeckStageCss(deck.headMarkup) ||
+      hasBodyBg,
   );
   const slideSections = safeSlides
     .map((slide, index) => {
@@ -681,13 +758,15 @@ export function serializePresentationDeck(
   <title>${escapeText(deck.title || pickLocaleText(locale, "未命名演示", "Untitled Presentation"))}</title>
   ${deck.headMarkup}
   <style data-loom-deck-runtime="1">
+    :where(html, body) {
+      background: #141414;
+    }
     html, body {
       margin: 0;
       padding: 0;
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #141414;
     }
     .loom-deck-stage {
       position: relative;
@@ -744,7 +823,7 @@ export function serializePresentationDeck(
     }
   </style>
 </head>
-<body>
+<body${bodyClass}${bodyStyleAttr}>
   <main class="loom-deck-stage">
 ${slideSections}
   </main>

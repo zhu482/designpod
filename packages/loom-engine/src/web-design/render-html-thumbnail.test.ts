@@ -79,6 +79,32 @@ describe("prepareThumbnailHtml", () => {
       `<link rel="stylesheet" href="https://example.com/print.css" media="print">`,
     );
   });
+
+  it("injects WebGL premultiplied-alpha guard, reveals scroll-reveal blocks, and converts blocking @import fonts", () => {
+    const rawHtml = `<!doctype html>
+<html>
+  <head>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Newsreader:wght@400;600&display=swap");
+      .reveal { opacity: 0; }
+    </style>
+  </head>
+  <body><canvas id="optics"></canvas><section class="reveal">Shown</section></body>
+</html>`;
+
+    const prepared = prepareThumbnailHtml(rawHtml, {
+      absPath: "/tmp/ws/outputs/pages/page.html",
+      workspaceDir: "/tmp/ws",
+    });
+
+    expect(prepared).toContain('data-loom-thumb-webgl-guard="1"');
+    expect(prepared).toContain("premultipliedAlpha:false");
+    expect(prepared).toContain(
+      `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:wght@400;600&amp;display=swap" media="print" onload="this.media='all'" />`,
+    );
+    expect(prepared).not.toContain("@import url(");
+    expect(prepared).toContain(".reveal:not([aria-hidden='true']):not([hidden]):not(.is-hidden)");
+  });
 });
 
 describe("renderHtmlThumbnailsToBuffers warm pool, priority, abort & dual JPEG", () => {
@@ -219,15 +245,20 @@ describe("renderHtmlThumbnailsToBuffers warm pool, priority, abort & dual JPEG",
         expect(shot.args).toContain("jpeg");
       }
 
-      // Settle script uses window.scrollTo instead of element.scrollIntoView so
-      // nested overflow:hidden/clip containers (like Figma chat panels) never scroll.
+      // Settle scripts use window.scrollTo (never scrollIntoView), and full-page capture expands fixed backdrops.
       const evalCalls = calls.filter((c) => c.args[0] === "eval");
       expect(evalCalls.length).toBeGreaterThanOrEqual(4);
-      for (const ev of evalCalls) {
+      const settleCalls = evalCalls.filter((ev) => (ev.args[1] ?? "").includes("document.images"));
+      expect(settleCalls.length).toBeGreaterThanOrEqual(4);
+      for (const ev of settleCalls) {
         const script = ev.args[1] ?? "";
         expect(script).not.toContain("scrollIntoView");
         expect(script).toContain("window.scrollTo");
       }
+      const backdropExpandCalls = evalCalls.filter((ev) =>
+        (ev.args[1] ?? "").includes('cs.position !== "fixed"'),
+      );
+      expect(backdropExpandCalls.length).toBeGreaterThanOrEqual(1);
 
       // Disposing closes both warm sessions cleanly.
       await disposeThumbnailWorkers(fakeRunner);

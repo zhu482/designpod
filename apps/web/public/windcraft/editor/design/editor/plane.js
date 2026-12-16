@@ -23,17 +23,22 @@ export const intrinsicWidthOf = (d = docs.get(S.curKey)) => {
     const w = p && Number(p.intrinsicWidth);
     return Number.isFinite(w) && w >= 320 && w <= 8000 ? Math.round(w) : null;
 };
+const MIN_FULL_BLEED_DESKTOP_W = 1200;
 const isDesktopPreset = () => S.vpPreset === "1280" || S.vpPreset === "fill";
 export const isFixedDesktop = (d = docs.get(S.curKey)) =>
     isWebUnified() && isDesktopPreset() && intrinsicWidthOf(d) !== null;
 const isFullBleedDesktop = (d = docs.get(S.curKey)) =>
-    isWebUnified() && isDesktopPreset() && intrinsicWidthOf(d) === null;
+    isWebUnified() &&
+    isDesktopPreset() &&
+    intrinsicWidthOf(d) === null &&
+    (canvas.clientWidth === 0 || canvas.clientWidth >= MIN_FULL_BLEED_DESKTOP_W);
 const singlePageTop = () => (isPresentationMode() ? PPT_TOP : isWebUnified() ? (isFixedDesktop() ? FIXED_TOP : 0) : SP_TOP);
 const singlePageSide = () => (isWebUnified() ? (isFixedDesktop() ? FIXED_SIDE : 0) : SP_SIDE);
 const singlePageBottom = () => (isPresentationMode() ? PPT_BOTTOM : isWebUnified() ? (isFixedDesktop() ? FIXED_BOTTOM : 0) : SP_BOTTOM);
 export const fillViewportWidth = () =>
     canvas.clientWidth > 0 ? Math.max(360, Math.round(canvas.clientWidth - (isWebUnified() ? 0 : 32))) : DEFAULT_W;
-export const desktopWidthFor = (d = docs.get(S.curKey)) => intrinsicWidthOf(d) ?? fillViewportWidth();
+export const desktopWidthFor = (d = docs.get(S.curKey)) =>
+    intrinsicWidthOf(d) ?? (canvas.clientWidth >= MIN_FULL_BLEED_DESKTOP_W ? fillViewportWidth() : DEFAULT_W);
 export const view = { x: 0, y: 0, z: 1 };
 export const canvas = $("canvas");
 
@@ -53,16 +58,19 @@ export function setPresentationSize(w, h) {
 export const widthOf = (d) => (isPresentationMode() ? pptSize.w : (d.board && d.board.w) || d.frameW || intrinsicWidthOf(d) || DEFAULT_W);
 export const curWidth = () => widthOf(docs.get(S.curKey));
 /** A device's screen height for a frame width (desktop, tablet, phone): the live page (Interact) is shown on a screen that size. */
-export const deviceHeight = (w) => (w >= 1024 ? 800 : w >= 768 ? 1024 : 844);
+export const deviceHeight = (w) => (w >= 1024 ? 900 : w >= 768 ? 1024 : 844);
 function previewHeightFor(d) {
     const w = widthOf(d);
     const base = deviceHeight(w);
     if (!isWebUnified()) return base;
     const W = canvas.clientWidth || 0;
     const H = canvas.clientHeight || 0;
-    if (isFixedDesktop(d) && W > 0 && H > 0 && w > 0) {
-        const fitZ = Math.min(1, Math.max(MIN_Z, (W - FIXED_SIDE * 2) / w));
-        const availH = Math.max(0, H - FIXED_TOP - FIXED_BOTTOM);
+    if (W > 0 && H > 0 && w > 0 && (isFixedDesktop(d) || (isDesktopPreset() && W < w))) {
+        const side = singlePageSide();
+        const top = singlePageTop();
+        const bottom = singlePageBottom();
+        const fitZ = Math.min(1, Math.max(MIN_Z, (W - side * 2) / w));
+        const availH = Math.max(0, H - top - bottom);
         return Math.max(base, Math.round(availH / fitZ));
     }
     return Math.max(base, H);
@@ -237,7 +245,7 @@ export function layout() {
     }
     if (isSinglePage() && curDoc && !curDoc.manualWidth && (S.vpPreset === "fill" || isDesktopPreset()) && !isPresentationMode()) {
         const intrinsic = intrinsicWidthOf(curDoc);
-        const targetW = intrinsic ?? (canvas.clientWidth > 0 ? fillViewportWidth() : null);
+        const targetW = intrinsic ?? (canvas.clientWidth >= MIN_FULL_BLEED_DESKTOP_W ? fillViewportWidth() : DEFAULT_W);
         if (targetW && widthOf(curDoc) !== targetW) {
             curDoc.board = { ...(curDoc.board || { x: 0, y: 0 }), w: targetW };
             delete curDoc.board.h;

@@ -58,21 +58,24 @@ export const PROGRESSIVE_IFRAME_SHELL_HTML = `<!DOCTYPE html>
     }
     /* Streaming-only visibility guard: scripts are stripped mid-stream, so keep scroll-reveal
        blocks visible immediately instead of leaving below-the-fold sections stuck at opacity: 0. */
-    [data-reveal],
-    [data-aos],
-    [data-scroll],
-    .reveal,
-    .reveal-up,
-    .reveal-item,
-    .fade-up,
-    .fade-in,
-    .scroll-reveal,
-    .animate-on-scroll,
-    .stagger-item {
+    [data-reveal]:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
+    [data-aos]:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
+    [data-scroll]:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
+    .reveal:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
+    .reveal-up:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
+    .reveal-item:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
+    .fade-up:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
+    .fade-in:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
+    .scroll-reveal:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
+    .animate-on-scroll:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
+    .stagger-item:not([aria-hidden="true"]):not([hidden]):not(.is-hidden) {
       opacity: 1 !important;
       transform: none !important;
       visibility: visible !important;
     }
+    .h-screen,.h-dvh,.h-svh,.h-lvh,.h-\\[100vh\\],.h-\\[100dvh\\] { height: var(--loom-fold-height, 900px) !important; }
+    .min-h-screen,.min-h-dvh,.min-h-svh,.min-h-lvh,.min-h-\\[100vh\\],.min-h-\\[100dvh\\] { min-height: var(--loom-fold-height, 900px) !important; }
+    .max-h-screen,.max-h-dvh,.max-h-svh,.max-h-lvh { max-height: var(--loom-fold-height, 900px) !important; }
     [data-loom-img-slot]:empty:not([data-loom-img-loaded="true"]),
     img[data-loom-img-slot]:not([src]),
     img[data-loom-img-slot][src=""],
@@ -120,21 +123,24 @@ function ensureProgressiveBaseStyle(doc: Document): void {
       100% { background-position: 200% 0; }
     }
     [data-loom-grow="1"] { animation: __loomGrowIn 340ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-    [data-reveal],
-    [data-aos],
-    [data-scroll],
-    .reveal,
-    .reveal-up,
-    .reveal-item,
-    .fade-up,
-    .fade-in,
-    .scroll-reveal,
-    .animate-on-scroll,
-    .stagger-item {
+    [data-reveal]:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
+    [data-aos]:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
+    [data-scroll]:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
+    .reveal:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
+    .reveal-up:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
+    .reveal-item:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
+    .fade-up:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
+    .fade-in:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
+    .scroll-reveal:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
+    .animate-on-scroll:not([aria-hidden="true"]):not([hidden]):not(.is-hidden),
+    .stagger-item:not([aria-hidden="true"]):not([hidden]):not(.is-hidden) {
       opacity: 1 !important;
       transform: none !important;
       visibility: visible !important;
     }
+    .h-screen,.h-dvh,.h-svh,.h-lvh,.h-\\[100vh\\],.h-\\[100dvh\\] { height: var(--loom-fold-height, 900px) !important; }
+    .min-h-screen,.min-h-dvh,.min-h-svh,.min-h-lvh,.min-h-\\[100vh\\],.min-h-\\[100dvh\\] { min-height: var(--loom-fold-height, 900px) !important; }
+    .max-h-screen,.max-h-dvh,.max-h-svh,.max-h-lvh { max-height: var(--loom-fold-height, 900px) !important; }
     [data-loom-img-slot]:empty:not([data-loom-img-loaded="true"]),
     img[data-loom-img-slot]:not([src]),
     img[data-loom-img-slot][src=""],
@@ -214,6 +220,22 @@ export interface ProgressiveMorphResult {
   readonly appliedImages: number;
 }
 
+const STREAM_VH_UNIT_RE = /(-?\d+(?:\.\d+)?)[sdl]?vh\b/gi;
+
+function stabilizeStreamCssVh(css: string, foldHeight: number): string {
+  if (!STREAM_VH_UNIT_RE.test(css)) return css;
+  STREAM_VH_UNIT_RE.lastIndex = 0;
+  return css.replace(STREAM_VH_UNIT_RE, (_m, num: string) => {
+    const px = Math.round(Number(num) * foldHeight) / 100;
+    return `${px}px`;
+  });
+}
+
+export interface MorphProgressiveDocumentOptions {
+  /** Fold height (px) used to pin `100vh` / `.min-h-screen` rules during streaming (defaults to 900). */
+  readonly foldHeight?: number;
+}
+
 /**
  * Flicker-free Idiomorph DOM patch of an in-flight HTML stream into a live iframe `Document`.
  * Preserves existing DOM node identity (zero white flash, zero scroll reset, zero re-animation)
@@ -223,12 +245,15 @@ export function morphProgressiveDocument(
   doc: Document,
   incomingHtml: string,
   imageSlots: Readonly<Record<string, string>> = {},
+  options?: MorphProgressiveDocumentOptions,
 ): ProgressiveMorphResult {
   if (!doc.head || !doc.body || !incomingHtml.trim()) {
     return { addedElements: 0, appliedImages: 0 };
   }
 
   ensureProgressiveBaseStyle(doc);
+  const safeFoldHeight = Math.max(320, Math.round(options?.foldHeight ?? 900));
+  doc.documentElement?.style.setProperty("--loom-fold-height", `${safeFoldHeight}px`);
 
   const sanitized = incomingHtml.replace(/<script\b[^>]*>[\s\S]*?(?:<\/script>|$)/gi, "");
   const parser = new DOMParser();
@@ -241,7 +266,7 @@ export function morphProgressiveDocument(
       doc.head.querySelectorAll('style[data-loom-stream-style="1"]'),
     );
     incomingStyles.forEach((styleNode, index) => {
-      const nextCss = styleNode.textContent ?? "";
+      const nextCss = stabilizeStreamCssVh(styleNode.textContent ?? "", safeFoldHeight);
       const existing = existingAiStyles[index];
       if (existing) {
         if (existing.textContent !== nextCss) {

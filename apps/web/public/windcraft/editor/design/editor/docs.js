@@ -9,7 +9,13 @@ import {
     tailwindMarkup,
     usesTailwindClasses,
 } from "../../playground/component-source.js";
-import { isExternalLinkTag, resolveLocalTailwindSrc, stripExternalCssImports } from "../../../core/config-file.js";
+import {
+    extractExternalCssImportLinks,
+    isExternalLinkTag,
+    resolveLocalTailwindSrc,
+    stripExternalCssImports,
+    toNonBlockingLinkTag,
+} from "../../../core/config-file.js";
 import { panelStore } from "../panel-state.js";
 import { $, S, data, esc, frame, isTailwindScript, model, send } from "./base.js";
 import { renderFloat, renderSel } from "./frame-handles.js";
@@ -42,10 +48,17 @@ function canvasParts() {
                 .map((s) => scriptTag({ ...s, src: resolveLocalTailwindSrc(s.src) })),
         );
     }
-    // the design's own stylesheets are marked, so the panel can tell their rules from the ones Tailwind generates (agent.js sourcesOf)
+    // the design's own stylesheets are marked, so the panel can tell their rules from the ones Tailwind generates (agent.js sourcesOf).
+    // External font stylesheets stay non-render-blocking and are marked `data-wc-external-font` (not `data-wc-design`) so fonts match
+    // the outer canvas card without triggering cross-origin warnings in the CSS inspector.
     const mark = (tag) => tag.replace(/^<(style|link)\b/i, "<$1 data-wc-design");
-    const localLinks = S.parsed.links.filter((tag) => !isExternalLinkTag(tag)).map(mark);
-    staticHead.push(...localLinks);
+    const markExternalFont = (tag) =>
+        /\bdata-wc-external-font\b/i.test(tag) ? tag : tag.replace(/^<link\b/i, "<link data-wc-external-font");
+    const resolvedLinks = S.parsed.links.map((tag) =>
+        isExternalLinkTag(tag) ? markExternalFont(toNonBlockingLinkTag(tag)) : mark(tag),
+    );
+    const importFontLinks = S.parsed.styles.flatMap((s) => extractExternalCssImportLinks(s.text));
+    staticHead.push(...resolvedLinks, ...importFontLinks);
     const designStyleTags = S.parsed.styles.map(renderStyleTag).map(mark);
     const head = [...staticHead, ...designStyleTags, "<style data-wc-editor>html,body{margin:0}</style>"];
     const attrs = Object.entries(S.parsed.bodyAttrs).map(([k, v]) => ` ${k}="${esc(v)}"`).join("");
