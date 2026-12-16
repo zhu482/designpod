@@ -16,6 +16,8 @@
   <a href="#the-four-stage-design-loop">4-Stage Loop</a> &nbsp;·&nbsp; <a href="#made-with-designpod">Showcase</a> &nbsp;·&nbsp; <a href="#open-ecosystem--byok">Open Ecosystem</a> &nbsp;·&nbsp; <a href="#3-minute-quickstart">Quickstart</a> &nbsp;·&nbsp; <a href="#contributing">Contributing</a>
 </p>
 
+https://github.com/user-attachments/assets/766aa63e-bcd1-4126-a69a-ef0c771d2038
+
 <p align="center">
   <a href="https://assets.bezier.top/readme/v37/hero-multibot-en-light.png"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/hero-multibot-en-dark.png" />

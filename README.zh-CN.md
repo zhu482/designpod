@@ -16,6 +16,8 @@
   <a href="#四步设计闭环">四步闭环</a> &nbsp;·&nbsp; <a href="#真实作品墙">真实作品墙</a> &nbsp;·&nbsp; <a href="#开放生态与模型接入">开放生态</a> &nbsp;·&nbsp; <a href="#3-分钟快速开始">3 分钟部署</a> &nbsp;·&nbsp; <a href="#参与共建">参与共建</a>
 </p>
 
+https://github.com/user-attachments/assets/93b94ca9-2d15-470d-9b07-0876e636a1f7
+
 <p align="center">
   <a href="https://assets.bezier.top/readme/v36/hero-multibot-v36-light.png"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v36/hero-multibot-v36-dark.png" />

@@ -16,6 +16,8 @@
   <a href="#4단계-디자인-루프">4단계 루프</a> &nbsp;·&nbsp; <a href="#실제-제작-갤러리">제작 갤러리</a> &nbsp;·&nbsp; <a href="#오픈-에코시스템과-byok">오픈 에코시스템</a> &nbsp;·&nbsp; <a href="#3분-빠른-시작">빠른 시작</a> &nbsp;·&nbsp; <a href="#기여하기">기여하기</a>
 </p>
 
+https://github.com/user-attachments/assets/766aa63e-bcd1-4126-a69a-ef0c771d2038
+
 <p align="center">
   <a href="https://assets.bezier.top/readme/v37/hero-multibot-en-light.png"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v37/hero-multibot-en-dark.png" />
