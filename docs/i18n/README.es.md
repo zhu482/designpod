@@ -13,7 +13,7 @@
 <p align="center">
   <strong>Gestión de proyectos multi-BOT, ciclo completo de activos de diseño y diseño con IA listo para producción.</strong><br />
   <sub>Desde más de 25,000 referencias estructuradas y más de 1,000 sistemas de diseño completos hasta grafos de linaje de activos, entrega multimedia y mejora continua del criterio visual.</sub><br /><br />
-  <a href="#el-ciclo-de-diseño-en-cuatro-etapas">Ciclo en 4 etapas</a> &nbsp;·&nbsp; <a href="#galería-de-obras-reales">Galería</a> &nbsp;·&nbsp; <a href="#ecosistema-abierto-y-byok">Ecosistema abierto</a> &nbsp;·&nbsp; <a href="#inicio-rápido-en-3-minutos">Inicio rápido</a> &nbsp;·&nbsp; <a href="#contribuir">Contribuir</a>
+  <a href="#el-ciclo-de-diseño-en-cuatro-etapas">Ciclo en 4 etapas</a> &nbsp;·&nbsp; <a href="#galería-de-obras-reales">Galería</a> &nbsp;·&nbsp; <a href="#ecosistema-abierto-y-byok">Ecosistema abierto</a> &nbsp;·&nbsp; <a href="#inicio-rápido-en-3-minutos">Inicio rápido</a> &nbsp;·&nbsp; <a href="#contribuir">Contribuir</a> &nbsp;·&nbsp; <a href="https://designpod.cc">Sitio web</a> &nbsp;·&nbsp; <a href="https://x.com/bezier_zhu">X (@bezier_zhu)</a>
 </p>
 
 <p align="center">
@@ -347,12 +347,12 @@ Abre `http://localhost:5173`, introduce tu clave API de modelo preferida (BYOK) 
 
 ## Empresas y despliegue privado
 
-Para organizaciones que requieren aislamiento estricto de datos y despliegue a escala de equipo, soportamos implementación privada en VPC de inquilino único, integración empresarial OIDC / SSO, gobernanza de bibliotecas `DESIGN.md` y flujos de trabajo personalizados; contáctanos en [GitHub Issues](https://github.com/zhu482/designpod/issues).
+Para organizaciones que requieren aislamiento estricto de datos y despliegue a escala de equipo, soportamos implementación privada en VPC de inquilino único, integración empresarial OIDC / SSO, gobernanza de bibliotecas `DESIGN.md` y flujos de trabajo personalizados; visita [designpod.cc](https://designpod.cc), escríbenos en [X (@bezier_zhu)](https://x.com/bezier_zhu) o abre un reporte en [GitHub Issues](https://github.com/zhu482/designpod/issues).
 
 ## Licencia
 
 Publicado bajo la licencia [Apache 2.0](../../LICENSE): gratuito tanto para uso personal como comercial en despliegues autoalojados.
 
 <p align="center">
-  <sub>Desarrollado y mantenido de forma independiente por <a href="https://github.com/zhu482">Bezier</a> · Estrellas, issues y PRs son siempre bienvenidos</sub>
+  <sub>Desarrollado y mantenido de forma independiente por <a href="https://github.com/zhu482">Bezier</a> · <a href="https://designpod.cc">Sitio web</a> · <a href="https://x.com/bezier_zhu">X (@bezier_zhu)</a> · Estrellas, issues y PRs son siempre bienvenidos</sub>
 </p>

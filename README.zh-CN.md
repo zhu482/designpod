@@ -13,7 +13,7 @@
 <p align="center">
   <strong>多 BOT 项目管理、设计资产全闭环，加上真正能交付的高水准 AI 设计。</strong><br />
   <sub>从 25,000+ 结构化灵感与 1,000+ 整站设计规范采集、资产关系图谱沉淀，到全媒体创作交付与审美偏好回流，让团队的设计能力越用越厚。</sub><br /><br />
-  <a href="#四步设计闭环">四步闭环</a> &nbsp;·&nbsp; <a href="#真实作品墙">真实作品墙</a> &nbsp;·&nbsp; <a href="#开放生态与模型接入">开放生态</a> &nbsp;·&nbsp; <a href="#3-分钟快速开始">3 分钟部署</a> &nbsp;·&nbsp; <a href="#参与共建">参与共建</a>
+  <a href="#四步设计闭环">四步闭环</a> &nbsp;·&nbsp; <a href="#真实作品墙">真实作品墙</a> &nbsp;·&nbsp; <a href="#开放生态与模型接入">开放生态</a> &nbsp;·&nbsp; <a href="#3-分钟快速开始">3 分钟部署</a> &nbsp;·&nbsp; <a href="#参与共建">参与共建</a> &nbsp;·&nbsp; <a href="https://designpod.cc">官网</a> &nbsp;·&nbsp; <a href="https://x.com/bezier_zhu">X (@bezier_zhu)</a>
 </p>
 
 <p align="center">
@@ -346,14 +346,32 @@ docker compose up -d --build
 
 <br /><br />
 
+## 社区与交流
+
+<table>
+  <tr>
+    <td align="center" width="160">
+      <img src="https://assets.bezier.top/community/wechat-official-qr.jpg" width="136" alt="微信公众号「贝塞尔砍刀」二维码" />
+    </td>
+    <td>
+      <strong>微信公众号 · 贝塞尔砍刀</strong><br />
+      <sub>微信扫一扫关注，回复<strong>「进群」</strong>获取最新 DesignPod 设计师交流群，同步发版动态、设计逻辑拆解与模板分享。</sub><br /><br />
+      <strong>更多官方入口</strong><br />
+      <sub><a href="https://designpod.cc">官方网站 (designpod.cc)</a> &nbsp;·&nbsp; <a href="https://x.com/bezier_zhu">X / Twitter (@bezier_zhu)</a> &nbsp;·&nbsp; <a href="https://github.com/zhu482/designpod/issues">GitHub Issues</a></sub>
+    </td>
+  </tr>
+</table>
+
+<br />
+
 ## 企业服务与私有化
 
-面向需要数据隔离与团队级落地的组织，支持单租户 VPC 私有化部署、企业 OIDC / SSO 集成、品牌专属 `DESIGN.md` 与设计资产治理及垂直业务工作流定制，欢迎通过 [GitHub Issues](https://github.com/zhu482/designpod/issues) 联系交流。
+面向需要数据隔离与团队级落地的组织，支持单租户 VPC 私有化部署、企业 OIDC / SSO 集成、品牌专属 `DESIGN.md` 与设计资产治理及垂直业务工作流定制，欢迎访问 [designpod.cc](https://designpod.cc)、通过上方公众号 / [X (@bezier_zhu)](https://x.com/bezier_zhu) 私信，或提交 [GitHub Issues](https://github.com/zhu482/designpod/issues) 联系交流。
 
 ## 开源协议
 
 本项目基于 [Apache 2.0](./LICENSE) 协议开源，个人与企业均可免费自托管并用于商业项目。底层基于开源项目 Rakazo（Apache-2.0）构建，完整第三方归属声明见 [NOTICE](./NOTICE)。
 
 <p align="center">
-  <sub>由 <a href="https://github.com/zhu482">贝塞尔砍刀 (Bezier)</a> 独立开发与维护 · 欢迎 Star、Issue 与 PR</sub>
+  <sub>由 <a href="https://github.com/zhu482">贝塞尔砍刀 (Bezier)</a> 独立开发与维护 · <a href="https://designpod.cc">官网</a> · <a href="https://x.com/bezier_zhu">X (@bezier_zhu)</a> · 欢迎 Star、Issue 与 PR</sub>
 </p>

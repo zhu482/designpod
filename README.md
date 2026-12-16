@@ -13,7 +13,7 @@
 <p align="center">
   <strong>Multi-BOT project management, a full design asset loop, and shippable studio-grade AI design.</strong><br />
   <sub>From 25,000+ structured inspirations and 1,000+ full-site design systems to asset lineage graphs, full-media delivery, and taste compounding.</sub><br /><br />
-  <a href="#the-four-stage-design-loop">4-Stage Loop</a> &nbsp;·&nbsp; <a href="#made-with-designpod">Showcase</a> &nbsp;·&nbsp; <a href="#open-ecosystem--byok">Open Ecosystem</a> &nbsp;·&nbsp; <a href="#3-minute-quickstart">Quickstart</a> &nbsp;·&nbsp; <a href="#contributing">Contributing</a>
+  <a href="#the-four-stage-design-loop">4-Stage Loop</a> &nbsp;·&nbsp; <a href="#made-with-designpod">Showcase</a> &nbsp;·&nbsp; <a href="#open-ecosystem--byok">Open Ecosystem</a> &nbsp;·&nbsp; <a href="#3-minute-quickstart">Quickstart</a> &nbsp;·&nbsp; <a href="#contributing">Contributing</a> &nbsp;·&nbsp; <a href="https://designpod.cc">Website</a> &nbsp;·&nbsp; <a href="https://x.com/bezier_zhu">X (@bezier_zhu)</a>
 </p>
 
 <p align="center">
@@ -348,12 +348,12 @@ Open `http://localhost:5173`, connect your existing local CLI subscription (Clau
 
 ## Enterprise &amp; Private Deployment
 
-For teams requiring strict data isolation and organization-wide rollout, single-tenant VPC deployment, enterprise OIDC / SSO integration, custom brand `DESIGN.md` governance, and tailored production workflows are supported — reach out via [GitHub Issues](https://github.com/zhu482/designpod/issues).
+For teams requiring strict data isolation and organization-wide rollout, single-tenant VPC deployment, enterprise OIDC / SSO integration, custom brand `DESIGN.md` governance, and tailored production workflows are supported — visit [designpod.cc](https://designpod.cc), reach out via [X (@bezier_zhu)](https://x.com/bezier_zhu), or open a [GitHub Issue](https://github.com/zhu482/designpod/issues).
 
 ## License
 
 Released under the [Apache 2.0](./LICENSE) license—free for both personal and commercial self-hosted use. Built upon the open-source Rakazo foundation (Apache-2.0); see [NOTICE](./NOTICE) for third-party attributions.
 
 <p align="center">
-  <sub>Built and maintained solo by <a href="https://github.com/zhu482">Bezier</a> · Stars, issues, and PRs are always welcome</sub>
+  <sub>Built and maintained solo by <a href="https://github.com/zhu482">Bezier</a> · <a href="https://designpod.cc">Website</a> · <a href="https://x.com/bezier_zhu">X (@bezier_zhu)</a> · Stars, issues, and PRs are always welcome</sub>
 </p>
