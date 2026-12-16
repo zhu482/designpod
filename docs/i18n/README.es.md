@@ -215,10 +215,10 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 ### Web interactiva
 
 <p>
-  <a href="https://assets.bezier.top/readme/v41/gallery-web-v41-en-light.webp"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v41/gallery-web-v41-en-dark.webp" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v41/gallery-web-v41-en-light.webp" />
-    <img src="https://assets.bezier.top/readme/v41/gallery-web-v41-en-light.webp" width="100%" alt="Galería web interactiva de 9 sitios de DesignPod: KOFFI.BAR tostador de café, NORDVIND navegación ártica, KLANGWERK M1 monitor de estudio CAD, TACTILE 01 controlador de hardware, ATELIER VERRERIE galería de vidrio en Milán, AURELIA alta relojería suiza, Solaera arquitectura nórdica, HELM laboratorio autónomo en Kioto y KINETIK+FORM estudio espacial" />
+  <a href="https://assets.bezier.top/readme/v42/gallery-web-v42-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v42/gallery-web-v42-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v42/gallery-web-v42-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v42/gallery-web-v42-en-light.webp" width="100%" alt="Galería web interactiva de 9 sitios de DesignPod: KOFFI.BAR tostador de café, NORDVIND navegación ártica, KILN &amp; CLAY taller de cerámica en Copenhague, TACTILE 01 controlador de hardware, ATELIER VERRERIE galería de vidrio en Milán, AURELIA alta relojería suiza, Solaera arquitectura nórdica, HELM laboratorio autónomo en Kioto y KINETIK+FORM estudio espacial" />
   </picture></a>
 </p>
 

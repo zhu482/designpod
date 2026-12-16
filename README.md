@@ -215,10 +215,10 @@ components:    # Token-bound component contracts (navbar / buttons / cards)
 ### Interactive Web
 
 <p>
-  <a href="https://assets.bezier.top/readme/v41/gallery-web-v41-en-light.webp"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v41/gallery-web-v41-en-dark.webp" />
-    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v41/gallery-web-v41-en-light.webp" />
-    <img src="https://assets.bezier.top/readme/v41/gallery-web-v41-en-light.webp" width="100%" alt="DesignPod 9-Site Interactive Web Showcase: KOFFI.BAR Coffee Roastery, NORDVIND Arctic Sailing, KLANGWERK M1 Studio Monitor CAD, TACTILE 01 Hardware Controller, ATELIER VERRERIE Milan Glass Gallery, AURELIA Swiss Tourbillon, Solaera Nordic Architecture, HELM Kyoto Autonomous Lab, and KINETIK+FORM Spatial Studio" />
+  <a href="https://assets.bezier.top/readme/v42/gallery-web-v42-en-light.webp"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://assets.bezier.top/readme/v42/gallery-web-v42-en-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="https://assets.bezier.top/readme/v42/gallery-web-v42-en-light.webp" />
+    <img src="https://assets.bezier.top/readme/v42/gallery-web-v42-en-light.webp" width="100%" alt="DesignPod 9-Site Interactive Web Showcase: KOFFI.BAR Coffee Roastery, NORDVIND Arctic Sailing, KILN &amp; CLAY Copenhagen Stoneware Atelier, TACTILE 01 Hardware Controller, ATELIER VERRERIE Milan Glass Gallery, AURELIA Swiss Tourbillon, Solaera Nordic Architecture, HELM Kyoto Autonomous Lab, and KINETIK+FORM Spatial Studio" />
   </picture></a>
 </p>
 
