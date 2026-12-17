@@ -62,13 +62,17 @@ export function normalizeCanvasPresentationGenerationIntent(input: {
   };
 }
 
+export function presentationOutputPath(requestId: string) {
+  return projectLayoutPath(PROJECT_LAYOUT.presentations, `canvas-ppt-${requestId.slice(0, 8)}.html`);
+}
+
 export function createPresentationGenerationTask(
   intent: CanvasPresentationGenerationIntent,
   requestId = globalThis.crypto.randomUUID(),
 ) {
   const selectedLength = PRESENTATION_LENGTH_OPTIONS.find(option => option.value === intent.length)
     ?? PRESENTATION_LENGTH_OPTIONS[1]!;
-  const outputPath = projectLayoutPath(PROJECT_LAYOUT.presentations, `canvas-ppt-${requestId.slice(0, 8)}.html`);
+  const outputPath = presentationOutputPath(requestId);
   const description = intent.templateDescription || cr().smartMatchDetail;
   const agentPrompt = cr().presentationAgentPrompt({
     lengthLabel: selectedLength.label,

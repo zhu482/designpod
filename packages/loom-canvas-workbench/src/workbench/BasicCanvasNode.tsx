@@ -120,6 +120,7 @@ import {
 import {
   createPresentationGenerationTask,
   normalizeCanvasPresentationGenerationIntent,
+  presentationOutputPath,
 } from "./presentation-generation-launch";
 import { progressiveHtmlStreamStore } from "./progressive-html-morph";
 import { ResultCard } from "./ResultCard";
@@ -2265,6 +2266,21 @@ function PageBody({
         ? "ready"
         : "loading";
   const previewReady = previewStatus === "ready";
+  // A reloaded card can miss completion. Only open this request's saved deck, never a prior version.
+  const savedDeck =
+    isPresentation &&
+    previewReady &&
+    !busy &&
+    !progressStatus &&
+    !showProgressiveStream &&
+    node.generation?.status === "running" &&
+    previewPath === node.generation.previewPath &&
+    /^[0-9a-f]{8}-/i.test(node.generation.requestId) &&
+    previewPath === presentationOutputPath(node.generation.requestId)
+      ? node.generation
+      : undefined;
+  const detailBlocked = running && !savedDeck;
+
   const [justFinished, setJustFinished] = React.useState(false);
   const [streamingClickHint, setStreamingClickHint] = React.useState(false);
   const prevRunningRef = React.useRef(running);
@@ -2417,10 +2433,16 @@ function PageBody({
           ? detailEvent.path.replace(/\\/g, "/").replace(/^\/+/, "")
           : "";
       if (!savedPath || savedPath !== normalizedPreviewPath) return;
+      if (savedDeck) {
+        onPatch({
+          projectFilePath: savedPath,
+          generation: { ...savedDeck, status: "succeeded" },
+        });
+      }
       if (previewUrl) setProbeState({ url: previewUrl, status: "ready" });
       setFilePreviewRevision((revision) => revision + 1);
     });
-  }, [isPresentation, previewPath, previewUrl]);
+  }, [isPresentation, previewPath, previewUrl, savedDeck, onPatch]);
   const [openingDetail, setOpeningDetail] = React.useState(false);
   const [figmaSyncing, setFigmaSyncing] = React.useState(false);
   const [figmaSavingDs, setFigmaSavingDs] = React.useState(false);
@@ -2609,7 +2631,7 @@ function PageBody({
   }, [figmaSource, uiHost, figmaSavingDs, isZh, node.title]);
 
   async function openHtmlDetail(kind: "web" | "presentation") {
-    if (running || openingDetail || previewStatus === "missing") return;
+    if (detailBlocked || openingDetail || previewStatus === "missing") return;
     const safeNodeSuffix =
       node.id.replace(/[^a-zA-Z0-9_-]/g, "").slice(-12) || Date.now().toString(36);
     const defaultPath =
@@ -3344,7 +3366,7 @@ function PageBody({
       <div
         style={{ display: "contents" }}
         onDoubleClick={(event) => {
-          if (running) {
+          if (detailBlocked) {
             if (showProgressiveStream) {
               event.stopPropagation();
               setStreamingClickHint(true);

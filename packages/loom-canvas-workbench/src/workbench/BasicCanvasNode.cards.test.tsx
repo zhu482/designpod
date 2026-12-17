@@ -113,12 +113,14 @@ describe("All canvas card composers & silent submissions", () => {
     onPatch = vi.fn(),
     onSpawnDerivedNode?: BasicCanvasNodeData["onSpawnDerivedNode"],
     uiHostOverrides?: Partial<CanvasUiHost>,
+    generationProgress?: BasicCanvasNodeData["generationProgress"],
   ) {
     const flowNode = buildBasicCanvasNode({
       node,
       selected: true,
       onPatch,
       onSpawnDerivedNode,
+      generationProgress,
       onRemove: vi.fn(),
       onDuplicate: vi.fn(),
       onPickImage: vi.fn(),
@@ -296,6 +298,55 @@ describe("All canvas card composers & silent submissions", () => {
     expect(submitSpy).toHaveBeenCalledTimes(1);
     const [, display] = submitSpy.mock.calls[0]!;
     expect(display.canvasArtifactGeneration.nodeId).toBe("page-failed-empty");
+  });
+
+  it("opens a saved presentation after losing the completion event but blocks live generation", async () => {
+    const open = vi.fn();
+    setArtifactOpener(open);
+    vi.stubGlobal("fetch", async () => new Response(null, { status: 200 }));
+    const requestId = "12345678-1234-4321-8123-123456789abc";
+    const path = "outputs/presentations/canvas-ppt-12345678.html";
+    const node: CanvasBasicNode = {
+      id: "deck",
+      kind: "page",
+      x: 0,
+      y: 0,
+      width: 640,
+      height: 360,
+      title: "Deck",
+      artifactFormat: "presentation",
+      generation: { requestId, status: "running", previewPath: path },
+    };
+    await renderBasicNode(node, vi.fn(), undefined, undefined, {
+      binding: { requestId, nodeId: node.id, format: "presentation", outputPath: path },
+      assistantMessageId: "job",
+      status: "running",
+    });
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>(".basic-output-open")!.click(),
+    );
+    expect(open).not.toHaveBeenCalled();
+
+    await renderBasicNode({ ...node, projectFilePath: "outputs/presentations/previous.html" });
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>(".basic-output-open")!.click(),
+    );
+    expect(open).not.toHaveBeenCalled();
+
+    const { onPatch } = await renderBasicNode(node);
+    await act(async () => {
+      container
+        .querySelector(".basic-output-frame")!
+        .dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    });
+    expect(open).toHaveBeenCalledWith({ kind: "project-file", path, mimeType: "text/html" });
+    act(() => {
+      window.dispatchEvent(new CustomEvent("loom:presentation-saved", { detail: { path } }));
+    });
+    expect(onPatch).toHaveBeenCalledWith(node.id, {
+      projectFilePath: path,
+      generation: { ...node.generation, status: "succeeded" },
+    });
   });
 
   it("PPT presentation card submits via canvasArtifactGeneration and clears input on Enter", async () => {
