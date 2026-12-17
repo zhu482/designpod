@@ -96,6 +96,7 @@ import {
   stackExists,
   writeStackChoice,
 } from "./this-computer/docker-move.js";
+import { resolveEmbeddedPostgres } from "./this-computer/embedded-postgres.js";
 import { prepareHostComputer } from "./this-computer/host-computer.js";
 import type { ScreenPermissionApi } from "./this-computer/host-screen.js";
 import {
@@ -108,7 +109,6 @@ import {
   saveLocalComputerHost,
 } from "./this-computer/local-settings.js";
 import { syncLocalSignup } from "./this-computer/local-signup.js";
-import { resolveEmbeddedPostgres } from "./this-computer/embedded-postgres.js";
 import {
   defaultSleep,
   LocalStackController,
@@ -244,9 +244,7 @@ async function probeServer(
         ok: false,
         status: response.status,
         url,
-        error: t(
-          "That address redirects elsewhere. Enter the final DesignPod server address.",
-        ),
+        error: t("That address redirects elsewhere. Enter the final DesignPod server address."),
       };
     }
     if (!response.ok) {
@@ -639,6 +637,15 @@ app.whenReady().then(async () => {
         })
       : null;
 
+  const syncAboutPanelVersion = (effectiveVersion: string) => {
+    app.setAboutPanelOptions({
+      applicationName: app.name,
+      applicationVersion: effectiveVersion,
+      version: effectiveVersion,
+    });
+  };
+  syncAboutPanelVersion(app.getVersion());
+
   let hotUpdateManager: HotUpdateManager | undefined;
   let bootRuntime: HotUpdateRuntime | undefined;
   if (app.isPackaged && serverBundle?.dir && serverBundle.depsHash) {
@@ -657,6 +664,7 @@ app.whenReady().then(async () => {
         fetchFn: (url, init) => net.fetch(url, init),
       });
       bootRuntime = await hotUpdateManager.resolveBootRuntime();
+      syncAboutPanelVersion(bootRuntime.version);
       hotWebRootOverride = () => hotUpdateManager!.activeRuntime().webDir;
     }
   }
@@ -698,9 +706,11 @@ app.whenReady().then(async () => {
             }
             await reloadMainWindowFresh();
             await hotUpdateManager!.markBootHealthy();
+            syncAboutPanelVersion(next.version);
             return next;
           } catch (error) {
             const restored = await hotUpdateManager!.rollbackActiveHotUpdate(version);
+            syncAboutPanelVersion(restored.version);
             if (desktop.localStack instanceof NativeStackController) {
               await desktop.localStack
                 .hotSwapServerBundle({ dir: restored.serverDir, version: restored.version })
@@ -853,7 +863,8 @@ app.whenReady().then(async () => {
     appPath: app.getAppPath(),
   });
   const localWebUrl =
-    process.env.DESIGNPOD_LOCAL_WEB_URL?.trim() || (await readStackWebUrl(userStackDir, LOCAL_WEB_URL));
+    process.env.DESIGNPOD_LOCAL_WEB_URL?.trim() ||
+    (await readStackWebUrl(userStackDir, LOCAL_WEB_URL));
   const effectiveImageTag = resolveImageTag({
     version: bootRuntime?.version ?? app.getVersion(),
     packaged: app.isPackaged,
