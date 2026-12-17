@@ -102,7 +102,13 @@ export function createIpcCanvasTransport(
   );
   return {
     readImageBlob: backend.readImageBlob,
-    fileUrl: (agentId, relativePath) => buildLoomFileUrl(agentId, relativePath, serverId),
+    fileUrl: (agentId, relativePath) => {
+      const url = buildLoomFileUrl(agentId, relativePath, serverId);
+      const spaceId = backend.currentSpaceId?.();
+      return spaceId && url.startsWith("/api/loom/files/agent/")
+        ? `${url}?spaceId=${encodeURIComponent(spaceId)}`
+        : url;
+    },
 
     request: async (agentId, rawPath, init) => {
       const method = (init?.method ?? "GET").toUpperCase();

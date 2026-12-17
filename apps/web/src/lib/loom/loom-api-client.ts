@@ -1787,6 +1787,7 @@ export function createOdbLoomBackend(options: {
       };
 
   return {
+    currentSpaceId: selectedSpaceId,
     async readImageBlob(agentId, path, signal) {
       const response = await fetch(encodeLoomAgentFileUrl(agentId, path), {
         headers: withSpaceHeaders(),

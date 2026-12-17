@@ -2132,7 +2132,10 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   });
 
   app.get("/api/loom/agents/:agentId/thumbnails/render", async (c) => {
-    const actor = await requireActor(c);
+    const actor = await requireActor(
+      c,
+      c.req.header("x-odb-space-id") || c.req.query("spaceId")?.trim() || undefined,
+    );
     if (!actor) return c.text("Unauthorized", 401);
     const rawAgentId = c.req.param("agentId") ?? "";
     const key = scopedAgentKey(actor, rawAgentId);
@@ -2452,7 +2455,10 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
 
   // --- Raw File Serving (GET & HEAD, replaces loom-file://agent/...) ---
   const serveAgentFile = async (c: Context, headOnly: boolean) => {
-    const actor = await requireActor(c);
+    const actor = await requireActor(
+      c,
+      c.req.header("x-odb-space-id") || c.req.query("spaceId")?.trim() || undefined,
+    );
     if (!actor) return c.text("Unauthorized", 401);
     const agentId = c.req.param("agentId") ?? "";
     const key = scopedAgentKey(actor, agentId);

@@ -29,7 +29,8 @@ describe("Loom HTTP routes (/api/loom/*)", () => {
     const mounted = mountLoomRoutes(app, {
       dataDir: tmpDir,
       encryptionKey: "test-encryption-key-32-bytes-long",
-      sessionActor: async () => currentActor,
+      sessionActor: async (_, spaceId) =>
+        spaceId && currentActor?.spaceId !== spaceId ? null : currentActor,
     });
     closeLoom = mounted.close;
   });
@@ -37,6 +38,16 @@ describe("Loom HTTP routes (/api/loom/*)", () => {
   afterEach(() => {
     closeLoom();
     rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it("checks the preview space through the session and prefers an explicit space header", async () => {
+    const file = "/api/loom/files/agent/bot-1/pages/demo.html?spaceId=space-b";
+    const thumb = "/api/loom/agents/bot-1/thumbnails/render?path=pages/demo.html&spaceId=space-b";
+    expect((await app.request(file, { method: "HEAD" })).status).toBe(401);
+    expect((await app.request(file)).status).toBe(401);
+    expect((await app.request(thumb)).status).toBe(401);
+    const scoped = await app.request(file, { headers: { "x-odb-space-id": "space-a" } });
+    expect(scoped.status).toBe(404);
   });
 
   it("rejects unauthenticated requests with 401", async () => {

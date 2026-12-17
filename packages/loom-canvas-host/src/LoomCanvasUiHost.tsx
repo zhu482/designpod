@@ -1340,7 +1340,9 @@ function LoomArtifactPreview({
     const renderMode = presentation ? "presentation" : "canvas";
     const retrySuffix = retryAttempt > 0 ? `&try=${retryAttempt}` : "";
     const mtimeSuffix = savedMtimeMs > 0 ? `&m=${Math.floor(savedMtimeMs)}` : "";
-    const renderUrl = `/api/loom/agents/${encodeURIComponent(agentId)}/thumbnails/render?path=${encodeURIComponent(relPath)}&mode=${renderMode}&w=${requestedWebWidth}&v=3&rev=${thumbRevision}${mtimeSuffix}${srcQueryKey ? `&q=${encodeURIComponent(srcQueryKey)}` : ""}${retrySuffix}`;
+    const spaceId = new URLSearchParams(srcQueryKey).get("spaceId");
+    const spaceQuery = spaceId ? `&spaceId=${encodeURIComponent(spaceId)}` : "";
+    const renderUrl = `/api/loom/agents/${encodeURIComponent(agentId)}/thumbnails/render?path=${encodeURIComponent(relPath)}&mode=${renderMode}&w=${requestedWebWidth}&v=3&rev=${thumbRevision}${mtimeSuffix}${srcQueryKey ? `&q=${encodeURIComponent(srcQueryKey)}` : ""}${retrySuffix}${spaceQuery}`;
 
     if (hasDesktopThumbnailBridge()) {
       const attemptCacheKey =
