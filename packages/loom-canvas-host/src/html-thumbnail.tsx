@@ -219,7 +219,10 @@ function toAbsoluteUrl(url: string): string {
   }
 }
 
-const AGENT_HTML_FILE_PATH_RE = /\/api\/loom\/files\/agent\/([^/?#]+)\/([^?#]+)$/i;
+import { scopeLoomHttpUrl } from "./loom-file-url";
+
+const AGENT_HTML_FILE_PATH_RE =
+  /\/api\/loom(?:\/spaces\/([^/?#]+))?\/files\/agent\/([^/?#]+)\/([^?#]+)$/i;
 
 /**
  * Derives the server-rendered cached thumbnail URL (`/api/loom/agents/:agentId/thumbnails/render`)
@@ -252,16 +255,18 @@ export function deriveServerHtmlThumbnailUrl(
     // Keep raw path fallback.
   }
   const match = AGENT_HTML_FILE_PATH_RE.exec(pathname);
-  if (!match?.[1] || !match[2]) return null;
+  if (!match?.[2] || !match[3]) return null;
+  const rawSpaceId = match[1] ? decodeURIComponent(match[1]) : undefined;
+  const rawAgentId = match[2];
   let relPath: string;
   try {
-    relPath = match[2]
+    relPath = match[3]
       .split("/")
       .map((seg) => decodeURIComponent(seg))
       .join("/")
       .replace(/^\/+/, "");
   } catch {
-    relPath = match[2].replace(/^\/+/, "");
+    relPath = match[3].replace(/^\/+/, "");
   }
   if (!/\.html?$/i.test(relPath)) return null;
   const mode = options?.isPresentation ? "presentation" : options?.fullPage ? "canvas" : "hero";
@@ -272,7 +277,10 @@ export function deriveServerHtmlThumbnailUrl(
       ? options.cacheKey.slice(options.cacheKey.lastIndexOf("@") + 1)
       : "");
   const revParam = cacheRev && cacheRev !== "0" ? `&rev=${encodeURIComponent(cacheRev)}` : "";
-  return `/api/loom/agents/${match[1]}/thumbnails/render?path=${encodeURIComponent(relPath)}&mode=${mode}&w=${w}${revParam}`;
+  return scopeLoomHttpUrl(
+    `/api/loom/agents/${rawAgentId}/thumbnails/render?path=${encodeURIComponent(relPath)}&mode=${mode}&w=${w}${revParam}`,
+    rawSpaceId,
+  );
 }
 
 export function requestStaticHtmlThumbnail(options: {

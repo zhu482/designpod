@@ -1,8 +1,8 @@
-import { useLingui } from "@lingui/react/macro";
 import type { LoomFigmaTokenStatus } from "@designpod/canvas-contracts/ipc";
 import { useTimeout } from "@designpod/chat-ui/hooks";
 import { bestEffort } from "@designpod/logging/best-effort";
 import { InlineFieldError } from "@designpod/ui-web";
+import { useLingui } from "@lingui/react/macro";
 import {
   ArrowLeft,
   Check,
@@ -25,13 +25,7 @@ import { errorText } from "../../lib/query/user-error";
 import { useEventListener } from "../../lib/use-event-listener";
 import { OnboardingSplitCard } from "./OnboardingSplitCard";
 
-const ONBOARDING_APP_IDS = [
-  "feishu",
-  "dingtalk",
-  "google-workspace",
-  "github",
-  "figma",
-] as const;
+const ONBOARDING_APP_IDS = ["feishu", "dingtalk", "google-workspace", "github", "figma"] as const;
 type OnboardingAppId = (typeof ONBOARDING_APP_IDS)[number];
 /** Apps that sign in through their CLI; Figma connects with a token in its own dialog. */
 type OnboardingCliAppId = Exclude<OnboardingAppId, "figma">;
@@ -80,11 +74,13 @@ export function AppsStep({
   const { t } = useLingui();
   const [statuses, setStatuses] = useState<Record<string, LoomAppCliStatus>>({});
   const [installingId, setInstallingId] = useState<OnboardingCliAppId | null>(null);
+  const [installPollTick, setInstallPollTick] = useState(0);
   const [installStartedAt, setInstallStartedAt] = useState<number>(0);
   const [progressNowMs, setProgressNowMs] = useState<number>(() => Date.now());
   const [signingInId, setSigningInId] = useState<OnboardingCliAppId | null>(null);
   const [failedId, setFailedId] = useState<OnboardingCliAppId | null>(null);
   const [waitingId, setWaitingId] = useState<OnboardingCliAppId | null>(null);
+  const [authPollTick, setAuthPollTick] = useState(0);
   const [pendingAuth, setPendingAuth] = useState<PendingDeviceAuth | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
   const [notice, setNotice] = useState<{ text: string; tone: "info" | "error" } | null>(null);
@@ -121,23 +117,23 @@ export function AppsStep({
   }, [refreshStatuses]);
 
   // Poll live install progress every 500ms while downloading a CLI.
-  useEffect(() => {
-    if (!installingId) return;
-    const timer = window.setInterval(() => {
+  useTimeout(
+    () => {
       setProgressNowMs(Date.now());
-      void refreshStatuses(false);
-    }, 500);
-    return () => window.clearInterval(timer);
-  }, [installingId, refreshStatuses]);
+      void refreshStatuses(false).finally(() => setInstallPollTick((tick) => tick + 1));
+    },
+    installingId ? 500 : null,
+    `${installingId ?? ""}:${installPollTick}`,
+  );
 
   // Poll auth status while waiting for the user to finish browser sign-in.
-  useEffect(() => {
-    if (!waitingId) return;
-    const timer = window.setInterval(() => {
-      void refreshStatuses(true);
-    }, 2500);
-    return () => window.clearInterval(timer);
-  }, [waitingId, refreshStatuses]);
+  useTimeout(
+    () => {
+      void refreshStatuses(true).finally(() => setAuthPollTick((tick) => tick + 1));
+    },
+    waitingId ? 2500 : null,
+    `${waitingId ?? ""}:${authPollTick}`,
+  );
 
   useEventListener(window, "focus", () => {
     void refreshStatuses(true);

@@ -205,8 +205,18 @@ export interface DesignSystemFacets {
   readonly pageType?: readonly string[];
 }
 
+export type DesignSystemDepth = "full" | "visual";
+
+export type DesignSystemGranularity = "site" | "section";
+
 export interface DesignSystemV3Blueprint {
-  readonly schema: "loom.design-system/v3" | "loom.design-system/v4";
+  readonly schema: "loom.design-system/v3" | "loom.design-system/v4" | "loom.design-system/v6";
+  /** L2 2x2 depth: `full` carries modular acts & native motion; `visual` carries visual tokens/skin only. */
+  readonly depth?: DesignSystemDepth;
+  /** L2 2x2 granularity: whole-site specification vs single reusable section module. */
+  readonly granularity?: DesignSystemGranularity;
+  /** Concise aesthetic & structural summary used for structured ranking and future vector embedding. */
+  readonly aestheticSummary?: string;
   readonly tagline?: string;
   readonly liveUrl?: string;
   readonly polarity: "light" | "dark";
@@ -278,7 +288,15 @@ export interface DesignSystemAsset {
   readonly descriptionEn?: string;
   readonly source: string;
   readonly liveUrl?: string;
-  readonly schemaVersion?: "2.4" | "3.0" | "4.0";
+  readonly schemaVersion?: "2.4" | "3.0" | "4.0" | "6.0";
+  /** L2 2x2 depth: `full` (complete modular skeleton & motion) vs `visual` (skin/tokens only, default for legacy). */
+  readonly depth?: DesignSystemDepth;
+  /** L2 2x2 granularity: `site` (whole website) vs `section` (single reusable section block). */
+  readonly granularity?: DesignSystemGranularity;
+  /** For `granularity: "section"` blocks sliced from a full-site parent spec. */
+  readonly parentSpecId?: string;
+  /** Concise aesthetic & structural summary persisted for structured retrieval and future vector slot. */
+  readonly aestheticSummary?: string;
   readonly modality: DesignSystemModality;
   readonly density: DesignSystemDensity;
   readonly confidence: number;
@@ -311,7 +329,15 @@ export interface DesignSystemAssetSummary {
   readonly descriptionEn?: string;
   readonly source: string;
   readonly liveUrl?: string;
-  readonly schemaVersion?: "2.4" | "3.0" | "4.0";
+  readonly schemaVersion?: "2.4" | "3.0" | "4.0" | "6.0";
+  /** L2 2x2 depth: `full` (complete modular skeleton & motion) vs `visual` (skin/tokens only, default for legacy). */
+  readonly depth?: DesignSystemDepth;
+  /** L2 2x2 granularity: `site` (whole website) vs `section` (single reusable section block). */
+  readonly granularity?: DesignSystemGranularity;
+  /** For `granularity: "section"` blocks sliced from a full-site parent spec. */
+  readonly parentSpecId?: string;
+  /** Concise aesthetic & structural summary persisted for structured retrieval and future vector slot. */
+  readonly aestheticSummary?: string;
   readonly modality: DesignSystemModality;
   readonly density: DesignSystemDensity;
   readonly confidence: number;

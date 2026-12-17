@@ -1,20 +1,18 @@
 import "./styles";
-
-import {
-  CanvasWorkbenchSurface,
-  setCanvasTransport,
-  type TextDocumentOpenRequest,
-  type TextDocumentOpenResult,
-  type TimelineOpenRequest,
-} from "@designpod/canvas-workbench";
+import type { ProjectFileDragPayload, ProjectFileKind } from "@designpod/canvas-contracts";
 import {
   PERSONAL_ASSET_DROP_EVENT,
   PROJECT_FILE_ADD_TO_CANVAS_EVENT,
-  type ProjectFileDragPayload,
-  type ProjectFileKind,
 } from "@designpod/canvas-contracts";
+import type {
+  TextDocumentOpenRequest,
+  TextDocumentOpenResult,
+  TimelineOpenRequest,
+} from "@designpod/canvas-workbench";
+import { CanvasWorkbenchSurface, setCanvasTransport } from "@designpod/canvas-workbench";
 import React from "react";
-import { createRoot, type Root } from "react-dom/client";
+import type { Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
 import { registerInspirationDropListener } from "./InspirationDrawerTab";
 import { createIpcCanvasTransport } from "./ipc-transport";
 import { createLoomCanvasUiHost, LoomDialog, LoomTabs } from "./LoomCanvasUiHost";
@@ -27,7 +25,8 @@ import {
   ProjectFilesDrawer,
 } from "./ProjectFilesDrawer";
 import type { LoomCanvasHostProps, LoomCanvasMountHandle } from "./types";
-import { type LoomTimelineManifest, timelineManifestPathForNode } from "./video";
+import type { LoomTimelineManifest } from "./video";
+import { timelineManifestPathForNode } from "./video";
 
 const ASSETS_DRAWER_WIDTH_STORAGE_KEY = "loom:canvas-assets-sidebar-width";
 
@@ -45,8 +44,12 @@ function readSavedAssetsDrawerWidth(): number {
 }
 
 export * from "./document";
-export { PROJECT_FILE_ADD_TO_CANVAS_EVENT };
-export { buildLoomFileUrl } from "./ipc-transport";
+export {
+  buildLoomFileUrl,
+  isLoomAgentFileUrl,
+  isLoomFileUrl,
+  scopeLoomHttpUrl,
+} from "./loom-file-url";
 export * from "./panels";
 export * from "./presentation";
 export * from "./types";
@@ -54,6 +57,7 @@ export * from "./video";
 export * from "./webpage";
 export * from "./whiteboard";
 export * from "./workspace";
+export { PROJECT_FILE_ADD_TO_CANVAS_EVENT };
 
 const ProjectFilesDrawerSlot = React.memo(function ProjectFilesDrawerSlot({
   agentId,

@@ -344,6 +344,27 @@ docker compose up -d --build
 | **设计技能与规范（零代码）** | 向 `skills/` 贡献新的垂直设计技能，或提交高质量整站 `DESIGN.md` 规范，设计师亦可直接参与共建 |
 | **文档、翻译与作品分享** | 协助完善中英文文档，或在社区分享你用 DesignPod 创作的网页、演示文稿、海报与应用 |
 
+### 贡献者
+
+感谢每一位通过代码、问题反馈与建议让 DesignPod 变得更好的协作者。
+
+<table>
+  <tr>
+    <td align="center" width="110">
+      <a href="https://github.com/zhu482">
+        <img src="https://avatars.githubusercontent.com/u/214809796?v=4&s=128" width="56" height="56" alt="zhu482" /><br />
+        <sub><b>zhu482</b></sub>
+      </a>
+    </td>
+    <td align="center" width="110">
+      <a href="https://github.com/shenzhihui940-bit">
+        <img src="https://avatars.githubusercontent.com/u/239071246?v=4&s=128" width="56" height="56" alt="shenzhihui940-bit" /><br />
+        <sub><b>shenzhihui940-bit</b></sub>
+      </a>
+    </td>
+  </tr>
+</table>
+
 <br /><br />
 
 ## 社区与交流

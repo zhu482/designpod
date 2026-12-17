@@ -343,6 +343,27 @@ Abre `http://localhost:5173`, introduce tu clave API de modelo preferida (BYOK) 
 | **Habilidades de diseño y `DESIGN.md` (sin código)** | Aporta nuevas habilidades verticales en `skills/` o especificaciones `DESIGN.md` completas de sitios reales sin necesidad de tocar código de backend |
 | **Documentación, traducciones y galería** | Ayuda a mejorar la documentación y las traducciones, o comparte sitios, presentaciones, pósteres y aplicaciones creados con DesignPod |
 
+### Colaboradores
+
+Gracias a todas las personas que han ayudado a mejorar DesignPod con código, reportes de errores e ideas.
+
+<table>
+  <tr>
+    <td align="center" width="110">
+      <a href="https://github.com/zhu482">
+        <img src="https://avatars.githubusercontent.com/u/214809796?v=4&s=128" width="56" height="56" alt="zhu482" /><br />
+        <sub><b>zhu482</b></sub>
+      </a>
+    </td>
+    <td align="center" width="110">
+      <a href="https://github.com/shenzhihui940-bit">
+        <img src="https://avatars.githubusercontent.com/u/239071246?v=4&s=128" width="56" height="56" alt="shenzhihui940-bit" /><br />
+        <sub><b>shenzhihui940-bit</b></sub>
+      </a>
+    </td>
+  </tr>
+</table>
+
 <br /><br />
 
 ## Empresas y despliegue privado

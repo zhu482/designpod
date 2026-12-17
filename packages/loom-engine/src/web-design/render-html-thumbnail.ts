@@ -275,7 +275,7 @@ function convertExternalStyleImports(html: string): { html: string; importLinks:
 export function prepareThumbnailHtml(html: string, options: PrepareThumbnailHtmlOptions): string {
   const baseDir = dirname(options.absPath);
   const rewrittenUrls = html.replace(
-    /\/api\/loom\/files\/(?:agent|group)\/[^/"'\s)]+\/([^"'\s)?]+)(?:\?[^"'\s)]*)?/gi,
+    /\/api\/loom(?:\/spaces\/[^/"'\s)]+)?\/files\/(?:agent|group)\/[^/"'\s)]+\/([^"'\s)?]+)(?:\?[^"'\s)]*)?/gi,
     (match, rawRel: string) => {
       try {
         const decodedRel = decodeURIComponent(rawRel).replace(/^\/+/, "");

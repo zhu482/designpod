@@ -35,6 +35,9 @@ export declare function buildLoomFileUrl(
   relativePath: string,
   serverId?: string,
 ): string;
+export declare function scopeLoomHttpUrl(url: string, spaceId?: string | null): string;
+export declare function isLoomFileUrl(url: string | null | undefined): boolean;
+export declare function isLoomAgentFileUrl(url: string | null | undefined): boolean;
 export declare const PROJECT_FILE_ADD_TO_CANVAS_EVENT: string;
 
 export interface LoomReasoningStats {

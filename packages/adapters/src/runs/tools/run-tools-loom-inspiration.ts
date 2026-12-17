@@ -1,14 +1,4 @@
 import { randomUUID } from "node:crypto";
-import {
-  computeAestheticScoreBoost,
-  countMatchedTaxonomyAxes,
-  taxonomyToSearchTerms,
-} from "@designpod/canvas-contracts/asset-taxonomy";
-import {
-  EMPTY_DESIGN_SYSTEM_FILTERS,
-  isItemDarkTone,
-  matchesDesignSystemFilters,
-} from "@designpod/canvas-contracts/design-system-filters";
 import type { DailyReportKind } from "@designpod/canvas-contracts/inspiration";
 import { isDailyReportKind } from "@designpod/canvas-contracts/inspiration";
 import type { LoomCanvasRecord } from "@designpod/canvas-contracts/ipc";
@@ -20,10 +10,7 @@ import {
   tokenizeAndExpandDesignQuery,
 } from "@designpod/studio-engine/design-query-engine";
 import { imageSizeOfBytes } from "@designpod/studio-engine/image-size";
-import {
-  applyWebFineFiltersWithSoftFallback,
-  formatCompactWebSearchCandidate,
-} from "@designpod/studio-engine/inspiration/web-grounding-core";
+import { formatCompactWebSearchCandidate } from "@designpod/studio-engine/inspiration/web-grounding-core";
 import type { MultiToolImageInput } from "../../media/tool-result-image.js";
 import { multiImageToolResult } from "../../media/tool-result-image.js";
 import type { RunContext } from "../assembly/run-context.js";
@@ -32,10 +19,7 @@ import {
   getScopedDesignSystem,
   queryScopedDesignSystems,
 } from "./loom-design/design-system-ops.js";
-import {
-  loadDesignSystemCoverBytes,
-  loadInspirationItemImageBytes,
-} from "./loom-design/visual-tool-results.js";
+import { loadInspirationItemImageBytes } from "./loom-design/visual-tool-results.js";
 import { inferWebSearchTrackDefaults } from "./loom-design/web-track-routing.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import {
@@ -138,7 +122,7 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
           ctx,
           store: dsStore,
           args: call.args,
-          scope: "official",
+          scope: "all",
           defaultLimit: 20,
         });
         return call.finish(
@@ -712,27 +696,18 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
         }
 
         let resolvedBuf: { body: Buffer; contentType: string } | null = null;
-        if (imageUrl.startsWith("/api/loom/inspiration/web/image/")) {
-          const filename = decodeURIComponent(
-            imageUrl.slice("/api/loom/inspiration/web/image/".length),
-          );
-          resolvedBuf = await inspirationService.getWebInspirationImage(filename);
-        } else if (imageUrl.startsWith("/api/loom/inspiration/dataviz/image/")) {
-          const filename = decodeURIComponent(
-            imageUrl.slice("/api/loom/inspiration/dataviz/image/".length),
-          );
-          resolvedBuf = await inspirationService.getDatavizInspirationImage(filename);
-        } else if (imageUrl.startsWith("/api/loom/inspiration/slides/image/")) {
-          const filename = decodeURIComponent(
-            imageUrl.slice("/api/loom/inspiration/slides/image/".length),
-          );
-          resolvedBuf = await inspirationService.getSlidesInspirationImage(filename);
-        } else {
+        try {
           resolvedBuf = await inspirationService.getOriginalImageBuffer({
             url: imageUrl,
             ...(fallbackUrl ? { fallbackUrl } : {}),
             ...(itemId ? { itemId } : {}),
           });
+        } catch (error) {
+          if (error instanceof Error && error.name === "LoomInspirationImageNotFoundError") {
+            resolvedBuf = null;
+          } else {
+            throw error;
+          }
         }
         if (!resolvedBuf || resolvedBuf.body.length === 0) {
           return call.finish({ error: `Unable to download inspiration image from "${imageUrl}".` });
@@ -898,130 +873,52 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
                 diversify: sortRaw !== "latest",
               });
 
-        // Unified Full-Site Bridge: All curated desktop full-sites now live in official Design
-        // Systems (with audited DESIGN.md + cover + fullpage screenshots). When search_web targets
-        // full-site and web-inspiration has 0 full-sites, bridge seamlessly into Design Systems so
-        // AI never hits an empty dead-end regardless of which search tool it called first.
+        // Unified Full-Site Bridge: All curated desktop full-sites live in the unified L2 Design
+        // Systems catalog (`full` priority-weighted over `visual`). Delegate directly to
+        // `queryScopedDesignSystems` (zero duplicated scoring code).
         const isFullSiteTarget =
           resolvedTrack.webScope === "full-site" || resolvedTrack.scope === "full-site";
         if (res.items.length === 0 && isFullSiteTarget) {
           const dsStore = services.getDesignSystemStore(scoped.spaceKey);
-          const listed = await dsStore.listWithMirror();
-          const dsTone = toneRaw === "light" || toneRaw === "dark" ? toneRaw : "all";
-          const baseDs = listed.assets.filter((item) =>
-            matchesDesignSystemFilters(
-              item,
-              {
-                ...EMPTY_DESIGN_SYSTEM_FILTERS,
-                tone: dsTone,
-              },
-              "",
-            ),
-          );
-          let rankedDs = baseDs;
-          if (mergedQ) {
-            const expanded = tokenizeAndExpandDesignQuery(mergedQ);
-            const scoredDs = baseDs
-              .map((item) => {
-                const taxTerms = taxonomyToSearchTerms(item.taxonomy);
-                const facetText = [
-                  ...(item.facets?.domain ?? []),
-                  ...(item.facets?.style ?? []),
-                  ...(item.facets?.layout ?? []),
-                  ...(item.facets?.mood ?? []),
-                  ...taxTerms,
-                ].join(" ");
-                const hit = scoreDesignCandidate(expanded, [
-                  { text: item.name, weight: 10 },
-                  {
-                    text: `${item.tags.join(" ")} ${(item.tagsEn ?? []).join(" ")} ${facetText}`,
-                    weight: 8,
-                  },
-                  {
-                    text: `${item.taxonomy?.visualSummary ?? ""} ${item.description} ${item.descriptionEn ?? ""}`,
-                    weight: 6,
-                  },
-                  { text: `${item.displayFont} ${item.bodyFont} ${item.liveUrl ?? ""}`, weight: 3 },
-                ]);
-                const axisHits = countMatchedTaxonomyAxes(mergedQ, item.taxonomy);
-                if (hit.score <= 0 && axisHits <= 0) return null;
-                let score = hit.score + axisHits * 6 + computeAestheticScoreBoost(item.taxonomy);
-                const isDark = isItemDarkTone(item);
-                if (expanded.wantsDark) score += isDark ? 6 : -4;
-                if (expanded.wantsLight) score += !isDark ? 6 : -4;
-                if (item.coverImageUrl) score += 1.5;
-                return { item, score };
-              })
-              .filter((entry): entry is { item: (typeof baseDs)[number]; score: number } =>
-                Boolean(entry),
-              )
-              .sort((a, b) => b.score - a.score);
-            const fineDs = applyWebFineFiltersWithSoftFallback(
-              scoredDs.map((e) => e.item),
-              {
-                pageType: query.pageType,
-                heroMedium: query.heroMedium,
-                surfaceCraft: query.surfaceCraft,
-                layout: query.layout,
-                fontStyle: query.fontStyle,
-                density: query.density,
-                minScore: query.minScore,
-              },
-            );
-            const allowedIds = new Set(fineDs.items.map((i) => i.id));
-            rankedDs = diversifyRankedCandidates(
-              scoredDs.filter((e) => allowedIds.has(e.item.id)),
-              {
-                limit: query.limit,
-                getId: (e) => e.item.id,
-                getScore: (e) => e.score,
-                getGroupKey: (e) => e.item.name.split(/[·—–-]/)[0]?.trim() || e.item.id,
-                getStyleKey: (e) =>
-                  e.item.taxonomy
-                    ? `${e.item.taxonomy.tone}:${e.item.taxonomy.layout}:${e.item.taxonomy.surfaceCraft}`
-                    : isItemDarkTone(e.item)
-                      ? "dark"
-                      : "light",
-                poolKey: "design-systems-list",
-                recordRecent: !process.env.VITEST,
-                ...(process.env.VITEST ? { seed: 1 } : {}),
-              },
-            ).map((e) => e.item);
-          } else {
-            const fineDs = applyWebFineFiltersWithSoftFallback(baseDs, {
-              pageType: query.pageType,
-              heroMedium: query.heroMedium,
-              surfaceCraft: query.surfaceCraft,
-              layout: query.layout,
-              fontStyle: query.fontStyle,
-              density: query.density,
-              minScore: query.minScore,
-            });
-            rankedDs = fineDs.items.slice(0, query.limit);
-          }
+          const bridged = await queryScopedDesignSystems({
+            ctx,
+            store: dsStore,
+            args: {
+              ...call.args,
+              ...(mergedQ ? { q: mergedQ } : {}),
+              scope: "all",
+              granularity: "site",
+              limit: query.limit,
+            },
+            scope: "all",
+            defaultLimit: query.limit,
+          });
 
-          if (rankedDs.length > 0) {
-            const bridgedItems = rankedDs.slice(0, query.limit).map((a) => ({
+          if (bridged.assets.length > 0) {
+            const bridgedItems = bridged.assets.slice(0, query.limit).map((a) => ({
               id: a.id,
               designSystemId: a.id,
               itemRef: `design-system:${a.id}`,
               title: a.name,
-              description: a.taxonomy?.visualSummary || a.description,
+              description: a.aestheticSummary || a.craft?.visualSummary || a.description,
+              origin: a.origin,
+              owner: a.owner,
+              depth: a.depth,
+              granularity: a.granularity,
+              ...(a.schemaVersion ? { schemaVersion: a.schemaVersion } : {}),
               ...(a.liveUrl ? { liveUrl: a.liveUrl } : {}),
               ...(a.coverImageUrl ? { thumbnailUrl: a.coverImageUrl } : {}),
-              ...(a.taxonomy?.aestheticScore !== undefined
-                ? { aestheticScore: a.taxonomy.aestheticScore }
-                : {}),
-              ...(a.taxonomy
+              ...(a.aestheticScore !== undefined ? { aestheticScore: a.aestheticScore } : {}),
+              ...(a.craft
                 ? {
                     craft: {
-                      tone: a.taxonomy.tone,
-                      pageType: a.taxonomy.pageType,
-                      heroMedium: a.taxonomy.heroMedium,
-                      layout: a.taxonomy.layout,
-                      surfaceCraft: a.taxonomy.surfaceCraft,
-                      fontStyle: a.taxonomy.fontStyle,
-                      density: a.taxonomy.density,
+                      tone: a.polarity,
+                      pageType: a.craft.pageType,
+                      heroMedium: a.craft.heroMedium,
+                      layout: a.craft.layout,
+                      surfaceCraft: a.craft.surfaceCraft,
+                      fontStyle: a.craft.fontStyle,
+                      density: a.craft.density,
                     },
                   }
                 : {}),
@@ -1029,37 +926,17 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
               bodyFont: a.bodyFont,
               tags: [...a.tags],
             }));
-            const bridgedImages: MultiToolImageInput[] = [];
-            if (ctx.computer?.modelSeesImages) {
-              const topCovers = await Promise.all(
-                bridgedItems.slice(0, 3).map(async (item) => ({
-                  item,
-                  bytes: await loadDesignSystemCoverBytes(dsStore, item.thumbnailUrl),
-                })),
-              );
-              for (const entry of topCovers) {
-                if (!entry.bytes) continue;
-                const scoreBadge =
-                  entry.item.aestheticScore !== undefined
-                    ? ` · ${entry.item.aestheticScore}/9`
-                    : "";
-                bridgedImages.push({
-                  label: `${entry.item.title} (designSystemId=${entry.item.id}${scoreBadge})`,
-                  bytes: entry.bytes,
-                });
-              }
-            }
             return call.finish(
               await multiImageToolResult(
-                bridgedImages,
+                bridged.previewImages,
                 {
                   ok: true,
                   action,
                   resolvedTrack,
                   bridgedTo: "design_systems",
                   bridgeNote:
-                    "Full-site desktop references are unified inside official Design Systems (DESIGN.md + cover + fullpage screenshot). Pass design_system_id directly to loom_webpage / loom_slides or inspect full tokens via loom_inspiration(action='get_design_system', asset_id=...).",
-                  total: rankedDs.length,
+                    "Full-site desktop references are unified inside L2 Design Systems (`depth: full` prioritized over `visual`). Pass design_system_id directly to loom_webpage / loom_slides or inspect full tokens via get_design_system.",
+                  total: bridged.matched,
                   items: bridgedItems,
                 },
                 Boolean(ctx.computer?.modelSeesImages),
@@ -1069,18 +946,82 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
           }
         }
 
-        const compactItems = res.items.map((item) => formatCompactWebSearchCandidate(item));
-        const previewImages: MultiToolImageInput[] = [];
-        if (ctx.computer?.modelSeesImages) {
+        // Unified L2 2x2 Section Merge: when targeting single sections (`webScope === "section"`),
+        // prioritize `granularity: "section"` specs (`depth: "full"` ahead of `"visual"`) from the
+        // unified L2 catalog, then backfill with legacy screenshot-only sections from web-inspiration.
+        const isSectionTarget =
+          resolvedTrack.webScope === "section" || resolvedTrack.scope === "module";
+        let mergedSectionItems: Array<Record<string, unknown>> | undefined;
+        let mergedSectionImages: MultiToolImageInput[] | undefined;
+        let mergedSectionTotal = res.total;
+        if (isSectionTarget) {
+          const dsStore = services.getDesignSystemStore(scoped.spaceKey);
+          const sectionSpecRes = await queryScopedDesignSystems({
+            ctx,
+            store: dsStore,
+            args: {
+              ...call.args,
+              ...(mergedQ ? { q: mergedQ } : {}),
+              scope: "all",
+              granularity: "section",
+              limit: query.limit,
+            },
+            scope: "all",
+            defaultLimit: query.limit,
+          });
+          if (sectionSpecRes.assets.length > 0) {
+            const specCards = sectionSpecRes.assets.map((a) => ({
+              id: a.id,
+              designSystemId: a.id,
+              itemRef: `design-system:${a.id}`,
+              title: a.name,
+              description: a.aestheticSummary || a.craft?.visualSummary || a.description,
+              origin: a.origin,
+              owner: a.owner,
+              depth: a.depth,
+              granularity: "section" as const,
+              ...(a.parentSpecId ? { parentSpecId: a.parentSpecId } : {}),
+              ...(a.schemaVersion ? { schemaVersion: a.schemaVersion } : {}),
+              ...(a.coverImageUrl ? { thumbnailUrl: a.coverImageUrl } : {}),
+              ...(a.aestheticScore !== undefined ? { aestheticScore: a.aestheticScore } : {}),
+              displayFont: a.displayFont,
+              bodyFont: a.bodyFont,
+              tags: [...a.tags],
+            }));
+            const legacyCards = res.items.map((item) => ({
+              ...formatCompactWebSearchCandidate(item),
+              depth: "visual" as const,
+              granularity: "section" as const,
+            }));
+            mergedSectionItems = [...specCards, ...legacyCards].slice(0, query.limit);
+            mergedSectionTotal = sectionSpecRes.matched + res.total;
+            mergedSectionImages = [...sectionSpecRes.previewImages];
+          }
+        }
+
+        const compactItems =
+          mergedSectionItems ??
+          res.items.map((item) => ({
+            ...formatCompactWebSearchCandidate(item),
+            ...(isSectionTarget
+              ? { depth: "visual" as const, granularity: "section" as const }
+              : {}),
+          }));
+        const previewImages: MultiToolImageInput[] = [...(mergedSectionImages ?? [])];
+        if (ctx.computer?.modelSeesImages && previewImages.length < 4) {
+          const legacySlice = res.items.slice(0, Math.max(0, 4 - previewImages.length));
           const topBytes = await Promise.all(
-            compactItems.slice(0, 4).map(async (item) => ({
-              item,
-              bytes: await loadInspirationItemImageBytes(inspirationService, {
-                kind: "web",
-                id: item.id,
-                thumbnailUrl: item.thumbnailUrl,
-              }),
-            })),
+            legacySlice.map(async (item) => {
+              const compact = formatCompactWebSearchCandidate(item);
+              return {
+                item: compact,
+                bytes: await loadInspirationItemImageBytes(inspirationService, {
+                  kind: "web",
+                  id: compact.id,
+                  thumbnailUrl: compact.thumbnailUrl,
+                }),
+              };
+            }),
           );
           for (const entry of topBytes) {
             if (!entry.bytes) continue;
@@ -1099,7 +1040,7 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
               ok: true,
               action,
               resolvedTrack,
-              total: res.total,
+              total: mergedSectionTotal,
               ...(res.relaxedFilters?.length ? { relaxedFilters: res.relaxedFilters } : {}),
               ...(res.filterNote ? { filterNote: res.filterNote } : {}),
               items: compactItems,

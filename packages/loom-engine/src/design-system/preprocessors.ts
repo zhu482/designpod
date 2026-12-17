@@ -1611,10 +1611,15 @@ export function renderDesignSystemV3Markdown(
     "## 4. Layout & Full-Site Cadence",
     "",
     `- **留白哲学**: 采用 \`8px\` 基础间距与 \`${comp?.maxContentWidth || "1200px"}\` 最大版心，保持 ${comp?.whitespaceRatio === "generous-gallery" ? ">= 50% 画廊级负空间" : ">= 40% 平衡编辑留白"}。`,
-    `- **Header（顶栏）**: ${motionSig?.hasStickyHeader ? "顶部吸顶半透明单行导航栏" : "顶部轻盈单行导航栏"}，${comp?.navPattern === "minimal-pill-cta" ? "右侧配单颗高对比主按钮" : "精简链接配清晰主操作"}。`,
-    `- **Section 1 · Hero**: ${comp?.heroAlignment === "center" ? "居中聚焦构图" : "左对齐非对称分栏构图"}，${heroMediaDesc}。`,
-    `- **Section 2 · Core Capabilities**: ${comp?.gridSystem === "bento-modular" ? "多栏不对称 Bento 卡片网格展开核心模块" : "清晰分栏或 3 列结构化卡片呈现核心能力"}。`,
-    "- **Section 3 · Proof & Footer**: 精选细节特写或证明带收束，底栏采用清晰分列目录与极简版权行。",
+    ...(isImageOnly
+      ? [
+          `- **空间极性与视觉主轴**: 本规范由静态视觉提取（\`depth: visual\`），仅锁定 ${polarity} 极性、色阶、字阶与材质边界，严禁套用固定样板网格或机械三栏卡片壳。`,
+          `- **布局还原守则**: 生成时按用户真实业务内容与附带清晰参考图自由编排 4–6 幕节奏，保持视觉重心与留白比例一致。`,
+        ]
+      : [
+          `- **Header（顶栏）**: ${motionSig?.hasStickyHeader ? "顶部吸顶半透明单行导航栏" : "克制轻盈顶栏或极简边缘锚点"}，${comp?.navPattern === "minimal-pill-cta" ? "右侧配单颗高对比主按钮" : "精简链接配清晰主操作"}。`,
+          `- **Hero 与主体节奏**: ${comp?.heroAlignment === "center" ? "居中聚焦构图" : "非对称视觉主轴"}，${heroMediaDesc}；中段与收尾按真实业务内容编排，避免千篇一律的固定三列套壳。`,
+        ]),
     "",
     "## 5. Elevation, Textures & Micro-Craft",
     "",

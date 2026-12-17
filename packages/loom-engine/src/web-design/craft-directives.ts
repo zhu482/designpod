@@ -1,23 +1,19 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { classifyWebEntryChannel } from "./l1-entry-router.js";
 
 const WEB_DESIGN_REFS_REL = join("skills", "dp-web-design", "references");
 const APP_DESIGN_REFS_REL = join("skills", "dp-app-design", "references");
 const APP_DESIGN_COMPONENTS_REL = join("skills", "dp-app-design", "components");
 const HTML_CRAFT_CORE_FILE = "html-craft-core.md";
+const WEB_ENGINEERING_FLOOR_FILE = "web-engineering-floor.md";
 const APP_CRAFT_CORE_FILE = "app-craft-core.md";
 const APP_PRESETS_CSS_FILE = "presets.css";
 const PLAY_TACTILE_FILE = "play-and-tactile-interaction.md";
 
 const PLAY_TACTILE_INTENT_RE =
   /(?:小游戏|抽奖|扭蛋|转盘|盲盒|开箱|刮刮乐|打卡养成|养成游戏|旋钮|拉杆|摇杆|合成器|鼓机|交互玩具|街机|mini-?game|gacha|slot\s*machine|lottery\s*wheel|tactile\s*(?:knob|lever|toy|synth)|arcade|playable\s*game)/i;
-
-const APP_UI_INTENT_RE =
-  /(?:后台|管理后台|管理系统|仪表盘|数据看板|监控台|工作台|控制台|协作台|剪辑台|投放台|测算台|分析台|数据表格|b\s*端|软件界面|应用界面|工作区|ai\s*副驾|审批流|看板|编辑器|播放器|设置页|移动端\s*(?:app|应用|界面)|手机端|伴侣\s*app|app\s*(?:界面|ui|原型)|ios\b|android\b|mobile\s*(?:ui|app|screen)|saas\s*(?:工作台|应用|控制台)|dashboard|admin\s*(?:panel|console)|back[- ]?office|workbench|copilot|kanban|media\s*player|settings\s*page)/i;
-
-const EXPLICIT_MARKETING_SITE_RE =
-  /(?:官网|品牌站|落地页|着陆页|宣传页|作品集|landing\s*page|brand\s*site|marketing\s*site|portfolio\s*site)/i;
 
 interface CachedFileEntry {
   readonly mtimeMs: number;
@@ -120,8 +116,16 @@ export function loadWebCraftReferenceMarkdown(
 }
 
 /**
- * Loads the single-source-of-truth HTML craft core (`skills/dp-web-design/references/html-craft-core.md`)
- * shared across main chat skill, `loom_generate_artifact`, and canvas background HTML jobs.
+ * Loads the slim, conflict-free engineering & CJK floor (`skills/dp-web-design/references/web-engineering-floor.md`)
+ * shared across both Route A (full v6 DESIGN.md) and Route B (visual/image fallback) without overriding
+ * layout skeletons or native motion scripts.
+ */
+export function loadWebEngineeringFloorDirective(refsDirOverride?: string): string | undefined {
+  return loadWebCraftReferenceMarkdown(WEB_ENGINEERING_FLOOR_FILE, refsDirOverride);
+}
+
+/**
+ * Loads the legacy full HTML craft core (`skills/dp-web-design/references/html-craft-core.md`).
  */
 export function loadHtmlCraftCoreDirective(refsDirOverride?: string): string | undefined {
   return loadWebCraftReferenceMarkdown(HTML_CRAFT_CORE_FILE, refsDirOverride);
@@ -151,8 +155,7 @@ export function loadAppComponentPresetsCss(componentsDirOverride?: string): stri
  * rather than a marketing landing page or brand website.
  */
 export function shouldAttachAppUiCraft(prompt: string, title?: string): boolean {
-  const text = `${title ?? ""}\n${prompt}`;
-  return APP_UI_INTENT_RE.test(text) && !EXPLICIT_MARKETING_SITE_RE.test(text);
+  return classifyWebEntryChannel(prompt, title).isAppUi;
 }
 
 /**
@@ -195,16 +198,19 @@ export function loadOptionalWebCraftAddons(
 
 /**
  * Composes static system instructions for dedicated HTML webpage generator sub-models.
- * Keeping `html-craft-core.md` inside the static prefix preserves Prompt Cache hits
- * while eliminating drift between Skill docs and code generation.
+ * Mounts the slim, conflict-free `web-engineering-floor.md` (~1.5KB) in the static prefix so
+ * Prompt Cache stays hot while Route A (full v6 DESIGN.md) and Route B (visual/image fallback)
+ * orchestrate layout skeletons and motion dynamically in L3 without clashing.
  */
 export function buildWebpageGeneratorInstructions(
   baseInstructions: string,
   refsDirOverride?: string,
 ): string {
-  const craftCore = loadHtmlCraftCoreDirective(refsDirOverride);
-  if (!craftCore) return baseInstructions;
-  return `${baseInstructions}\n\n${craftCore}`;
+  const floor =
+    loadWebEngineeringFloorDirective(refsDirOverride) ??
+    loadHtmlCraftCoreDirective(refsDirOverride);
+  if (!floor) return baseInstructions;
+  return `${baseInstructions}\n\n${floor}`;
 }
 
 /**

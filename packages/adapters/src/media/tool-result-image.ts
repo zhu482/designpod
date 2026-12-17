@@ -159,6 +159,125 @@ export async function prepareImageForModel(
   return { data: encoded.data, mimeType: encoded.mimeType };
 }
 
+const TALL_REFERENCE_ASPECT_RATIO = 2.2;
+const DEFAULT_TALL_SLICE_WIDTH = 1024;
+const DEFAULT_TALL_SLICE_HEIGHT_RATIO = 1.45;
+
+export interface NormalizedReferenceImageSlice {
+  readonly data: Uint8Array;
+  readonly mimeType: AttachmentImageMimeType;
+  readonly width?: number | undefined;
+  readonly height?: number | undefined;
+  readonly sliceRole: "full" | "hero-top" | "mid-section";
+}
+
+/**
+ * Normalizes a reference image for multimodal models while protecting tall full-page webpage
+ * screenshots from being crushed into unreadable `184x1024` vertical noodles.
+ *
+ * - Regular images (`height / width <= 2.2`): scaled normally to `<= maxEdge`.
+ * - Tall vertical screenshots (`height / width > 2.2`): scaled to crisp `maxEdge` width
+ *   (`1024px`) and sliced into up to `maxSlices` readable viewports (Hero top + core mid section).
+ */
+export async function normalizeReferenceImageSlicesForModel(
+  bytes: Uint8Array,
+  declaredMimeType: AttachmentImageMimeType,
+  options?: {
+    readonly maxEdge?: number | undefined;
+    readonly maxSlices?: number | undefined;
+    readonly allowInTests?: boolean | undefined;
+  },
+): Promise<readonly NormalizedReferenceImageSlice[]> {
+  const maxEdge = options?.maxEdge ?? DEFAULT_TALL_SLICE_WIDTH;
+  const maxSlices = Math.max(1, Math.min(3, options?.maxSlices ?? 2));
+  const format = detectImageMimeType(bytes) ?? declaredMimeType;
+  if (process.env.VITEST && !options?.allowInTests) {
+    return [{ data: bytes, mimeType: format, sliceRole: "full" }];
+  }
+
+  try {
+    const { default: sharp } = await import("sharp");
+    const source = sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS, animated: false }).rotate();
+    const metadata = await source.metadata();
+    const swapped = (metadata.orientation ?? 1) >= 5;
+    const width = (swapped ? metadata.height : metadata.width) ?? 0;
+    const height = (swapped ? metadata.width : metadata.height) ?? 0;
+    if (width < 1 || height < 1) {
+      return [{ data: bytes, mimeType: format, sliceRole: "full" }];
+    }
+
+    // Tall webpage screenshot guard: preserve crisp 1024px width via viewport slicing!
+    if (height / width > TALL_REFERENCE_ASPECT_RATIO) {
+      const targetWidth = Math.min(width, maxEdge);
+      const scaledHeight = Math.max(1, Math.round((height * targetWidth) / width));
+      const sliceHeight = Math.min(
+        scaledHeight,
+        Math.round(targetWidth * DEFAULT_TALL_SLICE_HEIGHT_RATIO),
+      );
+      const resizedBuffer = await source
+        .resize({ width: targetWidth, withoutEnlargement: true })
+        .png()
+        .toBuffer();
+
+      const slicePlans: Array<{ readonly top: number; readonly role: "hero-top" | "mid-section" }> =
+        [{ top: 0, role: "hero-top" }];
+      if (maxSlices >= 2 && scaledHeight > Math.round(sliceHeight * 1.35)) {
+        const midTop = Math.min(
+          scaledHeight - sliceHeight,
+          Math.max(sliceHeight, Math.round((scaledHeight - sliceHeight) * 0.42)),
+        );
+        slicePlans.push({ top: midTop, role: "mid-section" });
+      }
+
+      const slices: NormalizedReferenceImageSlice[] = [];
+      for (const plan of slicePlans) {
+        const cropped = await sharp(resizedBuffer)
+          .extract({
+            left: 0,
+            top: plan.top,
+            width: targetWidth,
+            height: Math.min(sliceHeight, scaledHeight - plan.top),
+          })
+          .flatten({ background: "#ffffff" })
+          .jpeg({ quality: 84 })
+          .toBuffer({ resolveWithObject: true });
+        slices.push({
+          data: new Uint8Array(cropped.data),
+          mimeType: "image/jpeg",
+          width: cropped.info.width,
+          height: cropped.info.height,
+          sliceRole: plan.role,
+        });
+      }
+      if (slices.length > 0) return slices;
+    }
+
+    // Normal aspect ratio image: pass through or scale cleanly
+    if (
+      (format === "image/jpeg" || format === "image/png") &&
+      bytes.byteLength <= MODEL_IMAGE_MAX_RAW_BYTES &&
+      Math.max(width, height) <= maxEdge
+    ) {
+      return [{ data: bytes, mimeType: format, width, height, sliceRole: "full" }];
+    }
+    const encoded = await encodeForModel(bytes, format, maxEdge);
+    if (!encoded) {
+      return [{ data: bytes, mimeType: format, width, height, sliceRole: "full" }];
+    }
+    return [
+      {
+        data: new Uint8Array(encoded.data),
+        mimeType: encoded.mimeType,
+        width: encoded.sentWidth,
+        height: encoded.sentHeight,
+        sliceRole: "full",
+      },
+    ];
+  } catch {
+    return [{ data: bytes, mimeType: format, sliceRole: "full" }];
+  }
+}
+
 /**
  * Normalizes reference images (especially `.webp` inspiration assets) into provider-universal
  * PNG/JPEG (`<= maxEdge`) before passing them in `currentTurnImages` to sub-models.

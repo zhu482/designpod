@@ -2,7 +2,11 @@ import type { LoomProjectCoverPreview, LoomProjectSummary } from "@designpod/can
 import { t as translate } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { loomProjectsApi, resolveInspirationImageUrl } from "../../../lib/loom/loom-api-client";
+import {
+  encodeLoomAgentFileUrl,
+  loomProjectsApi,
+  resolveInspirationImageUrl,
+} from "../../../lib/loom/loom-api-client";
 import { subscribeLoomProjectsChanged } from "../../../lib/query/space-changes";
 
 export interface UseLoomProjectsResult {
@@ -19,23 +23,13 @@ export interface UseLoomProjectsResult {
   deleteProject: (projectId: string) => Promise<void>;
 }
 
-function encodeAgentFileUrl(agentId: string, relPath: string): string {
-  const encodedPath = relPath
-    .replace(/^\/+/, "")
-    .split("/")
-    .filter(Boolean)
-    .map((segment) => encodeURIComponent(segment))
-    .join("/");
-  return `/api/loom/files/agent/${encodeURIComponent(agentId)}/${encodedPath}`;
-}
-
 function resolveProjectCoverUrl(
   agentId: string,
   preview: LoomProjectCoverPreview | undefined,
 ): string | undefined {
   if (!preview) return undefined;
   if (preview.imagePath) {
-    return encodeAgentFileUrl(agentId, preview.imagePath);
+    return encodeLoomAgentFileUrl(agentId, preview.imagePath);
   }
   if (preview.imageUrl) {
     if (preview.imageUrl.startsWith("loom-file://agent/")) {
@@ -48,7 +42,7 @@ function resolveProjectCoverUrl(
           .split("/")
           .map((seg) => decodeURIComponent(seg))
           .join("/");
-        return encodeAgentFileUrl(aid, rel);
+        return encodeLoomAgentFileUrl(aid, rel);
       }
     }
     if (preview.imageUrl.startsWith("loom-file://")) {

@@ -28,6 +28,7 @@ import {
   buildDesignTokensJson,
   buildTokensCss,
   compileDesignSystemSpec,
+  resolveDesignSystemDepth,
 } from "./compiler.js";
 import { BUILT_IN_DESIGN_SYSTEM_PRESETS } from "./presets.js";
 
@@ -178,11 +179,24 @@ export function summarizeAsset(asset: DesignSystemAsset): DesignSystemAssetSumma
   const resolvedMotionTier = asset.motionTier ?? asset.parsed.v3?.motionTier;
   const resolvedSchemaVersion =
     asset.schemaVersion ||
-    (asset.parsed.v3?.schema === "loom.design-system/v4"
-      ? "4.0"
-      : asset.parsed.v3
-        ? "3.0"
-        : undefined);
+    (asset.parsed.v3?.schema === "loom.design-system/v6"
+      ? "6.0"
+      : asset.parsed.v3?.schema === "loom.design-system/v4"
+        ? "4.0"
+        : asset.parsed.v3
+          ? "3.0"
+          : undefined);
+  const resolvedDepth =
+    asset.depth ||
+    asset.parsed.v3?.depth ||
+    resolveDesignSystemDepth({
+      schema: asset.parsed.v3?.schema,
+      schemaVersion: resolvedSchemaVersion,
+      markdown: asset.markdown,
+    });
+  const resolvedGranularity = asset.granularity || asset.parsed.v3?.granularity || "site";
+  const resolvedAestheticSummary =
+    asset.aestheticSummary || asset.parsed.v3?.aestheticSummary || asset.taxonomy?.visualSummary;
 
   return {
     id: asset.id,
@@ -192,6 +206,10 @@ export function summarizeAsset(asset: DesignSystemAsset): DesignSystemAssetSumma
     source: asset.source,
     ...(resolvedLiveUrl ? { liveUrl: resolvedLiveUrl } : {}),
     ...(resolvedSchemaVersion ? { schemaVersion: resolvedSchemaVersion } : {}),
+    depth: resolvedDepth,
+    granularity: resolvedGranularity,
+    ...(asset.parentSpecId ? { parentSpecId: asset.parentSpecId } : {}),
+    ...(resolvedAestheticSummary ? { aestheticSummary: resolvedAestheticSummary } : {}),
     modality: asset.modality,
     density: asset.density,
     confidence: asset.confidence,
@@ -256,6 +274,7 @@ export class LoomDesignSystemStore {
   private index: PersistedDesignSystemIndex;
   private readonly itemCache = new Map<string, DesignSystemAsset>();
   private readonly inflightItems = new Map<string, Promise<DesignSystemAsset | null>>();
+  private inflightMirrorRefresh: Promise<void> | null = null;
   private lastIndexMtimeMs = 0;
 
   constructor(rootDir: string) {
@@ -539,6 +558,86 @@ export class LoomDesignSystemStore {
     return out;
   }
 
+  private triggerMirrorRefresh(
+    mirrorBase: string,
+    meta: { etag?: string; lastModified?: string; checkedAt?: number },
+    hasCloudPresets: boolean,
+  ): Promise<void> {
+    if (this.inflightMirrorRefresh) return this.inflightMirrorRefresh;
+    const task = (async () => {
+      try {
+        const headers: Record<string, string> = {};
+        if (hasCloudPresets && meta.etag) headers["If-None-Match"] = meta.etag;
+        if (hasCloudPresets && meta.lastModified) headers["If-Modified-Since"] = meta.lastModified;
+
+        const res = await fetch(`${mirrorBase}/index.json`, {
+          ...(Object.keys(headers).length > 0 ? { headers } : {}),
+          signal: AbortSignal.timeout(30_000),
+        });
+        const now = Date.now();
+        if (res.status === 304) {
+          this.writeCloudMeta({
+            ...(meta.etag ? { etag: meta.etag } : {}),
+            ...(meta.lastModified ? { lastModified: meta.lastModified } : {}),
+            checkedAt: now,
+          });
+          return;
+        }
+        if (res.ok) {
+          const remote = (await res.json()) as Partial<PersistedDesignSystemIndex>;
+          if (remote && Array.isArray(remote.summaries) && remote.summaries.length > 0) {
+            // Re-read disk after async fetch so any user design system created in-flight is preserved.
+            this.refreshIfChangedOnDisk();
+            const deletedIds = this.readDeletedMarketIds();
+            const filteredRemote = remote.summaries.filter((s) => !deletedIds.has(s.id));
+            const remoteById = new Map(filteredRemote.map((s) => [s.id, s] as const));
+
+            for (const prev of this.index.summaries) {
+              if (!prev.isPreset) continue;
+              const next = remoteById.get(prev.id);
+              if (!next && prev.id.startsWith("ref-")) {
+                this.removeItemFile(prev.id);
+              } else if (
+                next &&
+                (next.updatedAt !== prev.updatedAt || next.currentVersionId !== prev.currentVersionId)
+              ) {
+                this.removeItemFile(prev.id);
+              }
+            }
+
+            const userAssets = this.index.summaries.filter((s) => !s.isPreset);
+            const userIds = new Set(userAssets.map((s) => s.id));
+            const mergedSummaries = [
+              ...userAssets,
+              ...filteredRemote.filter((s) => !userIds.has(s.id)),
+            ];
+            const seededPresets = Array.from(
+              new Set([...(this.index.seededPresets ?? []), ...(remote.seededPresets ?? [])]),
+            );
+            this.persistIndex({
+              schemaVersion: 2,
+              seededPresets,
+              summaries: mergedSummaries,
+            });
+            const nextEtag = res.headers.get("etag") ?? undefined;
+            const nextLastMod = res.headers.get("last-modified") ?? undefined;
+            this.writeCloudMeta({
+              ...(nextEtag ? { etag: nextEtag } : {}),
+              ...(nextLastMod ? { lastModified: nextLastMod } : {}),
+              checkedAt: now,
+            });
+          }
+        }
+      } catch {
+        // Non-fatal: keep local index gracefully when mirror is unreachable
+      } finally {
+        this.inflightMirrorRefresh = null;
+      }
+    })();
+    this.inflightMirrorRefresh = task;
+    return task;
+  }
+
   async listWithMirror(options?: { readonly force?: boolean }): Promise<{
     assets: readonly DesignSystemAssetSummary[];
   }> {
@@ -556,72 +655,15 @@ export class LoomDesignSystemStore {
       return this.list();
     }
 
-    try {
-      const headers: Record<string, string> = {};
-      if (hasCloudPresets && meta.etag) headers["If-None-Match"] = meta.etag;
-      if (hasCloudPresets && meta.lastModified) headers["If-Modified-Since"] = meta.lastModified;
-
-      const res = await fetch(`${mirrorBase}/index.json`, {
-        ...(Object.keys(headers).length > 0 ? { headers } : {}),
-        signal: AbortSignal.timeout(30_000),
-      });
-      const now = Date.now();
-      if (res.status === 304) {
-        this.writeCloudMeta({
-          ...(meta.etag ? { etag: meta.etag } : {}),
-          ...(meta.lastModified ? { lastModified: meta.lastModified } : {}),
-          checkedAt: now,
-        });
-        return this.list();
-      }
-      if (res.ok) {
-        const remote = (await res.json()) as Partial<PersistedDesignSystemIndex>;
-        if (remote && Array.isArray(remote.summaries) && remote.summaries.length > 0) {
-          // Re-read disk after async fetch so any user design system created in-flight is preserved.
-          this.refreshIfChangedOnDisk();
-          const deletedIds = this.readDeletedMarketIds();
-          const filteredRemote = remote.summaries.filter((s) => !deletedIds.has(s.id));
-          const remoteById = new Map(filteredRemote.map((s) => [s.id, s] as const));
-
-          for (const prev of this.index.summaries) {
-            if (!prev.isPreset) continue;
-            const next = remoteById.get(prev.id);
-            if (!next && prev.id.startsWith("ref-")) {
-              this.removeItemFile(prev.id);
-            } else if (
-              next &&
-              (next.updatedAt !== prev.updatedAt || next.currentVersionId !== prev.currentVersionId)
-            ) {
-              this.removeItemFile(prev.id);
-            }
-          }
-
-          const userAssets = this.index.summaries.filter((s) => !s.isPreset);
-          const userIds = new Set(userAssets.map((s) => s.id));
-          const mergedSummaries = [
-            ...userAssets,
-            ...filteredRemote.filter((s) => !userIds.has(s.id)),
-          ];
-          const seededPresets = Array.from(
-            new Set([...(this.index.seededPresets ?? []), ...(remote.seededPresets ?? [])]),
-          );
-          this.persistIndex({
-            schemaVersion: 2,
-            seededPresets,
-            summaries: mergedSummaries,
-          });
-          const nextEtag = res.headers.get("etag") ?? undefined;
-          const nextLastMod = res.headers.get("last-modified") ?? undefined;
-          this.writeCloudMeta({
-            ...(nextEtag ? { etag: nextEtag } : {}),
-            ...(nextLastMod ? { lastModified: nextLastMod } : {}),
-            checkedAt: now,
-          });
-        }
-      }
-    } catch {
-      // Non-fatal: keep local index gracefully when mirror is unreachable
+    // Stale-While-Revalidate: when we already have a local cloud-preset index cached on disk
+    // and the caller did not explicitly ask for `force: true`, return the local catalog in <1ms
+    // and refresh from R2 silently in the background so user perception stays instantaneous.
+    if (options?.force !== true && hasCloudPresets) {
+      void this.triggerMirrorRefresh(mirrorBase, meta, hasCloudPresets);
+      return this.list();
     }
+
+    await this.triggerMirrorRefresh(mirrorBase, meta, hasCloudPresets);
     return this.list();
   }
 
@@ -897,6 +939,22 @@ export class LoomDesignSystemStore {
       parsed.frontmatter.descriptionEn.trim()
         ? parsed.frontmatter.descriptionEn.trim()
         : undefined;
+    const resolvedSchemaVersion = parsed.v3
+      ? ((parsed.v3.schema === "loom.design-system/v6"
+          ? "6.0"
+          : parsed.v3.schema === "loom.design-system/v4"
+            ? "4.0"
+            : "3.0") as "3.0" | "4.0" | "6.0")
+      : undefined;
+    const resolvedDepth =
+      parsed.v3?.depth ||
+      resolveDesignSystemDepth({
+        schema: parsed.v3?.schema,
+        schemaVersion: resolvedSchemaVersion,
+        markdown,
+      });
+    const resolvedGranularity = parsed.v3?.granularity || "site";
+    const resolvedAestheticSummary = parsed.v3?.aestheticSummary;
     const created: DesignSystemAsset = {
       id,
       name,
@@ -904,13 +962,10 @@ export class LoomDesignSystemStore {
       ...(frontmatterDescriptionEn ? { descriptionEn: frontmatterDescriptionEn } : {}),
       source,
       ...(resolvedLiveUrl ? { liveUrl: resolvedLiveUrl } : {}),
-      ...(parsed.v3
-        ? {
-            schemaVersion: (parsed.v3.schema === "loom.design-system/v4" ? "4.0" : "3.0") as
-              | "3.0"
-              | "4.0",
-          }
-        : {}),
+      ...(resolvedSchemaVersion ? { schemaVersion: resolvedSchemaVersion } : {}),
+      depth: resolvedDepth,
+      granularity: resolvedGranularity,
+      ...(resolvedAestheticSummary ? { aestheticSummary: resolvedAestheticSummary } : {}),
       modality: normalizeModality(parsed.frontmatter.modality || "markdown"),
       density: normalizeDensity(parsed.frontmatter.density),
       confidence: Number(parsed.frontmatter.confidence ?? 0.9),
@@ -983,11 +1038,32 @@ export class LoomDesignSystemStore {
         ]
       : existing.versions;
 
+    const nextSchemaVersion = parsed.v3
+      ? ((parsed.v3.schema === "loom.design-system/v6"
+          ? "6.0"
+          : parsed.v3.schema === "loom.design-system/v4"
+            ? "4.0"
+            : "3.0") as "3.0" | "4.0" | "6.0")
+      : existing.schemaVersion;
+    const nextDepth =
+      parsed.v3?.depth ||
+      resolveDesignSystemDepth({
+        schema: parsed.v3?.schema,
+        schemaVersion: nextSchemaVersion,
+        markdown: nextMarkdown,
+      });
+    const nextGranularity = parsed.v3?.granularity || existing.granularity || "site";
+    const nextAestheticSummary = parsed.v3?.aestheticSummary ?? existing.aestheticSummary;
+
     const updated: DesignSystemAsset = {
       ...existing,
       name: input.name?.trim() || String(parsed.frontmatter.name || existing.name),
       description:
         input.description?.trim() || String(parsed.frontmatter.description || existing.description),
+      ...(nextSchemaVersion ? { schemaVersion: nextSchemaVersion } : {}),
+      depth: nextDepth,
+      granularity: nextGranularity,
+      ...(nextAestheticSummary ? { aestheticSummary: nextAestheticSummary } : {}),
       tags: input.tags ?? existing.tags,
       currentVersionId: versionId,
       versionCount: versions.length,

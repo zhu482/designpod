@@ -85,8 +85,38 @@ function extractAttr(attrs: string, name: string): string | null {
   return m ? (m[1] ?? m[2] ?? null) : null;
 }
 
-function extractGroundColorHint(designSystemText?: string): { hex?: string; isDark?: boolean } {
+function isDarkHexColor(hex: string): boolean {
+  const clean = hex.replace(/^#/, "");
+  if (clean.length !== 6) return false;
+  const r = Number.parseInt(clean.slice(0, 2), 16) / 255;
+  const g = Number.parseInt(clean.slice(2, 4), 16) / 255;
+  const b = Number.parseInt(clean.slice(4, 6), 16) / 255;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.35;
+}
+
+/**
+ * Extracts the authoritative webpage ground hex & physical luminance polarity from either:
+ * 1. Modern v6 `:root` CSS tokens (`--surface-base`, `--bg-canvas`, `--color-bg`, `--bg-primary`), or
+ * 2. Legacy v4 YAML `dark:` / `light:` `background:` blocks.
+ * Shared across both image and video art-direction so generated media seamlessly melts into the page.
+ */
+export function extractDesignSystemGroundHint(designSystemText?: string): {
+  readonly hex?: string;
+  readonly isDark?: boolean;
+} {
   if (!designSystemText) return {};
+
+  // 1. Modern v6 `:root` token extraction (physical luminance determines polarity accurately!)
+  const v6CssMatch =
+    /--(?:surface-base|bg-canvas|color-bg|bg-primary|canvas-bg)\s*:\s*(#[0-9a-fA-F]{6})\b/i.exec(
+      designSystemText,
+    );
+  if (v6CssMatch?.[1]) {
+    const hex = v6CssMatch[1].toUpperCase();
+    return { hex, isDark: isDarkHexColor(hex) };
+  }
+
+  // 2. Legacy YAML fallback (`dark:` / `light:` `background: #XXXXXX`)
   const darkSection = /dark:\s*\n[\s\S]*?background:\s*["']?(#[0-9a-fA-F]{6})["']?/i.exec(
     designSystemText,
   );
@@ -94,14 +124,20 @@ function extractGroundColorHint(designSystemText?: string): { hex?: string; isDa
     designSystemText,
   );
   const mentionsDark =
-    /measured dark polarity|matte-dark|dark mode|background:\s*["']?#0[0-9a-f]{5}/i.test(
+    /measured dark polarity|matte-dark|dark mode|polarity:\s*["']?dark\b|background:\s*["']?#0[0-9a-f]{5}/i.test(
       designSystemText,
     );
   if (mentionsDark && darkSection?.[1]) {
-    return { hex: darkSection[1].toUpperCase(), isDark: true };
+    const hex = darkSection[1].toUpperCase();
+    return { hex, isDark: isDarkHexColor(hex) };
   }
   if (lightSection?.[1]) {
-    return { hex: lightSection[1].toUpperCase(), isDark: false };
+    const hex = lightSection[1].toUpperCase();
+    return { hex, isDark: isDarkHexColor(hex) };
+  }
+  if (darkSection?.[1]) {
+    const hex = darkSection[1].toUpperCase();
+    return { hex, isDark: isDarkHexColor(hex) };
   }
   return {};
 }
@@ -118,18 +154,13 @@ export function buildArtDirectedImagePrompt(input: {
   styleAnchor?: string;
   hasStyleReference?: boolean;
 }): string {
-  const ground = extractGroundColorHint(input.designSystemText);
+  const ground = extractDesignSystemGroundHint(input.designSystemText);
   const explicitHex =
     input.bgHex && /^#[0-9a-fA-F]{6}$/.test(input.bgHex.trim())
       ? input.bgHex.trim().toUpperCase()
       : undefined;
   const effectiveGroundHex = explicitHex ?? ground.hex;
-  const effectiveIsDark = explicitHex
-    ? 0.2126 * (Number.parseInt(explicitHex.slice(1, 3), 16) / 255) +
-        0.7152 * (Number.parseInt(explicitHex.slice(3, 5), 16) / 255) +
-        0.0722 * (Number.parseInt(explicitHex.slice(5, 7), 16) / 255) <
-      0.35
-    : ground.isDark;
+  const effectiveIsDark = explicitHex ? isDarkHexColor(explicitHex) : ground.isDark;
   const parts: string[] = [input.rawPrompt.trim()];
   const isTransparentTreatment =
     input.cutout || input.treatment === "cutout" || input.treatment === "layered-depth";

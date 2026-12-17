@@ -3,6 +3,7 @@ import { access, mkdir, readdir } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { extractDesignSystemGroundHint } from "./image-hydrator.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -48,34 +49,13 @@ export interface ExtractVideoMediaResult {
 const DEFAULT_SCRUB_MAX_FRAMES = 60;
 const FFMPEG_TIMEOUT_MS = 45_000;
 
-function extractGroundColorHint(designSystemText?: string): { hex?: string; isDark?: boolean } {
-  if (!designSystemText) return {};
-  const darkSection = /dark:\s*\n[\s\S]*?background:\s*["']?(#[0-9a-fA-F]{6})["']?/i.exec(
-    designSystemText,
-  );
-  const lightSection = /light:\s*\n[\s\S]*?background:\s*["']?(#[0-9a-fA-F]{6})["']?/i.exec(
-    designSystemText,
-  );
-  const mentionsDark =
-    /measured dark polarity|matte-dark|dark mode|background:\s*["']?#0[0-9a-f]{5}/i.test(
-      designSystemText,
-    );
-  if (mentionsDark && darkSection?.[1]) {
-    return { hex: darkSection[1].toUpperCase(), isDark: true };
-  }
-  if (lightSection?.[1]) {
-    return { hex: lightSection[1].toUpperCase(), isDark: false };
-  }
-  return {};
-}
-
 export function buildArtDirectedVideoPrompt(input: {
   rawPrompt: string;
   role?: LoomVideoRole;
   designSystemText?: string;
   styleAnchor?: string;
 }): string {
-  const ground = extractGroundColorHint(input.designSystemText);
+  const ground = extractDesignSystemGroundHint(input.designSystemText);
   const parts: string[] = [input.rawPrompt.trim()];
   const role: LoomVideoRole = input.role === "scroll-scrub" ? "scroll-scrub" : "ambient-loop";
 

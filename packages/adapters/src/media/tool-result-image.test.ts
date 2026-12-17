@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   imageToolResult,
   multiImageToolResult,
+  normalizeReferenceImageSlicesForModel,
   PICTURE_READING_TOOLS,
   TOOL_IMAGE_MAX_EDGE,
 } from "./tool-result-image.js";
@@ -149,5 +150,39 @@ describe("multiImageToolResult", () => {
     const p1 = await picture(20, 20, "png");
     const res = await multiImageToolResult([{ label: "Asset A", bytes: p1 }], { ok: true }, false);
     expect(res).toEqual({ ok: true });
+  });
+});
+
+describe("normalizeReferenceImageSlicesForModel (L4 tall-screenshot anti-crush)", () => {
+  it("slices a 1440x8000 tall webpage screenshot into crisp 1024px-wide hero + mid viewports instead of 184x1024", async () => {
+    const tallWebpage = await picture(1440, 8000, "png", 40);
+    const slices = await normalizeReferenceImageSlicesForModel(tallWebpage, "image/png", {
+      maxEdge: 1024,
+      maxSlices: 2,
+      allowInTests: true,
+    });
+    expect(slices).toHaveLength(2);
+    expect(slices[0]?.sliceRole).toBe("hero-top");
+    expect(slices[1]?.sliceRole).toBe("mid-section");
+    expect(slices[0]?.width).toBe(1024);
+    expect(slices[1]?.width).toBe(1024);
+    const meta0 = await sharp(Buffer.from(slices[0]!.data)).metadata();
+    const meta1 = await sharp(Buffer.from(slices[1]!.data)).metadata();
+    expect(meta0.width).toBe(1024);
+    expect(meta0.height).toBeGreaterThanOrEqual(1400);
+    expect(meta1.width).toBe(1024);
+  });
+
+  it("keeps standard 16:9 screenshots as a single un-sliced image", async () => {
+    const normalHero = await picture(1600, 900, "png", 90);
+    const slices = await normalizeReferenceImageSlicesForModel(normalHero, "image/png", {
+      maxEdge: 1024,
+      maxSlices: 2,
+      allowInTests: true,
+    });
+    expect(slices).toHaveLength(1);
+    expect(slices[0]?.sliceRole).toBe("full");
+    expect(slices[0]?.width).toBe(1024);
+    expect(slices[0]?.height).toBe(576);
   });
 });

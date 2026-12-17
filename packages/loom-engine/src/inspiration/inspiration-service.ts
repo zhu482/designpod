@@ -167,6 +167,18 @@ function filterJimengSafety(
   });
 }
 
+const MIRRORED_GALLERY_IMAGE_RE =
+  /^\/api\/loom\/inspiration\/(web|dataviz|slides|visual)\/image\/([^/?#]+)(?:[?#].*)?$/;
+
+export class LoomInspirationImageNotFoundError extends Error {
+  readonly status = 404;
+
+  constructor(url: string) {
+    super(`Gallery image not found: ${url}`);
+    this.name = "LoomInspirationImageNotFoundError";
+  }
+}
+
 export class LoomInspirationService {
   readonly inspirationDir: string;
   readonly store: PromptGalleryStore;
@@ -550,9 +562,43 @@ export class LoomInspirationService {
     return this.jimeng.detail(id, itemType);
   }
 
+  private async resolveMirroredGalleryImage(
+    rawUrl: string,
+  ): Promise<
+    { matched: false } | { matched: true; image: { body: Buffer; contentType: string } | null }
+  > {
+    const match = MIRRORED_GALLERY_IMAGE_RE.exec(rawUrl.trim());
+    if (!match?.[1] || !match[2]) return { matched: false };
+    let filename: string;
+    try {
+      filename = decodeURIComponent(match[2]);
+    } catch {
+      return { matched: true, image: null };
+    }
+    switch (match[1]) {
+      case "web":
+        return { matched: true, image: await this.webInspiration.getImage(filename) };
+      case "dataviz":
+        return { matched: true, image: await this.datavizInspiration.getImage(filename) };
+      case "slides":
+        return { matched: true, image: await this.slidesInspiration.getImage(filename) };
+      case "visual":
+        return { matched: true, image: await this.getVisualInspirationImage(filename) };
+      default:
+        return { matched: false };
+    }
+  }
+
   async getOriginalImageBuffer(
     input: LoomInspirationFetchImageInput & { readonly fallbackUrl?: string | undefined },
   ): Promise<{ body: Buffer; contentType: string }> {
+    if (!input.itemId) {
+      const mirrored = await this.resolveMirroredGalleryImage(input.url);
+      if (mirrored.matched) {
+        if (!mirrored.image) throw new LoomInspirationImageNotFoundError(input.url);
+        return mirrored.image;
+      }
+    }
     if (input.itemId && (input.index ?? 0) === 0) {
       const cachedThumb = await this.jimengThumbs.getCached(input.itemId);
       if (cachedThumb) {
@@ -613,6 +659,17 @@ export class LoomInspirationService {
       const res = await this.jimeng.image(input.itemId, input.itemType ?? 9, input.index ?? 0);
       const out = { base64: res.body.toString("base64"), contentType: res.contentType };
       this.rememberOriginalImage(cacheKey, out, res.body.byteLength);
+      return out;
+    }
+
+    const mirrored = await this.resolveMirroredGalleryImage(input.url);
+    if (mirrored.matched) {
+      if (!mirrored.image) throw new LoomInspirationImageNotFoundError(input.url);
+      const out = {
+        base64: mirrored.image.body.toString("base64"),
+        contentType: mirrored.image.contentType,
+      };
+      this.rememberOriginalImage(cacheKey, out, mirrored.image.body.byteLength);
       return out;
     }
 

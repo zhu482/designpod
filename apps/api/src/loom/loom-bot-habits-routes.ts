@@ -276,7 +276,7 @@ export function mountLoomBotHabitsRoutes(
             if (!fileName || !existingThumbs.has(fileName)) return asset;
             return {
               ...asset,
-              thumbnailUrl: `/api/loom/personal-assets/${encodeURIComponent(asset.id)}/thumbnail/${encodeURIComponent(fileName)}`,
+              thumbnailUrl: `/api/loom/spaces/${encodeURIComponent(actor.spaceId)}/personal-assets/${encodeURIComponent(asset.id)}/thumbnail/${encodeURIComponent(fileName)}`,
             };
           })
         : rawAssets;

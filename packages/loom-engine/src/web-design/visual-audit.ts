@@ -58,6 +58,11 @@ export interface WebpageAuditIssue {
     | "ref-font-family-mismatch"
     | "ref-craft-violation"
     | "ref-mobile-shell-missing"
+    | "perf-background-fixed"
+    | "perf-heavy-filter-or-blur"
+    | "perf-layout-thrash-anim"
+    | "perf-unpaused-raf-loop"
+    | "perf-bloated-dom"
     | DeckAuditIssueCode;
   readonly message: string;
   readonly viewport: "desktop" | "tablet" | "mobile";
@@ -549,6 +554,94 @@ export function auditAiSlopSignals(html: string): readonly WebpageAuditIssue[] {
     }
   }
 
+  return [...issues, ...auditWebpageRuntimePerfSignals(html)];
+}
+
+/**
+ * Deterministic <1ms 60fps runtime performance probe (zero browser overhead).
+ * Catches the biggest GPU/scroll frame-drop traps in generated HTML webpages:
+ * 1. `background-attachment: fixed` (forces software full-page repaint on every scroll tick),
+ * 2. Excessive `backdrop-filter` (>6 layers), oversized `blur(>30px)`, or live `<feTurbulence>` filters,
+ * 3. `@keyframes` animating geometry properties (`width`/`height`/`top`/`left`/`margin`/`padding`), or non-passive `scroll` listeners,
+ * 4. Continuous `requestAnimationFrame` loops without `IntersectionObserver` / `visibilitychange` off-screen pause.
+ */
+export function auditWebpageRuntimePerfSignals(html: string): readonly WebpageAuditIssue[] {
+  const issues: WebpageAuditIssue[] = [];
+  if (!html || !html.trim()) return issues;
+
+  const cssBlocks = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)]
+    .map((m) => m[1] || "")
+    .join("\n");
+  const scriptBlocks = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
+    .map((m) => m[1] || "")
+    .join("\n");
+
+  // 1. background-attachment: fixed
+  if (/background-attachment\s*:\s*fixed\b/i.test(`${cssBlocks}\n${html}`)) {
+    issues.push({
+      severity: "warning",
+      code: "perf-background-fixed",
+      message:
+        "检测到 background-attachment: fixed，滚动时会触发整页软件重绘导致严重掉帧；请改用 position: fixed 独立背景层或 transform: translate3d 视差。",
+      viewport: "desktop",
+    });
+  }
+
+  // 2. Heavy GPU blur / backdrop-filter spam / live SVG feTurbulence filter
+  const backdropCount = (cssBlocks.match(/backdrop-filter\s*:\s*blur\(/gi) ?? []).length;
+  const extremeBlurHits = [
+    ...cssBlocks.matchAll(/(?:backdrop-)?filter\s*:[^;{}]*\bblur\(\s*(\d+(?:\.\d+)?)px\s*\)/gi),
+  ].filter((m) => Number.parseFloat(m[1] ?? "0") > 30);
+  const hasLiveTurbulence =
+    /<feTurbulence\b/i.test(html) && /filter\s*:\s*url\(#/i.test(`${cssBlocks}\n${html}`);
+  if (backdropCount > 6 || extremeBlurHits.length >= 2 || hasLiveTurbulence) {
+    issues.push({
+      severity: "warning",
+      code: "perf-heavy-filter-or-blur",
+      message: `检测到重度 GPU 滤镜负担（backdrop-filter ${backdropCount} 处、超大 blur(>30px) ${extremeBlurHits.length} 处${hasLiveTurbulence ? "、实时 SVG feTurbulence 滤镜" : ""}）；请收敛毛玻璃至 <=4 处且 blur <=16px，改用柔和 radial-gradient 或预烘焙纹理保证 60fps。`,
+      viewport: "desktop",
+    });
+  }
+
+  // 3. @keyframes animating layout-thrashing geometry properties OR non-passive scroll listener
+  const keyframeBlocks = [...cssBlocks.matchAll(/@keyframes\s+[^{]+\{([\s\S]*?\})\s*\}/gi)].map(
+    (m) => m[1] || "",
+  );
+  const hasGeometryKeyframe = keyframeBlocks.some((block) =>
+    /(?:^|[;{\s])(?:width|height|top|left|right|bottom|margin(?:-[a-z]+)?|padding(?:-[a-z]+)?)\s*:/i.test(
+      block,
+    ),
+  );
+  const hasNonPassiveScroll =
+    /addEventListener\(\s*['"]scroll['"]\s*,[^)]+\)/i.test(scriptBlocks) &&
+    !/passive\s*:\s*true/i.test(scriptBlocks);
+  if (hasGeometryKeyframe || hasNonPassiveScroll) {
+    issues.push({
+      severity: "warning",
+      code: "perf-layout-thrash-anim",
+      message: hasGeometryKeyframe
+        ? "检测到 @keyframes 动画直接修改宽高/定位/边距（触发每帧整页重排）；请改用 GPU 合成属性 transform / opacity 实现同样动效。"
+        : "检测到 scroll 事件监听未声明 { passive: true }；请补充 { passive: true } 并配合 requestAnimationFrame 节流，避免阻塞滚动线程。",
+      viewport: "desktop",
+    });
+  }
+
+  // 4. Continuous requestAnimationFrame loop without IntersectionObserver / visibility pause
+  const rafCallCount = (scriptBlocks.match(/\brequestAnimationFrame\s*\(/g) ?? []).length;
+  const hasPauseGuard =
+    /\b(?:IntersectionObserver|visibilitychange|document\.hidden|cancelAnimationFrame)\b/.test(
+      scriptBlocks,
+    );
+  if (rafCallCount >= 2 && !hasPauseGuard) {
+    issues.push({
+      severity: "warning",
+      code: "perf-unpaused-raf-loop",
+      message:
+        "检测到持续运行的 requestAnimationFrame 循环但缺少离屏/切后台暂停守卫；请接入 IntersectionObserver 或 visibilitychange 在元素不可见时暂停渲染，防止风扇狂转和滚动卡顿。",
+      viewport: "desktop",
+    });
+  }
+
   return issues;
 }
 
@@ -565,6 +658,14 @@ export interface WebpageAuditReport {
 const AUDIT_DOM_SCRIPT = `(() => {
   const issues = [];
   const vw = document.documentElement.clientWidth || window.innerWidth;
+  const totalDomNodes = document.querySelectorAll("*").length;
+  if (totalDomNodes > 1800) {
+    issues.push({
+      severity: "warning",
+      code: "perf-bloated-dom",
+      message: "页面 DOM 节点过多 (" + totalDomNodes + " > 1800)，易导致滚动卡顿与高内存占用；请精简冗余嵌套与重复装饰节点。",
+    });
+  }
   if (document.documentElement.scrollWidth > vw + 3) {
     issues.push({
       severity: "error",

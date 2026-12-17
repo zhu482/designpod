@@ -81,12 +81,15 @@ describe("Module 2: Design System Center (DESIGN.md)", () => {
     expect(presets.length).toBeGreaterThan(0);
     expect(presets.every((p) => p.isPreset)).toBe(true);
 
-    // Ownership boundary: loom_library rejects official preset on get_design_system
-    const wrongSideGet = await runTool("loom_library", ctx, {
+    // Unified L2 Read: loom_library can read official presets cleanly without cross-tool errors
+    const unifiedOfficialGet = await runTool("loom_library", ctx, {
       action: "get_design_system",
       asset_id: presets[0]!.id,
     });
-    expect(String(wrongSideGet.error)).toContain("loom_inspiration");
+    expect(unifiedOfficialGet.ok).toBe(true);
+    expect(unifiedOfficialGet.origin).toBe("public-inspiration");
+    expect(unifiedOfficialGet.owner).toBe("official");
+    expect((unifiedOfficialGet.asset as { depth: string }).depth).toBe("visual");
 
     // 2. Read official preset via loom_inspiration & adopt into Personal Library
     const firstPresetGet = await runTool("loom_inspiration", ctx, {
@@ -114,12 +117,14 @@ describe("Module 2: Design System Center (DESIGN.md)", () => {
     expect(imported.savedTo).toBe("个人资产库 · 设计规范");
     const customId = (imported.asset as { id: string }).id;
 
-    // Ownership boundary: loom_inspiration rejects user-owned spec on get_design_system
-    const wrongOfficialGet = await runTool("loom_inspiration", ctx, {
+    // Unified L2 Read: loom_inspiration can read user-owned specs cleanly without cross-tool errors
+    const unifiedCustomGet = await runTool("loom_inspiration", ctx, {
       action: "get_design_system",
       asset_id: customId,
     });
-    expect(String(wrongOfficialGet.error)).toContain("loom_library");
+    expect(unifiedCustomGet.ok).toBe(true);
+    expect(unifiedCustomGet.origin).toBe("personal-library");
+    expect(unifiedCustomGet.owner).toBe("personal");
 
     const patchedMarkdown = `${seedMarkdown}\n\n<!-- PATCH_V2_MARKER -->\n`;
     const patched = await runTool("loom_library", ctx, {
@@ -423,5 +428,115 @@ describe("Module 2: Design System Center (DESIGN.md)", () => {
     const excludedAssets = excluded.assets as Array<{ id: string; polarity: string }>;
     expect(excludedAssets.some((a) => a.id === firstDark.id)).toBe(false);
     expect(excludedAssets.every((a) => a.polarity === oppositeTone)).toBe(true);
+  });
+
+  it("closes L2: default merged search prioritizes v6 full specs, auto-clones on official patch, and merges 2x2 sections", async () => {
+    const dataDir = makeDataDir();
+    const ctx = fakeContext(dataDir);
+
+    // 1. Auto-clone-on-write when patching an official preset ID
+    const presetRes = await runTool("loom_inspiration", ctx, {
+      action: "search_design_systems",
+      scope: "official",
+      limit: 5,
+    });
+    const officialId = (presetRes.assets as Array<{ id: string }>)[0]!.id;
+    const autoCloned = await runTool("loom_library", ctx, {
+      action: "patch_design_system",
+      asset_id: officialId,
+      name: "官方克隆定制版",
+    });
+    expect(autoCloned.ok).toBe(true);
+    expect(autoCloned.clonedFromOfficialId).toBe(officialId);
+    expect((autoCloned.asset as { isPreset: boolean; id: string }).isPreset).toBe(false);
+    expect((autoCloned.asset as { id: string }).id).not.toBe(officialId);
+
+    // 2. Import a v6 full-site spec and a v6 full section spec, then verify unified L2 priority
+    const v6SiteMd = [
+      "---",
+      'schema: "loom.design-system/v6"',
+      'depth: "full-site"',
+      'granularity: "site"',
+      'name: "Kineta Flagship Audio v6"',
+      'description: "Industrial acoustics minimal monograph"',
+      'polarity: "light"',
+      'tags: ["音响硬件", "工业设计", "极简"]',
+      "colors:",
+      '  background: "#E5E4E0"',
+      '  on-background: "#1D1D1D"',
+      '  surface: "#F2F1ED"',
+      '  primary: "#1D1D1D"',
+      '  on-primary: "#F2F1ED"',
+      "---",
+      "## 9. Full-Site Modular Acts",
+      "### Act 0 · Chrome",
+      "### Act 1 · Hero",
+    ].join("\n");
+    const v6SectionMd = [
+      "---",
+      'schema: "loom.design-system/v6"',
+      'depth: "full"',
+      'granularity: "section"',
+      'name: "Swiss Pricing Ledger Block"',
+      'description: "Modular editorial pricing table section with interactive toggle"',
+      'polarity: "light"',
+      'tags: ["定价表", "pricing", "瑞士网格"]',
+      "colors:",
+      '  background: "#F5F4F0"',
+      '  on-background: "#161615"',
+      '  surface: "#FFFFFF"',
+      '  primary: "#161615"',
+      '  on-primary: "#FFFFFF"',
+      "---",
+      "## 9. Modular Acts",
+      "### Act 1 · Pricing Ledger",
+    ].join("\n");
+
+    const importedSite = await runTool("loom_library", ctx, {
+      action: "import_design_system",
+      markdown: v6SiteMd,
+    });
+    expect(importedSite.ok).toBe(true);
+    const v6SiteId = (importedSite.asset as { id: string }).id;
+
+    const importedSection = await runTool("loom_library", ctx, {
+      action: "import_design_system",
+      markdown: v6SectionMd,
+    });
+    expect(importedSection.ok).toBe(true);
+    const v6SectionId = (importedSection.asset as { id: string }).id;
+
+    // Default merged search (`scope: "all"`) surfaces v6 full site #1 and excludes section blocks
+    const mergedSiteSearch = await runTool("loom_inspiration", ctx, {
+      action: "search_design_systems",
+      query: "音响硬件 工业设计",
+      limit: 5,
+    });
+    expect(mergedSiteSearch.ok).toBe(true);
+    const siteHits = mergedSiteSearch.assets as Array<{
+      id: string;
+      depth: string;
+      granularity: string;
+    }>;
+    expect(siteHits[0]?.id).toBe(v6SiteId);
+    expect(siteHits[0]?.depth).toBe("full");
+    expect(siteHits.some((a) => a.id === v6SectionId)).toBe(false);
+
+    // Unified 2x2 section search prioritizes v6 full section blocks ahead of legacy screenshot sections
+    const sectionSearch = await runTool("loom_inspiration", ctx, {
+      action: "search_web",
+      web_scope: "section",
+      q: "pricing 定价表",
+      limit: 6,
+    });
+    expect(sectionSearch.ok).toBe(true);
+    const sectionItems = sectionSearch.items as Array<{
+      id: string;
+      depth: string;
+      granularity: string;
+    }>;
+    expect(sectionItems[0]?.id).toBe(v6SectionId);
+    expect(sectionItems[0]?.depth).toBe("full");
+    expect(sectionItems[0]?.granularity).toBe("section");
   });
 });

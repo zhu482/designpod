@@ -343,6 +343,27 @@ docker compose up -d --build
 | **デザインスキルと `DESIGN.md`（ノーコード）** | `skills/` への専門デザインスキル追加や、高品質なサイト単位 `DESIGN.md` 仕様の提供により、デザイナーの方もコードを書かずにコントリビューターとして参加できます |
 | **ドキュメント・多言語化・事例共有** | ドキュメントや翻訳の改善、および DesignPod で制作した Web・スライド・ポスター・アプリの事例共有を歓迎します |
 
+### コントリビューター
+
+コード、不具合報告、アイデアで DesignPod の改善に貢献してくださった皆さまに感謝します。
+
+<table>
+  <tr>
+    <td align="center" width="110">
+      <a href="https://github.com/zhu482">
+        <img src="https://avatars.githubusercontent.com/u/214809796?v=4&s=128" width="56" height="56" alt="zhu482" /><br />
+        <sub><b>zhu482</b></sub>
+      </a>
+    </td>
+    <td align="center" width="110">
+      <a href="https://github.com/shenzhihui940-bit">
+        <img src="https://avatars.githubusercontent.com/u/239071246?v=4&s=128" width="56" height="56" alt="shenzhihui940-bit" /><br />
+        <sub><b>shenzhihui940-bit</b></sub>
+      </a>
+    </td>
+  </tr>
+</table>
+
 <br /><br />
 
 ## エンタープライズとプライベート導入

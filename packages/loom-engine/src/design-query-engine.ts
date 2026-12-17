@@ -26,6 +26,8 @@ export interface ExpandedDesignQuery {
 export interface ScoredField {
   readonly text: string;
   readonly weight: number;
+  /** Optimization hint: true when caller already trimmed & lowercased `text`. */
+  readonly preLowered?: boolean | undefined;
 }
 
 export interface DiversitySelectionOptions<T> {
@@ -603,13 +605,21 @@ function escapeRegExp(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+const CJK_TERM_RE = /[\u4e00-\u9fff]/;
+const shortTermRegexCache = new Map<string, RegExp>();
+
 function fieldContainsTerm(hayLower: string, term: string): boolean {
   if (!hayLower || !term) return false;
-  if (/[\u4e00-\u9fff]/.test(term)) {
+  if (CJK_TERM_RE.test(term)) {
     return hayLower.includes(term);
   }
   if (term.length <= 2) {
-    return new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(term)}(?:$|[^a-z0-9])`, "i").test(hayLower);
+    let re = shortTermRegexCache.get(term);
+    if (!re) {
+      re = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(term)}(?:$|[^a-z0-9])`, "i");
+      shortTermRegexCache.set(term, re);
+    }
+    return re.test(hayLower);
   }
   return hayLower.includes(term);
 }
@@ -626,9 +636,14 @@ export function scoreDesignCandidate(
     return { score: 0, matchedGroups: 0, exactPrimaryHits: 0 };
   }
 
-  const loweredFields = fields
-    .filter((f) => f.text.trim().length > 0)
-    .map((f) => ({ text: f.text.toLowerCase(), weight: f.weight }));
+  const loweredFields: Array<{ readonly text: string; readonly weight: number }> = [];
+  for (const f of fields) {
+    if (f.preLowered) {
+      if (f.text.length > 0) loweredFields.push(f);
+    } else if (f.text.trim().length > 0) {
+      loweredFields.push({ text: f.text.toLowerCase(), weight: f.weight });
+    }
+  }
 
   let score = 0;
   let matchedGroups = 0;

@@ -39,20 +39,21 @@ Read [references/rendered-dom-qa.md](references/rendered-dom-qa.md) for full che
    *(If running outside DesignPod's toolset in a standalone CLI/Playwright environment, render the HTML at `1440×900`, `768×1024`, and `390×844`, capture full/above-the-fold PNGs, and run the DOM assertions in `references/rendered-dom-qa.md`.)*
 2. Separate **deterministic P0 blockers** from runtime anti-AI-slop & mobile warnings:
    - **P0 Blockers (must fix)**: `horizontal-overflow`, `broken-image`, `unhydrated-icon`, `placeholder-text`, `low-contrast-text`, `hero-stuck-invisible`, `runtime-js-error`, `ref-polarity-mismatch`, `ref-font-family-mismatch`, `ref-craft-violation`.
-   - **Runtime DOM Anti-AI-Slop & Mobile Guards**: `slop-deco-icon-circles` (≥3 pastel icon circles), `slop-filled-card-wall` (≥6 filled cards on contrasting canvas), `slop-boxed-groups` (nested bordered boxes), `slop-heavy-weight-overuse` (>35% bold body/list text), `slop-heavy-display-num` (≥3 bold large KPI numerals), `slop-ai-status-slop` (repeated colored status pills), `slop-chunky-sliders` (>8px tracks), `slop-bilingual-leakage` (English sentences in Chinese pages), `mobile-input-zoom` (<16px inputs on 390px), `motion-transition-all`, `motion-reduced-missing`.
+   - **Runtime DOM Anti-AI-Slop, 60fps & Mobile Guards**: `slop-deco-icon-circles`, `slop-filled-card-wall`, `slop-boxed-groups`, `slop-heavy-weight-overuse`, `slop-heavy-display-num`, `slop-ai-status-slop`, `slop-chunky-sliders`, `slop-bilingual-leakage`, `mobile-input-zoom`, `motion-transition-all`, `motion-reduced-missing`, plus **60fps runtime probes**: `perf-background-fixed`, `perf-heavy-filter-or-blur`, `perf-layout-thrash-anim`, `perf-unpaused-raf-loop`, `perf-bloated-dom`.
 
 ---
 
-## Step 2 · Blind Screenshot Aesthetic Critique (4 Hard Vetoes + `keep` Strengths)
+## Step 2 · Blind Screenshot Aesthetic Critique (5 Hard Vetoes + Route A Guard + `keep` Strengths)
 
 Read [references/visual-critique-rubric.md](references/visual-critique-rubric.md) before inspecting images.
 
-1. **Inspect the actual rendered PNG screenshots** (`desktopScreenshotPath` and `mobileScreenshotPath` returned by Step 1) — never judge from code alone, never feed source code or self-justification into a blind reviewer, and never open with flattery.
-2. **Check 4 Hard Veto Redlines first** (any hit = cannot pass; fix #1):
+1. **Inspect the actual rendered PNG screenshots** (`desktopScreenshotPath` and `mobileScreenshotPath` returned by Step 1) — never judge from code alone, never feed source code or self-justification into a blind reviewer, and never open with flattery. On **Route A (`depth: "full"` v6)** pages, do NOT feed unrelated source screenshots and preserve native multi-act structure & `<script>` motion engines.
+2. **Check 5 Hard Veto Redlines first** (any hit = cannot pass; fix #1):
    - Unreadable text at 100% scale (low contrast, overlap, clipped CJK);
    - Hero visual looks like an unfinished placeholder or crude hand-drawn SVG illustration;
    - **Brand-swap failure** (persuasive pages): swapping the brand name leaves the hero completely unchanged;
-   - **3-second test failure**: cannot identify the single hero protagonist or primary action at 480px thumbnail glance.
+   - **3-second test failure**: cannot identify the single hero protagonist or primary action at 480px thumbnail glance;
+   - **Image-Text & Ground Seam failure**: a pasted square photo clashes harshly with the page ground color showing an ugly rectangular seam, or the subject collides directly behind headline text (fix via CSS `object-position`, radial/linear `mask-image` edge feathering, or scrim gradient blend).
 3. **Top-3 Actionable Fixes + Mandatory `keep` List**:
    - Select **at most 3** highest-impact P0/P1 visual flaws (including any meaningless poetic filler copy to delete), citing **Viewport + Region + Observed Defect + Concrete Fix**.
    - **Always output 1–2 `保留项 (keep)`** naming the most distinctive craft strengths that repair MUST preserve and NEVER flatten.

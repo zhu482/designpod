@@ -336,4 +336,54 @@ describe("runStreamingHtmlArtifactGeneration fault recovery", () => {
       "自动按需挂载自 skills/dp-app-design/references/app-craft-core.md",
     );
   });
+
+  it("enforces L3 Route A single-authority lock (36K budget, no fallback tokens, no forced motion-recipes, no source screenshot labels)", () => {
+    const tailMarker = "ACT_9_FINAL_MOTION_KERNEL_SURVIVED_BEYOND_14K";
+    const paddedLongV6Md = [
+      "---",
+      'schema: "loom.design-system/v6"',
+      'depth: "full-site"',
+      'granularity: "site"',
+      'name: "Atelier Full v6"',
+      'polarity: "light"',
+      "---",
+      "## 1. World Kernel",
+      "A".repeat(16_500),
+      "## 9. Full-Site Modular Acts",
+      `### Act 9 · ${tailMarker}`,
+    ].join("\n");
+
+    const routeAPrompt = buildLoomArtifactPrompt({
+      format: "webpage",
+      title: "工业设计耳机官网",
+      prompt: "做一个极简工业风耳机官网",
+      mediaCapabilities: { hasImage: true, hasVideo: false },
+      designSystem: {
+        name: "Atelier Full v6",
+        markdown: paddedLongV6Md,
+        schemaVersion: "6.0",
+        depth: "full",
+        granularity: "site",
+      },
+      designSystemHasCoverImage: true,
+      designSystemReferenceLabels: ["ds-ref.png：原站整站参考图"],
+    });
+
+    expect(routeAPrompt).toContain(tailMarker);
+    expect(routeAPrompt).toContain("路线 A 唯一权威");
+    expect(routeAPrompt).not.toContain("真实整站视觉参考图");
+    expect(routeAPrompt).not.toContain("招牌创意引擎");
+    expect(routeAPrompt).not.toContain("L3 路线 B");
+
+    const routeBPrompt = buildLoomArtifactPrompt({
+      format: "webpage",
+      title: "精品咖啡馆官网",
+      prompt: "根据我上传的参考图做一个浅暖色精品咖啡馆官网",
+      mediaCapabilities: { hasImage: true, hasVideo: false },
+      hasUserReferenceImages: true,
+    });
+    expect(routeBPrompt).toContain("L3 路线 B · 多幕骨架与破套壳节奏");
+    expect(routeBPrompt).toContain("L3 路线 B · 清爽基础滚动叙事");
+    expect(routeBPrompt).not.toContain("招牌创意引擎");
+  });
 });

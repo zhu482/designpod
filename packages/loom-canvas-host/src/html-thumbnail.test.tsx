@@ -3,7 +3,11 @@ import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { requestStaticHtmlThumbnail, StaticHtmlThumb } from "./html-thumbnail";
+import {
+  deriveServerHtmlThumbnailUrl,
+  requestStaticHtmlThumbnail,
+  StaticHtmlThumb,
+} from "./html-thumbnail";
 
 describe("html-thumbnail client priority queue and StaticHtmlThumb deferred prewarm", () => {
   let hostEl: HTMLDivElement | null = null;
@@ -45,7 +49,9 @@ describe("html-thumbnail client priority queue and StaticHtmlThumb deferred prew
       return { ok: true, dataUrl: `data:image/jpeg;base64,ZmFrZQ==` };
     });
 
-    (window as unknown as { odbDesktop: { thumbnail: { captureHtml: typeof captureHtml } } }).odbDesktop = {
+    (
+      window as unknown as { odbDesktop: { thumbnail: { captureHtml: typeof captureHtml } } }
+    ).odbDesktop = {
       thumbnail: { captureHtml },
     };
 
@@ -86,11 +92,7 @@ describe("html-thumbnail client priority queue and StaticHtmlThumb deferred prew
     expect(rHigh).toContain("data:image/jpeg");
 
     // High preempted low, and aborted task never invoked captureHtml.
-    expect(captureOrder).toEqual([
-      "low:first.html",
-      "high:high.html",
-      "low:low.html",
-    ]);
+    expect(captureOrder).toEqual(["low:first.html", "high:high.html", "low:low.html"]);
   });
 
   it("StaticHtmlThumb with deferServerRender=true notifies prewarm coordinator instead of requesting /thumbnails/render, then renders cachedThumbnailUrl immediately", async () => {
@@ -101,7 +103,10 @@ describe("html-thumbnail client priority queue and StaticHtmlThumb deferred prew
       class {
         constructor(private readonly cb: IntersectionObserverCallback) {}
         observe() {
-          this.cb([{ isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver);
+          this.cb(
+            [{ isIntersecting: true } as IntersectionObserverEntry],
+            this as unknown as IntersectionObserver,
+          );
         }
         disconnect() {}
         unobserve() {}
@@ -154,5 +159,15 @@ describe("html-thumbnail client priority queue and StaticHtmlThumb deferred prew
       if (originalIo) vi.stubGlobal("IntersectionObserver", originalIo);
       else Reflect.deleteProperty(globalThis, "IntersectionObserver");
     }
+  });
+
+  it("deriveServerHtmlThumbnailUrl preserves the space prefix from space-scoped HTML file URLs", () => {
+    expect(
+      deriveServerHtmlThumbnailUrl(
+        "/api/loom/spaces/space-team/files/agent/bot-1/outputs/pages/demo.html?v=42",
+      ),
+    ).toBe(
+      "/api/loom/spaces/space-team/agents/bot-1/thumbnails/render?path=outputs%2Fpages%2Fdemo.html&mode=hero&w=1280&rev=42",
+    );
   });
 });

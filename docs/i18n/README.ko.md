@@ -343,6 +343,27 @@ docker compose up -d --build
 | **디자인 스킬 및 `DESIGN.md` (노코드)** | `skills/`에 도메인 특화 디자인 스킬을 추가하거나 고품질 사이트 단위 `DESIGN.md` 명세를 기여하면 코드 없이도 컨트리뷰터로 참여할 수 있습니다 |
 | **문서, 번역 및 작품 공유** | 문서와 다국어 번역을 개선하거나 DesignPod으로 만든 웹, 슬라이드, 포스터, 앱을 커뮤니티에 공유해 주세요 |
 
+### 기여자
+
+코드, 버그 제보, 아이디어로 DesignPod을 함께 발전시켜 주신 모든 분들께 감사드립니다.
+
+<table>
+  <tr>
+    <td align="center" width="110">
+      <a href="https://github.com/zhu482">
+        <img src="https://avatars.githubusercontent.com/u/214809796?v=4&s=128" width="56" height="56" alt="zhu482" /><br />
+        <sub><b>zhu482</b></sub>
+      </a>
+    </td>
+    <td align="center" width="110">
+      <a href="https://github.com/shenzhihui940-bit">
+        <img src="https://avatars.githubusercontent.com/u/239071246?v=4&s=128" width="56" height="56" alt="shenzhihui940-bit" /><br />
+        <sub><b>shenzhihui940-bit</b></sub>
+      </a>
+    </td>
+  </tr>
+</table>
+
 <br /><br />
 
 ## 엔터프라이즈 및 프라이빗 구축

@@ -89,13 +89,119 @@ export function normalizeImageAspectRatio(raw?: string): string {
   return "16:9";
 }
 
+export const DEFAULT_MAX_STREAMING_IMAGE_SLOTS = 6;
+
+export interface PersonalVisualAssetCandidate {
+  readonly id?: string | undefined;
+  readonly name: string;
+  readonly url: string;
+  readonly role?: "logo" | "product" | "photo" | "reference" | undefined;
+  readonly tags?: readonly string[] | undefined;
+  /** Style-reference-only items must NEVER be embedded directly as webpage `<img>` slots. */
+  readonly styleReferenceOnly?: boolean | undefined;
+}
+
+const SLOT_MATCH_STOP_WORDS = new Set([
+  "the",
+  "and",
+  "for",
+  "with",
+  "from",
+  "that",
+  "this",
+  "image",
+  "photo",
+  "picture",
+  "style",
+  "minimal",
+  "editorial",
+  "studio",
+  "background",
+  "clean",
+  "soft",
+  "light",
+  "dark",
+  "high",
+  "quality",
+  "图片",
+  "照片",
+  "风格",
+  "背景",
+  "高清",
+]);
+
+function extractMatchTokens(raw: string): string[] {
+  const tokens = new Set<string>();
+  const lower = raw.toLowerCase();
+  for (const m of lower.matchAll(/[a-z0-9]{2,}|[\u4e00-\u9fff]{2,}/g)) {
+    const t = m[0];
+    if (SLOT_MATCH_STOP_WORDS.has(t)) continue;
+    tokens.add(t);
+    // Chinese phrases lack spaces: emit 2-char sliding bigrams so "手冲陶瓷滤杯实拍图" matches "手冲陶瓷滤杯特写产品图".
+    if (/^[\u4e00-\u9fff]{3,}$/.test(t)) {
+      for (let i = 0; i <= t.length - 2; i += 1) {
+        const bg = t.slice(i, i + 2);
+        if (!SLOT_MATCH_STOP_WORDS.has(bg)) tokens.add(bg);
+      }
+    }
+  }
+  return [...tokens];
+}
+
+/**
+ * Tier-1 L4 Media Priority: matches a user's real personal library asset (product photo or
+ * brand logo) directly to a declared HTML image slot in 0ms before invoking AI image generation.
+ * Never returns `styleReferenceOnly` assets, and never reuses an already-claimed asset URL.
+ */
+export function matchPersonalAssetForImageSlot(
+  slot: StreamingHtmlImageSlot,
+  candidates: readonly PersonalVisualAssetCandidate[],
+  alreadyUsedUrls: ReadonlySet<string>,
+): PersonalVisualAssetCandidate | undefined {
+  if (!candidates || candidates.length === 0) return undefined;
+  const usable = candidates.filter(
+    (c) => !c.styleReferenceOnly && Boolean(c.url?.trim()) && !alreadyUsedUrls.has(c.url),
+  );
+  if (usable.length === 0) return undefined;
+
+  const slotText = `${slot.slot} ${slot.prompt}`.toLowerCase();
+  const slotTokens = extractMatchTokens(slotText);
+  const slotWantsLogo = /(?:logo|标志|徽标|品牌标|wordmark|emblem)/i.test(slotText);
+
+  let best: { candidate: PersonalVisualAssetCandidate; score: number } | undefined;
+  for (const cand of usable) {
+    const candText = `${cand.name} ${(cand.tags ?? []).join(" ")}`.toLowerCase();
+    const isLogoCand = cand.role === "logo" || /(?:logo|标志|徽标)/i.test(candText);
+    if (slotWantsLogo && isLogoCand) {
+      return cand;
+    }
+    if (isLogoCand && !slotWantsLogo) continue;
+
+    let score = 0;
+    const candTokens = extractMatchTokens(candText);
+    for (const ct of candTokens) {
+      if (slotText.includes(ct)) score += ct.length >= 3 ? 4 : 2;
+    }
+    for (const st of slotTokens) {
+      if (candText.includes(st)) score += st.length >= 3 ? 3 : 1;
+    }
+    if (cand.role === "product" && slot.role !== "atmosphere") {
+      score += 2;
+    }
+    if (score >= 4 && (!best || score > best.score)) {
+      best = { candidate: cand, score };
+    }
+  }
+  return best?.candidate;
+}
+
 /**
  * Deterministically scans completed HTML tags (safe on partial streaming HTML) and extracts
  * up to `maxSlots` layout-authored image slots (`data-loom-image-prompt="..."`).
  */
 export function extractDeclaredImageSlotsFromHtml(
   html: string,
-  maxSlots = 4,
+  maxSlots = DEFAULT_MAX_STREAMING_IMAGE_SLOTS,
 ): readonly StreamingHtmlImageSlot[] {
   if (!html?.includes("data-loom-image-prompt")) return [];
   const cap = Math.max(1, Math.min(6, Math.round(maxSlots)));
@@ -157,7 +263,10 @@ export function extractDeclaredImageSlotsFromHtml(
  * onto declared `data-loom-image-prompt` tags so the live progressive preview iframe and late
  * image-backfill pipeline can target each slot without DOM reloads.
  */
-export function stampStreamingImageSlotIds(html: string, maxSlots = 4): string {
+export function stampStreamingImageSlotIds(
+  html: string,
+  maxSlots = DEFAULT_MAX_STREAMING_IMAGE_SLOTS,
+): string {
   if (!html?.includes("data-loom-image-prompt")) return html;
   const cap = Math.max(1, Math.min(6, Math.round(maxSlots)));
   let cursor = 0;

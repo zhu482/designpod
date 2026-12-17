@@ -10,6 +10,8 @@ export * from "./icon-catalog.js";
 export * from "./image-hydrator.js";
 export * from "./inline-html-assets.js";
 export * from "./inspiration-retriever.js";
+export * from "./l1-entry-router.js";
+export * from "./l3-director.js";
 export * from "./motion-recipes.js";
 export * from "./render-html-thumbnail.js";
 export * from "./slides-craft.js";
@@ -49,6 +51,36 @@ export function stripHallucinatedExternalStockImages(html: string): string {
 }
 
 /**
+ * Deterministic <1ms runtime performance enhancer for generated HTML webpages:
+ * - Marks the first hero `<img>` with `fetchpriority="high" decoding="async"` for fast LCP.
+ * - Marks subsequent below-the-fold `<img>` tags with `loading="lazy" decoding="async"` so
+ *   off-screen images never stall scroll frame pacing or main-thread image decoding.
+ */
+export function optimizeGeneratedWebpageRuntimeHtml(html: string): string {
+  if (!html || !/<img\b/i.test(html)) return html;
+  let imgIndex = 0;
+  return html.replace(/<img\b([^>]*)>/gi, (full, attrs: string) => {
+    const isSelfClosing = /\/\s*>$/.test(full);
+    const cleanAttrs = (isSelfClosing ? attrs.replace(/\s*\/\s*$/, "") : attrs).trimEnd();
+    const idx = imgIndex;
+    imgIndex += 1;
+    let extra = "";
+    if (!/\bdecoding\s*=/i.test(cleanAttrs)) {
+      extra += ' decoding="async"';
+    }
+    if (idx === 0) {
+      if (!/\bfetchpriority\s*=/i.test(cleanAttrs) && !/\bloading\s*=/i.test(cleanAttrs)) {
+        extra += ' fetchpriority="high"';
+      }
+    } else if (!/\bloading\s*=/i.test(cleanAttrs)) {
+      extra += ' loading="lazy"';
+    }
+    if (!extra) return full;
+    return `<img${cleanAttrs}${extra}${isSelfClosing ? " />" : ">"}`;
+  });
+}
+
+/**
  * Deterministic post-processor for Loom-generated HTML webpages:
  * 1. Replaces `<i data-loom-icon="lucide:cpu"></i>` tags with exact crisp vector SVGs (6 families + offline fallback)
  * 2. Resolves `<img data-loom-image-prompt="..." data-loom-safe-zone="...">` slots in parallel when an image generator is available
@@ -76,7 +108,9 @@ export async function postProcessGeneratedWebpageHtml(
     designSystemText: options?.designSystemText,
     styleAnchor: options?.imageStyleAnchor,
   });
-  const sanitizedImagesHtml = stripHallucinatedExternalStockImages(imageRes.html);
+  const sanitizedImagesHtml = optimizeGeneratedWebpageRuntimeHtml(
+    stripHallucinatedExternalStockImages(imageRes.html),
+  );
   const fontRes = injectWebFontsIntoHtml(sanitizedImagesHtml, {
     pairing: options?.fontPairing,
     fontFamilyHint: options?.fontFamilyHint,

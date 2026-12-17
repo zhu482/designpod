@@ -12,7 +12,8 @@ const INLINEABLE_IMAGE_MIMES: Record<string, string> = {
   ".ico": "image/x-icon",
 };
 
-const DESIGNPOD_AGENT_FILE_PATH_RE = /^\/api\/loom\/files\/agent\/([^/]+)\/(.+)$/;
+const DESIGNPOD_AGENT_FILE_PATH_RE =
+  /^\/api\/loom(?:\/spaces\/[^/]+)?\/files\/agent\/([^/]+)\/(.+)$/;
 
 const HTML_ASSET_ATTR_RE = /(\b(?:src|poster|href)\s*=\s*)(["'])([^"']+)\2/gi;
 

@@ -1,16 +1,3 @@
-import { t } from "@lingui/core/macro";
-import type {
-  LoomCanvasWorkflowBridge,
-  LoomCanvasWorkflowDetail,
-  LoomCanvasWorkflowGraph,
-  LoomCanvasWorkflowGraphEdge,
-  LoomCanvasWorkflowGraphNode,
-  LoomCanvasWorkflowRunDetail,
-  LoomCanvasWorkflowRunStatus,
-  LoomCanvasWorkflowStep,
-  LoomCanvasWorkflowStepStatus,
-  LoomCanvasWorkflowSummary,
-} from "@designpod/canvas-host/canvas";
 import type {
   LoomWorkflowCreateInput,
   LoomWorkflowDefinition,
@@ -23,8 +10,21 @@ import type {
   LoomWorkflowStepStatus,
   LoomWorkflowSummary,
 } from "@designpod/canvas-contracts/workflow-graph";
+import type {
+  LoomCanvasWorkflowBridge,
+  LoomCanvasWorkflowDetail,
+  LoomCanvasWorkflowGraph,
+  LoomCanvasWorkflowGraphEdge,
+  LoomCanvasWorkflowGraphNode,
+  LoomCanvasWorkflowRunDetail,
+  LoomCanvasWorkflowRunStatus,
+  LoomCanvasWorkflowStep,
+  LoomCanvasWorkflowStepStatus,
+  LoomCanvasWorkflowSummary,
+} from "@designpod/canvas-host/canvas";
 import { toast } from "@designpod/ui-web";
-import { loomWorkflowsApi } from "./loom-api-client";
+import { t } from "@lingui/core/macro";
+import { encodeLoomAgentFileUrl, loomWorkflowsApi } from "./loom-api-client";
 
 export const DESIGNPOD_WORKFLOWS_CHANGED_EVENT = "loom:workflows-changed";
 
@@ -63,11 +63,7 @@ function mapArtifactKindToCanvas(node: LoomWorkflowNode): string {
   const explicit = asString(node.config.kind).trim();
   const raw =
     explicit ||
-    (node.kind === "media"
-      ? node.config.surface === "video"
-        ? "video"
-        : "image"
-      : "document");
+    (node.kind === "media" ? (node.config.surface === "video" ? "video" : "image") : "document");
   if (raw === "image" || raw === "video" || raw === "webpage" || raw === "whiteboard") {
     return raw;
   }
@@ -75,7 +71,9 @@ function mapArtifactKindToCanvas(node: LoomWorkflowNode): string {
   return "doc";
 }
 
-function mapCanvasArtifactKindToLoom(raw: string): "image" | "video" | "document" | "whiteboard" | "webpage" | "slides" {
+function mapCanvasArtifactKindToLoom(
+  raw: string,
+): "image" | "video" | "document" | "whiteboard" | "webpage" | "slides" {
   if (raw === "image" || raw === "video" || raw === "webpage" || raw === "whiteboard") {
     return raw;
   }
@@ -317,7 +315,8 @@ export function canvasGraphToLoomWorkflowInput(
     if (n.kind === "image") {
       const rawArtifact = asString(f.artifactKind) || asString(f.media) || "image";
       const modality = mapCanvasArtifactKindToLoom(rawArtifact);
-      const cardTitle = asString(f.artifactTitle).trim() || asString(f.label).trim() || t`Canvas artifact`;
+      const cardTitle =
+        asString(f.artifactTitle).trim() || asString(f.label).trim() || t`Canvas artifact`;
       return {
         id: n.id,
         kind: "artifact" satisfies LoomWorkflowNodeKind,
@@ -395,8 +394,7 @@ function formatStepOutputForCanvas(
   const isMediaNode =
     node &&
     (node.kind === "media" ||
-      (node.kind === "artifact" &&
-        (node.config.kind === "image" || node.config.kind === "video")));
+      (node.kind === "artifact" && (node.config.kind === "image" || node.config.kind === "video")));
   if (isMediaNode) {
     if (step.outputImageUrl) return step.outputImageUrl;
     if (step.outputPath) return step.outputPath;
@@ -554,25 +552,14 @@ export function createLoomWorkflowBridge(options: {
 
     mediaUrl(rawPath) {
       const clean = rawPath.trim();
-      if (
-        !clean ||
-        clean.startsWith("http://") ||
-        clean.startsWith("https://") ||
-        clean.startsWith("data:") ||
-        clean.startsWith("blob:") ||
-        clean.startsWith("/api/")
-      ) {
-        return clean;
-      }
-      return `/api/loom/files/agent/${encodeURIComponent(agentId)}/${clean
-        .split("/")
-        .map(encodeURIComponent)
-        .join("/")}`;
+      if (!clean) return clean;
+      return encodeLoomAgentFileUrl(agentId, clean);
     },
 
     subscribeChanged(listener) {
       const handler = (event: Event) => {
-        const wfId = (event as CustomEvent<{ workflowId?: string | null }>).detail?.workflowId ?? null;
+        const wfId =
+          (event as CustomEvent<{ workflowId?: string | null }>).detail?.workflowId ?? null;
         if (wfId) workflowDefCache.delete(wfId);
         else workflowDefCache.clear();
         listener(wfId);

@@ -45,14 +45,14 @@ export function detectDesignIntent(promptText: string): DesignIntentCategory | n
 
 const SHARED_DESIGN_DIRECTOR_LOOP = [
   "1. **先用设计师视角破题**：先定谁看、第一眼记住什么、唯一主动作是什么，以及该删掉什么噪音；若缺少决定大方向的核心前提（如受众、品牌气质、单页还是多卡），先反问 1–2 个高杠杆问题并附默认推荐；方向够清直接先出强 v1。",
-  '2. **三入口动态勘察（Beat 1 · 按意图判断来源）**：结合 `<loom-canvas-map>` 与 `<loom-library-summary>` 自行判断查哪边，不搞一刀切——延续当前项目调 `loom_canvas_query`；复用用户的产品实图、Logo、文档、收藏参考或自建设计规范调 `loom_library`；探索新方向、查官方设计规范或行业标杆调 `loom_inspiration`；复合需求并行双查。挑好参考直接传给生成工具（`reference_images` / `inspiration_ids` / `design_system_id`），底层 100% 尊重不覆盖；用户明确指定来源时严格传 `reference_strategy: "library_only"` 或 `"inspiration_only"`。',
-  '3. **结构化蓝图与直通分工**：生成网页（`loom_webpage(action: "generate")`）或演示文稿（`loom_slides(action: "generate")`）前，绝不把一句大白话直接丢进生成器，先收敛为 4 段 `design_brief`：(a) 平台与页面形态；(b) 视觉锚点（`DESIGN.md` / 极性 / 主底色与唯一强调色 / 真实视觉介质）；(c) 编号区块清单（`1. 顶栏 → 2. 首屏主角骨架 → 3..N 核心区块 → 页脚`）；(d) 关键交互态与禁区。若是**海报/视觉单图**简短需求，直接调 `loom_media(action: "generate")` 传简洁主题与文案诉求（并设 `poster_mode: "direct"`），不要替用户自行脑补扩写成一大段常规摄影描述，把搜参考图与立意交给内置海报导演。',
+  '2. **三入口按需勘察（Beat 1 · 拒绝盲搜）**：结合 `<loom-canvas-map>` 与 `<loom-library-summary>` 判断来源——延续当前项目调 `loom_canvas_query`；复用用户的产品实图、Logo、文档或收藏参考调 `loom_library`；常规官网建站**无需先在外层多绕一轮搜规范**（底层 L1→L2 会在毫秒内自动按「个人高匹配 → 完整版优先 → 简易版兜底」选定最优规范）；只有用户明确要求先挑参考或做应用 UI / 复杂多卡系列时再调 `loom_inspiration`；用户指定来源时严格传 `reference_strategy: "library_only"` 或 `"inspiration_only"`。',
+  '3. **按品类分工直通**：① **官网 / 落地页（`loom_webpage(action: "generate")`）**：直接传入清晰的业务定位、核心内容模块与个人库真图（`existing_assets`），**不要手写与完整规范打架的配色表或固定 5 幕套壳大作文**；② **演示文稿（`loom_slides(action: "generate")`）**：先收敛结构化 `design_brief`（场合、视觉锚点、逐页大纲与禁区）；③ **海报/视觉单图（`loom_media(action: "generate")`）**：简短需求直接传主题、文案与 `poster_mode: "direct"`，交给内置视觉导演。',
   "4. **全量交接 + 看图验收（Beat 2）**：一次性传透 `design_brief`、`design_system_id`、`existing_assets`、`reference_images` 与 `inspiration_ids`；后续修改先看实机图，保住已认可结构只做定点精修。",
 ].join("\n");
 
 const CATEGORY_CRAFT_GUIDANCE: Readonly<Record<DesignIntentCategory, string>> = {
   webpage:
-    '**网页/应用专项工艺（先分流再写码）**：① **官网/落地页（`dp-web-design`）**：用块不用框，中文标题 400/500 纯色字（禁渐变字/紫蓝霓虹/假指标/大尺寸手绘 SVG），按需从 `loom_library(action: "search", kind: "design_system")` 选用户自建规范或从 `loom_inspiration(action: "search_design_systems")` 选官方整站标杆；② **桌面软件/SaaS 工作台/看板/移动端 App（`dp-app-design`）**：优先调 `loom_inspiration(action: "search_web", platform: "web"|"mobile", web_scope: "b-end", app_style, view_type, q)` 从 2,100+ 张 8–9 分应用参考图选风格（如 `minimalism`/`liquid-glass`/`soft-aurora`/`precision-ui`/`tactile-skeuo`）与页面形态，并做通真实搜索、筛选、滑出抽屉与状态反馈；个人库真图走 `existing_assets`。',
+    '**网页/应用专项工艺（L1 自动分流 · 少绕弯直出）**：① **官网/落地页（主通道 A）**：常规建站直接调用 `loom_webpage(action: "generate")`（传清晰需求与个人库真图 `existing_assets`），底层 L1→L2 会在毫秒内自动按「个人高匹配 → 完整版优先 → 简易版兜底」选定最优规范并直驱 L3，**无需先在外层多绕一轮搜库，也不要手写与规范冲突的配色/动效长文**；仅当用户明确要求“先挑几套规范/区块看看”时，再调 `loom_inspiration(action: "search_design_systems")`（已合并官方+个人）；② **桌面软件/SaaS 工作台/看板/移动端 App（通道 B · 独立隔离）**：按需调 `loom_inspiration(action: "search_web", platform: "web"|"mobile", web_scope: "b-end", app_style, view_type, q)` 选应用参考，做通真实交互态；个人库实拍图与 Logo 走 `existing_assets`。',
   presentation:
     '**演示文稿专项工艺**：先问场合定密度（演讲型少字靠画面，传阅型信息完整；缺场合、受众、页数、气质中两项以上时最多问 3 题并附推荐项，用户说「直接做」就不问）。`loom_slides(action: "generate")` 已内置「先写大纲、逐页生成、逐页体检并一轮修补」，你只需一次传全 `slides`、`design_brief`、`design_system_id`、`existing_assets`；要求标题串起来就是故事、每页只讲 1 个观点、相邻页版式不重样、数据只用用户给的；返回 `visualQaCompleted: true` 后直接交付，改单页用 `loom_slides(action: "update_slide")`。',
   "visual-media":

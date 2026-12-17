@@ -3216,111 +3216,140 @@ export function taxonomyToSearchTerms(
  * Counts how many distinct structured taxonomy axes match a free-text query.
  * Used for stepped multi-axis re-ranking ("soft-ranked specificity" without over-filtering to 0).
  */
+const taxonomyAxisTermBucketsCache = new WeakMap<
+  AnyUnifiedAssetTaxonomy,
+  readonly (readonly string[])[]
+>();
+
+const specNormalizedTermsCache = new WeakMap<
+  readonly TaxonomyOptionSpec<string>[],
+  ReadonlyMap<string, readonly string[]>
+>();
+
+function getSpecNormalizedTermsMap<T extends string>(
+  specs: readonly TaxonomyOptionSpec<T>[],
+): ReadonlyMap<string, readonly string[]> {
+  const cached = specNormalizedTermsCache.get(specs);
+  if (cached) return cached;
+  const map = new Map<string, readonly string[]>();
+  for (const spec of specs) {
+    const terms: string[] = [];
+    for (const c of [spec.id, spec.labelZh, spec.labelEn, ...spec.aliases]) {
+      const norm = normalizeLookupText(c);
+      if (norm.length >= 2) terms.push(norm);
+    }
+    map.set(spec.id, terms);
+  }
+  specNormalizedTermsCache.set(specs, map);
+  return map;
+}
+
+function getTaxonomyAxisTermBuckets(
+  taxonomy: AnyUnifiedAssetTaxonomy,
+): readonly (readonly string[])[] {
+  const cached = taxonomyAxisTermBucketsCache.get(taxonomy);
+  if (cached) return cached;
+
+  const buckets: (readonly string[])[] = [];
+  const pushSingle = <T extends string>(
+    val: T | undefined,
+    specs: readonly TaxonomyOptionSpec<T>[],
+  ) => {
+    if (!val) return;
+    const terms = getSpecNormalizedTermsMap(specs).get(val);
+    if (terms && terms.length > 0) buckets.push(terms);
+  };
+  const pushMulti = <T extends string>(
+    vals: readonly T[] | undefined,
+    specs: readonly TaxonomyOptionSpec<T>[],
+  ) => {
+    if (!vals || vals.length === 0) return;
+    const map = getSpecNormalizedTermsMap(specs);
+    const merged: string[] = [];
+    for (const val of vals) {
+      const terms = map.get(val);
+      if (terms) merged.push(...terms);
+    }
+    if (merged.length > 0) buckets.push(merged);
+  };
+
+  pushSingle(taxonomy.tone, UNIFIED_TONE_SPECS);
+  pushSingle(taxonomy.colorHue, UNIFIED_COLOR_HUE_SPECS);
+  pushMulti(taxonomy.domain, UNIFIED_DOMAIN_SPECS);
+  pushMulti(taxonomy.style, UNIFIED_STYLE_SPECS);
+  pushSingle(taxonomy.density, UNIFIED_DENSITY_SPECS);
+
+  if (taxonomy.kind === "web" || taxonomy.kind === "design-system") {
+    pushSingle(taxonomy.surfaceScope, WEB_SURFACE_SCOPE_SPECS);
+    pushSingle(taxonomy.pageType, WEB_PAGE_TYPE_SPECS);
+    pushSingle(taxonomy.heroMedium, WEB_HERO_MEDIUM_SPECS);
+    pushSingle(taxonomy.layout, WEB_LAYOUT_SPECS);
+    pushSingle(taxonomy.surfaceCraft, WEB_SURFACE_CRAFT_SPECS);
+    pushSingle(taxonomy.fontStyle, WEB_FONT_STYLE_SPECS);
+    pushMulti(taxonomy.uiPatterns, WEB_UI_PATTERN_SPECS);
+    pushSingle(taxonomy.appStyle, APP_STYLE_SPECS);
+    pushSingle(taxonomy.viewType, APP_VIEW_TYPE_SPECS);
+    if (taxonomy.components && taxonomy.components.length > 0) {
+      const compMap = getSpecNormalizedTermsMap(APP_COMPONENT_SPECS);
+      const compTerms: string[] = [];
+      for (const comp of taxonomy.components) {
+        const compNorm = normalizeLookupText(comp);
+        if (compNorm.length >= 2) compTerms.push(compNorm);
+        const specId = matchTaxonomyOption(comp, APP_COMPONENT_SPECS);
+        if (specId) {
+          const terms = compMap.get(specId);
+          if (terms) compTerms.push(...terms);
+        }
+      }
+      if (compTerms.length > 0) buckets.push(compTerms);
+    }
+  } else if (taxonomy.kind === "brand") {
+    pushSingle(taxonomy.carrier, BRAND_CARRIER_SPECS);
+    pushSingle(taxonomy.visualCraft, BRAND_VISUAL_CRAFT_SPECS);
+    pushSingle(taxonomy.campaignRole, BRAND_CAMPAIGN_ROLE_SPECS);
+    pushSingle(taxonomy.brandTier, BRAND_TIER_SPECS);
+    pushSingle(taxonomy.brandTexture, BRAND_TEXTURE_SPECS);
+  } else if (taxonomy.kind === "dataviz") {
+    pushSingle(taxonomy.vizCategory, DATAVIZ_VIZ_CATEGORY_SPECS);
+    pushSingle(taxonomy.chartType, DATAVIZ_CHART_TYPE_SPECS);
+    pushSingle(taxonomy.dataIntent, DATAVIZ_DATA_INTENT_SPECS);
+    pushSingle(taxonomy.surfaceCraft, DATAVIZ_SURFACE_CRAFT_SPECS);
+    pushSingle(taxonomy.carrierFit, DATAVIZ_CARRIER_FIT_SPECS);
+    pushSingle(taxonomy.orientation, PERSONAL_ORIENTATION_SPECS);
+  } else if (taxonomy.kind === "gallery") {
+    pushSingle(taxonomy.subjectType, GALLERY_SUBJECT_TYPE_SPECS);
+    pushSingle(taxonomy.renderMedium, GALLERY_RENDER_MEDIUM_SPECS);
+    pushSingle(taxonomy.composition, GALLERY_COMPOSITION_SPECS);
+    pushSingle(taxonomy.lighting, GALLERY_LIGHTING_SPECS);
+    pushSingle(taxonomy.webFit, GALLERY_WEB_FIT_SPECS);
+  } else if (taxonomy.kind === "personal") {
+    pushSingle(taxonomy.assetRole, PERSONAL_ASSET_ROLE_SPECS);
+    pushSingle(taxonomy.slotFit, PERSONAL_SLOT_FIT_SPECS);
+    pushSingle(taxonomy.orientation, PERSONAL_ORIENTATION_SPECS);
+    pushSingle(taxonomy.composition, PERSONAL_COMPOSITION_SPECS);
+    pushSingle(taxonomy.cleanliness, PERSONAL_CLEANLINESS_SPECS);
+  }
+
+  taxonomyAxisTermBucketsCache.set(taxonomy, buckets);
+  return buckets;
+}
+
 export function countMatchedTaxonomyAxes(
   queryText: string,
   taxonomy: AnyUnifiedAssetTaxonomy | null | undefined,
 ): number {
   if (!taxonomy || !queryText.trim()) return 0;
   const q = normalizeLookupText(queryText);
+  const buckets = getTaxonomyAxisTermBuckets(taxonomy);
   let hits = 0;
-
-  const checkSingle = <T extends string>(
-    val: T | undefined,
-    specs: readonly TaxonomyOptionSpec<T>[],
-  ) => {
-    if (!val) return;
-    const spec = specs.find((s) => s.id === val);
-    if (!spec) return;
-    const candidates = [spec.id, spec.labelZh, spec.labelEn, ...spec.aliases];
-    if (
-      candidates.some((c) => {
-        const norm = normalizeLookupText(c);
-        return norm.length >= 2 && q.includes(norm);
-      })
-    ) {
-      hits += 1;
-    }
-  };
-
-  const checkMulti = <T extends string>(
-    vals: readonly T[] | undefined,
-    specs: readonly TaxonomyOptionSpec<T>[],
-  ) => {
-    if (!vals || vals.length === 0) return;
-    for (const val of vals) {
-      const spec = specs.find((s) => s.id === val);
-      if (!spec) continue;
-      const candidates = [spec.id, spec.labelZh, spec.labelEn, ...spec.aliases];
-      if (
-        candidates.some((c) => {
-          const norm = normalizeLookupText(c);
-          return norm.length >= 2 && q.includes(norm);
-        })
-      ) {
+  for (const terms of buckets) {
+    for (const norm of terms) {
+      if (q.includes(norm)) {
         hits += 1;
-        return; // count once per axis
+        break;
       }
     }
-  };
-
-  checkSingle(taxonomy.tone, UNIFIED_TONE_SPECS);
-  checkSingle(taxonomy.colorHue, UNIFIED_COLOR_HUE_SPECS);
-  checkMulti(taxonomy.domain, UNIFIED_DOMAIN_SPECS);
-  checkMulti(taxonomy.style, UNIFIED_STYLE_SPECS);
-  checkSingle(taxonomy.density, UNIFIED_DENSITY_SPECS);
-
-  if (taxonomy.kind === "web" || taxonomy.kind === "design-system") {
-    checkSingle(taxonomy.surfaceScope, WEB_SURFACE_SCOPE_SPECS);
-    checkSingle(taxonomy.pageType, WEB_PAGE_TYPE_SPECS);
-    checkSingle(taxonomy.heroMedium, WEB_HERO_MEDIUM_SPECS);
-    checkSingle(taxonomy.layout, WEB_LAYOUT_SPECS);
-    checkSingle(taxonomy.surfaceCraft, WEB_SURFACE_CRAFT_SPECS);
-    checkSingle(taxonomy.fontStyle, WEB_FONT_STYLE_SPECS);
-    checkMulti(taxonomy.uiPatterns, WEB_UI_PATTERN_SPECS);
-    checkSingle(taxonomy.appStyle, APP_STYLE_SPECS);
-    checkSingle(taxonomy.viewType, APP_VIEW_TYPE_SPECS);
-    if (taxonomy.components && taxonomy.components.length > 0) {
-      const compMatched = taxonomy.components.some((comp) => {
-        const compNorm = normalizeLookupText(comp);
-        if (compNorm.length >= 2 && q.includes(compNorm)) return true;
-        const specId = matchTaxonomyOption(comp, APP_COMPONENT_SPECS);
-        if (!specId) return false;
-        const spec = APP_COMPONENT_SPECS.find((s) => s.id === specId);
-        if (!spec) return false;
-        return [spec.id, spec.labelZh, spec.labelEn, ...spec.aliases].some((c) => {
-          const norm = normalizeLookupText(c);
-          return norm.length >= 2 && q.includes(norm);
-        });
-      });
-      if (compMatched) hits += 1;
-    }
-  } else if (taxonomy.kind === "brand") {
-    checkSingle(taxonomy.carrier, BRAND_CARRIER_SPECS);
-    checkSingle(taxonomy.visualCraft, BRAND_VISUAL_CRAFT_SPECS);
-    checkSingle(taxonomy.campaignRole, BRAND_CAMPAIGN_ROLE_SPECS);
-    checkSingle(taxonomy.brandTier, BRAND_TIER_SPECS);
-    checkSingle(taxonomy.brandTexture, BRAND_TEXTURE_SPECS);
-  } else if (taxonomy.kind === "dataviz") {
-    checkSingle(taxonomy.vizCategory, DATAVIZ_VIZ_CATEGORY_SPECS);
-    checkSingle(taxonomy.chartType, DATAVIZ_CHART_TYPE_SPECS);
-    checkSingle(taxonomy.dataIntent, DATAVIZ_DATA_INTENT_SPECS);
-    checkSingle(taxonomy.surfaceCraft, DATAVIZ_SURFACE_CRAFT_SPECS);
-    checkSingle(taxonomy.carrierFit, DATAVIZ_CARRIER_FIT_SPECS);
-    checkSingle(taxonomy.orientation, PERSONAL_ORIENTATION_SPECS);
-  } else if (taxonomy.kind === "gallery") {
-    checkSingle(taxonomy.subjectType, GALLERY_SUBJECT_TYPE_SPECS);
-    checkSingle(taxonomy.renderMedium, GALLERY_RENDER_MEDIUM_SPECS);
-    checkSingle(taxonomy.composition, GALLERY_COMPOSITION_SPECS);
-    checkSingle(taxonomy.lighting, GALLERY_LIGHTING_SPECS);
-    checkSingle(taxonomy.webFit, GALLERY_WEB_FIT_SPECS);
-  } else if (taxonomy.kind === "personal") {
-    checkSingle(taxonomy.assetRole, PERSONAL_ASSET_ROLE_SPECS);
-    checkSingle(taxonomy.slotFit, PERSONAL_SLOT_FIT_SPECS);
-    checkSingle(taxonomy.orientation, PERSONAL_ORIENTATION_SPECS);
-    checkSingle(taxonomy.composition, PERSONAL_COMPOSITION_SPECS);
-    checkSingle(taxonomy.cleanliness, PERSONAL_CLEANLINESS_SPECS);
   }
-
   return hits;
 }
 

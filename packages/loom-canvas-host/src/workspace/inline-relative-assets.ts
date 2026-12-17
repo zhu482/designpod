@@ -1,4 +1,4 @@
-import { buildLoomFileUrl } from "../loom-file-url";
+import { buildLoomFileUrl, isLoomFileUrl, scopeLoomHttpUrl } from "../loom-file-url";
 
 const MIME_BY_EXT: Readonly<Record<string, string>> = {
   png: "image/png",
@@ -132,12 +132,12 @@ export function resolveInlinableAssetTarget(
     return null;
   }
 
-  if (trimmed.startsWith("/api/loom/files/")) {
+  if (isLoomFileUrl(trimmed)) {
     const cleanPath = trimmed.split(/[?#]/, 1)[0]?.replace(/\\/g, "/") ?? "";
     if (cleanPath.split("/").some((seg) => seg === "..")) {
       return null;
     }
-    return { cacheKey: trimmed, fetchUrl: trimmed };
+    return { cacheKey: trimmed, fetchUrl: scopeLoomHttpUrl(trimmed) };
   }
 
   if (/^loom-file:\/\//i.test(trimmed)) {
@@ -150,7 +150,7 @@ export function resolveInlinableAssetTarget(
       typeof window !== "undefined" &&
       (window.location.protocol === "http:" || window.location.protocol === "https:");
     if (isHttp && (cleanRest.startsWith("agent/") || cleanRest.startsWith("personal-asset/"))) {
-      return { cacheKey: trimmed, fetchUrl: `/api/loom/files/${withoutScheme}` };
+      return { cacheKey: trimmed, fetchUrl: scopeLoomHttpUrl(`/api/loom/files/${withoutScheme}`) };
     }
     return { cacheKey: trimmed, fetchUrl: trimmed };
   }

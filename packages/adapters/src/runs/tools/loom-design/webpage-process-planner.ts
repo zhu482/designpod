@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import { getLogger } from "@designpod/logging";
+import type { DesignSystemDepth } from "@designpod/canvas-contracts/design-system";
 import type { WebpageTrack } from "@designpod/studio-engine/web-design";
 import { normalizeReferenceImageForModel } from "../../../media/tool-result-image.js";
 import type {
@@ -57,6 +58,7 @@ export interface PlanWebpageProcessInput {
   readonly existingHtml?: string | undefined;
   readonly editMode?: string | undefined;
   readonly track?: WebpageTrack | undefined;
+  readonly resolvedDesignSystemDepth?: DesignSystemDepth | undefined;
   readonly hasBoundLibraryDesignSystem: boolean;
   readonly designSystemName?: string | undefined;
   readonly hydratedInspirationCount?: number | undefined;
@@ -83,6 +85,7 @@ export function shouldSkipWebpageProcessPlanner(input: {
   readonly requirePlanForPause?: boolean | undefined;
   readonly existingHtml?: string | undefined;
   readonly editMode?: string | undefined;
+  readonly resolvedDesignSystemDepth?: DesignSystemDepth | undefined;
   readonly upstreamProcessState?: TargetUpstreamProcessState | undefined;
 }): boolean {
   const upstream = input.upstreamProcessState;
@@ -91,6 +94,16 @@ export function shouldSkipWebpageProcessPlanner(input: {
     input.editMode !== "rewrite" &&
     !upstream?.hasAnyUserModification &&
     !upstream?.hasAnyProcessNodes
+  ) {
+    return true;
+  }
+  // Route A (`depth: "full"`) complete design systems already carry full multi-act architecture
+  // and native motion scripts — never launch a competing 45-95s blind planner unless the user
+  // explicitly requested pause-for-confirmation or edited upstream process cards.
+  if (
+    input.resolvedDesignSystemDepth === "full" &&
+    !input.requirePlanForPause &&
+    !upstream?.hasAnyUserModification
   ) {
     return true;
   }

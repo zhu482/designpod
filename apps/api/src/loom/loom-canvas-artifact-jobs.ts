@@ -14,13 +14,14 @@ import {
   encodeWorkspaceFileUrl,
   ensureDesignSystemCardLinkedOnCanvas,
   extractGeneratedArtifactHtml,
+  hydrateDeclaredVideoSlotsForL4,
   injectResolvedImageSlotsIntoHtml,
   inspectTargetUpstreamProcessState,
   orchestrateWebpageProcessMilestones,
   preparePresentationDeckContext,
   resolveDesignSystemFromCanvasState,
+  resolveL1WebpageEntry,
   runStreamingHtmlArtifactGeneration,
-  selectAutoDesignSystemForArtifact,
   stampTargetLastGeneratedInputsHash,
   stripAppendedCanvasAttachmentBlocks,
   syncProcessMilestoneOnCanvas,
@@ -56,8 +57,9 @@ import type {
 import {
   auditAiSlopSignals,
   hydrateInspirationReferences,
+  injectResolvedVideoSlotsIntoHtml,
   postProcessGeneratedWebpageHtml,
-  retrieveWebDesignReferenceAsync,
+  resolveEffectiveMediaTier,
   shouldAttachAppUiCraft,
 } from "@designpod/studio-engine/web-design";
 import type { Hono } from "hono";
@@ -227,6 +229,9 @@ export function buildBackgroundArtifactPrompt(input: {
     readonly markdown: string;
     readonly tokensCss?: string;
     readonly hasCoverReference?: boolean;
+    readonly schemaVersion?: string;
+    readonly depth?: "full" | "visual";
+    readonly granularity?: "site" | "section";
   };
   preResolvedRef?: WebDesignReferenceResolution;
   hydratedRefs?: readonly HydratedInspirationReference[];
@@ -255,8 +260,17 @@ export function buildBackgroundArtifactPrompt(input: {
           designSystem: {
             name: input.designSystem.name,
             markdown: input.designSystem.markdown,
+            ...(input.designSystem.schemaVersion
+              ? { schemaVersion: input.designSystem.schemaVersion }
+              : {}),
+            ...(input.designSystem.depth ? { depth: input.designSystem.depth } : {}),
+            ...(input.designSystem.granularity
+              ? { granularity: input.designSystem.granularity }
+              : {}),
           },
-          ...(input.designSystem.hasCoverReference ? { designSystemHasCoverImage: true } : {}),
+          ...(input.designSystem.hasCoverReference && input.designSystem.depth !== "full"
+            ? { designSystemHasCoverImage: true }
+            : {}),
         }
       : {}),
     ...(input.preResolvedRef ? { preResolvedRef: input.preResolvedRef } : {}),
@@ -807,6 +821,9 @@ export function mountLoomCanvasArtifactJobRoutes(
               readonly markdown: string;
               readonly tokensCss?: string;
               readonly hasCoverReference?: boolean;
+              readonly schemaVersion?: string;
+              readonly depth?: "full" | "visual";
+              readonly granularity?: "site" | "section";
             }
           | undefined;
         let designSystemAsset: DesignSystemAsset | undefined;
@@ -847,13 +864,22 @@ export function mountLoomCanvasArtifactJobRoutes(
             const asset = fromCanvas?.asset ?? (await dsStore.getWithMirror(designSystemId));
             if (asset?.markdown?.trim()) {
               designSystemAsset = asset;
-              dsCoverPath = await resolveDesignSystemCover(asset.coverImageUrl);
+              const assetDepth = asset.depth ?? asset.parsed?.v3?.depth;
+              const assetGranularity = asset.granularity ?? asset.parsed?.v3?.granularity;
+              // Route A (`depth: "full"`) is pure-text driven and skips source cover screenshots.
+              dsCoverPath =
+                assetDepth === "full"
+                  ? undefined
+                  : await resolveDesignSystemCover(asset.coverImageUrl);
               designSystem = {
                 id: asset.id,
                 name: asset.name,
                 markdown: asset.markdown,
                 tokensCss: asset.tokensCss,
                 hasCoverReference: Boolean(dsCoverPath),
+                ...(asset.schemaVersion ? { schemaVersion: asset.schemaVersion } : {}),
+                ...(assetDepth ? { depth: assetDepth } : {}),
+                ...(assetGranularity ? { granularity: assetGranularity } : {}),
               };
             }
           } catch {
@@ -911,52 +937,45 @@ export function mountLoomCanvasArtifactJobRoutes(
           };
         }
 
-        // Webpage-only auto-match DESIGN.md (NEVER hijack presentations or App UIs with website DESIGN.md!).
-        const preResolvedRef =
+        // Unified L1 -> L2 entry resolution (identical to Chat: <5ms structured search, zero 2-6s LLM hop,
+        // Case-3 user-reference-image anti-hijack guard, and full `depth`/`granularity` propagation).
+        const hasCanvasUserRefImages = imagePaths.some((p) => p !== dsCoverPath);
+        const l1HtmlEntry =
           format === "html"
-            ? await retrieveWebDesignReferenceAsync({
+            ? await resolveL1WebpageEntry({
                 prompt: effectivePrompt,
                 title: effectiveTitle,
                 dataDir: deps.dataDir,
                 spaceId: cleanSpace,
+                dsStore,
+                existingHtml,
                 explicitDesignSystem: designSystem,
+                explicitDesignSystemAsset: designSystemAsset,
+                hasInheritedCanvasDesignSystem: Boolean(upstreamFigma?.primaryDesignSystem),
+                hasUserLockedUpstreamDesignSpec: Boolean(
+                  upstreamProcessState?.designSpec?.lockedByUser,
+                ),
+                hasUserReferenceImages: hasCanvasUserRefImages,
+                requirePlanForPause: Boolean(liveState.stopAfterPlan),
+                hasUserModifiedUpstreamProcess: Boolean(
+                  upstreamProcessState?.hasAnyUserModification,
+                ),
+                hasActiveUpstreamProcessNodes: Boolean(upstreamProcessState?.hasAnyProcessNodes),
               })
             : undefined;
-        const isAppUiHtml =
-          format === "html" &&
-          (shouldAttachAppUiCraft(effectivePrompt, effectiveTitle) ||
-            (preResolvedRef?.track !== undefined && preResolvedRef.track !== "c-side-showcase"));
-        if (format === "html" && !designSystem && !isAppUiHtml) {
-          try {
-            const pickedDs = await selectAutoDesignSystemForArtifact({
-              dataDir: deps.dataDir,
-              spaceId: cleanSpace,
-              prompt: effectivePrompt,
-              title: effectiveTitle,
-              track: preResolvedRef!.track,
-              format: "webpage",
-              preferredMatchedId: preResolvedRef?.matchedDesignSystem?.id,
-              runtime: deps.runtime,
-              runModel: runModelForPolish,
-              botId: isBotAgent ? cleanAgent : "canvas-card",
-              userId: actor.userId,
-            });
-            if (pickedDs?.id) {
-              const autoAsset = await dsStore.getWithMirror(pickedDs.id);
-              if (autoAsset?.markdown?.trim()) {
-                designSystemAsset = autoAsset;
-                dsCoverPath = await resolveDesignSystemCover(autoAsset.coverImageUrl);
-                designSystem = {
-                  id: autoAsset.id,
-                  name: autoAsset.name,
-                  markdown: autoAsset.markdown,
-                  tokensCss: autoAsset.tokensCss,
-                  hasCoverReference: Boolean(dsCoverPath),
-                };
-              }
-            }
-          } catch {
-            // Non-fatal: proceed cleanly with preset tokens + L1 refs
+        const preResolvedRef = l1HtmlEntry?.preResolvedRef;
+        if (l1HtmlEntry) {
+          if (l1HtmlEntry.designSystemAsset && !designSystemAsset) {
+            designSystemAsset = l1HtmlEntry.designSystemAsset;
+            dsCoverPath = l1HtmlEntry.skipCoverReference
+              ? undefined
+              : await resolveDesignSystemCover(designSystemAsset.coverImageUrl);
+          }
+          if (l1HtmlEntry.designSystem) {
+            designSystem = {
+              ...l1HtmlEntry.designSystem,
+              hasCoverReference: l1HtmlEntry.skipCoverReference ? false : Boolean(dsCoverPath),
+            };
           }
         }
 
@@ -1003,6 +1022,7 @@ export function mountLoomCanvasArtifactJobRoutes(
           deps.mediaService,
           deps.mediaReady,
         );
+        const effectiveMediaTier = resolveEffectiveMediaTier(mediaCapabilities);
         const htmlTrack = format === "html" ? preResolvedRef?.track : undefined;
 
         const shouldEmitProcessMilestones = Boolean(
@@ -1108,7 +1128,11 @@ export function mountLoomCanvasArtifactJobRoutes(
         }
 
         let webpageBlueprintBlock: string | undefined;
-        if (format === "html") {
+        const shouldRunCanvasProcessPlanner =
+          format === "html" &&
+          (Boolean(l1HtmlEntry?.route.isAppUi) ||
+            Boolean(l1HtmlEntry?.route.shouldRunProcessPlanner));
+        if (shouldRunCanvasProcessPlanner) {
           const hasBoundLibraryDs = Boolean(
             designSystemAsset ||
               upstreamProcessState?.hasBoundLibraryDesignSystem ||
@@ -1282,6 +1306,7 @@ export function mountLoomCanvasArtifactJobRoutes(
         let usedSurgicalPatch = false;
         let surgicalPatchCount = 0;
         let resolvedImageUrls: string[] = [];
+        let resolvedVideoUrls: string[] = [];
         let styleAnchorForPolish: string | undefined;
         let effectiveMediaRefsForPolish: readonly string[] = [];
 
@@ -1341,6 +1366,7 @@ export function mountLoomCanvasArtifactJobRoutes(
               allowVisionInput: true,
               styleReferenceCandidate,
               mediaCapabilities,
+              effectiveMediaTier,
               resolvedImages: earlyResolvedImages,
               ...(deckContext?.earlyImageSpecs.length
                 ? { pendingImageSpecs: deckContext.earlyImageSpecs }
@@ -1405,6 +1431,54 @@ export function mountLoomCanvasArtifactJobRoutes(
                     deckContext.earlyImageSpecs,
                   )
                 : streamResult.html;
+            if (
+              format === "html" &&
+              deps.mediaService &&
+              effectiveMediaTier === "full-media" &&
+              !process.env.VITEST
+            ) {
+              const videoHydration = await hydrateDeclaredVideoSlotsForL4({
+                html,
+                mediaService: deps.mediaService,
+                mediaReady: deps.mediaReady,
+                mediaCapabilities,
+                effectiveMediaTier,
+                scopedKey: compositeKey,
+                agentId: cleanAgent,
+                projectId: resolvedProjectId,
+                designSystemMarkdown: designSystem?.markdown,
+                styleAnchor: streamResult.refinedMediaDna.styleAnchor,
+                encodeFileUrl: encodeWorkspaceFileUrl,
+                resolveSafeFilePath: (rel) => canvasStore.resolveSafeFilePath(compositeKey, rel),
+                initialWaitBudgetMs: 12_000,
+                onLateVideoReady: async (lateVideo) => {
+                  try {
+                    const current = await canvasStore.readTextFile(compositeKey, outputPath);
+                    if (!current.content.trim()) return;
+                    const updated = injectResolvedVideoSlotsIntoHtml(
+                      current.content,
+                      new Map([[lateVideo.slot, lateVideo]]),
+                      [{ slot: lateVideo.slot, prompt: lateVideo.prompt, role: lateVideo.role }],
+                    );
+                    if (updated !== current.content) {
+                      await canvasStore.writeFile({
+                        agentId: compositeKey,
+                        path: outputPath,
+                        text: updated,
+                      });
+                      liveState.revision += 1;
+                    }
+                  } catch {
+                    // Non-blocking background backfill
+                  }
+                },
+              });
+              html = videoHydration.html;
+              resolvedVideoUrls = videoHydration.resolvedVideos.flatMap((v) => [
+                v.url,
+                ...(v.posterUrl ? [v.posterUrl] : []),
+              ]);
+            }
             resolvedImageUrls = [
               ...new Set([
                 ...earlyResolvedImages.values(),
@@ -1651,6 +1725,7 @@ export function mountLoomCanvasArtifactJobRoutes(
                     workspacePath,
                     designSystemName: designSystem?.name,
                     designSystemMarkdown: designSystem?.markdown,
+                    ...(designSystem?.depth ? { designSystemDepth: designSystem.depth } : {}),
                     webpageTrack: htmlTrack,
                     ...(referenceFidelityTarget ? { referenceFidelityTarget } : {}),
                     ...(referenceCraftChecklist ? { referenceCraftChecklist } : {}),
@@ -1658,11 +1733,11 @@ export function mountLoomCanvasArtifactJobRoutes(
                     deckContext &&
                     deckContext.styleAnchorImages.length > 0
                       ? { referenceImages: deckContext.styleAnchorImages.slice(0, 2) }
-                      : referenceImages.length > 0
+                      : designSystem?.depth !== "full" && referenceImages.length > 0
                         ? { referenceImages: referenceImages.slice(0, 2) }
                         : {}),
-                    ...(resolvedImageUrls.length > 0
-                      ? { embeddedAssetUrls: resolvedImageUrls }
+                    ...(resolvedImageUrls.length > 0 || resolvedVideoUrls.length > 0
+                      ? { embeddedAssetUrls: [...new Set([...resolvedImageUrls, ...resolvedVideoUrls])] }
                       : {}),
                     ...((format === "html" || format === "presentation") &&
                     deps.mediaService &&

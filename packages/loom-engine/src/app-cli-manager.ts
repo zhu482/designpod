@@ -280,7 +280,8 @@ When the user shares a \`mastergo.com\` link:
     tokenHelpUrl: "https://pixso.cn",
     companionSkill: {
       name: "pixso-design-sync",
-      description: "Read Pixso design boards and component specs into DesignPod canvas design workflows.",
+      description:
+        "Read Pixso design boards and component specs into DesignPod canvas design workflows.",
       content: `---
 name: pixso-design-sync
 description: Read Pixso design boards and component specs into DesignPod canvas design workflows.
@@ -307,7 +308,8 @@ When the user shares a \`pixso.cn\` or \`pixso.net\` design link:
     npxBinName: "lanhu-mcp",
     companionSkill: {
       name: "lanhu-design-handoff",
-      description: "Read Lanhu design annotations, slice assets, and Axure product specs into DesignPod.",
+      description:
+        "Read Lanhu design annotations, slice assets, and Axure product specs into DesignPod.",
       content: `---
 name: lanhu-design-handoff
 description: Read Lanhu design annotations, slice assets, and Axure product specs into DesignPod.
@@ -751,7 +753,10 @@ export class LoomAppCliManager {
     return write;
   }
 
-  private envWithManagedBins(appId?: AppCliId): NodeJS.ProcessEnv {
+  private envWithManagedBins(): NodeJS.ProcessEnv {
+    const perAppNpmBins = APP_CLI_IDS.map((id) =>
+      path.join(managedNpmPrefix(this.dataDir), id, "node_modules", ".bin"),
+    );
     const npmBin = path.join(managedNpmPrefix(this.dataDir), "node_modules", ".bin");
     const customBin = managedBinDir(this.dataDir);
     const localBin = path.join(this.homeDir, ".local", "bin");
@@ -761,6 +766,7 @@ export class LoomAppCliManager {
     const versionManagerBins = discoverVersionManagerBinDirs(this.homeDir);
     const merged = [
       ...new Set([
+        ...perAppNpmBins,
         npmBin,
         customBin,
         localBin,
@@ -769,12 +775,8 @@ export class LoomAppCliManager {
         ...existingEntries,
       ]),
     ];
-    const proxy =
-      appId &&
-      process.env[`DESIGNPOD_APP_CLI_HTTPS_PROXY_${appId.toUpperCase().replaceAll("-", "_")}`];
     return {
       ...process.env,
-      ...(proxy ? { HTTPS_PROXY: proxy, https_proxy: proxy } : {}),
       PATH: merged.join(path.delimiter),
     };
   }
@@ -783,6 +785,13 @@ export class LoomAppCliManager {
     const descriptor = APP_CLI_DESCRIPTORS[appId];
     const ext = process.platform === "win32" ? ".cmd" : "";
     const candidates = [
+      path.join(
+        managedNpmPrefix(this.dataDir),
+        appId,
+        "node_modules",
+        ".bin",
+        `${descriptor.binary}${ext}`,
+      ),
       path.join(
         managedNpmPrefix(this.dataDir),
         "node_modules",
@@ -829,12 +838,10 @@ export class LoomAppCliManager {
 
     try {
       const args =
-        appId === "dingtalk"
-          ? ["auth", "status", "--format", "json"]
-          : ["auth", "status"];
+        appId === "dingtalk" ? ["auth", "status", "--format", "json"] : ["auth", "status"];
       const res = await this.execFile(binaryPath, args, {
         timeout: 5_000,
-        env: this.envWithManagedBins(appId),
+        env: this.envWithManagedBins(),
       });
       const combined = `${res.stdout}\n${res.stderr}`.trim();
       const jsonStatus = parseJsonRecord(res.stdout);
@@ -901,7 +908,7 @@ export class LoomAppCliManager {
         ...(probed.authenticated && !entry.configuredAt
           ? { configuredAt: new Date().toISOString() }
           : {}),
-        lastError: null,
+        ...(probed.authenticated ? { lastError: null } : {}),
       });
     }
 
@@ -940,7 +947,12 @@ export class LoomAppCliManager {
     args: readonly string[],
     options: { timeoutMs?: number; env: NodeJS.ProcessEnv; stage: string; startPercent: number },
   ): Promise<void> {
-    this.setInstallProgress(appId, options.stage, options.startPercent, `${command} ${args[0] ?? ""}`.trim());
+    this.setInstallProgress(
+      appId,
+      options.stage,
+      options.startPercent,
+      `${command} ${args[0] ?? ""}`.trim(),
+    );
     if (this.useExecFileForInstall) {
       await this.execFile(command, args, {
         timeout: options.timeoutMs ?? 120_000,
@@ -1008,7 +1020,11 @@ export class LoomAppCliManager {
         } catch {
           // ignore
         }
-        done(new Error(`${command} timed out after ${Math.round((options.timeoutMs ?? 120_000) / 1000)}s`));
+        done(
+          new Error(
+            `${command} timed out after ${Math.round((options.timeoutMs ?? 120_000) / 1000)}s`,
+          ),
+        );
       }, options.timeoutMs ?? 120_000);
     });
   }
@@ -1026,7 +1042,7 @@ export class LoomAppCliManager {
       }
 
       if (descriptor.installMethod === "npm" && descriptor.npmPackage) {
-        const prefix = managedNpmPrefix(this.dataDir);
+        const prefix = path.join(managedNpmPrefix(this.dataDir), appId);
         mkdirSync(prefix, { recursive: true });
         await this.runInstallCommand(
           appId,
@@ -1092,7 +1108,14 @@ export class LoomAppCliManager {
               await this.runInstallCommand(
                 appId,
                 "npm",
-                ["install", "--prefix", prefix, "dingtalk-workspace-cli", "--no-audit", "--no-fund"],
+                [
+                  "install",
+                  "--prefix",
+                  prefix,
+                  "dingtalk-workspace-cli",
+                  "--no-audit",
+                  "--no-fund",
+                ],
                 {
                   timeoutMs: 120_000,
                   env,
@@ -1145,7 +1168,7 @@ export class LoomAppCliManager {
               "set -eu",
               'VER=$(curl -fsSL https://api.github.com/repos/cli/cli/releases/latest | sed -n \'s/.*"tag_name":[[:space:]]*"v\\([^"]*\\)".*/\\1/p\' | head -n1)',
               `URL="https://github.com/cli/cli/releases/download/v\${VER}/gh_\${VER}_${osTag}_${archTag}.${ext}"`,
-              'TMP=$(mktemp -d)',
+              "TMP=$(mktemp -d)",
               'trap "rm -rf \\"$TMP\\"" EXIT',
               `curl -fsSL "$URL" -o "$TMP/gh.${ext}"`,
               ext === "zip"
@@ -1225,7 +1248,7 @@ export class LoomAppCliManager {
         // An unconfigured lark-cli exits nonzero and reports structured status on stderr.
         const probe = await this.execFile(binaryPath, ["auth", "status"], {
           timeout: 5_000,
-          env: this.envWithManagedBins(appId),
+          env: this.envWithManagedBins(),
         }).catch((err: { stdout?: string; stderr?: string }) => ({
           stdout: err.stdout ?? "",
           stderr: err.stderr ?? "",
@@ -1244,7 +1267,7 @@ export class LoomAppCliManager {
       await this.updateAppState(appId, { lastError: null });
       this.cancelActiveLogin(appId);
       const child = this.spawn(binaryPath, args, {
-        env: this.envWithManagedBins(appId),
+        env: this.envWithManagedBins(),
         stdio: [appId === "github" ? "pipe" : "ignore", "pipe", "pipe"],
       });
       const releaseTrackedLogin = () => {

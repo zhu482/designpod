@@ -1,8 +1,7 @@
-import {
-  computeAestheticScoreBoost,
-  countMatchedTaxonomyAxes,
-  taxonomyToSearchTerms,
-} from "@designpod/canvas-contracts/asset-taxonomy";
+import type {
+  DesignSystemDepth,
+  DesignSystemGranularity,
+} from "@designpod/canvas-contracts/design-system";
 import type {
   DesignSystemColorHue,
   DesignSystemFontStyle,
@@ -11,19 +10,20 @@ import type {
 import {
   classifyDesignSystemFont,
   classifyDesignSystemHue,
-  EMPTY_DESIGN_SYSTEM_FILTERS,
   isItemDarkTone,
-  matchesDesignSystemFilters,
 } from "@designpod/canvas-contracts/design-system-filters";
 import { pickLoomText } from "@designpod/studio-engine";
+import type {
+  L2OwnershipScope,
+  LoomDesignSystemStore,
+} from "@designpod/studio-engine/design-system";
 import {
-  diversifyRankedCandidates,
-  scoreDesignCandidate,
-  tokenizeAndExpandDesignQuery,
-} from "@designpod/studio-engine/design-query-engine";
-import type { LoomDesignSystemStore } from "@designpod/studio-engine/design-system";
-import { buildDesignTokensJson } from "@designpod/studio-engine/design-system";
-import { applyWebFineFiltersWithSoftFallback } from "@designpod/studio-engine/inspiration/web-grounding-core";
+  buildDesignTokensJson,
+  resolveDesignSystemDepth,
+  resolveSummaryDepth,
+  resolveSummaryGranularity,
+  searchDesignSystemCatalog,
+} from "@designpod/studio-engine/design-system";
 import type { MultiToolImageInput } from "../../../media/tool-result-image.js";
 import { multiImageToolResult } from "../../../media/tool-result-image.js";
 import type { RunContext } from "../../assembly/run-context.js";
@@ -38,7 +38,7 @@ export {
   extractCustomDesignSystem,
 } from "./design-system-extract-audit.js";
 
-export type DesignSystemOwnershipScope = "custom" | "official";
+export type DesignSystemOwnershipScope = L2OwnershipScope;
 
 function cleanOptionalString(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
@@ -53,7 +53,7 @@ export async function queryScopedDesignSystems(input: {
   readonly scope: DesignSystemOwnershipScope;
   readonly defaultLimit?: number;
 }) {
-  const { ctx, store, args, scope } = input;
+  const { ctx, store, args } = input;
   const listed = await store.listWithMirror();
   const extraQueries = Array.isArray(args.queries)
     ? args.queries
@@ -64,6 +64,20 @@ export async function queryScopedDesignSystems(input: {
     .filter(Boolean)
     .join(" ")
     .trim();
+
+  const scopeOverrideRaw = cleanOptionalString(args.scope);
+  const scope: DesignSystemOwnershipScope =
+    scopeOverrideRaw === "all" || scopeOverrideRaw === "official" || scopeOverrideRaw === "custom"
+      ? scopeOverrideRaw
+      : input.scope;
+  const granularityRaw = cleanOptionalString(args.granularity);
+  const granularity: DesignSystemGranularity | "all" =
+    granularityRaw === "site" || granularityRaw === "section" || granularityRaw === "all"
+      ? granularityRaw
+      : "site";
+  const depthRaw = cleanOptionalString(args.depth);
+  const depthFilter: DesignSystemDepth | "all" =
+    depthRaw === "full" || depthRaw === "visual" || depthRaw === "all" ? depthRaw : "all";
 
   const toneRaw = cleanOptionalString(args.tone);
   const tone: DesignSystemTone = toneRaw === "light" || toneRaw === "dark" ? toneRaw : "all";
@@ -82,170 +96,77 @@ export async function queryScopedDesignSystems(input: {
   const fontStyle: DesignSystemFontStyle =
     fontRaw === "sans" || fontRaw === "geometric" || fontRaw === "serif" ? fontRaw : "";
 
-  const filters = {
-    ...EMPTY_DESIGN_SYSTEM_FILTERS,
-    tone,
-    colorHue,
-    domain: cleanOptionalString(args.domain) ?? "",
-    style: cleanOptionalString(args.style) ?? "",
-    layout: cleanOptionalString(args.layout) ?? "",
-    fontStyle,
-  };
   const limit =
     typeof args.limit === "number" && Number.isFinite(args.limit)
       ? Math.max(1, Math.min(50, Math.round(args.limit)))
       : (input.defaultLimit ?? 20);
 
-  const scopedAssets = listed.assets.filter((item) =>
-    scope === "official" ? item.isPreset : !item.isPreset,
-  );
-  const structurallyFiltered = scopedAssets.filter((item) =>
-    matchesDesignSystemFilters(item, filters, ""),
-  );
+  const searchRes = searchDesignSystemCatalog(listed.assets, {
+    query,
+    scope,
+    granularity,
+    depth: depthFilter,
+    tone,
+    colorHue,
+    domain: cleanOptionalString(args.domain),
+    style: cleanOptionalString(args.style),
+    layout: cleanOptionalString(args.layout),
+    fontStyle,
+    pageType: cleanOptionalString(args.page_type),
+    heroMedium: cleanOptionalString(args.hero_medium),
+    surfaceCraft: cleanOptionalString(args.surface_craft),
+    density: cleanOptionalString(args.density),
+    minScore:
+      typeof args.min_score === "number" && Number.isFinite(args.min_score)
+        ? args.min_score
+        : undefined,
+    limit,
+  });
 
-  let rankedItems = structurallyFiltered;
-  if (query) {
-    const expanded = tokenizeAndExpandDesignQuery(query);
-    const scored = structurallyFiltered
-      .map((item) => {
-        const taxTerms = taxonomyToSearchTerms(item.taxonomy);
-        const facetText = [
-          ...(item.facets?.domain ?? []),
-          ...(item.facets?.style ?? []),
-          ...(item.facets?.layout ?? []),
-          ...(item.facets?.mood ?? []),
-          ...(item.facets?.pageType ?? []),
-          ...taxTerms,
-        ].join(" ");
-        const hit = scoreDesignCandidate(expanded, [
-          { text: item.name, weight: 10 },
-          {
-            text: `${item.tags.join(" ")} ${(item.tagsEn ?? []).join(" ")} ${facetText}`,
-            weight: 8,
-          },
-          {
-            text: `${item.taxonomy?.visualSummary ?? ""} ${item.description} ${item.descriptionEn ?? ""} ${item.materialArchetype}`,
-            weight: 6,
-          },
-          { text: `${item.displayFont} ${item.bodyFont} ${item.liveUrl ?? ""}`, weight: 3 },
-        ]);
-        const axisHits = countMatchedTaxonomyAxes(query, item.taxonomy);
-        if (hit.score <= 0 && axisHits <= 0) return null;
-        let score = hit.score + axisHits * 6 + computeAestheticScoreBoost(item.taxonomy);
-        const isDark = isItemDarkTone(item);
-        if (expanded.wantsDark) score += isDark ? 6 : -4;
-        if (expanded.wantsLight) score += !isDark ? 6 : -4;
-        if (item.coverImageUrl) score += 1.5;
-        if (item.schemaVersion === "4.0") score += 1;
-        return { item, score };
-      })
-      .filter((entry): entry is { item: (typeof structurallyFiltered)[number]; score: number } =>
-        Boolean(entry),
-      )
-      .sort((a, b) => b.score - a.score);
-
-    const fineRes = applyWebFineFiltersWithSoftFallback(
-      scored.map((e) => e.item),
-      {
-        pageType: cleanOptionalString(args.page_type),
-        heroMedium: cleanOptionalString(args.hero_medium),
-        surfaceCraft: cleanOptionalString(args.surface_craft),
-        layout: cleanOptionalString(args.layout),
-        fontStyle: cleanOptionalString(args.font_style),
-        density: cleanOptionalString(args.density),
-        minScore:
-          typeof args.min_score === "number" && Number.isFinite(args.min_score)
-            ? args.min_score
-            : undefined,
-      },
-    );
-    const allowedIds = new Set(fineRes.items.map((i) => i.id));
-    const fineScored = scored.filter((e) => allowedIds.has(e.item.id));
-
-    rankedItems = diversifyRankedCandidates(fineScored, {
-      limit,
-      getId: (entry) => entry.item.id,
-      getScore: (entry) => entry.score,
-      getGroupKey: (entry) => entry.item.name.split(/[·—–-]/)[0]?.trim() || entry.item.id,
-      getStyleKey: (entry) =>
-        entry.item.taxonomy
-          ? `${entry.item.taxonomy.tone}:${entry.item.taxonomy.layout}:${entry.item.taxonomy.surfaceCraft}`
-          : `${isItemDarkTone(entry.item) ? "dark" : "light"}:${classifyDesignSystemHue(entry.item)}`,
-      poolKey: `design-systems-${scope}`,
-      recordRecent: !process.env.VITEST,
-      ...(process.env.VITEST ? { seed: 1 } : {}),
-    }).map((entry) => entry.item);
-  } else if (structurallyFiltered.length > 1) {
-    const fineRes = applyWebFineFiltersWithSoftFallback(structurallyFiltered, {
-      pageType: cleanOptionalString(args.page_type),
-      heroMedium: cleanOptionalString(args.hero_medium),
-      surfaceCraft: cleanOptionalString(args.surface_craft),
-      layout: cleanOptionalString(args.layout),
-      fontStyle: cleanOptionalString(args.font_style),
-      density: cleanOptionalString(args.density),
-      minScore:
-        typeof args.min_score === "number" && Number.isFinite(args.min_score)
-          ? args.min_score
-          : undefined,
-    });
-    const pool = fineRes.items.map((item, idx) => ({
-      item,
-      score:
-        (item.schemaVersion === "4.0" ? 12 : 8) +
-        (item.coverImageUrl ? 3 : 0) +
-        computeAestheticScoreBoost(item.taxonomy) -
-        idx * 0.005,
-    }));
-    rankedItems = diversifyRankedCandidates(pool, {
-      limit,
-      getId: (entry) => entry.item.id,
-      getScore: (entry) => entry.score,
-      getGroupKey: (entry) => entry.item.name.split(/[·—–-]/)[0]?.trim() || entry.item.id,
-      getStyleKey: (entry) =>
-        entry.item.taxonomy
-          ? `${entry.item.taxonomy.tone}:${entry.item.taxonomy.layout}:${entry.item.taxonomy.surfaceCraft}`
-          : `${isItemDarkTone(entry.item) ? "dark" : "light"}:${classifyDesignSystemHue(entry.item)}`,
-      poolKey: `design-systems-${scope}`,
-      recordRecent: !process.env.VITEST,
-      ...(process.env.VITEST ? { seed: 1 } : {}),
-    }).map((entry) => entry.item);
-  }
-
-  const mappedAssets = rankedItems.slice(0, limit).map((a) => ({
-    id: a.id,
-    name: a.name,
-    description: a.description,
-    origin: scope === "official" ? ("public-inspiration" as const) : ("personal-library" as const),
-    ...(a.liveUrl ? { liveUrl: a.liveUrl } : {}),
-    ...(a.coverImageUrl ? { coverImageUrl: a.coverImageUrl } : {}),
-    ...(a.schemaVersion ? { schemaVersion: a.schemaVersion } : {}),
-    isPreset: a.isPreset,
-    polarity: isItemDarkTone(a) ? "dark" : "light",
-    colorHue: classifyDesignSystemHue(a),
-    fontStyle: classifyDesignSystemFont(a.displayFont),
-    ...(a.taxonomy?.aestheticScore !== undefined
-      ? { aestheticScore: a.taxonomy.aestheticScore }
-      : {}),
-    ...(a.taxonomy
-      ? {
-          craft: {
-            pageType: a.taxonomy.pageType,
-            heroMedium: a.taxonomy.heroMedium,
-            layout: a.taxonomy.layout,
-            surfaceCraft: a.taxonomy.surfaceCraft,
-            fontStyle: a.taxonomy.fontStyle,
-            density: a.taxonomy.density,
-            ...(a.taxonomy.visualSummary ? { visualSummary: a.taxonomy.visualSummary } : {}),
-          },
-        }
-      : {}),
-    displayFont: a.displayFont,
-    bodyFont: a.bodyFont,
-    auditScore: a.auditScore,
-    tags: [...a.tags],
-    ...(a.facets ? { facets: a.facets } : {}),
-    swatches: a.previewSwatches,
-  }));
+  const mappedAssets = searchRes.items.slice(0, limit).map((a) => {
+    const itemDepth = resolveSummaryDepth(a);
+    const itemGranularity = resolveSummaryGranularity(a);
+    return {
+      id: a.id,
+      name: a.name,
+      description: a.description,
+      origin: a.isPreset ? ("public-inspiration" as const) : ("personal-library" as const),
+      owner: a.isPreset ? ("official" as const) : ("personal" as const),
+      depth: itemDepth,
+      granularity: itemGranularity,
+      ...(a.parentSpecId ? { parentSpecId: a.parentSpecId } : {}),
+      ...(a.aestheticSummary ? { aestheticSummary: a.aestheticSummary } : {}),
+      ...(a.liveUrl ? { liveUrl: a.liveUrl } : {}),
+      ...(a.coverImageUrl ? { coverImageUrl: a.coverImageUrl } : {}),
+      ...(a.schemaVersion ? { schemaVersion: a.schemaVersion } : {}),
+      isPreset: a.isPreset,
+      polarity: isItemDarkTone(a) ? "dark" : "light",
+      colorHue: classifyDesignSystemHue(a),
+      fontStyle: classifyDesignSystemFont(a.displayFont),
+      ...(a.taxonomy?.aestheticScore !== undefined
+        ? { aestheticScore: a.taxonomy.aestheticScore }
+        : {}),
+      ...(a.taxonomy
+        ? {
+            craft: {
+              pageType: a.taxonomy.pageType,
+              heroMedium: a.taxonomy.heroMedium,
+              layout: a.taxonomy.layout,
+              surfaceCraft: a.taxonomy.surfaceCraft,
+              fontStyle: a.taxonomy.fontStyle,
+              density: a.taxonomy.density,
+              ...(a.taxonomy.visualSummary ? { visualSummary: a.taxonomy.visualSummary } : {}),
+            },
+          }
+        : {}),
+      displayFont: a.displayFont,
+      bodyFont: a.bodyFont,
+      auditScore: a.auditScore,
+      tags: [...a.tags],
+      ...(a.facets ? { facets: a.facets } : {}),
+      swatches: a.previewSwatches,
+    };
+  });
 
   const previewImages: MultiToolImageInput[] = [];
   if (ctx.computer?.modelSeesImages) {
@@ -265,8 +186,8 @@ export async function queryScopedDesignSystems(input: {
   }
 
   return {
-    total: scopedAssets.length,
-    matched: query ? rankedItems.length : structurallyFiltered.length,
+    total: searchRes.total,
+    matched: searchRes.matched,
     assets: mappedAssets,
     previewImages,
   };
@@ -276,26 +197,31 @@ export async function getScopedDesignSystem(input: {
   readonly ctx: RunContext;
   readonly store: LoomDesignSystemStore;
   readonly assetId: string;
-  readonly scope: DesignSystemOwnershipScope;
+  readonly scope?: DesignSystemOwnershipScope;
 }) {
-  const { ctx, store, assetId, scope } = input;
+  const { ctx, store, assetId } = input;
   const asset = await store.getWithMirror(assetId);
   if (!asset) {
     return { error: `Design system '${assetId}' not found.` };
   }
-  if (scope === "custom" && asset.isPreset) {
-    return {
-      error: `Design system '${assetId}' is an official preset in Public Inspiration. Call loom_inspiration(action="get_design_system", asset_id="${assetId}") to read it, or loom_inspiration(action="adopt_design_system", asset_id="${assetId}") to save a copy into Personal Library.`,
-    };
-  }
-  if (scope === "official" && !asset.isPreset) {
-    return {
-      error: `Design system '${assetId}' is a custom user-owned spec in Personal Library. Call loom_library(action="get_design_system", asset_id="${assetId}") instead.`,
-    };
-  }
+
+  // L2 Unified Read: any valid Design System ID (official or personal) can be read cleanly
+  // without artificial cross-tool errors. Write mutations remain protected by `isPreset`.
+  const resolvedOrigin = asset.isPreset ? "public-inspiration" : "personal-library";
+  const resolvedDepth =
+    asset.depth ||
+    asset.parsed.v3?.depth ||
+    resolveDesignSystemDepth({
+      schema: asset.parsed.v3?.schema,
+      schemaVersion: asset.schemaVersion,
+      markdown: asset.markdown,
+    });
+  const resolvedGranularity = asset.granularity || asset.parsed.v3?.granularity || "site";
 
   const previewImages: MultiToolImageInput[] = [];
-  if (ctx.computer?.modelSeesImages) {
+  // Route A (`depth: "full"`) is pure-text driven and does not need to drag source screenshots;
+  // Route B (`depth: "visual"`) attaches its visual reference image when the model supports vision.
+  if (ctx.computer?.modelSeesImages && resolvedDepth !== "full") {
     const dsVisuals = await prepareDesignSystemReferenceImages(store, asset, { maxImages: 1 });
     for (let i = 0; i < dsVisuals.images.length; i += 1) {
       const img = dsVisuals.images[i]!;
@@ -308,12 +234,17 @@ export async function getScopedDesignSystem(input: {
     previewImages,
     {
       ok: true,
-      origin: scope === "official" ? "public-inspiration" : "personal-library",
+      origin: resolvedOrigin,
+      owner: asset.isPreset ? "official" : "personal",
       asset: {
         id: asset.id,
         name: asset.name,
         description: asset.description,
         source: asset.source,
+        ...(asset.schemaVersion ? { schemaVersion: asset.schemaVersion } : {}),
+        depth: resolvedDepth,
+        granularity: resolvedGranularity,
+        ...(asset.parentSpecId ? { parentSpecId: asset.parentSpecId } : {}),
         ...(asset.liveUrl ? { liveUrl: asset.liveUrl } : {}),
         ...(asset.coverImageUrl ? { coverImageUrl: asset.coverImageUrl } : {}),
         ...(asset.previewFrames?.length ? { previewFrames: asset.previewFrames } : {}),
@@ -400,17 +331,24 @@ export function importCustomDesignSystem(
     return { error: "markdown is required for import_design_system." };
   }
   const name = cleanOptionalString(args.name);
-  const asset = store.importMarkdown({
+  const importTag = pickLoomText(locale, "对话导入", "Chat Import");
+  const imported = store.importMarkdown({
     markdown,
     ...(name ? { name } : {}),
-    tags: [pickLoomText(locale, "对话导入", "Chat Import")],
   });
+  const mergedTags = Array.from(new Set([...imported.tags, importTag]));
+  const asset =
+    mergedTags.length !== imported.tags.length
+      ? (store.patch(imported.id, { tags: mergedTags }) ?? imported)
+      : imported;
   return {
     ok: true,
     savedTo: pickLoomText(locale, "个人资产库 · 设计规范", "Personal Library · Design Specs"),
     asset: {
       id: asset.id,
       name: asset.name,
+      ...(asset.depth ? { depth: asset.depth } : {}),
+      ...(asset.granularity ? { granularity: asset.granularity } : {}),
       auditScore: asset.audit.totalScore,
       allGatesPassed: asset.audit.gates.allPassed,
     },
@@ -430,18 +368,57 @@ export async function patchCustomDesignSystem(
   if (!existing) {
     return { error: `Design system '${assetId}' not found.` };
   }
-  if (existing.isPreset) {
-    return {
-      error: pickLoomText(
-        locale,
-        "官方设计规范在灵感库中为只读，请先调用 loom_inspiration(action='adopt_design_system') 收进个人资产库后再修改。",
-        "Official preset design systems in Public Inspiration are read-only. Adopt it into Personal Library first with loom_inspiration(action='adopt_design_system').",
-      ),
-    };
-  }
   const name = cleanOptionalString(args.name);
   const description = cleanOptionalString(args.description);
   const markdown = cleanOptionalString(args.markdown);
+
+  // L2 Auto-Clone-on-Write: official presets stay immutable; patching one clones it into
+  // Personal Library first and applies the patch to the new user-owned copy in a single call.
+  if (existing.isPreset) {
+    const adoptedTags = Array.from(
+      new Set([
+        ...existing.tags.filter((t) => t !== "官方精选" && t !== "官方预置"),
+        pickLoomText(locale, "来自灵感", "From Inspiration"),
+      ]),
+    );
+    const cloned = store.importMarkdown({
+      markdown: existing.markdown,
+      name: existing.name,
+      source: existing.source,
+      ...(existing.liveUrl ? { liveUrl: existing.liveUrl } : {}),
+      tags: adoptedTags,
+      ...(existing.facets ? { facets: existing.facets } : {}),
+      ...(existing.coverImageUrl ? { coverImageUrl: existing.coverImageUrl } : {}),
+      ...(existing.brandIconUrl ? { brandIconUrl: existing.brandIconUrl } : {}),
+      ...(existing.previewFrames?.length ? { previewFrames: existing.previewFrames } : {}),
+    });
+    const updated =
+      store.patch(cloned.id, {
+        ...(name ? { name } : {}),
+        ...(description ? { description } : {}),
+        ...(markdown ? { markdown } : {}),
+        note: pickLoomText(
+          locale,
+          "基于官方规范克隆并修改",
+          "Cloned from official preset and updated",
+        ),
+      }) ?? cloned;
+    return {
+      ok: true,
+      clonedFromOfficialId: existing.id,
+      savedTo: pickLoomText(locale, "个人资产库 · 设计规范", "Personal Library · Design Specs"),
+      asset: {
+        id: updated.id,
+        name: updated.name,
+        isPreset: updated.isPreset,
+        ...(updated.depth ? { depth: updated.depth } : {}),
+        versionCount: updated.versionCount,
+        auditScore: updated.audit.totalScore,
+        allGatesPassed: updated.audit.gates.allPassed,
+      },
+    };
+  }
+
   const updated = store.patch(assetId, {
     ...(name ? { name } : {}),
     ...(description ? { description } : {}),
@@ -456,6 +433,8 @@ export async function patchCustomDesignSystem(
     asset: {
       id: updated.id,
       name: updated.name,
+      isPreset: updated.isPreset,
+      ...(updated.depth ? { depth: updated.depth } : {}),
       versionCount: updated.versionCount,
       auditScore: updated.audit.totalScore,
       allGatesPassed: updated.audit.gates.allPassed,

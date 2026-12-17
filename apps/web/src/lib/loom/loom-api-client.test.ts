@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { loomCanvasAiApi } from "./loom-api-client";
+import { encodeLoomAgentFileUrl, loomCanvasAiApi, loomPersonalAssetsApi } from "./loom-api-client";
 
 describe("loomCanvasAiApi.generateText", () => {
   afterEach(() => {
@@ -425,5 +425,28 @@ describe("loomCanvasAiApi.generateText", () => {
     });
 
     expect(sentLocales[0]).toBeTruthy();
+  });
+});
+
+describe("space-scoped Loom file URLs", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("prefixes /api/loom/spaces/:spaceId when a Space is selected and stays idempotent", () => {
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (key: string) => (key === "odb:space-id" ? "space-design" : null),
+      },
+    });
+    const agentUrl = encodeLoomAgentFileUrl("bot-a", "assets/show 1.webp");
+    expect(agentUrl).toBe("/api/loom/spaces/space-design/files/agent/bot-a/assets/show%201.webp");
+    expect(encodeLoomAgentFileUrl("bot-a", agentUrl)).toBe(agentUrl);
+    expect(encodeLoomAgentFileUrl("bot-a", "/api/loom/files/agent/bot-a/a.png?v=2")).toBe(
+      "/api/loom/spaces/space-design/files/agent/bot-a/a.png?v=2",
+    );
+    expect(loomPersonalAssetsApi.fileUrl("asset-1", "v2")).toBe(
+      "/api/loom/spaces/space-design/files/personal-asset/asset-1/v2",
+    );
   });
 });

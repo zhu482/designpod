@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
-import type { DesignSystemAsset } from "@designpod/canvas-contracts/design-system";
+import type { DesignSystemAsset, DesignSystemDepth } from "@designpod/canvas-contracts/design-system";
 import {
   buildWebReferenceCraftBrief,
   deriveWebAntiPatternRedLines,
@@ -10,6 +10,7 @@ import {
 import type {
   DeckReadingMode,
   HydratedInspirationReference,
+  L3QaProfile,
   LoomImageGeneratorCallback,
   ReferenceFidelityTarget,
   WebpageAuditIssue,
@@ -18,11 +19,12 @@ import type {
 import {
   auditRenderedPresentationHtml,
   auditRenderedWebpageHtml,
+  classifyWebEntryChannel,
   postProcessGeneratedWebpageHtml,
-  shouldAttachAppUiCraft,
 } from "@designpod/studio-engine/web-design";
 import { runArtifactAudit } from "./artifact-audit-runner.js";
 import type { StagedExistingAsset } from "./design-packet.js";
+import { normalizeReferenceImagesForL4Stream } from "./l4-media-orchestrator.js";
 import type { SlideOutline } from "./slide-outline.js";
 import type { ArtifactEditMode } from "./surgical-patch.js";
 import {
@@ -68,7 +70,74 @@ const ACTIONABLE_WEBPAGE_CRAFT_WARNINGS: ReadonlySet<WebpageAuditIssue["code"]> 
   "body-too-small-or-wide",
   "multiple-primary-ctas",
   "non-tabular-numerals",
+  "perf-background-fixed",
+  "perf-heavy-filter-or-blur",
+  "perf-layout-thrash-anim",
+  "perf-unpaused-raf-loop",
+  "perf-bloated-dom",
 ]);
+
+export interface L5RepairRegressionCheckResult {
+  readonly accepted: boolean;
+  readonly reason?:
+    | "unchanged"
+    | "lost-embedded-asset"
+    | "dropped-native-scripts"
+    | "collapsed-sections"
+    | "blocking-errors-increased"
+    | undefined;
+}
+
+/**
+ * Triple Anti-Regression Guard for L5 surgical repairs:
+ * 1. Zero asset loss (images, videos, personal library assets all preserved),
+ * 2. Zero structural destruction (never wipes native `<script>` motion blocks or collapses `<section>` acts),
+ * 3. Blocking DOM errors must not increase after repair.
+ */
+export function evaluateL5RepairRegressionGuard(input: {
+  readonly beforeHtml: string;
+  readonly afterHtml: string;
+  readonly embeddedAssetUrls: readonly string[];
+  readonly beforeBlockingCount: number;
+  readonly afterBlockingCount?: number | undefined;
+}): L5RepairRegressionCheckResult {
+  if (!input.afterHtml || input.afterHtml === input.beforeHtml) {
+    return { accepted: false, reason: "unchanged" };
+  }
+
+  // Guard 1: Zero asset loss (images + videos + personal library assets)
+  const lostAsset = input.embeddedAssetUrls.some(
+    (url) => Boolean(url) && input.beforeHtml.includes(url) && !input.afterHtml.includes(url),
+  );
+  if (lostAsset) {
+    return { accepted: false, reason: "lost-embedded-asset" };
+  }
+
+  // Guard 2a: Zero native script wipeout
+  const SUBSTANTIVE_SCRIPT_RE = /<script\b[^>]*>[\s\S]{25,}<\/script>/i;
+  if (SUBSTANTIVE_SCRIPT_RE.test(input.beforeHtml) && !SUBSTANTIVE_SCRIPT_RE.test(input.afterHtml)) {
+    return { accepted: false, reason: "dropped-native-scripts" };
+  }
+
+  // Guard 2b: Zero section act collapse (when page has >=3 sections, keep at least 65%)
+  const beforeSections = (input.beforeHtml.match(/<section\b/gi) ?? []).length;
+  if (beforeSections >= 3) {
+    const afterSections = (input.afterHtml.match(/<section\b/gi) ?? []).length;
+    if (afterSections < Math.ceil(beforeSections * 0.65)) {
+      return { accepted: false, reason: "collapsed-sections" };
+    }
+  }
+
+  // Guard 3: Blocking errors never increase
+  if (
+    typeof input.afterBlockingCount === "number" &&
+    input.afterBlockingCount > input.beforeBlockingCount
+  ) {
+    return { accepted: false, reason: "blocking-errors-increased" };
+  }
+
+  return { accepted: true };
+}
 
 function sliceHtmlDocument(text: string): string | null {
   const doctypeIdx = text.search(/<!doctype\s+html/i);
@@ -109,6 +178,8 @@ export interface AuditAndPolishArtifactInput {
   readonly designBrief?: string;
   readonly designSystemName?: string;
   readonly designSystemMarkdown?: string;
+  readonly designSystemDepth?: DesignSystemDepth | undefined;
+  readonly qaProfile?: L3QaProfile | undefined;
   readonly webpageTrack?: WebpageTrack;
   readonly referenceFidelityTarget?: ReferenceFidelityTarget;
   readonly referenceCraftChecklist?: string;
@@ -151,7 +222,36 @@ export async function auditAndPolishRenderedArtifact(
 ): Promise<AuditAndPolishArtifactResult> {
   const signal = input.signal ?? new AbortController().signal;
   const embeddedAssetUrls = input.embeddedAssetUrls ?? [];
-  const referenceCompareImages = input.referenceImages ?? [];
+  const effectiveQaProfile: L3QaProfile | undefined =
+    input.qaProfile ??
+    (input.format === "webpage" && input.designSystemDepth === "full"
+      ? {
+          route: "A1-full-site",
+          preserveNativeMotion: true,
+          verifyReferenceFidelity: false,
+          sectionOnly: false,
+        }
+      : input.format === "webpage"
+        ? {
+            route: "B1-visual-site",
+            preserveNativeMotion: false,
+            verifyReferenceFidelity: true,
+            sectionOnly: false,
+          }
+        : undefined);
+  const isRouteAFull = Boolean(
+    effectiveQaProfile &&
+      (effectiveQaProfile.route === "A1-full-site" ||
+        effectiveQaProfile.route === "A2-full-section" ||
+        (effectiveQaProfile.preserveNativeMotion && !effectiveQaProfile.verifyReferenceFidelity)),
+  );
+  // Route A full-spec builds never feed unrelated source screenshots into blind QA or repair.
+  // Route B reference images pass through L4's tall-screenshot slicer so 1440x8000 refs stay crisp.
+  const rawReferenceImages = isRouteAFull ? [] : (input.referenceImages ?? []);
+  const referenceCompareImages =
+    rawReferenceImages.length > 0
+      ? await normalizeReferenceImagesForL4Stream(rawReferenceImages, 2, { maxEdge: 1024 })
+      : [];
   const round = input.repairRound ?? 1;
 
   await input.onPhase?.("auditing");
@@ -159,7 +259,7 @@ export async function auditAndPolishRenderedArtifact(
   const isAppUi =
     input.format === "webpage" &&
     ((input.webpageTrack !== undefined && input.webpageTrack !== "c-side-showcase") ||
-      shouldAttachAppUiCraft(input.userPrompt, input.title));
+      classifyWebEntryChannel(input.userPrompt, input.title).isAppUi);
   const isMobileApp =
     isAppUi &&
     /(?:移动端|手机端|小程序|ios\b|android\b|mobile\s*(?:ui|app|screen)|390\s*[×x]\s*844|竖屏|伴侣\s*app|手机\s*app)/i.test(
@@ -190,6 +290,7 @@ export async function auditAndPolishRenderedArtifact(
       parentSignal: signal,
       format: input.format,
       isAppUi,
+      ...(effectiveQaProfile ? { qaProfile: effectiveQaProfile } : {}),
       title: input.title,
       userPrompt: input.userPrompt,
       designBrief: input.designBrief,
@@ -237,6 +338,7 @@ export async function auditAndPolishRenderedArtifact(
     const repairPrompt = buildVisualRepairPrompt({
       html: input.html,
       format: input.format,
+      ...(effectiveQaProfile ? { qaProfile: effectiveQaProfile } : {}),
       blockingIssues: blockingErrors,
       ...(actionableWarnings.length > 0 ? { warningIssues: actionableWarnings } : {}),
       visualReview,
@@ -306,25 +408,33 @@ export async function auditAndPolishRenderedArtifact(
             ).html
           : repairedHtml;
 
-      const lostEmbeddedAsset = embeddedAssetUrls.some(
-        (url) => input.html.includes(url) && !polishedBody.includes(url),
-      );
-      let postAuditRegressed = false;
+      const preAuditGuard = evaluateL5RepairRegressionGuard({
+        beforeHtml: input.html,
+        afterHtml: polishedBody,
+        embeddedAssetUrls,
+        beforeBlockingCount: blockingErrors.length,
+      });
       let postAuditBlockingErrors: readonly WebpageAuditIssue[] | undefined;
-      if (polishedBody !== input.html && !lostEmbeddedAsset) {
+      let finalGuard = preAuditGuard;
+      if (preAuditGuard.accepted) {
         const after = await runArtifactAudit({ ...auditArgs, html: polishedBody }).catch(
           () => undefined,
         );
         const afterBlocking = after?.issues.filter((issue) => issue.severity === "error") ?? [];
-        if (after && afterBlocking.length > blockingErrors.length) {
-          postAuditRegressed = true;
-        } else if (after) {
+        finalGuard = evaluateL5RepairRegressionGuard({
+          beforeHtml: input.html,
+          afterHtml: polishedBody,
+          embeddedAssetUrls,
+          beforeBlockingCount: blockingErrors.length,
+          ...(after ? { afterBlockingCount: afterBlocking.length } : {}),
+        });
+        if (after && finalGuard.accepted) {
           postAuditBlockingErrors = afterBlocking;
           if (after.primaryShotPath) finalAnchorShot = after.primaryShotPath;
         }
       }
 
-      if (polishedBody !== input.html && !lostEmbeddedAsset && !postAuditRegressed) {
+      if (finalGuard.accepted) {
         finalHtml = polishedBody;
         repaired = true;
         if (postAuditBlockingErrors !== undefined) {

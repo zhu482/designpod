@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { WebpageAuditIssue } from "@designpod/studio-engine/web-design";
+import type { L3QaProfile, WebpageAuditIssue } from "@designpod/studio-engine/web-design";
 import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import { APP_EVALUATOR_INSTRUCTIONS } from "./app-evaluator.prompt.js";
 import { DECK_EVALUATOR_INSTRUCTIONS, DECK_REPAIR_RULES } from "./deck-evaluator.prompt.js";
@@ -17,11 +17,12 @@ export interface VisualEvaluationResult {
 const EVALUATOR_INSTRUCTIONS = [
   "You are a strict, independent Creative Director & Blind Visual QA Evaluator with NO tools.",
   "Inspect the rendered webpage/presentation screenshot(s) against the Design Brief, Design System, and Reference Image(s) when provided.",
-  "Never self-congratulate or flatter. First check 4 HARD VETO REDLINES (if ANY triggers, set vetoed=true, passed=false, score<=6.5, and list it as fix #1):",
+  "Never self-congratulate or flatter. First check 5 HARD VETO REDLINES (if ANY triggers, set vetoed=true, passed=false, score<=6.5, and list it as fix #1):",
   "  1. Unreadable text at 100% scale (low contrast, clipped, overlapping, or unreadable CJK wrap).",
   "  2. Hero visual looks like an unfinished placeholder OR relies on crude hand-drawn SVG illustrations instead of real imagery/product UI/bold typography.",
   "  3. Brand-swap failure (persuasive landing pages): swapping the brand name for an unrelated product leaves the hero completely unchanged (generic AI template/card wall).",
   "  4. 3-second failure: cannot identify the single hero focal point or primary action within 3 seconds.",
+  "  5. Image-Text & Ground Seam failure: a pasted square photo clashes starkly with the page ground color showing an ugly rectangular seam, OR the photo subject collides directly behind primary headline text making it messy/unintegrated — fix via CSS object-position offset, radial/linear mask-image edge feathering, or scrim gradient blend.",
   "Also catch reference polarity/typography/craft drift, text-on-text overlap, cramped or uniform spacing (weak intra-group vs inter-group proximity), broken left-alignment axes jumping across sections, undersized/over-wide/low-contrast body text, competing primary CTA buttons, dead whitespace voids, decorative pastel icon circles, filler poetic copy with no real product meaning, or broken/missing expected assets.",
   "Always include `keep` (1-2 strongest distinctive craft elements that surgical repair MUST preserve and NEVER flatten into blandness).",
   'Return ONLY strict JSON matching: {"passed": boolean, "vetoed": boolean, "score": number (1-10), "summary": string, "keep": string[] (1-2 distinctive strengths to preserve), "top_fixes": string[] (max 3 crisp, actionable CSS/HTML fixes; empty when passed=true)}.',
@@ -109,6 +110,7 @@ export async function evaluateRenderedArtifactVisually(input: {
   readonly parentSignal?: AbortSignal;
   readonly format: "webpage" | "presentation";
   readonly isAppUi?: boolean;
+  readonly qaProfile?: L3QaProfile | undefined;
   readonly title: string;
   readonly userPrompt: string;
   readonly designBrief?: string;
@@ -126,7 +128,14 @@ export async function evaluateRenderedArtifactVisually(input: {
   const evalRunId = `loom-visual-eval-${randomUUID()}`;
   const signal = input.parentSignal ?? new AbortController().signal;
 
-  const refImages = (input.referenceImages ?? []).slice(0, 2);
+  // Route A (`A1-full-site` / `A2-full-section`): never mislead blind QA with unrelated source screenshots.
+  const isRouteAFull = Boolean(
+    input.qaProfile &&
+      (input.qaProfile.route === "A1-full-site" ||
+        input.qaProfile.route === "A2-full-section" ||
+        (input.qaProfile.preserveNativeMotion && !input.qaProfile.verifyReferenceFidelity)),
+  );
+  const refImages = isRouteAFull ? [] : (input.referenceImages ?? []).slice(0, 2);
   const combinedImages: AgentInputImage[] = [...refImages, ...input.screenshots];
 
   const contextLines: string[] = [
@@ -136,6 +145,11 @@ export async function evaluateRenderedArtifactVisually(input: {
   ];
   if (input.designSystemName) {
     contextLines.push(`目标设计规范：${input.designSystemName}`);
+  }
+  if (isRouteAFull) {
+    contextLines.push(
+      "【L3 → L5 路线 A 完整版保真口径】：本页由新版完整设计系统（v6）纯文本直驱生成。严禁要求推倒重组其原生多幕骨架、配色极性或交互动效脚本；请专注核查真实渲染硬伤、文字可读性、图文融合度（有无生硬矩形底色接缝或主体撞字）、移动端 390px 适配与 60fps 流畅度问题。",
+    );
   }
   if (input.referenceCraftChecklist) {
     contextLines.push(`目标工艺与反模式红线：\n${input.referenceCraftChecklist.slice(0, 1400)}`);
@@ -236,6 +250,7 @@ export async function evaluateRenderedArtifactVisually(input: {
 export function buildVisualRepairPrompt(input: {
   readonly html: string;
   readonly format: "webpage" | "presentation";
+  readonly qaProfile?: L3QaProfile | undefined;
   readonly blockingIssues: readonly WebpageAuditIssue[];
   readonly warningIssues?: readonly WebpageAuditIssue[];
   readonly visualReview?: VisualEvaluationResult;
@@ -287,7 +302,17 @@ export function buildVisualRepairPrompt(input: {
   }
   lines.push(
     "精修要求（严格手术刀局部修补模式）：",
-    "1. 只修上述缺陷与版式视觉瑕疵（对比度、留白节奏、去 AI 味、破版/溢出、JS 报错、资产嵌入），未涉及的优秀区块、文案、样式与交互 100% 保持原样。",
+    "1. 只修上述缺陷与版式视觉瑕疵（对比度、留白节奏、去 AI 味、图文融合度、60fps 流畅度、破版/溢出、JS 报错、资产嵌入），未涉及的优秀区块、文案、样式与交互 100% 保持原样。",
+    ...(input.qaProfile &&
+    (input.qaProfile.route === "A1-full-site" ||
+      input.qaProfile.route === "A2-full-section" ||
+      input.qaProfile.preserveNativeMotion)
+      ? [
+          "1b. 【路线 A 完整版保护红线】严禁删除或破坏原有 `<script>` 原生交互/动效逻辑，严禁删减核心 `<section>` 幕次；若存在图片硬矩形边或主体撞字，优先通过 CSS `object-position`、`mask-image` 边缘渐变羽化或柔光遮罩无损融合。",
+        ]
+      : [
+          "1b. 【图文融合与 60fps 修复红线】若图片存在生硬底色矩形边或主体压住文字，优先用 `object-position` 偏移、`mask-image` 径向/线性羽化或渐变遮罩融底；若存在流畅度告警，替换 `background-attachment: fixed`、收敛重度 `blur`/`backdrop-filter`、将几何属性动画改为 `transform`/`opacity` 并为持续 `requestAnimationFrame` 补上 `IntersectionObserver` 离屏暂停。",
+        ]),
     '2. 严禁出现紫蓝渐变、渐变标题文字、霓虹发光阴影、科幻大写眉标、假呼吸点、虚构 99.9%/10,000+ 指标、Emoji 图标或大尺寸复杂手绘 SVG 插画/场景图（若存在 `slop-large-inline-svg`，必须删除该手绘 `<svg>`，改为干净的纯排版/UI 结构卡片或 `<img data-loom-image-prompt="..." data-loom-aspect="..." />` 真实生图槽位）。',
     ...(input.format === "presentation" ? [DECK_REPAIR_RULES] : []),
     `3. 优先按以下精确补丁格式只输出 1~${input.format === "presentation" ? 8 : 6} 处最小改动（不要重写整份文件）：`,

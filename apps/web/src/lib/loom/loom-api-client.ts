@@ -97,6 +97,7 @@ import type {
   LoomVideoWorkspacePort,
   LoomWorkspaceFileSyncPort,
 } from "@designpod/canvas-host";
+import { isLoomFileUrl, scopeLoomHttpUrl } from "@designpod/canvas-host/loom-file-url";
 import { emitLoomCanvasEvent } from "@designpod/canvas-workbench/events";
 import type { Bot } from "@designpod/contracts";
 import type { CuratedAppCatalogEntry } from "@designpod/core";
@@ -256,9 +257,13 @@ async function loomJsonFetch<T>(
 }
 
 export function encodeLoomAgentFileUrl(agentId: string, relPath: string): string {
+  const spaceId = selectedSpaceId();
   const trimmed = relPath.trim();
-  if (/^(?:https?:|data:|blob:|\/api\/loom\/files\/)/i.test(trimmed)) {
+  if (/^(?:https?:|data:|blob:)/i.test(trimmed)) {
     return trimmed;
+  }
+  if (isLoomFileUrl(trimmed)) {
+    return scopeLoomHttpUrl(trimmed, spaceId);
   }
   if (trimmed.startsWith("loom-file://")) {
     const qIdx = trimmed.indexOf("?");
@@ -266,11 +271,17 @@ export function encodeLoomAgentFileUrl(agentId: string, relPath: string): string
     const query = qIdx >= 0 ? trimmed.slice(qIdx) : "";
     const agentMatch = bare.match(/^loom-file:\/\/(?:remote\/[^/]+\/)?agent\/([^/]+)\/(.+)$/);
     if (agentMatch?.[1] && agentMatch[2]) {
-      return `/api/loom/files/agent/${agentMatch[1]}/${agentMatch[2]}${query}`;
+      return scopeLoomHttpUrl(
+        `/api/loom/files/agent/${agentMatch[1]}/${agentMatch[2]}${query}`,
+        spaceId,
+      );
     }
     const personalMatch = bare.match(/^loom-file:\/\/personal-asset\/(.+)$/);
     if (personalMatch?.[1]) {
-      return `/api/loom/files/personal-asset/${personalMatch[1]}${query}`;
+      return scopeLoomHttpUrl(
+        `/api/loom/files/personal-asset/${personalMatch[1]}${query}`,
+        spaceId,
+      );
     }
   }
   if (trimmed.startsWith("/api/")) {
@@ -288,13 +299,16 @@ export function encodeLoomAgentFileUrl(agentId: string, relPath: string): string
             .filter(Boolean)
             .map((segment) => encodeURIComponent(segment))
             .join("/");
-          return `/api/loom/files/agent/${encodeURIComponent(agentId)}/${encodedLegacyPath}`;
+          return scopeLoomHttpUrl(
+            `/api/loom/files/agent/${encodeURIComponent(agentId)}/${encodedLegacyPath}`,
+            spaceId,
+          );
         }
       } catch {
         // Fall through to raw URL if decoding fails.
       }
     }
-    return trimmed;
+    return scopeLoomHttpUrl(trimmed, spaceId);
   }
   const encodedPath = trimmed
     .replace(/^\/+/, "")
@@ -302,7 +316,10 @@ export function encodeLoomAgentFileUrl(agentId: string, relPath: string): string
     .filter(Boolean)
     .map((segment) => encodeURIComponent(segment))
     .join("/");
-  return `/api/loom/files/agent/${encodeURIComponent(agentId)}/${encodedPath}`;
+  return scopeLoomHttpUrl(
+    `/api/loom/files/agent/${encodeURIComponent(agentId)}/${encodedPath}`,
+    spaceId,
+  );
 }
 
 export async function listLoomAgentFiles(agentId: string): Promise<LoomCanvasFileInfo[]> {
@@ -570,7 +587,10 @@ export const loomPersonalAssetsApi = {
   },
   fileUrl(assetId: string, versionId?: string): string {
     const base = `/api/loom/files/personal-asset/${encodeURIComponent(assetId)}`;
-    return versionId ? `${base}/${encodeURIComponent(versionId)}` : base;
+    return scopeLoomHttpUrl(
+      versionId ? `${base}/${encodeURIComponent(versionId)}` : base,
+      selectedSpaceId(),
+    );
   },
   saveThumbnail(input: {
     assetId: string;
@@ -1894,14 +1914,11 @@ export function createOdbLoomBackend(options: {
       );
     },
     downloadFile: async ({ url, fileName }) => {
-      let fetchUrl = url;
-      const isLoomFileUrl =
-        url.startsWith("/api/loom/files/agent/") ||
-        url.startsWith("/api/loom/files/personal-asset/");
-      const pathPart = url.split(/[?#]/, 1)[0] ?? "";
+      let fetchUrl = scopeLoomHttpUrl(url, selectedSpaceId());
+      const pathPart = fetchUrl.split(/[?#]/, 1)[0] ?? "";
       const isHtmlDownload = /\.html?$/i.test(fileName) || /\.html?$/i.test(pathPart);
-      if (isLoomFileUrl && isHtmlDownload && !/[?&]standalone=1(?:&|$)/.test(url)) {
-        fetchUrl = `${url}${url.includes("?") ? "&" : "?"}standalone=1`;
+      if (isLoomFileUrl(fetchUrl) && isHtmlDownload && !/[?&]standalone=1(?:&|$)/.test(fetchUrl)) {
+        fetchUrl = `${fetchUrl}${fetchUrl.includes("?") ? "&" : "?"}standalone=1`;
       }
       const headers = fetchUrl.startsWith("/api/") ? withSpaceHeaders() : undefined;
       const res = await fetch(fetchUrl, {

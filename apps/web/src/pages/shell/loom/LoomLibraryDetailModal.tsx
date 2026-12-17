@@ -1,14 +1,19 @@
-import type { MessageDescriptor } from "@lingui/core";
-import { msg } from "@lingui/core/macro";
-import { useLingui } from "@lingui/react/macro";
 import type {
   LoomPersonalAsset,
   LoomPersonalAssetAnalysisKind,
   LoomPersonalAssetAnalysisState,
 } from "@designpod/canvas-contracts/ipc";
+import {
+  isLoomAgentFileUrl,
+  isLoomFileUrl,
+  scopeLoomHttpUrl,
+} from "@designpod/canvas-host/loom-file-url";
 import { ChatMarkdown } from "@designpod/chat-ui/web";
 import type { Artifact, Bot } from "@designpod/contracts";
 import { humanizeUiError, InlineFieldError } from "@designpod/ui-web";
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import {
   Bookmark as BookmarkCheck,
@@ -189,19 +194,18 @@ export function LoomLibraryDetailModal({
     setRatingDraft(item.rating ?? 0);
     setPersonalText(item.textExcerpt ?? null);
 
+    const scopedPreviewUrl = item.previewUrl ? scopeLoomHttpUrl(item.previewUrl) : undefined;
     const isHtmlSource =
       item.modality === "webpage" ||
       item.modality === "presentation" ||
       item.mimeType === "text/html";
     const usesDirectWorkspaceHtmlFrame =
-      isHtmlSource &&
-      item.sourceType === "workspace" &&
-      Boolean(item.previewUrl?.startsWith("/api/loom/files/agent/"));
+      isHtmlSource && item.sourceType === "workspace" && isLoomAgentFileUrl(scopedPreviewUrl);
 
     if (
       !usesDirectWorkspaceHtmlFrame &&
       (item.sourceType === "personal" || item.sourceType === "workspace") &&
-      item.previewUrl &&
+      scopedPreviewUrl &&
       (item.modality === "code" ||
         item.modality === "doc" ||
         item.modality === "table" ||
@@ -214,9 +218,9 @@ export function LoomLibraryDetailModal({
     ) {
       let cancelled = false;
       const fetchUrl =
-        isHtmlSource && item.previewUrl.startsWith("/api/loom/files/")
-          ? `${item.previewUrl}${item.previewUrl.includes("?") ? "&" : "?"}standalone=1`
-          : item.previewUrl;
+        isHtmlSource && isLoomFileUrl(scopedPreviewUrl)
+          ? `${scopedPreviewUrl}${scopedPreviewUrl.includes("?") ? "&" : "?"}standalone=1`
+          : scopedPreviewUrl;
       fetch(fetchUrl, { credentials: "include" })
         .then((res) => (res.ok ? res.text() : ""))
         .then((text) => {
@@ -255,9 +259,10 @@ export function LoomLibraryDetailModal({
   if (!item) return null;
 
   const bot = item.botId ? botsById.get(item.botId) : undefined;
+  const scopedPreviewUrl = item.previewUrl ? scopeLoomHttpUrl(item.previewUrl) : undefined;
   const mediaSrc =
     item.sourceType === "personal" || item.sourceType === "workspace"
-      ? item.previewUrl
+      ? scopedPreviewUrl
       : artifactBytes
         ? artifactObjectUrl
         : undefined;
@@ -271,15 +276,15 @@ export function LoomLibraryDetailModal({
       }
       return;
     }
-    if (item.previewUrl) {
+    if (scopedPreviewUrl) {
       const isHtmlItem =
         item.modality === "webpage" ||
         item.modality === "presentation" ||
         item.mimeType === "text/html";
       const downloadHref =
-        isHtmlItem && item.previewUrl.startsWith("/api/loom/files/")
-          ? `${item.previewUrl}${item.previewUrl.includes("?") ? "&" : "?"}standalone=1&download=1`
-          : item.previewUrl;
+        isHtmlItem && isLoomFileUrl(scopedPreviewUrl)
+          ? `${scopedPreviewUrl}${scopedPreviewUrl.includes("?") ? "&" : "?"}standalone=1&download=1`
+          : scopedPreviewUrl;
       const a = document.createElement("a");
       a.href = downloadHref;
       a.download = item.name;
@@ -318,9 +323,7 @@ export function LoomLibraryDetailModal({
     item.modality === "presentation" ||
     item.mimeType === "text/html";
   const isWorkspaceHtmlFrame =
-    isHtmlItem &&
-    item.sourceType === "workspace" &&
-    Boolean(mediaSrc?.startsWith("/api/loom/files/agent/"));
+    isHtmlItem && item.sourceType === "workspace" && isLoomAgentFileUrl(mediaSrc);
   const isHtmlPreview = isHtmlItem && (isWorkspaceHtmlFrame || Boolean(textBody));
   const isRichDoc =
     !isLoadingArtifact &&

@@ -4,7 +4,9 @@ import {
   type DesignSystemAuditReport,
   type DesignSystemCompositionSpec,
   type DesignSystemContrastAuditSummary,
+  type DesignSystemDepth,
   type DesignSystemFacets,
+  type DesignSystemGranularity,
   type DesignSystemMotionToken,
   type DesignSystemParsedView,
   type DesignSystemSpecIR,
@@ -30,6 +32,67 @@ interface Rgb {
 
 const CJK_FALLBACK = "PingFang SC, Microsoft YaHei, sans-serif";
 const MONO_FALLBACK = "ui-monospace, SFMono-Regular, Menlo, monospace";
+
+const V6_MODULAR_ACTS_RE =
+  /(?:^##\s+(?:9\.\s+[^\r\n]*(?:Modular\s+Acts|Full-Site|整站多幕)|2\.\s+MODULAR\s+ACTS)|^###\s+Act\s+[0-9]+)/im;
+
+/**
+ * Single source of truth for L2 2x2 depth classification (`full` vs `visual`).
+ * Legacy v2.4 / v3.0 / v4.0 documents always resolve to `"visual"` with zero file migration.
+ */
+export function resolveDesignSystemDepth(input: {
+  readonly schema?: string | undefined;
+  readonly schemaVersion?: string | undefined;
+  readonly explicitDepth?: string | undefined;
+  readonly actsTotal?: number | undefined;
+  readonly markdown?: string | undefined;
+}): DesignSystemDepth {
+  const rawDepth = (input.explicitDepth || "").trim().toLowerCase();
+  if (rawDepth === "full" || rawDepth === "full-site") return "full";
+  if (rawDepth === "visual" || rawDepth === "simple") return "visual";
+
+  const isV6 =
+    input.schema === "loom.design-system/v6" ||
+    String(input.schemaVersion ?? "").trim() === "6.0";
+  if (!isV6) return "visual";
+
+  if (typeof input.actsTotal === "number" && input.actsTotal >= 2) return "full";
+  if (input.markdown && V6_MODULAR_ACTS_RE.test(input.markdown)) return "full";
+  return "visual";
+}
+
+function extractCssRootColorsFallback(markdown: string): Record<string, string> {
+  const rootMatch = /:root\s*\{([\s\S]*?)\}/i.exec(markdown);
+  if (!rootMatch) return {};
+  const vars: Record<string, string> = {};
+  for (const m of rootMatch[1]!.matchAll(/--([a-z0-9_-]+)\s*:\s*([^;}\r\n]+)/gi)) {
+    const key = m[1]!.toLowerCase();
+    const hex = /#([0-9a-f]{6}|[0-9a-f]{3})\b/i.exec(m[2]!);
+    if (!hex) continue;
+    const raw = hex[0]!;
+    vars[key] =
+      raw.length === 4
+        ? `#${raw[1]}${raw[1]}${raw[2]}${raw[2]}${raw[3]}${raw[3]}`.toUpperCase()
+        : raw.toUpperCase();
+  }
+  const out: Record<string, string> = {};
+  const pick = (...keys: string[]) => keys.map((k) => vars[k]).find(Boolean);
+  const bg = pick("surface-base", "bg-canvas", "bg", "canvas", "background");
+  const surface = pick("surface-subtle", "surface-card", "surface", "surface-1", "card");
+  const ink = pick("ink-primary", "ink", "fg", "text-primary");
+  const inkMuted = pick("ink-muted", "ink-secondary", "muted");
+  const primary = pick("surface-accent", "accent-primary", "accent", "primary");
+  const onPrimary = pick("ink-on-accent", "on-primary");
+  const border = pick("border-subtle", "hairline", "border");
+  if (bg) out.background = bg;
+  if (surface) out.surface = surface;
+  if (ink) out["on-background"] = ink;
+  if (inkMuted) out["on-surface-variant"] = inkMuted;
+  if (primary) out.primary = primary;
+  if (onPrimary) out["on-primary"] = onPrimary;
+  if (border) out["outline-variant"] = border;
+  return out;
+}
 
 export function hexToRgb(hex: string): Rgb | null {
   const m = /^#([0-9a-f]{6})$/i.exec((hex || "").trim());
@@ -337,13 +400,62 @@ function parseInlineYamlValue(rawVal: string): unknown {
  */
 export function parseYamlSubset(src: string): Record<string, unknown> {
   const root: Record<string, unknown> = {};
-  const stack: Array<{ indent: number; obj: Record<string, unknown> }> = [
-    { indent: -1, obj: root },
-  ];
+  const stack: Array<{
+    indent: number;
+    obj: Record<string, unknown>;
+    lastKey?: string;
+  }> = [{ indent: -1, obj: root }];
+  let blockScalar: {
+    obj: Record<string, unknown>;
+    key: string;
+    baseIndent: number;
+    lines: string[];
+  } | null = null;
+
+  const flushBlockScalar = () => {
+    if (!blockScalar) return;
+    blockScalar.obj[blockScalar.key] = blockScalar.lines.join(" ").trim();
+    blockScalar = null;
+  };
+
   for (const rawLine of src.split(/\r?\n/)) {
     const trimmed = rawLine.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
     const indent = rawLine.search(/\S/);
+    if (blockScalar) {
+      if (!trimmed) {
+        continue;
+      }
+      if (indent > blockScalar.baseIndent) {
+        blockScalar.lines.push(trimmed);
+        continue;
+      }
+      flushBlockScalar();
+    }
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    if (trimmed.startsWith("- ")) {
+      while (stack.length > 1 && indent < stack[stack.length - 1]!.indent) {
+        stack.pop();
+      }
+      // If we are inside an empty placeholder object created for `key:\n  - item`, convert it to an array on its parent.
+      if (stack.length > 1) {
+        const top = stack[stack.length - 1]!;
+        const holder = stack[stack.length - 2]!;
+        if (
+          holder.lastKey &&
+          holder.obj[holder.lastKey] === top.obj &&
+          Object.keys(top.obj).length === 0
+        ) {
+          holder.obj[holder.lastKey] = [];
+          stack.pop();
+        }
+      }
+      const target = stack[stack.length - 1]!;
+      const seqKey = target.lastKey;
+      if (seqKey && Array.isArray(target.obj[seqKey])) {
+        (target.obj[seqKey] as unknown[]).push(parseInlineYamlValue(trimmed.slice(2)));
+      }
+      continue;
+    }
     const colonIdx = trimmed.indexOf(":");
     if (colonIdx === -1) continue;
     const key = trimmed.slice(0, colonIdx).trim();
@@ -351,15 +463,19 @@ export function parseYamlSubset(src: string): Record<string, unknown> {
     while (stack.length > 1 && indent <= stack[stack.length - 1]!.indent) {
       stack.pop();
     }
-    const parent = stack[stack.length - 1]!.obj;
-    if (rawVal === "" || rawVal.startsWith("#")) {
+    const parent = stack[stack.length - 1]!;
+    parent.lastKey = key;
+    if (rawVal === ">" || rawVal === "|" || rawVal === ">-" || rawVal === "|-") {
+      blockScalar = { obj: parent.obj, key, baseIndent: indent, lines: [] };
+    } else if (rawVal === "" || rawVal.startsWith("#")) {
       const child: Record<string, unknown> = {};
-      parent[key] = child;
+      parent.obj[key] = child;
       stack.push({ indent, obj: child });
     } else {
-      parent[key] = parseInlineYamlValue(rawVal);
+      parent.obj[key] = parseInlineYamlValue(rawVal);
     }
   }
+  flushBlockScalar();
   return root;
 }
 
@@ -524,11 +640,23 @@ export function parseDesignSystemMarkdown(markdown: string): DesignSystemParsedV
     return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
   };
 
-  const colorsRaw =
-    Object.keys(fmObj("colors")).length > 0
-      ? fmObj("colors")
-      : (yamlBlocks.find((b) => b.colors)?.colors as Record<string, unknown>) || {};
+  const fmColors = fmObj("colors");
+  const yamlColors = (yamlBlocks.find((b) => b.colors)?.colors as Record<string, unknown>) || {};
+  const isV6 =
+    frontmatter.schema === "loom.design-system/v6" ||
+    String(frontmatter.schema_version ?? "").trim() === "6.0";
+  const cssRootFallback =
+    isV6 && Object.keys(fmColors).length === 0 && Object.keys(yamlColors).length === 0
+      ? extractCssRootColorsFallback(markdown)
+      : {};
+  const colorsRaw: Record<string, unknown> =
+    Object.keys(fmColors).length > 0
+      ? fmColors
+      : Object.keys(yamlColors).length > 0
+        ? yamlColors
+        : cssRootFallback;
   const isV4 =
+    isV6 ||
     frontmatter.schema === "loom.design-system/v4" ||
     (frontmatter.version === "alpha" &&
       Object.keys(fmObj("colors")).length > 0 &&
@@ -538,22 +666,58 @@ export function parseDesignSystemMarkdown(markdown: string): DesignSystemParsedV
     frontmatter.schema === "loom.design-system/v3" ||
     (typeof colorsRaw.canvas === "string" && !colorsRaw.light && !colorsRaw.dark);
 
+  if (isV6 && !frontmatter.name) {
+    const fallbackName =
+      (typeof frontmatter.template_id === "string" && frontmatter.template_id.trim()) ||
+      (typeof frontmatter.archetype === "string" && frontmatter.archetype.trim());
+    if (fallbackName) frontmatter.name = fallbackName;
+  }
+
   const overviewMatch =
-    /##\s+(?:Overview|1\.\s+(?:First Impression|Brand)[^\r\n]*|Brand[^\r\n]*)\r?\n+([\s\S]*?)(?=\r?\n##\s+|$)/i.exec(
+    /##\s+(?:Overview|1\.\s+(?:First Impression|Brand|Global World)[^\r\n]*|Brand[^\r\n]*)\r?\n+([\s\S]*?)(?=\r?\n##\s+|$)/i.exec(
       markdown,
     );
   const overview = overviewMatch
     ? overviewMatch[1]!.trim()
-    : String(frontmatter.description || frontmatter.tagline || "");
+    : String(
+        frontmatter.aesthetic_summary ||
+          frontmatter.aestheticSummary ||
+          frontmatter.description ||
+          frontmatter.tagline ||
+          "",
+      );
 
   let topLevelColors: Record<string, string> = {};
   let lightColors: Record<string, string> = {};
   let darkColors: Record<string, string> = {};
 
+  const explicitPolarity = String(frontmatter.polarity || colorsRaw.polarity || "")
+    .trim()
+    .toLowerCase();
+  const polarityHint = String(
+    frontmatter.palette_polarity || frontmatter.tone || "",
+  ).toLowerCase();
+  const bgHexCandidate =
+    typeof colorsRaw.background === "string"
+      ? colorsRaw.background
+      : typeof colorsRaw.canvas === "string"
+        ? colorsRaw.canvas
+        : undefined;
+  const bgRgb = bgHexCandidate ? hexToRgb(bgHexCandidate) : null;
   const v3Polarity: "light" | "dark" =
-    String(frontmatter.polarity || colorsRaw.polarity || "").toLowerCase() === "dark"
+    explicitPolarity === "dark"
       ? "dark"
-      : "light";
+      : explicitPolarity === "light"
+        ? "light"
+        : bgRgb
+          ? relLum(bgRgb) < 0.25
+            ? "dark"
+            : "light"
+          : /(?:^(?:pure[-\s]?)?(?:dark|black|obsidian|charcoal|midnight|noir)|(?:dark|black|obsidian)[-\s](?:ground|canvas|bg))/.test(
+                polarityHint,
+              )
+            ? "dark"
+            : "light";
 
   if (isV3 && (typeof colorsRaw.canvas === "string" || typeof colorsRaw.background === "string")) {
     const built = buildThemeFromV3Colors(colorsRaw, v3Polarity);
@@ -857,7 +1021,9 @@ export function parseDesignSystemMarkdown(markdown: string): DesignSystemParsedV
       sectionCadence = sec4
         .split(/\r?\n/)
         .map((l) => l.trim())
-        .filter((l) => /^-\s+\*\*(?:Header|Floating Nav|Section \d+)/i.test(l))
+        .filter((l) =>
+          /^-\s+\*\*(?:Header|Floating Nav|Section \d+|Hero|留白哲学|空间极性|布局还原)/i.test(l),
+        )
         .map((l) => l.replace(/^-\s+/, ""));
     }
 
@@ -874,7 +1040,11 @@ export function parseDesignSystemMarkdown(markdown: string): DesignSystemParsedV
 
     const secImagery = extractMarkdownSection(
       markdown,
-      isV4 ? /##\s+8\.\s+Imagery[^\r\n]*/i : /##\s+5\.\s+Imagery[^\r\n]*/i,
+      isV6
+        ? /##\s+\d+\.\s+Imagery[^\r\n]*/i
+        : isV4
+          ? /##\s+8\.\s+Imagery[^\r\n]*/i
+          : /##\s+5\.\s+Imagery[^\r\n]*/i,
     );
     const secImageryBullets = extractLabeledBullets(secImagery);
     const mediaPlacement: Record<string, string> = {};
@@ -897,7 +1067,11 @@ export function parseDesignSystemMarkdown(markdown: string): DesignSystemParsedV
 
     const secMotion = extractMarkdownSection(
       markdown,
-      isV4 ? /##\s+9\.\s+Motion[^\r\n]*/i : /##\s+7\.\s+Motion[^\r\n]*/i,
+      isV6
+        ? /##\s+\d+\.\s+Motion[^\r\n]*/i
+        : isV4
+          ? /##\s+9\.\s+Motion[^\r\n]*/i
+          : /##\s+7\.\s+Motion[^\r\n]*/i,
     );
     const secMotionBullets = extractLabeledBullets(secMotion);
     const motionRules: Record<string, string> = {};
@@ -912,13 +1086,22 @@ export function parseDesignSystemMarkdown(markdown: string): DesignSystemParsedV
       if (secMotionBullets[key]) motionRules[key] = secMotionBullets[key]!;
     }
 
-    const sec8 = !isV4 ? extractMarkdownSection(markdown, /##\s+8\.\s+Guardrails[^\r\n]*/i) : "";
+    const sec8 = isV6
+      ? extractMarkdownSection(
+          markdown,
+          /##\s+\d+\.\s+[^\r\n]*(?:Guardrails|Anti-AI-Slop|Do's & Don'ts)[^\r\n]*/i,
+        )
+      : !isV4
+        ? extractMarkdownSection(markdown, /##\s+8\.\s+Guardrails[^\r\n]*/i)
+        : "";
     const dos = sec8 ? extractNumberedOrPlainBullets(sec8, /-\s+\*\*Do\*\*[：:]/i) : [];
     const donts = sec8 ? extractNumberedOrPlainBullets(sec8, /-\s+\*\*Don't\*\*[：:]/i) : [];
 
-    const secResp = isV4
-      ? extractMarkdownSection(markdown, /##\s+10\.\s+Responsive[^\r\n]*/i)
-      : "";
+    const secResp = isV6
+      ? extractMarkdownSection(markdown, /##\s+\d+\.\s+Responsive[^\r\n]*/i)
+      : isV4
+        ? extractMarkdownSection(markdown, /##\s+10\.\s+Responsive[^\r\n]*/i)
+        : "";
     const responsiveSummary = secResp
       ? secResp
           .split(/\r?\n/)
@@ -928,9 +1111,12 @@ export function parseDesignSystemMarkdown(markdown: string): DesignSystemParsedV
           .map((l) => l.replace(/^-\s+/, ""))
       : [];
 
-    const secGaps = isV4
-      ? extractMarkdownSection(markdown, /##\s+11\.\s+Known Gaps[^\r\n]*/i)
-      : "";
+    const secGaps = isV6
+      ? extractMarkdownSection(markdown, /##\s+\d+\.\s+[^\r\n]*Known Gaps[^\r\n]*/i) ||
+        extractMarkdownSection(markdown, /###\s+Known Gaps[^\r\n]*/i)
+      : isV4
+        ? extractMarkdownSection(markdown, /##\s+11\.\s+Known Gaps[^\r\n]*/i)
+        : "";
     const knownGaps = secGaps
       ? secGaps
           .split(/\r?\n/)
@@ -942,20 +1128,49 @@ export function parseDesignSystemMarkdown(markdown: string): DesignSystemParsedV
     const rawTier = Number(frontmatter.motionTier ?? motionRaw.tier ?? 1);
     const motionTier = (rawTier >= 0 && rawTier <= 3 ? Math.round(rawTier) : 1) as 0 | 1 | 2 | 3;
 
+    const resolvedDepth = resolveDesignSystemDepth({
+      schema: isV6 ? "loom.design-system/v6" : isV4 ? "loom.design-system/v4" : "loom.design-system/v3",
+      schemaVersion: typeof frontmatter.schema_version === "string" ? frontmatter.schema_version : undefined,
+      explicitDepth: typeof frontmatter.depth === "string" ? frontmatter.depth : undefined,
+      actsTotal: typeof frontmatter.acts_total === "number" ? frontmatter.acts_total : undefined,
+      markdown,
+    });
+    const rawGranularity = String(frontmatter.granularity || "").trim().toLowerCase();
+    const resolvedGranularity: DesignSystemGranularity =
+      rawGranularity === "section" ? "section" : "site";
+    const resolvedAestheticSummary =
+      (typeof frontmatter.aesthetic_summary === "string" && frontmatter.aesthetic_summary.trim()) ||
+      (typeof frontmatter.aestheticSummary === "string" && frontmatter.aestheticSummary.trim()) ||
+      (typeof frontmatter.tone === "string" && frontmatter.tone.trim()) ||
+      undefined;
+    const extraMoodTags = Array.isArray(rawFm.mood_tags)
+      ? rawFm.mood_tags.filter((t): t is string => typeof t === "string" && t.trim().length > 0)
+      : [];
+    const mergedV3Tags = fmTags.length > 0 ? fmTags : extraMoodTags;
+
     v3 = {
-      schema: isV4 ? "loom.design-system/v4" : "loom.design-system/v3",
+      schema: isV6
+        ? "loom.design-system/v6"
+        : isV4
+          ? "loom.design-system/v4"
+          : "loom.design-system/v3",
+      depth: resolvedDepth,
+      granularity: resolvedGranularity,
+      ...(resolvedAestheticSummary ? { aestheticSummary: resolvedAestheticSummary } : {}),
       ...(typeof frontmatter.tagline === "string"
         ? { tagline: frontmatter.tagline }
         : typeof frontmatter.description === "string"
           ? { tagline: frontmatter.description }
-          : {}),
+          : resolvedAestheticSummary
+            ? { tagline: resolvedAestheticSummary }
+            : {}),
       ...(typeof frontmatter.liveUrl === "string" && frontmatter.liveUrl.trim()
         ? { liveUrl: frontmatter.liveUrl.trim() }
         : {}),
       polarity: v3Polarity,
       motionTier,
       facets,
-      tags: fmTags,
+      tags: mergedV3Tags,
       ...(firstImpression ? { firstImpression } : {}),
       aestheticDna,
       visualSignatures: visualSignatures.length > 0 ? visualSignatures : microCraft,
@@ -1243,20 +1458,23 @@ export function auditDesignSystemMarkdown(
   const rawYamlMatches = Array.from(markdown.matchAll(/```yaml\r?\n([\s\S]*?)```/g));
   const rawYamlBlocks = rawYamlMatches.map((m) => m[1]!);
 
-  // Native v3.0 / v4.0 Audit Path (Google-compatible superset; no fake opposite-polarity Material 3 keys required)
+  // Native v3.0 / v4.0 / v6.0 Audit Path (Google-compatible superset; no fake opposite-polarity Material 3 keys required)
   if (parsed.v3) {
     const v3 = parsed.v3;
-    const isV4Doc = v3.schema === "loom.design-system/v4";
+    const isV6Doc = v3.schema === "loom.design-system/v6";
+    const isV4Doc = isV6Doc || v3.schema === "loom.design-system/v4";
     const tokenRefsValid = (v3.tokenRefErrors?.length ?? 0) === 0;
-    const yamlParsedOk = isV4Doc
-      ? Object.keys(parsed.colors.light).length > 0 &&
-        Object.keys(parsed.typography).length >= 4 &&
-        Object.keys(parsed.rounded).length >= 3 &&
-        Object.keys(parsed.motion).length >= 1 &&
-        tokenRefsValid
-      : rawYamlBlocks.length >= 4;
+    const yamlParsedOk = isV6Doc
+      ? Object.keys(parsed.colors.light).length > 0 && tokenRefsValid
+      : isV4Doc
+        ? Object.keys(parsed.colors.light).length > 0 &&
+          Object.keys(parsed.typography).length >= 4 &&
+          Object.keys(parsed.rounded).length >= 3 &&
+          Object.keys(parsed.motion).length >= 1 &&
+          tokenRefsValid
+        : rawYamlBlocks.length >= 4;
     const frontmatterOk = Boolean(
-      parsed.frontmatter.name && (v3.tagline || parsed.frontmatter.description),
+      parsed.frontmatter.name && (v3.tagline || parsed.frontmatter.description || v3.aestheticSummary),
     );
     const nativeTheme = v3.polarity === "dark" ? parsed.colors.dark : parsed.colors.light;
     const nativeAudit = measureThemeContrast(nativeTheme);
@@ -1272,15 +1490,34 @@ export function auditDesignSystemMarkdown(
       contrastHex(nativeTheme["on-background"] || "#FFFFFF", nativeTheme.background || "#07080A") >=
         4.5 &&
       contrastHex(nativeTheme["on-primary"] || "#FFFFFF", nativeTheme.primary || "#141518") >= 4.5;
-    const typoCompleteOk = Object.values(parsed.typography).length >= 4;
-    const motionCleanOk = Object.keys(parsed.motion).length >= 1 && Boolean(v3.motionCharacter);
-    const sigComponentsOk = Object.keys(parsed.rounded).length >= 3 && Boolean(v3.imagePromptDna);
-    const dosDontsOk = isV4Doc
-      ? (v3.knownGaps?.length ?? 0) >= 1 || (v3.dos.length >= 2 && v3.donts.length >= 2)
-      : v3.dos.length >= 2 && v3.donts.length >= 2;
-    const materialsCraftOk = isV4Doc
-      ? (v3.microCraft?.length ?? 0) >= 2 && v3.sectionCadence.length >= 2
-      : Boolean(Object.keys(v3.aestheticDna).length >= 4 && v3.visualSignatures.length >= 2);
+    const typoCompleteOk = isV6Doc
+      ? Object.values(parsed.typography).length >= 4 || Boolean(parsed.frontmatter.typography_pairing)
+      : Object.values(parsed.typography).length >= 4;
+    const motionCleanOk = isV6Doc
+      ? Object.keys(parsed.motion).length >= 1 ||
+        Boolean(v3.motionCharacter) ||
+        Boolean(parsed.frontmatter.motion_tier)
+      : Object.keys(parsed.motion).length >= 1 && Boolean(v3.motionCharacter);
+    const sigComponentsOk = isV6Doc
+      ? Object.keys(parsed.rounded).length >= 3 ||
+        Boolean(v3.imagePromptDna) ||
+        v3.depth === "full"
+      : Object.keys(parsed.rounded).length >= 3 && Boolean(v3.imagePromptDna);
+    const dosDontsOk = isV6Doc
+      ? (v3.knownGaps?.length ?? 0) >= 1 ||
+        v3.dos.length + v3.donts.length >= 2 ||
+        v3.depth === "full"
+      : isV4Doc
+        ? (v3.knownGaps?.length ?? 0) >= 1 || (v3.dos.length >= 2 && v3.donts.length >= 2)
+        : v3.dos.length >= 2 && v3.donts.length >= 2;
+    const materialsCraftOk = isV6Doc
+      ? v3.depth === "full" ||
+        (v3.microCraft?.length ?? 0) >= 2 ||
+        Object.keys(v3.aestheticDna).length >= 2 ||
+        Boolean(v3.aestheticSummary)
+      : isV4Doc
+        ? (v3.microCraft?.length ?? 0) >= 2 && v3.sectionCadence.length >= 2
+        : Boolean(Object.keys(v3.aestheticDna).length >= 4 && v3.visualSignatures.length >= 2);
     const gates: DesignSystemAuditGates = {
       yamlParsedOk,
       yamlError: tokenRefsValid

@@ -364,13 +364,22 @@ describe("LoomAppCliManager", () => {
 
   it("replaces previous login child process, enforces lifetime timeout, and kills active children on dispose", async () => {
     const dataDir = makeTempDir();
-    const spawned: Array<EventEmitter & { stdout: EventEmitter; stderr: EventEmitter; kill: ReturnType<typeof vi.fn>; exitCode: number | null; signalCode: NodeJS.Signals | null }> = [];
+    const spawned: Array<
+      EventEmitter & {
+        stdout: EventEmitter;
+        stderr: EventEmitter;
+        kill: ReturnType<typeof vi.fn>;
+        exitCode: number | null;
+        signalCode: NodeJS.Signals | null;
+      }
+    > = [];
     const manager = new LoomAppCliManager({
       dataDir,
       homeDir: dataDir,
       loginTimeoutMs: 60,
       execFile: async (file, args) => {
-        if (file === "which" && args[0] === "dws") return { stdout: "/usr/local/bin/dws\n", stderr: "" };
+        if (file === "which" && args[0] === "dws")
+          return { stdout: "/usr/local/bin/dws\n", stderr: "" };
         if (args[0] === "--version") return { stdout: "1.0.0\n", stderr: "" };
         return { stdout: "", stderr: "" };
       },
@@ -414,5 +423,77 @@ describe("LoomAppCliManager", () => {
     expect(spawned).toHaveLength(3);
     manager.dispose();
     expect(spawned[2]!.kill).toHaveBeenCalledWith("SIGTERM");
+  });
+
+  it("preserves lastError across unauthenticated refresh probes and isolates per-app npm prefixes", async () => {
+    const dataDir = makeTempDir();
+    const homeDir = makeTempDir();
+    let authed = false;
+    const installCalls: Array<{ file: string; args: readonly string[] }> = [];
+    const execFile = vi.fn(async (file: string, args: readonly string[]) => {
+      if (file === "npm") {
+        installCalls.push({ file, args });
+        return { stdout: "", stderr: "" };
+      }
+      if (file === "which" && args[0] === "gws") {
+        return { stdout: "/usr/local/bin/gws\n", stderr: "" };
+      }
+      if (file === "/usr/local/bin/gws" && args[0] === "--version") {
+        return { stdout: "0.9.1\n", stderr: "" };
+      }
+      if (file === "/usr/local/bin/gws" && args[0] === "auth" && args[1] === "status") {
+        return {
+          stdout: JSON.stringify(
+            authed ? { loggedIn: true, email: "a@example.com" } : { auth_method: "none" },
+          ),
+          stderr: "",
+        };
+      }
+      throw new Error(`unexpected ${file} ${args.join(" ")}`);
+    });
+
+    const manager = new LoomAppCliManager({
+      dataDir,
+      homeDir,
+      execFile,
+    });
+    await manager.install("feishu").catch(() => undefined);
+    expect(installCalls[0]?.args).toContain(
+      path.resolve(dataDir, "loom-engine", "app-clis", "npm", "feishu"),
+    );
+
+    const failedChild = Object.assign(new EventEmitter(), {
+      stdout: new EventEmitter(),
+      stderr: new EventEmitter(),
+      exitCode: null as number | null,
+      signalCode: null as NodeJS.Signals | null,
+      kill: vi.fn(),
+    });
+    const managerWithFailedLogin = new LoomAppCliManager({
+      dataDir,
+      homeDir,
+      execFile,
+      spawn: () => {
+        queueMicrotask(() => {
+          failedChild.stderr.emit("data", "access_denied");
+          failedChild.emit("exit", 1);
+        });
+        return failedChild as never;
+      },
+    });
+    await expect(managerWithFailedLogin.startLogin("google-workspace")).rejects.toThrow();
+
+    // Polling refresh while still unauthenticated must keep lastError intact for the UI.
+    const stillFailed = await managerWithFailedLogin.getStatus("google-workspace", {
+      refresh: true,
+    });
+    expect(stillFailed.authenticated).toBe(false);
+    expect(stillFailed.lastError).toBeTruthy();
+
+    // Once authenticated, refresh clears lastError.
+    authed = true;
+    const recovered = await managerWithFailedLogin.getStatus("google-workspace", { refresh: true });
+    expect(recovered.authenticated).toBe(true);
+    expect(recovered.lastError).toBeNull();
   });
 });

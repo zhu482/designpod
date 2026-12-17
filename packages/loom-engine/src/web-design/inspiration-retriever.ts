@@ -27,6 +27,10 @@ import {
   tokenizeAndExpandDesignQuery,
 } from "../design-query-engine.js";
 import { compileDesignSystemSpec } from "../design-system/compiler.js";
+import {
+  L2_DEPTH_FULL_QUERY_BOOST,
+  resolveSummaryDepth,
+} from "../design-system/l2-asset-retrieval.js";
 import type { BuiltInDesignSystemPreset } from "../design-system/presets.js";
 import { BUILT_IN_DESIGN_SYSTEM_PRESETS } from "../design-system/presets.js";
 import { CloudAestheticSearchClient } from "../inspiration/cloud-search-client.js";
@@ -37,6 +41,7 @@ import {
 } from "../inspiration/web-grounding-core.js";
 import type { ReferenceOrigin, ReferenceStrategy } from "../reference-hub.js";
 import { parseReferenceStrategy } from "../reference-hub.js";
+import { classifyWebEntryChannel } from "./l1-entry-router.js";
 
 export type WebpageTrack = "c-side-showcase" | "b-side-admin" | "b-side-dashboard";
 
@@ -86,6 +91,9 @@ export interface MatchedV4DesignSystem {
   readonly score: number;
   readonly isCustom?: boolean;
   readonly origin?: ReferenceOrigin;
+  readonly depth?: "full" | "visual";
+  readonly granularity?: "site" | "section";
+  readonly schemaVersion?: string;
 }
 
 export interface WebDesignReferenceResolution {
@@ -124,35 +132,7 @@ let cachedIndex: CachedInspirationIndex | null = null;
  * pages and B-side admin/dashboard tools never share conflicting visual rules.
  */
 export function classifyWebpageTrack(prompt: string, designSystemText?: string): WebpageTrack {
-  const raw = `${prompt}\n${designSystemText ?? ""}`;
-  const hay = raw.toLowerCase();
-
-  const isDashboard =
-    /(?:仪表盘|监控台|监控大屏|数据看板|观测视图|实时监控|集群监控|指标看板|bi\s*看板|数据大屏|毛利测算|投放台|分析台|dashboard|telemetry|observability|analytics\s+panel|metrics\s+console|monitoring\s+ui|ops\s+console)/i.test(
-      hay,
-    );
-
-  const isAdmin =
-    /(?:b\s*端|后台管理|管理后台|管理系统|后台页面|运营后台|订单履约|库存调度|仓储|wms|erp|crm|oa\s*系统|工单系统|审批流|权限管理|数据表格|批量操作|调拨单|控制台页面|工作台|协作台|剪辑台|软件界面|应用界面|工作区|ai\s*副驾|编辑器|播放器|设置页|移动端\s*(?:app|应用|界面)|手机端|伴侣\s*app|app\s*(?:界面|ui|原型)|ios\b|android\b|mobile\s*(?:ui|app|screen)|admin\s+panel|admin\s+console|backoffice|back-office|management\s+console|order\s+management|inventory\s+console|workbench|copilot|kanban|editor\s+ui|media\s+player|settings\s+page)/i.test(
-      hay,
-    );
-
-  const explicitMarketing =
-    /(?:landing\s*page|着陆页|产品发布页|发布会|品牌官网|官方网站|个人作品集|portfolio|官网首页|宣传页|营销页)/i.test(
-      hay,
-    );
-
-  if (!explicitMarketing) {
-    if (isAdmin && !isDashboard) return "b-side-admin";
-    if (isDashboard && !isAdmin) return "b-side-dashboard";
-    if (isAdmin && isDashboard) {
-      return /(?:仪表盘|监控|观测|dashboard|telemetry)/i.test(prompt)
-        ? "b-side-dashboard"
-        : "b-side-admin";
-    }
-  }
-
-  return "c-side-showcase";
+  return classifyWebEntryChannel(prompt, designSystemText).legacyTrack;
 }
 
 function normalizeBrandKey(title: string): string {
@@ -627,10 +607,7 @@ function pickLocalInspirationRefs(
     /(?:移动端|手机端|小程序|app\s*(?:界面|页面|设计|ui)|ios\b|android\b|mobile\s*(?:ui|app|screen)|h5\s*(?:页面|界面))/i.test(
       prompt,
     );
-  const wantsBEnd =
-    /(?:后台|管理后台|管理系统|仪表盘|数据看板|监控台|工作台|控制台|数据表格|b\s*端|软件界面|应用界面|工作区|ai\s*副驾|审批流|看板|编辑器|播放器|设置页|液态玻璃|弥散柔光|轻拟物|精密工程|saas\s*(?:工作台|应用|控制台)|dashboard|admin\s*(?:panel|console)|back[- ]?office|analytics\s*panel|data\s*table|console\s*ui|workbench|copilot|kanban|editor\s*ui|settings\s*page)/i.test(
-      prompt,
-    );
+  const wantsBEnd = classifyWebEntryChannel(prompt).isAppUi;
   const hasAnyFullSite = index.items.some((it) => it.scope === "full-site");
   const candidates = index.items
     .filter((it) => {
@@ -724,7 +701,9 @@ function readV4SummariesFromIndex(candidate: string): {
       summaries?: DesignSystemAssetSummary[];
     };
     const summaries = Array.isArray(parsed.summaries)
-      ? parsed.summaries.filter((s) => s && s.isPreset && s.schemaVersion === "4.0")
+      ? parsed.summaries.filter(
+          (s) => s && s.isPreset && (s.schemaVersion === "6.0" || s.schemaVersion === "4.0"),
+        )
       : [];
     return { filePath: candidate, mtimeMs: stat.mtimeMs, size: stat.size, summaries };
   } catch {
@@ -993,6 +972,10 @@ function scoreV4Summary(
   const isDark = s.previewTheme?.isDark === true;
   if (ctx.wantsDark) score += isDark ? 6 : -8;
   if (ctx.wantsLight) score += !isDark ? 6 : -8;
+  // L2 Priority Layer: surface advanced `depth: "full"` (v6 complete) specs ahead of legacy v4/visual.
+  if (score > 0 && resolveSummaryDepth(s) === "full") {
+    score += L2_DEPTH_FULL_QUERY_BOOST;
+  }
 
   return { excluded: false, score, domainHits };
 }
@@ -1038,6 +1021,9 @@ export function pickMatchingV4DesignSystem(
     ...(best.summary.coverImageUrl ? { coverImageUrl: best.summary.coverImageUrl } : {}),
     ...(best.summary.liveUrl ? { liveUrl: best.summary.liveUrl } : {}),
     score: best.score,
+    depth: resolveSummaryDepth(best.summary),
+    granularity: best.summary.granularity === "section" ? "section" : "site",
+    ...(best.summary.schemaVersion ? { schemaVersion: best.summary.schemaVersion } : {}),
   };
 }
 
@@ -1069,6 +1055,9 @@ function pickMatchingCustomDesignSystem(
     score: best.score,
     isCustom: true,
     origin: "personal-library",
+    depth: resolveSummaryDepth(best.summary),
+    granularity: best.summary.granularity === "section" ? "section" : "site",
+    ...(best.summary.schemaVersion ? { schemaVersion: best.summary.schemaVersion } : {}),
   };
 }
 
@@ -1121,6 +1110,9 @@ export function buildV4DesignSystemShortlist(input: {
       const isDark = s.previewTheme?.isDark === true;
       let softScore = hit.score + (s.auditPassed ? 3 : 0) + (s.coverImageUrl ? 2 : 0);
       softScore += Math.max(0, Math.min(10, tax.aestheticScore ?? 7)) * 0.5;
+      if (resolveSummaryDepth(s) === "full") {
+        softScore += L2_DEPTH_FULL_QUERY_BOOST;
+      }
       if (isCustom && strategy === "library_first") {
         softScore += 18;
       }
@@ -1174,6 +1166,7 @@ export function retrieveWebDesignReference(input: {
   spaceId?: string;
   explicitDesignSystem?: { readonly name: string; readonly markdown: string };
   fastMode?: boolean;
+  skipLegacyWebRefs?: boolean;
   excludePresetIds?: readonly string[];
   referenceStrategy?: ReferenceStrategy | undefined;
 }): WebDesignReferenceResolution {
@@ -1247,8 +1240,15 @@ export function retrieveWebDesignReference(input: {
       : `[官方 v4.0 设计系统自动匹配：${matchedDesignSystem.name}（id: ${matchedDesignSystem.id}）${matchedDesignSystem.coverImageUrl ? " · 已附带真实视觉封面截图参考" : ""}]`
     : undefined;
 
-  // B-side admin & dashboard or `library_only` skip L1 public web inspiration
-  if (track !== "c-side-showcase" || input.fastMode || strategy === "library_only") {
+  // B-side admin & dashboard, `library_only`, explicit skip, or Route A (`depth: "full"`)
+  // skip scanning the 20MB legacy screenshot `web-inspiration.json` index.
+  if (
+    track !== "c-side-showcase" ||
+    input.fastMode ||
+    input.skipLegacyWebRefs ||
+    strategy === "library_only" ||
+    matchedDesignSystem?.depth === "full"
+  ) {
     return {
       track,
       level: "L2-preset",
@@ -1316,6 +1316,7 @@ export async function retrieveWebDesignReferenceAsync(input: {
   spaceId?: string;
   explicitDesignSystem?: { readonly name: string; readonly markdown: string };
   fastMode?: boolean;
+  skipLegacyWebRefs?: boolean;
   excludePresetIds?: readonly string[];
   referenceStrategy?: ReferenceStrategy | undefined;
 }): Promise<WebDesignReferenceResolution> {
@@ -1365,6 +1366,25 @@ export async function retrieveWebDesignReferenceAsync(input: {
       ? `[用户自建设计规范优先匹配：${matchedDesignSystem.name}（id: ${matchedDesignSystem.id}）${matchedDesignSystem.coverImageUrl ? " · 已附带封面截图参考" : ""}]`
       : `[官方 v4.0 设计系统自动匹配：${matchedDesignSystem.name}（id: ${matchedDesignSystem.id}）${matchedDesignSystem.coverImageUrl ? " · 已附带真实视觉封面截图参考" : ""}]`
     : undefined;
+
+  // Fast-path short-circuit: when caller skips legacy screenshot refs or L2 already matched a
+  // self-contained `depth: "full"` (Route A) design system, skip the 2s remote cloud search entirely.
+  if (input.skipLegacyWebRefs || matchedDesignSystem?.depth === "full") {
+    return {
+      track,
+      level: "L2-preset",
+      presetId: base.presetId,
+      presetName: base.presetName,
+      presetMarkdown: base.presetMarkdown,
+      compactTokensBlock: base.compactTokensBlock,
+      ...(matchedDesignSystem ? { matchedDesignSystem } : {}),
+      inspirationRefs: [],
+      promptBlock: matchedDsLine
+        ? `${matchedDsLine}\n\n${base.compactTokensBlock ?? ""}`
+        : (base.compactTokensBlock ?? ""),
+      retrievalMs: Date.now() - start,
+    };
+  }
 
   try {
     const cloudRes = await cloudWebRetriever.searchChannel("web", {

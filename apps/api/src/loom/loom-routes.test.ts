@@ -29,7 +29,11 @@ describe("Loom HTTP routes (/api/loom/*)", () => {
     const mounted = mountLoomRoutes(app, {
       dataDir: tmpDir,
       encryptionKey: "test-encryption-key-32-bytes-long",
-      sessionActor: async () => currentActor,
+      sessionActor: async (_, spaceId) => {
+        if (!currentActor) return null;
+        if (spaceId && spaceId !== currentActor.spaceId) return null;
+        return currentActor;
+      },
     });
     closeLoom = mounted.close;
   });
@@ -43,6 +47,87 @@ describe("Loom HTTP routes (/api/loom/*)", () => {
     currentActor = null;
     const res = await app.request("/api/loom/agents/bot-1/projects");
     expect(res.status).toBe(401);
+  });
+
+  it("scopes space-prefixed files, rewrites embedded HTML asset refs, and rejects foreign spaces", async () => {
+    currentActor = {
+      userId: "user-1",
+      spaceId: "space-b",
+      email: "user1@example.com",
+      isDeploymentOwner: true,
+    };
+    const write = await app.request("/api/loom/agents/bot-1/files", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-odb-space-id": "space-b" },
+      body: JSON.stringify({
+        path: "outputs/pages/demo.html",
+        text: '<img src="/api/loom/files/agent/bot-1/outputs/images/hero.png" />',
+      }),
+    });
+    expect(write.status).toBe(200);
+
+    expect(
+      (await app.request("/api/loom/spaces/space-other/files/agent/bot-1/outputs/pages/demo.html"))
+        .status,
+    ).toBe(401);
+    expect(
+      (
+        await app.request(
+          "/api/loom/spaces/space-other/agents/bot-1/thumbnails/render?path=outputs/pages/demo.html",
+        )
+      ).status,
+    ).toBe(401);
+    expect(
+      (
+        await app.request(
+          "/api/loom/files/agent/bot-1/outputs/pages/demo.html?spaceId=space-other",
+          {
+            headers: { "x-odb-space-id": "space-b" },
+          },
+        )
+      ).status,
+    ).toBe(200);
+
+    const head = await app.request(
+      "/api/loom/spaces/space-b/files/agent/bot-1/outputs/pages/demo.html",
+      { method: "HEAD" },
+    );
+    expect(head.status).toBe(200);
+
+    const htmlRes = await app.request(
+      "/api/loom/spaces/space-b/files/agent/bot-1/outputs/pages/demo.html",
+    );
+    expect(htmlRes.status).toBe(200);
+    expect(await htmlRes.text()).toContain(
+      'src="/api/loom/spaces/space-b/files/agent/bot-1/outputs/images/hero.png"',
+    );
+  });
+
+  it("resolves mirrored gallery images through /api/loom/inspiration/image-data as well", async () => {
+    const filename = "a1b2c3d4e5f60718293a.png";
+    const image = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j2MsAAAAASUVORK5CYII=",
+      "base64",
+    );
+    const cache = join(tmpDir, "loom-engine", "loom-inspiration", "web-inspiration", "thumbs");
+    mkdirSync(cache, { recursive: true });
+    writeFileSync(join(cache, filename), image);
+
+    const okRes = await app.request("/api/loom/inspiration/image-data", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ url: `/api/loom/inspiration/web/image/${filename}` }),
+    });
+    expect(okRes.status).toBe(200);
+    const payload = (await okRes.json()) as { base64: string; contentType: string };
+    expect(Buffer.from(payload.base64, "base64")).toEqual(image);
+
+    const missingRes = await app.request("/api/loom/inspiration/image-data", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ url: "/api/loom/inspiration/web/image/missing-file" }),
+    });
+    expect(missingRes.status).toBe(404);
   });
 
   it("imports a mirrored gallery image into the selected canvas and serves the saved file", async () => {

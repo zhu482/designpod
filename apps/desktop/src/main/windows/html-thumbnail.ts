@@ -352,7 +352,12 @@ function resolveAllowedTargetUrl(rawUrl: string, senderOrigin: string | null): s
       (senderOrigin && parsed.origin === senderOrigin) ||
       (parsed.protocol === "http:" && isAllowedLoopbackHost(parsed.hostname));
     if (!allowedOrigin) return null;
-    if (!parsed.pathname.startsWith("/api/loom/files/")) return null;
+    if (
+      !parsed.pathname.startsWith("/api/loom/files/") &&
+      !/^\/api\/loom\/spaces\/[^/]+\/files\//.test(parsed.pathname)
+    ) {
+      return null;
+    }
     return parsed.toString();
   } catch {
     return null;

@@ -30,7 +30,7 @@ describe("web-design craft-directives (single source of truth)", () => {
 
     const composed = buildWebpageGeneratorInstructions("BASE_INSTRUCTIONS");
     expect(composed.startsWith("BASE_INSTRUCTIONS\n\n")).toBe(true);
-    expect(composed).toContain("HTML 网页写码工艺核心铁律");
+    expect(composed).toContain("网页硬工程与中文排版底线");
   });
 
   it("hot-reloads html-craft-core.md immediately when file mtime changes", () => {

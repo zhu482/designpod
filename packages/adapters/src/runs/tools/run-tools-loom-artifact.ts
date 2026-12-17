@@ -26,13 +26,11 @@ import {
   buildArtDirectedImagePrompt,
   buildArtDirectedVideoPrompt,
   buildEmergencyGoldenSkeletonHtml,
-  classifyWebpageTrack,
   extractVideoPosterAndFrames,
   hydrateInspirationReferences,
   injectResolvedVideoSlotsIntoHtml,
   postProcessGeneratedWebpageHtml,
   resolveEffectiveMediaTier,
-  retrieveWebDesignReferenceAsync,
   shouldAttachAppUiCraft,
 } from "@designpod/studio-engine/web-design";
 import { createIdleWatchdog } from "../../models/model-oneshot.js";
@@ -54,10 +52,13 @@ import {
   injectResolvedImageSlotsIntoHtml,
   inspectTargetUpstreamProcessState,
   orchestrateWebpageProcessMilestones,
+  previewFastL1WebsiteDesignSystemMatch,
+  type ResolvedL1DesignSystemPayload,
+  resolveL1WebpageEntry,
   runStreamingHtmlArtifactGeneration,
-  selectAutoDesignSystemForArtifact,
   stampTargetLastGeneratedInputsHash,
   syncProcessMilestoneOnCanvas,
+  toPersonalVisualAssetCandidates,
 } from "./loom-design/artifact-generation-engine.js";
 import {
   auditAndPolishRenderedArtifact,
@@ -628,26 +629,30 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
   const hasExplicitInspirationIds =
     Array.isArray(rawCallArgs.inspiration_ids) &&
     rawCallArgs.inspiration_ids.some((v) => typeof v === "string" && v.trim().length > 0);
+  const hasExplicitRefImagesArg =
+    Array.isArray(rawCallArgs.reference_images) &&
+    rawCallArgs.reference_images.some((v) => typeof v === "string" && v.trim().length > 0);
+  const hasTurnRefImages = Boolean(turnReferenceImages && turnReferenceImages.length > 0);
   const referenceStrategy = parseReferenceStrategy(rawCallArgs.reference_strategy, "auto");
-  const isAppUiInitial = format === "webpage" && shouldAttachAppUiCraft(prompt, initialTitle);
-  const initialPreResolvedRef =
-    format === "webpage" &&
-    !isAppUiInitial &&
-    !effectiveRequestedDsId &&
-    !hasExplicitInspirationIds &&
-    referenceStrategy !== "off"
-      ? await retrieveWebDesignReferenceAsync({
+  const initialL1Preview =
+    format === "webpage"
+      ? previewFastL1WebsiteDesignSystemMatch({
           prompt,
           title: initialTitle,
-          dataDir,
-          spaceId: scoped.spaceKey,
+          dsStore: services.getDesignSystemStore(scoped.spaceKey),
+          hasExistingHtml: Boolean(sourcePath),
+          editMode,
+          hasExplicitDesignSystem: Boolean(effectiveRequestedDsId),
+          hasInheritedCanvasDesignSystem: Boolean(inheritedUpstreamDs?.designSystemId),
+          hasExplicitInspirationIds,
+          hasUserReferenceImages: hasExplicitRefImagesArg || hasTurnRefImages,
           referenceStrategy,
         })
       : undefined;
-  const initialAutoMatchedDs = initialPreResolvedRef?.matchedDesignSystem
+  const initialAutoMatchedDs = initialL1Preview?.matched
     ? {
-        id: initialPreResolvedRef.matchedDesignSystem.id,
-        name: initialPreResolvedRef.matchedDesignSystem.name,
+        id: initialL1Preview.matched.id,
+        name: initialL1Preview.matched.name,
       }
     : undefined;
 
@@ -708,7 +713,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       const effectiveDesignSystemId = designPacket.designSystemId ?? effectiveRequestedDsId;
       const projectConstitutionBlock = formatProjectConstitutionPromptBlock(projectConstitution);
 
-      let designSystem: { readonly name: string; readonly markdown: string } | undefined;
+      let designSystem: ResolvedL1DesignSystemPayload | undefined;
       let designSystemAsset: DesignSystemAsset | undefined;
       let canvasDesignSystemSnapshot: LoomCanvasRecord | undefined;
       let autoMatchedDesignSystem: { readonly id: string; readonly name: string } | undefined;
@@ -842,68 +847,38 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         };
       }
 
-      const preResolvedRef =
+      const l1WebpageEntry =
         format === "webpage"
-          ? !designSystem && initialPreResolvedRef
-            ? initialPreResolvedRef
-            : await retrieveWebDesignReferenceAsync({
-                prompt,
-                title: initialTitle,
-                dataDir,
-                spaceId: scoped.spaceKey,
-                explicitDesignSystem: designSystem,
-                referenceStrategy,
-              })
+          ? await resolveL1WebpageEntry({
+              prompt,
+              title: initialTitle,
+              dataDir,
+              spaceId: scoped.spaceKey,
+              dsStore,
+              existingHtml: existingContent,
+              editMode,
+              explicitDesignSystem: designSystem,
+              explicitDesignSystemAsset: designSystemAsset,
+              hasInheritedCanvasDesignSystem: Boolean(inheritedUpstreamDs?.designSystemId),
+              hasUserLockedUpstreamDesignSpec: Boolean(
+                upstreamProcessState?.designSpec?.lockedByUser,
+              ),
+              hasExplicitInspirationIds,
+              hasUserReferenceImages: designPacket.referenceImages.length > 0,
+              referenceStrategy,
+              preferredAutoMatchedId: initialAutoMatchedDs?.id,
+              hasUserModifiedUpstreamProcess: Boolean(
+                upstreamProcessState?.hasAnyUserModification,
+              ),
+              hasActiveUpstreamProcessNodes: Boolean(upstreamProcessState?.hasAnyProcessNodes),
+            })
           : undefined;
-      const isAppUiWebpage =
-        format === "webpage" &&
-        (shouldAttachAppUiCraft(prompt, initialTitle) ||
-          (preResolvedRef?.track !== undefined && preResolvedRef.track !== "c-side-showcase"));
-      // Respect explicit/inherited design systems, user-locked upstream specs, App UI presets,
-      // explicit inspiration choices, and `off` strategy: never hijack App UIs with marketing DS.
-      if (
-        !designSystemAsset &&
-        !designSystem &&
-        !effectiveDesignSystemId &&
-        !hasExplicitInspirationIds &&
-        !isAppUiWebpage &&
-        referenceStrategy !== "off" &&
-        dsStore &&
-        format === "webpage"
-      ) {
-        try {
-          // If the sync pre-check already announced a matched DS to the user (`pending: true`),
-          // honor that exact DS instead of silently swapping to a different one in background.
-          const pickedId = initialAutoMatchedDs?.id
-            ? initialAutoMatchedDs.id
-            : (
-                await selectAutoDesignSystemForArtifact({
-                  dataDir,
-                  spaceId: scoped.spaceKey,
-                  prompt,
-                  title: initialTitle,
-                  track:
-                    preResolvedRef?.track ?? classifyWebpageTrack(`${initialTitle}\n${prompt}`),
-                  format: "webpage",
-                  preferredMatchedId: preResolvedRef?.matchedDesignSystem?.id,
-                  referenceStrategy,
-                  runtime,
-                  runModel,
-                  botId,
-                  userId,
-                  signal: linkedSignal,
-                })
-              )?.id;
-          if (pickedId) {
-            const autoAsset = await dsStore.getWithMirror(pickedId);
-            if (autoAsset?.markdown?.trim()) {
-              designSystemAsset = autoAsset;
-              designSystem = { name: autoAsset.name, markdown: autoAsset.markdown };
-              autoMatchedDesignSystem = { id: autoAsset.id, name: autoAsset.name };
-            }
-          }
-        } catch {
-          // Non-blocking: fallback cleanly to compact preset tokens + L1 refs
+      const preResolvedRef = l1WebpageEntry?.preResolvedRef;
+      if (l1WebpageEntry) {
+        if (l1WebpageEntry.designSystem) designSystem = l1WebpageEntry.designSystem;
+        if (l1WebpageEntry.designSystemAsset) designSystemAsset = l1WebpageEntry.designSystemAsset;
+        if (l1WebpageEntry.autoMatchedDesignSystem) {
+          autoMatchedDesignSystem = l1WebpageEntry.autoMatchedDesignSystem;
         }
       }
 
@@ -1102,8 +1077,18 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       const webpageTrack = preResolvedRef?.track;
       // Only skip auto web-inspiration hydration when the caller explicitly passed layout inspiration refs
       // (attaching a personal logo/product photo must NOT block layout inspiration grounding!).
+      const isFullDepthDesignSystem =
+        format === "webpage" &&
+        Boolean(
+          designSystemAsset &&
+            (designSystemAsset.depth === "full" ||
+              designSystemAsset.parsed?.v3?.depth === "full" ||
+              designSystemAsset.schemaVersion === "6.0"),
+        );
+
       const hasExplicitLayoutRefs = designPacket.hydratedInspirationRefs.length > 0;
       const hydratedRefs =
+        !isFullDepthDesignSystem &&
         !hasExplicitLayoutRefs &&
         preResolvedRef &&
         preResolvedRef.inspirationRefs.length > 0 &&
@@ -1128,12 +1113,13 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         referenceTurnImages.push(img);
       };
 
-      // Priority 1: Bound Design System intact full-page screenshot (NEVER crowded out by other assets)
+      // Priority 1: Route B (`depth: "visual"`) attaches DS visual reference; Route A (`depth: "full"`)
+      // is pure-text driven and deliberately skips source website screenshots & live-URL crawl.
       let hasDesignSystemCoverImage = false;
       let hasDesignSystemFullPageSlices = false;
       let designSystemReferenceLabels: readonly string[] = [];
       const dsRefImages: AgentInputImage[] = [];
-      if (designSystemAsset && dsStore) {
+      if (designSystemAsset && dsStore && !isFullDepthDesignSystem) {
         try {
           const dsVisuals = await prepareDesignSystemReferenceImages(dsStore, designSystemAsset, {
             maxImages: 1,
@@ -1385,7 +1371,11 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         });
 
       let webpageBlueprintBlock: string | undefined;
-      if (format === "webpage" && !trySurgicalPatch) {
+      const shouldRunPlannerHere =
+        format === "webpage" &&
+        !trySurgicalPatch &&
+        (Boolean(l1WebpageEntry?.route.isAppUi) || Boolean(l1WebpageEntry?.route.shouldRunProcessPlanner));
+      if (shouldRunPlannerHere) {
         const hydratedInspirationImages: Array<{
           readonly image: AgentInputImage;
           readonly label: string;
@@ -1429,7 +1419,25 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
             editMode,
             track: webpageTrack,
             hasBoundLibraryDesignSystem: hasBoundLibraryDs,
-            designSystem,
+            designSystem: designSystem
+              ? {
+                  ...designSystem,
+                  ...(designSystemAsset?.schemaVersion
+                    ? { schemaVersion: designSystemAsset.schemaVersion }
+                    : {}),
+                  ...(designSystemAsset?.depth
+                    ? { depth: designSystemAsset.depth }
+                    : designSystemAsset?.parsed?.v3?.depth
+                      ? { depth: designSystemAsset.parsed.v3.depth }
+                      : {}),
+                  ...(designSystemAsset?.granularity
+                    ? { granularity: designSystemAsset.granularity }
+                    : designSystemAsset?.parsed?.v3?.granularity
+                      ? { granularity: designSystemAsset.parsed.v3.granularity }
+                      : {}),
+                }
+              : undefined,
+            ...(designPacket.referenceImages.length > 0 ? { hasUserReferenceImages: true } : {}),
             designSystemName: designSystem?.name,
             hydratedInspirationImages,
             referenceImages: referenceTurnImages,
@@ -1503,7 +1511,25 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         spaceId: scoped.spaceKey,
         ...(projectConstitutionBlock ? { projectConstitutionBlock } : {}),
         ...(effectiveDesignPacketBlock ? { designPacketBlock: effectiveDesignPacketBlock } : {}),
-        designSystem,
+        designSystem: designSystem
+          ? {
+              ...designSystem,
+              ...(designSystemAsset?.schemaVersion
+                ? { schemaVersion: designSystemAsset.schemaVersion }
+                : {}),
+              ...(designSystemAsset?.depth
+                ? { depth: designSystemAsset.depth }
+                : designSystemAsset?.parsed?.v3?.depth
+                  ? { depth: designSystemAsset.parsed.v3.depth }
+                  : {}),
+              ...(designSystemAsset?.granularity
+                ? { granularity: designSystemAsset.granularity }
+                : designSystemAsset?.parsed?.v3?.granularity
+                  ? { granularity: designSystemAsset.parsed.v3.granularity }
+                  : {}),
+            }
+          : undefined,
+        ...(designPacket.referenceImages.length > 0 ? { hasUserReferenceImages: true } : {}),
         ...(hasDesignSystemCoverImage ? { designSystemHasCoverImage: true } : {}),
         ...(hasDesignSystemFullPageSlices ? { designSystemHasFullPageSlices: true } : {}),
         ...(designSystemReferenceLabels.length > 0 ? { designSystemReferenceLabels } : {}),
@@ -1596,6 +1622,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
           allowVisionInput: modelSeesImages,
           styleReferenceCandidate: effectiveStyleRefCandidate,
           brandImageRefs,
+          personalVisualAssets: toPersonalVisualAssetCandidates(designPacket.existingAssets),
           mediaCapabilities,
           effectiveMediaTier,
           mediaHost: {
@@ -1877,6 +1904,10 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
           ...designPacket.existingAssets.map((a) => a.url),
           ...preservedExistingImageUrls,
           ...resolvedImages.values(),
+          ...Array.from(resolvedVideos.values()).flatMap((v) => [
+            v.url,
+            ...(v.posterUrl ? [v.posterUrl] : []),
+          ]),
         ]),
       ];
       if (
@@ -1908,6 +1939,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
             designBrief: designPacket.designBriefText,
             designSystemName: designSystem?.name,
             designSystemMarkdown: designSystem?.markdown,
+            ...(designSystem?.depth ? { designSystemDepth: designSystem.depth } : {}),
             webpageTrack,
             ...(referenceFidelityTarget ? { referenceFidelityTarget } : {}),
             ...(referenceCraftChecklist ? { referenceCraftChecklist } : {}),

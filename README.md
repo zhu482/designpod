@@ -344,6 +344,27 @@ Open `http://localhost:5173`, connect your existing local CLI subscription (Clau
 | **Design Skills &amp; `DESIGN.md` (No Code)** | Contribute new vertical skills under `skills/` or full-site `DESIGN.md` specifications—no backend code required |
 | **Docs, Localization &amp; Showcase** | Improve documentation and translations, or share web pages, decks, posters, and apps built with DesignPod |
 
+### Contributors
+
+Thanks to everyone who has helped improve DesignPod with code, bug reports, and ideas.
+
+<table>
+  <tr>
+    <td align="center" width="110">
+      <a href="https://github.com/zhu482">
+        <img src="https://avatars.githubusercontent.com/u/214809796?v=4&s=128" width="56" height="56" alt="zhu482" /><br />
+        <sub><b>zhu482</b></sub>
+      </a>
+    </td>
+    <td align="center" width="110">
+      <a href="https://github.com/shenzhihui940-bit">
+        <img src="https://avatars.githubusercontent.com/u/239071246?v=4&s=128" width="56" height="56" alt="shenzhihui940-bit" /><br />
+        <sub><b>shenzhihui940-bit</b></sub>
+      </a>
+    </td>
+  </tr>
+</table>
+
 <br /><br />
 
 ## Enterprise &amp; Private Deployment

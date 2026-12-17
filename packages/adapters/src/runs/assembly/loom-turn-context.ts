@@ -290,14 +290,6 @@ export function buildLoomProjectMetaNote(
     const rawObj = JSON.parse(readFileSync(metaPath, "utf8")) as Record<string, unknown>;
     const meta = normalizeProjectMeta(rawObj, projectId);
     const stageLabel = DESIGNPOD_PROJECT_STAGE_LABELS[meta.stage] ?? meta.stage;
-    const rawDsId =
-      typeof rawObj?.designSystemId === "string" && rawObj.designSystemId.trim()
-        ? rawObj.designSystemId.trim()
-        : undefined;
-    const rawDsName =
-      typeof rawObj?.designSystemName === "string" && rawObj.designSystemName.trim()
-        ? rawObj.designSystemName.trim()
-        : undefined;
     const parts: string[] = [];
     if (meta.stage !== "brief" || meta.brief.goal || meta.brief.audience || meta.brief.styleNotes) {
       parts.push(`阶段：${stageLabel}`);
@@ -305,9 +297,7 @@ export function buildLoomProjectMetaNote(
     if (meta.brief.goal) parts.push(`目标：${meta.brief.goal}`);
     if (meta.brief.audience) parts.push(`受众：${meta.brief.audience}`);
     if (meta.brief.styleNotes) parts.push(`风格要求：${meta.brief.styleNotes}`);
-    if (rawDsId || rawDsName) {
-      parts.push(`默认设计规范：${rawDsName ?? rawDsId}${rawDsId ? ` (id: ${rawDsId})` : ""}`);
-    }
+    // Design systems are bound explicitly per card/turn, never silently inherited from project meta.
     const activeDecisions = meta.decisions
       .filter((d) => d.status !== "deprecated")
       .slice(-3)

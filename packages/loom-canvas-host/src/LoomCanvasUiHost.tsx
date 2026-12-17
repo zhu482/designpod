@@ -23,6 +23,7 @@ import { buildLoomFileUrl } from "./ipc-transport";
 import { LoomInlineTextEditor } from "./LoomInlineTextEditor";
 import { renderLoomAssetPicker } from "./LoomUnifiedResourcePicker";
 import { isZhLocale, pickLocaleText } from "./locale-utils";
+import { scopeLoomHttpUrl } from "./loom-file-url";
 import { OPENBOT_COLOR_SCHEME_ATTRIBUTE, readOpenbotColorScheme } from "./openbot-color-scheme";
 import { DESIGNPOD_PRESENTATION_SAVED_EVENT, getDefaultNewPresentationHtml } from "./presentation";
 import type { LoomArtifactResource, LoomCanvasBackend, LoomPersonalAssetKind } from "./types";
@@ -1340,7 +1341,9 @@ function LoomArtifactPreview({
     const renderMode = presentation ? "presentation" : "canvas";
     const retrySuffix = retryAttempt > 0 ? `&try=${retryAttempt}` : "";
     const mtimeSuffix = savedMtimeMs > 0 ? `&m=${Math.floor(savedMtimeMs)}` : "";
-    const renderUrl = `/api/loom/agents/${encodeURIComponent(agentId)}/thumbnails/render?path=${encodeURIComponent(relPath)}&mode=${renderMode}&w=${requestedWebWidth}&v=3&rev=${thumbRevision}${mtimeSuffix}${srcQueryKey ? `&q=${encodeURIComponent(srcQueryKey)}` : ""}${retrySuffix}`;
+    const renderUrl = scopeLoomHttpUrl(
+      `/api/loom/agents/${encodeURIComponent(agentId)}/thumbnails/render?path=${encodeURIComponent(relPath)}&mode=${renderMode}&w=${requestedWebWidth}&v=3&rev=${thumbRevision}${mtimeSuffix}${srcQueryKey ? `&q=${encodeURIComponent(srcQueryKey)}` : ""}${retrySuffix}`,
+    );
 
     if (hasDesktopThumbnailBridge()) {
       const attemptCacheKey =
