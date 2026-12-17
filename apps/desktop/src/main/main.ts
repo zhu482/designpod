@@ -179,6 +179,7 @@ const updaterEnvironment = {
   prestageInBackground: process.platform === "darwin",
 };
 let hotWebRootOverride: (() => string) | undefined;
+let activeEffectiveVersion: () => string = () => app.getVersion();
 let hostScreen: HostScreen | undefined;
 markOnce("rk:main:module-evaluated");
 chooseLinuxKeyring();
@@ -367,7 +368,7 @@ function activateDesktopMonitoring(url: string | undefined, targetSession?: Sess
   stopMonitoringSession = () =>
     targetSession.cookies.removeListener("changed", refreshMonitoringUser);
   void configureDesktopMonitoring(fetchMonitoringConfig, {
-    version: app.getVersion(),
+    version: activeEffectiveVersion(),
     base: url,
     reportsErrors,
   });
@@ -642,6 +643,7 @@ app.whenReady().then(async () => {
       applicationName: app.name,
       applicationVersion: effectiveVersion,
       version: effectiveVersion,
+      copyright: "Copyright © 2026 DesignPod",
     });
   };
   syncAboutPanelVersion(app.getVersion());
@@ -664,6 +666,7 @@ app.whenReady().then(async () => {
         fetchFn: (url, init) => net.fetch(url, init),
       });
       bootRuntime = await hotUpdateManager.resolveBootRuntime();
+      activeEffectiveVersion = () => hotUpdateManager!.effectiveVersion();
       syncAboutPanelVersion(bootRuntime.version);
       hotWebRootOverride = () => hotUpdateManager!.activeRuntime().webDir;
     }
