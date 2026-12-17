@@ -1,5 +1,4 @@
-import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join } from "node:path";
 import type {
@@ -7,24 +6,14 @@ import type {
   DesignSystemImportInput,
   DesignSystemPatchInput,
 } from "@designpod/canvas-contracts/design-system";
-import {
-  getSharedLoomBrowserService,
-  sanitizeBrowserSessionId,
-} from "@designpod/studio-engine/browser/agent-browser-service";
-import type { WebEvalPayload } from "@designpod/studio-engine/design-system";
+import { sanitizeBrowserSessionId } from "@designpod/studio-engine/browser/agent-browser-service";
 import {
   DesignSystemReferencedError,
-  evidenceFromWebPayload,
-  extractImageEvidence,
-  extractVideoEvidence,
-  extractWebViaAgentBrowser,
+  extractDesignSystemAsset,
   LoomDesignSystemStore,
   localizeDesignSystemAsset,
   localizeDesignSystemSummary,
-  renderDesignSystemV3Markdown,
   resolveDesignSystemsMirrorBase,
-  WEB_EXTRACTION_DOM_SCRIPT,
-  writeTempMediaFile,
 } from "@designpod/studio-engine/design-system";
 import {
   assertOutboundHttpUrl,
@@ -39,6 +28,16 @@ export interface MountLoomDesignSystemRoutesDeps {
   readonly engineDataRoot: string;
   readonly requireActor: (c: Context) => Promise<Actor | null>;
   readonly findCanvasReferences?: (spaceId: string, designSystemId: string) => readonly string[];
+  readonly runPersonalAssetPrompt?: (
+    scope: { userId: string; spaceId: string },
+    prompt: string,
+    imagePaths?: readonly string[],
+    options?: {
+      model?: string | undefined;
+      maxTokens?: number | undefined;
+      reasoning?: "off" | "low" | "medium" | "high" | undefined;
+    },
+  ) => Promise<string>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -102,96 +101,6 @@ async function fetchImageUrlAsData(
   } catch {
     return null;
   }
-}
-
-function saveCoverBase64ToSpaceMedia(
-  engineDataRoot: string,
-  spaceId: string,
-  rawBase64: string | undefined,
-): string | undefined {
-  if (!rawBase64 || typeof rawBase64 !== "string") return undefined;
-  const trimmed = rawBase64.trim();
-  if (!trimmed) return undefined;
-  let ext = "jpg";
-  let cleanB64 = trimmed;
-  const dataUrlMatch = /^data:image\/([a-zA-Z0-9+.-]+);base64,([\s\S]+)$/.exec(trimmed);
-  if (dataUrlMatch) {
-    const rawExt = (dataUrlMatch[1] || "jpeg").toLowerCase();
-    ext = rawExt.includes("png") ? "png" : rawExt.includes("webp") ? "webp" : "jpg";
-    cleanB64 = dataUrlMatch[2] || "";
-  }
-  try {
-    const bytes = Buffer.from(cleanB64, "base64");
-    if (bytes.length < 256 || bytes.length > 15 * 1024 * 1024) return undefined;
-    const mediaDir = join(engineDataRoot, "design-systems", scopedSpaceKey(spaceId), "media");
-    mkdirSync(mediaDir, { recursive: true });
-    const filename = `ds-cover-${randomUUID().slice(0, 10)}.${ext}`;
-    writeFileSync(join(mediaDir, filename), bytes);
-    return `/api/loom/design-systems/media/${filename}`;
-  } catch {
-    return undefined;
-  }
-}
-
-function webEvalPayloadFromSnapshot(
-  snapshot: NonNullable<DesignSystemExtractInput["snapshot"]>,
-): WebEvalPayload {
-  const colors = Array.isArray(snapshot.colors) ? snapshot.colors : [];
-  const fonts = Array.isArray(snapshot.fonts) ? snapshot.fonts : [];
-  const bgCandidates = colors
-    .filter((c) => /背景|bg|surface|canvas/i.test(c.role))
-    .map((c) => ({ key: c.hex, weight: Math.max(10, c.count || 10) }));
-  const textCandidates = colors
-    .filter((c) => /文字|text|ink|正文|标题/i.test(c.role))
-    .map((c) => ({ key: c.hex, weight: Math.max(10, c.count || 10) }));
-  const ctaCandidates = colors
-    .filter((c) => /主色|按钮|强调|accent|cta|primary|brand/i.test(c.role))
-    .map((c) => ({ key: c.hex, weight: Math.max(10, c.count || 10) }));
-  const borderCandidates = colors
-    .filter((c) => /边框|border|line|分割/i.test(c.role))
-    .map((c) => ({ key: c.hex, weight: Math.max(5, c.count || 5) }));
-
-  const fallbackAll = colors.map((c, idx) => ({
-    key: c.hex,
-    weight: Math.max(5, c.count || (colors.length - idx) * 10),
-  }));
-  const backgrounds = bgCandidates.length > 0 ? bgCandidates : fallbackAll.slice(0, 3);
-  const texts = textCandidates.length > 0 ? textCandidates : fallbackAll.slice(0, 2);
-  const ctas = ctaCandidates.length > 0 ? ctaCandidates : fallbackAll.slice(0, 3);
-
-  const displayFonts = fonts
-    .filter((f) => /display|heading|title|h1|h2/i.test(f.role))
-    .map((f) => ({ key: f.family, weight: 20 }));
-  const bodyFonts = fonts
-    .filter((f) => /body|text|paragraph/i.test(f.role))
-    .map((f) => ({ key: f.family, weight: 20 }));
-  const monoFonts = fonts
-    .filter((f) => /mono|code/i.test(f.role))
-    .map((f) => ({ key: f.family, weight: 10 }));
-
-  return {
-    title: snapshot.title || snapshot.url,
-    url: snapshot.url,
-    bodyBg: backgrounds[0]?.key || "#FFFFFF",
-    backgrounds,
-    texts,
-    ctas,
-    borders: borderCandidates,
-    displayFonts:
-      displayFonts.length > 0
-        ? displayFonts
-        : fonts.slice(0, 1).map((f) => ({ key: f.family, weight: 15 })),
-    bodyFonts:
-      bodyFonts.length > 0
-        ? bodyFonts
-        : fonts.slice(0, 2).map((f) => ({ key: f.family, weight: 15 })),
-    monoFonts,
-    radii: { card: "16px", button: "9999px", input: "12px", image: "14px" },
-    shadows: ["0 10px 28px rgba(12, 18, 24, 0.08)"],
-    hasBackdropBlur: false,
-    motionMs: 140,
-    motionCurve: "ease-out",
-  };
 }
 
 export function mountLoomDesignSystemRoutes(
@@ -384,308 +293,72 @@ export function mountLoomDesignSystemRoutes(
     const body = await c.req.json().catch(() => ({}));
     if (!isRecord(body) || typeof body.mode !== "string") {
       return c.json(
-        { ok: false, error: "mode (url | browser-session | image | video) is required" },
+        { ok: false, error: "mode (url | browser-session | browser-snapshot | image | video | html) is required" },
         400,
       );
     }
     const input = body as unknown as DesignSystemExtractInput;
-    const captureMode = input.captureMode === "deep" ? "deep" : "quick";
-    const store = getStore(actor.spaceId);
-
-    try {
-      const coverImageUrl = saveCoverBase64ToSpaceMedia(
-        deps.engineDataRoot,
-        actor.spaceId,
-        input.coverBase64,
-      );
-
-      if (input.mode === "browser-snapshot") {
-        if (!input.snapshot?.url) {
-          return c.json(
-            { ok: false, error: "snapshot.url is required for browser-snapshot mode" },
-            400,
-          );
-        }
-        const start = Date.now();
-        // Run full v2.4 DOM extractor (CSS Color 4 + CTA scoring + radii + shadows + motion + real typography)
-        // when the URL is reachable, while keeping Electron's live cover screenshot & falling back cleanly
-        // to the live Electron snapshot for login-gated/intranet pages.
-        let evidence: ReturnType<typeof evidenceFromWebPayload>;
-        const isTestEnv = process.env.NODE_ENV === "test" || Boolean(process.env.VITEST);
-        try {
-          if (!isTestEnv && /^https?:\/\//i.test(input.snapshot.url)) {
-            const fullEvidence = await extractWebViaAgentBrowser(input.snapshot.url, {
-              captureMode,
-            });
-            evidence = {
-              ...fullEvidence,
-              title: input.snapshot.title || fullEvidence.title,
-            };
-          } else {
-            throw new Error("use snapshot");
-          }
-        } catch {
-          const webPayload = webEvalPayloadFromSnapshot(input.snapshot);
-          evidence = evidenceFromWebPayload(webPayload, Math.max(80, Date.now() - start), {
-            captureMode,
-          });
-        }
-        const v3Markdown = renderDesignSystemV3Markdown(evidence, {
-          name: input.name,
-          liveUrl: /^https?:\/\//i.test(input.snapshot.url) ? input.snapshot.url : undefined,
-          tags: input.tags ?? [pickLoomText(locale, "浏览器提取", "Browser extract")],
-        });
-        const asset = store.importMarkdown({
-          markdown: v3Markdown,
-          name: input.name,
-          source: input.snapshot.url,
-          ...(/^https?:\/\//i.test(input.snapshot.url) ? { liveUrl: input.snapshot.url } : {}),
-          ...(coverImageUrl
-            ? {
-                coverImageUrl,
-                previewFrames: [
-                  { url: coverImageUrl, label: pickLoomText(locale, "首屏 Hero", "Hero"), scrollRatio: 0 },
-                ],
-              }
-            : {}),
-        });
-        return c.json({ ok: true, asset }, 201);
-      }
-
-      if (input.mode === "browser-session") {
-        if (!input.sessionId) {
-          return c.json(
-            { ok: false, error: "sessionId is required for browser-session mode" },
-            400,
-          );
-        }
-        const start = Date.now();
-        const browserService = getSharedLoomBrowserService(deps.engineDataRoot);
-        const scopedId = scopedBrowserSessionId(actor.spaceId, input.sessionId);
-        const evaluated = await browserService.evaluateReadOnly<WebEvalPayload>(
-          scopedId,
-          `JSON.stringify(${WEB_EXTRACTION_DOM_SCRIPT})`,
-          locale,
-        );
-        let sessionCoverUrl = coverImageUrl;
-        if (!sessionCoverUrl) {
-          try {
-            const shot = await browserService.captureScreenshot(scopedId, {
-              fullPage: false,
-              actor: "user",
-              locale,
-            });
-            sessionCoverUrl = saveCoverBase64ToSpaceMedia(
-              deps.engineDataRoot,
-              actor.spaceId,
-              `data:image/png;base64,${shot.bytes.toString("base64")}`,
-            );
-          } catch {
-            // Cover screenshot is optional; never fail extraction
-          }
-        }
-        const evidence = evidenceFromWebPayload(
-          { ...evaluated.result, url: evaluated.url, title: evaluated.title },
-          Date.now() - start,
-          { captureMode },
-        );
-        const v3Markdown = renderDesignSystemV3Markdown(evidence, {
-          name: input.name,
-          liveUrl: /^https?:\/\//i.test(evaluated.url) ? evaluated.url : undefined,
-          tags: input.tags ?? [pickLoomText(locale, "浏览器提取", "Browser extract")],
-        });
-        const asset = store.importMarkdown({
-          markdown: v3Markdown,
-          name: input.name,
-          source: evaluated.url,
-          ...(/^https?:\/\//i.test(evaluated.url) ? { liveUrl: evaluated.url } : {}),
-          ...(sessionCoverUrl
-            ? {
-                coverImageUrl: sessionCoverUrl,
-                previewFrames: [
-                  { url: sessionCoverUrl, label: pickLoomText(locale, "首屏 Hero", "Hero"), scrollRatio: 0 },
-                ],
-              }
-            : {}),
-        });
-        return c.json({ ok: true, asset }, 201);
-      }
-
-      if (input.mode === "url") {
-        if (!input.url || !/^https?:\/\//i.test(input.url.trim())) {
-          return c.json({ ok: false, error: "Valid http(s) url is required" }, 400);
-        }
-        const targetUrl = input.url.trim();
-        let resolvedCoverUrl = coverImageUrl;
-        let fetchedCover: { base64: string; mime: string; filename: string } | null = null;
-        if (!resolvedCoverUrl && input.imageUrl && /^https?:\/\//i.test(input.imageUrl.trim())) {
-          fetchedCover = await fetchImageUrlAsData(input.imageUrl);
-          if (fetchedCover) {
-            resolvedCoverUrl = saveCoverBase64ToSpaceMedia(
-              deps.engineDataRoot,
-              actor.spaceId,
-              `data:${fetchedCover.mime};base64,${fetchedCover.base64}`,
-            );
-          }
-        }
-        let localShotPath: string | undefined;
-        let localShotUrl: string | undefined;
-        if (!resolvedCoverUrl) {
-          const mediaDir = join(
-            deps.engineDataRoot,
-            "design-systems",
-            scopedSpaceKey(actor.spaceId),
-            "media",
-          );
-          mkdirSync(mediaDir, { recursive: true });
-          const shotFilename = `ds-cover-${randomUUID().slice(0, 10)}.png`;
-          localShotPath = join(mediaDir, shotFilename);
-          localShotUrl = `/api/loom/design-systems/media/${shotFilename}`;
-        }
-        try {
-          const evidence = await extractWebViaAgentBrowser(targetUrl, {
-            captureMode,
-            ...(localShotPath ? { screenshotPath: localShotPath } : {}),
-          });
-          if (!resolvedCoverUrl && localShotPath && localShotUrl && existsSync(localShotPath)) {
-            resolvedCoverUrl = localShotUrl;
-          }
-          const v3Markdown = renderDesignSystemV3Markdown(evidence, {
-            name: input.name,
-            liveUrl: targetUrl,
-            tags: input.tags ?? [pickLoomText(locale, "网页提取", "Web extract")],
-          });
-          const asset = store.importMarkdown({
-            markdown: v3Markdown,
-            name: input.name,
-            source: targetUrl,
-            liveUrl: targetUrl,
-            ...(resolvedCoverUrl
-              ? {
-                  coverImageUrl: resolvedCoverUrl,
-                  previewFrames: [
-                    { url: resolvedCoverUrl, label: pickLoomText(locale, "首屏 Hero", "Hero"), scrollRatio: 0 },
-                  ],
-                }
-              : {}),
-          });
-          return c.json({ ok: true, asset }, 201);
-        } catch (webErr) {
-          // Graceful fallback: if live URL extraction fails (anti-bot / timeout), extract from cover screenshot
-          const fallbackImg =
-            fetchedCover ?? (input.imageUrl ? await fetchImageUrlAsData(input.imageUrl) : null);
-          if (!fallbackImg) throw webErr;
-          if (!resolvedCoverUrl) {
-            resolvedCoverUrl = saveCoverBase64ToSpaceMedia(
-              deps.engineDataRoot,
-              actor.spaceId,
-              `data:${fallbackImg.mime};base64,${fallbackImg.base64}`,
-            );
-          }
-          const temp = writeTempMediaFile(fallbackImg.base64, fallbackImg.filename);
-          try {
-            const evidence = await extractImageEvidence(temp.filePath, {
-              sourceLabel: targetUrl,
-              captureMode,
-            });
-            const v3Markdown = renderDesignSystemV3Markdown(evidence, {
-              name: input.name,
-              liveUrl: targetUrl,
-              tags: input.tags ?? [
-                pickLoomText(locale, "网页提取", "Web extract"),
-                pickLoomText(locale, "视觉降级提取", "Visual fallback"),
-              ],
-            });
-            const asset = store.importMarkdown({
-              markdown: v3Markdown,
-              name: input.name,
-              source: targetUrl,
-              liveUrl: targetUrl,
-              ...(resolvedCoverUrl
-                ? {
-                    coverImageUrl: resolvedCoverUrl,
-                    previewFrames: [
-                      { url: resolvedCoverUrl, label: pickLoomText(locale, "首屏 Hero", "Hero"), scrollRatio: 0 },
-                    ],
-                  }
-                : {}),
-            });
-            return c.json({ ok: true, asset }, 201);
-          } finally {
-            temp.cleanup();
-          }
-        }
-      }
-
-      if (input.mode === "image" || input.mode === "video") {
-        let base64Payload = input.base64;
-        let resolvedFilename = input.filename;
-        let resolvedCoverUrl = coverImageUrl;
-        if (!base64Payload && input.mode === "image" && input.imageUrl) {
-          const fetched = await fetchImageUrlAsData(input.imageUrl);
-          if (fetched) {
-            base64Payload = fetched.base64;
-            resolvedFilename = resolvedFilename || fetched.filename;
-            if (!resolvedCoverUrl) {
-              resolvedCoverUrl = saveCoverBase64ToSpaceMedia(
-                deps.engineDataRoot,
-                actor.spaceId,
-                `data:${fetched.mime};base64,${fetched.base64}`,
-              );
-            }
-          }
-        }
-        if (!base64Payload) {
-          return c.json({ ok: false, error: "base64 media payload or imageUrl is required" }, 400);
-        }
-        const temp = writeTempMediaFile(
-          base64Payload,
-          resolvedFilename || (input.mode === "image" ? "reference.png" : "reference.mp4"),
-        );
-        try {
-          const evidence =
-            input.mode === "image"
-              ? await extractImageEvidence(temp.filePath, {
-                  sourceLabel: resolvedFilename || "uploaded-image",
-                  captureMode,
-                })
-              : await extractVideoEvidence(temp.filePath, {
-                  sourceLabel: resolvedFilename || "uploaded-video",
-                  captureMode,
-                });
-          const v3Markdown = renderDesignSystemV3Markdown(evidence, {
-            name: input.name,
-            tags: input.tags ?? [
-              input.mode === "image"
-                ? pickLoomText(locale, "图片提取", "Image extract")
-                : pickLoomText(locale, "视频提取", "Video extract"),
-            ],
-          });
-          const asset = store.importMarkdown({
-            markdown: v3Markdown,
-            name: input.name,
-            source:
-              resolvedFilename || (input.mode === "image" ? "uploaded-image" : "uploaded-video"),
-            ...(resolvedCoverUrl
-              ? {
-                  coverImageUrl: resolvedCoverUrl,
-                  previewFrames: [
-                    {
-                      url: resolvedCoverUrl,
-                      label: pickLoomText(locale, "参考视觉", "Reference visual"),
-                      scrollRatio: 0,
-                    },
-                  ],
-                }
-              : {}),
-          });
-          return c.json({ ok: true, asset }, 201);
-        } finally {
-          temp.cleanup();
-        }
-      }
-
+    const allowedModes = new Set([
+      "url",
+      "browser-session",
+      "browser-snapshot",
+      "image",
+      "video",
+      "html",
+    ]);
+    if (!allowedModes.has(input.mode)) {
       return c.json({ ok: false, error: `Unsupported extract mode: ${String(input.mode)}` }, 400);
+    }
+    if (input.mode === "browser-snapshot" && !input.snapshot?.url) {
+      return c.json({ ok: false, error: "snapshot.url is required for browser-snapshot mode" }, 400);
+    }
+    if (input.mode === "browser-session" && !input.sessionId) {
+      return c.json({ ok: false, error: "sessionId is required for browser-session mode" }, 400);
+    }
+    if (input.mode === "url" && (!input.url || !/^https?:\/\//i.test(input.url.trim()))) {
+      return c.json({ ok: false, error: "Valid http(s) url is required" }, 400);
+    }
+    if (input.mode === "html" && !input.html?.trim()) {
+      return c.json({ ok: false, error: "html content is required for html mode" }, 400);
+    }
+    if ((input.mode === "image" || input.mode === "video") && !input.base64 && !(input.mode === "image" && input.imageUrl)) {
+      return c.json({ ok: false, error: "base64 media payload or imageUrl is required" }, 400);
+    }
+
+    const store = getStore(actor.spaceId);
+    try {
+      const result = await extractDesignSystemAsset({
+        store,
+        engineDataRoot: deps.engineDataRoot,
+        spaceKey: scopedSpaceKey(actor.spaceId),
+        input,
+        locale,
+        ...(input.mode === "browser-session" && input.sessionId
+          ? { scopedBrowserSessionId: scopedBrowserSessionId(actor.spaceId, input.sessionId) }
+          : {}),
+        browserActor: "user",
+        fetchImageUrl: fetchImageUrlAsData,
+        ...(deps.runPersonalAssetPrompt
+          ? {
+              runMultimodalPrompt: (prompt, imagePaths, options) =>
+                deps.runPersonalAssetPrompt!(
+                  { userId: actor.userId, spaceId: actor.spaceId },
+                  prompt,
+                  imagePaths,
+                  options,
+                ),
+            }
+          : {}),
+      });
+      return c.json(
+        {
+          ok: true,
+          asset: result.asset,
+          extractedDepth: result.extractedDepth,
+          ...(result.fallbackReason ? { fallbackReason: result.fallbackReason } : {}),
+        },
+        201,
+      );
     } catch (err) {
       return c.json(
         {

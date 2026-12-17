@@ -613,7 +613,7 @@ export const loomTools: ConnectorTool[] = [
         favorite: { type: "boolean" },
         rating: { type: "integer", minimum: 0, maximum: 5 },
         analysis_kind: { type: "string", enum: ["metadata", "prompt"] },
-        extract_from: { type: "string", enum: ["url", "browser", "image", "video"] },
+        extract_from: { type: "string", enum: ["url", "browser", "image", "video", "html"] },
         url: { type: "string" },
         session_id: { type: "string" },
         capture_mode: { type: "string", enum: ["quick", "deep"] },

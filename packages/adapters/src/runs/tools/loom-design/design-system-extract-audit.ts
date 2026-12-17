@@ -1,29 +1,18 @@
-import { execFile } from "node:child_process";
-import { randomUUID } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { basename, extname, join } from "node:path";
-import { promisify } from "node:util";
+import { existsSync, readFileSync } from "node:fs";
+import { extname } from "node:path";
+import type { DesignSystemExtractInput } from "@designpod/canvas-contracts/design-system";
 import { pickLoomText } from "@designpod/studio-engine";
-import {
-  getSharedLoomBrowserService,
-  sanitizeBrowserSessionId,
-} from "@designpod/studio-engine/browser/agent-browser-service";
-import type { LoomDesignSystemStore, WebEvalPayload } from "@designpod/studio-engine/design-system";
+import { sanitizeBrowserSessionId } from "@designpod/studio-engine/browser/agent-browser-service";
+import type {
+  DesignSystemMultimodalRunner,
+  LoomDesignSystemStore,
+} from "@designpod/studio-engine/design-system";
 import {
   auditDesignSystemMarkdown,
-  evidenceFromWebPayload,
-  extractImageEvidence,
-  extractVideoEvidence,
-  extractWebViaAgentBrowser,
-  renderDesignSystemV3Markdown,
-  renderDesignSystemV4Markdown,
-  WEB_EXTRACTION_DOM_SCRIPT,
+  extractDesignSystemAsset,
 } from "@designpod/studio-engine/design-system";
-import { resolveFfmpegBinary } from "@designpod/studio-engine/web-design";
 import type { RunContext } from "../../assembly/run-context.js";
 import type { getLoomServices, scopedKeyForRun } from "../run-tools-loom-shared.js";
-
-const execFileAsync = promisify(execFile);
 
 function cleanOptionalString(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
@@ -58,44 +47,57 @@ async function resolveInputMediaFile(
   return { absPath, relPath };
 }
 
-function copyImageToDesignSystemMedia(
-  engineDataRoot: string,
-  spaceKey: string,
-  absImagePath: string,
-): string | undefined {
-  try {
-    const mediaDir = join(engineDataRoot, "design-systems", spaceKey, "media");
-    mkdirSync(mediaDir, { recursive: true });
-    const rawExt = extname(absImagePath).toLowerCase();
-    const ext = rawExt && [".png", ".jpg", ".jpeg", ".webp"].includes(rawExt) ? rawExt : ".png";
-    const filename = `ds-cover-${randomUUID().slice(0, 10)}${ext}`;
-    copyFileSync(absImagePath, join(mediaDir, filename));
-    return `/api/loom/design-systems/media/${filename}`;
-  } catch {
-    return undefined;
-  }
-}
-
-async function extractVideoCoverToDesignSystemMedia(
-  engineDataRoot: string,
-  spaceKey: string,
-  absVideoPath: string,
-): Promise<string | undefined> {
-  try {
-    const ffmpegBin = (await resolveFfmpegBinary()) ?? "ffmpeg";
-    const mediaDir = join(engineDataRoot, "design-systems", spaceKey, "media");
-    mkdirSync(mediaDir, { recursive: true });
-    const filename = `ds-cover-${randomUUID().slice(0, 10)}.png`;
-    const outPath = join(mediaDir, filename);
-    await execFileAsync(
-      ffmpegBin,
-      ["-v", "error", "-y", "-i", absVideoPath, "-frames:v", "1", outPath],
-      { timeout: 15_000 },
-    );
-    return existsSync(outPath) ? `/api/loom/design-systems/media/${filename}` : undefined;
-  } catch {
-    return undefined;
-  }
+function buildChatMultimodalRunner(ctx: RunContext): DesignSystemMultimodalRunner | undefined {
+  if (!ctx.computer?.run) return undefined;
+  const computer = ctx.computer;
+  return async (prompt, imagePaths) => {
+    const images = (imagePaths ?? [])
+      .filter((p) => existsSync(p))
+      .slice(0, 4)
+      .map((p, idx) => {
+        const ext = extname(p).toLowerCase();
+        const mimeType =
+          ext === ".jpg" || ext === ".jpeg"
+            ? "image/jpeg"
+            : ext === ".webp"
+              ? "image/webp"
+              : "image/png";
+        return {
+          name: `frame-${idx + 1}${ext || ".png"}`,
+          mimeType,
+          data: readFileSync(p),
+        };
+      });
+    const chunks: string[] = [];
+    let doneText = "";
+    const subRunId = `ds-extract-${Date.now().toString(36)}`;
+    for await (const event of computer.run(
+      {
+        instructions:
+          "You are a senior web design system architect. Return ONLY the complete v6.0 DESIGN.md starting with --- YAML frontmatter.",
+        prompt,
+        currentTurnImages: images,
+        history: [],
+        tools: [],
+        allowSilentEmpty: true,
+        usageOperationKind: "answer",
+      },
+      {
+        operationId: subRunId,
+        traceId: subRunId,
+        spaceId: ctx.run.spaceId,
+        userId: ctx.run.userId,
+        botId: ctx.run.botId,
+        runId: subRunId,
+      },
+    )) {
+      if (event.type === "text" && event.text) chunks.push(event.text);
+      else if (event.type === "done" && typeof event.text === "string" && event.text.trim()) {
+        doneText = event.text;
+      }
+    }
+    return chunks.join("").trim() || doneText;
+  };
 }
 
 export async function extractCustomDesignSystem(input: {
@@ -111,6 +113,7 @@ export async function extractCustomDesignSystem(input: {
   const url = cleanOptionalString(args.url);
   const sessionId = cleanOptionalString(args.session_id);
   const filePathRaw = cleanOptionalString(args.file_path) ?? cleanOptionalString(args.path);
+  const inlineHtml = cleanOptionalString(args.html);
   const captureMode = args.capture_mode === "deep" ? "deep" : "quick";
   const name = cleanOptionalString(args.name);
 
@@ -118,271 +121,114 @@ export async function extractCustomDesignSystem(input: {
   if (!mode) {
     if (url) mode = "url";
     else if (sessionId) mode = "browser";
+    else if (inlineHtml) mode = "html";
     else if (filePathRaw) {
       const ext = extname(filePathRaw).toLowerCase();
-      mode = [".mp4", ".mov", ".webm", ".mkv"].includes(ext) ? "video" : "image";
+      if ([".html", ".htm"].includes(ext)) mode = "html";
+      else if ([".mp4", ".mov", ".webm", ".mkv"].includes(ext)) mode = "video";
+      else mode = "image";
     }
   }
+
+  let extractInput: DesignSystemExtractInput;
+  let localFilePath: string | undefined;
+  let sourceOverride: string | undefined;
+  let scopedSessionId: string | undefined;
 
   if (mode === "url") {
     if (!url || !/^https?:\/\//i.test(url)) {
       return { error: "A valid http(s) url is required to extract a design system from URL." };
     }
-    const mediaDir = join(services.engineDataRoot, "design-systems", scoped.spaceKey, "media");
-    mkdirSync(mediaDir, { recursive: true });
-    const shotFilename = `ds-cover-${randomUUID().slice(0, 10)}.png`;
-    const shotPath = join(mediaDir, shotFilename);
-    const evidence = await extractWebViaAgentBrowser(url, {
+    extractInput = {
+      mode: "url",
+      url,
       captureMode,
-      screenshotPath: shotPath,
-    });
-    const coverImageUrl = existsSync(shotPath)
-      ? `/api/loom/design-systems/media/${shotFilename}`
-      : undefined;
-    const webTags = [
-      pickLoomText(locale, "对话提取", "Chat Extract"),
-      pickLoomText(locale, "网页提取", "Web Extract"),
-    ];
-    const v4Markdown = renderDesignSystemV4Markdown(evidence, {
       ...(name ? { name } : {}),
-      liveUrl: url,
-      tags: webTags,
-    });
-    const asset = store.importMarkdown({
-      markdown: v4Markdown,
-      ...(name ? { name } : {}),
-      source: url,
-      liveUrl: url,
-      tags: webTags,
-      ...(coverImageUrl
-        ? {
-            coverImageUrl,
-            previewFrames: [
-              {
-                url: coverImageUrl,
-                label: pickLoomText(locale, "网页首屏视觉", "Webpage Hero Visual"),
-                scrollRatio: 0,
-              },
-            ],
-          }
-        : {}),
-    });
-    return {
-      ok: true,
-      savedTo: pickLoomText(locale, "个人资产库 · 设计规范", "Personal Library · Design Specs"),
-      asset: {
-        id: asset.id,
-        name: asset.name,
-        description: asset.description,
-        schemaVersion: asset.schemaVersion,
-        liveUrl: asset.liveUrl,
-        coverImageUrl: asset.coverImageUrl,
-        auditScore: asset.audit.totalScore,
-        allGatesPassed: asset.audit.gates.allPassed,
-        polarity: evidence.polarity,
-        palette: evidence.palette.slice(0, 6),
-        markdown: asset.markdown,
-      },
     };
-  }
-
-  if (mode === "browser") {
+  } else if (mode === "browser") {
     if (!sessionId) {
       return { error: "session_id is required to extract a design system from browser." };
     }
-    const start = Date.now();
-    const browserService = getSharedLoomBrowserService(services.engineDataRoot);
-    const scopedSessionId = `${sanitizeBrowserSessionId(scoped.spaceKey).slice(0, 16)}-${sanitizeBrowserSessionId(sessionId)}`;
-    const evaluated = await browserService.evaluateReadOnly<WebEvalPayload>(
-      scopedSessionId,
-      `JSON.stringify(${WEB_EXTRACTION_DOM_SCRIPT})`,
-      locale,
-    );
-    let coverImageUrl: string | undefined;
-    try {
-      const shot = await browserService.captureScreenshot(scopedSessionId, {
-        fullPage: false,
-        actor: "ai",
-        locale,
-      });
-      const mediaDir = join(services.engineDataRoot, "design-systems", scoped.spaceKey, "media");
-      mkdirSync(mediaDir, { recursive: true });
-      const filename = `ds-cover-${randomUUID().slice(0, 10)}.png`;
-      writeFileSync(join(mediaDir, filename), shot.bytes);
-      coverImageUrl = `/api/loom/design-systems/media/${filename}`;
-    } catch {
-      // Optional cover screenshot
-    }
-    const evidence = evidenceFromWebPayload(
-      { ...evaluated.result, url: evaluated.url, title: evaluated.title },
-      Date.now() - start,
-      { captureMode },
-    );
-    const browserTags = [
-      pickLoomText(locale, "对话提取", "Chat Extract"),
-      pickLoomText(locale, "浏览器提取", "Browser Extract"),
-    ];
-    const v4Markdown = renderDesignSystemV4Markdown(evidence, {
-      ...(name ? { name } : {}),
-      ...(evaluated.url ? { liveUrl: evaluated.url } : {}),
-      tags: browserTags,
-    });
-    const asset = store.importMarkdown({
-      markdown: v4Markdown,
-      ...(name ? { name } : {}),
-      ...(evaluated.url ? { source: evaluated.url, liveUrl: evaluated.url } : {}),
-      tags: browserTags,
-      ...(coverImageUrl
-        ? {
-            coverImageUrl,
-            previewFrames: [
-              {
-                url: coverImageUrl,
-                label: pickLoomText(locale, "浏览器视觉", "Browser Visual"),
-                scrollRatio: 0,
-              },
-            ],
-          }
-        : {}),
-    });
-    return {
-      ok: true,
-      savedTo: pickLoomText(locale, "个人资产库 · 设计规范", "Personal Library · Design Specs"),
-      asset: {
-        id: asset.id,
-        name: asset.name,
-        description: asset.description,
-        schemaVersion: asset.schemaVersion,
-        liveUrl: asset.liveUrl,
-        coverImageUrl: asset.coverImageUrl,
-        auditScore: asset.audit.totalScore,
-        allGatesPassed: asset.audit.gates.allPassed,
-        polarity: evidence.polarity,
-        palette: evidence.palette.slice(0, 6),
-        markdown: asset.markdown,
-      },
-    };
-  }
-
-  if (mode === "image") {
-    if (!filePathRaw) {
-      return { error: "file_path is required to extract a design system from image." };
-    }
-    const { absPath, relPath } = await resolveInputMediaFile(ctx, services, scoped, filePathRaw);
-    const evidence = await extractImageEvidence(absPath, {
-      sourceLabel: basename(absPath),
+    scopedSessionId = `${sanitizeBrowserSessionId(scoped.spaceKey).slice(0, 16)}-${sanitizeBrowserSessionId(sessionId)}`;
+    extractInput = {
+      mode: "browser-session",
+      sessionId,
       captureMode,
-    });
-    const imageTags = [
-      pickLoomText(locale, "对话提取", "Chat Extract"),
-      pickLoomText(locale, "图片提取", "Image Extract"),
-    ];
-    const v3Markdown = renderDesignSystemV3Markdown(evidence, {
       ...(name ? { name } : {}),
-      tags: imageTags,
-    });
-    const coverImageUrl = copyImageToDesignSystemMedia(
-      services.engineDataRoot,
-      scoped.spaceKey,
-      absPath,
-    );
-    const asset = store.importMarkdown({
-      markdown: v3Markdown,
-      ...(name ? { name } : {}),
-      source: relPath,
-      tags: imageTags,
-      ...(coverImageUrl
-        ? {
-            coverImageUrl,
-            previewFrames: [
-              {
-                url: coverImageUrl,
-                label: pickLoomText(locale, "参考视觉", "Reference Visual"),
-                scrollRatio: 0,
-              },
-            ],
-          }
-        : {}),
-    });
-    return {
-      ok: true,
-      savedTo: pickLoomText(locale, "个人资产库 · 设计规范", "Personal Library · Design Specs"),
-      asset: {
-        id: asset.id,
-        name: asset.name,
-        description: asset.description,
-        coverImageUrl: asset.coverImageUrl,
-        auditScore: asset.audit.totalScore,
-        allGatesPassed: asset.audit.gates.allPassed,
-        polarity: evidence.polarity,
-        palette: evidence.palette.slice(0, 6),
-        provenanceNote: evidence.provenanceNote,
-        markdown: asset.markdown,
-      },
     };
-  }
-
-  if (mode === "video") {
-    if (!filePathRaw) {
-      return { error: "file_path is required to extract a design system from video." };
+  } else if (mode === "html") {
+    if (!inlineHtml && !filePathRaw) {
+      return { error: "html content or file_path (.html) is required to extract from HTML." };
     }
-    const { absPath, relPath } = await resolveInputMediaFile(ctx, services, scoped, filePathRaw);
-    const evidence = await extractVideoEvidence(absPath, {
-      sourceLabel: basename(absPath),
+    if (filePathRaw) {
+      const resolved = await resolveInputMediaFile(ctx, services, scoped, filePathRaw);
+      localFilePath = resolved.absPath;
+      sourceOverride = resolved.relPath;
+    }
+    extractInput = {
+      mode: "html",
+      ...(inlineHtml ? { html: inlineHtml } : {}),
+      ...(sourceOverride ? { sourceLabel: sourceOverride } : {}),
       captureMode,
-    });
-    const videoTags = [
-      pickLoomText(locale, "对话提取", "Chat Extract"),
-      pickLoomText(locale, "视频提取", "Video Extract"),
-    ];
-    const v3Markdown = renderDesignSystemV3Markdown(evidence, {
       ...(name ? { name } : {}),
-      tags: videoTags,
-    });
-    const coverImageUrl = await extractVideoCoverToDesignSystemMedia(
-      services.engineDataRoot,
-      scoped.spaceKey,
-      absPath,
-    );
-    const asset = store.importMarkdown({
-      markdown: v3Markdown,
+    };
+  } else if (mode === "image" || mode === "video") {
+    if (!filePathRaw) {
+      return { error: `file_path is required to extract a design system from ${mode}.` };
+    }
+    const resolved = await resolveInputMediaFile(ctx, services, scoped, filePathRaw);
+    localFilePath = resolved.absPath;
+    sourceOverride = resolved.relPath;
+    extractInput = {
+      mode,
+      captureMode,
       ...(name ? { name } : {}),
-      source: relPath,
-      tags: videoTags,
-      ...(coverImageUrl
-        ? {
-            coverImageUrl,
-            previewFrames: [
-              {
-                url: coverImageUrl,
-                label: pickLoomText(locale, "关键帧视觉", "Keyframe Visual"),
-                scrollRatio: 0,
-              },
-            ],
-          }
-        : {}),
-    });
+    };
+  } else {
     return {
-      ok: true,
-      savedTo: pickLoomText(locale, "个人资产库 · 设计规范", "Personal Library · Design Specs"),
-      asset: {
-        id: asset.id,
-        name: asset.name,
-        description: asset.description,
-        coverImageUrl: asset.coverImageUrl,
-        auditScore: asset.audit.totalScore,
-        allGatesPassed: asset.audit.gates.allPassed,
-        polarity: evidence.polarity,
-        palette: evidence.palette.slice(0, 6),
-        provenanceNote: evidence.provenanceNote,
-        markdown: asset.markdown,
-      },
+      error:
+        "Specify extract_from ('url' | 'browser' | 'image' | 'video' | 'html') with url, session_id, file_path, or html.",
     };
   }
 
+  const runMultimodalPrompt =
+    captureMode === "deep" ? buildChatMultimodalRunner(ctx) : undefined;
+  const result = await extractDesignSystemAsset({
+    store,
+    engineDataRoot: services.engineDataRoot,
+    spaceKey: scoped.spaceKey,
+    input: extractInput,
+    ...(locale ? { locale } : {}),
+    ...(localFilePath ? { localFilePath } : {}),
+    ...(sourceOverride ? { sourceOverride } : {}),
+    ...(scopedSessionId ? { scopedBrowserSessionId: scopedSessionId } : {}),
+    browserActor: "ai",
+    extraTags: [pickLoomText(locale, "对话提取", "Chat Extract")],
+    ...(runMultimodalPrompt ? { runMultimodalPrompt } : {}),
+  });
+
+  const { asset, evidence, extractedDepth, fallbackReason } = result;
   return {
-    error:
-      "Specify extract_from ('url' | 'browser' | 'image' | 'video') with url, session_id, or file_path.",
+    ok: true,
+    savedTo: pickLoomText(locale, "个人资产库 · 设计规范", "Personal Library · Design Specs"),
+    extractedDepth,
+    ...(fallbackReason ? { fallbackReason } : {}),
+    asset: {
+      id: asset.id,
+      name: asset.name,
+      description: asset.description,
+      schemaVersion: asset.schemaVersion,
+      depth: asset.depth,
+      granularity: asset.granularity,
+      ...(asset.liveUrl ? { liveUrl: asset.liveUrl } : {}),
+      ...(asset.coverImageUrl ? { coverImageUrl: asset.coverImageUrl } : {}),
+      auditScore: asset.audit.totalScore,
+      allGatesPassed: asset.audit.gates.allPassed,
+      polarity: evidence.polarity,
+      palette: evidence.palette.slice(0, 6),
+      provenanceNote: evidence.provenanceNote,
+      markdown: asset.markdown,
+    },
   };
 }
 

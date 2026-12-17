@@ -150,8 +150,78 @@ describe("loom design-system HTTP routes", () => {
     expect(extractJson.asset.audit.gates.visualizerFlatCoreOk).toBe(true);
   });
 
-  it("extracts a v2.4 design system from live browser-snapshot into user extracted list", async () => {
-    const { app } = createTestApp();
+  it("extracts a v6 visual design system from live browser-snapshot and supports HTML quick/deep extraction", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "loom-ds-routes-deep-"));
+    tempDirs.push(dir);
+    const app = new Hono();
+    const actor = {
+      userId: "u-test",
+      spaceId: "space-alpha",
+      role: "owner",
+    } as unknown as Actor;
+    const validDeepV6 = `---
+version: "alpha"
+schema: "loom.design-system/v6"
+schema_version: "6.0"
+depth: "full"
+granularity: "site"
+name: "HTML Deep Spec"
+description: "Warm editorial landing system."
+polarity: "light"
+acts_total: 4
+aesthetic_summary: "Warm paper editorial system with disciplined negative space."
+aesthetic_summary_zh: "暖纸白社论风官网规范，留白充沛。"
+tags: ["editorial", "社论风", "暖纸白"]
+colors:
+  background: "#F8F6F2"
+  on-background: "#161514"
+  surface: "#FFFFFF"
+  on-surface: "#161514"
+  on-surface-variant: "#66625C"
+  primary: "#161514"
+  on-primary: "#F8F6F2"
+  outline: "#E6E1D8"
+typography:
+  display-xl: { fontFamily: "Cormorant Garamond, serif", fontSize: "68px", fontWeight: 400, lineHeight: 1.05 }
+  headline-lg: { fontFamily: "Cormorant Garamond, serif", fontSize: "38px", fontWeight: 400, lineHeight: 1.15 }
+  body-md: { fontFamily: "Inter, sans-serif", fontSize: "16px", fontWeight: 400, lineHeight: 1.65 }
+  label-sm: { fontFamily: "Inter, sans-serif", fontSize: "12px", fontWeight: 500, lineHeight: 1.4 }
+rounded:
+  none: "0px"
+  md: "8px"
+  full: "9999px"
+motion:
+  micro: { duration: "180ms", delay: "0ms", timingFunction: "cubic-bezier(0.22, 1, 0.36, 1)" }
+---
+
+## 1. GLOBAL WORLD KERNEL
+\`\`\`css
+:root { --surface-base: #F8F6F2; --ink-primary: #161514; }
+\`\`\`
+
+## 2. MODULAR SELF-CONTAINED ACTS
+
+### Act 1 [CORE | role: hero | span: 1.0vh | y_px: [0, 900]]
+Editorial hero using \`var(--surface-base)\`.
+
+### Act 2 [CORE | role: gallery | span: 1.0vh | y_px: [900, 1800]]
+Asymmetric gallery using \`var(--ink-primary)\`.
+
+### Act 3 [SWAP | role: manifesto | span: 0.8vh | y_px: [1800, 2520]]
+Typography manifesto using \`var(--surface-base)\`.
+
+### Act 4 [CORE | role: footer | span: 0.6vh | y_px: [2520, 3060]]
+Footer portal using \`var(--ink-primary)\`.
+
+## 3. ELASTICITY & CROSS-TEMPLATE REMIX CONTRACT
+Acts 1, 2, 4 form the core spine.
+`;
+    mountLoomDesignSystemRoutes(app, {
+      engineDataRoot: dir,
+      requireActor: async () => actor,
+      runPersonalAssetPrompt: async () => validDeepV6,
+    });
+
     const snapRes = await app.request("/api/loom/design-systems/extract", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -177,16 +247,47 @@ describe("loom design-system HTTP routes", () => {
     expect(snapRes.status).toBe(201);
     const snapJson = (await snapRes.json()) as {
       ok: boolean;
+      extractedDepth: string;
       asset: {
         id: string;
         name: string;
+        schemaVersion: string;
+        depth: string;
+        granularity: string;
         isPreset: boolean;
         audit: { gates: { allPassed: boolean } };
       };
     };
     expect(snapJson.ok).toBe(true);
+    expect(snapJson.extractedDepth).toBe("visual");
+    expect(snapJson.asset.schemaVersion).toBe("6.0");
+    expect(snapJson.asset.depth).toBe("visual");
+    expect(snapJson.asset.granularity).toBe("site");
     expect(snapJson.asset.isPreset).toBe(false);
     expect(snapJson.asset.name).toBe("Linear Features");
     expect(snapJson.asset.audit.gates.allPassed).toBe(true);
+
+    // HTML deep mode -> full v6 capsule via runPersonalAssetPrompt
+    const htmlDeepRes = await app.request("/api/loom/design-systems/extract", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        mode: "html",
+        captureMode: "deep",
+        name: "HTML Deep Spec",
+        html: "<!doctype html><html><head><style>:root{--surface-base:#F8F6F2;--ink-primary:#161514;}</style></head><body><h1>Studio</h1></body></html>",
+      }),
+    });
+    expect(htmlDeepRes.status).toBe(201);
+    const htmlDeepJson = (await htmlDeepRes.json()) as {
+      ok: boolean;
+      extractedDepth: string;
+      asset: { schemaVersion: string; depth: string; audit: { gates: { allPassed: boolean } } };
+    };
+    expect(htmlDeepJson.ok).toBe(true);
+    expect(htmlDeepJson.extractedDepth).toBe("full");
+    expect(htmlDeepJson.asset.schemaVersion).toBe("6.0");
+    expect(htmlDeepJson.asset.depth).toBe("full");
+    expect(htmlDeepJson.asset.audit.gates.allPassed).toBe(true);
   });
 });

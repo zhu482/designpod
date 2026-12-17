@@ -954,7 +954,9 @@ export class LoomDesignSystemStore {
         markdown,
       });
     const resolvedGranularity = parsed.v3?.granularity || "site";
-    const resolvedAestheticSummary = parsed.v3?.aestheticSummary;
+    const resolvedAestheticSummary =
+      parsed.v3?.aestheticSummary ||
+      (description && description.length >= 10 ? description : undefined);
     const created: DesignSystemAsset = {
       id,
       name,

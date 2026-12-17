@@ -16,6 +16,11 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { normalizeFigmaNodeId } from "@designpod/canvas-contracts/figma-clipboard";
 import type { LoomFigmaImportResult, LoomFigmaInventory } from "@designpod/canvas-contracts/ipc";
+import {
+  evidenceFromWebPayload,
+  renderDesignSystemV6VisualMarkdown,
+  type WebEvalPayload,
+} from "../design-system/preprocessors.js";
 import type { FigDecodedNode, FigPaintColor } from "./fig-decode.js";
 import { decodeFigFile } from "./fig-decode.js";
 import type { FigDecodeResult } from "./fig-types.js";
@@ -240,6 +245,17 @@ function buildInventory(
   };
 }
 
+function normalizeHex6(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const clean = raw.trim().replace(/^#/, "");
+  if (/^[0-9a-fA-F]{6}$/.test(clean)) return `#${clean.toUpperCase()}`;
+  if (/^[0-9a-fA-F]{8}$/.test(clean)) return `#${clean.slice(0, 6).toUpperCase()}`;
+  if (/^[0-9a-fA-F]{3}$/.test(clean)) {
+    return `#${clean[0]}${clean[0]}${clean[1]}${clean[1]}${clean[2]}${clean[2]}`.toUpperCase();
+  }
+  return null;
+}
+
 function buildFigmaDesignSystemMarkdown(args: {
   label: string;
   inventory: LoomFigmaInventory;
@@ -247,7 +263,6 @@ function buildFigmaDesignSystemMarkdown(args: {
   tokens: ReturnType<typeof extractTokens>;
 }): string {
   const { label, inventory, nodes, tokens } = args;
-  const primaryColors = tokens.colors.slice(0, 10);
   const autoLayoutFrames = nodes.filter((n) => n.autoLayout && n.box && n.box.w >= 40).slice(0, 12);
   const components = Array.from(
     new Set(
@@ -260,32 +275,143 @@ function buildFigmaDesignSystemMarkdown(args: {
     ),
   ).slice(0, 20);
 
-  return [
-    `# ${label} Design System`,
+  const bgWeights = new Map<string, number>();
+  const textWeights = new Map<string, number>();
+  const ctaWeights = new Map<string, number>();
+  const borderWeights = new Map<string, number>();
+  const displayFonts = new Map<string, number>();
+  const bodyFonts = new Map<string, number>();
+  const monoFonts = new Map<string, number>();
+  const bump = (m: Map<string, number>, key: string | null, w: number) => {
+    if (!key) return;
+    m.set(key, (m.get(key) ?? 0) + w);
+  };
+
+  let largestFrameBg: string | undefined;
+  let largestFrameArea = 0;
+  let measuredH1Size = 0;
+  let measuredBodySize = 0;
+
+  for (const node of nodes) {
+    const area = node.box ? Math.max(1, node.box.w * node.box.h) : 100;
+    const isText = node.type === "TEXT";
+    const isButtonLike = /btn|button|cta|primary|action|submit/i.test(node.name);
+    for (const fill of node.fills ?? []) {
+      if (!fill.color) continue;
+      const hex = normalizeHex6(toHexColor(fill.color, fill.opacity));
+      if (!hex) continue;
+      if (isText) {
+        bump(textWeights, hex, Math.max(10, Math.min(80, (node.characters || "").length || 20)));
+      } else {
+        bump(bgWeights, hex, Math.round(Math.sqrt(area)));
+        if (isButtonLike) bump(ctaWeights, hex, 40);
+        if ((node.type === "FRAME" || node.type === "CANVAS") && area > largestFrameArea) {
+          largestFrameArea = area;
+          largestFrameBg = hex;
+        }
+      }
+    }
+    for (const stroke of node.strokes ?? []) {
+      if (!stroke.color) continue;
+      const hex = normalizeHex6(toHexColor(stroke.color, stroke.opacity));
+      bump(borderWeights, hex, 5);
+    }
+    if (isText && node.fontName?.family) {
+      const fam = node.fontName.family.trim();
+      const fs = node.fontSize || 16;
+      if (/mono|code/i.test(fam)) {
+        bump(monoFonts, fam, 5);
+      } else if (fs >= 24) {
+        bump(displayFonts, fam, 10);
+        if (fs > measuredH1Size) measuredH1Size = Math.round(fs);
+      } else {
+        bump(bodyFonts, fam, 4);
+        if (!measuredBodySize && fs >= 12 && fs <= 20) measuredBodySize = Math.round(fs);
+      }
+    }
+  }
+
+  const toRanked = (m: Map<string, number>) =>
+    [...m.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8)
+      .map(([key, weight]) => ({ key, weight }));
+
+  const fallbackColors = tokens.colors
+    .map((c) => ({ key: normalizeHex6(c.value), weight: c.count * 15 }))
+    .filter((c): c is { key: string; weight: number } => Boolean(c.key));
+  const backgrounds = bgWeights.size > 0 ? toRanked(bgWeights) : fallbackColors.slice(0, 4);
+  const texts = textWeights.size > 0 ? toRanked(textWeights) : fallbackColors.slice(0, 3);
+  const ctas = ctaWeights.size > 0 ? toRanked(ctaWeights) : fallbackColors.slice(0, 4);
+  const topRadius = tokens.radii[0]?.value;
+  const radiusPx = topRadius !== undefined ? `${Math.round(topRadius)}px` : "12px";
+
+  const payload: WebEvalPayload = {
+    title: label,
+    url: `figma://${sanitizeSlug(label)}`,
+    bodyBg: largestFrameBg || backgrounds[0]?.key || "#FFFFFF",
+    backgrounds,
+    texts,
+    ctas,
+    borders: toRanked(borderWeights),
+    displayFonts:
+      displayFonts.size > 0
+        ? toRanked(displayFonts)
+        : inventory.fonts.slice(0, 1).map((f) => ({ key: f.family, weight: 15 })),
+    bodyFonts:
+      bodyFonts.size > 0
+        ? toRanked(bodyFonts)
+        : inventory.fonts.slice(0, 2).map((f) => ({ key: f.family, weight: 15 })),
+    monoFonts: toRanked(monoFonts),
+    ...(measuredH1Size || measuredBodySize
+      ? {
+          measuredTypography: {
+            ...(measuredH1Size ? { h1Size: `${measuredH1Size}px`, h1Weight: 600 } : {}),
+            ...(measuredBodySize ? { bodySize: `${measuredBodySize}px` } : {}),
+          },
+        }
+      : {}),
+    radii: {
+      card: radiusPx,
+      button: radiusPx,
+      input: radiusPx,
+      image: radiusPx,
+    },
+    shadows: [],
+    hasBackdropBlur: false,
+    motionMs: 180,
+    motionCurve: "cubic-bezier(0.22, 1, 0.36, 1)",
+  };
+
+  const evidence = evidenceFromWebPayload(payload, 10, { captureMode: "quick" });
+  const baseV6 = renderDesignSystemV6VisualMarkdown(
+    {
+      ...evidence,
+      source: `figma:${label}`,
+      provenanceNote: `Imported from Figma (${inventory.format}, ${inventory.nodeCount} nodes, ${inventory.frameCount} frames, ${inventory.componentCount} components).`,
+    },
+    {
+      name: `${label} Design System`,
+      tags: ["Figma", "设计稿提取"],
+    },
+  );
+
+  const figmaAppendix = [
     "",
-    "## 1. Visual Overview & Origin",
-    `- Imported from Figma (${inventory.format}, ${inventory.nodeCount} nodes, ${inventory.frameCount} frames, ${inventory.componentCount} components).`,
-    "- Follow the extracted color palette, typography scale, AutoLayout spacing rhythm, and surface radii verbatim when generating new screens or iterations.",
+    "## 12. Figma AutoLayout & Component Inventory",
     "",
-    "## 2. Color Palette & Tokens",
-    ...(primaryColors.length
-      ? primaryColors.map(
-          (c, idx) =>
-            `- Color ${idx + 1}: \`${c.value}\` (used ${c.count}×${c.sampleNode ? `, e.g. ${c.sampleNode}` : ""})`,
-        )
-      : ["- Neutral monochrome surface palette."]),
-    "",
-    "## 3. Typography Scale",
+    `- **Source**: Imported from Figma (${inventory.format}, ${inventory.nodeCount} nodes, ${inventory.frameCount} frames, ${inventory.componentCount} components).`,
     ...(tokens.typography.length
-      ? tokens.typography.slice(0, 12).map((t) => `- \`${t.value}\` (${t.count}×)`)
-      : inventory.fonts.length
-        ? inventory.fonts.map((f) => `- ${f.family} (${f.styles.join(", ")})`)
-        : ["- System Sans UI"]),
-    "",
-    "## 4. Layout & AutoLayout Rhythm",
+      ? [
+          `- **Measured Text Styles**: ${tokens.typography
+            .slice(0, 8)
+            .map((t) => `\`${t.value}\` (${t.count}×)`)
+            .join(", ")}`,
+        ]
+      : []),
     ...(tokens.spacing.length
       ? [
-          `- Primary gaps: ${tokens.spacing
+          `- **Primary AutoLayout Gaps**: ${tokens.spacing
             .slice(0, 8)
             .map((s) => `${s.value}px`)
             .join(", ")}`,
@@ -293,22 +419,28 @@ function buildFigmaDesignSystemMarkdown(args: {
       : []),
     ...(tokens.radii.length
       ? [
-          `- Corner radii: ${tokens.radii
+          `- **Measured Corner Radii**: ${tokens.radii
             .slice(0, 8)
             .map((r) => `${r.value}px`)
             .join(", ")}`,
         ]
       : []),
     ...(autoLayoutFrames.length
-      ? autoLayoutFrames.map((n) => `- ${n.name}: ${formatAutoLayoutSummary(n)}`)
-      : ["- Fixed-position layout frames."]),
-    "",
-    "## 5. Component Inventory",
+      ? autoLayoutFrames.map((n) => `- **Frame \`${n.name}\`**: ${formatAutoLayoutSummary(n)}`)
+      : []),
     ...(components.length
-      ? components.map((c) => `- ${c}`)
-      : ["- Derived from imported Figma frame hierarchy."]),
+      ? [`- **Components (${components.length})**: ${components.join(", ")}`]
+      : []),
     "",
   ].join("\n");
+
+  const fmEnd = baseV6.indexOf("\n---\n");
+  if (fmEnd !== -1) {
+    const fmPart = baseV6.slice(0, fmEnd + 5);
+    const bodyPart = baseV6.slice(fmEnd + 5);
+    return `${fmPart}\n# ${label} Design System\n${bodyPart}${figmaAppendix}`;
+  }
+  return `# ${label} Design System\n\n${baseV6}${figmaAppendix}`;
 }
 
 function renderDesignContext(args: {

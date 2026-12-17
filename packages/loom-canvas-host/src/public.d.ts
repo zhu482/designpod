@@ -354,9 +354,13 @@ export declare function parsePresentationDeck(
   rawHtml: string,
   fallbackTitle?: string,
 ): LoomPresentationDeck;
+export interface BuildSingleSlideDocumentOptions {
+  readonly mode?: "edit" | "present" | undefined;
+}
 export declare function buildSingleSlideDocument(
   deck: Pick<LoomPresentationDeck, "headMarkup" | "aspectRatio">,
   slide: LoomPresentationSlide,
+  options?: BuildSingleSlideDocumentOptions,
 ): string;
 export declare function buildPrintableDeckHtml(deck: LoomPresentationDeck): string;
 export declare function extractSlideFromSingleDocument(

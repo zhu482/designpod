@@ -65,7 +65,17 @@ export interface LoomPresentationDeck {
   stageStyleAttr?: string | undefined;
   /** True when the source deck's `<main class="loom-deck-stage">` carries authored `.loom-deck-stage` CSS rules (such as slide canvas background/tokens). */
   hasDeckStage?: boolean | undefined;
+  /** Non-navigation authored `<script>` tags from `<body>` preserved for Present mode and save round-trips. */
+  bodyScripts?: readonly string[] | undefined;
   slides: LoomPresentationSlide[];
+}
+
+export interface BuildSingleSlideDocumentOptions {
+  /**
+   * - `"edit"` (default): static framed canvas for the Windcraft editor, thumbnails, and next-slide preview.
+   * - `"present"`: live presentation playback preserving CSS transitions/keyframes, delayed active-class entry, and authored body scripts.
+   */
+  readonly mode?: "edit" | "present" | undefined;
 }
 
 function escapeAttr(value: string): string {
@@ -140,6 +150,57 @@ function collectHeadMarkup(doc: Document): string {
       .join("\n");
   }
   return joined;
+}
+
+const ANIMATION_OR_VISUAL_SCRIPT_RE =
+  /\b(?:gsap|ScrollTrigger|Chart|echarts|THREE|lottie|anime|confetti|canvas|getContext|requestAnimationFrame|IntersectionObserver|animate|keyframe|counter|countUp|strokeDashoffset|setInterval|setTimeout)\b/i;
+
+const DECK_NAV_ONLY_SCRIPT_RE =
+  /(?:ArrowRight|ArrowLeft|PageDown|PageUp|data-deck-next|data-deck-prev|\.loom-slide)/;
+
+/**
+ * Collects authored `<script>` tags placed inside `<body>` (outside individual slide `<section>`s)
+ * so animation, chart, counter, and canvas scripts survive parse -> edit -> save and play in Present mode,
+ * while skipping Loom's own runtime nav script and pure keyboard-only slide switchers.
+ */
+function collectBodyScripts(doc: Document, slideElements: readonly Element[]): string[] {
+  const slideSet = new Set<Element>(slideElements);
+  const insideSlide = (node: Element): boolean => {
+    let cur: Element | null = node.parentElement;
+    while (cur) {
+      if (slideSet.has(cur)) return true;
+      cur = cur.parentElement;
+    }
+    return false;
+  };
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const script of Array.from(doc.body.querySelectorAll("script"))) {
+    if (
+      script.hasAttribute("data-loom-deck-runtime") ||
+      script.hasAttribute("data-loom-slide-canvas") ||
+      script.hasAttribute("data-loom-present-motion")
+    ) {
+      continue;
+    }
+    if (insideSlide(script)) continue;
+    const src = script.getAttribute("src")?.trim() || "";
+    const text = script.textContent || "";
+    if (!src) {
+      const trimmed = text.trim();
+      if (!trimmed) continue;
+      // Drop pure deck-navigation-only scripts that would duplicate Loom's own runtime switcher
+      if (DECK_NAV_ONLY_SCRIPT_RE.test(trimmed) && !ANIMATION_OR_VISUAL_SCRIPT_RE.test(trimmed)) {
+        continue;
+      }
+    }
+    const html = script.outerHTML;
+    if (!seen.has(html)) {
+      seen.add(html);
+      out.push(html);
+    }
+  }
+  return out;
 }
 
 function resolveAspectRatioId(doc: Document): LoomPresentationAspectRatioId {
@@ -344,6 +405,7 @@ export function parsePresentationDeck(
   const aspectRatio = resolveAspectRatioId(doc);
   const headMarkup = collectHeadMarkup(doc);
   const candidates = detectSlideElements(doc);
+  const bodyScripts = collectBodyScripts(doc, candidates);
 
   const htmlClassAttr = (doc.documentElement.getAttribute("class") || "").trim();
   const htmlStyleAttr = extractPreservedBodyStyle(doc.documentElement.getAttribute("style"));
@@ -433,6 +495,7 @@ export function parsePresentationDeck(
       ...(stageClassAttr ? { stageClassAttr } : {}),
       ...(stageStyleAttr ? { stageStyleAttr } : {}),
       ...(hasDeckStage ? { hasDeckStage: true } : {}),
+      ...(bodyScripts.length > 0 ? { bodyScripts } : {}),
       slides,
     };
   }
@@ -490,14 +553,21 @@ export function buildSingleSlideDocument(
     | "stageClassAttr"
     | "stageStyleAttr"
     | "hasDeckStage"
+    | "bodyScripts"
   >,
   slide: LoomPresentationSlide,
+  options?: BuildSingleSlideDocumentOptions,
 ): string {
+  const isPresent = options?.mode === "present";
   const { width, height } = getPresentationAspectRatio(deck.aspectRatio);
   const sizedBody = resizeSlideBodyHtml(slide.bodyHtml, width, height);
   const hasRootWrapper = /data-loom-slide-root\s*=/.test(sizedBody);
   const activeClasses = resolveDeckActiveClasses(deck.headMarkup);
-  const rootClass = ["loom-slide", ...activeClasses, slide.classAttr].filter(Boolean).join(" ");
+  // In Present mode, defer adding active classes by one animation frame so CSS entry transitions
+  // and `.loom-slide.is-active` / `.active` animations actually trigger on every slide change.
+  const rootClass = isPresent
+    ? ["loom-slide", slide.classAttr].filter(Boolean).join(" ")
+    : ["loom-slide", ...activeClasses, slide.classAttr].filter(Boolean).join(" ");
   const extraStyle = slide.styleAttr ? `${escapeAttr(slide.styleAttr)};` : "";
   const slideKey = slide.loomSlideAttr?.trim() || "1";
   const slideContent = hasRootWrapper
@@ -517,12 +587,59 @@ export function buildSingleSlideDocument(
   const htmlExtraAttrs = formatPreservedHtmlAttrs(deck);
   const bodyClass = deck.bodyClassAttr ? ` class="${escapeAttr(deck.bodyClassAttr)}"` : "";
   const bodyCustomStyle = deck.bodyStyleAttr ? `${escapeAttr(deck.bodyStyleAttr)};` : "";
-  return `<!DOCTYPE html>
-<html lang="zh-CN"${htmlExtraAttrs}>
-<head>
-  <meta charset="utf-8" />
-  ${deck.headMarkup}
-  <style data-loom-slide-canvas="1">
+  const canvasStyleRules = isPresent
+    ? `
+    :where(html, body) {
+      background: #ffffff;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: ${width}px;
+      height: ${height}px;
+      overflow: hidden;
+      display: block;
+    }
+    [data-loom-slide-stage],
+    [data-loom-slide-shell],
+    [data-loom-slide-root] {
+      width: ${width}px;
+      height: ${height}px;
+      box-sizing: border-box;
+    }
+    [data-loom-slide-stage] {
+      position: relative !important;
+      display: block !important;
+      margin: 0 !important;
+      box-shadow: none !important;
+    }
+    @keyframes loomPresentSlideFade {
+      from {
+        opacity: 0.01;
+        transform: translate3d(0, 6px, 0);
+      }
+      to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+      }
+    }
+    :where([data-loom-slide-shell], [data-loom-slide-root]) {
+      position: relative;
+      inset: auto;
+      display: block;
+      animation: loomPresentSlideFade 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    :where([data-loom-present-entered="1"]) {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      :where([data-loom-slide-shell], [data-loom-slide-root]) {
+        animation: none;
+      }
+    }`
+    : `
     :where(html, body) {
       background: #ffffff;
     }
@@ -563,11 +680,55 @@ export function buildSingleSlideDocument(
     }
     :where([data-loom-slide-shell], [data-loom-slide-root]) {
       display: block;
+    }`;
+
+  const presentScripts = isPresent
+    ? [
+        `<script data-loom-present-motion="1">
+(function () {
+  var el = document.querySelector("[data-loom-slide-shell], [data-loom-slide-root]");
+  if (!el) return;
+  var activeClasses = ${JSON.stringify(activeClasses)};
+  function activate() {
+    for (var i = 0; i < activeClasses.length; i++) {
+      el.classList.add(activeClasses[i]);
     }
+    el.setAttribute("data-loom-present-entered", "1");
+    try {
+      window.dispatchEvent(new CustomEvent("loom:slide-enter", { detail: { slide: el } }));
+    } catch (e) {}
+  }
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    activate();
+    return;
+  }
+  void el.offsetWidth;
+  requestAnimationFrame(function () {
+    requestAnimationFrame(activate);
+  });
+  window.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" || e.key === "ArrowRight" || e.key === "ArrowLeft" || e.key === "PageDown" || e.key === "PageUp") {
+      try {
+        window.parent.postMessage({ type: "loom-slide-keydown", key: e.key }, "*");
+      } catch (err) {}
+    }
+  });
+})();
+</script>`,
+        ...(deck.bodyScripts ?? []),
+      ].join("\n")
+    : "";
+
+  return `<!DOCTYPE html>
+<html lang="zh-CN"${htmlExtraAttrs}>
+<head>
+  <meta charset="utf-8" />
+  ${deck.headMarkup}
+  <style data-loom-slide-canvas="1">${canvasStyleRules}
   </style>
 </head>
 <body${bodyClass} style="${bodyCustomStyle}margin:0;padding:0;width:${width}px;height:${height}px;overflow:hidden;display:block;">
-${inner}
+${inner}${presentScripts ? `\n${presentScripts}` : ""}
 </body>
 </html>`;
 }
@@ -918,7 +1079,7 @@ ${slideSections}
       fitSlides();
       show(index);
     })();
-  </script>
+  </script>${deck.bodyScripts && deck.bodyScripts.length > 0 ? `\n${deck.bodyScripts.join("\n")}` : ""}
 </body>
 </html>
 `;

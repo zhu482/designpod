@@ -1138,9 +1138,16 @@ export function parseDesignSystemMarkdown(markdown: string): DesignSystemParsedV
     const rawGranularity = String(frontmatter.granularity || "").trim().toLowerCase();
     const resolvedGranularity: DesignSystemGranularity =
       rawGranularity === "section" ? "section" : "site";
-    const resolvedAestheticSummary =
+    const aesEn =
       (typeof frontmatter.aesthetic_summary === "string" && frontmatter.aesthetic_summary.trim()) ||
       (typeof frontmatter.aestheticSummary === "string" && frontmatter.aestheticSummary.trim()) ||
+      "";
+    const aesZh =
+      (typeof frontmatter.aesthetic_summary_zh === "string" &&
+        frontmatter.aesthetic_summary_zh.trim()) ||
+      "";
+    const resolvedAestheticSummary =
+      (aesZh && aesEn ? `${aesZh} ${aesEn}` : aesZh || aesEn) ||
       (typeof frontmatter.tone === "string" && frontmatter.tone.trim()) ||
       undefined;
     const extraMoodTags = Array.isArray(rawFm.mood_tags)

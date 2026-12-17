@@ -347,6 +347,7 @@ function cloneDeckState(deck: LoomPresentationDeck): LoomPresentationDeck {
     ...(deck.stageClassAttr ? { stageClassAttr: deck.stageClassAttr } : {}),
     ...(deck.stageStyleAttr ? { stageStyleAttr: deck.stageStyleAttr } : {}),
     ...(deck.hasDeckStage ? { hasDeckStage: true } : {}),
+    ...(deck.bodyScripts && deck.bodyScripts.length > 0 ? { bodyScripts: [...deck.bodyScripts] } : {}),
     slides: deck.slides.map((slide) => ({ ...slide })),
   };
 }
@@ -1234,6 +1235,21 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
       }
     };
 
+    const handleForwardedPresentKey = (event: MessageEvent<unknown>) => {
+      if (propsRef.current.isActive === false || !presentModeRef.current) return;
+      if (
+        typeof event.data === "object" &&
+        event.data !== null &&
+        (event.data as { type?: unknown }).type === "loom-slide-keydown"
+      ) {
+        const key = String((event.data as { key?: unknown }).key || "");
+        if (key === "Escape") setPresentMode(false);
+        else if (key === "ArrowRight" || key === "PageDown") stepSlide(1);
+        else if (key === "ArrowLeft" || key === "PageUp") stepSlide(-1);
+      }
+    };
+    window.addEventListener("message", handleForwardedPresentKey);
+
     const stopWatch = startExternalFileWatcherWith(propsRef.current.presentationPort, {
       agentId: () => propsRef.current.agentId,
       serverId: () => propsRef.current.serverId,
@@ -1304,6 +1320,7 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
     return () => {
       stopWatch();
       window.removeEventListener("keydown", handlePresentKeyDown);
+      window.removeEventListener("message", handleForwardedPresentKey);
       if (saveTimerRef.current !== null) clearTimeout(saveTimerRef.current);
       if (thumbTimerRef.current !== null) clearTimeout(thumbTimerRef.current);
       if (thumbUnlockTimerRef.current !== null) clearTimeout(thumbUnlockTimerRef.current);
@@ -1575,7 +1592,10 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
   };
 
   const presentSlideDoc = React.useMemo(
-    () => (presentMode && activeSlide ? buildSingleSlideDocument(deck, activeSlide) : ""),
+    () =>
+      presentMode && activeSlide
+        ? buildSingleSlideDocument(deck, activeSlide, { mode: "present" })
+        : "",
     [presentMode, activeSlide, deck],
   );
 
@@ -2301,7 +2321,7 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
                     }}
                   >
                     <SlideStageFrame
-                      className="loom-ppt-player-iframe"
+                      className="loom-ppt-player-iframe loom-ppt-player-iframe--interactive"
                       html={presentSlideDoc}
                       title={props.fileName}
                       style={{

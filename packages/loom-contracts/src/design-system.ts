@@ -402,10 +402,14 @@ export interface DesignSystemBrowserSnapshotInput {
 }
 
 export interface DesignSystemExtractInput {
-  readonly mode: "url" | "browser-session" | "browser-snapshot" | "image" | "video";
+  readonly mode: "url" | "browser-session" | "browser-snapshot" | "image" | "video" | "html";
   readonly url?: string;
   /** Optional remote image URL (for image extraction without base64 upload or fallback cover). */
   readonly imageUrl?: string;
+  /** Inline HTML source for extracting a design system directly from a generated webpage. */
+  readonly html?: string;
+  /** Optional label/path describing the extraction source (e.g., workspace HTML path). */
+  readonly sourceLabel?: string;
   readonly sessionId?: string;
   readonly snapshot?: DesignSystemBrowserSnapshotInput;
   readonly coverBase64?: string;
@@ -415,6 +419,112 @@ export interface DesignSystemExtractInput {
   readonly name?: string;
   readonly captureMode?: DesignSystemCaptureMode;
   readonly tags?: readonly string[];
+}
+
+export interface DesignSystemCanvasCardSnapshot {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly source: string;
+  readonly schemaVersion?: "2.4" | "3.0" | "4.0" | "6.0";
+  readonly depth?: DesignSystemDepth;
+  readonly granularity?: DesignSystemGranularity;
+  readonly coverImageUrl?: string;
+  readonly brandIconUrl?: string;
+  readonly displayFont: string;
+  readonly bodyFont: string;
+  readonly auditScore: number;
+  readonly previewTheme: {
+    readonly isDark: boolean;
+    readonly background: string;
+    readonly surface: string;
+    readonly ink: string;
+    readonly mutedInk: string;
+    readonly primary: string;
+    readonly onPrimary: string;
+    readonly border: string;
+    readonly dots: readonly string[];
+  };
+}
+
+function isHexDarkLuminance(hex: string | undefined): boolean | null {
+  if (!hex) return null;
+  const clean = hex.trim().replace(/^#/, "");
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return null;
+  const r = Number.parseInt(clean.slice(0, 2), 16) / 255;
+  const g = Number.parseInt(clean.slice(2, 4), 16) / 255;
+  const b = Number.parseInt(clean.slice(4, 6), 16) / 255;
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return lum < 0.36;
+}
+
+/**
+ * Single source of truth for building a Canvas Design System Card snapshot & preview theme
+ * from a compiled `DesignSystemAsset` (shared by BrowserCanvasNode & BrowserDetailWorkspace).
+ */
+export function buildDesignSystemPreviewSnapshot(
+  asset: DesignSystemAsset,
+): DesignSystemCanvasCardSnapshot {
+  const light = asset.parsed.colors.light;
+  const dark = asset.parsed.colors.dark;
+  const topAccents = Object.values(asset.parsed.colors.topLevel).filter((v) =>
+    /^#[0-9A-Fa-f]{6}$/.test(v),
+  );
+  const explicitPolarity = asset.parsed.v3?.polarity;
+  const bgLumDark = isHexDarkLuminance(light.background || dark.background);
+  const isDark =
+    explicitPolarity === "dark"
+      ? true
+      : explicitPolarity === "light"
+        ? false
+        : bgLumDark !== null
+          ? bgLumDark
+          : /dark|obsidian-beam|metal-beams/i.test(String(asset.parsed.materials.archetype || "")) ||
+            /dark|暗黑/i.test(`${asset.name} ${asset.tags.join(" ")}`);
+  const active = isDark ? dark : light;
+  const dots = Array.from(
+    new Set(
+      [active.primary, ...topAccents, active.secondary, active.surface, active.background].filter(
+        (v): v is string => Boolean(v && /^#[0-9A-Fa-f]{6}$/.test(v)),
+      ),
+    ),
+  ).slice(0, 5);
+
+  const typo = asset.parsed.typography;
+  const displayFont =
+    typo["display-xl"]?.fontFamily ||
+    typo["display-md"]?.fontFamily ||
+    typo["headline-lg"]?.fontFamily ||
+    Object.values(typo)[0]?.fontFamily ||
+    "Inter";
+  const bodyFont = typo["body-md"]?.fontFamily || typo["body-lg"]?.fontFamily || "Inter";
+
+  return {
+    id: asset.id,
+    name: asset.name,
+    description: asset.description,
+    source: asset.source,
+    ...(asset.schemaVersion ? { schemaVersion: asset.schemaVersion } : {}),
+    ...(asset.depth ? { depth: asset.depth } : {}),
+    ...(asset.granularity ? { granularity: asset.granularity } : {}),
+    ...(asset.coverImageUrl ? { coverImageUrl: asset.coverImageUrl } : {}),
+    ...(asset.brandIconUrl ? { brandIconUrl: asset.brandIconUrl } : {}),
+    displayFont,
+    bodyFont,
+    auditScore: asset.audit.totalScore,
+    previewTheme: {
+      isDark,
+      background: active.background || (isDark ? "#0C0D10" : "#F5F5F7"),
+      surface: active.surface || (isDark ? "#17181E" : "#FFFFFF"),
+      ink: active["on-background"] || (isDark ? "#F5F5F7" : "#141518"),
+      mutedInk: active["on-surface-variant"] || (isDark ? "#9EA3B0" : "#6C727B"),
+      primary: active.primary || (isDark ? "#FFFFFF" : "#141518"),
+      onPrimary: active["on-primary"] || (isDark ? "#0C0D10" : "#FFFFFF"),
+      border:
+        active["outline-variant"] || (isDark ? "rgba(255,255,255,0.14)" : "rgba(12,18,24,0.10)"),
+      dots,
+    },
+  };
 }
 
 export interface DesignSystemImportInput {

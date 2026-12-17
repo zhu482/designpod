@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
 import type {
+  DesignSystemBrowserSnapshotInput,
   DesignSystemCaptureMode,
   DesignSystemCompositionSpec,
   DesignSystemDensity,
@@ -886,12 +887,385 @@ export function evidenceFromWebPayload(
   };
 }
 
+export interface WebDeepStructureSection {
+  readonly index: number;
+  readonly tag: string;
+  readonly idOrClass: string;
+  readonly yStart: number;
+  readonly yEnd: number;
+  readonly heightPx: number;
+  readonly bgHex?: string;
+  readonly heading?: string;
+  readonly layoutHint: string;
+  readonly imageCount: number;
+  readonly buttonCount: number;
+}
+
+export interface WebDeepStructureBundle {
+  readonly url: string;
+  readonly title: string;
+  readonly scrollHeight: number;
+  readonly viewportHeight: number;
+  readonly heightVh: number;
+  readonly cssRootVars: Readonly<Record<string, string>>;
+  readonly motionLibs: readonly string[];
+  readonly keyframeNames: readonly string[];
+  readonly sections: readonly WebDeepStructureSection[];
+  readonly inlineScriptHints: readonly string[];
+}
+
+export interface WebDeepCaptureResult {
+  readonly evidence: ExtractedDesignEvidence;
+  readonly structure?: WebDeepStructureBundle;
+  readonly framePaths: readonly string[];
+}
+
+/**
+ * Compact browser script that extracts scroll-act structure, CSS custom properties,
+ * motion libraries, and section y_px coordinates for `captureMode: "deep"` v6 full distillation.
+ */
+export const WEB_DEEP_STRUCTURE_SCRIPT = `(() => {
+  const vh = window.innerHeight || 900;
+  const scrollHeight = Math.min(16000, Math.max(document.documentElement.scrollHeight || 0, document.body?.scrollHeight || 0, vh));
+  const rootStyle = getComputedStyle(document.documentElement);
+  const cssRootVars = {};
+  try {
+    for (const sheet of Array.from(document.styleSheets)) {
+      let rules;
+      try { rules = sheet.cssRules; } catch { continue; }
+      for (const rule of Array.from(rules || [])) {
+        if (rule.selectorText && /:root|html|body/i.test(rule.selectorText) && rule.style) {
+          for (let i = 0; i < rule.style.length; i++) {
+            const prop = rule.style[i];
+            if (prop && prop.startsWith("--") && Object.keys(cssRootVars).length < 48) {
+              const val = rootStyle.getPropertyValue(prop).trim() || rule.style.getPropertyValue(prop).trim();
+              if (val) cssRootVars[prop] = val.slice(0, 80);
+            }
+          }
+        }
+      }
+    }
+  } catch {}
+  const keyframeNames = [];
+  try {
+    for (const sheet of Array.from(document.styleSheets)) {
+      let rules;
+      try { rules = sheet.cssRules; } catch { continue; }
+      for (const rule of Array.from(rules || [])) {
+        if (rule.type === 7 && rule.name && keyframeNames.length < 24) keyframeNames.push(rule.name);
+      }
+    }
+  } catch {}
+  const motionLibs = [];
+  const win = window;
+  if (win.gsap) motionLibs.push("GSAP");
+  if (win.ScrollTrigger) motionLibs.push("ScrollTrigger");
+  if (win.Lenis) motionLibs.push("Lenis");
+  if (win.THREE) motionLibs.push("Three.js");
+  if (document.querySelector("[data-aos]")) motionLibs.push("AOS");
+  if (document.querySelector("[data-framer-appear-id], [data-framer-name]")) motionLibs.push("Framer-Motion");
+
+  const candidates = Array.from(document.querySelectorAll("header, nav, main > section, main > div, body > section, section, footer"))
+    .filter((el) => {
+      const r = el.getBoundingClientRect();
+      return r.width >= window.innerWidth * 0.55 && r.height >= 80 && r.height <= scrollHeight * 0.85;
+    });
+  const sections = [];
+  const seenRanges = [];
+  for (const el of candidates) {
+    if (sections.length >= 12) break;
+    const r = el.getBoundingClientRect();
+    const yStart = Math.max(0, Math.round(r.top + window.scrollY));
+    const yEnd = Math.round(r.bottom + window.scrollY);
+    if (seenRanges.some(([s, e]) => Math.abs(s - yStart) < 60 && Math.abs(e - yEnd) < 80)) continue;
+    seenRanges.push([yStart, yEnd]);
+    const cs = getComputedStyle(el);
+    const headingEl = el.querySelector("h1, h2, h3");
+    const gridCols = cs.display === "grid" && cs.gridTemplateColumns !== "none" ? cs.gridTemplateColumns.split(" ").length : 0;
+    const layoutHint = cs.display === "grid"
+      ? ("grid-" + gridCols + "col")
+      : cs.display === "flex"
+        ? ("flex-" + cs.flexDirection)
+        : "block";
+    sections.push({
+      index: sections.length,
+      tag: el.tagName.toLowerCase(),
+      idOrClass: (el.id || String(el.className || "").split(/\\s+/).slice(0, 2).join(".")).slice(0, 48),
+      yStart,
+      yEnd,
+      heightPx: Math.round(r.height),
+      bgHex: cs.backgroundColor && cs.backgroundColor !== "rgba(0, 0, 0, 0)" ? cs.backgroundColor : undefined,
+      heading: (headingEl?.textContent || "").replace(/\\s+/g, " ").trim().slice(0, 60) || undefined,
+      layoutHint,
+      imageCount: el.querySelectorAll("img, video, svg, canvas").length,
+      buttonCount: el.querySelectorAll("button, a").length,
+    });
+  }
+  const inlineScriptHints = Array.from(document.querySelectorAll("script:not([src])"))
+    .map((s) => (s.textContent || "").trim())
+    .filter((t) => /IntersectionObserver|requestAnimationFrame|scroll|gsap|transform|clip-path/i.test(t))
+    .slice(0, 3)
+    .map((t) => t.slice(0, 600));
+  return {
+    url: location.href,
+    title: document.title || "",
+    scrollHeight,
+    viewportHeight: vh,
+    heightVh: Math.round((scrollHeight / vh) * 10) / 10,
+    cssRootVars,
+    motionLibs,
+    keyframeNames,
+    sections,
+    inlineScriptHints,
+  };
+})()`;
+
+/**
+ * Normalizes a lightweight Electron/Browser DOM snapshot into a `WebEvalPayload`
+ * so snapshot-based extraction shares the exact same evidence compiler as live DOM extraction.
+ */
+export function webEvalPayloadFromSnapshot(
+  snapshot: DesignSystemBrowserSnapshotInput,
+): WebEvalPayload {
+  const colors = Array.isArray(snapshot.colors) ? snapshot.colors : [];
+  const fonts = Array.isArray(snapshot.fonts) ? snapshot.fonts : [];
+  const bgCandidates = colors
+    .filter((c) => /背景|bg|surface|canvas/i.test(c.role))
+    .map((c) => ({ key: c.hex, weight: Math.max(10, c.count || 10) }));
+  const textCandidates = colors
+    .filter((c) => /文字|text|ink|正文|标题/i.test(c.role))
+    .map((c) => ({ key: c.hex, weight: Math.max(10, c.count || 10) }));
+  const ctaCandidates = colors
+    .filter((c) => /主色|按钮|强调|accent|cta|primary|brand/i.test(c.role))
+    .map((c) => ({ key: c.hex, weight: Math.max(10, c.count || 10) }));
+  const borderCandidates = colors
+    .filter((c) => /边框|border|line|分割/i.test(c.role))
+    .map((c) => ({ key: c.hex, weight: Math.max(5, c.count || 5) }));
+
+  const fallbackAll = colors.map((c, idx) => ({
+    key: c.hex,
+    weight: Math.max(5, c.count || (colors.length - idx) * 10),
+  }));
+  const backgrounds = bgCandidates.length > 0 ? bgCandidates : fallbackAll.slice(0, 3);
+  const texts = textCandidates.length > 0 ? textCandidates : fallbackAll.slice(0, 2);
+  const ctas = ctaCandidates.length > 0 ? ctaCandidates : fallbackAll.slice(0, 3);
+
+  const displayFonts = fonts
+    .filter((f) => /display|heading|title|h1|h2/i.test(f.role))
+    .map((f) => ({ key: f.family, weight: 20 }));
+  const bodyFonts = fonts
+    .filter((f) => /body|text|paragraph/i.test(f.role))
+    .map((f) => ({ key: f.family, weight: 20 }));
+  const monoFonts = fonts
+    .filter((f) => /mono|code/i.test(f.role))
+    .map((f) => ({ key: f.family, weight: 10 }));
+
+  return {
+    title: snapshot.title || snapshot.url,
+    url: snapshot.url,
+    bodyBg: backgrounds[0]?.key || "#FFFFFF",
+    backgrounds,
+    texts,
+    ctas,
+    borders: borderCandidates,
+    displayFonts:
+      displayFonts.length > 0 ? displayFonts : fonts[0] ? [{ key: fonts[0].family, weight: 20 }] : [],
+    bodyFonts:
+      bodyFonts.length > 0 ? bodyFonts : fonts[1] ? [{ key: fonts[1].family, weight: 20 }] : [],
+    monoFonts,
+    radii: { card: "14px", button: "10px", input: "10px", image: "12px" },
+    shadows: [],
+    hasBackdropBlur: /玻璃|blur|glass|frosted/i.test(snapshot.layoutSummary || ""),
+    motionMs: 180,
+    motionCurve: "cubic-bezier(0.22, 1, 0.36, 1)",
+  };
+}
+
+/**
+ * Deterministic, zero-dependency design-system evidence extraction directly from raw HTML
+ * (e.g. a newly generated Canvas webpage card or local `.html` file).
+ */
+export function extractHtmlEvidence(
+  html: string,
+  options?: {
+    readonly sourceLabel?: string;
+    readonly name?: string;
+    readonly captureMode?: DesignSystemCaptureMode;
+  },
+): ExtractedDesignEvidence {
+  const start = Date.now();
+  const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
+  const title =
+    options?.name?.trim() ||
+    (titleMatch?.[1] ? titleMatch[1].replace(/\s+/g, " ").trim() : undefined) ||
+    options?.sourceLabel ||
+    "Generated Webpage";
+
+  const styleBlocks = Array.from(html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi))
+    .map((m) => m[1] ?? "")
+    .join("\n");
+
+  const varMap = new Map<string, string>();
+  for (const m of styleBlocks.matchAll(/(--[a-zA-Z0-9_-]+)\s*:\s*([^;}\n]+)/g)) {
+    const key = m[1]!.toLowerCase();
+    const val = m[2]!.trim();
+    if (!varMap.has(key)) varMap.set(key, val);
+  }
+
+  const pickHexVar = (patterns: readonly RegExp[]): string | undefined => {
+    for (const pat of patterns) {
+      for (const [k, v] of varMap) {
+        if (pat.test(k)) {
+          const hexM = /#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})\b/.exec(v);
+          if (hexM) {
+            const raw = hexM[1]!;
+            return raw.length === 3
+              ? `#${raw[0]}${raw[0]}${raw[1]}${raw[1]}${raw[2]}${raw[2]}`.toUpperCase()
+              : `#${raw}`.toUpperCase();
+          }
+        }
+      }
+    }
+    return undefined;
+  };
+
+  const allHexCounts = new Map<string, number>();
+  for (const m of styleBlocks.matchAll(/#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})\b/g)) {
+    const raw = m[1]!;
+    const hex =
+      raw.length === 3
+        ? `#${raw[0]}${raw[0]}${raw[1]}${raw[1]}${raw[2]}${raw[2]}`.toUpperCase()
+        : `#${raw}`.toUpperCase();
+    if (!UA_DEFAULT_COLORS.has(hex)) {
+      allHexCounts.set(hex, (allHexCounts.get(hex) ?? 0) + 1);
+    }
+  }
+  const rankedHexes = Array.from(allHexCounts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .map(([key, weight]) => ({ key, weight: weight * 20 }));
+
+  const bgHex =
+    pickHexVar([/^--(surface-base|bg|background|canvas|ground|page-bg)$/]) ??
+    rankedHexes[0]?.key ??
+    "#FFFFFF";
+  const surfaceHex = pickHexVar([/^--(surface-subtle|surface|card-bg|panel|surface-card)$/]);
+  const inkHex = pickHexVar([/^--(ink-primary|ink|text|text-primary|foreground|fg|on-background)$/]);
+  const mutedInkHex = pickHexVar([/^--(ink-muted|text-muted|muted|secondary-ink|on-surface-variant)$/]);
+  const accentHex = pickHexVar([/^--(surface-accent|accent|primary|brand|cta|accent-1)$/]);
+  const borderHex = pickHexVar([/^--(hairline|border|outline|divider|line)$/]);
+
+  const extractFont = (patterns: readonly RegExp[]): string | undefined => {
+    for (const pat of patterns) {
+      for (const [k, v] of varMap) {
+        if (pat.test(k)) {
+          const first = v
+            .split(",")[0]
+            ?.trim()
+            .replace(/^["']|["']$/g, "");
+          if (first && !/^(system-ui|sans-serif|serif|monospace)$/i.test(first)) return first;
+        }
+      }
+    }
+    return undefined;
+  };
+  const cssFonts: Array<{ key: string; weight: number }> = [];
+  for (const m of styleBlocks.matchAll(/font-family\s*:\s*([^;}\n]+)/gi)) {
+    const first = m[1]!
+      .split(",")[0]
+      ?.trim()
+      .replace(/^["']|["']$/g, "");
+    if (first && !/^var\(|^(system-ui|-apple-system|sans-serif|serif|monospace)$/i.test(first)) {
+      cssFonts.push({ key: first, weight: 15 });
+    }
+  }
+  const displayFont = extractFont([/display|serif|heading|title/]) ?? cssFonts[0]?.key;
+  const bodyFont = extractFont([/body|sans|text/]) ?? cssFonts[1]?.key ?? cssFonts[0]?.key;
+  const monoFont = extractFont([/mono|code/]);
+
+  const radiusVal =
+    varMap.get("--radius-base") ??
+    /border-radius\s*:\s*([0-9.]+(?:px|rem))/i.exec(styleBlocks)?.[1] ??
+    "12px";
+  const hasBackdropBlur = /backdrop-filter\s*:\s*[^;]*blur\(/i.test(styleBlocks);
+  const keyframesCount = (styleBlocks.match(/@keyframes\s+/gi) ?? []).length;
+  const hasVideo = /<video\b/i.test(html);
+  const hasCanvas = /<canvas\b/i.test(html);
+  const hasStickyHeader = /position\s*:\s*(?:sticky|fixed)/i.test(styleBlocks);
+
+  const payload: WebEvalPayload = {
+    title,
+    url: options?.sourceLabel || "local-html",
+    bodyBg: bgHex,
+    backgrounds: [
+      { key: bgHex, weight: 1000 },
+      ...(surfaceHex ? [{ key: surfaceHex, weight: 400 }] : []),
+      ...rankedHexes.slice(0, 6),
+    ],
+    texts: [
+      ...(inkHex ? [{ key: inkHex, weight: 500 }] : []),
+      ...(mutedInkHex ? [{ key: mutedInkHex, weight: 200 }] : []),
+      ...rankedHexes.filter((h) => h.key !== bgHex).slice(0, 4),
+    ],
+    ctas: [
+      ...(accentHex ? [{ key: accentHex, weight: 400 }] : []),
+      ...rankedHexes.filter((h) => h.key !== bgHex && h.key !== surfaceHex).slice(0, 3),
+    ],
+    borders: borderHex ? [{ key: borderHex, weight: 100 }] : [],
+    displayFonts: displayFont ? [{ key: displayFont, weight: 30 }] : [],
+    bodyFonts: bodyFont ? [{ key: bodyFont, weight: 30 }] : [],
+    monoFonts: monoFont ? [{ key: monoFont, weight: 10 }] : [],
+    radii: {
+      card: radiusVal,
+      button: radiusVal,
+      input: radiusVal,
+      image: radiusVal,
+    },
+    shadows: Array.from(styleBlocks.matchAll(/box-shadow\s*:\s*([^;}\n]+)/gi))
+      .map((m) => m[1]!.trim())
+      .filter((s) => s !== "none")
+      .slice(0, 2),
+    hasBackdropBlur,
+    motionMs: 220,
+    motionCurve: varMap.get("--ease-editorial") || "cubic-bezier(0.22, 1, 0.36, 1)",
+    motionSignals: {
+      keyframesCount,
+      hasVideo,
+      hasCanvas,
+      hasStickyHeader,
+    },
+  };
+
+  return {
+    ...evidenceFromWebPayload(payload, Math.max(5, Date.now() - start), {
+      captureMode: options?.captureMode ?? "quick",
+    }),
+    source: options?.sourceLabel || "local-html",
+    provenanceNote: `Direct HTML CSS/DOM capture (${options?.sourceLabel || "inline-html"}, ${Math.max(5, Date.now() - start)}ms).`,
+  };
+}
+
 export async function extractWebViaAgentBrowser(
   url: string,
   options?: { captureMode?: DesignSystemCaptureMode; screenshotPath?: string },
 ): Promise<ExtractedDesignEvidence> {
+  const res = await extractWebDeepCaptureViaAgentBrowser(url, {
+    captureMode: options?.captureMode ?? "quick",
+    ...(options?.screenshotPath ? { screenshotPath: options.screenshotPath } : {}),
+  });
+  return res.evidence;
+}
+
+export async function extractWebDeepCaptureViaAgentBrowser(
+  url: string,
+  options?: {
+    captureMode?: DesignSystemCaptureMode;
+    screenshotPath?: string;
+    deepFramesDir?: string;
+  },
+): Promise<WebDeepCaptureResult> {
   const start = Date.now();
-  const sessionId = `loom-ds-${Date.now().toString(36)}`;
+  const isDeep = options?.captureMode === "deep";
+  const sessionId = `loom-ds-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   const run = async (args: string[]): Promise<{ ok: boolean; stdout: string; stderr: string }> => {
     try {
       const { stdout, stderr } = await execFileAsync(
@@ -905,23 +1279,61 @@ export async function extractWebViaAgentBrowser(
       return { ok: false, stdout: e.stdout ?? "", stderr: e.stderr ?? e.message ?? "" };
     }
   };
+  const parseJsonStdout = <T>(raw: string): T => {
+    const trimmed = raw.trim();
+    const outer = trimmed.startsWith('"') ? JSON.parse(trimmed) : trimmed;
+    return (typeof outer === "string" ? JSON.parse(outer) : outer) as T;
+  };
+
   try {
     await run(["set", "viewport", "1440", "900"]);
     const openRes = await run(["open", url]);
     if (!openRes.ok) {
       throw new Error(openRes.stderr.trim() || "Failed to open URL in agent-browser");
     }
-    await run(["wait", "1600"]);
+    await run(["wait", isDeep ? "2000" : "1600"]);
     const evalRes = await run(["eval", `JSON.stringify(${WEB_EXTRACTION_DOM_SCRIPT})`]);
     if (options?.screenshotPath) {
       await run(["screenshot", options.screenshotPath]);
     }
-    const rawStdout = evalRes.stdout.trim();
-    const parsedOuter = rawStdout.startsWith('"') ? JSON.parse(rawStdout) : rawStdout;
-    const payload = (
-      typeof parsedOuter === "string" ? JSON.parse(parsedOuter) : parsedOuter
-    ) as WebEvalPayload;
-    return evidenceFromWebPayload(payload, Date.now() - start, options);
+    const payload = parseJsonStdout<WebEvalPayload>(evalRes.stdout);
+    const framePaths: string[] = [];
+    if (options?.screenshotPath && existsSync(options.screenshotPath)) {
+      framePaths.push(options.screenshotPath);
+    }
+
+    let structure: WebDeepStructureBundle | undefined;
+    if (isDeep) {
+      try {
+        const structRes = await run(["eval", `JSON.stringify(${WEB_DEEP_STRUCTURE_SCRIPT})`]);
+        if (structRes.ok && structRes.stdout.trim()) {
+          structure = parseJsonStdout<WebDeepStructureBundle>(structRes.stdout);
+        }
+      } catch {
+        // Structure probe is best-effort
+      }
+      if (options?.deepFramesDir) {
+        mkdirSync(options.deepFramesDir, { recursive: true });
+        const totalH = Math.max(900, structure?.scrollHeight ?? 3200);
+        const maxScroll = Math.max(0, totalH - 900);
+        const scrollStops =
+          maxScroll > 300 ? [0.33, 0.66, 1.0].map((r) => Math.round(maxScroll * r)) : [];
+        for (let i = 0; i < scrollStops.length; i += 1) {
+          const y = scrollStops[i]!;
+          await run(["eval", `window.scrollTo(0, ${y})`]);
+          await run(["wait", "550"]);
+          const fp = join(options.deepFramesDir, `frame_${i + 1}.png`);
+          await run(["screenshot", fp]);
+          if (existsSync(fp)) framePaths.push(fp);
+        }
+      }
+    }
+
+    return {
+      evidence: evidenceFromWebPayload(payload, Date.now() - start, options),
+      ...(structure ? { structure } : {}),
+      framePaths,
+    };
   } finally {
     await run(["close"]).catch(() => undefined);
   }
@@ -1418,10 +1830,18 @@ export function renderDesignSystemV3Markdown(
   const surfaceHigh = surfaceElevated;
   const primaryHover = isDark ? mixHex(primaryHex, "#FFFFFF", 0.14) : mixHex(primaryHex, "#000000", 0.14);
 
+  const aestheticSummary = isDark
+    ? `${styleTag}暗黑视觉体系，以深邃画布搭配高对比主字阶与${materialMetaphor}，展现${layoutTag}空间秩序。Dark ${styleTag} aesthetic anchored on deep low-glare surfaces, crisp primary ink, and restrained accent hierarchy.`
+    : `${styleTag}浅色视觉体系，以明净编辑底面搭配${materialMetaphor}与清晰字阶对比，保留从容负空间。Light ${styleTag} aesthetic balancing airy editorial whitespace, clean typography scale, and restrained surface craft.`;
+
   return [
     "---",
     'version: "alpha"',
-    'schema: "loom.design-system/v4"',
+    'schema: "loom.design-system/v6"',
+    'schema_version: "6.0"',
+    'depth: "visual"',
+    'granularity: "site"',
+    `aesthetic_summary: ${JSON.stringify(aestheticSummary)}`,
     `name: ${JSON.stringify(name)}`,
     `description: ${JSON.stringify(`${isDark ? "Dark" : "Light"} ${styleTag} design system anchored on ${canvasHex} canvas, ${surfaceHex} surfaces, ${inkHex} primary ink, and ${evidence.displayFont} display typography.`)}`,
     `modality: ${JSON.stringify(evidence.modality)}`,
@@ -1608,17 +2028,16 @@ export function renderDesignSystemV3Markdown(
     "",
     "- **光学字号与行高补偿**: 中文展示标题按英文标称值的 `0.85×–0.90×` 取值，正文行高保持 `1.60–1.72`；标题启用 `text-wrap: balance` 与 `line-break: strict` 防孤字与标点禁则，数字列开启 `tabular-nums`。",
     "",
-    "## 4. Layout & Full-Site Cadence",
+    "## 4. Layout & Visual Guidance",
     "",
-    `- **留白哲学**: 采用 \`8px\` 基础间距与 \`${comp?.maxContentWidth || "1200px"}\` 最大版心，保持 ${comp?.whitespaceRatio === "generous-gallery" ? ">= 50% 画廊级负空间" : ">= 40% 平衡编辑留白"}。`,
+    `- **留白哲学**: 采用 \`8px\` 间距基准与 \`${comp?.maxContentWidth || "1200px"}\` 版心尺度，保持 ${comp?.whitespaceRatio === "generous-gallery" ? ">= 50% 画廊级负空间" : ">= 40% 呼吸感留白"}与清晰阅读节奏。`,
+    `- **空间极性与层次**: 严格锁定 \`${polarity}\` 极性、色阶、字阶与材质边界；用大面积底色面与精准间距分界，避免机械套壳边框。`,
     ...(isImageOnly
       ? [
-          `- **空间极性与视觉主轴**: 本规范由静态视觉提取（\`depth: visual\`），仅锁定 ${polarity} 极性、色阶、字阶与材质边界，严禁套用固定样板网格或机械三栏卡片壳。`,
-          `- **布局还原守则**: 生成时按用户真实业务内容与附带清晰参考图自由编排 4–6 幕节奏，保持视觉重心与留白比例一致。`,
+          "- **布局还原指引（视觉精简版）**: 本规范由静态视觉采样提取（`depth: visual`），聚焦视觉皮肤与材质工艺，不预设固定幕次模板；落地时由 L3 结合清晰参考图与业务内容自由编排首屏 Hero 与多幕节奏，并保持 390px 移动端自然重排。",
         ]
       : [
-          `- **Header（顶栏）**: ${motionSig?.hasStickyHeader ? "顶部吸顶半透明单行导航栏" : "克制轻盈顶栏或极简边缘锚点"}，${comp?.navPattern === "minimal-pill-cta" ? "右侧配单颗高对比主按钮" : "精简链接配清晰主操作"}。`,
-          `- **Hero 与主体节奏**: ${comp?.heroAlignment === "center" ? "居中聚焦构图" : "非对称视觉主轴"}，${heroMediaDesc}；中段与收尾按真实业务内容编排，避免千篇一律的固定三列套壳。`,
+          `- **布局还原指引（视觉精简版）**: 本规范记录实测视觉皮肤与空间比例（首屏参考：${heroMediaDesc}），不硬锁死固定样板网格；落地时按真实业务内容灵活编排 4–6 幕节奏并保持 390px 移动端自然重排。`,
         ]),
     "",
     "## 5. Elevation, Textures & Micro-Craft",
@@ -1684,6 +2103,7 @@ export function renderDesignSystemV3Markdown(
   ].join("\n");
 }
 
+export const renderDesignSystemV6VisualMarkdown = renderDesignSystemV3Markdown;
 export const renderDesignSystemV4Markdown = renderDesignSystemV3Markdown;
 
 export function writeTempMediaFile(

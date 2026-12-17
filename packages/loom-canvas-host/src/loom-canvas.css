@@ -3479,6 +3479,10 @@
   pointer-events: none;
 }
 
+.loom-ppt-player-iframe--interactive {
+  pointer-events: auto;
+}
+
 .loom-ppt-player-bar {
   display: inline-flex;
   align-items: center;

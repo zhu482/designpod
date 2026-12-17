@@ -1852,7 +1852,7 @@ export function LoomInspirationView({
                 ...(useLiveUrlMode ? { url: webItem.liveUrl } : {}),
                 ...(rawImageUrl ? { imageUrl: rawImageUrl } : {}),
                 name: webItem.title,
-                captureMode: "quick",
+                captureMode: useLiveUrlMode ? "deep" : "quick",
                 tags,
               });
               emitLoomCanvasEvent("loom:design-systems-updated", { assetId: res.asset.id });

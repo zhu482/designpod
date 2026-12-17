@@ -712,7 +712,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
                 headers: { "content-type": "application/json" },
                 body: JSON.stringify({
                   mode: "browser-snapshot",
-                  captureMode: "quick",
+                  captureMode: "deep",
                   ...(nativeShot?.base64 ? { coverBase64: nativeShot.base64 } : {}),
                   snapshot: {
                     url: nativePayload.url,
@@ -745,7 +745,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
           body: JSON.stringify({
             mode: "browser-session",
             sessionId,
-            captureMode: "quick",
+            captureMode: "deep",
           }),
         });
         if (res.ok) {
@@ -778,7 +778,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
             mode: "browser-snapshot",
-            captureMode: "quick",
+            captureMode: "deep",
             snapshot: {
               url: sniffPayload.url || state.url,
               title: sniffPayload.title || state.title || formatCompactUrl(state.url),
@@ -801,22 +801,10 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
       };
 
       const asset = await extractAsset();
-      const light = asset.parsed.colors.light;
-      const dark = asset.parsed.colors.dark;
-      const topAccents = Object.values(asset.parsed.colors.topLevel).filter((v) =>
-        /^#[0-9A-Fa-f]{6}$/.test(v),
+      const { buildDesignSystemPreviewSnapshot } = await import(
+        "@designpod/canvas-contracts/design-system"
       );
-      const isDark =
-        /dark|obsidian-beam|metal-beams/i.test(String(asset.parsed.materials.archetype || "")) ||
-        /dark|暗黑/i.test(`${asset.name} ${asset.tags.join(" ")}`);
-      const active = isDark ? dark : light;
-      const dots = Array.from(
-        new Set(
-          [active.primary, ...topAccents, active.secondary, active.surface, active.background].filter(
-            (v): v is string => Boolean(v && /^#[0-9A-Fa-f]{6}$/.test(v)),
-          ),
-        ),
-      ).slice(0, 5);
+      const snapshot = buildDesignSystemPreviewSnapshot(asset);
 
       data.onPatch(item.id, { text: asset.markdown.slice(0, 8000) });
       emitLoomCanvasEvent("loom:browser-spawn-design-system", {
@@ -824,28 +812,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
         designSystemId: asset.id,
         title: asset.name,
         markdown: asset.markdown,
-        snapshot: {
-          id: asset.id,
-          name: asset.name,
-          description: asset.description,
-          source: asset.source,
-          ...(asset.coverImageUrl ? { coverImageUrl: asset.coverImageUrl } : {}),
-          ...(asset.brandIconUrl ? { brandIconUrl: asset.brandIconUrl } : {}),
-          displayFont: asset.parsed.typography["display-md"]?.fontFamily || "Inter",
-          bodyFont: asset.parsed.typography["body-md"]?.fontFamily || "Inter",
-          auditScore: asset.audit.totalScore,
-          previewTheme: {
-            isDark,
-            background: active.background || (isDark ? "#0C0D10" : "#F5F5F7"),
-            surface: active.surface || (isDark ? "#17181E" : "#FFFFFF"),
-            ink: active["on-background"] || (isDark ? "#F5F5F7" : "#141518"),
-            mutedInk: active["on-surface-variant"] || (isDark ? "#9EA3B0" : "#6C727B"),
-            primary: active.primary || (isDark ? "#FFFFFF" : "#141518"),
-            onPrimary: active["on-primary"] || (isDark ? "#0C0D10" : "#FFFFFF"),
-            border: active["outline-variant"] || (isDark ? "rgba(255,255,255,0.14)" : "rgba(12,18,24,0.10)"),
-            dots,
-          },
-        },
+        snapshot,
       });
       flashNotice(isZh ? "已提取设计规范、存入「我的提取」并打开画布卡片" : "Design system extracted and added to canvas");
     } catch (err) {

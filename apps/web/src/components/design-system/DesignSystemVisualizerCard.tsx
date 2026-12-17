@@ -1095,7 +1095,11 @@ export function DesignSystemVisualizerCard({
             </h1>
             {v3 ? (
               <span className="rounded-full border border-border/80 bg-card px-2.5 py-0.5 font-mono text-caption font-medium text-muted-foreground">
-                {v3.schema === "loom.design-system/v4" ? "v4.0" : "v3.0"}
+                {v3.schema === "loom.design-system/v6"
+                  ? `v6.0${v3.depth === "full" ? " · Full" : ""}`
+                  : v3.schema === "loom.design-system/v4"
+                    ? "v4.0"
+                    : "v3.0"}
               </span>
             ) : null}
           </div>
@@ -1268,9 +1272,13 @@ export function DesignSystemVisualizerCard({
             <span className="font-mono text-label text-muted-foreground">
               DESIGN.md · {asset.currentVersionId} ·{" "}
               {v3
-                ? v3.schema === "loom.design-system/v4"
-                  ? "DesignPod v4.0 Standard"
-                  : "DesignPod v3.0 Standard"
+                ? v3.schema === "loom.design-system/v6"
+                  ? v3.depth === "full"
+                    ? "DesignPod v6.0 Full Standard"
+                    : "DesignPod v6.0 Visual Standard"
+                  : v3.schema === "loom.design-system/v4"
+                    ? "DesignPod v4.0 Standard"
+                    : "DesignPod v3.0 Standard"
                 : "100% Flat-Core Visualizer Standard"}
             </span>
             <button

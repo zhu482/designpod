@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildDesignSystemPreviewSnapshot } from "@designpod/canvas-contracts/design-system";
 import {
   auditDesignSystemMarkdown,
   BUILT_IN_DESIGN_SYSTEM_PRESETS,
@@ -11,11 +12,15 @@ import {
   DesignSystemReferencedError,
   ensureContrastPair,
   evidenceFromWebPayload,
+  extractDesignSystemAsset,
+  extractHtmlEvidence,
   LoomDesignSystemStore,
   localizeDesignSystemAsset,
   localizeDesignSystemSummary,
   renderDesignSystemV4Markdown,
+  renderDesignSystemV6VisualMarkdown,
   summarizeAsset,
+  validateDistilledV6FullMarkdown,
 } from "./index.js";
 
 const tempDirs: string[] = [];
@@ -180,7 +185,7 @@ describe("LoomDesignSystemStore lifecycle", () => {
     expect((imported.parsed.craft["element-radii"] as Record<string, string>)?.buttons).toBe("8px");
   });
 
-  it("synthesizes a 100%-passing v4 DESIGN.md from live web DOM payload via renderDesignSystemV4Markdown", () => {
+  it("synthesizes a 100%-passing v6 visual DESIGN.md from live web DOM payload via renderDesignSystemV6VisualMarkdown", () => {
     const evidence = evidenceFromWebPayload(
       {
         url: "https://studio.example.com",
@@ -207,18 +212,152 @@ describe("LoomDesignSystemStore lifecycle", () => {
       },
       95,
     );
-    const md = renderDesignSystemV4Markdown(evidence, {
+    const md = renderDesignSystemV6VisualMarkdown(evidence, {
       name: "Studio Example",
       liveUrl: "https://studio.example.com",
     });
+    expect(renderDesignSystemV4Markdown).toBe(renderDesignSystemV6VisualMarkdown);
     const { parsed, audit } = auditDesignSystemMarkdown(md);
-    expect(parsed.v3?.schema).toBe("loom.design-system/v4");
+    expect(parsed.v3?.schema).toBe("loom.design-system/v6");
+    expect(parsed.v3?.depth).toBe("visual");
+    expect(parsed.v3?.granularity).toBe("site");
+    expect(parsed.v3?.aestheticSummary).toBeTruthy();
+    expect(md).not.toContain("顶部吸顶半透明单行导航栏");
     expect(audit.gates.allPassed).toBe(true);
     expect(audit.totalScore).toBe(100);
     const dir = createTempDir();
     const store = new LoomDesignSystemStore(dir);
     const imported = store.importMarkdown({ markdown: md });
-    expect(imported.schemaVersion).toBe("4.0");
+    expect(imported.schemaVersion).toBe("6.0");
+    expect(imported.depth).toBe("visual");
+    expect(imported.granularity).toBe("site");
+    const snap = buildDesignSystemPreviewSnapshot(imported);
+    expect(snap.displayFont).toContain("Space Grotesk");
+    expect(snap.previewTheme.isDark).toBe(false);
+    expect(snap.depth).toBe("visual");
+  });
+
+  it("extracts unified v6 visual from inline HTML and upgrades to v6 full in deep mode with QA fallback", async () => {
+    const dir = createTempDir();
+    const store = new LoomDesignSystemStore(dir);
+    const sampleHtml = `<!doctype html><html><head><title>Monolith Audio</title><style>
+      :root {
+        --surface-base: #0A0B0E;
+        --surface-subtle: #14161B;
+        --ink-primary: #F5F6F8;
+        --ink-muted: #9AA0AA;
+        --surface-accent: #D9FF3F;
+        --hairline: #23262F;
+        --radius-base: 10px;
+      }
+      body { background: var(--surface-base); color: var(--ink-primary); font-family: "Instrument Serif", serif; }
+      p { font-family: "Inter", sans-serif; }
+    </style></head><body><section><h1>Acoustic Precision</h1></section></body></html>`;
+
+    const htmlEv = extractHtmlEvidence(sampleHtml, { sourceLabel: "pages/monolith.html" });
+    expect(htmlEv.polarity).toBe("dark");
+    expect(htmlEv.canvasColor).toBe("#0A0B0E");
+
+    // 1. Quick mode -> deterministic v6 visual
+    const quickRes = await extractDesignSystemAsset({
+      store,
+      engineDataRoot: dir,
+      spaceKey: "space-test",
+      input: { mode: "html", html: sampleHtml, captureMode: "quick" },
+    });
+    expect(quickRes.extractedDepth).toBe("visual");
+    expect(quickRes.asset.schemaVersion).toBe("6.0");
+    expect(quickRes.asset.depth).toBe("visual");
+    expect(quickRes.asset.audit.gates.allPassed).toBe(true);
+    const darkSnap = buildDesignSystemPreviewSnapshot(quickRes.asset);
+    expect(darkSnap.previewTheme.isDark).toBe(true);
+    expect(darkSnap.displayFont).toContain("Instrument Serif");
+
+    // 2. Deep mode with valid v6 full capsule -> depth: "full"
+    const validDeepMd = `---
+version: "alpha"
+schema: "loom.design-system/v6"
+schema_version: "6.0"
+depth: "full"
+granularity: "site"
+name: "Monolith Audio Deep"
+description: "Dark acoustic editorial flagship."
+polarity: "dark"
+acts_total: 4
+aesthetic_summary: "Dark obsidian acoustic monograph with electric lime accent and sculptural serif contrast."
+aesthetic_summary_zh: "暗黑曜石声学杂志风官网，高对比衬线大标与克制荧光青点缀。"
+tags: ["dark-editorial", "暗黑杂志风", "声学工业"]
+colors:
+  background: "#0A0B0E"
+  on-background: "#F5F6F8"
+  surface: "#14161B"
+  on-surface: "#F5F6F8"
+  on-surface-variant: "#9AA0AA"
+  primary: "#D9FF3F"
+  on-primary: "#0A0B0E"
+  outline: "#23262F"
+typography:
+  display-xl: { fontFamily: "Instrument Serif, serif", fontSize: "72px", fontWeight: 400, lineHeight: 1.04 }
+  headline-lg: { fontFamily: "Instrument Serif, serif", fontSize: "40px", fontWeight: 400, lineHeight: 1.12 }
+  body-md: { fontFamily: "Inter, sans-serif", fontSize: "16px", fontWeight: 400, lineHeight: 1.65 }
+  label-sm: { fontFamily: "Inter, sans-serif", fontSize: "12px", fontWeight: 500, lineHeight: 1.4 }
+rounded:
+  none: "0px"
+  md: "10px"
+  full: "9999px"
+motion:
+  micro: { duration: "180ms", delay: "0ms", timingFunction: "cubic-bezier(0.22, 1, 0.36, 1)" }
+---
+
+## 1. GLOBAL WORLD KERNEL
+\`\`\`css
+:root { --surface-base: #0A0B0E; --ink-primary: #F5F6F8; --surface-accent: #D9FF3F; }
+\`\`\`
+
+## 2. MODULAR SELF-CONTAINED ACTS
+
+### Act 1 [CORE | role: hero-monograph | span: 1.0vh | y_px: [0, 900]]
+Full-bleed dark editorial hero consuming \`var(--surface-base)\` and \`var(--ink-primary)\`.
+
+### Act 2 [CORE | role: acoustic-split | span: 1.1vh | y_px: [900, 1900]]
+Asymmetric 12-column showcase using \`var(--surface-subtle)\`.
+
+### Act 3 [SWAP | role: engineering-ledger | span: 0.9vh | y_px: [1900, 2700]]
+Hairline specification ledger using \`var(--hairline)\`.
+
+### Act 4 [CORE | role: portal-footer | span: 0.7vh | y_px: [2700, 3300]]
+Minimal dark footer consuming \`var(--surface-base)\`.
+
+## 3. ELASTICITY & CROSS-TEMPLATE REMIX CONTRACT
+Core acts 1, 2, 4 form the invariant spine; Act 3 may be swapped freely.
+`;
+    const deepOkRes = await extractDesignSystemAsset({
+      store,
+      engineDataRoot: dir,
+      spaceKey: "space-test",
+      input: { mode: "html", html: sampleHtml, captureMode: "deep", name: "Monolith Audio Deep" },
+      runMultimodalPrompt: async () => validDeepMd,
+    });
+    expect(deepOkRes.extractedDepth).toBe("full");
+    expect(deepOkRes.asset.depth).toBe("full");
+    expect(deepOkRes.asset.schemaVersion).toBe("6.0");
+    expect(deepOkRes.asset.aestheticSummary).toContain("暗黑曜石声学杂志风");
+    expect(deepOkRes.asset.audit.gates.allPassed).toBe(true);
+
+    // 3. Deep mode with invalid LLM output (raw hex in Section 2) -> graceful fallback to v6 visual
+    const pollutedDeepMd = validDeepMd.replace("var(--surface-subtle)", "#14161B");
+    expect(validateDistilledV6FullMarkdown(pollutedDeepMd).valid).toBe(false);
+    const deepFallbackRes = await extractDesignSystemAsset({
+      store,
+      engineDataRoot: dir,
+      spaceKey: "space-test",
+      input: { mode: "html", html: sampleHtml, captureMode: "deep" },
+      runMultimodalPrompt: async () => pollutedDeepMd,
+    });
+    expect(deepFallbackRes.extractedDepth).toBe("visual");
+    expect(deepFallbackRes.fallbackReason).toContain("deep-qa-fallback");
+    expect(deepFallbackRes.asset.depth).toBe("visual");
+    expect(deepFallbackRes.asset.audit.gates.allPassed).toBe(true);
   });
 });
 

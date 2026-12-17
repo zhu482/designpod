@@ -6097,6 +6097,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     engineDataRoot,
     requireActor,
     findCanvasReferences: findDesignSystemCanvasReferences,
+    ...(deps.runPersonalAssetPrompt ? { runPersonalAssetPrompt: deps.runPersonalAssetPrompt } : {}),
   });
 
   const getCanvasDesignSystemsForBot = async (spaceId: string, botId: string) => {

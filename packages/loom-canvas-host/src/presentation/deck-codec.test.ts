@@ -410,4 +410,65 @@ describe("deck-codec stage & slide style preservation", () => {
     expect(serDoc.documentElement.getAttribute("data-theme")).toBe("obsidian");
     expect(serDoc.documentElement.getAttribute("style")).toBe("--accent: #E5532F");
   });
+
+  it("preserves authored <body> animation scripts across parse/save and enables live CSS/JS motion in present mode without affecting edit mode", () => {
+    const ANIMATED_DECK = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>动效演示</title>
+  <style>
+    .loom-slide { opacity: 0; transform: translateY(16px); transition: opacity 0.5s ease, transform 0.5s ease; }
+    .loom-slide.is-active { opacity: 1; transform: translateY(0); }
+    .loom-slide.active .metric { animation: pulseIn 0.6s ease both; }
+  </style>
+</head>
+<body>
+  <main class="loom-deck-stage">
+    <section class="loom-slide is-active" data-loom-slide="1"><h1 class="metric">99.4%</h1></section>
+    <section class="loom-slide" data-loom-slide="2"><h2>第二页</h2></section>
+  </main>
+  <script data-loom-deck-runtime="1">window.addEventListener("keydown", function(e){ if (e.key === "ArrowRight") {} });</script>
+  <script>
+    window.addEventListener("keydown", function (e) { if (e.key === "ArrowRight") document.querySelector(".loom-slide"); });
+  </script>
+  <script>
+    requestAnimationFrame(function animateMetric() {
+      var el = document.querySelector(".metric");
+      if (el) el.dataset.animated = "1";
+    });
+  </script>
+</body>
+</html>`;
+
+    const deck = parsePresentationDeck(ANIMATED_DECK, "动效演示", "zh-CN");
+    // Only the authored animation script is retained (Loom runtime & pure-nav script are dropped)
+    expect(deck.bodyScripts).toHaveLength(1);
+    expect(deck.bodyScripts?.[0]).toContain("animateMetric");
+
+    // 1. Default edit mode remains static (transition: none !important, immediate active classes, no body scripts)
+    const editSingle = buildSingleSlideDocument(deck, deck.slides[0]!);
+    expect(editSingle).toContain("transition: none !important;");
+    expect(editSingle).not.toContain("animateMetric");
+    expect(editSingle).not.toContain("data-loom-present-motion");
+    const editDoc = new DOMParser().parseFromString(editSingle, "text/html");
+    expect(editDoc.body.querySelector("[data-loom-slide-root]")?.classList.contains("is-active")).toBe(true);
+
+    // 2. Present mode unlocks CSS transitions/keyframes, defers active classes via rAF, and re-injects body scripts
+    const presentSingle = buildSingleSlideDocument(deck, deck.slides[0]!, { mode: "present" });
+    expect(presentSingle).not.toContain("transition: none !important;");
+    expect(presentSingle).not.toContain("transform: none !important;");
+    expect(presentSingle).toContain("loomPresentSlideFade");
+    expect(presentSingle).toContain("prefers-reduced-motion: reduce");
+    expect(presentSingle).toContain('data-loom-present-motion="1"');
+    expect(presentSingle).toContain("animateMetric");
+    const presentDoc = new DOMParser().parseFromString(presentSingle, "text/html");
+    const presentRoot = presentDoc.body.querySelector("[data-loom-slide-root]");
+    // Deferred activation: not pre-stamped with is-active before first paint
+    expect(presentRoot?.classList.contains("is-active")).toBe(false);
+
+    // 3. Saving the deck back via serializePresentationDeck retains authored animation scripts
+    const saved = serializePresentationDeck(deck, "zh-CN");
+    expect(saved).toContain("animateMetric");
+  });
 });

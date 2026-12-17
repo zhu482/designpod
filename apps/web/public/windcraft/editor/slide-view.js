@@ -46,6 +46,13 @@ function prepareSlideViewHtml(rawHtml) {
 let lastRenderedHtml = "";
 
 window.addEventListener("message", (event) => {
+  if (stage instanceof HTMLIFrameElement && event.source === stage.contentWindow) {
+    const data = event.data;
+    if (data && data.type === "loom-slide-keydown" && typeof data.key === "string") {
+      window.parent?.postMessage({ type: "loom-slide-keydown", key: data.key }, "*");
+    }
+    return;
+  }
   if (event.source !== window.parent) return;
   const data = event.data;
   if (!data || data.type !== "loom-slide-render" || typeof data.html !== "string") return;

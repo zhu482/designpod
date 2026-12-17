@@ -1310,7 +1310,7 @@ export function LoomBrowserDetailWorkspace({
 
           const res = await loomDesignSystemsApi.extract({
             mode: "browser-snapshot",
-            captureMode: "quick",
+            captureMode: "deep",
             ...(shot?.base64 ? { coverBase64: shot.base64 } : {}),
             snapshot: {
               url: payload.url || targetUrl,
@@ -1327,7 +1327,7 @@ export function LoomBrowserDetailWorkspace({
             const res = await loomDesignSystemsApi.extract({
               mode: "browser-session",
               sessionId,
-              captureMode: "quick",
+              captureMode: "deep",
             });
             asset = res.asset;
           } catch {
@@ -1345,7 +1345,7 @@ export function LoomBrowserDetailWorkspace({
             setSniffedForUrl(targetUrl);
             const res = await loomDesignSystemsApi.extract({
               mode: "browser-snapshot",
-              captureMode: "quick",
+              captureMode: "deep",
               snapshot: {
                 url: sniffPayload.url || targetUrl,
                 title: sniffPayload.title || state.title || formatCompactUrl(targetUrl),
@@ -1362,27 +1362,11 @@ export function LoomBrowserDetailWorkspace({
         setExtractedAsset(asset);
         setExtractedAssetForUrl(targetUrl);
 
-        const light = asset.parsed.colors.light;
-        const dark = asset.parsed.colors.dark;
-        const topAccents = Object.values(asset.parsed.colors.topLevel).filter((v) =>
-          /^#[0-9A-Fa-f]{6}$/.test(v),
+        const { buildDesignSystemPreviewSnapshot } = await import(
+          "@designpod/canvas-contracts/design-system"
         );
-        const isDark =
-          /dark|obsidian-beam|metal-beams/i.test(String(asset.parsed.materials.archetype || "")) ||
-          /dark|暗黑/i.test(`${asset.name} ${asset.tags.join(" ")}`);
-        setDrawerTheme(isDark ? "dark" : "light");
-        const active = isDark ? dark : light;
-        const dots = Array.from(
-          new Set(
-            [
-              active.primary,
-              ...topAccents,
-              active.secondary,
-              active.surface,
-              active.background,
-            ].filter((v): v is string => Boolean(v && /^#[0-9A-Fa-f]{6}$/.test(v))),
-          ),
-        ).slice(0, 5);
+        const snapshot = buildDesignSystemPreviewSnapshot(asset);
+        setDrawerTheme(snapshot.previewTheme.isDark ? "dark" : "light");
 
         // Automatically spawn a brand-new interactive Design System Card on the Canvas
         emitLoomCanvasEvent("loom:browser-spawn-design-system", {
@@ -1390,30 +1374,7 @@ export function LoomBrowserDetailWorkspace({
           designSystemId: asset.id,
           title: asset.name,
           markdown: asset.markdown,
-          snapshot: {
-            id: asset.id,
-            name: asset.name,
-            description: asset.description,
-            source: asset.source,
-            ...(asset.coverImageUrl ? { coverImageUrl: asset.coverImageUrl } : {}),
-            ...(asset.brandIconUrl ? { brandIconUrl: asset.brandIconUrl } : {}),
-            displayFont: asset.parsed.typography["display-md"]?.fontFamily || "Inter",
-            bodyFont: asset.parsed.typography["body-md"]?.fontFamily || "Inter",
-            auditScore: asset.audit.totalScore,
-            previewTheme: {
-              isDark,
-              background: active.background || (isDark ? "#0C0D10" : "#F5F5F7"),
-              surface: active.surface || (isDark ? "#17181E" : "#FFFFFF"),
-              ink: active["on-background"] || (isDark ? "#F5F5F7" : "#141518"),
-              mutedInk: active["on-surface-variant"] || (isDark ? "#9EA3B0" : "#6C727B"),
-              primary: active.primary || (isDark ? "#FFFFFF" : "#141518"),
-              onPrimary: active["on-primary"] || (isDark ? "#0C0D10" : "#FFFFFF"),
-              border:
-                active["outline-variant"] ||
-                (isDark ? "rgba(255,255,255,0.14)" : "rgba(12,18,24,0.10)"),
-              dots,
-            },
-          },
+          snapshot,
         });
         notify(coreT`Extracted "${asset.name}" spec, saved to library and added to canvas`);
       } catch (err) {

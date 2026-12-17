@@ -4,6 +4,7 @@ import { join } from "node:path";
 import * as zlib from "node:zlib";
 import { extractFigmaClipboardPayload, parseFigmaShareUrl } from "@designpod/canvas-contracts";
 import { afterEach, describe, expect, it } from "vitest";
+import { auditDesignSystemMarkdown } from "../design-system/compiler.js";
 import { importFigmaFromBytes } from "./figma-import.js";
 import type { KiwiSchema } from "./kiwi-decode.js";
 import { encodeKiwiMessage, KiwiByteBuffer } from "./kiwi-decode.js";
@@ -1051,8 +1052,15 @@ describe("Figma clipboard extraction, URL parsing & offline Kiwi preview/DESIGN.
     expect(result.source).toBe("clipboard");
     expect(result.frameSize).toEqual({ width: 640, height: 360 });
     expect(result.previewHtmlPath).toMatch(/^figma\/Hero-Pricing-Card\/preview\.html$/);
+    expect(result.designSystemMarkdown).toContain('schema: "loom.design-system/v6"');
+    expect(result.designSystemMarkdown).toContain('schema_version: "6.0"');
+    expect(result.designSystemMarkdown).toContain('depth: "visual"');
     expect(result.designSystemMarkdown).toContain("# Hero / Pricing Card Design System");
     expect(result.designSystemMarkdown).toContain("AutoLayout HORIZONTAL · gap 24px");
+    const figmaAudit = auditDesignSystemMarkdown(result.designSystemMarkdown);
+    expect(figmaAudit.parsed.v3?.schema).toBe("loom.design-system/v6");
+    expect(figmaAudit.audit.gates.allPassed).toBe(true);
+    expect(figmaAudit.audit.totalScore).toBe(100);
 
     const previewHtml = readFileSync(join(wsRoot, result.previewHtmlPath!), "utf8");
     expect(previewHtml).toContain('data-figma-render="offline-kiwi-hybrid"');
