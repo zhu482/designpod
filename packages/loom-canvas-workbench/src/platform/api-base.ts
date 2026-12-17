@@ -56,12 +56,17 @@ export type CanvasHostContext = {
 };
 
 export type CanvasTransport = {
+  readImageBlob?: ((projectId: string, path: string, signal: AbortSignal) => Promise<Blob>) | undefined;
   fileUrl: (projectId: string, relativePath: string) => string;
   request: (projectId: string, path: string, init?: RequestInit) => Promise<Response>;
   platformRequest: (path: string, init?: RequestInit) => Promise<Response>;
 };
 
 let activeTransport: CanvasTransport | null = null;
+
+export function projectImageReader() {
+  return activeTransport?.readImageBlob;
+}
 
 export function setCanvasTransport(transport: CanvasTransport | null): void {
   activeTransport = transport;

@@ -1787,6 +1787,15 @@ export function createOdbLoomBackend(options: {
       };
 
   return {
+    async readImageBlob(agentId, path, signal) {
+      const response = await fetch(encodeLoomAgentFileUrl(agentId, path), {
+        headers: withSpaceHeaders(),
+        mode: "same-origin",
+        signal,
+      });
+      if (!response.ok) throw new Error(`Image request failed (${response.status})`);
+      return response.blob();
+    },
     getCanvasState: (agentId, projectId) => {
       const q = projectId ? `?projectId=${encodeURIComponent(projectId)}` : "";
       return loomJsonFetch(`/api/loom/agents/${encodeURIComponent(agentId)}/canvas/state${q}`);

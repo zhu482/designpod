@@ -1,6 +1,7 @@
-import { useLingui } from "@lingui/react/macro";
 import type { Bot, BotSection, Group, Me, Space } from "@designpod/contracts";
 import { chatSnoozed } from "@designpod/core";
+import { useLingui } from "@lingui/react/macro";
+import { useQueries } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useDesktopBadge } from "../../../lib/platform/use-desktop-badge";
 import {
@@ -8,6 +9,8 @@ import {
   writeBotsSidebarCollapsed,
 } from "../../../lib/preferences/bots-sidebar-pref";
 import { chatSortPreference } from "../../../lib/preferences/loom-personal-preferences";
+import { spaceQueries } from "../../../lib/query/query";
+import { landingSpaceId, useOrganizations } from "../../../lib/spaces/organizations";
 import type { SnoozedChat } from "./snoozed-chats";
 import { countUnreadChats, sidebarGroupsForSpaces } from "./space-sidebar";
 
@@ -74,16 +77,34 @@ export function useSidebarView({
           : [],
     [bootstrapMe, botSections, bots, groups, spaces],
   );
+  // Keep the active roster live. Read other organizations through their own scoped clients.
+  const { organizations, activeOrganizationId } = useOrganizations();
+  const others = organizations.filter((org) => org.id !== activeOrganizationId);
+  const rosters = useQueries({
+    queries: others.map((org) => ({
+      ...spaceQueries(userId ?? null, landingSpaceId(org)).spaces.list.queryOptions(),
+      enabled: Boolean(userId && activeOrganizationId),
+    })),
+  });
+  const visibleSpaces = [...sidebarSpaces];
+  const seen = new Set(visibleSpaces.map((space) => space.id));
+  for (const roster of rosters) {
+    for (const space of roster.data?.spaces ?? []) {
+      if (seen.has(space.id)) continue;
+      seen.add(space.id);
+      visibleSpaces.push(space);
+    }
+  }
   const sidebarGroups = useMemo(
     () =>
       sidebarGroupsForSpaces(
-        sidebarSpaces,
+        visibleSpaces,
         searchQuery,
         { pinned: t`Pinned`, unassigned: t`Unassigned` },
         now,
         chatSort,
       ),
-    [sidebarSpaces, searchQuery, t, now, chatSort],
+    [visibleSpaces, searchQuery, t, now, chatSort],
   );
   // The Dock badge ignores the roster search box: a filter must not hide unread chats.
   const unreadChatCount = useMemo(

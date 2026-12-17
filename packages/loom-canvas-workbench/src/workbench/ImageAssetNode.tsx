@@ -24,7 +24,7 @@ import {
   RichInlineSurface,
 } from '@designpod/canvas-components';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
-import { projectScopedUrl, projectFileUrl } from '../platform/api-base';
+import { projectScopedUrl, projectFileUrl, projectImageReader, getCanvasHostContext } from '../platform/api-base';
 import { useCanvasLocale } from '../platform/canvas-locale';
 import { setImageGroupHot, scheduleClearImageGroupHot } from './imageGroupHot';
 import CropEditor from './crop/CropEditor';
@@ -236,6 +236,30 @@ export function resolveImageSrc(src: string | undefined): string {
   return projectScopedUrl(src);
 }
 
+// Native img requests cannot attach the host's workspace header.
+function useProjectImage(path: string | undefined, src: string) {
+  const read = path && src.startsWith('/api/loom/files/agent/') ? projectImageReader() : undefined;
+  const project = read ? getCanvasHostContext().projectId : '';
+  const [loaded, setLoaded] = React.useState<{ src: string; url: string }>();
+  React.useEffect(() => {
+    if (!read || !path) return;
+    const controller = new AbortController();
+    let url: string | undefined;
+    void read(project, path, controller.signal).then(blob => {
+      if (controller.signal.aborted) return;
+      url = URL.createObjectURL(blob);
+      setLoaded({ src, url });
+    }).catch(() => {
+      if (!controller.signal.aborted) setLoaded({ src, url: src });
+    });
+    return () => {
+      controller.abort();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [read, project, path, src]);
+  return !read ? src : loaded?.src === src ? loaded.url : '';
+}
+
 function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetData>>) {
   const isZh = useCanvasLocale() === 'zh-CN';
   const {
@@ -315,7 +339,7 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
     h: image.naturalHeight || 0,
   });
 
-  const resolvedImageSrc = image.path ? imageFileUrl(image.path) : resolveImageSrc(image.src);
+  const resolvedImageSrc = useProjectImage(image.path, image.path ? imageFileUrl(image.path) : resolveImageSrc(image.src));
 
   React.useEffect(() => {
     setNatural({ w: image.naturalWidth || 0, h: image.naturalHeight || 0 });

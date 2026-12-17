@@ -149,6 +149,7 @@ export type LoomCollectorBrowserEvent =
   | { readonly type: "error"; readonly message: string };
 
 export interface LoomCanvasBackend {
+  readonly readImageBlob?: (agentId: string, path: string, signal: AbortSignal) => Promise<Blob>;
   readonly getCanvasState: (
     agentId: string,
     projectId?: string,

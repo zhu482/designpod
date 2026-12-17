@@ -101,6 +101,7 @@ export function createIpcCanvasTransport(
     "Image and video generation require a configured media provider key. Meanwhile you can use text, webpage, or presentation cards, or collaborate in chat.",
   );
   return {
+    readImageBlob: backend.readImageBlob,
     fileUrl: (agentId, relativePath) => buildLoomFileUrl(agentId, relativePath, serverId),
 
     request: async (agentId, rawPath, init) => {

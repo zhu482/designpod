@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { loomCanvasAiApi } from "./loom-api-client";
+import { createOdbLoomBackend, loomCanvasAiApi } from "./loom-api-client";
 
 describe("loomCanvasAiApi.generateText", () => {
   afterEach(() => {
@@ -426,4 +426,24 @@ describe("loomCanvasAiApi.generateText", () => {
 
     expect(sentLocales[0]).toBeTruthy();
   });
+});
+
+it("loads canvas image bytes from the selected space, not the default space", async () => {
+  const request = vi.fn().mockResolvedValue(new Response("poster"));
+  vi.stubGlobal("fetch", request);
+  vi.stubGlobal("window", {
+    localStorage: { getItem: (key: string) => (key === "odb:space-id" ? "space-design" : null) },
+  });
+  try {
+    const backend = createOdbLoomBackend({ getAgents: () => [] });
+    const signal = new AbortController().signal;
+    const image = await backend.readImageBlob?.("bot-a", "assets/show 1.webp", signal);
+    expect(await image?.text()).toBe("poster");
+    const [url, options] = request.mock.calls[0]!;
+    expect(url).toBe("/api/loom/files/agent/bot-a/assets/show%201.webp");
+    expect(options.headers.get("x-odb-space-id")).toBe("space-design");
+    expect(options.signal).toBe(signal);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
