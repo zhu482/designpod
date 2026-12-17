@@ -9,7 +9,6 @@ import type { AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildFallbackDeckDesignMarkdown,
-  classifyComplexStructureSlide,
   classifySlideLayoutReference,
   inferDeckAestheticAndTone,
   preparePresentationDeckContext,
@@ -102,44 +101,8 @@ describe("presentation-pipeline", () => {
     ).toEqual({ aesthetic: "工程蓝图", tone: "dark" });
   });
 
-  it("routes data/trend slides to dataviz, process/timeline to slides, and keeps covers simple", () => {
-    expect(
-      classifyComplexStructureSlide({
-        role: "trend",
-        archetype: "chart-focus",
-        rhythm: "dense",
-        title: "季度增长趋势",
-        coreMessage: "连续四季度翻倍",
-        items: [],
-        image: "",
-      })?.sourceKind,
-    ).toBe("dataviz");
-
-    expect(
-      classifyComplexStructureSlide({
-        role: "process",
-        archetype: "layered-stack",
-        rhythm: "dense",
-        title: "三层系统架构",
-        coreMessage: "清晰分层",
-        items: [],
-        image: "",
-      }),
-    ).toMatchObject({ sourceKind: "slides", category: "架构 / 流程拆解" });
-
-    expect(
-      classifyComplexStructureSlide({
-        role: "cover",
-        archetype: "mono-statement",
-        rhythm: "anchor",
-        title: "现代设计史",
-        coreMessage: "从手工到生成",
-        items: [],
-        image: "museum still life",
-      }),
-    ).toBeNull();
-
-    // Full 8/8 per-slide layout reference mapping across real catalog categories (timeline before process, exact Bento name!)
+  it("routes every slide to its matching slides or dataviz library category directly", () => {
+    // Full per-slide layout reference mapping across real catalog categories (timeline before process, exact Bento name!)
     expect(
       classifySlideLayoutReference({
         role: "process",
@@ -361,15 +324,15 @@ describe("presentation-pipeline", () => {
 
     await result.earlyImagePromise;
 
-    expect(callLog).toEqual([
-      "stage1:outline",
-      "stage2:deck-design(imgs=3)",
-      "stage3a:structure(imgs=4)",
-    ]);
+    expect(callLog).toHaveLength(2);
+    expect(callLog).toContain("stage1:outline");
+    expect(callLog).toContain("stage2:deck-design(imgs=3)");
+    expect(callLog.some((c) => c.startsWith("stage3a:"))).toBe(false);
     expect(result.deckAesthetic).toBe("当代编辑社论");
     expect(result.deckTone).toBe("light");
     expect(result.styleAnchorCount).toBe(3);
     expect(result.structureRefCount).toBe(4);
+    expect(result.imagePromiseBySlide?.has(1)).toBe(true);
     expect(result.deckDesignSystem?.markdown).toContain("--accent: #C83E2B");
     expect(result.deckDesignSystem?.persistedPath).toBeDefined();
     expect(existsSync(result.deckDesignSystem!.persistedPath!)).toBe(true);
@@ -764,5 +727,82 @@ describe("presentation-pipeline", () => {
     } finally {
       personalStore.close();
     }
+  });
+
+  it("direct-fills matching personal real product photos in 0ms and skips AI image generation for those slots", async () => {
+    const inspSvc = makeMockInspirationService();
+    const outlineJson = JSON.stringify({
+      mode: "speaker",
+      storyline: "手冲陶瓷滤杯新品发布",
+      titleGrammar: "topic",
+      slides: [
+        {
+          role: "cover",
+          archetype: "poster-bleed",
+          rhythm: "anchor",
+          title: "手冲陶瓷滤杯新品",
+          coreMessage: "匠心手作",
+          visualAnchor: "主产品实拍",
+          items: [],
+          image: "手冲陶瓷滤杯特写实拍图",
+        },
+        {
+          role: "closing",
+          archetype: "closing-action",
+          rhythm: "anchor",
+          title: "立即预订",
+          coreMessage: "限量发售",
+          visualAnchor: "行动号召",
+          items: [],
+          image: "",
+        },
+      ],
+    });
+    const runtime = {
+      async *run(req: { instructions: string }) {
+        if (req.instructions.includes("presentation strategist")) {
+          yield { type: "text", text: outlineJson };
+          yield { type: "done", text: outlineJson };
+          return;
+        }
+        yield { type: "done", text: "" };
+      },
+    };
+    const generateSpy = vi.fn(async () => ({ taskId: "ai-img-1" }));
+    const resolvedImages = new Map<string, string>();
+    const res = await preparePresentationDeckContext({
+      runtime: runtime as unknown as AgentRuntime,
+      runModel: { provider: "openai", id: "gpt-5", apiKey: "test" } as AgentRunModel,
+      botId: "chief",
+      spaceId: "space-1",
+      userId: "user-1",
+      title: "手冲陶瓷滤杯发布会",
+      prompt: "暖纸白画册风发布会 PPT",
+      inspirationService: inspSvc,
+      personalVisualAssets: [
+        {
+          url: "/api/loom/files/agent/chief/assets/ceramic-dripper.jpg",
+          name: "手冲陶瓷滤杯产品实拍图",
+          tags: ["陶瓷", "滤杯", "实拍"],
+        },
+      ],
+      mediaCapabilities: { hasImage: true },
+      resolvedImages,
+      mediaHost: {
+        mediaService: { generate: generateSpy, waitForTask: vi.fn() } as never,
+        mediaReady: Promise.resolve(),
+        scopedKey: "space-1::chief",
+        agentId: "chief",
+        projectId: "proj-1",
+      },
+      enableOutlineInTests: true,
+      enablePipelineLlmInTests: true,
+    });
+    await res.earlyImagePromise;
+    expect(res.personalDirectFilledCount).toBe(1);
+    expect(resolvedImages.get("deck-slide-1")).toBe(
+      "/api/loom/files/agent/chief/assets/ceramic-dripper.jpg",
+    );
+    expect(generateSpy).not.toHaveBeenCalled();
   });
 });

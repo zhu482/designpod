@@ -1,7 +1,10 @@
+import { execFile } from "node:child_process";
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { chmod, mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import http from "node:http";
+import { tmpdir } from "node:os";
 import path, { dirname, join } from "node:path";
+import { promisify } from "node:util";
 import {
   computeCreationZonePlacement,
   estimateCanvasImageDisplaySize,
@@ -44,6 +47,128 @@ import type { LoomWorkspaceMediaOverridesView } from "../workspace-settings-read
 
 const STARTUP_INTERRUPTED_ERROR_ZH = "应用重启，生图任务已中断";
 const STARTUP_INTERRUPTED_ERROR_EN = "Image generation was interrupted because the app restarted";
+const execFileAsync = promisify(execFile);
+
+/** Hard upper bound enforced before sending a reference image to media APIs/CLIs. */
+export const REFERENCE_IMAGE_MAX_BYTES = 16 * 1024 * 1024;
+/** Threshold above which oversized reference images are transparently downscaled before upload. */
+export const REFERENCE_IMAGE_COMPRESS_THRESHOLD_BYTES = 12 * 1024 * 1024;
+
+type OptionalSharpFn = (input: string) => {
+  resize: (opts: {
+    width: number;
+    height: number;
+    fit: "inside";
+    withoutEnlargement: boolean;
+  }) => {
+    jpeg: (opts: { quality: number; mozjpeg: boolean }) => {
+      toBuffer: () => Promise<Buffer>;
+    };
+  };
+};
+
+async function loadOptionalSharp(): Promise<OptionalSharpFn | null> {
+  try {
+    const moduleName = "sharp";
+    const mod = (await import(moduleName)) as { default?: unknown };
+    return typeof mod?.default === "function" ? (mod.default as OptionalSharpFn) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Transparently downscales an oversized reference image (e.g. 4K/8K lossless PNG > 12 MB) into a
+ * cached JPEG under the 16 MB API/CLI limit so image-to-image / edit flows succeed instead of hard-failing.
+ * Uses optional `sharp` first, falling back to macOS native `sips` when `sharp` is not installed.
+ */
+export async function compressOversizedReferenceImage(
+  absPath: string,
+  sizeBytes: number,
+  mtimeMs: number,
+  maxBytes = REFERENCE_IMAGE_MAX_BYTES,
+): Promise<{ path: string; bytes: Buffer; mime: string } | null> {
+  const cacheDir = join(tmpdir(), "designpod-ref-cache");
+  await mkdir(cacheDir, { recursive: true }).catch(() => undefined);
+  const cacheKey = createHash("sha1")
+    .update(`${absPath}|${sizeBytes}|${Math.trunc(mtimeMs)}|${maxBytes}`)
+    .digest("hex");
+  const cachePath = join(cacheDir, `${cacheKey}.jpg`);
+
+  const cachedStat = await stat(cachePath).catch(() => null);
+  if (cachedStat?.isFile() && cachedStat.size > 0 && cachedStat.size <= maxBytes) {
+    const bytes = await readFile(cachePath).catch(() => null);
+    if (bytes && bytes.length > 0 && bytes.length <= maxBytes) {
+      return { path: cachePath, bytes, mime: "image/jpeg" };
+    }
+  }
+
+  const attempts: ReadonlyArray<{ maxDim: number; quality: number }> = [
+    { maxDim: 2048, quality: 90 },
+    { maxDim: 1600, quality: 82 },
+  ];
+
+  const sharpFn = await loadOptionalSharp();
+  if (sharpFn) {
+    for (const { maxDim, quality } of attempts) {
+      try {
+        const bytes = await sharpFn(absPath)
+          .resize({ width: maxDim, height: maxDim, fit: "inside", withoutEnlargement: true })
+          .jpeg({ quality, mozjpeg: true })
+          .toBuffer();
+        if (bytes.length > 0 && bytes.length <= maxBytes) {
+          const tmpPath = `${cachePath}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
+          await writeFile(tmpPath, bytes);
+          await rename(tmpPath, cachePath).catch(async () => {
+            await unlink(tmpPath).catch(() => undefined);
+          });
+          return { path: cachePath, bytes, mime: "image/jpeg" };
+        }
+      } catch {
+        // Try next quality tier or fall back to platform tool.
+      }
+    }
+  }
+
+  if (process.platform === "darwin") {
+    for (const { maxDim, quality } of attempts) {
+      const tmpPath = `${cachePath}.${process.pid}.${randomBytes(4).toString("hex")}.jpg`;
+      try {
+        await execFileAsync(
+          "sips",
+          [
+            "-Z",
+            String(maxDim),
+            "-s",
+            "format",
+            "jpeg",
+            "-s",
+            "formatOptions",
+            String(quality),
+            absPath,
+            "--out",
+            tmpPath,
+          ],
+          { timeout: 30_000 },
+        );
+        const outStat = await stat(tmpPath).catch(() => null);
+        if (outStat?.isFile() && outStat.size > 0 && outStat.size <= maxBytes) {
+          const bytes = await readFile(tmpPath);
+          await rename(tmpPath, cachePath).catch(() => undefined);
+          if ((await stat(cachePath).catch(() => null))?.isFile()) {
+            return { path: cachePath, bytes, mime: "image/jpeg" };
+          }
+        }
+      } catch {
+        // Try next quality tier.
+      } finally {
+        await unlink(tmpPath).catch(() => undefined);
+      }
+    }
+  }
+
+  return null;
+}
 
 import type {
   ApiImageRenderRequest,
@@ -89,7 +214,11 @@ import {
   localizeMediaModel,
   localizeMediaProvider,
 } from "./models.js";
-import { LoomMediaProviderHealthTracker, shouldFallbackOnMediaError } from "./provider-health.js";
+import {
+  classifyMediaErrorKind,
+  LoomMediaProviderHealthTracker,
+  shouldFallbackOnMediaError,
+} from "./provider-health.js";
 import { loomMediaRuntimeDefaults } from "./runtime.js";
 
 const MAX_PERSISTED_TASKS = 200;
@@ -1760,25 +1889,44 @@ export class LoomMediaService {
           ),
         );
       }
-      if (info.size > 16 * 1024 * 1024) {
-        throw new Error(
-          pickLoomText(
-            locale,
-            `参考图超过 16 MB 限制：${cleanRel}`,
-            `Reference image exceeds the 16 MB limit: ${cleanRel}`,
-          ),
+      let resolvedPath = absPath;
+      let bytes: Buffer | null = null;
+      let mime = MIME_BY_EXT[path.extname(cleanRel).toLowerCase()] ?? "image/png";
+
+      if (info.size > REFERENCE_IMAGE_COMPRESS_THRESHOLD_BYTES) {
+        const compressed = await compressOversizedReferenceImage(
+          absPath,
+          info.size,
+          info.mtimeMs,
+          REFERENCE_IMAGE_MAX_BYTES,
         );
+        if (compressed) {
+          resolvedPath = compressed.path;
+          bytes = compressed.bytes;
+          mime = compressed.mime;
+        }
       }
-      const bytes = await readFile(absPath);
-      const ext = path.extname(cleanRel).toLowerCase();
-      const mime = MIME_BY_EXT[ext] ?? "image/png";
+
+      if (!bytes) {
+        if (info.size > REFERENCE_IMAGE_MAX_BYTES) {
+          throw new Error(
+            pickLoomText(
+              locale,
+              `参考图超过 16 MB 限制且自动压缩失败：${cleanRel}`,
+              `Reference image exceeds the 16 MB limit and could not be compressed: ${cleanRel}`,
+            ),
+          );
+        }
+        bytes = await readFile(absPath);
+      }
+
       files.push({
-        path: absPath,
+        path: resolvedPath,
         mime,
         bytes,
         dataUrl: `data:${mime};base64,${bytes.toString("base64")}`,
       });
-      paths.push(absPath);
+      paths.push(resolvedPath);
     }
     return { files, paths };
   }
@@ -1931,8 +2079,39 @@ export class LoomMediaService {
         this.#health.recordSuccess(activeModelSpec.provider);
         break;
       } catch (err) {
-        lastError = err;
-        const errMsg = err instanceof Error ? err.message : String(err);
+        let finalErr: unknown = err;
+        const firstErrMsg = err instanceof Error ? err.message : String(err);
+        const firstErrKind = classifyMediaErrorKind(firstErrMsg);
+        // When a user only has a single local CLI provider configured (no fallback chain),
+        // retry once after a short backoff on transient network drops or 429 rate limits.
+        // API providers already retry internally via `fetchWithRetry`.
+        if (
+          candidateChain.length === 1 &&
+          isLoomMediaCliProviderId(activeModelSpec.provider) &&
+          (firstErrKind === "network" || firstErrKind === "rate_limit")
+        ) {
+          await this.#appendTaskProgress(
+            initial.taskId,
+            input,
+            pickLoomText(
+              locale,
+              "遇到临时网络或限流波动，正在自动重试一次…",
+              "Temporary network or rate-limit hiccup, retrying once automatically…",
+            ),
+          );
+          await new Promise((resolve) =>
+            setTimeout(resolve, process.env.VITEST ? 20 : 1_500),
+          );
+          try {
+            rendered = await renderWithModel(activeModelSpec);
+            this.#health.recordSuccess(activeModelSpec.provider);
+            break;
+          } catch (retryErr) {
+            finalErr = retryErr;
+          }
+        }
+        lastError = finalErr;
+        const errMsg = finalErr instanceof Error ? finalErr.message : String(finalErr);
         this.#health.recordFailure(activeModelSpec.provider, errMsg, Date.now(), locale);
         if (!shouldFallbackOnMediaError(errMsg)) {
           break;

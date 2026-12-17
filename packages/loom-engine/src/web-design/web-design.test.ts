@@ -7,19 +7,24 @@ import { describe, expect, it } from "vitest";
 import {
   auditAiSlopSignals,
   auditReferenceFidelity,
+  buildAppGeneratorInstructions,
   buildArtDirectedImagePrompt,
   buildArtDirectedVideoPrompt,
+  buildCompactFontMenuPrompt,
   buildEmergencyGoldenSkeletonHtml,
+  buildSlidesGeneratorInstructions,
   buildV4DesignSystemShortlist,
+  buildWebpageGeneratorInstructions,
   classifyWebpageTrack,
+  DESIGNPOD_FONT_CATALOG,
+  DESIGNPOD_ICON_FAMILIES,
+  DESIGNPOD_MOTION_RECIPES,
   detectMediaCapabilityTier,
+  detectReferencedCatalogFonts,
   extractVideoPosterAndFrames,
   hydrateLoomIconsInHtml,
   injectResolvedVideoSlotsIntoHtml,
   injectWebFontsIntoHtml,
-  DESIGNPOD_FONT_CATALOG,
-  DESIGNPOD_ICON_FAMILIES,
-  DESIGNPOD_MOTION_RECIPES,
   pickFontPairing,
   pickMatchingV4DesignSystem,
   postProcessGeneratedWebpageHtml,
@@ -51,7 +56,8 @@ describe("web-design asset foundation (fonts & 6-family icons)", () => {
     // Regression: "sans-serif" in YAML fontFamily must NEVER falsely match the serif rule!
     expect(
       pickFontPairing({
-        designSystemText: 'typography:\n  display-xl:\n    fontFamily: "Inter, -apple-system, sans-serif"',
+        designSystemText:
+          'typography:\n  display-xl:\n    fontFamily: "Inter, -apple-system, sans-serif"',
       }).id,
     ).toBe("tech-precision");
     // Space Grotesk keynotes get clean Noto Sans SC body (never slanted Smiley Sans)
@@ -99,6 +105,42 @@ describe("web-design asset foundation (fonts & 6-family icons)", () => {
     expect(bundleMatch?.[1]).not.toContain("--loom-font-body:");
     // Missing --loom-font-mono still receives a clean fallback
     expect(bundleMatch?.[1]).toContain("--loom-font-mono:");
+    // Alias splicing guarantees loaded `@font-face` families actually render
+    expect(res.html).toContain('"Fraunces", "Fraunces Variable"');
+    expect(res.html).toContain('"Noto Serif SC", "Noto Serif CJK"');
+    expect(res.html).toContain("@fontsource-variable/fraunces@5/index.min.css");
+    expect(res.html).toContain("fontsapi.zeoseven.com/285/main/result.css");
+  });
+
+  it("auto-detects and injects any curated Chinese/Latin font on demand without prose false positives", () => {
+    const raw = `<!doctype html><html><head><style>
+      :root {
+        --loom-font-display: "Syne", "KingHwaOldSong", serif;
+        --loom-font-body: "LXGW Neo XiHei", sans-serif;
+        --loom-font-mono: "Maple Mono CN", monospace;
+      }
+    </style></head><body><h1>Interface Synergy Sora</h1><p>朱雀仿宋仅出现在正文里不应误触发</p></body></html>`;
+    const detected = detectReferencedCatalogFonts({ html: raw }).map((f) => f.id);
+    expect(detected).toEqual(["syne", "kinghwa-oldsong", "lxgw-neo-xihei", "maple-mono"]);
+
+    const res = injectWebFontsIntoHtml(raw);
+    expect(res.html).toContain("@fontsource-variable/syne@5/index.min.css");
+    expect(res.html).toContain("fontsapi.zeoseven.com/309/main/result.css");
+    expect(res.html).toContain("cn-fontsource-lxgw-neo-xi-hei-regular/font.css");
+    expect(res.html).toContain("fontsapi.zeoseven.com/442/main/result.css");
+    // Prose-only mentions must never inject unused fonts
+    expect(res.html).not.toContain("@fontsource-variable/sora");
+    expect(res.html).not.toContain("zhuque-fangsong");
+  });
+
+  it("embeds the curated commercial-free font menu into webpage, app UI, and slides prompts", () => {
+    const menu = buildCompactFontMenuPrompt("all");
+    expect(menu).toContain("KingHwaOldSong");
+    expect(menu).toContain("Zhuque Fangsong");
+    expect(menu).toContain("Geist");
+    expect(buildWebpageGeneratorInstructions("BASE")).toContain("DesignPod 内置免费商用字体库");
+    expect(buildAppGeneratorInstructions("BASE")).toContain("DesignPod 内置免费商用字体库");
+    expect(buildSlidesGeneratorInstructions()).toContain("DesignPod 内置免费商用字体库");
   });
 
   it("hydrates semantic data-loom-icon placeholders offline into crisp inline SVGs", async () => {
@@ -721,7 +763,12 @@ describe("web-design asset foundation (fonts & 6-family icons)", () => {
           schemaVersion: "4.0",
           tags: ["architecture", "nordic", "建筑", "北欧", "木作"],
           auditPassed: true,
-          previewTheme: { isDark: false, primary: "#2F3E34", background: "#F8F6F2", text: "#181816" },
+          previewTheme: {
+            isDark: false,
+            primary: "#2F3E34",
+            background: "#F8F6F2",
+            text: "#181816",
+          },
         },
       ];
       await writeFile(

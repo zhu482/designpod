@@ -17,12 +17,19 @@ import type {
   WebpageTrack,
 } from "@designpod/studio-engine/web-design";
 import {
+  auditAppUiStaticSignals,
   auditRenderedPresentationHtml,
   auditRenderedWebpageHtml,
   classifyWebEntryChannel,
+  detectAppViewport,
   postProcessGeneratedWebpageHtml,
 } from "@designpod/studio-engine/web-design";
 import { runArtifactAudit } from "./artifact-audit-runner.js";
+import { extractTopLevelSlideSections, replaceSingleSlideInDeckHtml } from "./deck-slide-authoring.js";
+import {
+  groupDeckDefectsBySlide,
+  runPerSlideIsolatedDeckRepair,
+} from "./deck-slide-repair.js";
 import type { StagedExistingAsset } from "./design-packet.js";
 import { normalizeReferenceImagesForL4Stream } from "./l4-media-orchestrator.js";
 import type { SlideOutline } from "./slide-outline.js";
@@ -75,6 +82,8 @@ const ACTIONABLE_WEBPAGE_CRAFT_WARNINGS: ReadonlySet<WebpageAuditIssue["code"]> 
   "perf-layout-thrash-anim",
   "perf-unpaused-raf-loop",
   "perf-bloated-dom",
+  "app-missing-surface-attr",
+  "app-native-select-chrome",
 ]);
 
 export interface L5RepairRegressionCheckResult {
@@ -258,13 +267,13 @@ export async function auditAndPolishRenderedArtifact(
 
   const isAppUi =
     input.format === "webpage" &&
-    ((input.webpageTrack !== undefined && input.webpageTrack !== "c-side-showcase") ||
+    (Boolean(effectiveQaProfile?.isAppUi) ||
+      (input.webpageTrack !== undefined && input.webpageTrack !== "c-side-showcase") ||
       classifyWebEntryChannel(input.userPrompt, input.title).isAppUi);
   const isMobileApp =
     isAppUi &&
-    /(?:移动端|手机端|小程序|ios\b|android\b|mobile\s*(?:ui|app|screen)|390\s*[×x]\s*844|竖屏|伴侣\s*app|手机\s*app)/i.test(
-      `${input.title}\n${input.userPrompt}`,
-    );
+    (effectiveQaProfile?.appViewport === "mobile" ||
+      detectAppViewport(input.userPrompt, input.title) === "mobile");
 
   const auditArgs = {
     format: input.format,
@@ -275,7 +284,16 @@ export async function auditAndPolishRenderedArtifact(
     slideOutline: input.slideOutline,
     ...(isMobileApp ? { isMobileApp: true } : {}),
   } as const;
-  const before = await runArtifactAudit({ ...auditArgs, html: input.html });
+  const beforeRaw = await runArtifactAudit({ ...auditArgs, html: input.html });
+  const extraAppIssues = isAppUi
+    ? auditAppUiStaticSignals(input.html, { isAppUi: true, isMobileApp }).filter(
+        (iss) => !beforeRaw.issues.some((existing) => existing.code === iss.code),
+      )
+    : [];
+  const before =
+    extraAppIssues.length > 0
+      ? { ...beforeRaw, issues: [...beforeRaw.issues, ...extraAppIssues] }
+      : beforeRaw;
   const renderedScreenshots = [...before.screenshots];
 
   let visualReview: VisualEvaluationResult | undefined;
@@ -331,72 +349,108 @@ export async function auditAndPolishRenderedArtifact(
   if (needsRepair && !signal.aborted) {
     await input.onPhase?.("polishing");
 
-    const repairImages: AgentInputImage[] = [
-      ...referenceCompareImages.slice(0, 1),
-      ...renderedScreenshots,
-    ];
-    const repairPrompt = buildVisualRepairPrompt({
-      html: input.html,
-      format: input.format,
-      ...(effectiveQaProfile ? { qaProfile: effectiveQaProfile } : {}),
-      blockingIssues: blockingErrors,
-      ...(actionableWarnings.length > 0 ? { warningIssues: actionableWarnings } : {}),
-      visualReview,
-      ...(input.referenceCraftChecklist
-        ? { referenceCraftChecklist: input.referenceCraftChecklist }
-        : {}),
-      hasReferenceImages: referenceCompareImages.length > 0,
-      embeddedAssetUrls,
-    });
+    const deckSlideCount =
+      input.format === "presentation" ? extractTopLevelSlideSections(input.html).length : 0;
+    const groupedDeckDefects =
+      input.format === "presentation" && deckSlideCount >= 2
+        ? groupDeckDefectsBySlide(blockingErrors, visualReview)
+        : undefined;
 
-    const repairChunks: string[] = [];
-    let repairDone: string | undefined;
-    const repairRunId = `loom-artifact-repair-${randomUUID()}`;
-    for await (const event of input.runtime.run(
-      {
+    let repairedHtml: string | null = null;
+    let isolatedPreRepairBySlide: ReadonlyMap<number, string> | undefined;
+    let isolatedRepairedSlides: readonly number[] = [];
+
+    if (groupedDeckDefects && groupedDeckDefects.bySlide.size > 0) {
+      // L5 Per-Slide Isolated Parallel Repair: touch ONLY flawed slides; passing slides stay byte-for-byte intact.
+      const isolated = await runPerSlideIsolatedDeckRepair({
+        runtime: input.runtime,
+        runModel: input.runModel,
         botId: input.botId,
-        threadId: repairRunId,
-        runId: repairRunId,
-        model: input.runModel,
-        instructions: SURGICAL_PATCH_INSTRUCTIONS,
-        prompt: repairPrompt,
-        ...(repairImages.length > 0 ? { currentTurnImages: repairImages } : {}),
-        history: [],
-        tools: [],
-        allowSilentEmpty: true,
-        usageOperationKind: "answer",
-      },
-      {
-        operationId: repairRunId,
-        traceId: input.traceId ?? repairRunId,
         spaceId: input.spaceId,
         userId: input.userId,
-        botId: input.botId,
-        runId: repairRunId,
+        ...(input.traceId ? { traceId: input.traceId } : {}),
         signal,
-      },
-    )) {
-      if (event.type === "text" && event.text) repairChunks.push(event.text);
-      else if (event.type === "done" && typeof event.text === "string" && event.text.trim()) {
-        repairDone = event.text;
+        html: input.html,
+        defectsBySlide: groupedDeckDefects.bySlide,
+        screenshots: renderedScreenshots,
+        ...(referenceCompareImages[0] ? { referenceImage: referenceCompareImages[0] } : {}),
+        embeddedAssetUrls,
+        ...(visualReview?.keep ? { keepNotes: visualReview.keep } : {}),
+      });
+      if (isolated.repairedSlides.length > 0 && isolated.html !== input.html) {
+        repairedHtml = isolated.html;
+        isolatedPreRepairBySlide = isolated.preRepairHtmlBySlide;
+        isolatedRepairedSlides = isolated.repairedSlides;
       }
     }
 
-    const repairedRaw = repairChunks.join("").trim() || repairDone || "";
-    const repairBlocks = parseSurgicalPatchBlocks(repairedRaw);
-    let repairedHtml: string | null = null;
-    if (repairBlocks.length > 0) {
-      const patched = applySurgicalPatches(input.html, repairBlocks, input.format);
-      if (patched.appliedCount > 0 && patched.changed) {
-        repairedHtml = patched.content;
-      }
-    }
     if (!repairedHtml) {
-      repairedHtml = extractFallbackHtml(repairedRaw);
+      const repairImages: AgentInputImage[] = [
+        ...referenceCompareImages.slice(0, 1),
+        ...renderedScreenshots,
+      ];
+      const repairPrompt = buildVisualRepairPrompt({
+        html: input.html,
+        format: input.format,
+        ...(effectiveQaProfile ? { qaProfile: effectiveQaProfile } : {}),
+        blockingIssues: blockingErrors,
+        ...(actionableWarnings.length > 0 ? { warningIssues: actionableWarnings } : {}),
+        visualReview,
+        ...(input.referenceCraftChecklist
+          ? { referenceCraftChecklist: input.referenceCraftChecklist }
+          : {}),
+        hasReferenceImages: referenceCompareImages.length > 0,
+        embeddedAssetUrls,
+      });
+
+      const repairChunks: string[] = [];
+      let repairDone: string | undefined;
+      const repairRunId = `loom-artifact-repair-${randomUUID()}`;
+      for await (const event of input.runtime.run(
+        {
+          botId: input.botId,
+          threadId: repairRunId,
+          runId: repairRunId,
+          model: input.runModel,
+          instructions: SURGICAL_PATCH_INSTRUCTIONS,
+          prompt: repairPrompt,
+          ...(repairImages.length > 0 ? { currentTurnImages: repairImages } : {}),
+          history: [],
+          tools: [],
+          allowSilentEmpty: true,
+          usageOperationKind: "answer",
+        },
+        {
+          operationId: repairRunId,
+          traceId: input.traceId ?? repairRunId,
+          spaceId: input.spaceId,
+          userId: input.userId,
+          botId: input.botId,
+          runId: repairRunId,
+          signal,
+        },
+      )) {
+        if (event.type === "text" && event.text) repairChunks.push(event.text);
+        else if (event.type === "done" && typeof event.text === "string" && event.text.trim()) {
+          repairDone = event.text;
+        }
+      }
+
+      const repairedRaw = repairChunks.join("").trim() || repairDone || "";
+      const repairBlocks = parseSurgicalPatchBlocks(repairedRaw);
+      if (repairBlocks.length > 0) {
+        const patched = applySurgicalPatches(input.html, repairBlocks, input.format);
+        if (patched.appliedCount > 0 && patched.changed) {
+          repairedHtml = patched.content;
+        }
+      }
+      if (!repairedHtml) {
+        repairedHtml = extractFallbackHtml(repairedRaw);
+      }
     }
 
     if (repairedHtml) {
-      const polishedBody =
+      let polishedBody =
         input.format === "webpage" || input.format === "presentation"
           ? (
               await postProcessGeneratedWebpageHtml(repairedHtml, {
@@ -420,7 +474,36 @@ export async function auditAndPolishRenderedArtifact(
         const after = await runArtifactAudit({ ...auditArgs, html: polishedBody }).catch(
           () => undefined,
         );
-        const afterBlocking = after?.issues.filter((issue) => issue.severity === "error") ?? [];
+        let afterBlocking = after?.issues.filter((issue) => issue.severity === "error") ?? [];
+
+        // Per-slide selective rollback: if one repaired slide introduced more blocking errors
+        // while sibling repaired slides improved, roll back ONLY the regressed slide.
+        if (after && isolatedPreRepairBySlide && isolatedRepairedSlides.length > 0) {
+          let rolledBackAny = false;
+          for (const slideNum of isolatedRepairedSlides) {
+            const beforeCount = blockingErrors.filter((i) => i.slideIndex === slideNum).length;
+            const afterCount = afterBlocking.filter((i) => i.slideIndex === slideNum).length;
+            if (afterCount > beforeCount) {
+              const prevSlide = isolatedPreRepairBySlide.get(slideNum);
+              if (prevSlide) {
+                const reverted = replaceSingleSlideInDeckHtml(polishedBody, slideNum, prevSlide);
+                if (reverted.replaced) {
+                  polishedBody = reverted.html;
+                  rolledBackAny = true;
+                }
+              }
+            }
+          }
+          if (rolledBackAny) {
+            const recheck = await runArtifactAudit({ ...auditArgs, html: polishedBody }).catch(
+              () => undefined,
+            );
+            if (recheck) {
+              afterBlocking = recheck.issues.filter((issue) => issue.severity === "error");
+            }
+          }
+        }
+
         finalGuard = evaluateL5RepairRegressionGuard({
           beforeHtml: input.html,
           afterHtml: polishedBody,

@@ -27,6 +27,13 @@
 - **下限**：全页任何文字不小于 **12px**；页脚以外的文字不小于 **14px**；正文不小于 **16px**。字放不下就删字或拆页。
 - 字重：正文 400；标题 500–600；强海报标题可到 700；**不使用 800–900**。导出时 `font-weight ≥ 600` 会变成粗体。
 - 行高：标题 1.15–1.25，正文 1.5–1.65。中文标题不要压字距，`letter-spacing` 保持 0 到 `-0.01em`。
+- **内置可商用字体库（按名写入 `Deck DESIGN.md` 或 `:root` 即自动加载高速在线 WOFF2，无需手写外链）**：
+  - 瑞士网格 / 商业提案：`Inter` / `Geist` / `DM Sans` + `Noto Sans SC`（思源黑体）或 `LXGW Neo XiHei`（霞鹜新晰黑）+ `JetBrains Mono`
+  - 科技发布会 / 工程蓝图：`Space Grotesk` / `IBM Plex Sans` / `Sora` + `Noto Sans SC` / `Chill G Sans` + `IBM Plex Mono`
+  - 当代编辑 / 复古画册：`Playfair Display` / `Instrument Serif` / `Newsreader` + `KingHwaOldSong`（京华老宋体）或 `Noto Serif SC` / `Huiwen-mincho`（汇文明朝体）
+  - 静奢空间 / 东方美学：`Cormorant Garamond` / `Fraunces` + `Zhuque Fangsong`（朱雀仿宋）或 `Noto Serif SC`
+  - 温暖人文 / 亲和消费：`Outfit` / `Bricolage Grotesque` + `LXGW WenKai`（霞鹜文楷）或 `Shanggu Round`（尚古圆体）
+  - 先锋品牌 / 封面主标（仅限封面大字，禁正文）：`Syne` / `Bebas Neue` / `Smiley Sans`（得意黑）/ `DingTalk JinBuTi`（钉钉进步体）/ `Alimama DongFangDaKai`（阿里妈妈东方大楷，限国风博物馆封面）
 
 ## 3. 纵向预算（写之前先算）
 

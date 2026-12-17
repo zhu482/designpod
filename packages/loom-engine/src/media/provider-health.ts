@@ -56,7 +56,13 @@ export function classifyMediaErrorKind(message: string): MediaFailureKind {
 export function shouldFallbackOnMediaError(message: string): boolean {
   const kind = classifyMediaErrorKind(message);
   if (kind === "policy") return false;
-  if (/参考图文件不存在|超过 16 MB|路径越界|不支持透明底抠图/i.test(message)) return false;
+  if (
+    /参考图文件不存在|超过 16 MB|路径越界|不支持透明底抠图|Reference image file not found|exceeds the 16 MB limit|out of bounds or invalid/i.test(
+      message,
+    )
+  ) {
+    return false;
+  }
   return true;
 }
 

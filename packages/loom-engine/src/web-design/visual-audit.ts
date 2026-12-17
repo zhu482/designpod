@@ -63,6 +63,11 @@ export interface WebpageAuditIssue {
     | "perf-layout-thrash-anim"
     | "perf-unpaused-raf-loop"
     | "perf-bloated-dom"
+    | "app-missing-surface-attr"
+    | "app-script-unhydrated-icon"
+    | "app-native-select-chrome"
+    | "app-dead-interaction"
+    | "app-mobile-small-touch-target"
     | DeckAuditIssueCode;
   readonly message: string;
   readonly viewport: "desktop" | "tablet" | "mobile";
@@ -522,7 +527,7 @@ export function auditAiSlopSignals(html: string): readonly WebpageAuditIssue[] {
   // Anti-flatness floor: discourage defensive barebones static pages that omit typography & motion
   if (html.length >= 2500) {
     const hasWebFont =
-      /(?:fonts\.googleapis\.com|fonts\.loli\.net|fonts\.gstatic\.com|@font-face|fontsource|typekit)/i.test(
+      /(?:fonts\.googleapis\.com|fonts\.loli\.net|fonts\.gstatic\.com|fontsapi\.zeoseven\.com|cn-fontsource|@free-fonts|@font-face|fontsource|typekit)/i.test(
         html,
       );
     if (!hasWebFont) {
@@ -554,7 +559,87 @@ export function auditAiSlopSignals(html: string): readonly WebpageAuditIssue[] {
     }
   }
 
-  return [...issues, ...auditWebpageRuntimePerfSignals(html)];
+  return [...issues, ...auditWebpageRuntimePerfSignals(html), ...auditAppUiStaticSignals(html)];
+}
+
+/**
+ * Deterministic <1ms App UI hard probes (zero browser overhead), absorbing core checks from
+ * `skills/dp-app-design/scripts/verify-app.ts` directly into L5:
+ * 1. `app-script-unhydrated-icon` (ERROR): raw `<i data-loom-icon=...` inside `<script>` template
+ *    strings instead of cloning pre-hydrated `<template>` SVGs (leaves blank holes at runtime!).
+ * 2. `app-native-select-chrome` (WARNING): raw native browser `<select>` inside modern App UI.
+ * 3. `app-dead-interaction` (ERROR): `software-app` with zero JS event listeners / state bindings.
+ * 4. `app-missing-surface-attr` (WARNING): explicit `isAppUi` call missing `data-ui-surface="software-app"`.
+ */
+export function auditAppUiStaticSignals(
+  html: string,
+  options?: { readonly isAppUi?: boolean | undefined; readonly isMobileApp?: boolean | undefined },
+): readonly WebpageAuditIssue[] {
+  const issues: WebpageAuditIssue[] = [];
+  if (!html || !html.trim()) return issues;
+
+  const hasAppSurfaceAttr =
+    /<(?:html|body)\b[^>]*\bdata-ui-surface\s*=\s*(?:"software-app"|'software-app'|software-app\b)/i.test(
+      html,
+    );
+  const isAppTarget = Boolean(options?.isAppUi || hasAppSurfaceAttr);
+  if (!isAppTarget) return issues;
+
+  const viewport: "desktop" | "mobile" = options?.isMobileApp ? "mobile" : "desktop";
+
+  if (options?.isAppUi && !hasAppSurfaceAttr) {
+    issues.push({
+      severity: "warning",
+      code: "app-missing-surface-attr",
+      message:
+        '应用界面缺少 `data-ui-surface="software-app"` 语义标识；请在 `<html>` 标签上补齐以启用组件令牌桥接与软件级质检口径。',
+      viewport,
+    });
+  }
+
+  const scriptBlocks = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
+    .map((m) => m[1] || "")
+    .join("\n");
+
+  // 1. Unhydrated `<i data-loom-icon=...>` injected via JS template strings
+  if (/<i\b[^>]*\bdata-loom-icon\s*=/i.test(scriptBlocks)) {
+    issues.push({
+      severity: "error",
+      code: "app-script-unhydrated-icon",
+      message:
+        '检测到 `<script>` 动态字符串中直接拼接了 `<i data-loom-icon="...">`，运行时不会被后处理水合从而留下空白图标；请改用静态隐藏 `<template id="ico-..."><i data-loom-icon="..."></i></template>` 并在 JS 中读取 `.innerHTML`。',
+      viewport,
+    });
+  }
+
+  // 2. Raw native browser `<select>` chrome
+  const markupWithoutScript = html.replace(/<script\b[\s\S]*?<\/script>/gi, "");
+  if (/<select\b/i.test(markupWithoutScript)) {
+    issues.push({
+      severity: "warning",
+      code: "app-native-select-chrome",
+      message:
+        "检测到浏览器原生 `<select>` 下拉控件（容易显得廉价割裂）；请替换为轻量胶囊筛选芯片或自定义极简 Popover 菜单。",
+      viewport,
+    });
+  }
+
+  // 3. Dead static app (zero JS interaction bindings)
+  const hasRealJsBinding =
+    /\b(?:addEventListener|onclick|oninput|onchange|onsubmit|onkeydown)\b/i.test(
+      `${scriptBlocks}\n${markupWithoutScript}`,
+    );
+  if (html.length >= 1200 && !hasRealJsBinding) {
+    issues.push({
+      severity: "error",
+      code: "app-dead-interaction",
+      message:
+        "应用界面未检测到任何真实客户端交互事件绑定（纯静态死页）；请补齐导航切换、搜索筛选、抽屉开关或状态变更逻辑。",
+      viewport,
+    });
+  }
+
+  return issues;
 }
 
 /**

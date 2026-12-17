@@ -31,6 +31,7 @@ import {
   injectResolvedVideoSlotsIntoHtml,
   postProcessGeneratedWebpageHtml,
   resolveEffectiveMediaTier,
+  routeL1PresentationEntry,
   shouldAttachAppUiCraft,
 } from "@designpod/studio-engine/web-design";
 import { createIdleWatchdog } from "../../models/model-oneshot.js";
@@ -569,6 +570,15 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
 
   // Step 1: Immediately spawn or reuse the pure light-wave generating card (<20ms + SSE delta).
   let activeCardId = requestedCardId;
+  const reserveDeckCorridor =
+    format === "presentation"
+      ? routeL1PresentationEntry({
+          prompt,
+          title: initialTitle,
+          hasExistingHtml: Boolean(sourcePath),
+          editMode,
+        }).shouldEmitProcessMilestones
+      : undefined;
   try {
     const spawned = await upsertNodeOnCanvas(canvasStore, scoped.key, {
       projectId,
@@ -579,6 +589,9 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       ...(typeof placementX === "number" ? { x: placementX } : {}),
       ...(typeof placementY === "number" ? { y: placementY } : {}),
       ...(upstreamCardId ? { upstreamNodeId: upstreamCardId } : {}),
+      ...(reserveDeckCorridor !== undefined
+        ? { reserveUpstreamCorridor: reserveDeckCorridor }
+        : {}),
       status: "generating",
       statusText: "正在设计生成…",
       phase: (pre && !pre.existedBefore) || activeCardId ? "updated" : "creating",
@@ -1078,13 +1091,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       // Only skip auto web-inspiration hydration when the caller explicitly passed layout inspiration refs
       // (attaching a personal logo/product photo must NOT block layout inspiration grounding!).
       const isFullDepthDesignSystem =
-        format === "webpage" &&
-        Boolean(
-          designSystemAsset &&
-            (designSystemAsset.depth === "full" ||
-              designSystemAsset.parsed?.v3?.depth === "full" ||
-              designSystemAsset.schemaVersion === "6.0"),
-        );
+        format === "webpage" && Boolean(l1WebpageEntry?.skipCoverReference);
 
       const hasExplicitLayoutRefs = designPacket.hydratedInspirationRefs.length > 0;
       const hydratedRefs =
@@ -1185,6 +1192,27 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       // (Never silently inject an unrelated previous card's screenshot as a hidden project anchor.)
       for (const img of designPacket.referenceImages) {
         appendUniqueTurnImage(img);
+      }
+
+      // Priority 3 (Channel B · App UI): Attach L2 auto-matched Top-1 curated 8-9pt App reference image.
+      const autoAppRef = l1WebpageEntry?.autoMatchedAppRef;
+      if (autoAppRef?.localImagePath) {
+        try {
+          const bytes = readFileSync(autoAppRef.localImagePath);
+          if (bytes.byteLength > 0) {
+            appendUniqueTurnImage({
+              name: path.basename(autoAppRef.localImagePath),
+              mimeType: autoAppRef.localImagePath.endsWith(".png")
+                ? "image/png"
+                : autoAppRef.localImagePath.endsWith(".webp")
+                  ? "image/webp"
+                  : "image/jpeg",
+              data: new Uint8Array(bytes),
+            });
+          }
+        } catch {
+          // Non-blocking: proceed with craft brief if local thumb unreadable
+        }
       }
 
       // Priority 4: Auto-hydrated layout inspiration refs (with liveUrl fallback if thumbnail missing)
@@ -1289,12 +1317,14 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
           prompt,
           slides,
           existingContent,
+          editMode,
           designBrief: designPacket.designBriefText,
           explicitDesignSystem: designSystem,
           explicitReferenceImages: referenceTurnImages,
           allowVisionInput: modelSeesImages,
           inspirationService: !process.env.VITEST ? services.getInspirationService() : undefined,
           personalAssetStore,
+          personalVisualAssets: toPersonalVisualAssetCandidates(designPacket.existingAssets),
           referenceStrategy,
           workspacePath: workspacePath ?? undefined,
           outputPath,
@@ -1374,7 +1404,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       const shouldRunPlannerHere =
         format === "webpage" &&
         !trySurgicalPatch &&
-        (Boolean(l1WebpageEntry?.route.isAppUi) || Boolean(l1WebpageEntry?.route.shouldRunProcessPlanner));
+        Boolean(l1WebpageEntry?.route.shouldRunProcessPlanner);
       if (shouldRunPlannerHere) {
         const hydratedInspirationImages: Array<{
           readonly image: AgentInputImage;
@@ -1501,6 +1531,12 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         title: initialTitle,
         prompt,
         slides,
+        ...(l1WebpageEntry?.route.appViewport
+          ? { appViewport: l1WebpageEntry.route.appViewport }
+          : {}),
+        ...(l1WebpageEntry?.autoMatchedAppRef
+          ? { autoMatchedAppRef: l1WebpageEntry.autoMatchedAppRef }
+          : {}),
         ...(habitsPrompt.trim() ? { habitsPrompt: habitsPrompt.trim() } : {}),
         ...(deckContext?.slideOutlineBlock
           ? { slideOutlineBlock: deckContext.slideOutlineBlock, deckMode: deckContext.deckMode }
@@ -1650,6 +1686,9 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
             : {}),
           ...(deckContext?.imageSlotBySlide
             ? { deckImageSlotBySlide: deckContext.imageSlotBySlide }
+            : {}),
+          ...(deckContext?.imagePromiseBySlide
+            ? { deckImagePromisesBySlide: deckContext.imagePromiseBySlide }
             : {}),
           ...(deckContext?.resolvedImageVisualsBySlide
             ? { deckGeneratedImagesBySlide: deckContext.resolvedImageVisualsBySlide }
@@ -1940,6 +1979,18 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
             designSystemName: designSystem?.name,
             designSystemMarkdown: designSystem?.markdown,
             ...(designSystem?.depth ? { designSystemDepth: designSystem.depth } : {}),
+            ...(l1WebpageEntry?.route.isAppUi
+              ? {
+                  qaProfile: {
+                    route: existingContent?.trim() ? ("app-edit-patch" as const) : ("app-ui" as const),
+                    preserveNativeMotion: false,
+                    verifyReferenceFidelity: true,
+                    sectionOnly: false,
+                    isAppUi: true,
+                    appViewport: l1WebpageEntry.route.appViewport,
+                  },
+                }
+              : {}),
             webpageTrack,
             ...(referenceFidelityTarget ? { referenceFidelityTarget } : {}),
             ...(referenceCraftChecklist ? { referenceCraftChecklist } : {}),

@@ -6,6 +6,7 @@ import {
   createBlankSlide,
   getPresentationAspectRatio,
 } from "./deck-codec";
+import { resolvePptxFonts } from "./pptx-font-map";
 
 const EMU_PER_PX = 9525;
 
@@ -39,6 +40,7 @@ interface ExtractedTextBox {
   h: number;
   text: string;
   fontFamily: string;
+  eaFontFamily: string;
   fontSizePt: number;
   bold: boolean;
   italic: boolean;
@@ -154,7 +156,12 @@ export async function inlineDeckImagesForPrint(deck: LoomPresentationDeck): Prom
   return `<!DOCTYPE html>\n${doc.documentElement.outerHTML}`;
 }
 
-function resolveCssVarsInSvg(svgEl: Element, win: Window, targetW: number, targetH: number): string | null {
+function resolveCssVarsInSvg(
+  svgEl: Element,
+  win: Window,
+  targetW: number,
+  targetH: number,
+): string | null {
   try {
     const clone = svgEl.cloneNode(true) as SVGElement;
     if (!clone.getAttribute("xmlns")) {
@@ -162,7 +169,10 @@ function resolveCssVarsInSvg(svgEl: Element, win: Window, targetW: number, targe
     }
     const existingViewBox = clone.getAttribute("viewBox");
     if (!existingViewBox) {
-      clone.setAttribute("viewBox", `0 0 ${Math.max(1, Math.round(targetW))} ${Math.max(1, Math.round(targetH))}`);
+      clone.setAttribute(
+        "viewBox",
+        `0 0 ${Math.max(1, Math.round(targetW))} ${Math.max(1, Math.round(targetH))}`,
+      );
     }
     const scale = 2;
     clone.setAttribute("width", String(Math.max(2, Math.round(targetW * scale))));
@@ -225,7 +235,12 @@ async function fetchMediaBytes(url: string, mediaIndex: number): Promise<Encoded
     if (trimmed.startsWith("data:image/svg+xml")) {
       const pngBytes = await rasterizeSvgDataUrlToPng(trimmed);
       if (pngBytes && pngBytes.byteLength > 0) {
-        return { fileName: `image${mediaIndex}.png`, ext: "png", mime: "image/png", bytes: pngBytes };
+        return {
+          fileName: `image${mediaIndex}.png`,
+          ext: "png",
+          mime: "image/png",
+          bytes: pngBytes,
+        };
       }
       return null;
     }
@@ -238,7 +253,12 @@ async function fetchMediaBytes(url: string, mediaIndex: number): Promise<Encoded
         `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgText)}`,
       );
       if (pngBytes && pngBytes.byteLength > 0) {
-        return { fileName: `image${mediaIndex}.png`, ext: "png", mime: "image/png", bytes: pngBytes };
+        return {
+          fileName: `image${mediaIndex}.png`,
+          ext: "png",
+          mime: "image/png",
+          bytes: pngBytes,
+        };
       }
       return null;
     }
@@ -288,14 +308,6 @@ function mapTextAlign(raw: string): "l" | "ctr" | "r" | "just" {
   if (lower === "right" || lower === "end") return "r";
   if (lower === "justify") return "just";
   return "l";
-}
-
-function normalizeFontFamily(raw: string): string {
-  const first = raw.split(",")[0]?.replace(/["']/g, "").trim();
-  if (!first || /system-ui|-apple-system|blinkmacsystemfont|sans-serif/i.test(first)) {
-    return "PingFang SC";
-  }
-  return first;
 }
 
 const INLINE_TEXT_TAGS = new Set([
@@ -517,6 +529,7 @@ function inspectRenderedSlide(
           cs.fontWeight === "bold" ||
           cs.fontWeight === "bolder" ||
           (Number.isFinite(weightNum) && weightNum >= 600);
+        const fonts = resolvePptxFonts(cs.fontFamily);
         items.push({
           kind: "text",
           x: box.x,
@@ -524,7 +537,8 @@ function inspectRenderedSlide(
           w: Math.max(box.w, 24),
           h: Math.max(box.h, fontPx * 1.4),
           text,
-          fontFamily: normalizeFontFamily(cs.fontFamily),
+          fontFamily: fonts.latin,
+          eaFontFamily: fonts.ea,
           fontSizePt: Math.max(8, Math.round(fontPx * 0.75 * 10) / 10),
           bold,
           italic: cs.fontStyle === "italic",
@@ -544,6 +558,7 @@ function inspectRenderedSlide(
         cs.fontWeight === "bold" ||
         cs.fontWeight === "bolder" ||
         (Number.isFinite(weightNum) && weightNum >= 600);
+      const fonts = resolvePptxFonts(cs.fontFamily);
       items.push({
         kind: "text",
         x: box.x,
@@ -551,7 +566,8 @@ function inspectRenderedSlide(
         w: Math.max(box.w, 24),
         h: Math.max(fontPx * 1.5, 22),
         text: directText,
-        fontFamily: normalizeFontFamily(cs.fontFamily),
+        fontFamily: fonts.latin,
+        eaFontFamily: fonts.ea,
         fontSizePt: Math.max(8, Math.round(fontPx * 0.75 * 10) / 10),
         bold,
         italic: cs.fontStyle === "italic",
@@ -667,7 +683,7 @@ function buildTextXml(id: number, item: ExtractedTextBox): string {
         <a:rPr lang="zh-CN" sz="${sz}" b="${item.bold ? "1" : "0"}" i="${item.italic ? "1" : "0"}" dirty="0">
           <a:solidFill><a:srgbClr val="${item.colorHex}"/></a:solidFill>
           <a:latin typeface="${escapeXml(item.fontFamily)}"/>
-          <a:ea typeface="${escapeXml(item.fontFamily)}"/>
+          <a:ea typeface="${escapeXml(item.eaFontFamily)}"/>
         </a:rPr>
         <a:t>${escapeXml(line)}</a:t>
       </a:r>

@@ -14,13 +14,21 @@
  *   `precision-svg`): activated strictly by explicit user/environment signals, never blindly forced.
  */
 
+import type { AppViewTypeId } from "@designpod/canvas-contracts/asset-taxonomy";
 import type {
   DesignSystemDepth,
   DesignSystemGranularity,
 } from "@designpod/canvas-contracts/design-system";
 import { resolveDesignSystemDepth } from "../design-system/compiler.js";
-import { LIGHT_POLARITY_HOSPITALITY_DOMAIN_RE } from "./l1-entry-router.js";
+import type { AppPrimitiveId } from "./app-component-kit.js";
+import { buildOnDemandAppComponentBundle } from "./app-component-kit.js";
 import { loadWebCraftReferenceMarkdown, shouldAttachPlayTactileCraft } from "./craft-directives.js";
+import type { L1AppViewport } from "./l1-entry-router.js";
+import {
+  detectAppViewport,
+  inferAppSearchHints,
+  LIGHT_POLARITY_HOSPITALITY_DOMAIN_RE,
+} from "./l1-entry-router.js";
 import type { LoomMediaCapabilities, LoomMediaTierPreference } from "./motion-recipes.js";
 
 export type L3WebpageRoute =
@@ -28,7 +36,9 @@ export type L3WebpageRoute =
   | "A2-full-section"
   | "B1-visual-site"
   | "B2-visual-section"
-  | "edit-patch";
+  | "edit-patch"
+  | "app-ui"
+  | "app-edit-patch";
 
 export type L3SkillId =
   | "skeleton-cadence"
@@ -36,21 +46,31 @@ export type L3SkillId =
   | "signature-fx"
   | "play-tactile"
   | "clean-plate-depth"
-  | "precision-svg";
+  | "precision-svg"
+  | "optical-craft";
 
 export interface L3QaProfile {
   readonly route: L3WebpageRoute;
   /** Route A preserves bespoke native motion & negative space instead of enforcing generic scroll rules. */
   readonly preserveNativeMotion: boolean;
-  /** Route B verifies aesthetic fidelity against attached reference images. */
+  /** Route B & App UI verify aesthetic fidelity against attached reference images. */
   readonly verifyReferenceFidelity: boolean;
   /** Section mode scopes QA to the authored section block without demanding full-page chrome. */
   readonly sectionOnly: boolean;
+  /** True when this artifact is Channel B (Software / App UI). */
+  readonly isAppUi?: boolean | undefined;
+  /** Target viewport for App UI (`"mobile"` 390×844 vs `"desktop"` 1440×900). */
+  readonly appViewport?: L1AppViewport | undefined;
 }
 
 export interface L3OrchestrationInput {
   readonly title: string;
   readonly prompt: string;
+  readonly isAppUi?: boolean | undefined;
+  readonly appViewport?: L1AppViewport | undefined;
+  readonly appViewType?: AppViewTypeId | undefined;
+  readonly appRefComponents?: readonly string[] | undefined;
+  readonly appRefCraftBrief?: string | undefined;
   readonly hasExistingContent?: boolean | undefined;
   readonly hasUserReferenceImages?: boolean | undefined;
   readonly designSystem?:
@@ -67,6 +87,7 @@ export interface L3OrchestrationInput {
   readonly preferredTier?: LoomMediaTierPreference | undefined;
   readonly hasPendingVideoSlots?: boolean | undefined;
   readonly refsDirOverride?: string | undefined;
+  readonly componentsDirOverride?: string | undefined;
 }
 
 export interface L3OrchestrationDecision {
@@ -75,7 +96,7 @@ export interface L3OrchestrationDecision {
   readonly granularity: DesignSystemGranularity;
   /** When true (Route A), bound `DESIGN.md` is the sole styling/layout/motion authority. */
   readonly singleAuthorityLocked: boolean;
-  /** Route A forbids feeding source website screenshots; Route B attaches crisp visual refs. */
+  /** Route A forbids feeding source website screenshots; Route B & App UI attach crisp visual refs. */
   readonly allowReferenceImages: boolean;
   /** Suppresses legacy `compactTokensBlock` / fallback preset noise whenever an authority exists. */
   readonly allowFallbackTokens: boolean;
@@ -85,6 +106,10 @@ export interface L3OrchestrationDecision {
   readonly maxDesignSystemChars: number;
   readonly enabledSkills: readonly L3SkillId[];
   readonly skillBlocks: readonly string[];
+  /** On-demand sliced standard component IDs for Channel B (App UI); empty for websites. */
+  readonly appComponentIds?: readonly AppPrimitiveId[] | undefined;
+  /** Whether Channel B App UI genuinely needs generated imagery (false for pure data/admin consoles). */
+  readonly appNeedsGeneratedImages?: boolean | undefined;
   readonly qaProfile: L3QaProfile;
   readonly reasons: readonly string[];
 }
@@ -118,8 +143,29 @@ const PRECISION_SVG_GUARD_BLOCK = [
   "- 具备生图能力时，严禁手绘大尺寸人物、场景、产品或装饰插画 SVG 替代真实配图。",
 ].join("\n");
 
+const APP_PRECISION_SVG_BLOCK = [
+  "[L3 应用按需技能 · 高精度矢量微图表（严格还原参考图，绝不乱发挥）]",
+  "- 所有数据曲线、脉搏柱、环形仪表与拓扑连线必须用精细 `<svg>`（`<defs>` 柔光渐变、1.25px 顺滑曲线、双层柔光圆点、清晰刻度），严格还原参考图的视觉克制感与比例密度。",
+  "- 严禁画 4 条生硬弧线冒充图表，也严禁在参考图没有图表的位置擅自堆砌多余图表。",
+].join("\n");
+
+const APP_OPTICAL_CRAFT_BLOCK = [
+  "[L3 应用按需技能 · 光学材质还原（严格还原参考图，绝不乱发挥）]",
+  "- 仅当参考图或需求明确包含液态玻璃、弥散柔光、轻拟物或人物无框羽化时启用对应光学细节（方向性 `::before` 折射高光环、`mask-image: radial-gradient` 无框羽化、清透明亮洗色）。",
+  "- 严禁脱离参考图擅自加霓虹发光、重投影或厚重边框。",
+].join("\n");
+
+const APP_OPTICAL_SIGNAL_RE =
+  /(?:液态玻璃|毛玻璃|磨砂|弥散柔光|弥散|柔光|轻拟物|拟物|旋钮|光晕|羽化|空间音频|liquid[- ]?glass|soft[- ]?aurora|tactile|skeuo|frosted|aurora|glass)/i;
+
+const APP_IMAGERY_NEEDED_RE =
+  /(?:播放器|音乐|播客|冥想|白噪音|声景|专辑|封面|视频|人物|人像|健康|体征|睡眠|摄影|氛围背景|空间音频|液态玻璃|弥散柔光|相册|画廊|壁纸|课程封面|商品图|avatar|portrait|album|cover|media\s*player|soundscape|meditation|wellness|liquid[- ]?glass|soft[- ]?aurora|photo|artwork|video\s*stage)/i;
+
+const APP_DATAVIZ_SIGNAL_RE =
+  /(?:仪表盘|看板|图表|折线|曲线|柱状|漏斗|雷达|脉搏|体征|心率|血氧|步数|波形|拓扑|趋势|指标|监控|观测|报表|营收|dashboard|analytics|chart|graph|waveform|telemetry|metrics|vitals|sparkline|funnel|topology)/i;
+
 /**
- * Computes the complete L3 orchestration plan for a webpage generation turn.
+ * Computes the complete L3 orchestration plan for BOTH Channel A (Website) and Channel B (App UI).
  * Pure, deterministic, and side-effect-free (aside from mtime-cached reference markdown reads).
  */
 export function orchestrateWebpageL3(input: L3OrchestrationInput): L3OrchestrationDecision {
@@ -129,6 +175,116 @@ export function orchestrateWebpageL3(input: L3OrchestrationInput): L3Orchestrati
   const skillBlocks: string[] = [];
 
   const hasBoundSpec = Boolean(input.designSystem?.markdown?.trim());
+
+  // ── Channel B: Unified Single-Line Software / App UI Flow ──────────────────────────────
+  if (input.isAppUi) {
+    const inferredHints = inferAppSearchHints(input.prompt, input.title);
+    const viewport: L1AppViewport = input.appViewport ?? detectAppViewport(input.prompt, input.title);
+    const viewType = input.appViewType ?? inferredHints.viewType;
+    const isEdit = Boolean(input.hasExistingContent);
+    const route: L3WebpageRoute = isEdit ? "app-edit-patch" : "app-ui";
+    const fullContext = `${combinedText}\n${input.appRefCraftBrief ?? ""}\n${(input.appRefComponents ?? []).join(" ")}`;
+
+    const appNeedsGeneratedImages =
+      input.preferredTier !== "code-only" &&
+      Boolean(input.mediaCapabilities?.hasImage) &&
+      (viewType === "media-stage" || APP_IMAGERY_NEEDED_RE.test(fullContext));
+
+    const componentBundle = isEdit
+      ? undefined
+      : buildOnDemandAppComponentBundle({
+          prompt: input.prompt,
+          title: input.title,
+          viewport,
+          viewType,
+          referenceComponents: input.appRefComponents,
+          hasBoundDesignSystem: hasBoundSpec,
+          componentsDirOverride: input.componentsDirOverride,
+        });
+
+    if (componentBundle) {
+      skillBlocks.push(componentBundle.promptBlock);
+      reasons.push(
+        `app-ui:${viewport}: sliced ${componentBundle.selectedIds.length} on-demand primitives with Token Bridge`,
+      );
+    } else {
+      reasons.push(
+        `app-edit-patch:${viewport}: preserving existing App UI structure/tokens for surgical edit`,
+      );
+    }
+
+    if (input.appRefCraftBrief?.trim() && !isEdit) {
+      skillBlocks.push(
+        [
+          "[L2 自动匹配应用参考图 · 严格视觉还原锚点（绝不脱离参考图乱发挥）]",
+          input.appRefCraftBrief.trim(),
+        ].join("\n"),
+      );
+    }
+
+    // On-demand high-order skills for non-component custom areas (strictly faithful to reference!)
+    if (
+      viewType === "dashboard-overview" ||
+      viewType === "analytics-dataviz" ||
+      APP_DATAVIZ_SIGNAL_RE.test(fullContext)
+    ) {
+      enabledSkills.push("precision-svg");
+      skillBlocks.push(APP_PRECISION_SVG_BLOCK);
+      reasons.push("app-skill:precision-svg (micro-charts & data visuals)");
+    }
+
+    if (APP_OPTICAL_SIGNAL_RE.test(fullContext)) {
+      enabledSkills.push("optical-craft");
+      skillBlocks.push(APP_OPTICAL_CRAFT_BLOCK);
+      reasons.push("app-skill:optical-craft (glass/aurora/tactile fidelity)");
+    }
+
+    if (shouldAttachPlayTactileCraft(input.prompt, input.title)) {
+      enabledSkills.push("play-tactile");
+      const playDoc = loadWebCraftReferenceMarkdown(
+        "play-and-tactile-interaction.md",
+        input.refsDirOverride,
+      );
+      if (playDoc) {
+        skillBlocks.push(
+          `[L3 应用按需技能 · 强手感交互操控（严格贴合参考图外观，不加戏）]\n${playDoc}`,
+        );
+      }
+      reasons.push("app-skill:play-tactile");
+    }
+
+    reasons.push(
+      appNeedsGeneratedImages
+        ? "app-media:visual-slots-enabled (max 3 imagery slots)"
+        : "app-media:zero-image-fast-path (pure code + Lucide icons + SVG micro-charts)",
+    );
+
+    return {
+      route,
+      depth: "visual",
+      granularity: "site",
+      singleAuthorityLocked: false,
+      allowReferenceImages: true,
+      allowFallbackTokens: false,
+      allowAutoStyleRecall: false,
+      maxDesignSystemChars: L3_ROUTE_B_MAX_SPEC_CHARS,
+      enabledSkills,
+      skillBlocks,
+      ...(componentBundle ? { appComponentIds: componentBundle.selectedIds } : {}),
+      appNeedsGeneratedImages,
+      qaProfile: {
+        route,
+        preserveNativeMotion: false,
+        verifyReferenceFidelity: !isEdit || Boolean(input.hasUserReferenceImages),
+        sectionOnly: false,
+        isAppUi: true,
+        appViewport: viewport,
+      },
+      reasons,
+    };
+  }
+
+  // ── Channel A: Website / Landing Page Flow ─────────────────────────────────────────────
   const resolvedDepth: DesignSystemDepth = hasBoundSpec
     ? (input.designSystem?.depth ??
       resolveDesignSystemDepth({

@@ -23,10 +23,12 @@ import type { ReferenceStrategy } from "@designpod/studio-engine/reference-hub";
 import { parseReferenceStrategy } from "@designpod/studio-engine/reference-hub";
 import type {
   L1WebpageRouteDecision,
+  ResolvedAppReference,
   WebDesignReferenceResolution,
 } from "@designpod/studio-engine/web-design";
 import {
   resolveWebpageEntryRoute,
+  retrieveTopAppReference,
   retrieveWebDesignReferenceAsync,
 } from "@designpod/studio-engine/web-design";
 
@@ -68,6 +70,8 @@ export interface L1WebpageEntryResolution {
   readonly designSystem?: ResolvedL1DesignSystemPayload | undefined;
   readonly designSystemAsset?: DesignSystemAsset | undefined;
   readonly autoMatchedDesignSystem?: { readonly id: string; readonly name: string } | undefined;
+  /** Top-1 curated 8-9pt App UI reference auto-matched by L2 when `route.shouldAutoMatchAppRef` is true. */
+  readonly autoMatchedAppRef?: ResolvedAppReference | undefined;
   readonly preResolvedRef?: WebDesignReferenceResolution | undefined;
   /** True when the resolved spec is Route A (`depth: "full"`) and must NOT load cover screenshots. */
   readonly skipCoverReference: boolean;
@@ -280,6 +284,18 @@ export async function resolveL1WebpageEntry(
     resolvedDesignSystemDepth: resolvedDepth,
   });
 
+  // Channel B (App UI): automatic <25ms Top-1 curated 8-9pt App reference retrieval shared by Chat & Canvas.
+  const autoMatchedAppRef =
+    finalRoute.shouldAutoMatchAppRef && !process.env.VITEST
+      ? retrieveTopAppReference({
+          prompt: input.prompt,
+          title: input.title,
+          dataDir: input.dataDir,
+          hints: finalRoute.appSearchHints,
+          designSystemMarkdown: designSystem?.markdown,
+        })
+      : undefined;
+
   // Always compute compact preset/track metadata in <1ms; skip the 2.2s cloud screenshot search,
   // 20MB web-inspiration JSON scan, and redundant local v4 rescan whenever L1 already resolved
   // (or intentionally skipped) Design System auto-matching.
@@ -301,6 +317,7 @@ export async function resolveL1WebpageEntry(
     ...(designSystem ? { designSystem } : {}),
     ...(designSystemAsset ? { designSystemAsset } : {}),
     ...(autoMatchedDesignSystem ? { autoMatchedDesignSystem } : {}),
+    ...(autoMatchedAppRef ? { autoMatchedAppRef } : {}),
     preResolvedRef,
     skipCoverReference: resolvedDepth === "full",
     elapsedMs: Date.now() - startedAt,

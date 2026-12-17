@@ -1167,4 +1167,32 @@ describe("applyQueuedOp add-image layout", () => {
       rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it("creates Chat presentation cards at canonical 534x300 size with zero dimension drift across generating -> done", () => {
+    const generating = applyQueuedOp(
+      {},
+      {
+        type: "add-page",
+        id: "ppt-canonical-1",
+        format: "presentation",
+        title: "季度复盘",
+        status: "generating",
+      },
+    )!;
+    const genNode = (generating.workbenchBasicNodes as Array<Record<string, unknown>>)[0]!;
+    expect(genNode.width).toBe(534);
+    expect(genNode.height).toBe(300);
+
+    const completed = applyQueuedOp(generating, {
+      type: "update-card",
+      id: "ppt-canonical-1",
+      file: "outputs/presentations/q4-review.html",
+      status: "done",
+    })!;
+    const doneNode = (completed.workbenchBasicNodes as Array<Record<string, unknown>>)[0]!;
+    expect(doneNode.width).toBe(534);
+    expect(doneNode.height).toBe(300);
+    expect(doneNode.x).toBe(genNode.x);
+    expect(doneNode.y).toBe(genNode.y);
+  });
 });

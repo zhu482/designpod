@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildCompactFontMenuPrompt } from "./font-catalog.js";
 import { classifyWebEntryChannel } from "./l1-entry-router.js";
 
 const WEB_DESIGN_REFS_REL = join("skills", "dp-web-design", "references");
@@ -9,7 +10,6 @@ const APP_DESIGN_COMPONENTS_REL = join("skills", "dp-app-design", "components");
 const HTML_CRAFT_CORE_FILE = "html-craft-core.md";
 const WEB_ENGINEERING_FLOOR_FILE = "web-engineering-floor.md";
 const APP_CRAFT_CORE_FILE = "app-craft-core.md";
-const APP_PRESETS_CSS_FILE = "presets.css";
 const PLAY_TACTILE_FILE = "play-and-tactile-interaction.md";
 
 const PLAY_TACTILE_INTENT_RE =
@@ -141,16 +141,6 @@ export function loadAppCraftCoreDirective(refsDirOverride?: string): string | un
 }
 
 /**
- * Loads the official 8-style App UI token presets (`skills/dp-app-design/components/presets.css`)
- * so both Agent and Canvas Card generators inherit consistent surface tokens without tool reads.
- */
-export function loadAppComponentPresetsCss(componentsDirOverride?: string): string | undefined {
-  const dir = componentsDirOverride ?? resolveAppDesignComponentsDir();
-  if (!dir) return undefined;
-  return loadWebCraftReferenceMarkdown(APP_PRESETS_CSS_FILE, dir);
-}
-
-/**
  * Returns true when the prompt targets a software/App/dashboard/mobile workbench UI
  * rather than a marketing landing page or brand website.
  */
@@ -209,28 +199,23 @@ export function buildWebpageGeneratorInstructions(
   const floor =
     loadWebEngineeringFloorDirective(refsDirOverride) ??
     loadHtmlCraftCoreDirective(refsDirOverride);
-  if (!floor) return baseInstructions;
-  return `${baseInstructions}\n\n${floor}`;
+  const fontMenu = buildCompactFontMenuPrompt("webpage");
+  if (!floor) return `${baseInstructions}\n\n${fontMenu}`;
+  return `${baseInstructions}\n\n${floor}\n\n${fontMenu}`;
 }
 
 /**
  * Composes static system instructions for dedicated Software / App UI generator sub-models.
- * Deliberately mounts `app-craft-core.md` INSTEAD of long-form marketing `html-craft-core.md`
- * so website rules (e.g. `>= 14px` minimum micro-meta, no muted captions) never bloat App UI
- * ticks, units, timestamps, or optical glass/aurora surfaces.
+ * Mounts ONLY the slim, conflict-free `app-craft-core.md` (zero legacy 8-style presets dump);
+ * skin tokens come exclusively from the unified `DESIGN.md` or the selected reference image,
+ * bridged dynamically in L3 into on-demand sliced `primitives.css` components.
  */
 export function buildAppGeneratorInstructions(
   baseInstructions: string,
   refsDirOverride?: string,
 ): string {
   const appCore = loadAppCraftCoreDirective(refsDirOverride);
-  const presetsCss = refsDirOverride ? undefined : loadAppComponentPresetsCss();
-  const parts = [baseInstructions];
-  if (appCore) parts.push(appCore);
-  if (presetsCss) {
-    parts.push(
-      `[官方 8 套应用视觉风格令牌预设（自动挂载自 skills/dp-app-design/components/${APP_PRESETS_CSS_FILE}；未绑定项目 DESIGN.md 时按需直接选用对应 data-preset 令牌）]\n\`\`\`css\n${presetsCss}\n\`\`\``,
-    );
-  }
-  return parts.join("\n\n");
+  const fontMenu = buildCompactFontMenuPrompt("webpage");
+  if (!appCore) return `${baseInstructions}\n\n${fontMenu}`;
+  return `${baseInstructions}\n\n${appCore}\n\n${fontMenu}`;
 }

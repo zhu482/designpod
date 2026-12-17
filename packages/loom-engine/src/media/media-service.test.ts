@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -684,6 +684,125 @@ describe("LoomMediaService multi-instance custom media APIs", () => {
       const catalogAfter = service.getModels("zh-CN");
       expect(catalogAfter.providers.some((p) => p.id === "custom-image:gateway-a")).toBe(false);
       expect(catalogAfter.image.some((m) => m.id === "custom-image:gateway-b")).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("auto-compresses oversized (>16 MB) reference images instead of hard-failing", async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "loom-media-oversize-ref-")));
+    const workspacesRoot = join(root, "workspaces");
+    mkdirSync(workspacesRoot, { recursive: true });
+    try {
+      const store = new LoomCanvasStore(() => workspacesRoot);
+      const agentId = "spaceA::bot-oversize";
+      const workspaceDir = join(workspacesRoot, "spaceA__bot-oversize");
+      const inputsDir = join(workspaceDir, "inputs");
+      mkdirSync(inputsDir, { recursive: true });
+
+      // Build a real 2400x2400 uncompressed 24-bit BMP (~17.28 MB > 16 MB limit).
+      const width = 2400;
+      const height = 2400;
+      const rowSize = width * 3;
+      const pixelDataSize = rowSize * height;
+      const fileSize = 54 + pixelDataSize;
+      const bmp = Buffer.alloc(fileSize);
+      bmp.write("BM", 0, 2, "ascii");
+      bmp.writeUInt32LE(fileSize, 2);
+      bmp.writeUInt32LE(54, 10);
+      bmp.writeUInt32LE(40, 14);
+      bmp.writeInt32LE(width, 18);
+      bmp.writeInt32LE(height, 22);
+      bmp.writeUInt16LE(1, 26);
+      bmp.writeUInt16LE(24, 28);
+      bmp.writeUInt32LE(pixelDataSize, 34);
+      // Fill with a smooth gradient so it compresses cleanly into a valid JPEG.
+      for (let y = 0; y < height; y += 1) {
+        const offset = 54 + y * rowSize;
+        bmp.fill((y * 255) / height, offset, offset + rowSize);
+      }
+      const oversizeRel = "inputs/huge-ref.bmp";
+      const oversizeAbs = await store.resolveSafeFilePath(agentId, oversizeRel);
+      mkdirSync(join(oversizeAbs, ".."), { recursive: true });
+      writeFileSync(oversizeAbs, bmp);
+      expect(statSync(oversizeAbs).size).toBeGreaterThan(16 * 1024 * 1024);
+
+      const receivedRefPaths: string[] = [];
+      const service = new LoomMediaService(join(root, "data"), noopCipher, store, {
+        host: { registerSecretValue: () => undefined },
+        probeCli: async () => ({
+          codex: { available: true, message: "ok" },
+          grok: { available: false, message: "off" },
+        }),
+        renderCodexCli: async (req) => {
+          receivedRefPaths.push(...(req.referencePaths ?? []));
+          return {
+            bytes: TINY_PNG,
+            suggestedExt: ".png",
+            providerNote: "mock-codex-oversize",
+          };
+        },
+      });
+
+      const accepted = await service.generate({
+        agentId,
+        projectId: "proj-oversize",
+        surface: "image",
+        model: "codex-gpt-image-2",
+        prompt: "enhance lighting",
+        image: oversizeRel,
+        output: "outputs/images/enhanced.png",
+      });
+      const done = await service.waitForTask(accepted.taskId, 15_000);
+      expect(done.status).toBe("done");
+      expect(receivedRefPaths).toHaveLength(1);
+      expect(receivedRefPaths[0]).not.toBe(oversizeAbs);
+      expect(receivedRefPaths[0]?.endsWith(".jpg")).toBe(true);
+      const compressedSize = statSync(receivedRefPaths[0]!).size;
+      expect(compressedSize).toBeGreaterThan(0);
+      expect(compressedSize).toBeLessThan(2 * 1024 * 1024);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("retries once automatically on transient network/429 error when only one CLI provider is configured", async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "loom-media-single-retry-")));
+    const workspacesRoot = join(root, "workspaces");
+    mkdirSync(workspacesRoot, { recursive: true });
+    try {
+      const store = new LoomCanvasStore(() => workspacesRoot);
+      let attempts = 0;
+      const service = new LoomMediaService(join(root, "data"), noopCipher, store, {
+        host: { registerSecretValue: () => undefined },
+        probeCli: async () => ({
+          codex: { available: true, message: "ok" },
+          grok: { available: false, message: "off" },
+        }),
+        renderCodexCli: async () => {
+          attempts += 1;
+          if (attempts === 1) {
+            throw new Error("fetch failed: ECONNRESET");
+          }
+          return {
+            bytes: TINY_PNG,
+            suggestedExt: ".png",
+            providerNote: "mock-codex-retried",
+          };
+        },
+      });
+
+      const accepted = await service.generate({
+        agentId: "spaceA::bot-retry",
+        projectId: "proj-retry",
+        surface: "image",
+        model: "codex-gpt-image-2",
+        prompt: "minimal ceramic vase",
+        output: "outputs/images/vase.png",
+      });
+      const done = await service.waitForTask(accepted.taskId, 5_000);
+      expect(done.status).toBe("done");
+      expect(attempts).toBe(2);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

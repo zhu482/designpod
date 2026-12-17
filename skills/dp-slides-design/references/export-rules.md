@@ -12,11 +12,12 @@
 | `<li>` | 文本前加「• 」 |
 | `<img>` | 图片 |
 | `<hr>` | 细线形状 |
+| `<svg>`（图表/架构/图标） | 解析 `:root` 变量后自动高清光栅化为 PNG 图片嵌入 PPTX |
 | 备注 `data-speaker-notes` | 幻灯片备注 |
 
 ## 2. 不会带走什么（要避开）
 
-- `<svg>`、`<canvas>`、`<video>`：不导出。
+- `<canvas>`、`<video>`：不导出。
 - `background-image`（渐变、图片）：不导出；渐变底会退化成纯色或丢失。
 - 文字渐变、文字描边、阴影、`filter`、`mix-blend-mode`、`transform` 造成的位置偏移。
 - `opacity ≤ 0.02`、`display:none`、`visibility:hidden` 的元素。
@@ -24,8 +25,8 @@
 
 ## 3. 写法约定
 
-- **文字用真文本**：标题、数字、要点都写成 HTML 文本，不画成图，不放进 SVG。
-- **形状用 CSS**：面块、细线、柱条用 `div` + `background-color` / `border`；图表柱条宽高按数值比例写成 `px`。
+- **文字用真文本**：标题、核心数字、要点都写成真实 HTML 文本，即使同页配有 `<svg data-loom-chart="1">` 图表，主标题与关键结论也保留在 HTML 文本层，确保 PPTX 里文字可编辑。
+- **图表与架构用内联 `<svg>`**：数据图表与架构流程直接用 `<svg data-loom-chart="1">` / `<svg data-loom-diagram="1">` 绘制（导出器会自动解析 `:root` CSS 变量并光栅化为高清透明图），不要退化成呆板单色 `div` 细条。
 - **每个文字块一个元素**：一段话一个 `<p>`；段内强调用 `<span>` / `<strong>`，不要把一句话拆成多个并排的 `<span>` 假装一行。
 - **每个模块一个带 `id` 的外层容器**：如 `id="kpi-1"`，方便体检定位与手术式补丁。
 - **字重与字距**：标题字重 500–600（600 以上导出为粗体）；粗体大标题和大数字 `letter-spacing:0`。

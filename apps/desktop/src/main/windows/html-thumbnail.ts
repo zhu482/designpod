@@ -26,14 +26,21 @@ html, body {
   justify-content: center !important;
   overflow: hidden !important;
 }
+:where(.loom-slide:first-of-type, section[data-loom-slide]:first-of-type) {
+  display: block;
+}
 .loom-slide:first-of-type,
 section[data-loom-slide]:first-of-type {
-  display: block !important;
   opacity: 1 !important;
   visibility: visible !important;
   transform: none !important;
   width: 1280px !important;
   height: 720px !important;
+}
+.loom-slide [data-loom-anim] {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
 }
 .loom-deck-controls,
 .loom-deck-nav,
@@ -446,6 +453,26 @@ async function runSingleCapture(
     await win.webContents
       .insertCSS(isPresentation ? PRESENTATION_SNAPSHOT_CSS : WEBPAGE_SNAPSHOT_CSS)
       .catch(() => undefined);
+
+    if (isPresentation) {
+      // Snap deck entrance animations, big-number counters, and SVG strokes to their final state,
+      // and activate Slide 1 only when hidden (preserving authored display:flex / display:grid).
+      await win.webContents
+        .executeJavaScript(
+          `(() => {
+            document.documentElement.setAttribute("data-loom-audit", "1");
+            const first = document.querySelector(".loom-slide, section[data-loom-slide]");
+            if (first instanceof HTMLElement) {
+              first.classList.add("is-active");
+              if (getComputedStyle(first).display === "none") {
+                first.style.display = "block";
+              }
+            }
+          })()`,
+          true,
+        )
+        .catch(() => undefined);
+    }
 
     // Allow fonts, layout, and inline render scripts a brief frame to settle.
     await new Promise<void>((resolve) => setTimeout(resolve, POST_LOAD_SETTLE_MS));

@@ -79,7 +79,9 @@ export function agentMain() {
     screenStyle.setAttribute("data-wc-agent-style", "");
     const SCREEN_SIZED = ["h-screen", "min-h-screen", "max-h-screen", "h-dvh", "min-h-dvh", "max-h-dvh", "h-svh", "min-h-svh", "max-h-svh", "h-lvh", "min-h-lvh", "max-h-lvh", "h-[100vh]", "min-h-[100vh]", "h-[100dvh]", "min-h-[100dvh]"];
     const fitScreen = () => {
-        const w = innerWidth, px = w >= 1024 ? 900 : w >= 768 ? 1024 : 844;
+        const w = innerWidth;
+        const isSlide = Boolean(document.querySelector("[data-loom-slide], [data-loom-slide-root]"));
+        const px = isSlide && innerHeight > 0 ? innerHeight : (w >= 1024 ? 900 : w >= 768 ? 1024 : 844);
         screenStyle.textContent = SCREEN_SIZED.map((c) => `.${c.replace(/[[\]]/g, "\\$&")}{${c.startsWith("min-") ? "min-height" : c.startsWith("max-") ? "max-height" : "height"}:${px}px !important}`).join("");
     };
     fitScreen();

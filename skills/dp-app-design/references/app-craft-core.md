@@ -5,11 +5,11 @@
 
 ---
 
-## 1. 先检索 2,133 张精品参考，再定风格与骨骼
+## 1. 统一皮肤源与按需组件拼装（严格还原参考图，绝不乱发挥）
 
-生成前先按三维需求调用 `loom_inspiration(action: "search_web", ...)`（移动端传 `platform: "mobile"`；桌面软件传 `platform: "web", web_scope: "b-end"`），传入 `app_style` + `view_type` + 中文/英文关键词 `q`：
-- **先看图抓核心**：选 **1 张** 审美 `8–9 分` 的标杆图作为**应用骨骼参考**，明确它的页面形态（`viewType`）、表面材质（`appStyle`）和关键组件清单（`components`）。
-- **令牌优先级**：若当前已绑定项目 `DESIGN.md` / `tokens.css`，严格保留品牌 `:root` 颜色、字体与圆角，只借参考图的页面骨骼与组件排布；未绑定时，直接从 `skills/dp-app-design/components/presets.css` 选用对应 `data-preset="<appStyle>"` 完整令牌。
+- **看参考图定骨架与工艺**：直接盯着 L2 自动匹配或用户上传的 **Top-1 高分应用参考图**，忠实还原其空间比例、表面材质、核心控件与细节克制度；参考图没有的边框、角标或多余卡片墙绝不擅自加戏。
+- **唯一皮肤源 + 令牌桥接**：已绑定统一 `DESIGN.md` 时，原封不动保留品牌 `:root` 颜色、字体与圆角，经令牌桥接自动驱动全套标准组件一键换肤；未绑定时直接从参考图提炼真实色板、字阶与圆角写入 `:root`。
+- **有组件直接拼，没组件照参考图手画**：L3 已按当前需求切入命中的 `primitives.css` 标准组件（能用几个用几个），标准控件直接复用 `data-component` 语义结构；未覆盖的特色区标 `data-component="Custom:<Name>"` 并严格按参考图精雕。
 
 ---
 
@@ -58,7 +58,7 @@
 1. **严禁 Unicode / Emoji 充当 UI 图标**：绝不允许出现 `🔍`、`☰`、`♡`、`⏸`、`⏮`、`⏭`、`↗`、⚙️ 等字符图标；所有 UI 图标必须写为 `<i data-loom-icon="lucide:search" data-size="16" data-stroke="1.75"></i>` 等格式，由 ODB 后处理统一注入精细 SVG。
 2. **严禁用 CSS 圆球或粗糙 SVG 冒充主视觉封面**：凡是 `liquid-glass` / `soft-aurora` / `media-stage` 等需要氛围摄影、人物、专辑封面或空间光影主体的界面，必须声明 `<img data-loom-image-prompt="..." data-loom-aspect="..." data-loom-bg-hex="..." />` 触发真实 AI 生图槽位（画内零文字、零 UI 框）。
 3. **桌面端 `1440×900` 必须饱满有层次，严禁半屏死黑/死白空洞**：控制台或看板必须同时具备侧栏导航图标、顶部搜索/动作栏、中段带坐标轴/刻度/多维度对比/彩色时间轴的真实图表或主视觉，以及完整的列表/抽屉闭环，禁止只画光秃秃单折线或 6 行表格空半屏。
-4. **必须真实绑定 `DESIGN.md` / `presets.css` 与无样式组件**：优先贴合已绑定品牌规范或 `presets.css` 8 套应用预设及 `primitives.css` 标准组件结构，绝不手凑廉价灰框或纯平白框敷衍交差。
+4. **必须真实绑定统一 `DESIGN.md`（或参考图 `:root` 令牌）与按需无样式组件**：通过令牌桥接驱动 `primitives.css` 标准组件结构，绝不手凑廉价灰框或纯平白框敷衍交差。
 5. **动态 JS 图标必须复用 `<template>` 预水合 SVG**：凡是在 `<script>` 中动态渲染表格行或列表项图标时，必须先在静态 HTML 中声明 `<template id="ico-chevron"><i data-loom-icon="lucide:chevron-right" data-size="14"></i></template>`，再由 JS 读取 `.innerHTML` 插入；严禁在 JS 字符串模板里直接拼接 `<i data-loom-icon="...">`，避免后处理漏水合导致空白图标。
 
 ---

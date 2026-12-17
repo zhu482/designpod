@@ -339,6 +339,11 @@ function cloneDeckState(deck: LoomPresentationDeck): LoomPresentationDeck {
     title: deck.title,
     headMarkup: deck.headMarkup,
     aspectRatio: deck.aspectRatio,
+    ...(deck.htmlClassAttr ? { htmlClassAttr: deck.htmlClassAttr } : {}),
+    ...(deck.htmlStyleAttr ? { htmlStyleAttr: deck.htmlStyleAttr } : {}),
+    ...(deck.htmlThemeAttr ? { htmlThemeAttr: deck.htmlThemeAttr } : {}),
+    ...(deck.bodyClassAttr ? { bodyClassAttr: deck.bodyClassAttr } : {}),
+    ...(deck.bodyStyleAttr ? { bodyStyleAttr: deck.bodyStyleAttr } : {}),
     ...(deck.stageClassAttr ? { stageClassAttr: deck.stageClassAttr } : {}),
     ...(deck.stageStyleAttr ? { stageStyleAttr: deck.stageStyleAttr } : {}),
     ...(deck.hasDeckStage ? { hasDeckStage: true } : {}),
@@ -1582,7 +1587,7 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
   // Cache per-slide thumbnail HTML across re-renders so clicking slides, changing tools, or
   // updating selection never re-runs DOMParser across all slides synchronously.
   const thumbDocBySlideId = React.useMemo(() => {
-    const deckSig = `${deck.aspectRatio ?? "16:9"}::${deck.stageClassAttr ?? ""}::${deck.stageStyleAttr ?? ""}::${deck.hasDeckStage ? "1" : "0"}::${deck.headMarkup}`;
+    const deckSig = `${deck.aspectRatio ?? "16:9"}::${deck.htmlClassAttr ?? ""}::${deck.htmlStyleAttr ?? ""}::${deck.htmlThemeAttr ?? ""}::${deck.bodyClassAttr ?? ""}::${deck.bodyStyleAttr ?? ""}::${deck.stageClassAttr ?? ""}::${deck.stageStyleAttr ?? ""}::${deck.hasDeckStage ? "1" : "0"}::${deck.headMarkup}`;
     if (thumbDocCacheRef.current.deckSig !== deckSig) {
       thumbDocCacheRef.current = { deckSig, bySlideKey: new Map() };
     }

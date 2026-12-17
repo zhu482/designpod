@@ -1,6 +1,6 @@
 # 软件组件库与交互状态机规范（App Components & State Machine）
 
-本手册配套 `components/primitives.css` 与 `components/presets.css` 使用，覆盖桌面与移动端软件界面的组件装配、浮层决策、4 态完备性与键盘无障碍基线。
+本手册配套 `components/primitives.css` 与统一 `DESIGN.md` 令牌桥接使用，覆盖桌面与移动端软件界面的按需组件拼装、浮层决策、4 态完备性与键盘无障碍基线。
 
 ---
 

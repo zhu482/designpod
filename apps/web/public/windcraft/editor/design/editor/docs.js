@@ -61,21 +61,23 @@ function canvasParts() {
     staticHead.push(...resolvedLinks, ...importFontLinks);
     const designStyleTags = S.parsed.styles.map(renderStyleTag).map(mark);
     const head = [...staticHead, ...designStyleTags, "<style data-wc-editor>html,body{margin:0}</style>"];
+    const htmlAttrs = Object.entries(S.parsed.htmlAttrs || {}).map(([k, v]) => ` ${k}="${esc(v)}"`).join("");
     const attrs = Object.entries(S.parsed.bodyAttrs).map(([k, v]) => ` ${k}="${esc(v)}"`).join("");
     return {
         head: head.join("\n"),
+        htmlAttrs,
         attrs,
-        staticSig: staticHead.join("\n"),
+        staticSig: `${htmlAttrs}\n${staticHead.join("\n")}`,
         designStyles: S.parsed.styles.map((s) => ({ type: s.type || "", text: stripExternalCssImports(s.text || "") })),
         bodyAttrs: { ...S.parsed.bodyAttrs },
     };
 }
 
 function editDocumentWithParts(parts) {
-    const { head, attrs } = parts;
+    const { head, htmlAttrs = "", attrs } = parts;
     // 3D models: the canvas leaves the design's own scripts out, but the model's element has to be known, in case one is added (it loads Three.js only once a model has a file)
     const modelEl = scriptTag({ src: "", type: "", defer: false, text: MODEL_SCRIPT });
-    return `<!DOCTYPE html><html><head>${head}${modelEl}</head><body${attrs}>${model.markup}<script data-wc-agent>window.__wcLoad=${S.loadSeq};(${AGENT_MAIN_SOURCE})()<\/script></body></html>`;
+    return `<!DOCTYPE html><html${htmlAttrs}><head>${head}${modelEl}</head><body${attrs}>${model.markup}<script data-wc-agent>window.__wcLoad=${S.loadSeq};(${AGENT_MAIN_SOURCE})()<\/script></body></html>`;
 }
 
 let loadedEditHeadSig = "";
@@ -86,16 +88,17 @@ let loadedEditStaticSig = "";
  * wireframe would land in it). No scrollbar, as on the canvas: one would take width and change the layout.
  */
 export function stillDocument() {
-    const { head, attrs } = canvasParts();
-    return `<!DOCTYPE html><html><head>${head}<style>html{scrollbar-width:none}html::-webkit-scrollbar{display:none}</style></head><body${attrs}>${model.markup}</body></html>`;
+    const { head, htmlAttrs = "", attrs } = canvasParts();
+    return `<!DOCTYPE html><html${htmlAttrs}><head>${head}<style>html{scrollbar-width:none}html::-webkit-scrollbar{display:none}</style></head><body${attrs}>${model.markup}</body></html>`;
 }
 
 /** Rebuilds the component source: original head assets and scripts around the edited markup. */
 export function assembleDoc(p, markup, { runtime = true } = {}) {
     const css = [...p.links, ...p.styles.map(styleTag)].join("\n");
     const js = (runtime ? withModelScript(p.scripts, markup) : p.scripts).map(scriptTag).join("\n"); // runtime false: the code panel's HTML tab, which leaves the editor's scripts out
+    const htmlAttrs = Object.entries(p.htmlAttrs || {}).map(([k, v]) => ` ${k}="${esc(v)}"`).join("");
     const bodyAttrs = Object.entries(p.bodyAttrs).map(([k, v]) => ` ${k}="${esc(v)}"`).join("");
-    if (bodyAttrs) return `<!DOCTYPE html>\n<html>\n<head>\n${css}\n</head>\n<body${bodyAttrs}>\n${markup}\n${js}\n</body>\n</html>\n`;
+    if (bodyAttrs || htmlAttrs) return `<!DOCTYPE html>\n<html${htmlAttrs}>\n<head>\n${css}\n</head>\n<body${bodyAttrs}>\n${markup}\n${js}\n</body>\n</html>\n`;
     return [css, markup, js].filter(Boolean).join("\n") + "\n";
 }
 export const assemble = () => assembleDoc(S.parsed, model.markup);

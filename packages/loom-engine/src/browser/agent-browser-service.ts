@@ -11,6 +11,7 @@ import {
   fetchPublicResource,
   shouldAllowPrivateOutboundUrls,
 } from "../inspiration/public-fetch.js";
+import { compressOversizedReferenceImage } from "../media/media-service.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -1966,9 +1967,9 @@ export class LoomAgentBrowserService {
         );
       }
       const contentLen = Number(resp.headers.get("content-length") || "0");
-      if (Number.isFinite(contentLen) && contentLen > 25 * 1024 * 1024) {
+      if (Number.isFinite(contentLen) && contentLen > 80 * 1024 * 1024) {
         throw new Error(
-          pickLoomText(session.locale, "图片超过 25 MB 限制", "Image exceeds 25 MB limit"),
+          pickLoomText(session.locale, "图片超过 80 MB 限制", "Image exceeds 80 MB limit"),
         );
       }
       bytes = Buffer.from(await resp.arrayBuffer());
@@ -1976,9 +1977,9 @@ export class LoomAgentBrowserService {
     if (bytes.length === 0) {
       throw new Error(pickLoomText(session.locale, "抓取到的图片为空", "Fetched image is empty"));
     }
-    if (bytes.length > 25 * 1024 * 1024) {
+    if (bytes.length > 80 * 1024 * 1024) {
       throw new Error(
-        pickLoomText(session.locale, "图片超过 25 MB 限制", "Image exceeds 25 MB limit"),
+        pickLoomText(session.locale, "图片超过 80 MB 限制", "Image exceeds 80 MB limit"),
       );
     }
 
@@ -1990,6 +1991,33 @@ export class LoomAgentBrowserService {
           : contentType.includes("gif")
             ? ".gif"
             : ".png";
+
+    if (bytes.length > 25 * 1024 * 1024) {
+      const tmpDir = await mkdtemp(path.join(os.tmpdir(), "designpod-browser-img-"));
+      try {
+        const tmpFile = path.join(tmpDir, `source${ext}`);
+        await writeFile(tmpFile, bytes);
+        const compressed = await compressOversizedReferenceImage(
+          tmpFile,
+          bytes.length,
+          Date.now(),
+          25 * 1024 * 1024,
+        );
+        if (compressed) {
+          return { bytes: compressed.bytes, mime: compressed.mime, ext: ".jpg" };
+        }
+      } finally {
+        await rm(tmpDir, { recursive: true, force: true }).catch(() => undefined);
+      }
+      throw new Error(
+        pickLoomText(
+          session.locale,
+          "图片超过 25 MB 限制且自动压缩失败",
+          "Image exceeds 25 MB limit and could not be compressed",
+        ),
+      );
+    }
+
     return { bytes, mime: contentType.startsWith("image/") ? contentType : "image/png", ext };
   }
 

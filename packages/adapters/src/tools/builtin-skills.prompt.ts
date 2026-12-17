@@ -83,15 +83,15 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "DesignPod App Design",
-    description: "App UI loop: 8 styles, 9 views & stateful QA（软件/应用/后台/移动端界面）",
-    body: `Build runnable desktop SaaS workbenches, B2B dashboards, AI copilots, editors, media stages, and mobile app UIs across 8 visual styles and 9 page morphologies (deep craft & component handbooks live in \`skills/dp-app-design/references/\`; load via \`skill_read({ name: "DesignPod App Design", file: "references/app-craft-core.md" })\` or \`references/app-components-and-states.md\`).
+    description: "Unified App UI loop: reference-grounded skinning, on-demand primitives & stateful QA（软件/应用/后台/移动端界面）",
+    body: `Build runnable desktop SaaS workbenches, B2B dashboards, AI copilots, editors, media stages, and mobile app UIs within DesignPod's unified L1-L5 pipeline (deep craft & component handbooks live in \`skills/dp-app-design/references/\`; load via \`skill_read({ name: "DesignPod App Design", file: "references/app-craft-core.md" })\` or \`references/app-components-and-states.md\`).
 
-1. Ground first in the curated 8-9pt App Inspiration Pool:
-   - Call \`loom_inspiration(action: "search_web", platform: "web" | "mobile", web_scope?: "b-end", app_style?, view_type?, q)\` choosing **\`app_style\`** (\`minimalism | liquid-glass | soft-aurora | precision-ui | tactile-skeuo | editorial | playful-pop | neobrutalism\`) and **\`view_type\`** (\`dashboard-overview | analytics-dataviz | table-list | kanban-schedule | ai-copilot | editor-canvas | media-stage | settings-form | auth-paywall\`).
-   - Treat chosen 8-9pt screen as **App Skeleton Anchor** (borrow morphology, component inventory, density, and surface craft). Strictly inherit bound \`DESIGN.md\` tokens if present; otherwise apply the matching preset from \`skills/dp-app-design/components/presets.css\` + headless primitives.
+1. Fast Unified Entry (No Extra Tool Hop Needed by Default):
+   - Routine App UI requests go straight to \`loom_webpage(action: "generate")\` — L1 detects desktop (\`1440×900\`) vs mobile (\`390×844\`), L2 automatically retrieves Top-1 curated 8-9pt App reference screenshot (skipping search when the user uploaded a reference or is editing), and L3 slices ALL needed headless primitives from \`primitives.css\` bridged directly to the unified \`DESIGN.md\` (or the reference's real tokens). Only call \`loom_inspiration(action: "search_web", platform: "web" | "mobile", web_scope?: "b-end", ...)\` upfront if the user explicitly asks to browse options first.
+   - Standard controls reuse the sliced \`data-component\` primitives verbatim; custom non-component zones (\`data-component="Custom:..."\`) strictly reproduce the reference's exact geometry, optical materiality, and micro-charts without inventing unrequested chrome.
 2. Ship real stateful applications (zero static shells):
    - Set \`data-ui-surface="software-app"\` and \`data-density="compact|comfortable"\` on \`<html>\`.
-   - Wire real navigation switching, search (\`/\` / \`⌘K\`), filter pills, slide-over details drawer (\`Esc\` closes cleanly), validation + toast feedback, and uneven realistic domain data (never \`Lorem ipsum\` or \`99.9% / 1,000\`). Pass \`loom_webpage(action: "generate")\` with full \`design_brief\`, \`inspiration_ids\`, and \`design_system_id\`, or audit via \`loom_webpage(action: "audit")\`.`,
+   - Wire real navigation switching, search (\`/\` / \`⌘K\`), filter pills, slide-over details drawer (\`Esc\` closes cleanly), validation + toast feedback, pre-hydrated \`<template>\` SVG icons for dynamic lists, and uneven realistic domain data (never \`Lorem ipsum\` or \`99.9% / 1,000\`).`,
   },
   {
     name: "DesignPod UI Craft",

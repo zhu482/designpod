@@ -374,4 +374,40 @@ describe("deck-codec stage & slide style preservation", () => {
       /\.loom-slide\s*\{[^}]*background:\s*#ffffff/,
     );
   });
+
+  it("preserves <html> theme attributes and direct <body> <style> blocks across detail view, print, and serialization", () => {
+    const HTML_THEME_DECK = `<!DOCTYPE html>
+<html lang="zh-CN" class="dark" data-theme="obsidian" style="--accent: #E5532F; overflow: hidden;">
+<head>
+  <meta charset="UTF-8">
+  <title>深色主题</title>
+</head>
+<body class="bg-[#0A0A0B] text-white">
+  <style>.loom-slide{display:none}.loom-slide.is-active{display:flex}html.dark h1{color:var(--accent)}</style>
+  <main class="loom-deck-stage">
+    <section class="loom-slide is-active" data-loom-slide="1"><h1>深色封面</h1></section>
+    <section class="loom-slide" data-loom-slide="2"><h2>第二页</h2></section>
+  </main>
+</body>
+</html>`;
+
+    const deck = parsePresentationDeck(HTML_THEME_DECK, "深色主题", "zh-CN");
+    expect(deck.htmlClassAttr).toBe("dark");
+    expect(deck.htmlThemeAttr).toBe("obsidian");
+    expect(deck.htmlStyleAttr).toBe("--accent: #E5532F");
+    expect(deck.headMarkup).toContain("html.dark h1{color:var(--accent)}");
+
+    const single = buildSingleSlideDocument(deck, deck.slides[0]!);
+    const singleDoc = new DOMParser().parseFromString(single, "text/html");
+    expect(singleDoc.documentElement.className).toBe("dark");
+    expect(singleDoc.documentElement.getAttribute("data-theme")).toBe("obsidian");
+    expect(singleDoc.documentElement.getAttribute("style")).toBe("--accent: #E5532F");
+    expect(singleDoc.head.textContent).toContain("html.dark h1{color:var(--accent)}");
+
+    const serialized = serializePresentationDeck(deck, "zh-CN");
+    const serDoc = new DOMParser().parseFromString(serialized, "text/html");
+    expect(serDoc.documentElement.className).toBe("dark");
+    expect(serDoc.documentElement.getAttribute("data-theme")).toBe("obsidian");
+    expect(serDoc.documentElement.getAttribute("style")).toBe("--accent: #E5532F");
+  });
 });

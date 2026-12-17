@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 import {
   buildAppGeneratorInstructions,
   buildWebpageGeneratorInstructions,
-  loadAppComponentPresetsCss,
   loadAppCraftCoreDirective,
   loadHtmlCraftCoreDirective,
   loadOptionalWebCraftAddons,
@@ -85,15 +84,10 @@ describe("web-design craft-directives (single source of truth)", () => {
     expect(appAddon).toBeTruthy();
     expect(appAddon).toContain("八大应用视觉风格");
 
-    const presetsCss = loadAppComponentPresetsCss();
-    expect(presetsCss).toBeTruthy();
-    expect(presetsCss).toContain(':root[data-preset="liquid-glass"]');
-
     const appInst = buildAppGeneratorInstructions("BASE_APP");
     expect(appInst).toContain("光学级去山寨工艺配方");
     expect(appInst).toContain("mask-composite: exclude");
-    expect(appInst).toContain(':root[data-preset="liquid-glass"]');
-    expect(appInst).toContain(':root[data-preset="soft-aurora"]');
+    expect(appInst).not.toContain(':root[data-preset="liquid-glass"]');
     expect(appInst).not.toContain("HTML 网页写码工艺核心铁律");
   });
 });

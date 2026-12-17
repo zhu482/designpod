@@ -765,6 +765,7 @@ function buildUpsertCanvasOp(
     prompt?: string;
     taskId?: string;
     upstreamNodeId?: string;
+    reserveUpstreamCorridor?: boolean;
     phase?: LoomCanvasTouchPhase;
     x?: number;
     y?: number;
@@ -884,7 +885,10 @@ function buildUpsertCanvasOp(
   }
   if (options.kind === "webpage" || options.kind === "presentation") {
     const shouldReserveUpstreamCorridor =
-      options.status === "generating" && !options.upstreamNodeId && typeof options.x !== "number";
+      options.reserveUpstreamCorridor !== false &&
+      options.status === "generating" &&
+      !options.upstreamNodeId &&
+      typeof options.x !== "number";
     return {
       type: "add-page",
       format: options.kind === "presentation" ? "presentation" : "html",
@@ -934,6 +938,7 @@ export async function upsertNodeOnCanvas(
     prompt?: string;
     taskId?: string;
     upstreamNodeId?: string;
+    reserveUpstreamCorridor?: boolean;
     phase?: LoomCanvasTouchPhase;
     x?: number;
     y?: number;

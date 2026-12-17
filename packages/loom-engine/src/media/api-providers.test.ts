@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   assertSafeMediaDownloadUrl,
+  normalizeMediaBaseUrl,
   renderApiImage,
   renderApiMusic,
   renderApiVideo,
@@ -542,5 +543,91 @@ describe("loom media catalog & providers", () => {
     ]) {
       expect(() => assertSafeMediaDownloadUrl(blocked)).toThrow();
     }
+  });
+
+  it("strips accidentally pasted endpoint suffixes from relay Base URLs across providers", async () => {
+    const requestedUrls: string[] = [];
+    const tinyPngB64 =
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7Z0ioAAAAASUVORK5CYII=";
+    const mockFetch: typeof fetch = async (input) => {
+      const url = typeof input === "string" ? input : input.toString();
+      requestedUrls.push(url);
+      if (url.includes("/v1beta/models/")) {
+        return new Response(
+          JSON.stringify({
+            candidates: [
+              { content: { parts: [{ inlineData: { mimeType: "image/png", data: tinyPngB64 } }] } },
+            ],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/chat/completions")) {
+        return new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  images: [{ image_url: { url: `data:image/png;base64,${tinyPngB64}` } }],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({ data: [{ b64_json: tinyPngB64 }] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    };
+
+    const nanoModel = DESIGNPOD_IMAGE_MODELS.find((m) => m.provider === "nanobanana")!;
+    await renderApiImage({
+      model: nanoModel,
+      credentials: {
+        apiKey: "test-key",
+        baseUrl: `https://relay.example.com/gemini/v1beta/models/${nanoModel.id}:generateContent`,
+      },
+      prompt: "test",
+      referenceImages: [],
+      fetchImpl: mockFetch,
+    });
+    expect(requestedUrls.at(-1)).toBe(
+      `https://relay.example.com/gemini/v1beta/models/${encodeURIComponent(nanoModel.id)}:generateContent`,
+    );
+
+    const openrouterModel = DESIGNPOD_IMAGE_MODELS.find((m) => m.provider === "openrouter")!;
+    await renderApiImage({
+      model: openrouterModel,
+      credentials: {
+        apiKey: "test-key",
+        baseUrl: "https://relay.example.com/api/v1/chat/completions/",
+      },
+      prompt: "test",
+      referenceImages: [],
+      fetchImpl: mockFetch,
+    });
+    expect(requestedUrls.at(-1)).toBe("https://relay.example.com/api/v1/chat/completions");
+
+    const arkModel = DESIGNPOD_IMAGE_MODELS.find((m) => m.provider === "volcengine")!;
+    await renderApiImage({
+      model: arkModel,
+      credentials: {
+        apiKey: "test-key",
+        baseUrl: "https://ark.example.com/api/v3/images/generations/",
+      },
+      prompt: "test",
+      referenceImages: [],
+      fetchImpl: mockFetch,
+    });
+    expect(requestedUrls.at(-1)).toBe("https://ark.example.com/api/v3/images/generations");
+
+    expect(
+      normalizeMediaBaseUrl("https://api.minimax.io/v1/image_generation/", "https://api.minimax.io", [
+        /\/v1\/image_generation$/i,
+        /\/v1$/i,
+      ]),
+    ).toBe("https://api.minimax.io");
   });
 });

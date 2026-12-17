@@ -2701,8 +2701,11 @@ export function applyQueuedOp(
         ? rawOp.id
         : `basic-page-${randomUUID().slice(0, 8)}`;
     const format = rawOp.format === "presentation" ? "presentation" : "html";
-    const width = finiteNumber(rawOp.width, 640);
-    const height = finiteNumber(rawOp.height, format === "presentation" ? 360 : 400);
+    const defaultPageSize = resolveCanvasCardDefaultSize(
+      format === "presentation" ? "presentation" : "page",
+    );
+    const width = finiteNumber(rawOp.width, defaultPageSize.width);
+    const height = finiteNumber(rawOp.height, defaultPageSize.height);
     const upstreamNodeId = resolveUpstreamNodeId(rawOp);
     const reserveLeftWidth =
       typeof rawOp.reserveLeftWidth === "number" &&

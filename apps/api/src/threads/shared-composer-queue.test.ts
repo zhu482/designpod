@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Actor, SpaceChangeKind } from "@designpod/contracts";
 import type { PrismaClient } from "@designpod/db";
+import { currentDbContext } from "@designpod/db";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSharedComposerQueueService } from "./shared-composer-queue.js";
@@ -46,13 +47,25 @@ describe("SharedComposerQueueService & HTTP routes", () => {
   let app: Hono;
   let currentActor: Actor | null;
 
+  const assertScoped = (op: string) => {
+    if (!currentDbContext()) {
+      throw new Error(`${op} ran outside runAsTenant/runAsSystem`);
+    }
+  };
+
   const makePrisma = () =>
     ({
       bot: {
-        findFirst: vi.fn(async () => makeBotRow()),
+        findFirst: vi.fn(async () => {
+          assertScoped("Bot.findFirst");
+          return makeBotRow();
+        }),
       },
       chatGroup: {
-        findFirst: vi.fn(async () => null),
+        findFirst: vi.fn(async () => {
+          assertScoped("ChatGroup.findFirst");
+          return null;
+        }),
       },
       spaceMember: {
         findUnique: vi.fn(
@@ -60,26 +73,35 @@ describe("SharedComposerQueueService & HTTP routes", () => {
             where,
           }: {
             where: { spaceId_userId: { spaceId: string; userId: string } };
-          }) => ({
-            role: rolesByUser[where.spaceId_userId.userId] ?? "member",
-          }),
+          }) => {
+            assertScoped("SpaceMember.findUnique");
+            return {
+              role: rolesByUser[where.spaceId_userId.userId] ?? "member",
+            };
+          },
         ),
       },
       run: {
         findFirst: vi.fn(async ({ where }: { where: { status?: { in?: string[] } } }) => {
+          assertScoped("Run.findFirst");
           const statuses = where.status?.in ?? [];
           if (statuses.includes("running")) return activeRun;
           return newestTerminal;
         }),
-        findMany: vi.fn(async () => (activeRun ? [activeRun] : [])),
+        findMany: vi.fn(async () => {
+          assertScoped("Run.findMany");
+          return activeRun ? [activeRun] : [];
+        }),
       },
       user: {
-        findMany: vi.fn(async ({ where }: { where: { id: { in: string[] } } }) =>
-          where.id.in.map((id) => usersById[id]).filter(Boolean),
-        ),
-        findUnique: vi.fn(async ({ where }: { where: { id: string } }) =>
-          usersById[where.id] ? { email: usersById[where.id]!.email } : null,
-        ),
+        findMany: vi.fn(async ({ where }: { where: { id: { in: string[] } } }) => {
+          assertScoped("User.findMany");
+          return where.id.in.map((id) => usersById[id]).filter(Boolean);
+        }),
+        findUnique: vi.fn(async ({ where }: { where: { id: string } }) => {
+          assertScoped("User.findUnique");
+          return usersById[where.id] ? { email: usersById[where.id]!.email } : null;
+        }),
       },
     }) as unknown as PrismaClient;
 

@@ -51,6 +51,12 @@ export interface LoomPresentationDeck {
   title: string;
   headMarkup: string;
   aspectRatio?: LoomPresentationAspectRatioId | undefined;
+  /** Preserved non-framing classes from `<html>` (e.g. `dark`, theme selectors). */
+  htmlClassAttr?: string | undefined;
+  /** Preserved non-framing inline styles from `<html>` (e.g. CSS custom properties / theme vars). */
+  htmlStyleAttr?: string | undefined;
+  /** Preserved `data-theme` attribute from `<html>` so `html[data-theme="..."]` rules match in detail view. */
+  htmlThemeAttr?: string | undefined;
   /** Preserved non-framing classes from the deck's `<body>` (e.g. Tailwind theme/bg/text/font tokens). */
   bodyClassAttr?: string | undefined;
   /** Preserved non-framing inline styles from the deck's `<body>` (e.g. background/color/font/CSS vars). */
@@ -90,6 +96,12 @@ function inferSlideTitle(
 
 function collectHeadMarkup(doc: Document): string {
   const parts: string[] = [];
+  const seen = new Set<string>();
+  const pushUnique = (markup: string) => {
+    if (!markup || seen.has(markup)) return;
+    seen.add(markup);
+    parts.push(markup);
+  };
   for (const child of Array.from(doc.head.children)) {
     const tag = child.tagName.toLowerCase();
     if (tag === "title" || tag === "base") continue;
@@ -101,7 +113,24 @@ function collectHeadMarkup(doc: Document): string {
     )
       continue;
     if (tag === "meta" || tag === "link" || tag === "style" || tag === "script") {
-      parts.push(child.outerHTML);
+      pushUnique(child.outerHTML);
+    }
+  }
+  // Also preserve shared <style> / stylesheet <link> tags placed directly under <body> (outside slides)
+  // so decks whose global theme CSS sits in <body> never lose styles inside the single-slide detail editor.
+  for (const child of Array.from(doc.body.children)) {
+    const tag = child.tagName.toLowerCase();
+    if (
+      child.hasAttribute("data-loom-deck-runtime") ||
+      child.hasAttribute("data-loom-slide-canvas")
+    ) {
+      continue;
+    }
+    if (
+      tag === "style" ||
+      (tag === "link" && (child.getAttribute("rel") || "").toLowerCase() === "stylesheet")
+    ) {
+      pushUnique(child.outerHTML);
     }
   }
   const joined = parts.join("\n");
@@ -316,6 +345,9 @@ export function parsePresentationDeck(
   const headMarkup = collectHeadMarkup(doc);
   const candidates = detectSlideElements(doc);
 
+  const htmlClassAttr = (doc.documentElement.getAttribute("class") || "").trim();
+  const htmlStyleAttr = extractPreservedBodyStyle(doc.documentElement.getAttribute("style"));
+  const htmlThemeAttr = (doc.documentElement.getAttribute("data-theme") || "").trim();
   const bodyClassAttr = (doc.body.getAttribute("class") || "").trim();
   const bodyStyleAttr = extractPreservedBodyStyle(doc.body.getAttribute("style"));
 
@@ -393,6 +425,9 @@ export function parsePresentationDeck(
       title,
       headMarkup,
       aspectRatio,
+      ...(htmlClassAttr ? { htmlClassAttr } : {}),
+      ...(htmlStyleAttr ? { htmlStyleAttr } : {}),
+      ...(htmlThemeAttr ? { htmlThemeAttr } : {}),
       ...(bodyClassAttr ? { bodyClassAttr } : {}),
       ...(bodyStyleAttr ? { bodyStyleAttr } : {}),
       ...(stageClassAttr ? { stageClassAttr } : {}),
@@ -432,11 +467,24 @@ export function parsePresentationDeck(
   };
 }
 
+function formatPreservedHtmlAttrs(
+  deck: Pick<LoomPresentationDeck, "htmlClassAttr" | "htmlStyleAttr" | "htmlThemeAttr">,
+): string {
+  const parts: string[] = [];
+  if (deck.htmlClassAttr) parts.push(`class="${escapeAttr(deck.htmlClassAttr)}"`);
+  if (deck.htmlThemeAttr) parts.push(`data-theme="${escapeAttr(deck.htmlThemeAttr)}"`);
+  if (deck.htmlStyleAttr) parts.push(`style="${escapeAttr(deck.htmlStyleAttr)}"`);
+  return parts.length > 0 ? ` ${parts.join(" ")}` : "";
+}
+
 export function buildSingleSlideDocument(
   deck: Pick<
     LoomPresentationDeck,
     | "headMarkup"
     | "aspectRatio"
+    | "htmlClassAttr"
+    | "htmlStyleAttr"
+    | "htmlThemeAttr"
     | "bodyClassAttr"
     | "bodyStyleAttr"
     | "stageClassAttr"
@@ -466,10 +514,11 @@ export function buildSingleSlideDocument(
     ? `<div data-loom-slide-stage="1"${stageClassAttr} style="width:${width}px;height:${height}px;position:relative;overflow:hidden;box-sizing:border-box;${stageStyle}">${slideContent}</div>`
     : slideContent;
 
+  const htmlExtraAttrs = formatPreservedHtmlAttrs(deck);
   const bodyClass = deck.bodyClassAttr ? ` class="${escapeAttr(deck.bodyClassAttr)}"` : "";
   const bodyCustomStyle = deck.bodyStyleAttr ? `${escapeAttr(deck.bodyStyleAttr)};` : "";
   return `<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN"${htmlExtraAttrs}>
 <head>
   <meta charset="utf-8" />
   ${deck.headMarkup}
@@ -638,11 +687,12 @@ export function buildPrintableDeckHtml(deck: LoomPresentationDeck, locale?: stri
     .join("\n");
 
   const hasBodyBg = hasBodyBackgroundToken(deck.bodyClassAttr, deck.bodyStyleAttr);
+  const htmlExtraAttrs = formatPreservedHtmlAttrs(deck);
   const bodyClass = deck.bodyClassAttr ? ` class="${escapeAttr(deck.bodyClassAttr)}"` : "";
   const bodyStyleAttr = deck.bodyStyleAttr ? ` style="${escapeAttr(deck.bodyStyleAttr)}"` : "";
   const docLang = isZhLocale(locale) ? "zh-CN" : "en";
   return `<!DOCTYPE html>
-<html lang="${docLang}">
+<html lang="${docLang}"${htmlExtraAttrs}>
 <head>
   <meta charset="UTF-8" />
   <title>${escapeText(deck.title || pickLocaleText(locale, "未命名演示", "Untitled Presentation"))}</title>
@@ -749,8 +799,9 @@ export function serializePresentationDeck(
     })
     .join("\n\n");
 
+  const htmlExtraAttrs = formatPreservedHtmlAttrs(deck);
   return `<!DOCTYPE html>
-<html lang="${docLang}">
+<html lang="${docLang}"${htmlExtraAttrs}>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />

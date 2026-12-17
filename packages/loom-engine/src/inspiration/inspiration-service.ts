@@ -1039,12 +1039,20 @@ export class LoomInspirationService {
     total: number,
     aesthetic: string,
     tone: "light" | "dark" | "all",
+    preserveRelevanceOrder = false,
   ) {
     const scoreOf = (it: (typeof pool)[number]): number => {
       const tax = it.taxonomy as { aestheticScore?: number } | undefined;
       return typeof tax?.aestheticScore === "number" ? tax.aestheticScore : 7;
     };
-    const ranked = [...pool].sort((a, b) => scoreOf(b) - scoreOf(a));
+    // When `q` semantic search ran, keep semantic relevance order while prioritizing >=8 aesthetic tier
+    // instead of wiping out query relevance by sorting purely on aestheticScore.
+    const ranked = preserveRelevanceOrder
+      ? [
+          ...pool.filter((it) => scoreOf(it) >= 8),
+          ...pool.filter((it) => scoreOf(it) < 8),
+        ]
+      : [...pool].sort((a, b) => scoreOf(b) - scoreOf(a));
     const topPool = ranked.filter((it) => scoreOf(it) >= 8);
     const primaryPool = topPool.length >= 3 ? topPool : ranked;
 
@@ -1055,13 +1063,35 @@ export class LoomInspirationService {
     ];
     const picked: Array<(typeof pool)[number]> = [];
     const usedIds = new Set<string>();
-    for (const roles of slotGroups) {
+
+    // Anchor 1 sets the winning aesthetic cohesion when semantic search spanned multiple styles
+    let lockedStyle: string | undefined;
+    for (let slotIdx = 0; slotIdx < slotGroups.length; slotIdx += 1) {
+      const roles = slotGroups[slotIdx]!;
+      const matchesLockedStyle = (it: (typeof pool)[number]): boolean =>
+        !lockedStyle || it.styles.includes(lockedStyle);
       const match =
+        primaryPool.find(
+          (it) => !usedIds.has(it.id) && roles.includes(it.category) && matchesLockedStyle(it),
+        ) ??
         primaryPool.find((it) => !usedIds.has(it.id) && roles.includes(it.category)) ??
+        ranked.find(
+          (it) => !usedIds.has(it.id) && roles.includes(it.category) && matchesLockedStyle(it),
+        ) ??
         ranked.find((it) => !usedIds.has(it.id) && roles.includes(it.category));
       if (match) {
         picked.push(match);
         usedIds.add(match.id);
+        if (slotIdx === 0 && !lockedStyle && match.styles[0]) {
+          lockedStyle = match.styles[0];
+        }
+      }
+    }
+    for (const it of primaryPool) {
+      if (picked.length >= 3) break;
+      if (!usedIds.has(it.id) && (!lockedStyle || it.styles.includes(lockedStyle))) {
+        picked.push(it);
+        usedIds.add(it.id);
       }
     }
     for (const it of primaryPool) {
@@ -1072,7 +1102,7 @@ export class LoomInspirationService {
       }
     }
     return {
-      aesthetic,
+      aesthetic: lockedStyle ?? aesthetic,
       tone,
       totalInAesthetic: total,
       items: picked,
@@ -1085,18 +1115,64 @@ export class LoomInspirationService {
     readonly q?: string | undefined;
     readonly seed?: number | undefined;
   }) {
+    const cleanQ = input.q?.trim() || undefined;
+    const explicitStyle = input.style?.trim() || undefined;
     const resolvedStyle = this.resolveSlidesAnchorStyle(input);
     const tone = input.tone === "light" || input.tone === "dark" ? input.tone : "all";
+
+    // Semantic-first anchor retrieval: honor `q` across the 1,079-item library (respecting tone
+    // and any explicitly requested style), only falling back to style-bucket browsing when `q`
+    // yields fewer than 3 strong matches.
+    if (cleanQ) {
+      const semanticRes = await this.searchSlidesInspirationAsync(
+        {
+          q: cleanQ,
+          ...(explicitStyle ? { style: resolvedStyle } : {}),
+          ...(tone !== "all" ? { tone } : {}),
+          limit: 60,
+          ...(input.seed !== undefined ? { sort: "random" as const, seed: input.seed } : {}),
+        },
+        { diversify: true },
+      );
+      if (semanticRes.items.length >= 3) {
+        return this.selectSlidesAnchorItems(
+          semanticRes.items,
+          semanticRes.total,
+          resolvedStyle,
+          tone,
+          true,
+        );
+      }
+    }
+
     const poolRes = await this.searchSlidesInspirationAsync(
       {
         style: resolvedStyle,
+        ...(cleanQ ? { q: cleanQ } : {}),
         ...(tone !== "all" ? { tone } : {}),
         limit: 60,
         ...(input.seed !== undefined ? { sort: "random" as const, seed: input.seed } : {}),
       },
       { diversify: true },
     );
-    return this.selectSlidesAnchorItems(poolRes.items, poolRes.total, resolvedStyle, tone);
+    if (poolRes.items.length >= 3) {
+      return this.selectSlidesAnchorItems(
+        poolRes.items,
+        poolRes.total,
+        resolvedStyle,
+        tone,
+        Boolean(cleanQ),
+      );
+    }
+    const fallbackRes = await this.searchSlidesInspirationAsync(
+      {
+        style: resolvedStyle,
+        ...(tone !== "all" ? { tone } : {}),
+        limit: 60,
+      },
+      { diversify: true },
+    );
+    return this.selectSlidesAnchorItems(fallbackRes.items, fallbackRes.total, resolvedStyle, tone);
   }
 
   pickSlidesAnchorSet(input: {
@@ -1110,17 +1186,60 @@ export class LoomInspirationService {
     readonly totalInAesthetic: number;
     readonly items: ReturnType<WebInspirationService["search"]>["items"];
   } {
+    const cleanQ = input.q?.trim() || undefined;
+    const explicitStyle = input.style?.trim() || undefined;
     const resolvedStyle = this.resolveSlidesAnchorStyle(input);
     const tone = input.tone === "light" || input.tone === "dark" ? input.tone : "all";
+
+    if (cleanQ) {
+      const semanticRes = this.slidesInspiration.search(
+        {
+          q: cleanQ,
+          ...(explicitStyle ? { style: resolvedStyle } : {}),
+          ...(tone !== "all" ? { tone } : {}),
+          limit: 80,
+          ...(input.seed !== undefined ? { sort: "random" as const, seed: input.seed } : {}),
+        },
+        { diversify: true },
+      );
+      if (semanticRes.items.length >= 3) {
+        return this.selectSlidesAnchorItems(
+          semanticRes.items,
+          semanticRes.total,
+          resolvedStyle,
+          tone,
+          true,
+        );
+      }
+    }
+
     const poolRes = this.slidesInspiration.search(
       {
         style: resolvedStyle,
+        ...(cleanQ ? { q: cleanQ } : {}),
         ...(tone !== "all" ? { tone } : {}),
         limit: 160,
         ...(input.seed !== undefined ? { sort: "random" as const, seed: input.seed } : {}),
       },
       { diversify: true },
     );
-    return this.selectSlidesAnchorItems(poolRes.items, poolRes.total, resolvedStyle, tone);
+    if (poolRes.items.length >= 3) {
+      return this.selectSlidesAnchorItems(
+        poolRes.items,
+        poolRes.total,
+        resolvedStyle,
+        tone,
+        Boolean(cleanQ),
+      );
+    }
+    const fallbackRes = this.slidesInspiration.search(
+      {
+        style: resolvedStyle,
+        ...(tone !== "all" ? { tone } : {}),
+        limit: 160,
+      },
+      { diversify: true },
+    );
+    return this.selectSlidesAnchorItems(fallbackRes.items, fallbackRes.total, resolvedStyle, tone);
   }
 }

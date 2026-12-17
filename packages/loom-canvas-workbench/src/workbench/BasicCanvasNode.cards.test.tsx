@@ -1144,4 +1144,64 @@ describe("All canvas card composers & silent submissions", () => {
     expect(finalHost?.parentElement?.style.opacity).toBe("");
     expect(finalHost?.parentElement?.style.position).toBe("absolute");
   });
+
+  it("keeps PPT presentation card dimensions locked with zero height/width jump across generating -> done", () => {
+    const callbacks = {
+      onPatch: vi.fn(),
+      onDuplicate: vi.fn(),
+      onRemove: vi.fn(),
+      onPickImage: vi.fn(),
+      onAddConnectedNode: vi.fn(),
+    };
+    const legacyGenerating = buildBasicCanvasNode({
+      node: {
+        id: "ppt-legacy-1",
+        kind: "page",
+        artifactFormat: "presentation",
+        title: "季度汇报",
+        x: 120,
+        y: 80,
+        width: 640,
+        height: 360,
+        generation: { requestId: "r-1", status: "running" },
+      },
+      ...callbacks,
+    });
+    const legacyDone = buildBasicCanvasNode({
+      node: {
+        id: "ppt-legacy-1",
+        kind: "page",
+        artifactFormat: "presentation",
+        title: "季度汇报",
+        x: 120,
+        y: 80,
+        width: 640,
+        height: 360,
+        projectFilePath: "outputs/presentations/q4.html",
+      },
+      ...callbacks,
+    });
+    // Previously `legacyGenerating` rendered 640x300 then jumped +60px to 640x360 on completion!
+    expect(legacyGenerating.width).toBe(640);
+    expect(legacyGenerating.height).toBe(360);
+    expect(legacyDone.width).toBe(640);
+    expect(legacyDone.height).toBe(360);
+
+    // Truly empty legacy 640x360 draft normalizes BOTH width & height as a 16:9 pair (534x300)
+    const legacyEmpty = buildBasicCanvasNode({
+      node: {
+        id: "ppt-legacy-empty",
+        kind: "page",
+        artifactFormat: "presentation",
+        title: "演示文稿",
+        x: 120,
+        y: 80,
+        width: 640,
+        height: 360,
+      },
+      ...callbacks,
+    });
+    expect(legacyEmpty.width).toBe(534);
+    expect(legacyEmpty.height).toBe(300);
+  });
 });

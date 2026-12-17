@@ -333,6 +333,9 @@ export function prepareThumbnailHtml(html: string, options: PrepareThumbnailHtml
 
 function buildThumbnailSettleScript(fullPage: boolean): string {
   return `(async () => {
+    if (document.querySelector(".loom-slide, [data-loom-slide]")) {
+      document.documentElement.setAttribute("data-loom-audit", "1");
+    }
     const imgs = Array.from(document.images);
     for (const img of imgs) {
       img.loading = "eager";

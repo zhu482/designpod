@@ -1862,10 +1862,15 @@ export function resolveHtmlPageCardWidth(
     generation?: CanvasBasicNode["generation"];
   },
 ): number {
+  const genStatus = node.generation?.status as string | undefined;
+  const isGenerating = genStatus === "running" || genStatus === "generating";
+  const isEmptyPage = !node.projectFilePath && !isGenerating;
   if (node.artifactFormat === "presentation") {
+    if (isEmptyPage && node.width === 640) {
+      return HTML_PAGE_CARD_SIZE.width;
+    }
     return Math.max(node.width || 0, HTML_PAGE_CARD_SIZE.width);
   }
-  const isEmptyPage = !node.projectFilePath && node.generation?.status !== "running";
   if (isEmptyPage && node.width === 640) {
     return HTML_PAGE_CARD_SIZE.width;
   }
@@ -5290,7 +5295,9 @@ export function buildBasicCanvasNode(args: {
   const isClip = args.node.kind === "clip";
   const isEmptyText =
     args.node.kind === "text" && !args.node.text?.trim() && !args.node.projectFilePath;
-  const isEmptyPage = isHtmlPage && !args.node.projectFilePath;
+  const pageGenStatus = args.node.generation?.status as string | undefined;
+  const isGeneratingPage = pageGenStatus === "running" || pageGenStatus === "generating";
+  const isEmptyPage = isHtmlPage && !args.node.projectFilePath && !isGeneratingPage;
   const isEmptySketch = isSketch && args.node.sketchPending === true;
   const storyboardHeight =
     isStoryboard && args.node.storyboard

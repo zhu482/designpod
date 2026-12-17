@@ -8,6 +8,10 @@
  */
 
 import type {
+  AppStyleId,
+  AppViewTypeId,
+} from "@designpod/canvas-contracts/asset-taxonomy";
+import type {
   DesignSystemDepth,
   DesignSystemGranularity,
 } from "@designpod/canvas-contracts/design-system";
@@ -15,6 +19,14 @@ import type { ReferenceStrategy } from "../reference-hub.js";
 
 export type L1EntryChannel = "website" | "app-ui";
 export type L1LegacyWebpageTrack = "c-side-showcase" | "b-side-admin" | "b-side-dashboard";
+export type L1AppViewport = "desktop" | "mobile";
+
+export interface L1AppSearchHints {
+  readonly viewport: L1AppViewport;
+  readonly viewType?: AppViewTypeId | undefined;
+  readonly appStyle?: AppStyleId | undefined;
+  readonly tone?: "light" | "dark" | undefined;
+}
 
 export type L1WebsiteInputCase =
   | "edit-existing"
@@ -26,6 +38,7 @@ export interface L1ChannelClassification {
   readonly channel: L1EntryChannel;
   readonly legacyTrack: L1LegacyWebpageTrack;
   readonly isAppUi: boolean;
+  readonly appViewport: L1AppViewport;
   readonly isLightHospitalityDomain: boolean;
   readonly reason: string;
 }
@@ -55,11 +68,17 @@ export interface L1WebpageRouteDecision {
   readonly channel: L1EntryChannel;
   readonly legacyTrack: L1LegacyWebpageTrack;
   readonly isAppUi: boolean;
+  /** Target viewport for App UI (`"mobile"` 390×844 vs `"desktop"` 1440×900); always `"desktop"` for websites. */
+  readonly appViewport: L1AppViewport;
   readonly isLightHospitalityDomain: boolean;
   readonly inputCase: L1WebsiteInputCase;
   readonly granularity: DesignSystemGranularity;
   /** Whether L1->L2 should run automatic catalog matching (false for edit/explicit/user-image/app-ui/off). */
   readonly shouldAutoMatchWebsiteSpec: boolean;
+  /** Whether L1->L2 should automatically retrieve 1 curated 8-9pt App reference screenshot. */
+  readonly shouldAutoMatchAppRef: boolean;
+  /** Structured retrieval hints for App UI L2 reference matching (defined when `isAppUi === true`). */
+  readonly appSearchHints?: L1AppSearchHints | undefined;
   /** Whether legacy screenshot web-inspiration search should run (skipped for Route A full specs and app-ui). */
   readonly shouldFetchLegacyWebRefs: boolean;
   /** Whether the heavyweight upstream process planner (45-95s LLM) should run. */
@@ -74,6 +93,13 @@ export interface L1WebpageRouteDecision {
  */
 export const LIGHT_POLARITY_HOSPITALITY_DOMAIN_RE =
   /(?:咖啡|烘焙|面包|茶室|茶饮|餐饮|餐厅|甜品|民宿|酒店|画廊|陶艺|花艺|诊所|医疗|书店|建筑日光|coffee|cafe|roaster|bakery|tea\s*house|restaurant|hospitality|hotel|gallery|ceramic|pottery|florist|clinic|bookstore)/i;
+
+/**
+ * Single source of truth for mobile portrait App UI detection (`390×844` single-column).
+ * Consumed by L1 routing, L2 App retrieval, L3 director, L4 streaming, L5 visual QA, and `search_web`.
+ */
+export const MOBILE_APP_VIEWPORT_RE =
+  /(?:移动端|手机端|小程序|竖屏|390\s*[×x]\s*844|伴侣\s*app|手机\s*app|app\s*(?:界面|页面|设计|ui|原型)|ios\b|android\b|mobile[- ]?(?:ui|app|screen|page)|h5\s*(?:页面|界面))/i;
 
 const APP_DASHBOARD_SIGNAL_RE =
   /(?:仪表盘|监控台|监控大屏|数据看板|观测视图|实时监控|集群监控|指标看板|bi\s*看板|数据大屏|毛利测算|投放台|分析台|dashboard|telemetry|observability|analytics\s+panel|metrics\s+console|monitoring\s+ui|ops\s+console)/i;
@@ -91,6 +117,69 @@ const EXPLICIT_PROCESS_MILESTONE_REQUEST_RE =
   /(?:先出(?:方案|蓝图|策略|情绪板|架构卡|洞察卡)|先铺(?:过程卡|蓝图|情绪板)|分步(?:规划|确认)|暂停确认|process\s*cards?|blueprint\s*first|plan\s*first\s*then\s*build)/i;
 
 const EXTERNAL_URL_RE = /\bhttps?:\/\/[^\s"'<>)]+/i;
+
+const APP_VIEW_TYPE_PATTERNS: ReadonlyArray<readonly [AppViewTypeId, RegExp]> = [
+  ["media-stage", /(?:播放器|音乐|播客|冥想|白噪音|声景|音频|视频播放|专辑|media\s*player|audio\s*player|podcast|meditation|music\s*app|soundscape)/i],
+  ["ai-copilot", /(?:ai\s*副驾|ai\s*助手|智能助手|对话工作区|copilot|chat\s*(?:workspace|ui|app)|assistant\s*ui|prompt\s*studio)/i],
+  ["editor-canvas", /(?:编辑器|画布|剪辑台|设计工具|原型工具|白板|文档编辑|写作工具|editor\s*ui|canvas\s*(?:app|tool)|figma|whiteboard|ide\b|timeline\s*editor)/i],
+  ["kanban-schedule", /(?:看板|排程|日历|日程|任务板|冲刺|甘特|kanban|sprint\s*board|calendar\s*(?:app|ui)|schedule|roadmap\s*board)/i],
+  ["table-list", /(?:表格|订单|工单|审批流|库存|仓储|调拨|客户列表|权限管理|crm|erp|wms|crud|data\s*table|order\s*management|inventory|ticket\s*list|back[- ]?office)/i],
+  ["analytics-dataviz", /(?:数据图表|趋势分析|转化漏斗|投放分析|报表|bi\s*分析|监控大屏|观测|telemetry|analytics|funnel|metrics\s*console|observability)/i],
+  ["settings-form", /(?:设置页|偏好设置|账号设置|表单配置|权限设置|密钥管理|settings\s*page|preferences|configuration\s*form|billing\s*settings)/i],
+  ["auth-paywall", /(?:登录页|注册页|引导页|订阅页|付费墙|会员充值|onboarding|login\s*screen|sign\s*in|paywall|subscription\s*screen)/i],
+  ["dashboard-overview", /(?:仪表盘|总览|看板|健康|体征|睡眠|运动|财务总览|控制台|工作台|dashboard|overview|workspace|control\s*center)/i],
+];
+
+const APP_STYLE_PATTERNS: ReadonlyArray<readonly [AppStyleId, RegExp]> = [
+  ["liquid-glass", /(?:液态玻璃|毛玻璃|磨砂玻璃|空间音频|visionos|liquid[- ]?glass|frosted\s*glass)/i],
+  ["soft-aurora", /(?:弥散柔光|弥散|柔光|极光柔和|健康体征|睡眠|b端c化|soft[- ]?aurora|aurora\s*glow)/i],
+  ["tactile-skeuo", /(?:轻拟物|拟物|旋钮|实体质感|硬件控制|tactile|skeuo|neumorph)/i],
+  ["precision-ui", /(?:精密工程|精密|极细线|高密度|金融风控|运维监控|开发者控制台|precision[- ]?ui|linear\s*style)/i],
+  ["editorial", /(?:纸感编辑|暖纸|阅读器|书卷|杂志感|editorial\s*app|paper\s*ui)/i],
+  ["playful-pop", /(?:波普撞色|波普|趣味打卡|多邻国|游戏化|playful[- ]?pop|gamified)/i],
+  ["neobrutalism", /(?:新粗野|粗黑描边|硬阴影|neobrutal|brutalist\s*ui)/i],
+  ["minimalism", /(?:极简|极简主义|notion|干净留白|minimalism|minimal\s*ui)/i],
+];
+
+export function detectAppViewport(prompt: string, title?: string): L1AppViewport {
+  const combined = `${title ?? ""}\n${prompt}`.trim();
+  if (!combined) return "desktop";
+  if (/(?:桌面端|电脑端|web\s*端|desktop\s*(?:app|ui)|1440\s*[×x]\s*900)/i.test(combined)) {
+    return "desktop";
+  }
+  return MOBILE_APP_VIEWPORT_RE.test(combined) ? "mobile" : "desktop";
+}
+
+export function inferAppSearchHints(prompt: string, title?: string): L1AppSearchHints {
+  const combined = `${title ?? ""}\n${prompt}`.trim();
+  const viewport = detectAppViewport(prompt, title);
+  let viewType: AppViewTypeId | undefined;
+  for (const [id, re] of APP_VIEW_TYPE_PATTERNS) {
+    if (re.test(combined)) {
+      viewType = id;
+      break;
+    }
+  }
+  let appStyle: AppStyleId | undefined;
+  for (const [id, re] of APP_STYLE_PATTERNS) {
+    if (re.test(combined)) {
+      appStyle = id;
+      break;
+    }
+  }
+  const wantsDark = /(?:暗黑|深色|黑底|暗色|夜间模式|dark\s*mode|obsidian|night\s*theme)/i.test(
+    combined,
+  );
+  const wantsLight = /(?:浅色|亮色|白底|浅灰|暖白|light\s*mode|bright\s*theme)/i.test(combined);
+  const tone = wantsDark && !wantsLight ? "dark" : wantsLight && !wantsDark ? "light" : undefined;
+
+  return {
+    viewport,
+    ...(viewType ? { viewType } : {}),
+    ...(appStyle ? { appStyle } : {}),
+    ...(tone ? { tone } : {}),
+  };
+}
 
 export function isLightPolarityHospitalityDomain(text: string): boolean {
   return Boolean(text && LIGHT_POLARITY_HOSPITALITY_DOMAIN_RE.test(text));
@@ -116,6 +205,7 @@ export function classifyWebEntryChannel(
   const explicitWebsite = EXPLICIT_WEBSITE_MARKETING_RE.test(hay);
 
   if (!explicitWebsite && (isAdmin || isDashboard)) {
+    const appViewport = detectAppViewport(prompt, designSystemOrTitle);
     const legacyTrack: L1LegacyWebpageTrack =
       isAdmin && !isDashboard
         ? "b-side-admin"
@@ -128,8 +218,9 @@ export function classifyWebEntryChannel(
       channel: "app-ui",
       legacyTrack,
       isAppUi: true,
+      appViewport,
       isLightHospitalityDomain,
-      reason: `app-ui-isolated:${legacyTrack}`,
+      reason: `app-ui:${appViewport}:${legacyTrack}`,
     };
   }
 
@@ -137,6 +228,7 @@ export function classifyWebEntryChannel(
     channel: "website",
     legacyTrack: "c-side-showcase",
     isAppUi: false,
+    appViewport: "desktop",
     isLightHospitalityDomain,
     reason: explicitWebsite ? "website:explicit-marketing" : "website:default-showcase",
   };
@@ -225,6 +317,23 @@ export function resolveWebpageEntryRoute(input: L1WebpageRouteInput): L1WebpageR
   const shouldAutoMatchWebsiteSpec =
     !classification.isAppUi && inputCase === "open-text" && input.referenceStrategy !== "off";
 
+  // Open-text App UI builds (without user-uploaded images, local edits, or explicit inspiration IDs)
+  // automatically fetch 1 curated 8-9pt App reference screenshot from L2 in <25ms.
+  // Note: Even when a brand DESIGN.md is bound, open-text App builds can still borrow 1 same-polarity
+  // reference layout unless the user explicitly locked inspiration IDs or uploaded their own image.
+  const shouldAutoMatchAppRef =
+    classification.isAppUi &&
+    !isLocalEdit &&
+    !input.hasExplicitInspirationIds &&
+    !(hasUserImages && input.referenceStrategy !== "inspiration_only") &&
+    !hasSourceUrl &&
+    input.referenceStrategy !== "off" &&
+    input.referenceStrategy !== "library_only";
+
+  const appSearchHints = classification.isAppUi
+    ? inferAppSearchHints(input.prompt, input.title)
+    : undefined;
+
   // Legacy screenshot web-inspiration fetch (20MB disk / 2.2s cloud) is ONLY needed as a visual
   // fallback when NOT App UI, NOT local edit, NOT user-uploaded image, NOT explicit spec, and NOT full-depth Route A.
   const shouldFetchLegacyWebRefs =
@@ -249,10 +358,13 @@ export function resolveWebpageEntryRoute(input: L1WebpageRouteInput): L1WebpageR
     channel: classification.channel,
     legacyTrack: classification.legacyTrack,
     isAppUi: classification.isAppUi,
+    appViewport: classification.appViewport,
     isLightHospitalityDomain: classification.isLightHospitalityDomain,
     inputCase,
     granularity,
     shouldAutoMatchWebsiteSpec,
+    shouldAutoMatchAppRef,
+    ...(appSearchHints ? { appSearchHints } : {}),
     shouldFetchLegacyWebRefs,
     shouldRunProcessPlanner: plannerGate.shouldRun,
     processPlannerReason: plannerGate.reason,

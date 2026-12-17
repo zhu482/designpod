@@ -12,7 +12,7 @@ description: Evidence-first review of HTML presentation decks — per-slide rend
 1. 先读：`loom_canvas_query(action: "get_card")` / `loom_canvas_query(action: "read_file")` 读出 deck 源文件，核对页数、标题、每页的角色与原型。
 2. 对**每一页**渲染 1280×720 并截图（演讲型至少逐页看封面、章节页、一个数据页、结尾）。只看代码、不看图，不算评审。
 3. 按 [references/deck-review-rubric.md](references/deck-review-rubric.md) 检查。输出按严重度排序：**P0 阻断必修 / P1 明显体验伤 / P2 可选打磨**，并保留 1–2 条「保留项」，修补时不得磨平。
-4. 单纯评审只出报告，不改文件；需要修复时把所有 P0 加最多 3 条 P1 合并成**一轮**手术式补丁，最多 2 轮，每轮后重新体检，出现新的阻断项就回滚。
+4. 单纯评审只出报告，不改文件；需要修复时，多页 deck 按 L5 **逐页隔离并发返修**（只修有缺陷的 1–4 页，健康页字节级零触碰，且单页独立回滚）；单页或人工零星微调才用局部补丁。最多 2 轮，每轮后重新体检。
 
 ## 体检项（后端会逐页执行）
 

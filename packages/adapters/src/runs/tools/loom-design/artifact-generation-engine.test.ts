@@ -6,7 +6,8 @@ import type { DesignSystemAssetSummary } from "@designpod/canvas-contracts/desig
 import { afterEach, describe, expect, it } from "vitest";
 import {
   buildLoomArtifactPrompt,
-  resolveAppPromptVariant,
+  extractGeneratedArtifactHtml,
+  isTransientHtmlGenerationError,
   runStreamingHtmlArtifactGeneration,
   selectAutoDesignSystemForArtifact,
 } from "./artifact-generation-engine.js";
@@ -196,34 +197,8 @@ describe("selectAutoDesignSystemForArtifact", () => {
   });
 });
 
-describe("resolveAppPromptVariant & buildLoomArtifactPrompt App fidelity routing", () => {
-  it("routes mobile-ui, soft-aurora modern apps, and precision-ui consoles to distinct contracts", () => {
-    expect(
-      resolveAppPromptVariant({
-        track: "b-side-dashboard",
-        title: "CalmWave 空间音频播放器",
-        prompt: "移动端 390x844 液态玻璃音频播放器",
-      }),
-    ).toBe("mobile-ui");
-
-    expect(
-      resolveAppPromptVariant({
-        track: "b-side-dashboard",
-        title: "FluxGate 推理网关控制台",
-        prompt: "precision-ui 暗黑精密运维控制台数据表格",
-      }),
-    ).toBe("precision-console");
-
-    expect(
-      resolveAppPromptVariant({
-        track: "b-side-dashboard",
-        title: "Neka 个人体征与睡眠恢复洞察工作台",
-        prompt: "soft-aurora 弥散柔光健康体征看板",
-      }),
-    ).toBe("modern-app");
-  });
-
-  it("never injects rigid B2B tabular enterprise mandates into mobile-ui or soft-aurora modern apps", () => {
+describe("buildLoomArtifactPrompt unified linear App UI orchestration", () => {
+  it("routes desktop and mobile App UIs cleanly through unified L3 without legacy 3-way splits or presets.css", () => {
     const auroraPrompt = buildLoomArtifactPrompt({
       format: "webpage",
       title: "Neka 健康洞察工作台",
@@ -231,6 +206,7 @@ describe("resolveAppPromptVariant & buildLoomArtifactPrompt App fidelity routing
       designSystem: { name: "Neka Soft Aurora", markdown: "# Neka Soft Aurora\n" },
       designSystemHasCoverImage: true,
       designSystemReferenceLabels: ["Neka Health Dashboard"],
+      mediaCapabilities: { hasImage: true, hasVideo: false, hasNativeTransparent: false },
       preResolvedRef: {
         track: "b-side-dashboard",
         level: "L0-explicit",
@@ -239,11 +215,12 @@ describe("resolveAppPromptVariant & buildLoomArtifactPrompt App fidelity routing
         retrievalMs: 1,
       },
     });
-    expect(auroraPrompt).toContain("现代应用核心工艺底线");
+    expect(auroraPrompt).toContain("应用统一工艺底线");
     expect(auroraPrompt).toContain("应用界面视觉与工艺落地锚点");
-    expect(auroraPrompt).toContain("mask-image: radial-gradient");
-    expect(auroraPrompt).not.toContain("企业级 B 端后台");
-    expect(auroraPrompt).not.toContain("全部数值/单号右对齐等宽");
+    expect(auroraPrompt).toContain("L3 应用组件按需装配包");
+    expect(auroraPrompt).toContain("L3 应用按需技能 · 光学材质还原");
+    expect(auroraPrompt).toContain("L3 应用按需技能 · 高精度矢量微图表");
+    expect(auroraPrompt).not.toContain("data-preset=");
 
     const mobilePrompt = buildLoomArtifactPrompt({
       format: "webpage",
@@ -251,6 +228,7 @@ describe("resolveAppPromptVariant & buildLoomArtifactPrompt App fidelity routing
       prompt: "液态玻璃移动端竖屏播放页",
       designSystem: { name: "CalmWave Glass", markdown: "# CalmWave\n" },
       designSystemReferenceLabels: ["CalmWave Reference"],
+      mediaCapabilities: { hasImage: true, hasVideo: false, hasNativeTransparent: false },
       preResolvedRef: {
         track: "c-side-showcase",
         level: "L0-explicit",
@@ -259,9 +237,20 @@ describe("resolveAppPromptVariant & buildLoomArtifactPrompt App fidelity routing
         retrievalMs: 1,
       },
     });
-    expect(mobilePrompt).toContain("移动端核心工艺底线");
-    expect(mobilePrompt).toContain('<template id="ico-...">');
-    expect(mobilePrompt).not.toContain("企业级 B 端后台");
+    expect(mobilePrompt).toContain("390×844");
+    expect(mobilePrompt).toContain("按需实图");
+    expect(mobilePrompt).toContain("<template>");
+    expect(mobilePrompt).not.toContain("DataTable");
+
+    const consolePrompt = buildLoomArtifactPrompt({
+      format: "webpage",
+      title: "FluxGate 财务风控对账后台",
+      prompt: "精密数据表格、批量审批流与右侧详情抽屉控制台",
+      mediaCapabilities: { hasImage: true, hasVideo: false, hasNativeTransparent: false },
+    });
+    expect(consolePrompt).toContain("零冗余生图");
+    expect(consolePrompt).toContain("DataTable");
+    expect(consolePrompt).toContain("SlideOverDrawer");
   });
 });
 
@@ -385,5 +374,57 @@ describe("runStreamingHtmlArtifactGeneration fault recovery", () => {
     expect(routeBPrompt).toContain("L3 路线 B · 多幕骨架与破套壳节奏");
     expect(routeBPrompt).toContain("L3 路线 B · 清爽基础滚动叙事");
     expect(routeBPrompt).not.toContain("招牌创意引擎");
+  });
+});
+
+describe("extractGeneratedArtifactHtml truncated tail recovery", () => {
+  it("leaves already-closed valid HTML documents untouched", () => {
+    const complete = "<!DOCTYPE html><html><head><style>body{margin:0}</style></head><body><main>OK</main><script>console.log(1)</script></body></html>";
+    expect(extractGeneratedArtifactHtml(complete)).toBe(complete);
+  });
+
+  it("closes open <script> and <body> tags when stream truncates mid-script inside an unclosed markdown fence", () => {
+    const truncated = [
+      "```html",
+      "<!DOCTYPE html>",
+      '<html lang="zh-CN">',
+      "<head><title>Demo</title></head>",
+      "<body>",
+      "<main><h1>Hello</h1></main>",
+      "<script>",
+      "const items = [1, 2, 3",
+      "``",
+    ].join("\n");
+    const recovered = extractGeneratedArtifactHtml(truncated);
+    expect(recovered).not.toBeNull();
+    expect(recovered).toContain("<main><h1>Hello</h1></main>");
+    expect(recovered).not.toContain("``");
+    expect(recovered?.endsWith("</script>\n</body>\n</html>")).toBe(true);
+  });
+
+  it("closes open <style> and <head> when stream truncates mid-stylesheet", () => {
+    const truncated = "<!DOCTYPE html><html><head><style>.hero { color: #111;";
+    const recovered = extractGeneratedArtifactHtml(truncated);
+    expect(recovered).toBe(
+      "<!DOCTYPE html><html><head><style>.hero { color: #111;\n</style>\n</head>\n<body>\n</body>\n</html>",
+    );
+  });
+
+  it("does not emit duplicate </script> when earlier scripts were already closed", () => {
+    const truncated =
+      '<!DOCTYPE html><html><head><script src="a.js"></script></head><body><section>Hero</section>';
+    const recovered = extractGeneratedArtifactHtml(truncated);
+    expect(recovered).toBe(
+      '<!DOCTYPE html><html><head><script src="a.js"></script></head><body><section>Hero</section>\n</body>\n</html>',
+    );
+  });
+
+  it("classifies HTTP 429 and rate-limit bursts as transient retryable stream errors without misclassifying auth failures", () => {
+    expect(isTransientHtmlGenerationError(new Error("HTTP 429 Too Many Requests"))).toBe(true);
+    expect(isTransientHtmlGenerationError(new Error("rate_limit_exceeded"))).toBe(true);
+    expect(isTransientHtmlGenerationError(new Error("RESOURCE_EXHAUSTED: try again"))).toBe(true);
+    expect(isTransientHtmlGenerationError(new Error("fetch failed: ECONNRESET"))).toBe(true);
+    expect(isTransientHtmlGenerationError(new Error("HTTP 401 API_KEY_INVALID"))).toBe(false);
+    expect(isTransientHtmlGenerationError(new Error("Model not found"))).toBe(false);
   });
 });

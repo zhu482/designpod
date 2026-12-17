@@ -98,4 +98,9 @@ L2 网页设计资产严格收敛为 **2 个粒度 × 2 档深度**：
 - **✅ L4 · 流式执行与并发媒体层（已完成并实测闭环）**：落地独立高内聚执行模块 `l4-media-orchestrator.ts`，彻底修复路线 B 超长竖图压扁为 `184×1024px`（自动按 `1024px` 宽切出首屏+中段）；修复 `image-hydrator.ts`/`video-hydrator.ts` 读不到 `v6` `:root --surface-base` 底色的接缝 Bug（50/50 真 `gold_md_v6` 实测命中）；放宽流式出图至 6 槽并接入 Tier-1 个人实拍图/Logo 0ms 直填；补齐画布入口三档媒体分级、视频并发/慢回填与自动 `fetchpriority/loading/decoding` 注入，实现对话与画布 100% 同核。
 - **✅ L5 · 同口径质检与交付层（已完成并实测闭环）**：打通 L3→L5 `qaProfile` 分轨口径（路线 A 禁喂无关参考图并保护原生脚本/多幕结构）；盲审新增第 5 条「图文融合度」硬红线；在 `visual-audit.ts` 落地 5 项 `<1ms` 60fps 流畅度探针；在 `artifact-visual-loop.ts` 升级三重防劣化回归守卫（保护图片+视频+个人真图+原生脚本+区块数+硬伤不增）；全套 16 组 119 条单测（含真无头 Chromium 渲染循环）全绿。
 - **⏳ 弹药批量上云（随时可启动）**：批量蒸馏剩余 `213` 个已验真滚屏官网 → 补齐 `257` 套整站完整版 + `~1,500` 个区块完整版 → 补齐双语 8 维标签推 R2 `assets.bezier.top` 热更新上线。
-- **⏳ 通道 B（应用类独立通道）**：主通道 A 官网五层已全部闭环，后续按需独立收敛后台/工作台/手机 App 通道。
+- **✅ 通道 B（软件与移动 App 统一五层直线）**：已完成全链路闭环（与通道 A 共用同一套 L1–L5 管道与统一 `DESIGN.md` 协议，0 冗余预设、0 多余分支）：
+  - **L1（`l1-entry-router.ts`）**：统一移动端（`390×844`）与桌面端（`1440×900`）视口判定为单一真相源，消除全仓 3 处重复正则，Chat/Canvas 同步跳过慢规划并保持四态防劫持。
+  - **L2（`l2-app-retrieval.ts` + `merge-curated-app-inspiration.mjs`）**：已收编 `2,133` 张 8–9 分精选应用参考图（桌 `1,419` + 移 `714`）并彻底清除 `1,071` 条 ≤7 分老应用图与 `9` 条混入官网块；毫秒级自动捞出 Top-1 高分参考图（载体死锁 + 过滤横屏移动图 + 优雅降级 + 绑定 `DESIGN.md` 同极性对齐）。
+  - **L3（`app-component-kit.ts` + `l3-director.ts`）**：已删除 15.5 KB 老 `presets.css` 与 `AppPromptVariant` 三路分支；引入 25 行统一 `DESIGN.md` 令牌桥接层（`--surface-base` / `--ds-*` → 组件 `--bg` / `--fg` / `--accent`）；按当前需求**不设上限按需切片** 16 套 `primitives.css` 无样式组件（有组件直接拼，没组件按需挂 `precision-svg` / `optical-craft` / `play-tactile` 严格还原参考图、严禁乱发挥）。
+  - **L4（`artifact-generation-engine.ts`）**：纯数据/后台工作台自动 **0 生图并发**（省 15 秒，仍支持个人库 Logo 0ms 直填）；视觉/沉浸/移动应用按需开最多 3 槽实图。
+  - **L5（`visual-audit.ts` + `artifact-visual-loop.ts`）**：内化 4 条确定性应用硬检（`app-missing-surface-attr` / `app-script-unhydrated-icon` / `app-native-select-chrome` / `app-dead-interaction`），按载体主检 1440 或 390，联动 6 条光学反山寨盲评（≥8.0 分）与共享三重防回归守卫（绝不删交互状态机）。

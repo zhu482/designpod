@@ -48,6 +48,8 @@ import { LoomCanvasStore } from "@designpod/studio-engine/canvas-store";
 import { LoomDesignSystemStore } from "@designpod/studio-engine/design-system";
 import type { LoomInspirationService } from "@designpod/studio-engine/inspiration/inspiration-service";
 import type { LoomMediaService } from "@designpod/studio-engine/media/media-service";
+import { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
+import { parseReferenceStrategy } from "@designpod/studio-engine/reference-hub";
 import type {
   DeckReadingMode,
   HydratedInspirationReference,
@@ -235,6 +237,8 @@ export function buildBackgroundArtifactPrompt(input: {
   };
   preResolvedRef?: WebDesignReferenceResolution;
   hydratedRefs?: readonly HydratedInspirationReference[];
+  appViewport?: Parameters<typeof buildLoomArtifactPrompt>[0]["appViewport"];
+  autoMatchedAppRef?: Parameters<typeof buildLoomArtifactPrompt>[0]["autoMatchedAppRef"];
   projectConstitutionBlock?: string;
   designPacketBlock?: string;
   habitsPrompt?: string;
@@ -275,6 +279,8 @@ export function buildBackgroundArtifactPrompt(input: {
       : {}),
     ...(input.preResolvedRef ? { preResolvedRef: input.preResolvedRef } : {}),
     ...(input.hydratedRefs ? { hydratedRefs: input.hydratedRefs } : {}),
+    ...(input.appViewport ? { appViewport: input.appViewport } : {}),
+    ...(input.autoMatchedAppRef ? { autoMatchedAppRef: input.autoMatchedAppRef } : {}),
     ...(input.existingHtml ? { existingContent: input.existingHtml } : {}),
     ...(input.mediaCapabilities ? { mediaCapabilities: input.mediaCapabilities } : {}),
     ...(input.generatedImages?.length ? { generatedImages: input.generatedImages } : {}),
@@ -600,6 +606,11 @@ export function mountLoomCanvasArtifactJobRoutes(
       : [];
     const requestedTitle =
       typeof body.title === "string" && body.title.trim() ? body.title.trim() : undefined;
+    const requestedSlides =
+      typeof body.slides === "number" && Number.isFinite(body.slides) && body.slides >= 2 && body.slides <= 30
+        ? Math.round(body.slides)
+        : undefined;
+    const requestedReferenceStrategy = parseReferenceStrategy(body.referenceStrategy, "auto");
     const stopAfterPlan = body.stopAfterPlan === true;
     const rawImages = Array.isArray(body.images) ? body.images.slice(0, 6) : [];
     const isBotAgent = cleanAgent !== "default" && !cleanAgent.startsWith("group-");
@@ -977,6 +988,10 @@ export function mountLoomCanvasArtifactJobRoutes(
               hasCoverReference: l1HtmlEntry.skipCoverReference ? false : Boolean(dsCoverPath),
             };
           }
+          const appRefThumb = l1HtmlEntry.autoMatchedAppRef?.localImagePath;
+          if (appRefThumb && imagePaths.length < 6 && !imagePaths.includes(appRefThumb)) {
+            imagePaths.push(appRefThumb);
+          }
         }
 
         // Materialize the applied Design System card onto the canvas ONLY when a real Design System
@@ -1065,13 +1080,16 @@ export function mountLoomCanvasArtifactJobRoutes(
           }
         }
 
-        // Unified independent PPT 4-stage pipeline (shared with chat `loom_generate_artifact`):
-        // Stage 1: Outline + 1 Aesthetic -> Stage 2: 2-3 Style Anchors + Deck DESIGN.md
-        // -> Stage 3A (parallel): Complex-page Structure Blueprints & Stage 3B (parallel): Early AI Images.
+        // Unified L1-L3 PPT pipeline (shared with chat `loom_slides`):
+        // Track A (Frozen Outline) || Track B (Semantic Anchor Recall + Vision Deck DESIGN.md)
+        // -> L3 0ms per-slide structure/dataviz refs -> non-blocking per-slide background images.
         const earlyResolvedImages = new Map<string, string>();
         let deckContext: PresentationPipelineResult | undefined;
         let slideOutline: SlideOutline | undefined;
         if (format === "presentation") {
+          const personalAssetStore = new LoomPersonalAssetStore(
+            join(engineDataRoot, "personal-assets", cleanSpace),
+          );
           deckContext = await preparePresentationDeckContext({
             runtime: deps.runtime,
             runModel: runModelForPolish,
@@ -1080,16 +1098,23 @@ export function mountLoomCanvasArtifactJobRoutes(
             userId: actor.userId,
             title: effectiveTitle,
             prompt: effectivePrompt,
+            ...(requestedSlides ? { slides: requestedSlides } : {}),
             existingContent: existingHtml,
             explicitDesignSystem: designSystem,
             explicitReferenceImages: baseReferenceImages,
             allowVisionInput: true,
             inspirationService: deps.inspirationService,
+            personalAssetStore,
+            referenceStrategy: requestedReferenceStrategy,
             workspacePath,
             outputPath,
             mediaCapabilities,
+            effectiveMediaTier,
             resolvedImages: earlyResolvedImages,
             upstreamProcessState,
+            requirePlanForPause: Boolean(
+              liveState.stopAfterPlan || deps.enableProcessMilestonesInTests,
+            ),
             forceFullPipeline: Boolean(upstreamProcessState?.hasAnyUserModification),
             preserveUnchangedUpstream: Boolean(upstreamProcessState?.hasAnyProcessNodes),
             skipEarlyImages: Boolean(liveState.stopAfterPlan),
@@ -1130,8 +1155,8 @@ export function mountLoomCanvasArtifactJobRoutes(
         let webpageBlueprintBlock: string | undefined;
         const shouldRunCanvasProcessPlanner =
           format === "html" &&
-          (Boolean(l1HtmlEntry?.route.isAppUi) ||
-            Boolean(l1HtmlEntry?.route.shouldRunProcessPlanner));
+          (Boolean(l1HtmlEntry?.route.shouldRunProcessPlanner) ||
+            Boolean(deps.enableProcessMilestonesInTests));
         if (shouldRunCanvasProcessPlanner) {
           const hasBoundLibraryDs = Boolean(
             designSystemAsset ||
@@ -1258,7 +1283,18 @@ export function mountLoomCanvasArtifactJobRoutes(
           dataDir: deps.dataDir,
           spaceId: cleanSpace,
           existingHtml,
-          ...(format === "html" ? { preResolvedRef, hydratedRefs } : {}),
+          ...(format === "html"
+            ? {
+                preResolvedRef,
+                hydratedRefs,
+                ...(l1HtmlEntry?.route.appViewport
+                  ? { appViewport: l1HtmlEntry.route.appViewport }
+                  : {}),
+                ...(l1HtmlEntry?.autoMatchedAppRef
+                  ? { autoMatchedAppRef: l1HtmlEntry.autoMatchedAppRef }
+                  : {}),
+              }
+            : {}),
           ...(projectConstitutionBlock ? { projectConstitutionBlock } : {}),
           ...(effectiveDesignPacketBlock ? { designPacketBlock: effectiveDesignPacketBlock } : {}),
           ...(designSystem ? { designSystem } : {}),
@@ -1386,6 +1422,9 @@ export function mountLoomCanvasArtifactJobRoutes(
                 : {}),
               ...(deckContext?.imageSlotBySlide
                 ? { deckImageSlotBySlide: deckContext.imageSlotBySlide }
+                : {}),
+              ...(deckContext?.imagePromiseBySlide
+                ? { deckImagePromisesBySlide: deckContext.imagePromiseBySlide }
                 : {}),
               ...(deckContext?.resolvedImageVisualsBySlide
                 ? { deckGeneratedImagesBySlide: deckContext.resolvedImageVisualsBySlide }
@@ -1726,6 +1765,20 @@ export function mountLoomCanvasArtifactJobRoutes(
                     designSystemName: designSystem?.name,
                     designSystemMarkdown: designSystem?.markdown,
                     ...(designSystem?.depth ? { designSystemDepth: designSystem.depth } : {}),
+                    ...(l1HtmlEntry?.route.isAppUi
+                      ? {
+                          qaProfile: {
+                            route: existingHtml?.trim()
+                              ? ("app-edit-patch" as const)
+                              : ("app-ui" as const),
+                            preserveNativeMotion: false,
+                            verifyReferenceFidelity: true,
+                            sectionOnly: false,
+                            isAppUi: true,
+                            appViewport: l1HtmlEntry.route.appViewport,
+                          },
+                        }
+                      : {}),
                     webpageTrack: htmlTrack,
                     ...(referenceFidelityTarget ? { referenceFidelityTarget } : {}),
                     ...(referenceCraftChecklist ? { referenceCraftChecklist } : {}),

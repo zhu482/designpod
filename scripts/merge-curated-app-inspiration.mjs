@@ -191,9 +191,25 @@ function main() {
 
   const existingCatalog = JSON.parse(fs.readFileSync(CATALOG_PATH, "utf8"));
   const existingItems = Array.isArray(existingCatalog.items) ? existingCatalog.items : [];
-  const retainedExisting = existingItems.filter(
-    (item) => typeof item?.id === "string" && !item.id.startsWith("curated-app-5k:"),
-  );
+  let prunedLowScoreApp = 0;
+  let prunedStrayUnsection = 0;
+  const retainedExisting = existingItems.filter((item) => {
+    if (typeof item?.id !== "string" || item.id.startsWith("curated-app-5k:")) {
+      return false;
+    }
+    const isLegacyApp = item.platform === "mobile" || item.webScope === "b-end";
+    if (!isLegacyApp) return true;
+    if (item.sourceId === "unsection") {
+      prunedStrayUnsection += 1;
+      return false;
+    }
+    const score = Number(item?.taxonomy?.aestheticScore ?? 0);
+    if (!Number.isFinite(score) || score < 8) {
+      prunedLowScoreApp += 1;
+      return false;
+    }
+    return true;
+  });
 
   if (!dryRun) {
     fs.mkdirSync(THUMBS_DIR, { recursive: true });
@@ -343,6 +359,8 @@ function main() {
     {
       dryRun,
       existingRetained: retainedExisting.length,
+      prunedLowScoreApp,
+      prunedStrayUnsection,
       curatedAdded: newItems.length,
       skippedRejected,
       totalMerged: mergedItems.length,

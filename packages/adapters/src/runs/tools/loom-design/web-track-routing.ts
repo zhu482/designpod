@@ -6,6 +6,8 @@
  * Explicit caller filters (`scope`, `platform`, `web_scope`) always win.
  */
 
+import { MOBILE_APP_VIEWPORT_RE } from "@designpod/studio-engine/web-design";
+
 export interface ResolvedWebSearchTrack {
   readonly scope?: "full-site" | "module" | "all";
   readonly platform?: "web" | "mobile" | "all";
@@ -14,8 +16,7 @@ export interface ResolvedWebSearchTrack {
   readonly reason: string;
 }
 
-const MOBILE_INTENT_RE =
-  /(?:移动端|手机端|小程序|app\s*(?:界面|页面|设计|ui)|ios\b|android\b|mobile\s*(?:ui|app|screen|page)|h5\s*(?:页面|界面)|竖屏)/i;
+const MOBILE_INTENT_RE = MOBILE_APP_VIEWPORT_RE;
 
 const EXPLICIT_FULL_SITE_RE =
   /(?:官网|整站|全站|首页|落地页|着陆页|品牌站|宣传页|作品集|homepage|landing\s*page|full[- ]?site|website|brand\s*site|portfolio\s*site)/i;

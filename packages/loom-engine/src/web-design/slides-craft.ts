@@ -3,6 +3,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { DeckReadingMode } from "./deck-spec.js";
 import { DECK_ARCHETYPE_IDS, DECK_ARCHETYPES, DECK_MODES, DECK_STAGE } from "./deck-spec.js";
+import { buildCompactFontMenuPrompt } from "./font-catalog.js";
 
 const SLIDES_REFS_REL = join("skills", "dp-slides-design", "references");
 const SLIDES_CRAFT_CORE_FILE = "slides-craft-core.md";
@@ -95,8 +96,9 @@ export function buildSlidesGeneratorInstructions(
   refsDirOverride?: string,
 ): string {
   const craftCore = loadSlidesCraftCoreDirective(refsDirOverride);
-  if (!craftCore) return baseInstructions;
-  return `${baseInstructions}\n\n${craftCore}`;
+  const fontMenu = buildCompactFontMenuPrompt("presentation");
+  if (!craftCore) return `${baseInstructions}\n\n${fontMenu}`;
+  return `${baseInstructions}\n\n${craftCore}\n\n${fontMenu}`;
 }
 
 function range([lo, hi]: readonly [number, number]): string {

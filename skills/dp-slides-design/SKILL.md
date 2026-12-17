@@ -30,8 +30,8 @@ Read [references/occasion-and-density.md](references/occasion-and-density.md).
 Read [references/design-spec.md](references/design-spec.md).
 
 1. 涉及真实产品、品牌、公司或人物（含用户自己的）：**先召回品牌资产**（个人素材库 Logo / 产品图 / 品牌色、已绑定的 `DESIGN.md`），再谈风格。没有就明说，用「待补」留位，**不编 Logo、不编品牌色**。
-2. **真标杆定调（后端自动 3 锚点法）**：若用户没有提供自有参考图或绑定 `DESIGN.md`，直接调用 `loom_slides(action: "generate", ...)` 即可——后端会自动按主题锁定 6 大流派之一，从 PPT 单页灵感库拉取同流派 **2–3 张 8~9 分锚点图**（封面 + 指标/图表 + 架构/要点）并提炼锁死整套 `Deck DESIGN.md`（除非用户主动要求先浏览/指定某张参考图，不要在 Stage 1 手动硬塞通用参考图覆盖后端的自动 3 锚点链路）。
-3. 6 大 PPT 设计流派按主题选一派，整套不串流派：`国际瑞士网格`（商业汇报/B2B/咨询）、`当代编辑社论`（行业洞察/年报/叙事）、`科技发布会`（AI/新品发布/融资路演）、`工程蓝图`（技术架构/研发方案/基础设施）、`先锋品牌视觉`（品牌升级/创意提案/营销）、`静奢画册`（建筑/消费/高端作品集）。
+2. **真标杆定调（后端自动真语义 3 锚点法，与大纲并行）**：若用户没有提供自有参考图或绑定 `DESIGN.md`，直接调用 `loom_slides(action: "generate", ...)` 即可——后端会自动按主题语义与明暗极性从 1,079 张真实 PPT 单页灵感库（个人库优先）检索 **2–3 张同气质高分锚点图**并视觉提炼本套专属 `Deck DESIGN.md`（与大纲规划并行不增耗时）；无需在外层多绕一轮搜图，也不再硬锁死 6 个固定模板流派。
+3. 风格取向随主题自然生长（编辑画册、极简网格、旗舰发布会、工程蓝图、先锋品牌、静奢画册等），**整套一旦锁死一份专属 `Deck DESIGN.md`，全套不换色、不换字体、不逐页串味**。
 4. 生成前定下一份设计规格：3 色分工（底色 60–75% / 主墨 20–30% / 强调色 5–10%）、8 个颜色角色、字号锚点（按场合）、间距锚点、每页节奏标签。**一旦定下，整套不换色、不换字体、不逐页发明新样式。**
 
 ## Stage 2 · Titles-First Outline（先写大纲：标题串起来就是故事）
@@ -56,18 +56,18 @@ Read [references/canvas-and-type.md](references/canvas-and-type.md), [references
   - **真留白与大片主角感**：每页保留 **45%–55% 纯净留白底面**，遵循 Cowan ≤4 认知预算与 3 秒眯眼唯一主角测试；配图页主体占 55%–100% 出血、文字退居纯净留白区只留大标题 + 1 句短副标；核心数字/宣言页用 1 个 120–180px 精致细/中字重数字统治舞台，打破每页“左文右卡”惯性。
   - **纯粹大厂配色（Achromatic First）**：**90% 纯粹无色偏中性色**（纯深炭黑 `#0A0A0A` / 暖纸白 `#F6F5F0` / 石墨 / 钛白）+ **≤10% 唯一低眩光高级矿物/工业色**（暖钛铜 `#C97A4B`、岩灰蓝 `#6B8CAE`、国际朱红 `#C83E2B`、松墨绿 `#2A5C45`），**连大纲层也禁用 Tailwind 亮蓝 `#3B82F6`、电光青 `#00D4FF/#38BDF8`、霓虹红粉 `#F43F5E` 与发蓝深底**。
   - **直接禁用 AI 味习惯**：全局禁用卡片/SVG 彩色竖条与顶横条、满屏科技网格底纹、假状态胶囊与中文页里的英文装饰眉标（如 `SPEC V3.4`、`BENCHMARK LAB // ...`、`01 / ARCHITECTURE`），每页最多 1 处简短中文页眉 + 1 处页码。
-- 每页一个视觉主角；用块不用框；标题位置整套一致；图表用 `div` 柱条，保证可导出。
+- 每页一个视觉主角；用块不用框；标题位置整套一致；数据与架构页使用无框内联 `<svg data-loom-chart="1">` / `<svg data-loom-diagram="1">`（PPTX 导出器已支持解析 `:root` 变量并高清光栅化 SVG），同时核心数字与结论保留在真实 HTML 文本层确保可编辑导出。
 - 每个 `<section>` 带 `data-slide-role`、`data-slide-archetype`、`data-slide-rhythm`、`data-slide-title`、`data-speaker-notes`。
-- 配图走生图服务：封面和关键页 1–3 处声明 `<img data-loom-image-prompt>`，数据页、表格页不硬塞图。
-- **单页并发精工 + 精工 SVG 工艺注入**：后端在锁定 `Deck DESIGN.md` 后，先以第 1 页建好共享样式表，再**按页并发独立生成**其余各页；遇到数据、对比、流程、架构、时间轴等复杂页时，自动注入 [references/slides-svg-craft.md](references/slides-svg-craft.md) 并从 `dataviz-inspiration`（图表架构库）拉取同构参考图（**强制剥色、只借几何骨架**），每页使用独立 `<defs>` 前缀（如 `s4-`）画出出版级矢量图表与图解。
-- 自动注入生成器的精华版在 [references/slides-craft-core.md](references/slides-craft-core.md) 与 [references/slides-svg-craft.md](references/slides-svg-craft.md)，改这两份文件就能同时约束聊天与后台。
+- 配图走个人库 0ms 实拍直填 + 后台按页并发 AI 生图（无图页零等待立刻开写，有图页按页就绪即写），封面和关键页 1–3 处声明配图，数据页/表格页不硬塞图。
+- **单页 6 并发精工 + 精选 SVG 精绘**：后端锁定专属 `Deck DESIGN.md` 后，先以第 1 页建好共享样式表，再按页型直接匹配单页/图表库 1 张高分参考图（**强制剥色、只借几何骨架**）以 6 并发独立生成其余各页；普通图表/对比页看参考图 1 次直出，仅极复杂架构/组合信息图（每套最多 1–2 页）走独立 SVG 精绘通道，每页使用独立 `<defs>` 前缀（如 `s4-`）。
+- 自动注入生成器的单一真相源在 [references/slides-craft-core.md](references/slides-craft-core.md) 与 [references/slides-svg-craft.md](references/slides-svg-craft.md)，改这两份文件即可同时约束聊天与后台。
 
-## Stage 4 · Per-Slide QA & One Merged Repair（逐页体检，一轮合并修补）
+## Stage 4 · Per-Slide QA & Isolated Single-Slide Repair（逐页体检，单页隔离修补）
 
 Load [dp-slides-review](../dp-slides-review/SKILL.md).
 
-1. 后端对**每一页**渲染截图并检测：溢出、被裁切、文字重叠、低对比、字号过小、字数超预算、层级塌陷、空洞、占位文字、破图、相邻页版式雷同。
-2. 所有问题合并成**一轮**手术式补丁，最多 **2 轮**；修补不得丢失已有配图和已认可的亮点，**严禁在局部精修 `<svg>` 时误删 `<svg>` 起止标签或漏写 `>>>REPLACE` 导致 `===` 与裸露 `<g>/<text>` 散落进页面**（只改 `<svg>` 内部单节点，或整块替换完整 `<svg>...</svg>`），出现任何结构破坏或新的阻断问题立即回滚到上一版。
+1. 初版拼装完成后先解锁画布卡片供用户查看编辑，后台异步对**每一页**渲染 1280×720 体检（溢出、被裁切、文字重叠、低对比、字号过小、字数超预算、层级塌陷、空洞、占位文字、破图、相邻页版式雷同）并按页归集缺陷。
+2. 仅对真正有 P0/P1 缺陷的 **1–3 页**并发做**单页隔离重修与原子替换**（最多 2 轮），过检的好页字节级零触碰；每页修补过独立防回退守卫（不丢配图、`<svg>` 完整闭合、不增阻断错），任一页回退仅单独回滚该页，绝不污染其余页。
 3. 0 个阻断问题、0 个明显视觉伤时直接交付，附 `[卡片标题](canvas:<projectId>/<cardId>)` 和 2–3 行「验了什么、修了什么」。
 4. **单一责任**：`loom_slides(action: "generate")` 返回 `visualQaCompleted: true`、`remainingBlockingErrors: 0`（或 `pending: true`）时，直接交付并停止；同一轮内不再次调用，也不再重复跑 `loom_webpage(action: "audit")`。
 5. 后续只改某一页、顺序、画幅时，用 `loom_slides(action: "update_slide")`，不要整套重生成。

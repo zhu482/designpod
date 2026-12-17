@@ -1,11 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SlideOutline } from "./artifact-generation-engine.js";
 import {
+  activateSlideInStreamingPreviewHtml,
+  buildStreamingPreviewHtml,
+  composeInFlightSlidePreviewHtml,
   extractSharedHeadStyleForBatch,
   extractTopLevelSlideSections,
   extractValidStandaloneSlideSvg,
-  mergeDeckBatchHtml,
+  mergeParallelDeckSlidesHtml,
   runStreamingHtmlArtifactGeneration,
+  selectDedicatedSvgSlideNumbers,
   slideNeedsSvgCraft,
 } from "./artifact-generation-engine.js";
 
@@ -46,7 +50,7 @@ describe("runStreamingHtmlArtifactGeneration for presentations", () => {
     const instructions = deck.seen[0]?.instructions ?? "";
     expect(instructions).toContain("fixed 1280×720 frame");
     expect(instructions).toContain("舞台外壳");
-    expect(instructions).not.toContain("HTML 网页写码工艺核心铁律");
+    expect(instructions).not.toContain("网页硬工程与中文排版底线");
 
     const web = capturingRuntime(DECK_HTML);
     await runStreamingHtmlArtifactGeneration({
@@ -54,7 +58,7 @@ describe("runStreamingHtmlArtifactGeneration for presentations", () => {
       runtime: web.runtime as never,
       format: "webpage",
     });
-    expect(web.seen[0]?.instructions).toContain("HTML 网页写码工艺核心铁律");
+    expect(web.seen[0]?.instructions).toContain("网页硬工程与中文排版底线");
   });
 
   it("launches declared image slots for decks and post-processes the result", async () => {
@@ -102,144 +106,138 @@ describe("runStreamingHtmlArtifactGeneration for presentations", () => {
     expect(generate).not.toHaveBeenCalled();
   });
 
-  it("extracts shared head CSS and merges 2-batch deck HTML without duplicating is-active", () => {
-    const batch1 = [
+  it("extracts shared head CSS and merges parallel slides cleanly without duplicating is-active", () => {
+    const shell = [
       '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8">',
       "<style>:root { --bg: #F6F4EF; --ink: #111; } .loom-slide { display: none; }</style>",
       "<style data-loom-runtime>.runtime { opacity: 1; }</style>",
       '</head><body><main class="loom-deck">',
-      '<section class="loom-slide is-active" data-slide="1"><div><section class="nested">inner</section><h1>P1</h1></div></section>',
-      '<section class="loom-slide" data-slide="2"><h2>P2</h2></section>',
-      '<section class="loom-slide" data-slide="3"><h2>P3</h2></section>',
-      '</main><div class="loom-deck-hud"><span>1 / 3</span></div></body></html>',
+      '<section class="loom-slide is-active" data-loom-slide="1" data-slide="1"><div><section class="nested">inner</section><h1>P1</h1></div></section>',
+      '</main><div class="loom-deck-hud"><span>1 / 1</span></div></body></html>',
     ].join("\n");
 
-    const sharedCss = extractSharedHeadStyleForBatch(batch1);
+    const sharedCss = extractSharedHeadStyleForBatch(shell);
     expect(sharedCss).toContain("--bg: #F6F4EF");
     expect(sharedCss).not.toContain(".runtime");
-    expect(extractTopLevelSlideSections(batch1)).toHaveLength(3);
+    expect(extractTopLevelSlideSections(shell)).toHaveLength(1);
 
-    const batch2 = [
-      "```html",
-      '<style data-loom-batch="2">.s4-grid { display: grid; }</style>',
-      '<section class="loom-slide is-active" data-slide="3"><h2>dup P3</h2></section>',
-      '<section class="loom-slide is-active" data-slide="4"><h2>P4</h2></section>',
-      '<section class="loom-slide" data-slide="5"><h2>P5</h2></section>',
-      '<section class="loom-slide" data-slide="6"><h2>P6</h2></section>',
-      "```",
-    ].join("\n");
-
-    const merged = mergeDeckBatchHtml(batch1, batch2, 4);
-    expect(merged.addedSlides).toBe(3);
-    expect(merged.totalSlides).toBe(6);
-    expect(extractTopLevelSlideSections(merged.html)).toHaveLength(6);
-    expect(merged.html).toContain('<style data-loom-batch="2">');
-    expect(merged.html).toContain(".s4-grid { display: grid; }");
-    expect(merged.html).toContain("<span>1 / 6</span>");
-    expect(merged.html).not.toContain("dup P3");
+    const merged = mergeParallelDeckSlidesHtml(shell, [
+      {
+        slideNumber: 3,
+        rawOutput:
+          '<style data-loom-slide-css="3">.s3-grid{display:grid;}</style><section class="loom-slide is-active" data-loom-slide="3" data-slide="3"><h2>P3</h2></section>',
+      },
+      {
+        slideNumber: 2,
+        rawOutput:
+          '<style data-loom-slide-css="2">.s2-box{gap:16px;}</style><section class="loom-slide is-active" data-loom-slide="2" data-slide="2"><h2>P2</h2></section>',
+      },
+    ]);
+    expect(merged.addedSlides).toBe(2);
+    expect(merged.totalSlides).toBe(3);
+    expect(extractTopLevelSlideSections(merged.html)).toHaveLength(3);
+    expect(merged.html).toContain('<style data-loom-slide-css="2">');
+    expect(merged.html).toContain('<style data-loom-slide-css="3">');
+    expect(merged.html).toContain("<span>1 / 3</span>");
+    expect(merged.html.indexOf("<h2>P2</h2>")).toBeLessThan(merged.html.indexOf("<h2>P3</h2>"));
     const activeMatches = merged.html.match(/\bis-active\b/g) ?? [];
     expect(activeMatches).toHaveLength(1);
-
-    // Regression: even if Batch 2 wraps itself in <!DOCTYPE html> with a plain <style> tag
-    // (missing data-loom-batch="2"), slide-specific CSS must still be preserved in <head>.
-    const fullDocBatch2 = [
-      '<!DOCTYPE html><html lang="zh-CN"><head><style>.b2-matrix { display: grid; gap: 16px; }</style></head><body><main>',
-      '<section class="loom-slide" data-slide="4"><div class="b2-matrix">P4</div></section>',
-      "</main></body></html>",
-    ].join("\n");
-    const mergedFullDoc = mergeDeckBatchHtml(batch1, fullDocBatch2, 4);
-    expect(mergedFullDoc.addedSlides).toBe(1);
-    expect(mergedFullDoc.html).toContain('<style data-loom-batch="2">');
-    expect(mergedFullDoc.html).toContain(".b2-matrix { display: grid; gap: 16px; }");
   });
 
-  it("splits >=6-slide presentations into 2 focused batches inheriting Batch 1 shared CSS", async () => {
+  it("caps dedicated standalone SVG passes at <=2 ultra-complex slides and decouples per-slide image waits", async () => {
     const sixSlideOutline: SlideOutline = {
       mode: "balanced",
-      storyline: "从手工艺到数字系统",
+      storyline: "架构演进与增长",
       titleGrammar: "claim",
-      visualDirection: { aesthetic: "当代编辑社论", tone: "light", iconFamily: "lucide" },
+      visualDirection: { aesthetic: "工程蓝图", tone: "dark", iconFamily: "lucide" },
       repairs: [],
       slides: [
         {
           role: "cover",
-          archetype: "poster-bleed",
+          archetype: "mono-statement",
           rhythm: "anchor",
-          title: "P1",
-          coreMessage: "c1",
-          items: [],
-          image: "cover photo",
-        },
-        {
-          role: "process",
-          archetype: "timeline-rail",
-          rhythm: "dense",
-          title: "P2",
-          coreMessage: "c2",
+          title: "P1 封面",
+          coreMessage: "开场",
           items: [],
           image: "",
-        },
-        {
-          role: "comparison",
-          archetype: "compare-columns",
-          rhythm: "dense",
-          title: "P3",
-          coreMessage: "c3",
-          items: [],
-          image: "bauhaus photo",
         },
         {
           role: "metrics",
           archetype: "kpi-band",
           rhythm: "dense",
-          title: "P4",
-          coreMessage: "c4",
-          items: [],
+          title: "P2 核心指标",
+          coreMessage: "简单 KPI",
+          items: [{ label: "Q4", detail: "+40%" }],
           image: "",
         },
         {
           role: "process",
           archetype: "layered-stack",
           rhythm: "dense",
-          title: "P5",
-          coreMessage: "c5",
-          items: [],
+          title: "P3 三层零拷贝存储架构",
+          coreMessage: "架构分层",
+          items: [{ label: "内核", detail: "直通" }],
           image: "",
         },
         {
-          role: "closing",
-          archetype: "closing-action",
-          rhythm: "anchor",
-          title: "P6",
-          coreMessage: "c6",
-          items: [],
+          role: "breakdown",
+          archetype: "hub-spoke",
+          rhythm: "dense",
+          title: "P4 分布式调度拓扑",
+          coreMessage: "拓扑互联",
+          items: [{ label: "节点", detail: "自治" }],
           image: "",
+        },
+        {
+          role: "process",
+          archetype: "layered-stack",
+          rhythm: "dense",
+          title: "P5 数据流水线架构",
+          coreMessage: "第三张架构页应受上限约束",
+          items: [{ label: "管道", detail: "异步" }],
+          image: "",
+        },
+        {
+          role: "case",
+          archetype: "split-asymmetric",
+          rhythm: "anchor",
+          title: "P6 实拍产品展示",
+          coreMessage: "慢图页",
+          items: [],
+          image: "studio hardware photo",
         },
       ],
     };
 
-    const batch1Html = [
-      '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>设计史</title>',
-      "<style>:root { --paper: #F7F5F0; --accent: #C84B31; } .loom-slide{display:none;width:1280px;height:720px}.loom-slide.is-active{display:block}</style>",
-      '</head><body><main class="loom-deck">',
-      '<section class="loom-slide is-active" data-slide="1"><h1>P1</h1></section>',
-      '<section class="loom-slide" data-slide="2"><h2>P2</h2></section>',
-      '<section class="loom-slide" data-slide="3"><h2>P3</h2></section>',
-      '</main><div class="loom-deck-hud">1 / 6</div></body></html>',
-    ].join("\n");
+    const dedicated = selectDedicatedSvgSlideNumbers(sixSlideOutline);
+    expect(dedicated.size).toBe(2);
+    expect(dedicated.has(2)).toBe(false); // ordinary KPI slide stays single-pass
+    expect(dedicated.has(3)).toBe(true);
+    expect(dedicated.has(4)).toBe(true);
 
-    const batch2Html = [
-      '<style data-loom-batch="2">.p6-finale { letter-spacing: -0.04em; }</style>',
-      '<section class="loom-slide" data-slide="4"><h2>P4</h2></section>',
-      '<section class="loom-slide" data-slide="5"><h2>P5</h2></section>',
-      '<section class="loom-slide" data-slide="6"><h2>P6</h2></section>',
-    ].join("\n");
+    // Delayed Slide 6 image must NOT block Slide 1 or non-image Slides 2..5 from finishing!
+    let resolveSlide6Image!: () => void;
+    const slide6ImagePromise = new Promise<void>((res) => {
+      resolveSlide6Image = res;
+    });
+    const startedOrder: number[] = [];
+    const slide1Shell =
+      '<!DOCTYPE html><html lang="zh-CN"><head><style>:root{--bg:#0A0A0B;--accent:#6B92B9}.loom-slide{display:none;width:1280px;height:720px}.loom-slide.is-active{display:block}</style></head><body><main class="loom-deck-stage"><section class="loom-slide is-active" data-loom-slide="1" data-slide="1"><h1>P1</h1></section></main></body></html>';
 
-    const prompts: string[] = [];
     const runtime = {
       async *run(params: { prompt: string }) {
-        prompts.push(params.prompt);
-        const text = prompts.length === 1 ? batch1Html : batch2Html;
+        const m = /单页精工任务 · 第 (\d+) 页/.exec(params.prompt);
+        const num = m ? Number(m[1]) : 1;
+        startedOrder.push(num);
+        if (num === 5) {
+          // By the time non-image Slide 5 starts, Slide 6 has NOT started yet because its image is pending!
+          expect(startedOrder).not.toContain(6);
+          resolveSlide6Image();
+        }
+        const text =
+          num === 1
+            ? slide1Shell
+            : `<style data-loom-slide-css="${num}">.s${num}-ok{color:var(--accent);}</style><section class="loom-slide" data-loom-slide="${num}" data-slide="${num}"><h2>P${num}</h2></section>`;
         yield { type: "text", text };
         yield { type: "done", text };
       },
@@ -250,17 +248,12 @@ describe("runStreamingHtmlArtifactGeneration for presentations", () => {
       runtime: runtime as never,
       format: "presentation",
       slideOutline: sixSlideOutline,
-      enableBatchedDeckInTests: true,
+      deckImagePromisesBySlide: new Map([[6, slide6ImagePromise]]),
+      enablePerSlideDeckInTests: true,
     });
-
-    expect(prompts).toHaveLength(2);
-    expect(prompts[0]).toContain("第 1 批（第 1–3 页，共 6 页）");
-    expect(prompts[1]).toContain("第 2 批（续写第 4–6 页，共 6 页）");
-    expect(prompts[1]).toContain("--paper: #F7F5F0");
-    const slides = extractTopLevelSlideSections(result.html);
-    expect(slides).toHaveLength(6);
-    expect(result.html).toContain(".p6-finale");
-    expect(slides.filter((sec) => /\bis-active\b/.test(sec))).toHaveLength(1);
+    expect(extractTopLevelSlideSections(result.html)).toHaveLength(6);
+    expect(startedOrder[0]).toBe(1);
+    expect(startedOrder[startedOrder.length - 1]).toBe(6);
   });
 
   it("authors slides 2..N in parallel per slide and injects SVG craft only on diagram/data slides", async () => {
@@ -466,5 +459,117 @@ describe("runStreamingHtmlArtifactGeneration for presentations", () => {
     expect(slide2HtmlPrompt).toContain("<pre-authored-slide-svg>");
     expect(slide2HtmlPrompt).toContain('id="s2-g"');
     expect(res.html).toContain('id="s2-g"');
+  });
+
+  it("activates the currently authored/completed slide in ephemeral streaming previews while keeping final saved HTML anchored on Slide 1", async () => {
+    const multiDeck = [
+      '<!DOCTYPE html><html lang="zh-CN"><head><style>.loom-slide{display:none}.loom-slide.is-active{display:block}</style></head><body><main class="loom-deck-stage">',
+      '<section class="loom-slide is-active" data-loom-slide="1" data-slide="1"><h1>封面</h1></section>',
+      '<section class="loom-slide" data-loom-slide="2" data-slide="2"><h2>市场规模</h2></section>',
+      '<section class="loom-slide" data-loom-slide="3" data-slide="3"><h2>核心方案</h2></section>',
+      '</main><div class="hud"><span>1 / 3</span></div></body></html>',
+    ].join("");
+
+    // 1. Explicit target slide activation + static HUD counter sync
+    const activated3 = activateSlideInStreamingPreviewHtml(multiDeck, 3, 5);
+    expect(activated3.activeSlideNumber).toBe(3);
+    expect(activated3.html).toContain('class="loom-slide" data-loom-slide="1"');
+    expect(activated3.html).toContain('class="loom-slide is-active" data-loom-slide="3"');
+    expect(activated3.html).toContain("<span>3 / 5</span>");
+    expect(
+      extractTopLevelSlideSections(activated3.html).filter((s) => /\bis-active\b/.test(s)),
+    ).toHaveLength(1);
+
+    // 2. Single-pass `buildStreamingPreviewHtml(..., { activateLatestSlide: true })` flips to latest slide
+    const singlePassPreview = buildStreamingPreviewHtml(multiDeck, undefined, [], {
+      activateLatestSlide: true,
+      totalSlides: 3,
+    });
+    expect(singlePassPreview).not.toBeNull();
+    expect(singlePassPreview).toContain('class="loom-slide is-active" data-loom-slide="3"');
+    expect(singlePassPreview).not.toContain('class="loom-slide is-active" data-loom-slide="1"');
+
+    // 3. In-flight partial slide composer suppresses unclosed <style> FOUC and activates valid mid-stream slide
+    const shell =
+      '<!DOCTYPE html><html><head><style>:root{--bg:#FAF8F4}.loom-slide{display:none}.loom-slide.is-active{display:block}</style></head><body><main class="loom-deck-stage"><section class="loom-slide is-active" data-loom-slide="1" data-slide="1"><h1>封面标题内容充足</h1></section></main><span>1 / 4</span></body></html>';
+    expect(
+      composeInFlightSlidePreviewHtml(
+        shell,
+        [],
+        { slideNumber: 2, rawSoFar: "<style>.s2-a{color:red;" },
+        4,
+      ),
+    ).toBeNull();
+    const inFlight = composeInFlightSlidePreviewHtml(
+      shell,
+      [],
+      {
+        slideNumber: 2,
+        rawSoFar:
+          '<style data-loom-slide-css="2">.s2-box{padding:48px}</style><section class="loom-slide" data-loom-slide="2" data-slide="2"><div data-loom-slide-root="1"><h2>第二页实时正在流式绘制中，展示核心增长指标与结构化要点</h2><p>正',
+      },
+      4,
+    );
+    expect(inFlight).not.toBeNull();
+    expect(inFlight).toContain('class="loom-slide is-active" data-loom-slide="2"');
+    expect(inFlight).toContain('data-loom-slide-css="2"');
+    expect(inFlight).toContain("<span>2 / 4</span>");
+
+    // 4. End-to-end parallel authoring: onStreamPreview shows Slides 2, 3, 4 activating live,
+    //    while final persisted `res.html` still has ONLY Slide 1 marked `is-active`.
+    const outline: SlideOutline = {
+      mode: "balanced",
+      storyline: "实时流式翻页验证",
+      titleGrammar: "claim",
+      repairs: [],
+      slides: [
+        { role: "cover", archetype: "mono-statement", rhythm: "anchor", title: "年度复盘", coreMessage: "开场", items: [], image: "" },
+        { role: "metrics", archetype: "kpi-band", rhythm: "dense", title: "收入增长", coreMessage: "增长", items: [], image: "" },
+        { role: "process", archetype: "timeline-rail", rhythm: "dense", title: "落地节奏", coreMessage: "节奏", items: [], image: "" },
+        { role: "closing", archetype: "closing-action", rhythm: "anchor", title: "明年目标", coreMessage: "收束", items: [], image: "" },
+      ],
+    };
+    const runtime = {
+      async *run(params: { prompt: string }) {
+        const m = /单页精工任务 · 第 (\d+) 页/.exec(params.prompt);
+        if (m) {
+          const num = Number(m[1]);
+          const body = `<style data-loom-slide-css="${num}">.s${num}-v{color:#111;}</style><section class="loom-slide" data-loom-slide="${num}" data-slide="${num}"><div data-loom-slide-root="1"><h2>第 ${num} 页完整内容输出，确保达到预览最小字符阈值与稳定结构</h2></div></section>`;
+          yield { type: "text", text: body };
+          yield { type: "done", text: body };
+          return;
+        }
+        yield { type: "text", text: shell };
+        yield { type: "done", text: shell };
+      },
+    };
+
+    const previewFrames: Array<{ html: string; statusText?: string }> = [];
+    const res = await runStreamingHtmlArtifactGeneration({
+      ...base,
+      runtime: runtime as never,
+      format: "presentation",
+      slideOutline: outline,
+      enablePerSlideDeckInTests: true,
+      onStreamPreview: (frame) => {
+        previewFrames.push(frame);
+      },
+    });
+
+    const activatedSlideNums = new Set<number>();
+    for (const frame of previewFrames) {
+      const m = /<section\b[^>]*\bis-active\b[^>]*\bdata-loom-slide="(\d+)"/i.exec(frame.html);
+      if (m?.[1]) activatedSlideNums.add(Number(m[1]));
+    }
+    expect(activatedSlideNums.has(2)).toBe(true);
+    expect(activatedSlideNums.has(3)).toBe(true);
+    expect(activatedSlideNums.has(4)).toBe(true);
+    expect(previewFrames.some((f) => /第 [234] 页/.test(f.statusText ?? ""))).toBe(true);
+
+    // Final saved HTML MUST remain anchored on Slide 1 ONLY!
+    const finalSections = extractTopLevelSlideSections(res.html);
+    expect(finalSections).toHaveLength(4);
+    expect(finalSections[0]).toContain("is-active");
+    expect(finalSections.slice(1).every((s) => !/\bis-active\b/.test(s))).toBe(true);
   });
 });

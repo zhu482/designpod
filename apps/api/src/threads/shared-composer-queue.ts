@@ -10,7 +10,7 @@ import type {
 } from "@designpod/contracts";
 import { ACTIVE_RUN_STATUSES, BACKGROUND_RUN_TRIGGERS, newClientId } from "@designpod/core";
 import type { PrismaClient, ThreadEvents } from "@designpod/db";
-import { isOwnerRole, loadMessageAuthor, runAsTenant } from "@designpod/db";
+import { isOwnerRole, loadMessageAuthor, runAsSystem, runAsTenant } from "@designpod/db";
 import { bestEffort, getLogger } from "@designpod/logging";
 import type { ThreadTarget } from "./thread-target.js";
 import { resolveThreadTarget } from "./thread-target.js";
@@ -232,23 +232,27 @@ export function createSharedComposerQueueService(
     }
   };
 
-  const findHoldingRun = async (threadId: string) => {
-    return deps.prisma.run.findFirst({
-      where: {
-        threadId,
-        status: { in: [...ACTIVE_RUN_STATUSES] },
-        trigger: { notIn: [...BACKGROUND_RUN_TRIGGERS] },
-      },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      select: { id: true, userId: true, status: true },
-    });
+  const findHoldingRun = async (actor: Actor, threadId: string) => {
+    return runAsTenant(actor, () =>
+      deps.prisma.run.findFirst({
+        where: {
+          threadId,
+          status: { in: [...ACTIVE_RUN_STATUSES] },
+          trigger: { notIn: [...BACKGROUND_RUN_TRIGGERS] },
+        },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        select: { id: true, userId: true, status: true },
+      }),
+    );
   };
 
   const resolveIsOwner = async (actor: Actor): Promise<boolean> => {
-    const membership = await deps.prisma.spaceMember.findUnique({
-      where: { spaceId_userId: { spaceId: actor.spaceId, userId: actor.userId } },
-      select: { role: true },
-    });
+    const membership = await runAsTenant(actor, () =>
+      deps.prisma.spaceMember.findUnique({
+        where: { spaceId_userId: { spaceId: actor.spaceId, userId: actor.userId } },
+        select: { role: true },
+      }),
+    );
     return membership?.role ? isOwnerRole(membership.role) : false;
   };
 
@@ -266,7 +270,7 @@ export function createSharedComposerQueueService(
     isOwner?: boolean,
   ): Promise<SharedComposerQueueSnapshot> => {
     const [holdingRun, owner] = await Promise.all([
-      findHoldingRun(target.threadId),
+      findHoldingRun(actor, target.threadId),
       isOwner === undefined ? resolveIsOwner(actor) : Promise.resolve(isOwner),
     ]);
     return {
@@ -279,7 +283,9 @@ export function createSharedComposerQueueService(
   };
 
   const resolveAuthor = async (actor: Actor): Promise<MessageAuthor> => {
-    const found = await loadMessageAuthor(deps.prisma, actor.userId).catch(() => undefined);
+    const found = await runAsTenant(actor, () =>
+      loadMessageAuthor(deps.prisma, actor.userId),
+    ).catch(() => undefined);
     if (found) return found;
     return {
       id: actor.userId,
@@ -291,10 +297,12 @@ export function createSharedComposerQueueService(
   const resolveDispatchActor = async (spaceId: string, userId: string): Promise<Actor> => {
     let email = "";
     try {
-      const user = await deps.prisma.user.findUnique({
-        where: { id: userId },
-        select: { email: true },
-      });
+      const user = await runAsSystem("shared composer queue dispatch actor", () =>
+        deps.prisma.user.findUnique({
+          where: { id: userId },
+          select: { email: true },
+        }),
+      );
       email = user?.email ?? "";
     } catch {
       // Fallback gracefully when user email lookup fails or is omitted in mocks.
@@ -334,18 +342,20 @@ export function createSharedComposerQueueService(
         return;
       }
 
-      const holdingRun = await findHoldingRun(target.threadId);
+      const holdingRun = await findHoldingRun(actor, target.threadId);
       if (holdingRun) return;
 
-      const newestTerminal = await deps.prisma.run.findFirst({
-        where: {
-          threadId: target.threadId,
-          trigger: { notIn: [...BACKGROUND_RUN_TRIGGERS] },
-          status: { in: ["completed", "failed", "cancelled"] },
-        },
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        select: { id: true, status: true, completedAt: true },
-      });
+      const newestTerminal = await runAsTenant(actor, () =>
+        deps.prisma.run.findFirst({
+          where: {
+            threadId: target.threadId,
+            trigger: { notIn: [...BACKGROUND_RUN_TRIGGERS] },
+            status: { in: ["completed", "failed", "cancelled"] },
+          },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          select: { id: true, status: true, completedAt: true },
+        }),
+      );
       if (
         newestTerminal?.status === "failed" &&
         newestTerminal.id !== chat.lastSeenFailedRunId &&
@@ -498,7 +508,7 @@ export function createSharedComposerQueueService(
           createdAt: Date.now(),
         };
         chat.items = [...chat.items, entry];
-        const holdingRun = await findHoldingRun(target.threadId);
+        const holdingRun = await findHoldingRun(actor, target.threadId);
         if (holdingRun && chat.paused) {
           chat.paused = false;
         }
@@ -635,7 +645,7 @@ export function createSharedComposerQueueService(
         const chat = getOrCreateChat(state, chatKey, toTargetInput(target));
         chat.paused = input.paused && chat.items.length > 0;
         if (!chat.paused && chat.items.length > 0) {
-          const holdingRun = await findHoldingRun(target.threadId);
+          const holdingRun = await findHoldingRun(actor, target.threadId);
           if (!holdingRun) shouldDrain = true;
         }
         persistSpaceState(actor.spaceId, state);
@@ -660,14 +670,16 @@ export function createSharedComposerQueueService(
         if (item.author.id !== actor.userId) {
           throw new SharedQueueHttpError(403, "You can only send your own queued messages now");
         }
-        const activeRuns = await deps.prisma.run.findMany({
-          where: {
-            threadId: target.threadId,
-            status: { in: [...ACTIVE_RUN_STATUSES] },
-            trigger: { notIn: [...BACKGROUND_RUN_TRIGGERS] },
-          },
-          select: { id: true, userId: true },
-        });
+        const activeRuns = await runAsTenant(actor, () =>
+          deps.prisma.run.findMany({
+            where: {
+              threadId: target.threadId,
+              status: { in: [...ACTIVE_RUN_STATUSES] },
+              trigger: { notIn: [...BACKGROUND_RUN_TRIGGERS] },
+            },
+            select: { id: true, userId: true },
+          }),
+        );
         const blockingTeammateRun = activeRuns.find((run) => run.userId !== actor.userId);
         if (blockingTeammateRun) {
           throw new SharedQueueHttpError(
@@ -676,7 +688,7 @@ export function createSharedComposerQueueService(
           );
         }
         if (activeRuns.length > 0) {
-          await deps.stopChatRuns(actor, target);
+          await runAsTenant(actor, () => deps.stopChatRuns(actor, target));
         }
         chat.items = [...chat.items.slice(0, idx), ...chat.items.slice(idx + 1)];
         chat.lastDispatchedAt = Date.now();

@@ -41,7 +41,7 @@ import {
 } from "../inspiration/web-grounding-core.js";
 import type { ReferenceOrigin, ReferenceStrategy } from "../reference-hub.js";
 import { parseReferenceStrategy } from "../reference-hub.js";
-import { classifyWebEntryChannel } from "./l1-entry-router.js";
+import { classifyWebEntryChannel, detectAppViewport } from "./l1-entry-router.js";
 
 export type WebpageTrack = "c-side-showcase" | "b-side-admin" | "b-side-dashboard";
 
@@ -603,10 +603,7 @@ function pickLocalInspirationRefs(
     return { score, domainHits };
   };
 
-  const wantsMobile =
-    /(?:移动端|手机端|小程序|app\s*(?:界面|页面|设计|ui)|ios\b|android\b|mobile\s*(?:ui|app|screen)|h5\s*(?:页面|界面))/i.test(
-      prompt,
-    );
+  const wantsMobile = detectAppViewport(prompt) === "mobile";
   const wantsBEnd = classifyWebEntryChannel(prompt).isAppUi;
   const hasAnyFullSite = index.items.some((it) => it.scope === "full-site");
   const candidates = index.items

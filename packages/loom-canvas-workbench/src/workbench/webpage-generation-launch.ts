@@ -54,10 +54,10 @@ export function createWebpageGenerationTask(
   const outputPath = projectLayoutPath(PROJECT_LAYOUT.pages, `canvas-web-${requestId.slice(0, 8)}.html`);
   const templateId = intent.template?.trim();
   const hasTemplate = Boolean(templateId || intent.templateReferencePath);
-  const skillIds = ['prototype-production', ...(templateId ? [templateId] : [])];
+  const skillIds = templateId ? [templateId] : [];
   const templateInstruction = intent.templateReferencePath
     ? cr().webTemplateFromPath(intent.templateReferencePath)
-    : templateId ? cr().webTemplateFromPath(`design-templates/${templateId}/TEMPLATE.md`) : cr().webTemplateAuto;
+    : cr().webTemplateAuto;
   const templatePrompt = intent.templatePrompt
     ? cr().webTemplateRequirement(intent.templatePrompt)
     : '';

@@ -75,6 +75,32 @@ export {
 
 const DEFAULT_VIDEO_POLL_INTERVAL_MS = 4_000;
 
+/**
+ * Normalizes a user-supplied provider Base URL by trimming trailing slashes and stripping
+ * accidentally pasted endpoint suffixes (e.g. `/v1beta`, `/chat/completions`, `/images/generations`)
+ * so relay gateways never end up with doubled paths like `/v1beta/v1beta/models/...`.
+ */
+export function normalizeMediaBaseUrl(
+  rawBaseUrl: string | undefined,
+  defaultBaseUrl: string,
+  suffixPatterns: readonly RegExp[],
+): string {
+  let out = (rawBaseUrl || defaultBaseUrl).trim().replace(/\/+$/, "");
+  for (const pattern of suffixPatterns) {
+    const next = out.replace(pattern, "").replace(/\/+$/, "");
+    if (next !== out) {
+      out = next;
+    }
+  }
+  return out || defaultBaseUrl.replace(/\/+$/, "");
+}
+
+const NANOBANANA_BASE_URL_SUFFIXES: readonly RegExp[] = [
+  /\/v1beta\/models\/[^/?#]+$/i,
+  /\/v1beta\/models$/i,
+  /\/v1beta$/i,
+];
+
 function detectAzureEndpoint(baseUrl: string): boolean {
   return /\.azure\.com\b/i.test(baseUrl) || /\/openai\/deployments\//i.test(baseUrl);
 }
@@ -439,9 +465,10 @@ async function renderVolcengineImage(req: ApiImageRenderRequest): Promise<ApiIma
     );
   }
   const fetchImpl = req.fetchImpl ?? fetch;
-  const baseUrl = (req.credentials.baseUrl || "https://ark.cn-beijing.volces.com/api/v3").replace(
-    /\/+$/,
-    "",
+  const baseUrl = normalizeMediaBaseUrl(
+    req.credentials.baseUrl,
+    "https://ark.cn-beijing.volces.com/api/v3",
+    [/\/images\/(?:generations|edits)$/i],
   );
   const wireModel = resolveProviderWireModel(
     req.model.id,
@@ -533,9 +560,10 @@ async function renderNanoBananaImage(req: ApiImageRenderRequest): Promise<ApiIma
     );
   }
   const fetchImpl = req.fetchImpl ?? fetch;
-  const baseUrl = (req.credentials.baseUrl || "https://generativelanguage.googleapis.com").replace(
-    /\/+$/,
-    "",
+  const baseUrl = normalizeMediaBaseUrl(
+    req.credentials.baseUrl,
+    "https://generativelanguage.googleapis.com",
+    NANOBANANA_BASE_URL_SUFFIXES,
   );
   const aspectRatio = nanoBananaAspectFor(req.aspect);
   const imageSize = req.resolution === "2K" || req.resolution === "4K" ? req.resolution : "1K";
@@ -614,7 +642,11 @@ async function renderOpenRouterImage(req: ApiImageRenderRequest): Promise<ApiIma
     );
   }
   const fetchImpl = req.fetchImpl ?? fetch;
-  const baseUrl = (req.credentials.baseUrl || "https://openrouter.ai/api/v1").replace(/\/+$/, "");
+  const baseUrl = normalizeMediaBaseUrl(
+    req.credentials.baseUrl,
+    "https://openrouter.ai/api/v1",
+    [/\/chat\/completions$/i],
+  );
   const resolved = resolveProviderWireModel(
     req.model.id,
     req.credentials.model,
@@ -722,7 +754,11 @@ async function renderGrokApiImage(req: ApiImageRenderRequest): Promise<ApiImageR
     );
   }
   const fetchImpl = req.fetchImpl ?? fetch;
-  const baseUrl = (req.credentials.baseUrl || "https://api.x.ai/v1").replace(/\/+$/, "");
+  const baseUrl = normalizeMediaBaseUrl(
+    req.credentials.baseUrl,
+    "https://api.x.ai/v1",
+    [/\/images\/(?:generations|edits)$/i],
+  );
   const aspectRatio = nanoBananaAspectFor(req.aspect);
   const body = {
     model: resolveProviderWireModel(req.model.id, req.credentials.model, "grok-imagine-image"),
@@ -766,9 +802,11 @@ async function renderMiniMaxImage(req: ApiImageRenderRequest): Promise<ApiImageR
     );
   }
   const fetchImpl = req.fetchImpl ?? fetch;
-  const baseUrl = (req.credentials.baseUrl || "https://api.minimax.io")
-    .replace(/\/+$/, "")
-    .replace(/\/v1$/, "");
+  const baseUrl = normalizeMediaBaseUrl(
+    req.credentials.baseUrl,
+    "https://api.minimax.io",
+    [/\/v1\/image_generation$/i, /\/v1$/i],
+  );
   const catalogWire = req.model.id === "minimax-image-01" ? "image-01" : req.model.id;
   const wireModel = resolveProviderWireModel(catalogWire, req.credentials.model, "image-01");
   const allowedAspects = new Set(["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9"]);
@@ -947,9 +985,10 @@ async function renderVolcengineVideo(req: ApiVideoRenderRequest): Promise<ApiIma
     );
   }
   const fetchImpl = req.fetchImpl ?? fetch;
-  const baseUrl = (req.credentials.baseUrl || "https://ark.cn-beijing.volces.com/api/v3").replace(
-    /\/+$/,
-    "",
+  const baseUrl = normalizeMediaBaseUrl(
+    req.credentials.baseUrl,
+    "https://ark.cn-beijing.volces.com/api/v3",
+    [/\/contents\/generations\/tasks$/i],
   );
   const wireModel = resolveCatalogVideoWireModel(req, /seedance/i);
   const ratio = volcengineVideoRatioFor(req.aspect);
@@ -1139,7 +1178,11 @@ async function renderOpenRouterVideo(req: ApiVideoRenderRequest): Promise<ApiIma
     );
   }
   const fetchImpl = req.fetchImpl ?? fetch;
-  const baseUrl = (req.credentials.baseUrl || "https://openrouter.ai/api/v1").replace(/\/+$/, "");
+  const baseUrl = normalizeMediaBaseUrl(
+    req.credentials.baseUrl,
+    "https://openrouter.ai/api/v1",
+    [/\/videos$/i],
+  );
 
   const resolved = resolveCatalogVideoWireModel(req, /(seedance|veo|wan|kling|sora|video)/i);
   const afterPrefix = resolved.startsWith("openrouter/")
@@ -1359,7 +1402,11 @@ async function renderGrokApiVideo(req: ApiVideoRenderRequest): Promise<ApiImageR
     );
   }
   const fetchImpl = req.fetchImpl ?? fetch;
-  const baseUrl = (req.credentials.baseUrl || "https://api.x.ai/v1").replace(/\/+$/, "");
+  const baseUrl = normalizeMediaBaseUrl(
+    req.credentials.baseUrl,
+    "https://api.x.ai/v1",
+    [/\/videos\/generations$/i],
+  );
 
   const wireModel = resolveCatalogVideoWireModel(req, /video/i) || "grok-imagine-video";
   const durationSec = Math.min(Math.max(Math.round(req.length || 5), 1), 15);
@@ -1600,9 +1647,14 @@ export async function testApiProviderConnection(
     let accept404AsReachable = isOptionalKeyGateway;
 
     if (provider === "nanobanana") {
-      url = `${baseUrl}/v1beta/models`;
+      const normalizedNanoBase = normalizeMediaBaseUrl(
+        baseUrl,
+        "https://generativelanguage.googleapis.com",
+        NANOBANANA_BASE_URL_SUFFIXES,
+      );
+      url = `${normalizedNanoBase}/v1beta/models`;
       if (apiKey) {
-        if (usesGoogleKeyHeader(baseUrl)) headers["x-goog-api-key"] = apiKey;
+        if (usesGoogleKeyHeader(normalizedNanoBase)) headers["x-goog-api-key"] = apiKey;
         else headers.authorization = `Bearer ${apiKey}`;
       }
     } else if (provider === "fal") {

@@ -20,6 +20,16 @@
 - **反满屏加粗**：非标题文本用 `400` 正文配 `400–500` 列表（`≥600` 粗体占比不得超 35%）；大号指标数字优先 `400–500` + `tabular-nums`，不要全员粗黑。
 - **移动端表单**：`390px` 移动端输入框字号 `>= 16px`（防止 iOS 聚焦自动放大页面）。
 
+### DesignPod 内置免费商用字体选型表（写入 CSS / `DESIGN.md` 即自动注入在线 WOFF2，无需手写 `<link>`）
+
+| 视觉气质 | 推荐西文 | 推荐中文 | 等宽数字 |
+| :--- | :--- | :--- | :--- |
+| 现代精工 / SaaS / 开发者 | `Inter`、`Geist`、`Plus Jakarta Sans`、`DM Sans`、`Manrope` | `Noto Sans SC`（思源黑体）、`LXGW Neo XiHei`（霞鹜新晰黑） | `JetBrains Mono`、`Geist Mono` |
+| 技术发布会 / 工程蓝图 | `Space Grotesk`、`IBM Plex Sans`、`Sora` | `Noto Sans SC`、`Chill G Sans`（寒蝉高黑体） | `IBM Plex Mono`、`Maple Mono CN` |
+| 杂志编辑 / 博物馆 / 静奢画册 | `Instrument Serif`、`Playfair Display`、`Cormorant Garamond`、`Fraunces`、`Newsreader` | `Noto Serif SC`（思源宋体）、`KingHwaOldSong`（京华老宋体）、`Huiwen-mincho`（汇文明朝体）、`Zhuque Fangsong`（朱雀仿宋） | `JetBrains Mono` |
+| 温暖人文 / 亲和消费 | `Outfit`、`Bricolage Grotesque`、`Fraunces` | `LXGW WenKai`（霞鹜文楷）、`Shanggu Round`（尚古圆体） | `JetBrains Mono` |
+| 先锋潮牌 / 大字封面（**仅限主标题**） | `Syne`、`Bebas Neue` | `Smiley Sans`（得意黑）、`DingTalk JinBuTi`（钉钉进步体）、`Alimama DongFangDaKai`（阿里妈妈东方大楷，限国风封面） | `JetBrains Mono` |
+
 ---
 
 ## 3. 色彩秩序（Achromatic First）

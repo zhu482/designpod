@@ -55,13 +55,17 @@ async function loomWebDesignKit(ctx: RunContext, call: ToolCall) {
           id: f.id,
           name: f.name,
           cssFamily: f.cssFamily,
+          loadedFamily: f.loadedFamily,
+          ...(f.aliases ? { aliases: f.aliases } : {}),
           language: f.language,
           category: f.category,
           license: f.license,
           traits: f.traits,
+          ...(f.displayOnly ? { displayOnly: true } : {}),
           stylesheetUrl: f.stylesheetUrl,
+          ...(f.stylesheetUrls ? { stylesheetUrls: f.stylesheetUrls } : {}),
         })),
-        note: "DesignPod 自动为生成的 HTML 注入在线 WOFF2 字体链接及本地安全兜底栈；页面 CSS 可直接使用 var(--loom-font-display) / var(--loom-font-body) / var(--loom-font-mono)。",
+        note: "DesignPod 内置 33 款免费商用中英/等宽字体：只要在 CSS（`--loom-font-display`/`--loom-font-body`/`--loom-font-mono` 或 `font-family`）或 `DESIGN.md` 中写到任意库内字体名，保存前会自动按需注入高速在线 WOFF2 切片及本地安全兜底栈，无需手写外链。",
       });
     }
 

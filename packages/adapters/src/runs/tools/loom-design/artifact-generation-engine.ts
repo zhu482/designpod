@@ -18,11 +18,13 @@ import type { ReferenceStrategy } from "@designpod/studio-engine/reference-hub";
 import type {
   DeckReadingMode,
   HydratedInspirationReference,
+  L1AppViewport,
   LoomImageSafeZone,
   LoomImageTreatment,
   LoomMediaCapabilities,
   LoomMediaTierPreference,
   LoomVideoSlotSpec,
+  ResolvedAppReference,
   WebDesignReferenceResolution,
   WebpageTrack,
 } from "@designpod/studio-engine/web-design";
@@ -33,11 +35,10 @@ import {
   buildSlidesGeneratorInstructions,
   buildV4DesignSystemShortlist,
   buildWebpageGeneratorInstructions,
+  detectAppViewport,
   formatHydratedReferencePromptBlock,
   inferDeckReadingMode,
   injectAdaptiveDeckMotionIntoHtml,
-  loadOptionalWebCraftAddons,
-  loadSlidesSvgCraftDirective,
   orchestrateWebpageL3,
   postProcessGeneratedWebpageHtml,
   resolveMotionRecipe,
@@ -49,12 +50,26 @@ import { normalizeReferenceImageForModel } from "../../../media/tool-result-imag
 import { createIdleWatchdog } from "../../../models/model-oneshot.js";
 import type { DesignSystemMediaDna } from "./brand-media-director.js";
 import { extractDesignSystemMediaDna } from "./brand-media-director.js";
+import {
+  activateSlideInStreamingPreviewHtml,
+  awaitSlideImageReady,
+  buildDeckSlide1Prompt,
+  composeInFlightSlidePreviewHtml,
+  DECK_PARALLEL_MIN_SLIDES,
+  extractSharedHeadStyleForBatch,
+  extractTopLevelSlideSections,
+  extractValidStandaloneSlideSvg,
+  mergeParallelDeckSlidesHtml,
+  replaceSingleSlideInDeckHtml,
+  runParallelDeckSlidesAuthoring,
+  selectDedicatedSvgSlideNumbers,
+  slideNeedsSvgCraft,
+} from "./deck-slide-authoring.js";
 import { buildDeckImageSlotProtocol, buildDeckPromptHeader } from "./deck-prompt.js";
 import type { GeneratedImageSurfaceReport } from "./image-surface-probe.js";
 import { formatImageSurfaceDirective } from "./image-surface-probe.js";
 import type { ComplexSlideStructureRef } from "./presentation-pipeline.js";
-import type { SlideOutline, SlideOutlineSlide } from "./slide-outline.js";
-import { formatSlideOutlineBlock } from "./slide-outline.js";
+import type { SlideOutline } from "./slide-outline.js";
 import { normalizeReferenceImagesForL4Stream } from "./l4-media-orchestrator.js";
 import {
   composeMediaReferencePaths,
@@ -86,12 +101,22 @@ export {
 } from "./canvas-process-artifacts.js";
 export {
   buildFallbackDeckDesignMarkdown,
-  classifyComplexStructureSlide,
   inferDeckAestheticAndTone,
   type PreparePresentationDeckInput,
   type PresentationPipelineResult,
   preparePresentationDeckContext,
 } from "./presentation-pipeline.js";
+export {
+  activateSlideInStreamingPreviewHtml,
+  composeInFlightSlidePreviewHtml,
+  extractSharedHeadStyleForBatch,
+  extractTopLevelSlideSections,
+  extractValidStandaloneSlideSvg,
+  mergeParallelDeckSlidesHtml,
+  replaceSingleSlideInDeckHtml,
+  selectDedicatedSvgSlideNumbers,
+  slideNeedsSvgCraft,
+} from "./deck-slide-authoring.js";
 export {
   formatDeckBlueprintMarkdown,
   formatSlideOutlineBlock,
@@ -217,6 +242,57 @@ function wrapHtmlFragment(fragment: string): string {
   ].join("\n");
 }
 
+function lastTagIndex(text: string, regex: RegExp): number {
+  let last = -1;
+  for (const match of text.matchAll(regex)) {
+    if (typeof match.index === "number") last = match.index;
+  }
+  return last;
+}
+
+function closeTruncatedHtmlTail(rawTail: string): string {
+  // Strip any dangling markdown code fence left at the end of a truncated stream.
+  let out = rawTail.replace(/\r?\n?`{1,3}\s*$/u, "").trimEnd();
+
+  const lastStyleOpen = lastTagIndex(out, /<style(?:\s[^>]*)?>/gi);
+  const lastStyleClose = lastTagIndex(out, /<\/style\s*>/gi);
+  if (lastStyleOpen > lastStyleClose) {
+    out += "\n</style>";
+  }
+
+  const lastScriptOpen = lastTagIndex(out, /<script(?:\s[^>]*)?>/gi);
+  const lastScriptClose = lastTagIndex(out, /<\/script\s*>/gi);
+  if (lastScriptOpen > lastScriptClose) {
+    out += "\n</script>";
+  }
+
+  const hasHeadOpen = /<head(?:\s[^>]*)?>/i.test(out);
+  const hasHeadClose = /<\/head\s*>/i.test(out);
+  const hasBodyOpen = /<body(?:\s[^>]*)?>/i.test(out);
+  if (hasHeadOpen && !hasHeadClose && !hasBodyOpen) {
+    out += "\n</head>\n<body>";
+  }
+
+  const hasBodyNow = /<body(?:\s[^>]*)?>/i.test(out);
+  const hasBodyClose = /<\/body\s*>/i.test(out);
+  if (hasBodyNow && !hasBodyClose) {
+    out += "\n</body>";
+  }
+
+  return `${out}\n</html>`;
+}
+
+/**
+ * Returns true when an HTML generation stream failure is likely transient (socket drops, gateway
+ * 502/503/504, overload, idle timeouts, or short-window HTTP 429 rate limiting) and safe to retry once.
+ */
+export function isTransientHtmlGenerationError(err: unknown): boolean {
+  const msg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+  return /TransientModelError|UND_ERR_SOCKET|other side closed|ECONNRESET|ETIMEDOUT|terminated|fetch failed|socket hang up|Model stream (?:idle timeout|stalled)|timed out|\b(?:429|502|503|504)\b|rate[ _-]?limit|too many requests|resource_exhausted|overloaded/i.test(
+    msg,
+  );
+}
+
 function sliceFullDocument(text: string): string | null {
   const startMatch = /<!doctype\s+html\b|<html(?:\s[^>]*)?>/i.exec(text);
   if (!startMatch) return null;
@@ -226,8 +302,8 @@ function sliceFullDocument(text: string): string | null {
     return text.slice(startIdx, startIdx + closeMatch.index + closeMatch[0].length).trim();
   }
   const tail = text.slice(startIdx).trim();
-  if (/<(body|head|div|section|main|style)[\s>]/i.test(tail)) {
-    return `${tail}\n</html>`;
+  if (/<(body|head|div|section|main|style|script)[\s>]/i.test(tail)) {
+    return closeTruncatedHtmlTail(tail);
   }
   return null;
 }
@@ -282,748 +358,6 @@ export function extractGeneratedDocumentMarkdown(raw: string): string | null {
     trimmed = wrappedFence[1].trim();
   }
   return trimmed.length > 0 ? trimmed : null;
-}
-
-const DECK_BATCH_SHARED_CSS_MAX_CHARS = 14_000;
-const DECK_BATCH_MIN_SLIDES = 6;
-const DECK_PARALLEL_MIN_SLIDES = 4;
-const DECK_PARALLEL_CONCURRENCY = 4;
-
-const SVG_CRAFT_ROLES = new Set<SlideOutlineSlide["role"]>([
-  "metrics",
-  "comparison",
-  "process",
-  "trend",
-  "breakdown",
-]);
-
-const SVG_CRAFT_ARCHETYPES = new Set<SlideOutlineSlide["archetype"]>([
-  "chart-focus",
-  "timeline-rail",
-  "hub-spoke",
-  "matrix-2x2",
-  "layered-stack",
-  "compare-columns",
-  "kpi-band",
-  "big-number",
-]);
-
-const SVG_CRAFT_CUE_RE =
-  /图表|折线|柱状|面积|桑基|漏斗|雷达|热力|散点|时间轴|路线图|架构|流程|拓扑|等距|剖面|对比|矩阵|层级|机制|演变|演进|chart|diagram|timeline|workflow|architecture|isometric|matrix|sankey|funnel|stack/i;
-
-const SVG_CRAFT_REF_CATEGORIES = new Set<string>([
-  "架构 / 流程拆解",
-  "路线图 / 时间轴",
-  "数据图表",
-  "对比 / 矩阵",
-]);
-
-/**
- * Decides whether a single slide should receive the high-craft inline SVG handbook
- * (`slides-svg-craft.md`) and bespoke `<svg data-loom-chart/diagram>` focus.
- */
-export function slideNeedsSvgCraft(
-  slide: SlideOutlineSlide,
-  structureRefOrFlag: boolean | ComplexSlideStructureRef | undefined = false,
-): boolean {
-  if (slide.role === "cover" || slide.role === "closing" || slide.role === "image") {
-    return false;
-  }
-  // Image-led slides (editorial photography, artifacts, scenes) belong in the image lane —
-  // never force them into hand-drawn SVG just because they have a layout reference image!
-  if (slide.image?.trim() && slide.role !== "metrics" && slide.role !== "trend") {
-    return false;
-  }
-  if (typeof structureRefOrFlag === "boolean") {
-    if (structureRefOrFlag) return true;
-  } else if (structureRefOrFlag) {
-    if (
-      structureRefOrFlag.sourceKind === "dataviz" ||
-      SVG_CRAFT_REF_CATEGORIES.has(structureRefOrFlag.item.category ?? "")
-    ) {
-      return true;
-    }
-  }
-  if (SVG_CRAFT_ROLES.has(slide.role)) return true;
-  if (SVG_CRAFT_ARCHETYPES.has(slide.archetype)) return true;
-  const text = `${slide.title} ${slide.coreMessage} ${slide.visualAnchor ?? ""}`;
-  return SVG_CRAFT_CUE_RE.test(text);
-}
-
-const STANDALONE_SVG_INSTRUCTIONS = [
-  "You are a Principal Editorial Data-Visualization & Vector Architecture Illustrator (Pentagram / The Economist / Apple Keynote / Linear). You have NO tools.",
-  "Your ONLY job is to output ONE single, publication-grade, BORDERLESS, self-contained inline `<svg ...>...</svg>` element matching the exact `Deck DESIGN.md` `:root` palette and slide thesis.",
-  "HARD RULES:",
-  "1. Output ONLY raw `<svg ...>...</svg>` — zero markdown fences, zero `<html>`, zero prose explanation.",
-  '2. Include `data-loom-chart="1"` (for numeric data/trend/comparison charts) OR `data-loom-diagram="1"` (for clean 2D architecture/tree/swimlane/timeline/3-layer stack diagrams), plus exact `viewBox="0 0 W H"`.',
-  "3. Prefix EVERY `<defs>` ID (`linearGradient`, `radialGradient`, `pattern`, `marker`, `clipPath`, `filter`) with the required `sN-` prefix.",
-  "4. BORDERLESS TRANSPARENT CANVAS + HIGH-FIDELITY CHART CRAFT: NEVER draw an outer card border/frame `<rect>` around the whole SVG chart — let the pure data geometry float directly on the slide surface like *The Economist* / Apple Keynote! When a dataviz/diagram reference image is attached, FAITHFULLY REPRODUCE its chart craft details (segmented arc ticks, capsule-rounded bars, soft area `<linearGradient>` fills, subtle tick-mark scales, diagonal-hatch benchmark bands, active focal ring + crisp direct value labels) while stripping any outer dashboard widget border/box and mapping 100% of colors into `Deck DESIGN.md`'s `:root` tokens.",
-  "5. NEVER hand-draw geographic maps, territory outlines, building ruins, portraits, or cartoon doodles. Prefer RAZOR-SHARP, SPACIOUS 2D architectural hierarchy / swimlane / bar / dumbbell / proportional-axis diagrams. Reserve 30° isometric ONLY for simple 3-tier vertical stacks with NO branching children.",
-  "6. Keep all text `>= 12px`, inside a `24px` safe inset from all 4 viewBox edges, with generous padding inside every box so ZERO text touches borders or overlaps any other text. On-line labels MUST sit over an opaque background `<rect>` matching the slide canvas so lines never strike through text.",
-  "7. NEVER draw a slide title, kicker, or subtitle header block inside the `<svg>` — the outer HTML slide already renders the page title & subtitle! Start the diagram visual cleanly at `y = 20..36` and fill 84–92% of the viewBox cleanly.",
-  "8. For timelines with unevenly clustered dates (e.g. 230, 228, 227, 225, 222, 221), ALWAYS use evenly spaced horizontal ordinal node slots (>= 140px apart) with alternating ABOVE/BELOW stems so zero labels ever collide or overlap.",
-].join("\n");
-
-function stripDuplicateTitleTextsFromSvg(svg: string, slideTitle?: string): string {
-  if (!slideTitle || slideTitle.trim().length < 3) return svg;
-  const normTitle = slideTitle.replace(/[\s，。！？：；、|｜·\-—/]+/g, "").toLowerCase();
-  if (normTitle.length < 3) return svg;
-  return svg.replace(
-    /<text\b([^>]*)>([\s\S]*?)<\/text>/gi,
-    (full, attrs: string, inner: string) => {
-      const plain = inner
-        .replace(/<[^>]+>/g, "")
-        .replace(/[\s，。！？：；、|｜·\-—/]+/g, "")
-        .toLowerCase();
-      if (plain.length < 3) return full;
-      const yMatch = /\by\s*=\s*["'](\d+(?:\.\d+)?)["']/i.exec(attrs);
-      const fsMatch = /\bfont-size\s*=\s*["'](\d+(?:\.\d+)?)["']/i.exec(attrs);
-      const yVal = yMatch ? Number.parseFloat(yMatch[1]!) : 999;
-      const fsVal = fsMatch ? Number.parseFloat(fsMatch[1]!) : 14;
-      const overlapsTitle =
-        plain === normTitle ||
-        (plain.length >= 4 &&
-          normTitle.includes(plain) &&
-          plain.length / normTitle.length >= 0.45) ||
-        (normTitle.length >= 4 && plain.includes(normTitle));
-      if (overlapsTitle && (yVal <= 145 || fsVal >= 22)) {
-        return "";
-      }
-      return full;
-    },
-  );
-}
-
-/** Extracts and validates a balanced, high-craft standalone `<svg>` block from a dedicated SVG pass. */
-export function extractValidStandaloneSlideSvg(
-  rawText: string,
-  slideNumber: number,
-  slideTitle?: string,
-): string | null {
-  const cleaned = rawText
-    .replace(/^```(?:svg|xml|html)?\s*\r?\n/i, "")
-    .replace(/\r?\n```$/i, "")
-    .trim();
-  const match = /<svg\b[^>]*>[\s\S]*?<\/svg>/i.exec(cleaned);
-  if (!match) return null;
-  let svg = match[0].trim();
-  const opens = (svg.match(/<svg\b/gi) ?? []).length;
-  const closes = (svg.match(/<\/svg>/gi) ?? []).length;
-  if (opens !== 1 || closes !== 1) return null;
-  if (!/\bviewBox\s*=\s*["'][^"']+["']/i.test(svg)) return null;
-  const hasDefs = /<defs\b[\s\S]*?<\/defs>/i.test(svg);
-  const primitiveCount = (
-    svg.match(/<(?:path|rect|circle|ellipse|polygon|polyline|line)\b/gi) ?? []
-  ).length;
-  if (!hasDefs || primitiveCount < 6) return null;
-  if (!/\bdata-loom-(?:chart|diagram)\s*=/i.test(svg)) {
-    svg = svg.replace(/^<svg\b/i, `<svg data-loom-diagram="1"`);
-  }
-  // Strip hardcoded pixel width/height on the root <svg> so it always scales cleanly to fill its container.
-  svg = svg.replace(/^<svg\b([^>]*)>/i, (_m, rawAttrs: string) => {
-    const cleanedAttrs = rawAttrs
-      .replace(/\s+\b(?:width|height)\s*=\s*["'][^"']*["']/gi, "")
-      .replace(/\s+\bpreserveAspectRatio\s*=\s*["'][^"']*["']/gi, "");
-    return `<svg${cleanedAttrs} width="100%" height="100%" preserveAspectRatio="xMidYMid meet">`;
-  });
-  svg = stripDuplicateTitleTextsFromSvg(svg, slideTitle);
-  void slideNumber;
-  return svg;
-}
-
-function buildImageTreatmentCssGuidance(
-  treatment: LoomImageTreatment | undefined,
-  bgHex?: string,
-  nativeTransparent?: boolean,
-): string {
-  const ground = bgHex || "var(--bg)";
-  const isLightHex =
-    bgHex && /^#[0-9A-Fa-f]{6}$/.test(bgHex)
-      ? 0.2126 * (Number.parseInt(bgHex.slice(1, 3), 16) / 255) +
-          0.7152 * (Number.parseInt(bgHex.slice(3, 5), 16) / 255) +
-          0.0722 * (Number.parseInt(bgHex.slice(5, 7), 16) / 255) >=
-        0.45
-      : false;
-  const opaqueBlendCue = nativeTransparent
-    ? "原生透明 PNG，配 `filter: drop-shadow(0 24px 36px rgba(0,0,0,0.34));`"
-    : isLightHex
-      ? "纯浅底孤品图，外层无边框，给 `<img>` 加 `mix-blend-mode: multiply; mask-image: radial-gradient(ellipse 90% 90% at 50% 50%, #000 72%, transparent 100%);` 让浅底 100% 无缝融进纸面，绝不出现硬切方边"
-      : "纯深底孤品图，外层无边框，给 `<img>` 加 `mix-blend-mode: lighten; mask-image: radial-gradient(ellipse 88% 88% at 50% 50%, #000 66%, transparent 100%);` 让深底无缝融进黑曜石画布，绝不出现硬切方边";
-  switch (treatment) {
-    case "cutout":
-      return `形态【去框悬浮孤品 cutout】：**严禁**给外层套 \`border:1px solid\` 矩形框或独立实色底框（\`background:transparent; border:none;\`），图片写 \`width:100%;height:100%;object-fit:contain;\` 并应用：${opaqueBlendCue}。`;
-    case "layered-depth":
-      return `形态【前后分层叠压 layered-depth】：搭建 3 层杂志景深——①底景层（\`z-index:1\` 微弱光晕或建筑标尺网）；②文字夹层（\`z-index:2\` 超大字号展示标题）；③前景主体（\`z-index:3; pointer-events:none; background:transparent; border:none;\` 配 \`object-fit:contain;\` 与：${opaqueBlendCue}），让主体自然破框又保证文字层 100% 可单击编辑！`;
-    case "seamless-bleed":
-      return `形态【同底融边出血 seamless-bleed】：**严禁画矩形 \`border\` 外框**！让图像无框铺满半幅或整幅视觉区，并用平滑羽化遮罩（如 \`mask-image: linear-gradient(90deg, transparent 0%, #000 32%, #000 100%); -webkit-mask-image: ...\` 或径向羽化）让边缘无痕融进底色 \`${ground}\`（暗底可酌情配 \`mix-blend-mode: lighten\`，浅底可配 \`mix-blend-mode: multiply\`）。`;
-    case "editorial-shape":
-      return `形态【建筑感非矩形画幅 editorial-shape】：告别死板 1px 矩形邮票框！使用拱门（\`border-radius: 999px 999px 0 0\`）、45° 建筑切角（\`clip-path: polygon(0 0, 100% 0, 100% calc(100% - 40px), calc(100% - 40px) 100%, 0 100%)\`）、胶囊或贴死右侧/底部的无框纯出血画幅。`;
-    case "illustrated-plate":
-      return `形态【版画/地图图版 illustrated-plate】：这是一张同底色极简版画/历史地图/建筑遗址图版（画内无文字）。**严禁画矩形边框**，用柔滑边缘羽化（\`mask-image: radial-gradient(ellipse 84% 84% at 50% 50%, #000 58%, transparent 100%)\`）融进 \`${ground}\`，说明文字与地名/部位条目放在图外侧结构化排版（严禁在图上盲贴 \`position: absolute\` 覆盖文字）！`;
-    default:
-      return `形态【编辑级无框构图】：避免千篇一律的 1px 矩形框，优先用边缘羽化融底、贴边纯出血或建筑感裁切。`;
-  }
-}
-
-/**
- * Extracts the `<head>` `<style>` blocks from Batch 1 HTML so Batch 2 inherits the exact
- * `:root` tokens, typography scale, spacing variables, and shared layout classes.
- */
-export function extractSharedHeadStyleForBatch(batch1Html: string): string {
-  const headMatch = /<head\b[^>]*>([\s\S]*?)<\/head>/i.exec(batch1Html);
-  const scope = headMatch?.[1] ?? batch1Html;
-  const styles: string[] = [];
-  for (const match of scope.matchAll(/<style\b([^>]*)>([\s\S]*?)<\/style>/gi)) {
-    const attrs = match[1] ?? "";
-    if (/data-loom-runtime/i.test(attrs)) continue;
-    const css = (match[2] ?? "").trim();
-    if (css) styles.push(css);
-  }
-  const joined = styles.join("\n\n").trim();
-  if (joined.length <= DECK_BATCH_SHARED_CSS_MAX_CHARS) return joined;
-  return `${joined.slice(0, DECK_BATCH_SHARED_CSS_MAX_CHARS)}\n/* ...truncated for batch 2 context... */`;
-}
-
-/**
- * Extracts top-level slide `<section>` elements using balanced tag depth tracking so nested
- * `<section>` elements inside a slide never truncate or corrupt extraction.
- */
-export function extractTopLevelSlideSections(rawHtml: string): string[] {
-  const sections: string[] = [];
-  const tagRegex = /<\/?section\b[^>]*>/gi;
-  let depth = 0;
-  let captureStart = -1;
-  let capturingSlide = false;
-
-  for (const match of rawHtml.matchAll(tagRegex)) {
-    const token = match[0];
-    const index = match.index ?? 0;
-    const isClose = token.startsWith("</");
-    if (!isClose) {
-      if (depth === 0) {
-        const isSlideTag = /\b(?:loom-slide|data-slide(?:-[a-z-]+)?)\b/i.test(token);
-        if (isSlideTag) {
-          captureStart = index;
-          capturingSlide = true;
-        }
-      }
-      depth += 1;
-    } else if (depth > 0) {
-      depth -= 1;
-      if (depth === 0 && capturingSlide && captureStart >= 0) {
-        sections.push(rawHtml.slice(captureStart, index + token.length).trim());
-        captureStart = -1;
-        capturingSlide = false;
-      }
-    }
-  }
-  return sections;
-}
-
-function stripMarkdownFencesForBatchFragment(raw: string): string {
-  const trimmed = raw.trim();
-  const fencedMatches = [...trimmed.matchAll(/```(?:[a-z0-9_-]+)?[ \t]*\r?\n([\s\S]*?)```/gi)];
-  if (fencedMatches.length > 0) {
-    return fencedMatches
-      .map((m) => (m[1] ?? "").trim())
-      .filter(Boolean)
-      .join("\n\n");
-  }
-  return trimmed;
-}
-
-function extractSlideNumberFromOpenTag(sectionHtml: string): number | undefined {
-  const openTag = /^<section\b[^>]*>/i.exec(sectionHtml)?.[0] ?? "";
-  const match = /\bdata-(?:loom-)?slide\s*=\s*["']?(\d+)["']?/i.exec(openTag);
-  if (!match?.[1]) return undefined;
-  const parsed = Number.parseInt(match[1], 10);
-  return Number.isFinite(parsed) ? parsed : undefined;
-}
-
-function sanitizeBatch2SlideSection(sectionHtml: string, fallbackSlideNumber: number): string {
-  const openTagMatch = /^<section\b([^>]*)>/i.exec(sectionHtml);
-  if (!openTagMatch) return sectionHtml;
-  const originalOpenTag = openTagMatch[0];
-  let attrs = openTagMatch[1] ?? "";
-
-  // Strip `is-active` so only Slide 1 starts active.
-  if (/\bclass\s*=\s*["'][^"']*["']/i.test(attrs)) {
-    attrs = attrs.replace(
-      /\bclass\s*=\s*(["'])([^"']*)\1/i,
-      (_full, quote: string, cls: string) => {
-        const tokens = cls.split(/\s+/).filter((t) => Boolean(t) && t !== "is-active");
-        if (!tokens.includes("loom-slide")) {
-          tokens.unshift("loom-slide");
-        }
-        return `class=${quote}${tokens.join(" ")}${quote}`;
-      },
-    );
-  } else {
-    attrs = ` class="loom-slide"${attrs}`;
-  }
-
-  if (!/\bdata-loom-slide\s*=/i.test(attrs)) {
-    attrs = `${attrs} data-loom-slide="${fallbackSlideNumber}"`;
-  }
-  if (!/\bdata-slide\s*=/i.test(attrs)) {
-    attrs = `${attrs} data-slide="${fallbackSlideNumber}"`;
-  }
-
-  const nextOpenTag = `<section${attrs}>`;
-  return `${nextOpenTag}${sectionHtml.slice(originalOpenTag.length)}`;
-}
-
-/**
- * Deterministically stitches Batch 2's `<section class="loom-slide">` blocks (and optional
- * slide-specific `<style data-loom-batch="2">`) into Batch 1's complete HTML5 shell.
- */
-export function mergeDeckBatchHtml(
-  batch1Html: string,
-  batch2Raw: string,
-  expectedStartSlide: number,
-): { readonly html: string; readonly addedSlides: number; readonly totalSlides: number } {
-  const cleanedBatch2 = stripMarkdownFencesForBatchFragment(batch2Raw);
-  const existingSlides = extractTopLevelSlideSections(batch1Html);
-  const existingSlideNumbers = new Set<number>();
-  for (const sec of existingSlides) {
-    const num = extractSlideNumberFromOpenTag(sec);
-    if (typeof num === "number") existingSlideNumbers.add(num);
-  }
-
-  const rawBatch2Slides = extractTopLevelSlideSections(cleanedBatch2);
-  const dedupedBatch2Slides: string[] = [];
-  let nextNum = Math.max(expectedStartSlide, existingSlides.length + 1);
-  for (const rawSec of rawBatch2Slides) {
-    const explicitNum = extractSlideNumberFromOpenTag(rawSec);
-    if (typeof explicitNum === "number" && existingSlideNumbers.has(explicitNum)) {
-      continue;
-    }
-    const assignedNum = explicitNum ?? nextNum;
-    existingSlideNumbers.add(assignedNum);
-    nextNum = Math.max(nextNum + 1, assignedNum + 1);
-    dedupedBatch2Slides.push(sanitizeBatch2SlideSection(rawSec, assignedNum));
-  }
-
-  if (dedupedBatch2Slides.length === 0) {
-    return {
-      html: batch1Html,
-      addedSlides: 0,
-      totalSlides: existingSlides.length,
-    };
-  }
-
-  // Extract optional Batch 2 CSS. Prefer explicit `data-loom-batch="2"`, and if the model
-  // emitted plain `<style>` (even inside an accidental full HTML wrapper), still preserve all
-  // non-boilerplate slide styles so Batch 2 classes (e.g. `.b2-*`) are never dropped.
-  const batch1SharedNormalized = extractSharedHeadStyleForBatch(batch1Html)
-    .replace(/\s+/g, " ")
-    .trim();
-  const explicitBatch2Styles: string[] = [];
-  const fallbackBatch2Styles: string[] = [];
-  for (const match of cleanedBatch2.matchAll(/<style\b([^>]*)>([\s\S]*?)<\/style>/gi)) {
-    const attrs = match[1] ?? "";
-    if (/data-loom-(?:runtime|webfont-bundle)/i.test(attrs)) continue;
-    const css = (match[2] ?? "").trim();
-    if (!css) continue;
-    if (/data-loom-batch\s*=\s*["']?2["']?/i.test(attrs)) {
-      explicitBatch2Styles.push(css);
-    } else if (css.replace(/\s+/g, " ").trim() !== batch1SharedNormalized) {
-      fallbackBatch2Styles.push(css);
-    }
-  }
-  const batch2Styles =
-    explicitBatch2Styles.length > 0 ? explicitBatch2Styles : fallbackBatch2Styles;
-
-  let merged = batch1Html;
-  if (batch2Styles.length > 0) {
-    const injectedStyle = `<style data-loom-batch="2">\n${batch2Styles.join("\n\n")}\n</style>`;
-    if (/<\/head>/i.test(merged)) {
-      merged = merged.replace(/<\/head>/i, `${injectedStyle}\n</head>`);
-    } else {
-      merged = `${injectedStyle}\n${merged}`;
-    }
-  }
-
-  const slidePayload = `\n${dedupedBatch2Slides.join("\n\n")}\n`;
-  const lastSlide = existingSlides[existingSlides.length - 1];
-  const lastSlideIdx = lastSlide ? merged.lastIndexOf(lastSlide) : -1;
-  if (lastSlide && lastSlideIdx >= 0) {
-    const insertAt = lastSlideIdx + lastSlide.length;
-    merged = `${merged.slice(0, insertAt)}${slidePayload}${merged.slice(insertAt)}`;
-  } else if (/<\/main>/i.test(merged)) {
-    merged = merged.replace(/<\/main>/i, `${slidePayload}</main>`);
-  } else if (/<\/body>/i.test(merged)) {
-    merged = merged.replace(/<\/body>/i, `${slidePayload}</body>`);
-  } else {
-    merged = `${merged}${slidePayload}`;
-  }
-
-  const totalSlides = existingSlides.length + dedupedBatch2Slides.length;
-  // Refresh static HUD counter like `1 / 4` -> `1 / 8` if Batch 1 emitted its partial count.
-  if (existingSlides.length > 0 && existingSlides.length !== totalSlides) {
-    merged = merged.replace(
-      new RegExp(`(>\\s*1\\s*/\\s*)${existingSlides.length}(\\s*<)`, "g"),
-      `$1${totalSlides}$2`,
-    );
-  }
-
-  return {
-    html: merged,
-    addedSlides: dedupedBatch2Slides.length,
-    totalSlides,
-  };
-}
-
-/**
- * Deterministically merges individually generated parallel slides (`2..N`) into Slide 1's HTML5
- * shell in exact ascending slide order, preserving each slide's scoped `<style>` block and
- * refreshing the HUD slide counter.
- */
-export function mergeParallelDeckSlidesHtml(
-  slide1ShellHtml: string,
-  slideFragments: ReadonlyArray<{ readonly slideNumber: number; readonly rawOutput: string }>,
-): { readonly html: string; readonly addedSlides: number; readonly totalSlides: number } {
-  const existingSlides = extractTopLevelSlideSections(slide1ShellHtml);
-  const existingSlideNumbers = new Set<number>();
-  for (const sec of existingSlides) {
-    const num = extractSlideNumberFromOpenTag(sec);
-    if (typeof num === "number") existingSlideNumbers.add(num);
-  }
-
-  const sharedNormalized = extractSharedHeadStyleForBatch(slide1ShellHtml)
-    .replace(/\s+/g, " ")
-    .trim();
-  const ordered = [...slideFragments].sort((a, b) => a.slideNumber - b.slideNumber);
-  const stylesToInject: string[] = [];
-  const slidesToAppend: string[] = [];
-
-  for (const entry of ordered) {
-    const cleaned = stripMarkdownFencesForBatchFragment(entry.rawOutput);
-    const sections = extractTopLevelSlideSections(cleaned);
-    const picked =
-      sections.find((s) => extractSlideNumberFromOpenTag(s) === entry.slideNumber) ?? sections[0];
-    if (!picked) continue;
-    if (existingSlideNumbers.has(entry.slideNumber)) continue;
-    existingSlideNumbers.add(entry.slideNumber);
-    slidesToAppend.push(sanitizeBatch2SlideSection(picked, entry.slideNumber));
-
-    for (const match of cleaned.matchAll(/<style\b([^>]*)>([\s\S]*?)<\/style>/gi)) {
-      const attrs = match[1] ?? "";
-      if (/data-loom-(?:runtime|webfont-bundle)/i.test(attrs)) continue;
-      const css = (match[2] ?? "").trim();
-      if (!css || css.replace(/\s+/g, " ").trim() === sharedNormalized) continue;
-      stylesToInject.push(`<style data-loom-slide-css="${entry.slideNumber}">\n${css}\n</style>`);
-    }
-  }
-
-  if (slidesToAppend.length === 0) {
-    return {
-      html: slide1ShellHtml,
-      addedSlides: 0,
-      totalSlides: existingSlides.length,
-    };
-  }
-
-  let merged = slide1ShellHtml;
-  if (stylesToInject.length > 0) {
-    const styleBlock = stylesToInject.join("\n");
-    if (/<\/head>/i.test(merged)) {
-      merged = merged.replace(/<\/head>/i, `${styleBlock}\n</head>`);
-    } else {
-      merged = `${styleBlock}\n${merged}`;
-    }
-  }
-
-  const slidePayload = `\n${slidesToAppend.join("\n\n")}\n`;
-  const lastSlide = existingSlides[existingSlides.length - 1];
-  const lastSlideIdx = lastSlide ? merged.lastIndexOf(lastSlide) : -1;
-  if (lastSlide && lastSlideIdx >= 0) {
-    const insertAt = lastSlideIdx + lastSlide.length;
-    merged = `${merged.slice(0, insertAt)}${slidePayload}${merged.slice(insertAt)}`;
-  } else if (/<\/main>/i.test(merged)) {
-    merged = merged.replace(/<\/main>/i, `${slidePayload}</main>`);
-  } else if (/<\/body>/i.test(merged)) {
-    merged = merged.replace(/<\/body>/i, `${slidePayload}</body>`);
-  } else {
-    merged = `${merged}${slidePayload}`;
-  }
-
-  const totalSlides = existingSlides.length + slidesToAppend.length;
-  if (existingSlides.length > 0 && existingSlides.length !== totalSlides) {
-    merged = merged.replace(
-      new RegExp(`(>\\s*1\\s*/\\s*)${existingSlides.length}(\\s*<)`, "g"),
-      `$1${totalSlides}$2`,
-    );
-  }
-
-  return {
-    html: merged,
-    addedSlides: slidesToAppend.length,
-    totalSlides,
-  };
-}
-
-function buildDeckSlide1Prompt(basePrompt: string, totalSlides: number): string {
-  return [
-    basePrompt,
-    "",
-    "<deck-per-slide-shell-instruction>",
-    `【单页并发精工模式 · 第 1 页封面 + 整套共享外壳（共 ${totalSlides} 页）】`,
-    `- 为了让每一页都享有完整注意力并达到杂志画册 / 顶级发布会级精工水准，整套 ${totalSlides} 页采用「第 1 页建外壳 + 第 2–${totalSlides} 页并发单页精雕」模式。`,
-    `- 你本次**只生成第 1 页（封面）**与完整 HTML5 外壳（含完整 \`<head><style>\` 共享 \`:root\` 色彩变量、字号阶梯、页脚带与基础网格 + \`<main class="loom-deck-stage">\` 内仅放第 1 页 \`<section class="loom-slide is-active" data-loom-slide="1" data-slide="1" ...>\` + 播放器 HUD 与导航 \`<script>\`）。`,
-    `- 播放器 HUD 初始页码请写 \`1 / ${totalSlides}\`（第 2–${totalSlides} 页将立即并发精雕并自动拼入 \`<main>\`，导航脚本必须通过 \`document.querySelectorAll('.loom-slide')\` 动态读取总页数）。`,
-    `- **封面防空壳铁律**：如果参考图靠多件小实物填满 6 栏目录，而本页只有 1 张主配图或纯排版，**严禁硬画 6 道空竖栏**；请用高张力不对称排版、大字号衬线/黑体对比、精致 1px 标尺线和真实配图/核心视觉锚点把封面做实，零截断、零空洞。`,
-    `- **严禁在本轮输出第 2–${totalSlides} 页**；把 100% 精力聚焦在做出无可挑剔的共享 CSS 与第 1 页封面！`,
-    "</deck-per-slide-shell-instruction>",
-  ].join("\n");
-}
-
-function buildRhythmDensityContract(slide: SlideOutlineSlide): string {
-  const universalAntiClutter = [
-    "- **全页绝对铁律（重点清晰 + 零多余框线 + 隐形 12 列栅格 + 就近原则）**：",
-    "  1. **一页只留 1 个视觉主角（最多 2 个区）**：全页绝不拆成 3 个互相打架的面板！主视觉（60%–68%）+ 极净无框排印区（28%–36%），3 秒内一眼看懂重点。",
-    "  2. **彻底戒掉多余外框、分割线与胶囊标签**：**绝不**给图表/SVG 套外边框盒子（图表直接落在画布底面上）；**严禁**框套框（nested boxes = 0）；全页可见全边框矩形盒子严格 **0–2 个（首选 0 个）**；全页装饰分割线严格 **≤ 2 条**（绝不在页眉下、页脚上、每条要点间到处画细线！）；**严禁**在正文里插行内圆角胶囊标签（pill badges = 0）。",
-    "  3. **隐形 12 列栅格 + 3:1 亲密性**：不用框线而是用**对齐与留白**建立高级秩序——所有文字与图表左缘/右缘隐形卡准 `64px–1216px` 12 列基线；同一语义组内紧贴（`4–10px`，如大数字紧贴 1 行解释），同级要点间 `24–32px`，标题区与主体间 `40–52px`；并列列/卡片必须**顶底齐平（`align-items: stretch`）**，禁止随机高低错位。",
-  ].join("\n");
-
-  if (slide.rhythm === "breathing" || slide.role === "cover" || slide.role === "statement") {
-    return [
-      '<slide-rhythm-and-grid-contract mode="breathing">',
-      "- **本页节奏档位：【简 · 呼吸震撼页】**（留白 50%–65%，总字数 ≤ 55 字，全边框盒子 = 0，分割线 ≤ 1）：只打 1 个绝对视觉主角（巨型数字 / 满幅或悬浮主图 / 一句核心主张），零多余说明与副栏，给观众喘息空间。",
-      universalAntiClutter,
-      "</slide-rhythm-and-grid-contract>",
-    ].join("\n");
-  }
-  if (slide.rhythm === "anchor" || slide.role === "image" || slide.role === "case") {
-    return [
-      '<slide-rhythm-and-grid-contract mode="anchor">',
-      "- **本页节奏档位：【中 · 视觉锚点页】**（留白 40%–50%，总字数 ≤ 95 字，全边框盒子 = 0）：1 张高质感大片/抠图（占 50%–60%）+ 1 列纯粹无框齐整文字（大标题 + 最多 3 条紧致要点，每条仅 `短词 + 1 句 ≤16 字`，靠留白分组不画框线）。",
-      universalAntiClutter,
-      "</slide-rhythm-and-grid-contract>",
-    ].join("\n");
-  }
-  return [
-    '<slide-rhythm-and-grid-contract mode="dense">',
-    "- **本页节奏档位：【繁在图、简在框 · 精工可视化/解析页】**（留白 35%–45%，正文总字数 ≤ 145 字，全边框盒子 0–2 个）：",
-    "  - **把「繁与美」全部倾注到唯一主角可视化图表/架构图上**（高精工无框 SVG 直接落底，细节考究、刻度与直接标注清晰），**外层文字极度克制**：仅保留「左对齐主标题 + 1 句核心洞察（不再右上角塞第二套导语/统计口径小字！）+ 2–3 条无框短要点（每条 `核心数字/词 + 1 句 ≤16 字因果`，不加底栏小标签、不套卡片框、不画行间分割线）」。",
-    universalAntiClutter,
-    "</slide-rhythm-and-grid-contract>",
-  ].join("\n");
-}
-
-function buildSingleDeckSlidePrompt(input: {
-  readonly slideNumber: number;
-  readonly totalSlides: number;
-  readonly title: string;
-  readonly prompt: string;
-  readonly designSystemMarkdown?: string;
-  readonly outline: SlideOutline;
-  readonly slide: SlideOutlineSlide;
-  readonly structureBlueprint?: string;
-  readonly structureRef?: ComplexSlideStructureRef;
-  readonly imageSlotSpec?: ArtifactImageSpec;
-  readonly sharedCss: string;
-  readonly needsSvgCraft: boolean;
-  readonly svgCraftDirective?: string;
-  readonly preAuthoredSvg?: string;
-  readonly imageSurfaceReport?: GeneratedImageSurfaceReport;
-  readonly attachedImageLabels?: readonly string[];
-}): string {
-  const n = input.slideNumber;
-  const navMap = input.outline.slides
-    .map(
-      (s, idx) =>
-        `P${idx + 1}${idx + 1 === n ? "（本页）" : ""}: [${s.role}/${s.archetype}] ${s.title}`,
-    )
-    .join(" | ");
-  const itemLines =
-    input.slide.items.length > 0
-      ? input.slide.items.map((it, idx) => `  ${idx + 1}. **${it.label}**：${it.detail}`).join("\n")
-      : "  （本页以强视觉主角与核心结论驱动，无需罗列多余要点）";
-
-  const activeTreatment = input.imageSlotSpec?.treatment ?? input.slide.imageTreatment;
-  const treatmentGuidance = input.imageSurfaceReport
-    ? formatImageSurfaceDirective(input.imageSurfaceReport, input.imageSlotSpec?.bgHex)
-    : buildImageTreatmentCssGuidance(
-        activeTreatment,
-        input.imageSlotSpec?.bgHex,
-        input.imageSlotSpec?.nativeTransparent,
-      );
-  const imgObjectFit = input.imageSurfaceReport
-    ? input.imageSurfaceReport.recommendedComposition === "floating-cutout" ||
-      input.imageSurfaceReport.recommendedComposition === "multiply-blend" ||
-      input.imageSurfaceReport.recommendedComposition === "lighten-blend"
-      ? "contain"
-      : "cover"
-    : activeTreatment === "cutout" || activeTreatment === "layered-depth"
-      ? "contain"
-      : "cover";
-
-  const imageLine = input.imageSlotSpec
-    ? [
-        "<slide-image-slot>",
-        `- 本页实际生成的配图已附在输入图里（\`slot="${input.imageSlotSpec.slot}"\`），请**直接看附带的真实生成图**来定排版与呈现方式！`,
-        `- ${treatmentGuidance}`,
-        `- 请在对应视觉区域写 \`<img data-loom-img-slot="${input.imageSlotSpec.slot}" alt="${input.imageSlotSpec.prompt.slice(0, 60)}" style="width:100%;height:100%;object-fit:${imgObjectFit};display:block;" />\`，不要再重复声明 \`data-loom-image-prompt\`。`,
-        "- **三条视觉硬底线**：① 该 `data-loom-img-slot` 本页只能出现 **1 次**，严禁重复贴图；② **严禁**用 `position: absolute` 往照片/版画上面盲贴地名或器物指向标签（说明文字放图外侧结构化排版）；③ 图片容器严禁盖住底栏 28px 页脚与页码（`bottom: 24px` 留净或让页脚 `z-index: 20` 清晰可读）！",
-        "</slide-image-slot>",
-      ].join("\n")
-    : input.slide.image?.trim()
-      ? [
-          "<slide-image-slot>",
-          `- 本页配图需求（形态=${activeTreatment ?? "seamless-bleed"}）：${input.slide.image.trim()}`,
-          `- ${treatmentGuidance}`,
-          `- 请写为 \`<img data-loom-image-prompt="..." data-loom-treatment="${activeTreatment ?? "seamless-bleed"}"${activeTreatment === "cutout" || activeTreatment === "layered-depth" ? ' data-loom-cutout="true"' : ""} data-loom-aspect="${input.slide.role === "cover" ? "16:9" : "4:3"}" alt="..." style="width:100%;height:100%;object-fit:${imgObjectFit};display:block;" />\`（本页仅声明 1 个槽位，严禁在图上盲贴绝对定位标签，严禁盖住页脚）。`,
-          "</slide-image-slot>",
-        ].join("\n")
-      : "";
-
-  const preAuthoredSvgBlock = input.preAuthoredSvg
-    ? [
-        "<pre-authored-slide-svg>",
-        "以下为独立 SVG 矢量精工通道已为本页专门绘制完成的出版级 `<svg>`，请**原样完整嵌入**本页主视觉区域（可用容器控制尺寸 `width:100%;height:100%`，不要重写或删简其中的 `<defs>` 与图形细节），同时在真实 HTML 文本层保留清晰标题、核心结论与页脚：",
-        input.preAuthoredSvg,
-        "</pre-authored-slide-svg>",
-      ].join("\n")
-    : "";
-
-  const refLine = input.structureRef
-    ? [
-        "<slide-structure-reference>",
-        `- 本页专属参考图（${input.structureRef.sourceKind === "dataviz" ? `数据可视化库 · ${input.structureRef.item.category ?? "精选图表"}` : `单页构图库 · ${input.structureRef.item.category ?? "精选"}`}）：「${input.structureRef.item.title}」— ${input.structureRef.item.description ?? ""}`,
-        input.structureRef.item.descriptionEn
-          ? `- **参考图视觉工艺拆解**：${input.structureRef.item.descriptionEn}`
-          : "",
-        "- **高保真还原参考图视觉质感 + 100% 映射本套色盘**：参考图已附在输入中，请**切实还原它的构图切割比例、图表视觉丰富度（精细刻度尺、分段圆弧/胶囊柱条、微梯度面积填充、高光焦点圈、数据引线注释、清晰图例节奏）与版面张力**，同时将所有色彩 100% 映射到本套 `Deck DESIGN.md` 的 `:root` 色盘（保留细腻明度层次），严禁抄原图文字/品牌，严禁退化成光秃秃的简陋线条或千篇一律的卡片墙！",
-        "</slide-structure-reference>",
-      ]
-        .filter(Boolean)
-        .join("\n")
-    : "";
-  const rhythmGridContract = buildRhythmDensityContract(input.slide);
-
-  const attachedImageManifest =
-    input.attachedImageLabels && input.attachedImageLabels.length > 0
-      ? [
-          "<attached-visual-inputs>",
-          "本次附带的输入图片顺序与用途（请按顺序对照看图，切勿混淆）：",
-          ...input.attachedImageLabels.map((lbl, idx) => `${idx + 1}. ${lbl}`),
-          "</attached-visual-inputs>",
-        ].join("\n")
-      : "";
-
-  return [
-    `【单页精工任务 · 第 ${n} 页 / 共 ${input.totalSlides} 页】`,
-    `整套主题：${input.title}`,
-    `原始需求：${input.prompt.slice(0, 600)}`,
-    `故事线脉络：${input.outline.storyline || input.title}`,
-    `整套页序参考：${navMap}`,
-    "",
-    input.designSystemMarkdown?.trim()
-      ? ["<deck-design-md>", input.designSystemMarkdown.trim(), "</deck-design-md>", ""].join("\n")
-      : "",
-    `<target-slide number="${n}" total="${input.totalSlides}">`,
-    `- 页码：${n} / ${input.totalSlides}（页脚统一写 \`${String(n).padStart(2, "0")} / ${String(input.totalSlides).padStart(2, "0")}\`）`,
-    `- 角色：${input.slide.role} | 版式原型：${input.slide.archetype} | 节奏：${input.slide.rhythm}`,
-    `- 冻结标题：${input.slide.title}`,
-    `- 核心结论：${input.slide.coreMessage}`,
-    input.slide.visualAnchor ? `- 视觉主角构想：${input.slide.visualAnchor}` : "",
-    input.structureBlueprint ? `- 版式与结构蓝图：${input.structureBlueprint}` : "",
-    "- 本页内容要点：",
-    itemLines,
-    "</target-slide>",
-    "",
-    attachedImageManifest,
-    rhythmGridContract,
-    imageLine,
-    preAuthoredSvgBlock,
-    refLine,
-    input.needsSvgCraft && input.svgCraftDirective
-      ? [
-          "<slides-svg-craft-directive>",
-          input.svgCraftDirective,
-          `- **本页强制前缀**：所有 \`<defs>\` 内部 ID（gradient/marker/pattern/clipPath）必须以 \`s${n}-\` 开头（例如 \`id="s${n}-grad"\`、\`id="s${n}-arrow"\`），防止与其它页冲突。`,
-          "</slides-svg-craft-directive>",
-        ].join("\n")
-      : "",
-    "<shared-deck-css>",
-    "以下为第 1 页已生效的整套共享 CSS（自动继承，请严格复用其中的 :root 颜色变量与字体变量）：",
-    input.sharedCss,
-    "</shared-deck-css>",
-    "",
-    "<single-slide-output-contract>",
-    `1. **只输出第 ${n} 页**：先输出一个 \`<style data-loom-slide-css="${n}">...</style>\`（所有本页专属类名**必须加 \`.s${n}-\` 前缀**或限定在 \`[data-loom-slide="${n}"]\` 作用域内，绝不覆盖共享变量或其他页样式），紧接着输出唯一的 \`<section class="loom-slide" data-loom-slide="${n}" data-slide="${n}" data-slide-title="..." data-slide-role="${input.slide.role}" data-slide-archetype="${input.slide.archetype}" data-slide-rhythm="${input.slide.rhythm}" data-speaker-notes="...">...</section>\`。`,
-    '2. **严禁**输出 `<!DOCTYPE html>`、`<html>`、`<head>`、`<body>`、播放器 HUD、`<script>` 或任何 Markdown 解释文字；`<section>` 不要带 `is-active`，内部唯一根容器 `<div data-loom-slide-root="1" style="width:1280px;height:720px;box-sizing:border-box;overflow:hidden;...">`，禁止页内嵌套 `<section>`。',
-    "3. **一页一焦点、无框隐形栅格、繁在图简在字与反 AI 味红线**：严格遵守 `<slide-rhythm-and-grid-contract>`——每页最多 2 个清晰分区、1 个绝对视觉主角，**彻底戒掉多余矩形外框、框套框、满屏分割线与行内胶囊标签**（图表/SVG 直接落底绝不套外框；可见全边框盒子严格 0–2 个首选 0 个；分割线 ≤ 2 条；靠 12 列隐形竖轴齐平与 3:1 亲密间距 `6–10px / 28–44px` 排布）；中文大标题与超大数字用 **`font-weight: 400–500`**（禁 `700` 笨重粗黑体）；**五条绝对禁令**：① 绝对禁用廉价磨砂玻璃与半透脏灰暗卡；② 绝对禁用任何 HTML/SVG 彩色装饰竖条与顶横条；③ 绝对禁用廉价 Tailwind 蓝 / 电光青 / 霓虹红与背景方格网；④ 绝对禁用行内胶囊标签、假状态徽章与中文页里的英文科幻眉标（每页最多 1 处简短中文页眉 + 1 处页码，右下角留净 ≥200px 避让控制胶囊）；⑤ 零重叠、零溢出、零双重标题、零三栏打架。",
-    "</single-slide-output-contract>",
-  ]
-    .filter(Boolean)
-    .join("\n\n");
-}
-
-function buildDeckBatch1Prompt(basePrompt: string, splitAt: number, totalSlides: number): string {
-  return [
-    basePrompt,
-    "",
-    "<deck-batch-instruction>",
-    `【两批精工生成 · 第 1 批（第 1–${splitAt} 页，共 ${totalSlides} 页）】`,
-    `- 为了保证每一页都达到杂志社论 / 旗舰发布会级精工水准、不赶工降级为套模板卡片墙，整套 ${totalSlides} 页将分 2 批生成。`,
-    `- 本批（第 1 批）只输出完整的 HTML5 外壳（含完整 \`<head><style>\` 共享设计令牌、排版层级、网格与母题样式 + \`<main class="loom-deck">\` + 播放器 HUD 与导航 \`<script>\`），并在 \`<main>\` 内精雕细琢地只输出 **第 1 页至第 ${splitAt} 页**（\`data-slide="1"\` 到 \`data-slide="${splitAt}"\`；其中第 1 页带 \`is-active\`）。`,
-    `- 播放器 HUD 初始页码请写 \`1 / ${totalSlides}\`（后半程第 ${splitAt + 1}–${totalSlides} 页会在下一批无缝拼接进 \`<main>\`，导航脚本请使用 \`document.querySelectorAll('.loom-slide')\` 动态读取总页数）。`,
-    `- 请勿在本批生成第 ${splitAt + 1}–${totalSlides} 页；把全部注意力集中在前 ${splitAt} 页的构图呼吸感、排版张力、高质量 SVG 图表/流程图与锚点视觉一致性上。`,
-    "</deck-batch-instruction>",
-  ].join("\n");
-}
-
-function buildDeckBatch2Prompt(input: {
-  readonly title: string;
-  readonly prompt: string;
-  readonly designSystemMarkdown?: string;
-  readonly slideOutlineBlock: string;
-  readonly pendingImageSlots?: readonly ArtifactImageSpec[];
-  readonly batch1SharedCss: string;
-  readonly splitAt: number;
-  readonly totalSlides: number;
-}): string {
-  const startSlide = input.splitAt + 1;
-  const slotsBlock =
-    input.pendingImageSlots && input.pendingImageSlots.length > 0
-      ? [
-          "<deck-image-slots>",
-          ...input.pendingImageSlots.map(
-            (slot) =>
-              `- slot="${slot.slot}"（aspect=${slot.aspectRatio ?? "16:9"}）：${slot.prompt} -> 请在对应页面用 <img data-loom-img-slot="${slot.slot}" alt="..." /> 引用。`,
-          ),
-          "</deck-image-slots>",
-        ].join("\n")
-      : "";
-  return [
-    `【两批精工生成 · 第 2 批（续写第 ${startSlide}–${input.totalSlides} 页，共 ${input.totalSlides} 页）】`,
-    `主题标题：${input.title}`,
-    `原始需求：${input.prompt}`,
-    "",
-    input.designSystemMarkdown?.trim()
-      ? ["<deck-design-md>", input.designSystemMarkdown.trim(), "</deck-design-md>", ""].join("\n")
-      : "",
-    input.slideOutlineBlock.trim(),
-    "",
-    slotsBlock,
-    slotsBlock ? "" : "",
-    "<batch-1-shared-css>",
-    "以下为第 1 批已经生效的共享 CSS（含全部 :root 色板、字体与排版类）。第 2 批页面会自动继承这些样式，请严格复用其中的 CSS 变量与视觉母题：",
-    input.batch1SharedCss,
-    "</batch-1-shared-css>",
-    "",
-    "<batch-2-output-contract>",
-    `1. 本批**只输出第 ${startSlide} 页至第 ${input.totalSlides} 页**的 \`<section class="loom-slide" data-slide="${startSlide}" ...>...</section>\` 至 \`data-slide="${input.totalSlides}"\`；**严禁**输出 \`<!DOCTYPE html>\`、\`<html>\`、\`<head>\`、\`<body>\`、播放器 HUD 或 \`<script>\`。`,
-    "2. 第 2 批的每一页都不能加 `is-active`（避免与第 1 页重叠）。",
-    `3. 如第 ${startSlide}–${input.totalSlides} 页需要专属局部样式，请在最前面输出唯一一个 \`<style data-loom-batch="2">...</style>\`，只写本批专属类名（严禁重写 \`:root\`、\`body\`、\`.loom-deck\`、\`.loom-slide\`，且严禁写宽泛的 \`.wrapper svg { width: 100% }\` 以免把 Lucide 图标撑大，图表/流程图选择器必须写成 \`svg[data-loom-chart]\` 或 \`svg[data-loom-diagram]\`）。`,
-    `4. 严格遵循上方 \`<deck-design-md>\`、附带的风格锚点参考图与 \`<deck-outline>\` 中第 ${startSlide}–${input.totalSlides} 页的角色与结构蓝图：保持与前 ${input.splitAt} 页 100% 一致的视觉语言、留白比例与高端编辑社论/发布会质感，严禁退化为千篇一律的圆角白卡片墙，严禁在 1280×720 舞台内溢出裁切。`,
-    '5. 直接输出 HTML 片段（可选 `<style data-loom-batch="2">` + 各 `<section class="loom-slide">`），不要输出任何解释文字或 Markdown 围栏。',
-    "</batch-2-output-contract>",
-  ]
-    .filter(Boolean)
-    .join("\n");
 }
 
 /**
@@ -1082,6 +416,7 @@ export function buildStreamingPreviewHtml(
   rawSoFar: string,
   resolvedImages?: ReadonlyMap<string, string>,
   specs: readonly ArtifactImageSpec[] = [],
+  options?: { readonly activateLatestSlide?: boolean; readonly totalSlides?: number },
 ): string | null {
   let candidate = rawSoFar.trimStart();
   if (!candidate) return null;
@@ -1123,36 +458,11 @@ export function buildStreamingPreviewHtml(
     safeHtml = injectResolvedImageSlotsIntoHtml(safeHtml, resolvedImages, specs);
   }
 
+  if (options?.activateLatestSlide) {
+    safeHtml = activateSlideInStreamingPreviewHtml(safeHtml, "latest", options.totalSlides).html;
+  }
+
   return safeHtml;
-}
-
-const MOBILE_APP_UI_RE =
-  /(?:移动端|手机端|竖屏|390[×x]844|ios\b|android\b|mobile[- ]?(?:ui|app|screen|page))/i;
-
-const MODERN_APP_STYLE_RE =
-  /(?:soft-aurora|liquid-glass|tactile-skeuo|editorial|playful-pop|neobrutalism|弥散柔光|弥散|柔光|液态玻璃|轻拟物|纸感编辑|波普撞色|新粗野|B端C化|健康|体征|睡眠|冥想|音频|播放器|音乐|AI\s*副驾|空间音频|Neka)/i;
-
-export type AppPromptVariant = "mobile-ui" | "modern-app" | "precision-console";
-
-/**
- * Splits App/Software HTML prompts into three distinct visual fidelity contracts so
- * expressive B-end-to-C workbenches and portrait mobile apps are never flattened into
- * rigid tabular enterprise admin chrome.
- */
-export function resolveAppPromptVariant(input: {
-  readonly track: WebpageTrack | "mobile-ui";
-  readonly prompt: string;
-  readonly title: string;
-  readonly designSystemMarkdown?: string;
-}): AppPromptVariant {
-  const combined = `${input.title}\n${input.prompt}\n${input.designSystemMarkdown ?? ""}`;
-  if (input.track === "mobile-ui" || MOBILE_APP_UI_RE.test(combined)) {
-    return "mobile-ui";
-  }
-  if (MODERN_APP_STYLE_RE.test(combined) && !/precision-ui/i.test(combined)) {
-    return "modern-app";
-  }
-  return "precision-console";
 }
 
 export function buildLoomArtifactPrompt(input: {
@@ -1174,6 +484,8 @@ export function buildLoomArtifactPrompt(input: {
     readonly granularity?: DesignSystemGranularity | undefined;
   };
   requestedGranularity?: DesignSystemGranularity;
+  appViewport?: L1AppViewport;
+  autoMatchedAppRef?: ResolvedAppReference;
   hasUserReferenceImages?: boolean;
   designSystemHasCoverImage?: boolean;
   designSystemHasFullPageSlices?: boolean;
@@ -1213,16 +525,39 @@ export function buildLoomArtifactPrompt(input: {
   const hasExplicitL0DesignSystem = Boolean(input.designSystem?.markdown?.trim());
   const isL1VisualRef = refResolution?.level === "L1-inspiration";
 
-  const isAppUiPrompt =
-    input.format === "webpage" && shouldAttachAppUiCraft(input.prompt, input.title);
-  const appVariant =
+  const isAppReference =
     input.format === "webpage" &&
-    (isAppUiPrompt || (refResolution && refResolution.track !== "c-side-showcase"))
-      ? resolveAppPromptVariant({
-          track: refResolution?.track ?? "b-side-dashboard",
-          prompt: input.prompt,
+    (shouldAttachAppUiCraft(input.prompt, input.title) ||
+      Boolean(input.autoMatchedAppRef) ||
+      Boolean(refResolution && refResolution.track !== "c-side-showcase"));
+  const resolvedAppViewport: L1AppViewport =
+    input.appViewport ??
+    input.autoMatchedAppRef?.viewport ??
+    detectAppViewport(input.prompt, input.title);
+
+  const l3 =
+    input.format === "webpage"
+      ? orchestrateWebpageL3({
           title: input.title,
-          designSystemMarkdown: effectiveDesignSystem?.markdown,
+          prompt: input.prompt,
+          isAppUi: isAppReference,
+          appViewport: resolvedAppViewport,
+          ...(input.autoMatchedAppRef?.viewType
+            ? { appViewType: input.autoMatchedAppRef.viewType as never }
+            : {}),
+          ...(input.autoMatchedAppRef?.components?.length
+            ? { appRefComponents: input.autoMatchedAppRef.components }
+            : {}),
+          ...(input.autoMatchedAppRef?.craftBrief
+            ? { appRefCraftBrief: input.autoMatchedAppRef.craftBrief }
+            : {}),
+          hasExistingContent: Boolean(input.existingContent?.trim()),
+          hasUserReferenceImages: Boolean(input.hasUserReferenceImages),
+          designSystem: input.designSystem,
+          requestedGranularity: input.requestedGranularity,
+          mediaCapabilities: input.mediaCapabilities,
+          preferredTier: input.preferredTier,
+          hasPendingVideoSlots: Boolean(input.pendingVideoSlots?.length),
         })
       : undefined;
 
@@ -1238,34 +573,22 @@ export function buildLoomArtifactPrompt(input: {
     lines.push(
       "输出形态：结构清晰、文风自然的完整 Markdown 文档/故事，直接输出正文（首行以 `# 标题` 开头），不附带多余解释。",
     );
-  } else if (appVariant === "mobile-ui") {
+  } else if (isAppReference) {
+    const viewportHeader =
+      resolvedAppViewport === "mobile"
+        ? "输出形态：移动端竖屏单列可运行 App 界面（390×844 优先，严禁桌面多栏后台表；主要触控目标 ≥ 44×44px，留顶部状态栏与底部安全区，0px 横向溢出）。"
+        : "输出形态：桌面端可运行软件 / 工作台 / 仪表盘单页应用（1440×900 优先，信息层次清晰饱满、不套用营销官网落地页，窄屏自然重排 0px 横向溢出）。";
+    const mediaNote = l3?.appNeedsGeneratedImages
+      ? '3. 按需实图：确需人物、封面、专辑或沉浸氛围摄影时，优先用个人库真图或声明 `<img data-loom-image-prompt="..." data-loom-aspect="..." />`（最多 3 槽，画内零文字）；严禁用粗糙 SVG 或圆球冒充主视觉。'
+      : "3. 零冗余生图：当前属于纯数据/效率工作台，无需插入无关摄影配图；靠排版、1px 细线、Lucide 图标与精细 SVG 微图表立质感。";
     lines.push(
-      "输出形态：高还原度移动端竖屏单列 App 界面（390×844 优先，严禁套用桌面 B 端后台表格或多选批量栏）。",
+      viewportHeader,
       [
-        "移动端核心工艺底线：",
-        "1. 参考图像素级还原优先：直接盯着所附参考图还原其全屏主视觉摄影/氛围光影、液态玻璃/悬浮控制件的明度与高光折射描边、主标题字阶比例与留白节奏；若参考图采用悬浮圆形/胶囊控键直接压在沉浸主视觉上，严禁再额外套一层厚重深灰外框盒遮挡画面。",
-        "2. 移动端人体工学：严格单列竖屏、0px 横向溢出、所有主要触控按钮 >= 44×44px、预留顶部状态栏与底部安全区；文字对比度 ≥ `4.5:1`。",
-        '3. 真交互与图标规范：静态图标用 `<i data-loom-icon="lucide:..." data-size="18" data-stroke="1.75"></i>`；任何由 JS 动态拼接渲染的图标必须从静态隐藏的 `<template id="ico-...">` 中读取，严禁在 `<script>` 字符串模板里直接写未水合的 `<i data-loom-icon>` 标签，严禁 Unicode/Emoji 图标。',
-      ].join("\n"),
-    );
-  } else if (appVariant === "modern-app") {
-    lines.push(
-      "输出形态：现代感 / B端C化高质感软件工作台与视觉洞察应用（严禁退化成呆板灰框 CRUD 后台，也严禁套用营销官网落地页）。",
-      [
-        "现代应用核心工艺底线：",
-        "1. 参考图视觉还原第一（零死板套框）：严格吸收参考图的表面材质、无框画布融合与留白张力——人物/产品主视觉直接用径向羽化（`mask-image: radial-gradient`）无框融入浅色/深色底面，悬浮数据标注用 `1px` 细指引线 + 微光点落在负空间，严禁把主视觉硬塞进带实线边框的方盒或用笨重白底胶囊盖住人脸/主体。",
-        "2. 卡片材质与排版对齐：若参考图采用通透柔和渐层洗色卡（薄荷绿/暖杏橙/淡粉光晕），严禁退回死白硬边框方盒；KPI 卡片主数字按参考图左对齐大字阶展示（32–44px、轻盈清晰 400–500 字重 + `tabular-nums`，严禁 600–700 厚重粗黑），仅在真正的数据表格单元格内右对齐；微图表保持纤细克制（`1.25px` 顺滑曲线、细腻脉搏柱、弧形微表盘），严禁笨重实心粗柱条。",
-        '3. 真交互与图标规范：筛选、周期切换、标注/卡片点开右侧滑出抽屉（Esc 关闭）与 Toast 反馈必须真实联动；静态图标用 `<i data-loom-icon="lucide:...">`；JS 动态渲染图标必须克隆静态 `<template>` 内水合好的 SVG，严禁在 `<script>` 字符串模板中写 `<i data-loom-icon>`，严禁 Unicode/Emoji 图标。',
-      ].join("\n"),
-    );
-  } else if (appVariant === "precision-console") {
-    lines.push(
-      "输出形态：高可读、零冗余装饰的企业级精密控制台 / 数据观测单页 HTML 应用（严禁套用 C 端营销海报或 WebGL 背景着色器）。",
-      [
-        "核心工艺底线：",
-        "1. 信息效率与呼吸节奏：导航清晰、筛选明确、顶部主操作按钮唯一（其余降级为次按钮）、详情优先右侧非阻断抽屉、全部数值/单号右对齐等宽（`tabular-nums`）；1440×900 首屏靠明确明度阶差与 1px 细线立层次，严禁将过载多图与冗长表格死塞到毫无留白。",
-        "2. 字体与对比度：全页无衬线 + 等宽字体（使用 `var(--loom-font-display)` / `var(--loom-font-body)` / `var(--loom-font-mono)`，禁文艺衬线）；状态标签用 10% 浅微底 + 高对比深字；文字对比度 ≥ `4.5:1`。",
-        '3. 真交互与图标规范：筛选、搜索、多选批量栏、抽屉/排序/时间范围切换必须真实联动；静态图标用 `<i data-loom-icon="lucide:search" data-size="16" data-stroke="1.5"></i>`，JS 动态渲染表格行图标必须复用静态隐藏 `<template id="ico-...">` 预水合好的 SVG（严禁在 `<script>` 字符串模板里写 `<i data-loom-icon>`）；390px 移动端表格支持独立横滚、外层 0px 溢出。',
+        "应用统一工艺底线（皮肤与组件解耦，严格还原参考图，绝不乱发挥）：",
+        '1. 标记与换肤：`<html>` 必须声明 `data-ui-surface="software-app"`；已绑统一 `DESIGN.md` 时原样贴入品牌 `:root` 经令牌桥接自动换肤，未绑定时严格按参考图提炼真实底色、字阶、圆角与对比度（≥ 4.5:1）写入 `:root`。',
+        "2. 有组件直接拼、没组件照参考图画：命中的标准控件直接复用下文按需切入的无样式组件 CSS 与 `data-component`；未覆盖的特色区标 `data-component=\"Custom:...\"` 并忠实还原参考图样式，绝不擅自加参考图没有的边框、角标或原生丑 `<select>`。",
+        mediaNote,
+        '4. 真交互与图标预水合：导航切换、实时搜索筛选、右侧滑出详情抽屉（Esc 关闭）与 Toast 全部写通真实 JS 状态；静态图标用 `<i data-loom-icon="lucide:...">`，JS 动态渲染图标必须克隆静态 `<template>` 预水合 SVG，严禁在 `<script>` 字符串里写未水合 `<i data-loom-icon>` 或 Emoji 图标。',
       ].join("\n"),
     );
   } else {
@@ -1314,22 +637,6 @@ export function buildLoomArtifactPrompt(input: {
   if (input.designPacketBlock?.trim()) {
     lines.push(input.designPacketBlock.trim());
   }
-
-  const isAppReference = isAppUiPrompt || Boolean(appVariant);
-  const l3 =
-    input.format === "webpage" && !isAppReference
-      ? orchestrateWebpageL3({
-          title: input.title,
-          prompt: input.prompt,
-          hasExistingContent: Boolean(input.existingContent?.trim()),
-          hasUserReferenceImages: Boolean(input.hasUserReferenceImages),
-          designSystem: input.designSystem,
-          requestedGranularity: input.requestedGranularity,
-          mediaCapabilities: input.mediaCapabilities,
-          preferredTier: input.preferredTier,
-          hasPendingVideoSlots: Boolean(input.pendingVideoSlots?.length),
-        })
-      : undefined;
 
   if (
     refResolution &&
@@ -1461,15 +768,6 @@ export function buildLoomArtifactPrompt(input: {
 
   if (l3 && l3.skillBlocks.length > 0) {
     lines.push(...l3.skillBlocks);
-  } else if (input.format === "webpage" && isAppReference) {
-    // App craft core is already mounted once in `buildAppGeneratorInstructions(...)` system prefix;
-    // only attach tactile play handbook on demand for App UI.
-    const optionalAddons = loadOptionalWebCraftAddons(input.prompt, input.title, undefined, {
-      skipAppCraft: true,
-    });
-    if (optionalAddons) {
-      lines.push(optionalAddons);
-    }
   }
 
   if (input.existingContent?.trim()) {
@@ -1599,11 +897,11 @@ export interface RunStreamingHtmlArtifactInput {
   readonly deckStructureRefImagesBySlide?: ReadonlyMap<number, AgentInputImage>;
   readonly deckStructureRefsBySlide?: ReadonlyMap<number, ComplexSlideStructureRef>;
   readonly deckImageSlotBySlide?: ReadonlyMap<number, string>;
+  readonly deckImagePromisesBySlide?: ReadonlyMap<number, Promise<void>>;
   readonly deckGeneratedImagesBySlide?: ReadonlyMap<number, AgentInputImage>;
   readonly deckImageInspectionsBySlide?: ReadonlyMap<number, GeneratedImageSurfaceReport>;
   readonly maxStreamSlots?: number;
   readonly enableStreamSlotsInTests?: boolean;
-  readonly enableBatchedDeckInTests?: boolean;
   readonly enablePerSlideDeckInTests?: boolean;
   readonly enableDedicatedSvgInTests?: boolean;
   readonly signal?: AbortSignal;
@@ -1643,7 +941,26 @@ export interface RunStreamingHtmlArtifactResult {
 export async function runStreamingHtmlArtifactGeneration(
   input: RunStreamingHtmlArtifactInput,
 ): Promise<RunStreamingHtmlArtifactResult> {
-  const maxStreamSlots = input.maxStreamSlots ?? DEFAULT_MAX_STREAMING_IMAGE_SLOTS;
+  const isAppUiStream =
+    input.format === "webpage" &&
+    ((input.webpageTrack !== undefined && input.webpageTrack !== "c-side-showcase") ||
+      shouldAttachAppUiCraft(input.prompt, input.title));
+  const appMediaL3 = isAppUiStream
+    ? orchestrateWebpageL3({
+        title: input.title,
+        prompt: input.prompt,
+        isAppUi: true,
+        mediaCapabilities: input.mediaCapabilities,
+        preferredTier: input.effectiveMediaTier === "code-only" ? "code-only" : undefined,
+      })
+    : undefined;
+  const maxStreamSlots =
+    input.maxStreamSlots ??
+    (isAppUiStream
+      ? appMediaL3?.appNeedsGeneratedImages
+        ? 3
+        : 0
+      : DEFAULT_MAX_STREAMING_IMAGE_SLOTS);
   const resolvedImages = input.resolvedImages ?? new Map<string, string>();
   const pendingImageSpecs = input.pendingImageSpecs ?? [];
   const personalVisualAssets = input.personalVisualAssets ?? [];
@@ -1661,6 +978,7 @@ export async function runStreamingHtmlArtifactGeneration(
     Boolean(input.mediaHost) &&
     Boolean(input.mediaCapabilities?.hasImage) &&
     input.effectiveMediaTier !== "code-only" &&
+    (!isAppUiStream || Boolean(appMediaL3?.appNeedsGeneratedImages)) &&
     (input.enableStreamSlotsInTests || !process.env.VITEST);
 
   const stagedStyleRefPath =
@@ -1682,12 +1000,11 @@ export async function runStreamingHtmlArtifactGeneration(
   const launchDeclaredStreamSlots = (htmlSoFar: string): void => {
     const canFillPersonal = personalVisualAssets.length > 0;
     if (!canFillPersonal && (!canGenerateStreamImages || !input.mediaHost)) return;
-    const declared = extractDeclaredImageSlotsFromHtml(htmlSoFar, maxStreamSlots);
+    const scanCap = Math.max(maxStreamSlots, canFillPersonal ? personalVisualAssets.length : 0);
+    if (scanCap <= 0) return;
+    const declared = extractDeclaredImageSlotsFromHtml(htmlSoFar, scanCap);
     for (const slotSpec of declared) {
-      if (
-        launchedStreamSlotIds.has(slotSpec.slot) ||
-        launchedStreamSlotIds.size >= maxStreamSlots
-      ) {
+      if (launchedStreamSlotIds.has(slotSpec.slot)) {
         continue;
       }
       // Tier-1 L4 Priority: 0ms direct-fill from user's real product photos / brand logos before AI image gen.
@@ -1701,7 +1018,13 @@ export async function runStreamingHtmlArtifactGeneration(
         void input.onImageSlotReady?.({ slot: slotSpec.slot, url: matchedPersonal.url });
         continue;
       }
-      if (!canGenerateStreamImages || !input.mediaHost) continue;
+      if (
+        !canGenerateStreamImages ||
+        !input.mediaHost ||
+        launchedImageTasks.length >= maxStreamSlots
+      ) {
+        continue;
+      }
       const host = input.mediaHost;
       launchedStreamSlotIds.add(slotSpec.slot);
       const taskPromise = (async () => {
@@ -1764,23 +1087,38 @@ export async function runStreamingHtmlArtifactGeneration(
     const now = Date.now();
     const inScriptTail = /<script\b[^>]*>(?![\s\S]*<\/script>)/i.test(accumulated);
     if (!force && now - lastStreamPushAt < STREAM_PREVIEW_THROTTLE_MS) return;
-    const previewHtml = buildStreamingPreviewHtml(accumulated, resolvedImages, pendingImageSpecs);
+    const isPresentation = input.format === "presentation";
+    const plannedTotalSlides = input.slideOutline?.slides.length;
+    const previewHtml = buildStreamingPreviewHtml(
+      accumulated,
+      resolvedImages,
+      pendingImageSpecs,
+      isPresentation
+        ? { activateLatestSlide: true, ...(plannedTotalSlides ? { totalSlides: plannedTotalSlides } : {}) }
+        : undefined,
+    );
     if (!previewHtml) return;
     const statusChangedToScript = inScriptTail && !pushedScriptStatus;
     if (!force && !statusChangedToScript && previewHtml.length === lastPushedHtmlLen) return;
     lastStreamPushAt = now;
     lastPushedHtmlLen = previewHtml.length;
     if (inScriptTail) pushedScriptStatus = true;
+    const activeSlide = isPresentation
+      ? activateSlideInStreamingPreviewHtml(previewHtml, "latest", plannedTotalSlides)
+          .activeSlideNumber
+      : undefined;
+    const slideLabel =
+      isPresentation && activeSlide
+        ? plannedTotalSlides
+          ? `正在绘制第 ${activeSlide} / ${plannedTotalSlides} 页…`
+          : `正在绘制第 ${activeSlide} 页…`
+        : "正在设计生成…";
     await input.onStreamPreview({
       html: previewHtml,
-      statusText: inScriptTail ? "正在编写交互逻辑…" : "正在设计生成…",
+      statusText: inScriptTail ? "正在编写交互逻辑…" : slideLabel,
     });
   };
 
-  const isAppUiStream =
-    input.format === "webpage" &&
-    ((input.webpageTrack !== undefined && input.webpageTrack !== "c-side-showcase") ||
-      shouldAttachAppUiCraft(input.prompt, input.title));
   const instructions =
     input.format === "webpage"
       ? isAppUiStream
@@ -1918,14 +1256,14 @@ export async function runStreamingHtmlArtifactGeneration(
   const shouldPerSlideDeck =
     input.format === "presentation" &&
     Boolean(input.slideOutline && totalDeckSlides >= DECK_PARALLEL_MIN_SLIDES) &&
-    !input.enableBatchedDeckInTests &&
     (!process.env.VITEST || Boolean(input.enablePerSlideDeckInTests));
-  const shouldBatchDeck =
-    !shouldPerSlideDeck &&
-    input.format === "presentation" &&
-    Boolean(input.slideOutline && totalDeckSlides >= DECK_BATCH_MIN_SLIDES) &&
-    (!process.env.VITEST || Boolean(input.enableBatchedDeckInTests));
-  const deckSplitAt = shouldBatchDeck ? Math.ceil(totalDeckSlides / 2) : 0;
+
+  // Wait ONLY for Slide 1 cover image (0ms when Slide 1 has no image or personal photo filled it);
+  // Slides 2..N await only their own per-slide promises inside deck-slide-authoring.ts!
+  if (input.format === "presentation") {
+    await awaitSlideImageReady(input.deckImagePromisesBySlide, 1, input.signal);
+  }
+
   const slide1Inspection = input.deckImageInspectionsBySlide?.get(1);
   const slide1GeneratedImg = input.deckGeneratedImagesBySlide?.get(1);
   const slide1LayoutRefMeta = input.deckStructureRefsBySlide?.get(1);
@@ -1935,7 +1273,7 @@ export async function runStreamingHtmlArtifactGeneration(
       ? [
           "",
           "<slide-1-generated-image-audit>",
-          "第 1 页封面实际生成的图片已附在输入图第 1 张，**请务必看着真实生成图并严格按以下实测像素策略排版**（严禁强行假装透明、严禁盖住底部页码 01 / N）：",
+          "第 1 页封面实际生成的图片已附在输入图第 1 张，请结合真实生成图并严格按下方像素策略排版（禁盖住底部页码 01 / N）：",
           `- ${formatImageSurfaceDirective(slide1Inspection, pendingImageSpecs.find((s) => s.slot === input.deckImageSlotBySlide?.get(1))?.bgHex)}`,
           "</slide-1-generated-image-audit>",
         ].join("\n")
@@ -1944,7 +1282,7 @@ export async function runStreamingHtmlArtifactGeneration(
       ? [
           "",
           "<slide-1-layout-reference>",
-          `第 1 页封面专属构图参考图（「${slide1LayoutRefMeta.item.title}」）已附在输入图中：请直接吸收它的封面构图张力、标题比例、色块或底缘光晕节奏，颜色 100% 遵循本套 Deck DESIGN.md，打造让人眼前一亮的杂志/发布会级封面！`,
+          `第 1 页封面专属构图参考图（「${slide1LayoutRefMeta.item.title}」）已附在输入图中：吸收其封面构图张力、标题比例与留白节奏，颜色 100% 遵循本套 Deck DESIGN.md。`,
           "</slide-1-layout-reference>",
         ].join("\n")
       : "",
@@ -1953,9 +1291,7 @@ export async function runStreamingHtmlArtifactGeneration(
     .join("\n");
   const primaryPrompt = shouldPerSlideDeck
     ? `${buildDeckSlide1Prompt(input.builtPrompt, totalDeckSlides)}${slide1ImageAuditBlock}`
-    : shouldBatchDeck
-      ? `${buildDeckBatch1Prompt(input.builtPrompt, deckSplitAt, totalDeckSlides)}${slide1ImageAuditBlock}`
-      : `${input.builtPrompt}${slide1ImageAuditBlock}`;
+    : `${input.builtPrompt}${slide1ImageAuditBlock}`;
 
   const passDiags: GeneratorPassDiag[] = [];
   const baseSlide1Refs = shouldPerSlideDeck ? refImages.slice(0, 3) : refImages.slice(0, 4);
@@ -1984,27 +1320,24 @@ export async function runStreamingHtmlArtifactGeneration(
   }
   const firstPassOpts = shouldPerSlideDeck
     ? { runIdSuffix: "slide1", streamPreview: true }
-    : shouldBatchDeck
-      ? { runIdSuffix: "batch1", streamPreview: true }
-      : undefined;
-  const isTransientStreamErr = (err: unknown): boolean => {
-    const msg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
-    return /TransientModelError|UND_ERR_SOCKET|other side closed|ECONNRESET|ETIMEDOUT|terminated|fetch failed|socket hang up|Model stream (?:idle timeout|stalled)|timed out|\b(?:502|503|504)\b|overloaded/i.test(
-      msg,
-    );
-  };
+    : undefined;
   let firstPass: { readonly rawOutput: string; readonly diag: GeneratorPassDiag };
   try {
     firstPass = await runGeneratorPass(slide1RefImages, primaryPrompt, firstPassOpts);
   } catch (err) {
-    if (!input.signal?.aborted && isTransientStreamErr(err)) {
+    if (!input.signal?.aborted && isTransientHtmlGenerationError(err)) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      const isRateLimit = /\b429\b|rate[ _-]?limit|too many requests|resource_exhausted/i.test(
+        errMsg,
+      );
       getLogger().warn("loom_artifact.first_pass_transient_retry", {
         format: input.format,
         model: `${input.runModel.provider}/${input.runModel.id}`,
         imageCount: slide1RefImages.length,
-        error: err instanceof Error ? err.message : String(err),
+        isRateLimit,
+        error: errMsg,
       });
-      await abortableDelay(1_500, input.signal);
+      await abortableDelay(isRateLimit ? 2_500 : 1_500, input.signal);
       try {
         firstPass = await runGeneratorPass(slide1RefImages, primaryPrompt, {
           ...firstPassOpts,
@@ -2057,434 +1390,96 @@ export async function runStreamingHtmlArtifactGeneration(
     const secondPass = await runGeneratorPass(
       [],
       primaryPrompt,
-      shouldPerSlideDeck
-        ? { runIdSuffix: "slide1", streamPreview: true }
-        : shouldBatchDeck
-          ? { runIdSuffix: "batch1", streamPreview: true }
-          : undefined,
+      shouldPerSlideDeck ? { runIdSuffix: "slide1", streamPreview: true } : undefined,
     );
     passDiags.push(secondPass.diag);
     rawOutput = secondPass.rawOutput;
     rawExtractedHtml = extractGeneratedArtifactHtml(rawOutput);
   }
 
-  // Per-slide parallel authoring (Slide 1 shell + Slides 2..N in parallel with bounded concurrency):
-  // every slide gets 100% dedicated attention, tailored SVG craft rules, and its own matched chart/diagram ref.
+  // Modular L4 per-slide parallel authoring (Slide 1 shell + Slides 2..N at 6x concurrency,
+  // non-image slides start in 0ms, image slides await only their own slot promise).
   if (shouldPerSlideDeck && rawExtractedHtml && input.slideOutline && !input.signal?.aborted) {
-    const existingSlideCount = extractTopLevelSlideSections(rawExtractedHtml).length;
-    if (existingSlideCount > 0 && existingSlideCount < totalDeckSlides) {
-      const sharedCss = extractSharedHeadStyleForBatch(rawExtractedHtml);
-      const svgCraftDirective = loadSlidesSvgCraftDirective();
-      const pendingSlotById = new Map(pendingImageSpecs.map((s) => [s.slot, s] as const));
-      // Keep ALL 3 style anchors available so Slides 2..N rotate through Anchor 1, Anchor 2
-      // (bold color-block splits / giant numerals), and Anchor 3 (editorial geometry) instead of
-      // only ever seeing the plainest cover anchor!
-      const styleAnchorForSlides = refImages.slice(0, 3);
-
-      if (input.onStreamPreview) {
-        const previewHtml = buildStreamingPreviewHtml(
-          rawExtractedHtml,
-          resolvedImages,
-          pendingImageSpecs,
-        );
-        if (previewHtml) {
-          await input.onStreamPreview({
-            html: previewHtml,
-            statusText: `正在并发精雕第 ${existingSlideCount + 1}–${totalDeckSlides} 页…`,
-          });
-        }
-      }
-
-      const targetSlideNumbers: number[] = [];
-      for (let num = existingSlideCount + 1; num <= totalDeckSlides; num += 1) {
-        targetSlideNumbers.push(num);
-      }
-
-      const parallelResults: Array<{ readonly slideNumber: number; readonly rawOutput: string }> =
-        [];
-      const singleSlideInstructions = [
-        "You are a Principal Presentation Designer authoring ONE single 1280×720 HTML5 slide with NO tools.",
-        'OUTPUT FORMAT: Output ONLY `<style data-loom-slide-css="N">...</style>` (all slide-local classes prefixed `.sN-` or scoped to `[data-loom-slide="N"]`) followed immediately by ONE `<section class="loom-slide" data-loom-slide="N" data-slide="N" ...>...</section>`. Do NOT emit `<!DOCTYPE html>`, `<html>`, `<head>`, `<body>`, player HUD, `<script>`, or markdown prose.',
-        'NEVER call any tools. Match the locked Deck DESIGN.md & shared CSS 100%. FLAGSHIP BORDERLESS EDITORIAL DISCIPLINE (Apple Keynote / Pentagram / Dieter Rams): (1) ONE SLIDE = ONE UNMISTAKABLE FOCAL POINT & AT MOST 2 ZONES — NEVER split a slide into 3 competing panels or stuff extra top-right subtitles & bottom tag rows; (2) ZERO UNNECESSARY BOXES, LINES & PILLS — NEVER wrap an SVG chart inside an outer border box, NEVER nest boxes inside boxes, keep visible 4-sided bordered rectangles to 0–2 MAX (prefer 0!), keep divider hairlines to <=2 MAX, and ZERO inline pill badges; (3) INVISIBLE 12-COLUMN GRID (`64px–1216px`) & 3:1 PROXIMITY LAW (`4–10px` tight inside semantic pairs, `24–32px` sibling gutters, `40–52px` between header & body; align sibling tops/bottoms cleanly without boxes); (4) TRUE "有繁有简": richness lives inside borderless high-craft SVG charts & hero photography, while chrome & typography stay calm, crisp (`400–500` CJK weight, 35–60% breathing space, zero frosted glass, zero colored left/top accent bars, zero ALL-CAPS English HUD eyebrows, >=200px bottom-right footer clearance).',
-      ].join("\n");
-
-      let completedCount = 0;
-      const runOneSlide = async (slideNumber: number): Promise<void> => {
-        if (input.signal?.aborted) return;
-        const slide = input.slideOutline!.slides[slideNumber - 1];
-        if (!slide) return;
-        const structureRef = input.deckStructureRefsBySlide?.get(slideNumber);
-        const structureRefImg = input.deckStructureRefImagesBySlide?.get(slideNumber);
-        const structureBlueprint = input.deckStructureBlueprints?.get(slideNumber);
-        const slotId = input.deckImageSlotBySlide?.get(slideNumber);
-        const imageSlotSpec = slotId ? pendingSlotById.get(slotId) : undefined;
-        const generatedSlideImg = input.deckGeneratedImagesBySlide?.get(slideNumber);
-        const imageSurfaceReport = input.deckImageInspectionsBySlide?.get(slideNumber);
-        const needsSvg = slideNeedsSvgCraft(slide, structureRef);
-
-        const slideImages: AgentInputImage[] = [];
-        const attachedImageLabels: string[] = [];
-        let normalizedStructRefImg: AgentInputImage | undefined;
-        if (allowVision) {
-          // 1. THIS slide's actual generated photo (if any) so layout respects real pixels
-          if (generatedSlideImg) {
-            slideImages.push(generatedSlideImg);
-            attachedImageLabels.push(
-              "【本页实际生成的配图】请亲眼观察它的边缘、主体重心与明暗，严格按下方像素实测策略排版",
-            );
-          }
-          // 2. THIS slide's OWN category-matched layout/dataviz reference from our 1,079+968 library!
-          if (structureRefImg) {
-            const normalized = await normalizeReferenceImageForModel(
-              structureRefImg.data,
-              structureRefImg.mimeType,
-              1024,
-            ).catch(() => null);
-            if (normalized) {
-              const ext = normalized.mimeType === "image/png" ? "png" : "jpg";
-              normalizedStructRefImg = {
-                name: structureRefImg.name.replace(/\.(webp|gif)$/i, `.${ext}`),
-                mimeType: normalized.mimeType,
-                data: normalized.data,
-              };
-              slideImages.push(normalizedStructRefImg);
-              attachedImageLabels.push(
-                `【本页专属版式构图参考图】（${structureRef?.item.title ?? "单页构图"}）请大胆吸收它的构图分割、色块张力、字号反差与留白节奏，配色 100% 换成 Deck DESIGN.md`,
-              );
-            }
-          }
-          // 3. Rotating deck-wide style anchor (cycles through Anchor 2, 3, 1 so bold color-blocks
-          //    and monumental editorial typography reach every slide!)
-          if (styleAnchorForSlides.length > 0) {
-            const anchorIdx = slideNumber % styleAnchorForSlides.length;
-            const anchorImg = styleAnchorForSlides[anchorIdx] ?? styleAnchorForSlides[0];
-            if (anchorImg) {
-              slideImages.push(anchorImg);
-              attachedImageLabels.push(
-                `【整套风格锚点 #${anchorIdx + 1}】保持全套统一视觉气场，大胆借用其大色块分割、巨型数字与排印张力`,
-              );
-            }
-          }
-        }
-
-        // Dedicated Parallel SVG Authoring Lane (Phase 2):
-        // Give complex data/architecture/timeline/comparison slides their OWN distraction-free
-        // vector-crafting pass BEFORE HTML assembly so the model spends 100% attention on
-        // optical geometry, 30° isometric depth, hairline scales, and clean typography.
-        let preAuthoredSvg: string | undefined;
-        const shouldRunDedicatedSvgPass =
-          needsSvg &&
-          Boolean(svgCraftDirective) &&
-          (!process.env.VITEST || Boolean(input.enableDedicatedSvgInTests)) &&
-          !input.signal?.aborted;
-        if (shouldRunDedicatedSvgPass) {
-          const svgRunId = `${genRunId}-s${slideNumber}-svg`;
-          const isChart =
-            slide.role === "metrics" ||
-            slide.role === "trend" ||
-            slide.archetype === "chart-focus" ||
-            structureRef?.sourceKind === "dataviz";
-          const targetViewBox =
-            slide.archetype === "layered-stack" || slide.archetype === "timeline-rail"
-              ? "0 0 1120 420"
-              : "0 0 760 440";
-          const svgPrompt = [
-            `【独立 SVG 矢量精工任务 · 第 ${slideNumber} 页】`,
-            `目标元素属性：\`${isChart ? 'data-loom-chart="1"' : 'data-loom-diagram="1"'}\` | 推荐 \`viewBox="${targetViewBox}"\` | 强制 \`<defs>\` ID 前缀：\`s${slideNumber}-\``,
-            `页面标题：${slide.title}`,
-            `核心论点：${slide.coreMessage}`,
-            slide.visualAnchor ? `视觉主角构想：${slide.visualAnchor}` : "",
-            structureBlueprint ? `结构蓝图：${structureBlueprint}` : "",
-            slide.items.length > 0
-              ? `要点数据：\n${slide.items.map((it, idx) => `${idx + 1}. ${it.label}：${it.detail}`).join("\n")}`
-              : "",
-            input.designSystemMarkdown?.trim()
-              ? `<deck-design-md>\n${input.designSystemMarkdown.trim().slice(0, 2600)}\n</deck-design-md>`
-              : "",
-            `<slides-svg-craft-directive>\n${svgCraftDirective}\n</slides-svg-craft-directive>`,
-            structureRef
-              ? [
-                  `附带可视化参考图（${structureRef.item.category ? `${structureRef.item.category} · ` : ""}${structureRef.item.title}）：`,
-                  structureRef.item.descriptionEn
-                    ? `- 参考工艺细节：${structureRef.item.descriptionEn}`
-                    : structureRef.item.description
-                      ? `- 参考工艺细节：${structureRef.item.description}`
-                      : "",
-                  `- **高保真还原要求**：请直接对照附带参考图，高度还原它的图表视觉质感与细节语言（如精细刻度标尺、分段圆弧/胶囊柱条、柔和梯度面积填充、斜纹基准对比带、双层焦点圆点与数值引线标注卡片、清晰的坐标与图例布局），同时把所有色值 100% 重着色为本套 Deck DESIGN.md 的 \`:root\` 色盘（善用主色 + 2–3 档不透明哑光灰阶拉开立体层次）。`,
-                ]
-                  .filter(Boolean)
-                  .join("\n")
-              : "",
-            `现在请直接输出唯一一段完整的 \`<svg ...>...</svg>\`（不要输出任何 Markdown 围栏或解释文字）。大厂无框出版级工艺硬约束：① **严禁给整幅图表套外边框矩形卡片**——让坐标轴、图形与直接数据标注纯净落在透明画布上；② 图形舒展充盈 viewBox 84%–92%，高保真还原参考图的精细刻度、分段圆弧/胶囊柱条、柔和面积渐变或斜纹基准带；③ 节点面块用 **100% 不透明实色哑光面**（或无框纯排印+极细轴线），**严禁半透明脏灰磨砂框、模糊发光晕与节点左侧/顶部彩色装饰条**；④ 中文节点标题用 \`font-weight="500"\`（禁粗笨 700），85%–90% 保持纯粹中性灰阶，仅 1–2 处用本套强调色点睛；⑤ 任何落在连线/虚线上的标注必须垫与页底同色的实底 \`<rect>\` 防止线条穿字，所有 \`<text>\` 严格留在 \`viewBox\` 内边距 ≥24px、零重叠，中文图内全部用极简中文标签（禁英文科幻眉标）。`,
-          ]
-            .filter(Boolean)
-            .join("\n\n");
-          try {
-            const effectiveSvgModel: AgentRunModel =
-              input.runModel.provider === "grok-cli" && !input.runModel.thinkingLevel
-                ? { ...input.runModel, thinkingLevel: "low" }
-                : input.runModel;
-            const svgChunks: string[] = [];
-            let svgDone: string | undefined;
-            for await (const event of input.runtime.run(
-              {
-                botId: input.botId,
-                threadId: svgRunId,
-                runId: svgRunId,
-                model: effectiveSvgModel,
-                instructions: STANDALONE_SVG_INSTRUCTIONS,
-                prompt: svgPrompt,
-                ...(normalizedStructRefImg ? { currentTurnImages: [normalizedStructRefImg] } : {}),
-                history: [],
-                tools: [],
-                allowSilentEmpty: false,
-                usageOperationKind: "answer",
-              },
-              {
-                operationId: svgRunId,
-                traceId: input.traceId ?? svgRunId,
-                spaceId: input.spaceId,
-                userId: input.userId,
-                botId: input.botId,
-                runId: svgRunId,
-                ...(input.signal ? { signal: input.signal } : {}),
-              },
-            )) {
-              input.onActivity?.();
-              if (event.type === "text" && event.text) svgChunks.push(event.text);
-              else if (
-                event.type === "done" &&
-                typeof event.text === "string" &&
-                event.text.trim()
-              ) {
-                svgDone = event.text;
-              }
-            }
-            const rawSvg = svgChunks.join("").trim() || (svgDone ?? "").trim();
-            const validated = extractValidStandaloneSlideSvg(rawSvg, slideNumber, slide.title);
-            if (validated) {
-              preAuthoredSvg = validated;
-            }
-          } catch (err) {
-            getLogger().warn("loom_artifact.deck_dedicated_svg_fallback", {
-              slideNumber,
-              error: err instanceof Error ? err.message : String(err),
-            });
-          }
-        }
-
-        const slidePrompt = buildSingleDeckSlidePrompt({
-          slideNumber,
-          totalSlides: totalDeckSlides,
-          title: input.title,
-          prompt: input.prompt,
-          designSystemMarkdown: input.designSystemMarkdown,
-          outline: input.slideOutline!,
-          slide,
-          ...(structureBlueprint ? { structureBlueprint } : {}),
-          ...(structureRef ? { structureRef } : {}),
-          ...(imageSlotSpec ? { imageSlotSpec } : {}),
-          ...(imageSurfaceReport ? { imageSurfaceReport } : {}),
-          ...(attachedImageLabels.length > 0 ? { attachedImageLabels } : {}),
-          sharedCss,
-          needsSvgCraft: needsSvg,
-          ...(needsSvg && svgCraftDirective ? { svgCraftDirective } : {}),
-          ...(preAuthoredSvg ? { preAuthoredSvg } : {}),
-        });
-
-        const runSinglePass = async (
-          imgs: readonly AgentInputImage[],
-          suffix: string,
-        ): Promise<string> => {
-          const singleRunId = `${genRunId}-s${slideNumber}${suffix}`;
-          const effectiveModel: AgentRunModel =
-            input.runModel.provider === "grok-cli" && !input.runModel.thinkingLevel
-              ? { ...input.runModel, thinkingLevel: "low" }
-              : input.runModel;
-          const localChunks: string[] = [];
-          let localDone: string | undefined;
-          for await (const event of input.runtime.run(
-            {
-              botId: input.botId,
-              threadId: singleRunId,
-              runId: singleRunId,
-              model: effectiveModel,
-              instructions: singleSlideInstructions,
-              prompt: slidePrompt,
-              ...(imgs.length > 0 ? { currentTurnImages: [...imgs] } : {}),
-              history: [],
-              tools: [],
-              allowSilentEmpty: false,
-              usageOperationKind: "answer",
-            },
-            {
-              operationId: singleRunId,
-              traceId: input.traceId ?? singleRunId,
-              spaceId: input.spaceId,
-              userId: input.userId,
-              botId: input.botId,
-              runId: singleRunId,
-              ...(input.signal ? { signal: input.signal } : {}),
-            },
-          )) {
-            input.onActivity?.();
-            if (event.type === "text" && event.text) localChunks.push(event.text);
-            else if (event.type === "done" && typeof event.text === "string" && event.text.trim()) {
-              localDone = event.text;
-            }
-          }
-          return localChunks.join("").trim() || (localDone ?? "").trim();
-        };
-
-        try {
-          let out = await runSinglePass(slideImages, "");
-          let secs = extractTopLevelSlideSections(stripMarkdownFencesForBatchFragment(out));
-          if (secs.length === 0 && slideImages.length > 0 && !input.signal?.aborted) {
-            out = await runSinglePass([], "-textfallback");
-            secs = extractTopLevelSlideSections(stripMarkdownFencesForBatchFragment(out));
-          }
-          if (secs.length > 0) {
-            parallelResults.push({ slideNumber, rawOutput: out });
-            launchDeclaredStreamSlots(out);
-          }
-        } catch (err) {
-          getLogger().warn("loom_artifact.deck_single_slide_failed", {
-            slideNumber,
-            totalDeckSlides,
-            error: err instanceof Error ? err.message : String(err),
-          });
-        } finally {
-          completedCount += 1;
-          if (input.onStreamPreview && parallelResults.length > 0) {
-            const partial = mergeParallelDeckSlidesHtml(rawExtractedHtml!, parallelResults);
-            const previewHtml = buildStreamingPreviewHtml(
-              partial.html,
-              resolvedImages,
-              pendingImageSpecs,
-            );
-            if (previewHtml) {
-              await input.onStreamPreview({
-                html: previewHtml,
-                statusText: `已完成 ${existingSlideCount + completedCount} / ${totalDeckSlides} 页精雕…`,
-              });
-            }
-          }
-        }
-      };
-
-      let cursor = 0;
-      const workerCount = Math.min(DECK_PARALLEL_CONCURRENCY, targetSlideNumbers.length);
-      await Promise.all(
-        Array.from({ length: workerCount }, async () => {
-          while (cursor < targetSlideNumbers.length && !input.signal?.aborted) {
-            const nextSlide = targetSlideNumbers[cursor];
-            cursor += 1;
-            if (nextSlide !== undefined) {
-              await runOneSlide(nextSlide);
-            }
-          }
-        }),
+    if (input.onStreamPreview) {
+      const previewHtml = buildStreamingPreviewHtml(
+        rawExtractedHtml,
+        resolvedImages,
+        pendingImageSpecs,
       );
-
-      if (parallelResults.length > 0) {
-        const merged = mergeParallelDeckSlidesHtml(rawExtractedHtml, parallelResults);
-        if (merged.addedSlides > 0) {
-          rawExtractedHtml = merged.html;
-          getLogger().info("loom_artifact.deck_parallel_slides_merged", {
-            shellSlides: existingSlideCount,
-            addedSlides: merged.addedSlides,
-            totalSlides: merged.totalSlides,
-          });
-        }
-      }
-    }
-  }
-
-  // Batch 2 for >=6-slide decks: inherit Batch 1's exact <style> & style anchors so slides
-  // `splitAt+1..totalSlides` get the same high-craft attention budget without rushing.
-  if (shouldBatchDeck && rawExtractedHtml && input.slideOutline && !input.signal?.aborted) {
-    const batch1Slides = extractTopLevelSlideSections(rawExtractedHtml);
-    if (batch1Slides.length > 0 && batch1Slides.length < totalDeckSlides) {
-      const nextStartSlide = batch1Slides.length + 1;
-      const effectiveSplitAt = Math.min(deckSplitAt, batch1Slides.length);
-      if (input.onStreamPreview) {
-        const previewHtml = buildStreamingPreviewHtml(
-          rawExtractedHtml,
-          resolvedImages,
-          pendingImageSpecs,
-        );
-        if (previewHtml) {
-          await input.onStreamPreview({
-            html: previewHtml,
-            statusText: `正在精工生成第 ${nextStartSlide}–${totalDeckSlides} 页…`,
-          });
-        }
-      }
-      const batch1SharedCss = extractSharedHeadStyleForBatch(rawExtractedHtml);
-      const slideOutlineBlock =
-        input.slideOutlineBlock?.trim() || formatSlideOutlineBlock(input.slideOutline);
-      const batch2Prompt = buildDeckBatch2Prompt({
-        title: input.title,
-        prompt: input.prompt,
-        designSystemMarkdown: input.designSystemMarkdown,
-        slideOutlineBlock,
-        pendingImageSlots: pendingImageSpecs,
-        batch1SharedCss,
-        splitAt: effectiveSplitAt,
-        totalSlides: totalDeckSlides,
-      });
-      // Give Batch 2 the style anchors (up to 3) so visual identity stays locked across both halves.
-      const batch2Images = refImages.slice(0, 3);
-      const batch2Instructions = [
-        "You are continuing Batch 2 of a high-craft 1280×720 HTML5 presentation deck with NO tools.",
-        'OUTPUT FORMAT (OVERRIDES FULL-DOCUMENT RULE): Output ONLY a single `<style data-loom-batch="2">...</style>` block (defining every slide-specific class used in Batch 2) followed immediately by the `<section class="loom-slide" ...>...</section>` elements for the assigned slides. Do NOT emit `<!DOCTYPE html>`, `<html>`, `<head>`, `<body>`, player HUD, or `<script>`.',
-        "NEVER call any tools, NEVER include markdown prose or code fences outside the HTML fragment.",
-        "Every Batch 2 slide MUST match Batch 1's shared CSS tokens and attached style anchors, stay strictly inside 1280×720 with zero overflow, isolate chart/diagram SVG selectors (`svg[data-loom-chart]`, `svg[data-loom-diagram]`) so Lucide icons stay 20–24px, and avoid repetitive rounded white card walls when anchors are borderless editorial/keynote.",
-      ].join("\n");
-      try {
-        const batch2Pass = await runGeneratorPass(batch2Images, batch2Prompt, {
-          runIdSuffix: "batch2",
-          streamPreview: false,
-          overrideInstructions: batch2Instructions,
-        });
-        passDiags.push(batch2Pass.diag);
-        let merged = mergeDeckBatchHtml(rawExtractedHtml, batch2Pass.rawOutput, nextStartSlide);
-        if (merged.addedSlides === 0 && batch2Images.length > 0 && !input.signal?.aborted) {
-          getLogger().warn("loom_artifact.deck_batch2_vision_empty_retrying_text", {
-            model: `${input.runModel.provider}/${input.runModel.id}`,
-            batch1Slides: batch1Slides.length,
-            totalDeckSlides,
-            diag: batch2Pass.diag,
-          });
-          const batch2Fallback = await runGeneratorPass([], batch2Prompt, {
-            runIdSuffix: "batch2",
-            streamPreview: false,
-            overrideInstructions: batch2Instructions,
-          });
-          passDiags.push(batch2Fallback.diag);
-          merged = mergeDeckBatchHtml(rawExtractedHtml, batch2Fallback.rawOutput, nextStartSlide);
-        }
-        if (merged.addedSlides > 0) {
-          rawExtractedHtml = merged.html;
-          getLogger().info("loom_artifact.deck_batched_generation_merged", {
-            batch1Slides: batch1Slides.length,
-            batch2AddedSlides: merged.addedSlides,
-            totalSlides: merged.totalSlides,
-          });
-        } else {
-          getLogger().warn("loom_artifact.deck_batch2_zero_slides", {
-            batch1Slides: batch1Slides.length,
-            totalDeckSlides,
-          });
-        }
-      } catch (error) {
-        getLogger().warn("loom_artifact.deck_batch2_failed_keeping_batch1", {
-          batch1Slides: batch1Slides.length,
-          totalDeckSlides,
-          error: error instanceof Error ? error.message : String(error),
+      if (previewHtml) {
+        await input.onStreamPreview({
+          html: previewHtml,
+          statusText: `正在并发精雕第 2–${totalDeckSlides} 页…`,
         });
       }
     }
+    rawExtractedHtml = await runParallelDeckSlidesAuthoring({
+      runtime: input.runtime,
+      runModel: input.runModel,
+      botId: input.botId,
+      spaceId: input.spaceId,
+      userId: input.userId,
+      ...(input.traceId ? { traceId: input.traceId } : {}),
+      genRunId,
+      title: input.title,
+      prompt: input.prompt,
+      ...(input.designSystemMarkdown ? { designSystemMarkdown: input.designSystemMarkdown } : {}),
+      slideOutline: input.slideOutline,
+      slide1ShellHtml: rawExtractedHtml,
+      refImages,
+      allowVision,
+      pendingImageSpecs,
+      ...(input.deckStructureBlueprints
+        ? { deckStructureBlueprints: input.deckStructureBlueprints }
+        : {}),
+      ...(input.deckStructureRefImagesBySlide
+        ? { deckStructureRefImagesBySlide: input.deckStructureRefImagesBySlide }
+        : {}),
+      ...(input.deckStructureRefsBySlide
+        ? { deckStructureRefsBySlide: input.deckStructureRefsBySlide }
+        : {}),
+      ...(input.deckImageSlotBySlide ? { deckImageSlotBySlide: input.deckImageSlotBySlide } : {}),
+      ...(input.deckImagePromisesBySlide
+        ? { deckImagePromisesBySlide: input.deckImagePromisesBySlide }
+        : {}),
+      ...(input.deckGeneratedImagesBySlide
+        ? { deckGeneratedImagesBySlide: input.deckGeneratedImagesBySlide }
+        : {}),
+      ...(input.deckImageInspectionsBySlide
+        ? { deckImageInspectionsBySlide: input.deckImageInspectionsBySlide }
+        : {}),
+      ...(input.enableDedicatedSvgInTests
+        ? { enableDedicatedSvgInTests: input.enableDedicatedSvgInTests }
+        : {}),
+      ...(input.signal ? { signal: input.signal } : {}),
+      ...(input.onActivity ? { onActivity: input.onActivity } : {}),
+      onSlideRawOutput: (rawSlideOut) => {
+        launchDeclaredStreamSlots(rawSlideOut);
+      },
+      ...(input.onStreamPreview
+        ? {
+            onPartialMerged: async (mergedHtml, completedTotal, total, meta) => {
+              const previewHtml = buildStreamingPreviewHtml(
+                mergedHtml,
+                resolvedImages,
+                pendingImageSpecs,
+              );
+              if (previewHtml) {
+                const shortTitle = meta?.activeSlideTitle?.trim().slice(0, 14);
+                const statusText = meta
+                  ? meta.isStreamingSlide
+                    ? `正在绘制第 ${meta.activeSlideNumber} / ${total} 页${shortTitle ? ` · ${shortTitle}` : ""}…`
+                    : `已完成 ${completedTotal} / ${total} 页 · 第 ${meta.activeSlideNumber} 页${shortTitle ? ` ${shortTitle}` : ""}`
+                  : `已完成 ${completedTotal} / ${total} 页精雕…`;
+                await input.onStreamPreview!({
+                  html: previewHtml,
+                  statusText,
+                });
+              }
+            },
+          }
+        : {}),
+    });
   }
 
   if (rawExtractedHtml) {

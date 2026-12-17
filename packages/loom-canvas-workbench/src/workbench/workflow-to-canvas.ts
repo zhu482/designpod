@@ -40,7 +40,7 @@ function estimateCardSize(node: CanvasWorkflowGraphNode): { width: number; heigh
     const artifact = strField(node, 'artifactKind') || strField(node, 'media') || 'image';
     if (artifact === 'image') return { width: 300, height: 300 };
     if (artifact === 'video') return { width: 380, height: 280 };
-    if (artifact === 'webpage' || artifact === 'presentation') return { width: 380, height: 300 };
+    if (artifact === 'webpage' || artifact === 'presentation') return { width: 534, height: 300 };
     return { width: 340, height: 320 };
   }
   return { width: 300, height: 240 };

@@ -98,11 +98,16 @@ export function detectIntrinsicWidth(dom, styles, bodyAttrs) {
  * <link>, <script>, body attributes) into separately usable parts.
  */
 export function parseComponentSource(code) {
+    const hasHtmlTag = /<html[\s>]/i.test(code || "");
     const hasBodyTag = /<body[\s>]/i.test(code || "");
     // A fragment (no <html>, <head> or <body>) is parsed as what the body holds: parsed as a whole document, a comment before the
     // first element (<!-- component --> on a copied snippet) would go before <html> and be lost from the code.
     const fragment = !/<(?:html|head|body)[\s>]/i.test(code || "") && !/^\s*<!doctype/i.test(code || "");
     const dom = new DOMParser().parseFromString(fragment ? `<body>${code || ""}` : code || "", "text/html");
+    const htmlAttrs = {};
+    if (hasHtmlTag && dom.documentElement) {
+        Array.from(dom.documentElement.attributes).forEach((a) => (htmlAttrs[a.name] = a.value));
+    }
     const bodyAttrs = {};
     if (hasBodyTag) {
         Array.from(dom.body.attributes).forEach((a) => (bodyAttrs[a.name] = a.value));
@@ -150,6 +155,7 @@ export function parseComponentSource(code) {
         styles,
         links,
         scripts,
+        htmlAttrs,
         bodyAttrs,
         intrinsicWidth,
         hasTailwindScript: scripts.some(isTailwindScript),
