@@ -323,9 +323,10 @@ export function injectWebFontsIntoHtml(
   injectedLinks: number;
   detectedFontIds?: readonly string[];
 } {
-  if (!html || html.includes('data-loom-webfont-bundle="true"')) {
+  if (!html) {
     return { html, pairingId: options?.pairing?.id ?? "existing", injectedLinks: 0 };
   }
+  const hasCraftStyle = html.includes('data-loom-webfont-bundle="true"');
 
   const authorDisplayFont = html.match(/--loom-font-display\s*:\s*([^;}\r\n]+)/i)?.[1]?.trim();
   const authorBodyFont = html.match(/--loom-font-body\s*:\s*([^;}\r\n]+)/i)?.[1]?.trim();
@@ -398,6 +399,15 @@ export function injectWebFontsIntoHtml(
     .map((url) => `<link rel="stylesheet" href="${url}" crossorigin="anonymous" />`)
     .join("\n  ");
 
+  if (hasCraftStyle && urls.size === 0) {
+    return {
+      html,
+      pairingId: options?.pairing?.id ?? "existing",
+      injectedLinks: 0,
+      detectedFontIds: activeFonts.map((f) => f.id),
+    };
+  }
+
   // Upgrade bare system-only `--loom-font-*` declarations so generated pages/decks never
   // accidentally clobber the bundled editorial/display webfonts with plain PingFang/Arial.
   let normalizedHtml = ensureLoadedFamilyAliasesInHtml(html, activeFonts);
@@ -437,7 +447,9 @@ export function injectWebFontsIntoHtml(
   }
   const rootBlock = rootVarLines.length > 0 ? `  :root {\n${rootVarLines.join("\n")}\n  }\n` : "";
 
-  const craftStyle = `<style data-loom-webfont-bundle="true">
+  const craftStyle = hasCraftStyle
+    ? ""
+    : `<style data-loom-webfont-bundle="true">
 ${rootBlock}  html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
   h1, h2, h3 { text-wrap: balance; }
   p, li { text-wrap: pretty; }

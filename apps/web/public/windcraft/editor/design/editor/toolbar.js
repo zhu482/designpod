@@ -4,7 +4,7 @@ import { getLoomLocale, loomT } from "../../loom-i18n.js";
 import { $, S, data, frame, send } from "./base.js";
 import { assembleDoc, loadFrame, step, updateChrome } from "./docs.js";
 import { pref } from "./color-ui.js";
-import { applyView, canvas, canvasSize, desktopWidthFor, fitTo, handleWheel, layout, view, zoomAt } from "./plane.js";
+import { applyView, canvas, canvasSize, desktopWidthFor, fillViewportWidth, fitTo, handleWheel, layout, view, zoomAt } from "./plane.js";
 import { setDevice } from "./inspector.js";
 import { extrasOf, noteFrameSaved, activate, anyDirty, boardPayload, clearSelection, docDirty, docs, loadActiveFromStash, pinBoard, remapKey, saveBoard, selectAllFrames } from "./designs.js";
 import { openDetails } from "./add-menu.js";
@@ -242,7 +242,7 @@ export function setViewportPreset(mode) {
     if (vpSwitch) {
         vpSwitch.querySelectorAll("[data-vp]").forEach((btn) => btn.classList.toggle("on", btn.dataset.vp === S.vpPreset));
     }
-    const targetW = nextMode === "fill" || (unified && nextMode === "1280") ? desktopWidthFor(d) : Number(nextMode);
+    const targetW = nextMode === "fill" ? fillViewportWidth() : (unified && nextMode === "1280") ? desktopWidthFor(d) : Number(nextMode);
     setDevice(targetW, { manual: false });
     fitTo([S.curKey], 1);
     window.dispatchEvent(new Event("wc-ui-change"));

@@ -1360,7 +1360,7 @@ function LoomArtifactPreview({
           // Proceed to live desktop offscreen capture.
         }
         if (cancelled) return;
-        const captureW = webWidthRef.current;
+        const captureW = presentation ? DECK_VIEWPORT.designWidth : requestedWebWidth;
         const captured = await requestStaticHtmlThumbnail({
           cacheKey: attemptCacheKey,
           sourceUrl: resolvedSrc,
@@ -1386,11 +1386,10 @@ function LoomArtifactPreview({
           setThumbCapturing(false);
           if (captured) {
             setRequestedThumbSrc(captured);
-          } else if (!displayedThumbSrcRef.current) {
-            setThumbFailed(true);
-            scheduleThumbRetry(retryAttempt, true);
           } else {
-            scheduleThumbRetry(retryAttempt, false);
+            // Fall back to server Playwright full-page renderer instead of leaving card blank.
+            setCachedStaticHtmlThumbnail(attemptCacheKey, renderUrl);
+            setRequestedThumbSrc(renderUrl);
           }
         }
       })();

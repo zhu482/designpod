@@ -23,22 +23,20 @@ export const intrinsicWidthOf = (d = docs.get(S.curKey)) => {
     const w = p && Number(p.intrinsicWidth);
     return Number.isFinite(w) && w >= 320 && w <= 8000 ? Math.round(w) : null;
 };
-const MIN_FULL_BLEED_DESKTOP_W = 1200;
 const isDesktopPreset = () => S.vpPreset === "1280" || S.vpPreset === "fill";
 export const isFixedDesktop = (d = docs.get(S.curKey)) =>
-    isWebUnified() && isDesktopPreset() && intrinsicWidthOf(d) !== null;
+    isWebUnified() && (S.vpPreset === "1280" || (S.vpPreset === "fill" && intrinsicWidthOf(d) !== null));
 const isFullBleedDesktop = (d = docs.get(S.curKey)) =>
     isWebUnified() &&
-    isDesktopPreset() &&
-    intrinsicWidthOf(d) === null &&
-    (canvas.clientWidth === 0 || canvas.clientWidth >= MIN_FULL_BLEED_DESKTOP_W);
+    S.vpPreset === "fill" &&
+    intrinsicWidthOf(d) === null;
 const singlePageTop = () => (isPresentationMode() ? PPT_TOP : isWebUnified() ? (isFixedDesktop() ? FIXED_TOP : 0) : SP_TOP);
 const singlePageSide = () => (isWebUnified() ? (isFixedDesktop() ? FIXED_SIDE : 0) : SP_SIDE);
 const singlePageBottom = () => (isPresentationMode() ? PPT_BOTTOM : isWebUnified() ? (isFixedDesktop() ? FIXED_BOTTOM : 0) : SP_BOTTOM);
 export const fillViewportWidth = () =>
     canvas.clientWidth > 0 ? Math.max(360, Math.round(canvas.clientWidth - (isWebUnified() ? 0 : 32))) : DEFAULT_W;
 export const desktopWidthFor = (d = docs.get(S.curKey)) =>
-    intrinsicWidthOf(d) ?? (canvas.clientWidth >= MIN_FULL_BLEED_DESKTOP_W ? fillViewportWidth() : DEFAULT_W);
+    intrinsicWidthOf(d) ?? DEFAULT_W;
 export const view = { x: 0, y: 0, z: 1 };
 export const canvas = $("canvas");
 
@@ -245,7 +243,7 @@ export function layout() {
     }
     if (isSinglePage() && curDoc && !curDoc.manualWidth && (S.vpPreset === "fill" || isDesktopPreset()) && !isPresentationMode()) {
         const intrinsic = intrinsicWidthOf(curDoc);
-        const targetW = intrinsic ?? (canvas.clientWidth >= MIN_FULL_BLEED_DESKTOP_W ? fillViewportWidth() : DEFAULT_W);
+        const targetW = S.vpPreset === "fill" ? (intrinsic ?? fillViewportWidth()) : desktopWidthFor(curDoc);
         if (targetW && widthOf(curDoc) !== targetW) {
             curDoc.board = { ...(curDoc.board || { x: 0, y: 0 }), w: targetW };
             delete curDoc.board.h;

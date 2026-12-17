@@ -1,11 +1,11 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import type { WebInspirationItem } from "@designpod/canvas-contracts/inspiration";
 import { auditDesignSystemMarkdown } from "@designpod/studio-engine/design-system";
 import type { LoomInspirationService } from "@designpod/studio-engine/inspiration/inspiration-service";
 import { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
-import type { AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildFallbackDeckDesignMarkdown,
@@ -508,10 +508,46 @@ describe("presentation-pipeline", () => {
         iconFamily: "lucide",
       },
       slides: [
-        { role: "cover", archetype: "mono-statement", rhythm: "anchor", title: "你好，我是林舟", coreMessage: "十年产品设计", visualAnchor: "大图封面", items: [], image: "warm studio desk" },
-        { role: "problem", archetype: "split-editorial", rhythm: "dense", title: "核心经历", coreMessage: "三段关键跃迁", visualAnchor: "时间线", items: [{ label: "2024", detail: "负责核心产品" }], image: "" },
-        { role: "metrics", archetype: "kpi-hero-trio", rhythm: "dense", title: "代表成果", coreMessage: "三项交付里程碑", visualAnchor: "指标卡", items: [{ label: "转化", detail: "提升" }], image: "" },
-        { role: "closing", archetype: "closing-action", rhythm: "anchor", title: "期待合作", coreMessage: "欢迎交流", visualAnchor: "结语", items: [], image: "" },
+        {
+          role: "cover",
+          archetype: "mono-statement",
+          rhythm: "anchor",
+          title: "你好，我是林舟",
+          coreMessage: "十年产品设计",
+          visualAnchor: "大图封面",
+          items: [],
+          image: "warm studio desk",
+        },
+        {
+          role: "problem",
+          archetype: "split-editorial",
+          rhythm: "dense",
+          title: "核心经历",
+          coreMessage: "三段关键跃迁",
+          visualAnchor: "时间线",
+          items: [{ label: "2024", detail: "负责核心产品" }],
+          image: "",
+        },
+        {
+          role: "metrics",
+          archetype: "kpi-hero-trio",
+          rhythm: "dense",
+          title: "代表成果",
+          coreMessage: "三项交付里程碑",
+          visualAnchor: "指标卡",
+          items: [{ label: "转化", detail: "提升" }],
+          image: "",
+        },
+        {
+          role: "closing",
+          archetype: "closing-action",
+          rhythm: "anchor",
+          title: "期待合作",
+          coreMessage: "欢迎交流",
+          visualAnchor: "结语",
+          items: [],
+          image: "",
+        },
       ],
     });
     const runtime = {
@@ -635,7 +671,10 @@ describe("presentation-pipeline", () => {
     const waitSpy = vi.fn(async (taskId: string) => ({
       status: "done",
       file: {
-        name: taskId === "task-1" ? "outputs/images/hero-monolith.jpg" : "outputs/images/macro-detail.jpg",
+        name:
+          taskId === "task-1"
+            ? "outputs/images/hero-monolith.jpg"
+            : "outputs/images/macro-detail.jpg",
       },
     }));
 
@@ -804,5 +843,171 @@ describe("presentation-pipeline", () => {
       "/api/loom/files/agent/chief/assets/ceramic-dripper.jpg",
     );
     expect(generateSpy).not.toHaveBeenCalled();
+  });
+
+  it("preserves light deck tone before dropping tone on dataviz fallback and never duplicates ## Typography in Deck DESIGN.md", async () => {
+    const searchDataviz = vi.fn(
+      (q: { category?: string; tone?: string; minScore?: number; limit?: number }) => {
+        if (q.tone === "light" && q.minScore === 8) {
+          return { items: [], total: 0 };
+        }
+        if (q.tone === "light" && q.category === "架构与流程图") {
+          return {
+            items: [
+              {
+                id: "dataviz:light-flow",
+                sourceId: "dataviz",
+                sourceName: "dataviz",
+                title: "浅色夏日链路架构图",
+                category: "架构与流程图",
+                scope: "module",
+                carrier: "screenshot",
+                styles: [],
+                tags: [],
+                description: "Light clean flow chart",
+                thumbnailUrl: "",
+                fetchedAt: Date.now(),
+              },
+            ],
+            total: 1,
+          };
+        }
+        return {
+          items: [
+            {
+              id: "dataviz:dark-ai",
+              sourceId: "dataviz",
+              sourceName: "dataviz",
+              title: "暗黑AI模型环形连接架构图",
+              category: "架构与流程图",
+              scope: "module",
+              carrier: "screenshot",
+              styles: [],
+              tags: [],
+              description: "Dark AI diagram",
+              thumbnailUrl: "",
+              fetchedAt: Date.now(),
+            },
+          ],
+          total: 1,
+        };
+      },
+    );
+    const inspSvc = {
+      ...makeMockInspirationService(),
+      searchDatavizInspiration: searchDataviz,
+      searchDatavizInspirationAsync: vi.fn(async (q) => searchDataviz(q)),
+    } as unknown as LoomInspirationService;
+
+    const outlineJson = JSON.stringify({
+      mode: "speaker",
+      storyline: "夏日饮品上市方案",
+      titleGrammar: "topic",
+      slides: [
+        {
+          role: "cover",
+          archetype: "poster-bleed",
+          rhythm: "anchor",
+          title: "冰酿荔枝乌龙",
+          coreMessage: "夏日爆品",
+          visualAnchor: "晴空蓝海报",
+          items: [],
+          image: "",
+        },
+        {
+          role: "breakdown",
+          archetype: "hub-spoke",
+          rhythm: "dense",
+          title: "线上线下联动架构",
+          coreMessage: "闭环转化",
+          visualAnchor: "环形链路图",
+          items: [{ label: "海报触达", detail: "扫码直达" }],
+          image: "",
+        },
+        {
+          role: "closing",
+          archetype: "closing-action",
+          rhythm: "anchor",
+          title: "立即执行",
+          coreMessage: "全渠道引爆",
+          visualAnchor: "里程碑收束",
+          items: [],
+          image: "",
+        },
+      ],
+    });
+    const visionDesignMd = [
+      "---",
+      'name: "sky-summer"',
+      'modality: "presentation"',
+      'polarity: "light"',
+      "---",
+      "",
+      "# Deck DESIGN.md · 冰酿荔枝乌龙",
+      "",
+      "## Colors",
+      "```yaml",
+      "colors:",
+      '  accent: "#0284C7"',
+      "  light:",
+      '    bg: "#F6FBFF"',
+      "```",
+      "```css",
+      ":root { --bg: #F6FBFF; --accent: #0284C7; }",
+      "```",
+      "",
+      "## Typography",
+      "```yaml",
+      "typography:",
+      '  display_font: "Plus Jakarta Sans, Noto Sans SC, sans-serif"',
+      '  body_font: "Inter, Noto Sans SC, sans-serif"',
+      "```",
+      "",
+      "## Materials & Surface Craft",
+      "```yaml",
+      "materials:",
+      '  card_style: "matte"',
+      "```",
+      "",
+      "## Shapes",
+      "```yaml",
+      "rounded:",
+      '  card: "12px"',
+      "```",
+    ].join("\n");
+
+    const runtime = {
+      async *run(req: { instructions: string }) {
+        if (req.instructions.includes("presentation strategist")) {
+          yield { type: "text", text: outlineJson };
+          yield { type: "done", text: outlineJson };
+          return;
+        }
+        if (req.instructions.includes("Principal Presentation Art Director")) {
+          yield { type: "text", text: visionDesignMd };
+          yield { type: "done", text: visionDesignMd };
+          return;
+        }
+        yield { type: "done", text: "" };
+      },
+    };
+
+    const res = await preparePresentationDeckContext({
+      runtime: runtime as unknown as AgentRuntime,
+      runModel: { provider: "openai", id: "gpt-5", apiKey: "test" } as AgentRunModel,
+      botId: "chief",
+      spaceId: "space-1",
+      userId: "user-1",
+      title: "冰酿荔枝乌龙",
+      prompt: "浅色高调晴空蓝夏日新品 PPT",
+      inspirationService: inspSvc,
+      enableOutlineInTests: true,
+      enablePipelineLlmInTests: true,
+    });
+
+    expect(res.structureRefMetaBySlide?.get(2)?.item.id).toBe("dataviz:light-flow");
+    const typoHeadings = res.deckDesignSystem?.markdown.match(/^##\s+Typography\b/gm) ?? [];
+    expect(typoHeadings).toHaveLength(1);
+    expect(res.deckDesignSystem?.markdown).not.toContain("Playfair Display");
   });
 });

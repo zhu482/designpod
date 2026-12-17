@@ -725,8 +725,11 @@ function ensureStandardDeckDesignMarkdown(rawMd: string, fallbackMd: string): st
     /```yaml[\s\S]*?\bcolors\s*:[\s\S]*?(?:\blight\s*:|\bdark\s*:)[\s\S]*?```/i.test(trimmed);
   const hasRootCss = /:root\s*\{[\s\S]*?--bg\s*:[\s\S]*?--accent\s*:[\s\S]*?\}/i.test(trimmed);
   const hasTypographyYaml =
-    /```yaml[\s\S]*?\btypography\s*:[\s\S]*?fontFamily\s*:[\s\S]*?```/i.test(trimmed);
-  if (hasYamlColors && hasRootCss && hasTypographyYaml) {
+    /```yaml[\s\S]*?\btypography\s*:[\s\S]*?(?:fontFamily|families|display_font|body_font|display-xl|scale)\s*:[\s\S]*?```/i.test(
+      trimmed,
+    );
+  const hasTypographyHeading = /^##\s+Typography\b/im.test(trimmed);
+  if (hasYamlColors && hasRootCss && (hasTypographyYaml || hasTypographyHeading)) {
     return trimmed;
   }
   if (trimmed.length >= 160 && hasRootCss) {
@@ -737,12 +740,24 @@ function ensureStandardDeckDesignMarkdown(rawMd: string, fallbackMd: string): st
     );
     const fallbackShapesMatch = /## Shapes[\s\S]*?(?=\n## |$)/i.exec(fallbackMd);
     const supplements: string[] = [];
-    if (!hasYamlColors && fallbackColorsMatch) supplements.push(fallbackColorsMatch[0].trim());
-    if (!hasTypographyYaml && fallbackTypoMatch) supplements.push(fallbackTypoMatch[0].trim());
-    if (!/```yaml[\s\S]*?\bmaterials\s*:/i.test(trimmed) && fallbackMaterialsMatch) {
+    if (!hasYamlColors && !/^##\s+Colors\b/im.test(trimmed) && fallbackColorsMatch) {
+      supplements.push(fallbackColorsMatch[0].trim());
+    }
+    if (!hasTypographyYaml && !hasTypographyHeading && fallbackTypoMatch) {
+      supplements.push(fallbackTypoMatch[0].trim());
+    }
+    if (
+      !/```yaml[\s\S]*?\bmaterials\s*:/i.test(trimmed) &&
+      !/^##\s+Materials\b/im.test(trimmed) &&
+      fallbackMaterialsMatch
+    ) {
       supplements.push(fallbackMaterialsMatch[0].trim());
     }
-    if (!/```yaml[\s\S]*?\brounded\s*:/i.test(trimmed) && fallbackShapesMatch) {
+    if (
+      !/```yaml[\s\S]*?\brounded\s*:/i.test(trimmed) &&
+      !/^##\s+Shapes\b/im.test(trimmed) &&
+      fallbackShapesMatch
+    ) {
       supplements.push(fallbackShapesMatch[0].trim());
     }
     return supplements.length > 0 ? `${trimmed}\n\n${supplements.join("\n\n")}` : trimmed;

@@ -78,14 +78,79 @@ export function agentMain() {
     const screenStyle = document.createElement("style");
     screenStyle.setAttribute("data-wc-agent-style", "");
     const SCREEN_SIZED = ["h-screen", "min-h-screen", "max-h-screen", "h-dvh", "min-h-dvh", "max-h-dvh", "h-svh", "min-h-svh", "max-h-svh", "h-lvh", "min-h-lvh", "max-h-lvh", "h-[100vh]", "min-h-[100vh]", "h-[100dvh]", "min-h-[100dvh]"];
+    const VH_UNIT_RE = /(-?\d+(?:\.\d+)?)[sdl]?vh\b/gi;
+    const replaceVhUnits = (val, px) => val.replace(VH_UNIT_RE, (_, n) => `${Math.round(Number(n) * px) / 100}px`);
+    const collectVhRules = (rules, px, out) => {
+        if (!rules) return;
+        for (const r of Array.from(rules)) {
+            if (r.selectorText && r.style) {
+                const ov = [];
+                for (let i = 0; i < r.style.length; i += 1) {
+                    const prop = r.style.item(i);
+                    const val = prop ? r.style.getPropertyValue(prop) : "";
+                    if (!val) continue;
+                    VH_UNIT_RE.lastIndex = 0;
+                    if (!VH_UNIT_RE.test(val)) continue;
+                    VH_UNIT_RE.lastIndex = 0;
+                    ov.push(`${prop}:${replaceVhUnits(val, px)} !important;`);
+                }
+                if (ov.length) out.push(`${r.selectorText}{${ov.join("")}}`);
+            } else if (r.cssRules) {
+                const inner = [];
+                collectVhRules(r.cssRules, px, inner);
+                if (inner.length) {
+                    if (r.conditionText) {
+                        const at = r.type === 12 ? "@supports" : "@media";
+                        out.push(`${at} ${r.conditionText}{${inner.join("")}}`);
+                    } else {
+                        out.push(...inner);
+                    }
+                }
+            }
+        }
+    };
     const fitScreen = () => {
         const w = innerWidth;
         const isSlide = Boolean(document.querySelector("[data-loom-slide], [data-loom-slide-root]"));
         const px = isSlide && innerHeight > 0 ? innerHeight : (w >= 1024 ? 900 : w >= 768 ? 1024 : 844);
-        screenStyle.textContent = SCREEN_SIZED.map((c) => `.${c.replace(/[[\]]/g, "\\$&")}{${c.startsWith("min-") ? "min-height" : c.startsWith("max-") ? "max-height" : "height"}:${px}px !important}`).join("");
+        const chunks = SCREEN_SIZED.map((c) => `.${c.replace(/[[\]]/g, "\\$&")}{${c.startsWith("min-") ? "min-height" : c.startsWith("max-") ? "max-height" : "height"}:${px}px !important}`);
+        if (!isSlide) {
+            for (const sheet of Array.from(document.styleSheets || [])) {
+                if (sheet.ownerNode === screenStyle || sheet.ownerNode === stillStyle) continue;
+                try { collectVhRules(sheet.cssRules, px, chunks); } catch (_) {}
+            }
+            let vhIdx = 0;
+            for (const el of Array.from(document.querySelectorAll('[style*="vh" i]'))) {
+                const raw = el.getAttribute("style") || "";
+                VH_UNIT_RE.lastIndex = 0;
+                if (!VH_UNIT_RE.test(raw)) continue;
+                const ov = [];
+                for (const seg of raw.split(";")) {
+                    const colon = seg.indexOf(":");
+                    if (colon <= 0) continue;
+                    const prop = seg.slice(0, colon).trim();
+                    const val = seg.slice(colon + 1).replace(/\s*!important\s*$/i, "").trim();
+                    if (!prop || !val) continue;
+                    VH_UNIT_RE.lastIndex = 0;
+                    if (!VH_UNIT_RE.test(val)) continue;
+                    VH_UNIT_RE.lastIndex = 0;
+                    ov.push(`${prop}:${replaceVhUnits(val, px)} !important;`);
+                }
+                if (ov.length) {
+                    vhIdx += 1;
+                    el.setAttribute("data-wc-vh-id", `v${vhIdx}`);
+                    chunks.push(`[data-wc-vh-id="v${vhIdx}"]{${ov.join("")}}`);
+                }
+            }
+        }
+        screenStyle.textContent = chunks.join("\n");
+        if (document.head && document.head.lastElementChild !== screenStyle) {
+            document.head.appendChild(screenStyle);
+        }
     };
     fitScreen();
     window.addEventListener("resize", fitScreen);
+    window.addEventListener("load", fitScreen);
     document.head.appendChild(screenStyle);
     /** Values of `props` on `el`; a transition or animation is read as the design has it, not as the still frame shows it. */
     const readStyle = (el, props) => {
@@ -1150,6 +1215,7 @@ export function agentMain() {
         const c = document.body.cloneNode(true);
         c.querySelectorAll("[contenteditable]").forEach((e) => e.removeAttribute("contenteditable"));
         c.querySelectorAll("[data-wc-state]").forEach((e) => e.removeAttribute("data-wc-state")); // a state shown while editing, not part of the design
+        c.querySelectorAll("[data-wc-vh-id]").forEach((e) => e.removeAttribute("data-wc-vh-id"));
         c.querySelectorAll("script[data-wc-agent]").forEach((e) => e.remove());
         c.querySelectorAll('[style=""]').forEach((e) => e.removeAttribute("style")); // an attribute emptied by an edit is not part of the design
         return c.innerHTML.trim();

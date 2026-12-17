@@ -869,4 +869,35 @@ describe("web-design asset foundation (fonts & 6-family icons)", () => {
     expect(prompt).toContain("left 50% clean");
     expect(prompt).toContain("high-craft studio 3D art direction");
   });
+
+  it("still injects missing webfont <link> stylesheets when <style data-loom-webfont-bundle> already exists without links", () => {
+    const htmlWithCraftOnly = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <style data-loom-webfont-bundle="true">
+    html { -webkit-font-smoothing: antialiased; }
+  </style>
+  <style>
+    :root {
+      --loom-font-display: 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif;
+      --loom-font-body: 'Inter', 'Noto Sans SC', sans-serif;
+      --loom-font-mono: 'JetBrains Mono', monospace;
+    }
+  </style>
+</head>
+<body><h1>冰酿荔枝乌龙</h1></body>
+</html>`;
+
+    const res = injectWebFontsIntoHtml(htmlWithCraftOnly);
+    expect(res.injectedLinks).toBeGreaterThanOrEqual(3);
+    expect(res.html).toContain("@fontsource-variable/plus-jakarta-sans");
+    expect(res.html).toContain("fontsapi.zeoseven.com/69/main/result.css");
+    expect(res.html).toContain("@fontsource-variable/jetbrains-mono");
+    // Must not duplicate the craft <style> block
+    expect((res.html.match(/data-loom-webfont-bundle="true"/g) ?? []).length).toBe(1);
+    // Calling a second time is now a clean no-op
+    const second = injectWebFontsIntoHtml(res.html);
+    expect(second.injectedLinks).toBe(0);
+  });
 });

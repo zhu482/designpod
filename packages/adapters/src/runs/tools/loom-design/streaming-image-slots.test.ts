@@ -3,6 +3,7 @@ import {
   composeMediaReferencePaths,
   extractDeclaredImageSlotsFromHtml,
   finalizeDeclaredImageSlotsInHtml,
+  matchPersonalAssetForImageSlot,
   normalizeImageAspectRatio,
   stageStyleReferenceImageForMedia,
   stampStreamingImageSlotIds,
@@ -90,5 +91,48 @@ describe("streaming-image-slots", () => {
     });
     expect(staged).toMatch(/^inputs\/references\/style-ref-[0-9a-f]{12}\.png$/);
     expect(writeFile).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not cross-match unrelated posters on generic words like 视觉/海报 while still matching true product assets", () => {
+    const candidates = [
+      {
+        url: "/api/loom/files/agent/a/inputs/assets/MIST_ROAST_主视觉海报.jpg",
+        name: "MIST_ROAST_主视觉海报.jpg",
+        role: "product" as const,
+      },
+      {
+        url: "/api/loom/files/agent/a/outputs/images/lychee-oolong-poster.png",
+        name: "冰酿荔枝乌龙｜夏日新品海报.png",
+        role: "product" as const,
+      },
+    ];
+
+    const unrelated = matchPersonalAssetForImageSlot(
+      {
+        slot: "deck-slide-7",
+        prompt: "视觉系统与全渠道物料 海报样机展示",
+        aspectRatio: "4:3",
+        role: "subject",
+        cutout: false,
+        index: 6,
+      },
+      [candidates[0]!],
+      new Set(),
+    );
+    expect(unrelated).toBeUndefined();
+
+    const matched = matchPersonalAssetForImageSlot(
+      {
+        slot: "deck-slide-7",
+        prompt: "冰酿荔枝乌龙 夏日新品全渠道海报物料展示",
+        aspectRatio: "4:3",
+        role: "subject",
+        cutout: false,
+        index: 6,
+      },
+      candidates,
+      new Set(),
+    );
+    expect(matched?.url).toBe(candidates[1]!.url);
   });
 });

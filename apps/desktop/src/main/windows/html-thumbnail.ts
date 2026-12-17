@@ -73,67 +73,9 @@ html, body {
 }
 `;
 
-function buildDesktopFoldPinScript(foldHeight: number): string {
+function buildDesktopFullPagePrepareScript(foldHeight: number): string {
   return `(() => {
     const fold = ${Math.max(320, Math.round(foldHeight))};
-    const vhRe = /(-?\\d+(?:\\.\\d+)?)[sdl]?vh\\b/gi;
-    const screenClasses = [
-      "h-screen","min-h-screen","max-h-screen",
-      "h-dvh","min-h-dvh","max-h-dvh",
-      "h-svh","min-h-svh","max-h-svh",
-      "h-lvh","min-h-lvh","max-h-lvh",
-      "h-[100vh]","min-h-[100vh]","h-[100dvh]","min-h-[100dvh]"
-    ];
-    const chunks = screenClasses.map((c) => {
-      const esc = c.replace(/[\\[\\]]/g, "\\\\$&");
-      const prop = c.startsWith("min-") ? "min-height" : c.startsWith("max-") ? "max-height" : "height";
-      return "." + esc + "{" + prop + ":" + fold + "px !important;}";
-    });
-    const walk = (rules) => {
-      if (!rules) return;
-      for (const r of Array.from(rules)) {
-        if (r.selectorText && r.style) {
-          const ov = [];
-          for (let i = 0; i < r.style.length; i += 1) {
-            const p = r.style.item(i);
-            const v = p ? r.style.getPropertyValue(p) : "";
-            if (!v || !vhRe.test(v)) continue;
-            vhRe.lastIndex = 0;
-            const next = v.replace(vhRe, (_, n) => (Math.round(Number(n) * fold) / 100) + "px");
-            ov.push(p + ":" + next + " !important;");
-          }
-          if (ov.length) chunks.push(r.selectorText + "{" + ov.join("") + "}");
-        } else if (r.cssRules) {
-          walk(r.cssRules);
-        }
-      }
-    };
-    for (const s of Array.from(document.styleSheets || [])) {
-      try { walk(s.cssRules); } catch (_) {}
-    }
-    let vhIdx = 0;
-    for (const el of Array.from(document.querySelectorAll('[style*="vh" i]'))) {
-      const raw = el.getAttribute("style") || "";
-      vhRe.lastIndex = 0;
-      if (!vhRe.test(raw)) continue;
-      const ov = [];
-      for (const seg of raw.split(";")) {
-        const colon = seg.indexOf(":");
-        if (colon <= 0) continue;
-        const p = seg.slice(0, colon).trim();
-        const v = seg.slice(colon + 1).replace(/\\s*!important\\s*$/i, "").trim();
-        vhRe.lastIndex = 0;
-        if (!p || !v || !vhRe.test(v)) continue;
-        vhRe.lastIndex = 0;
-        const next = v.replace(vhRe, (_, n) => (Math.round(Number(n) * fold) / 100) + "px");
-        ov.push(p + ":" + next + " !important;");
-      }
-      if (ov.length) {
-        vhIdx += 1;
-        el.setAttribute("data-loom-vh-id", "v" + vhIdx);
-        chunks.push('[data-loom-vh-id="v' + vhIdx + '"]{' + ov.join("") + "}");
-      }
-    }
     const vw = window.innerWidth || 1440;
     const vh = window.innerHeight || fold;
     const unpremRe = /\\b(?:gl_FragColor|outColor|fragColor|color)\\s*=\\s*vec4\\(\\s*([^,()]+(?:\\([^)]*\\)[^,()]*)*),\\s*(0?\\.\\d+)\\s*\\)/gi;
@@ -210,9 +152,8 @@ function buildDesktopFoldPinScript(foldHeight: number): string {
         }
       }
     }
-    chunks.push("[data-loom-canvas-sticky-track='1']{height:auto!important;min-height:0!important;}");
     const st = document.createElement("style");
-    st.textContent = chunks.join("\\n");
+    st.textContent = "[data-loom-canvas-sticky-track='1']{height:auto!important;min-height:0!important;}";
     (document.head || document.documentElement).appendChild(st);
     const nonContent = new Set(["SCRIPT","STYLE","LINK","META","TITLE","NOSCRIPT","TEMPLATE"]);
     const scrollY = window.scrollY || 0;
@@ -250,6 +191,54 @@ function buildDesktopFoldPinScript(foldHeight: number): string {
     }
     return docH;
   })()`;
+}
+
+async function capturePageViaCdp(
+  win: BrowserWindow,
+  options: {
+    readonly width: number;
+    readonly height: number;
+    readonly outputWidth: number;
+    readonly fullPage: boolean;
+    readonly quality: number;
+  },
+): Promise<string | null> {
+  if (win.isDestroyed()) return null;
+  const wc = win.webContents;
+  const alreadyAttached = wc.debugger.isAttached();
+  try {
+    if (!alreadyAttached) {
+      wc.debugger.attach("1.3");
+    }
+    const scale = Math.max(0.1, Math.min(1, options.outputWidth / Math.max(1, options.width)));
+    const result = (await wc.debugger.sendCommand("Page.captureScreenshot", {
+      format: "jpeg",
+      quality: options.quality,
+      fromSurface: true,
+      captureBeyondViewport: options.fullPage,
+      clip: {
+        x: 0,
+        y: 0,
+        width: options.width,
+        height: options.height,
+        scale,
+      },
+    })) as { data?: string } | undefined;
+    if (typeof result?.data === "string" && result.data.length > 0) {
+      return `data:image/jpeg;base64,${result.data}`;
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    if (!alreadyAttached && !win.isDestroyed() && wc.debugger.isAttached()) {
+      try {
+        wc.debugger.detach();
+      } catch {
+        // Ignore detach race on window teardown.
+      }
+    }
+  }
 }
 
 interface CaptureQueueEntry {
@@ -480,28 +469,8 @@ async function runSingleCapture(
       return { ok: false, error: "Capture window destroyed" };
     }
 
-    if (fullPage) {
-      try {
-        // Pin fold-height vh/screen units, neutralize blown-out premultiplied WebGL backdrops,
-        // and expand full-viewport fixed backdrops BEFORE resizing the offscreen window.
-        const measured = await win.webContents.executeJavaScript(
-          buildDesktopFoldPinScript(initialHeight),
-          true,
-        );
-        if (typeof measured === "number" && Number.isFinite(measured) && measured > initialHeight) {
-          const targetHeight = Math.max(initialHeight, Math.min(maxHeight, Math.ceil(measured)));
-          win.setContentSize(viewportWidth, targetHeight, false);
-          await new Promise<void>((resolve) => setTimeout(resolve, 140));
-          if (win.isDestroyed()) {
-            return { ok: false, error: "Capture window destroyed" };
-          }
-        }
-      } catch {
-        // Fall back to initial viewport height if DOM measurement fails.
-      }
-    }
-
-    // Force eager decoding of all images and wait for layout/fonts before capturing.
+    // Force eager decoding of all images, sweep scroll on fullPage captures to trigger
+    // IntersectionObserver scroll-reveal sections & below-the-fold lazy images, and wait for fonts.
     try {
       await win.webContents.executeJavaScript(
         `(async () => {
@@ -529,6 +498,35 @@ async function runSingleCapture(
             }),
           );
           await Promise.race([waitImages, new Promise((r) => setTimeout(r, 2500))]);
+          if (${fullPage ? "true" : "false"}) {
+            const totalH = Math.max(
+              document.documentElement?.scrollHeight || 0,
+              document.body?.scrollHeight || 0,
+            );
+            const vh = Math.max(300, window.innerHeight || ${initialHeight});
+            const maxScrollY = Math.max(0, totalH - vh);
+            if (maxScrollY > 0) {
+              const deadline = Date.now() + 700;
+              const step = Math.max(320, Math.round(vh * 0.85));
+              for (let y = step; y <= maxScrollY + step && Date.now() < deadline; y += step) {
+                window.scrollTo({ top: Math.min(maxScrollY, y), left: 0, behavior: "instant" });
+                await new Promise((r) => requestAnimationFrame(() => r(undefined)));
+              }
+              window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+              await new Promise((r) => requestAnimationFrame(() => r(undefined)));
+            }
+            const pending = imgs.filter((img) => !img.complete || img.naturalWidth === 0);
+            if (pending.length > 0) {
+              await Promise.race([
+                Promise.all(
+                  pending.map((img) =>
+                    typeof img.decode === "function" ? img.decode().catch(() => undefined) : Promise.resolve(),
+                  ),
+                ),
+                new Promise((r) => setTimeout(r, 900)),
+              ]);
+            }
+          }
           if (document.fonts && document.fonts.ready) {
             await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 900))]);
           }
@@ -545,13 +543,50 @@ async function runSingleCapture(
       // Proceed with capture if settle script fails.
     }
 
-    const captured = await win.webContents.capturePage();
-    if (captured.isEmpty()) {
-      return { ok: false, error: "Empty snapshot" };
+    let captureHeight = initialHeight;
+    if (fullPage) {
+      try {
+        const measured = await win.webContents.executeJavaScript(
+          buildDesktopFullPagePrepareScript(initialHeight),
+          true,
+        );
+        if (typeof measured === "number" && Number.isFinite(measured) && measured > initialHeight) {
+          captureHeight = Math.max(initialHeight, Math.min(maxHeight, Math.ceil(measured)));
+        }
+        await win.webContents
+          .executeJavaScript(
+            "new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(undefined))))",
+            true,
+          )
+          .catch(() => undefined);
+      } catch {
+        // Fall back to initial viewport height if DOM measurement fails.
+      }
     }
-    const resized = captured.resize({ width: outputWidth, quality: "good" });
-    const jpeg = resized.toJPEG(fullPage ? 86 : 82);
-    const dataUrl = `data:image/jpeg;base64,${jpeg.toString("base64")}`;
+
+    // Use Chromium CDP native `Page.captureScreenshot({ captureBeyondViewport: true })` so the
+    // offscreen window stays at true fold height (`1440x900`) and never triggers macOS window/GPU
+    // clipping that turns the lower portion of tall webpages solid white.
+    let dataUrl = await capturePageViaCdp(win, {
+      width: viewportWidth,
+      height: captureHeight,
+      outputWidth,
+      fullPage,
+      quality: fullPage ? 86 : 82,
+    });
+
+    if (!dataUrl) {
+      if (fullPage && captureHeight > initialHeight) {
+        return { ok: false, error: "CDP full-page screenshot unavailable" };
+      }
+      const captured = await win.webContents.capturePage();
+      if (captured.isEmpty()) {
+        return { ok: false, error: "Empty snapshot" };
+      }
+      const resized = captured.resize({ width: outputWidth, quality: "good" });
+      const jpeg = resized.toJPEG(fullPage ? 86 : 82);
+      dataUrl = `data:image/jpeg;base64,${jpeg.toString("base64")}`;
+    }
 
     // Release heavy page DOM/images immediately between captures.
     if (!win.isDestroyed()) {

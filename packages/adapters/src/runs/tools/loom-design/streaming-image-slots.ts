@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
+import type { AgentInputImage } from "@designpod/adapter-kit";
 import type {
   LoomImageRole,
   LoomImageSafeZone,
   LoomImageTreatment,
 } from "@designpod/studio-engine/web-design";
 import { isLoomImageTreatment } from "@designpod/studio-engine/web-design";
-import type { AgentInputImage } from "@designpod/adapter-kit";
 
 export interface StreamingHtmlImageSlot {
   readonly slot: string;
@@ -128,6 +128,36 @@ const SLOT_MATCH_STOP_WORDS = new Set([
   "风格",
   "背景",
   "高清",
+  "海报",
+  "主视觉",
+  "视觉",
+  "物料",
+  "封面",
+  "配图",
+  "主图",
+  "首图",
+  "品牌",
+  "产品",
+  "新品",
+  "方案",
+  "设计",
+  "展示",
+  "参考",
+  "宣传",
+  "系统",
+  "页面",
+  "网页",
+  "官网",
+  "模板",
+  "poster",
+  "banner",
+  "cover",
+  "visual",
+  "brand",
+  "product",
+  "design",
+  "hero",
+  "key",
 ]);
 
 function extractMatchTokens(raw: string): string[] {

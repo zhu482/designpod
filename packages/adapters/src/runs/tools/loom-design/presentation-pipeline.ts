@@ -25,13 +25,13 @@ import {
   recallPersonalStyleReferences,
 } from "@designpod/studio-engine/reference-hub";
 import type {
+  inferDeckReadingMode,
   L1PresentationRouteDecision,
   LoomMediaCapabilities,
   LoomMediaTierPreference,
 } from "@designpod/studio-engine/web-design";
 import {
   buildArtDirectedImagePrompt,
-  inferDeckReadingMode,
   routeL1PresentationEntry,
 } from "@designpod/studio-engine/web-design";
 import { detectImageMimeType } from "../../../media/image-mime-type.js";
@@ -67,10 +67,8 @@ import {
   parseDeckBlueprintMarkdown,
   planSlideOutline,
 } from "./slide-outline.js";
-import {
-  matchPersonalAssetForImageSlot,
-  type PersonalVisualAssetCandidate,
-} from "./streaming-image-slots.js";
+import type { PersonalVisualAssetCandidate } from "./streaming-image-slots.js";
+import { matchPersonalAssetForImageSlot } from "./streaming-image-slots.js";
 
 export { buildFallbackDeckDesignMarkdown, inferDeckAestheticAndTone };
 
@@ -544,9 +542,10 @@ export async function preparePresentationDeckContext(
     if (canReuseUpstreamDesignSpec && upstream?.designSpec) {
       return {
         styleAnchorItems: [],
-        styleAnchorImages: canReuseUpstreamMoodboard && upstream.moodboard
-          ? upstream.moodboard.images.slice(0, MAX_STYLE_ANCHOR_IMAGES)
-          : [],
+        styleAnchorImages:
+          canReuseUpstreamMoodboard && upstream.moodboard
+            ? upstream.moodboard.images.slice(0, MAX_STYLE_ANCHOR_IMAGES)
+            : [],
         styleAnchorLabels: [],
         styleAnchorOrigins: [],
         deckDesignSystem: {
@@ -707,6 +706,19 @@ export async function preparePresentationDeckContext(
       ]);
     }
 
+    const isOppositeTonePersonalRef = (item: WebInspirationItem): boolean => {
+      if (refStrategy === "library_only") return false;
+      const hint = `${item.title} ${item.description} ${item.styles.join(" ")}`;
+      if (deckTone === "light") {
+        return /\b(?:dark|obsidian|noir|black|midnight)\b|暗黑|纯黑|黑底|暗底|深黑|曜石|暗调/i.test(
+          hint,
+        );
+      }
+      return /\b(?:light|bright|white|ivory|pastel)\b|浅色|纯白|白底|纸白|暖白|明快|高调浅/i.test(
+        hint,
+      );
+    };
+
     for (let i = 0; i < slideOutline.slides.length; i += 1) {
       if (structureRefs.length >= MAX_STRUCTURE_REF_IMAGES) break;
       const slide = slideOutline.slides[i];
@@ -716,7 +728,16 @@ export async function preparePresentationDeckContext(
         let picked: WebInspirationItem | undefined;
         const personalQueue =
           spec.sourceKind === "dataviz" ? personalDatavizQueue : personalSlidesQueue;
-        const personalMatch = personalQueue.find((it) => !usedIds.has(it.id));
+        // When user already attached explicit cover/poster references, do not let an unrelated
+        // personal-library slide hijack Slide 1 cover layout (unless library_only is forced).
+        const allowPersonalForSlide = !(
+          slide.role === "cover" &&
+          explicitImgs.length > 0 &&
+          refStrategy !== "library_only"
+        );
+        const personalMatch = allowPersonalForSlide
+          ? personalQueue.find((it) => !usedIds.has(it.id) && !isOppositeTonePersonalRef(it))
+          : undefined;
         if (personalMatch) {
           picked = personalMatch;
         } else if (structPlan.allowPublic && input.inspirationService) {
@@ -750,21 +771,42 @@ export async function preparePresentationDeckContext(
             });
             picked = pickBestUnused(strictRes.items);
             if (!picked && spec.category) {
+              // Relax minScore BEFORE dropping tone so light decks never pull dark AI diagrams
+              // when tone-matched charts exist in the same category.
+              const sameToneCatRes = await searchDataviz({
+                category: spec.category,
+                tone: deckTone,
+                limit: 20,
+              });
+              picked = pickBestUnused(sameToneCatRes.items);
+            }
+            if (!picked) {
+              const sameToneRes = await searchDataviz({ tone: deckTone, limit: 20 });
+              picked = pickBestUnused(sameToneRes.items);
+            }
+            if (!picked && spec.category) {
               const catOnlyRes = await searchDataviz({ category: spec.category, limit: 20 });
               picked = pickBestUnused(catOnlyRes.items) ?? catOnlyRes.items[0];
             }
             if (!picked) {
-              const fallbackRes = await searchDataviz({ tone: deckTone, limit: 16 });
-              picked =
-                pickBestUnused(fallbackRes.items) ?? strictRes.items[0] ?? fallbackRes.items[0];
+              picked = strictRes.items[0];
             }
           } else {
-            const sameStyleRes = await searchSlides({
+            const sameStyleToneRes = await searchSlides({
               ...(spec.category ? { category: spec.category } : {}),
               style: trackB.resolvedAesthetic ?? deckAesthetic,
+              tone: deckTone,
               limit: 12,
             });
-            picked = sameStyleRes.items.find((it: WebInspirationItem) => !usedIds.has(it.id));
+            picked = sameStyleToneRes.items.find((it: WebInspirationItem) => !usedIds.has(it.id));
+            if (!picked) {
+              const sameToneCatRes = await searchSlides({
+                ...(spec.category ? { category: spec.category } : {}),
+                tone: deckTone,
+                limit: 16,
+              });
+              picked = sameToneCatRes.items.find((it: WebInspirationItem) => !usedIds.has(it.id));
+            }
             if (!picked) {
               const catRes = await searchSlides({
                 ...(spec.category ? { category: spec.category } : {}),
@@ -773,7 +815,7 @@ export async function preparePresentationDeckContext(
               picked =
                 catRes.items.find((it: WebInspirationItem) => !usedIds.has(it.id)) ??
                 catRes.items[0] ??
-                sameStyleRes.items[0];
+                sameStyleToneRes.items[0];
             }
           }
         }
@@ -1053,7 +1095,10 @@ export async function preparePresentationDeckContext(
     const heroAnchorPrompt = heroSpec?.prompt?.trim().slice(0, 140) ?? "";
     let heroGeneratedRelPath: string | undefined;
 
-    const runOneAiSpec = async (spec: ArtifactImageSpec, waitHero?: Promise<void>): Promise<void> => {
+    const runOneAiSpec = async (
+      spec: ArtifactImageSpec,
+      waitHero?: Promise<void>,
+    ): Promise<void> => {
       try {
         if (waitHero) await waitHero;
         if (input.signal?.aborted) return;
@@ -1102,8 +1147,7 @@ export async function preparePresentationDeckContext(
             if (existsSync(imgFile)) {
               let activeBytes: Buffer = readFileSync(imgFile);
               let report = await inspectGeneratedImageSurface(activeBytes, spec.bgHex);
-              const wantsCutout =
-                spec.treatment === "cutout" || spec.treatment === "layered-depth";
+              const wantsCutout = spec.treatment === "cutout" || spec.treatment === "layered-depth";
               if (wantsCutout && !report.hasRealAlpha && !report.hasCheckerboardArtifact) {
                 const mattedPng = await extractVerifiedCutoutPng(activeBytes, report).catch(
                   () => null,

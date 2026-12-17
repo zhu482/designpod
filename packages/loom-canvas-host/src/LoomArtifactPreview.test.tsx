@@ -732,4 +732,65 @@ describe("LoomArtifactPreview single-live static screenshot policy", () => {
       window.localStorage.removeItem("odb:space-id");
     }
   });
+
+  it("falls back to server full-page renderUrl when desktop offscreen captureHtml fails instead of showing a blank cover", async () => {
+    vi.useRealTimers();
+    const captureHtml = vi.fn(async () => ({ ok: false, error: "cdp-capture-failed" }));
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(null, { status: 404 }));
+    (
+      window as unknown as { odbDesktop?: { thumbnail: { captureHtml: typeof captureHtml } } }
+    ).odbDesktop = {
+      thumbnail: { captureHtml },
+    };
+
+    try {
+      const uiHost = createLoomCanvasUiHost(STUB_BACKEND, {
+        agentId: "bot-1",
+        locale: "zh-CN",
+      });
+      const renderPreview = uiHost.renderArtifactPreview!;
+
+      act(() => {
+        root?.render(
+          <div style={{ width: 600, height: 800 }}>
+            {renderPreview({
+              src: "/api/loom/files/agent/bot-1/outputs/pages/cdp-fallback.html?live=1",
+              title: "Tall Landing Page",
+              presentation: false,
+              detail: false,
+              nearby: true,
+              active: false,
+              viewportWidth: 1440,
+              allowPointerEvents: false,
+              onFrameReady: vi.fn(),
+            })}
+          </div>,
+        );
+      });
+
+      await vi.waitFor(() => {
+        expect(captureHtml).toHaveBeenCalledTimes(1);
+      });
+      expect(captureHtml).toHaveBeenCalledWith(
+        expect.objectContaining({
+          fullPage: true,
+          viewportWidth: 1440,
+        }),
+      );
+
+      await vi.waitFor(() => {
+        const img = hostEl?.querySelector<HTMLImageElement>("img:not([data-thumb-preload])");
+        expect(img?.getAttribute("src")).toContain(
+          "/api/loom/agents/bot-1/thumbnails/render?path=",
+        );
+        expect(img?.getAttribute("src")).toContain("mode=canvas&w=1440");
+      });
+      expect(hostEl?.querySelector(".canvas-artifact-cover")).toBeNull();
+    } finally {
+      delete (window as unknown as { odbDesktop?: unknown }).odbDesktop;
+      fetchSpy.mockRestore();
+    }
+  });
 });
