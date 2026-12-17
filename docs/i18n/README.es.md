@@ -350,12 +350,6 @@ Gracias a todas las personas que han ayudado a mejorar DesignPod con código, re
 <table>
   <tr>
     <td align="center" width="110">
-      <a href="https://github.com/zhu482">
-        <img src="https://avatars.githubusercontent.com/u/214809796?v=4&s=128" width="56" height="56" alt="zhu482" /><br />
-        <sub><b>zhu482</b></sub>
-      </a>
-    </td>
-    <td align="center" width="110">
       <a href="https://github.com/shenzhihui940-bit">
         <img src="https://avatars.githubusercontent.com/u/239071246?v=4&s=128" width="56" height="56" alt="shenzhihui940-bit" /><br />
         <sub><b>shenzhihui940-bit</b></sub>
