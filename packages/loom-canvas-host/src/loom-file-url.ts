@@ -1,6 +1,23 @@
 const SPACE_STORAGE_KEY = "odb:space-id";
 const LOOM_FILE_URL_RE = /^\/api\/loom(?:\/spaces\/[^/?#]+)?\/files\/(?:agent|personal-asset)\//;
 const LOOM_AGENT_FILE_URL_RE = /^\/api\/loom(?:\/spaces\/[^/?#]+)?\/files\/agent\//;
+const LOOM_AGENT_REL_PATH_RE =
+  /(?:\/api\/loom(?:\/spaces\/[^/?#]+)?\/files\/agent\/[^/?#]+\/|loom-file:\/\/(?:remote\/[^/?#]+\/)?agent\/[^/?#]+\/)(.+)$/;
+
+export function extractLoomAgentRelPath(rawUrl: string | null | undefined): string | null {
+  if (!rawUrl) return null;
+  const cleanUrl = rawUrl.split(/[?#]/, 1)[0] ?? rawUrl;
+  const match = LOOM_AGENT_REL_PATH_RE.exec(cleanUrl);
+  if (!match?.[1]) return null;
+  try {
+    return match[1]
+      .split("/")
+      .map((seg) => decodeURIComponent(seg))
+      .join("/");
+  } catch {
+    return null;
+  }
+}
 
 export function readSelectedSpaceId(): string | null {
   if (typeof window === "undefined") return null;

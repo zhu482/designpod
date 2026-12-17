@@ -23,7 +23,7 @@ import { buildLoomFileUrl } from "./ipc-transport";
 import { LoomInlineTextEditor } from "./LoomInlineTextEditor";
 import { renderLoomAssetPicker } from "./LoomUnifiedResourcePicker";
 import { isZhLocale, pickLocaleText } from "./locale-utils";
-import { scopeLoomHttpUrl } from "./loom-file-url";
+import { extractLoomAgentRelPath, scopeLoomHttpUrl } from "./loom-file-url";
 import { OPENBOT_COLOR_SCHEME_ATTRIBUTE, readOpenbotColorScheme } from "./openbot-color-scheme";
 import { DESIGNPOD_PRESENTATION_SAVED_EVENT, getDefaultNewPresentationHtml } from "./presentation";
 import type { LoomArtifactResource, LoomCanvasBackend, LoomPersonalAssetKind } from "./types";
@@ -952,19 +952,6 @@ export function measureLiveWebDocumentSize(
   return { width, height };
 }
 
-function extractAgentRelPathFromFileUrl(baseSrc: string): string | null {
-  const match = /\/api\/loom\/files\/agent\/[^/]+\/(.+)$/.exec(baseSrc);
-  if (!match?.[1]) return null;
-  try {
-    return match[1]
-      .split("/")
-      .map((seg) => decodeURIComponent(seg))
-      .join("/");
-  } catch {
-    return null;
-  }
-}
-
 const THUMB_RETRY_DELAYS_MS = [1500, 4000, 10_000] as const;
 
 function LoomArtifactPreview({
@@ -1012,7 +999,7 @@ function LoomArtifactPreview({
   const retryTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastReportedThumbRef = React.useRef<string>("");
   const baseSrc = src.split("?")[0] ?? src;
-  const relPath = React.useMemo(() => extractAgentRelPathFromFileUrl(baseSrc), [baseSrc]);
+  const relPath = React.useMemo(() => extractLoomAgentRelPath(baseSrc), [baseSrc]);
   const [size, setSize] = React.useState<{ width: number; height: number } | null>(null);
   const [iframeRevision, setIframeRevision] = React.useState(0);
   const [thumbRevision, setThumbRevision] = React.useState(0);
@@ -1047,6 +1034,7 @@ function LoomArtifactPreview({
   displayedThumbSrcRef.current = displayedThumbSrc;
   const [thumbLoaded, setThumbLoaded] = React.useState(false);
   const [thumbFailed, setThumbFailed] = React.useState(false);
+  const [thumbCapturing, setThumbCapturing] = React.useState(false);
   const [frameLoaded, setFrameLoaded] = React.useState(false);
   const [hideFrameBehindThumb, setHideFrameBehindThumb] = React.useState(false);
   const [settledActive, setSettledActive] = React.useState(Boolean(active || allowPointerEvents));
@@ -1354,6 +1342,7 @@ function LoomArtifactPreview({
         return;
       }
       const controller = new AbortController();
+      setThumbCapturing(true);
       void (async () => {
         try {
           const check = await fetch(`${renderUrl}&cacheOnly=1`, {
@@ -1364,6 +1353,7 @@ function LoomArtifactPreview({
           if (!cancelled && check.ok) {
             setCachedStaticHtmlThumbnail(attemptCacheKey, renderUrl);
             setRequestedThumbSrc(renderUrl);
+            setThumbCapturing(false);
             return;
           }
         } catch {
@@ -1393,6 +1383,7 @@ function LoomArtifactPreview({
             : undefined,
         });
         if (!cancelled) {
+          setThumbCapturing(false);
           if (captured) {
             setRequestedThumbSrc(captured);
           } else if (!displayedThumbSrcRef.current) {
@@ -1405,6 +1396,7 @@ function LoomArtifactPreview({
       })();
       return () => {
         cancelled = true;
+        setThumbCapturing(false);
         controller.abort();
       };
     }
@@ -1501,7 +1493,7 @@ function LoomArtifactPreview({
         contain: "layout paint",
       }}
     >
-      {!live && !hasLoadedStaticThumb && !thumbFailed && requestedThumbSrc ? (
+      {!live && !hasLoadedStaticThumb && !thumbFailed && (requestedThumbSrc || thumbCapturing) ? (
         <div
           aria-hidden="true"
           style={{
@@ -1685,7 +1677,7 @@ function LoomArtifactPreview({
             notifyVisualReadyOnce(`iframe:${loadSrc}`);
           }}
         />
-      ) : !showStaticThumb ? (
+      ) : !showStaticThumb && !thumbCapturing ? (
         <div className="canvas-artifact-cover">
           <small>
             {presentation

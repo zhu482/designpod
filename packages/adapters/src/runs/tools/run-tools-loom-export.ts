@@ -139,7 +139,7 @@ async function loomExportArtifact(ctx: RunContext, call: ToolCall) {
         const rawSrc = m[1]?.trim();
         if (!rawSrc || rawSrc.startsWith("data:image/") || resolvedMediaMap.has(rawSrc)) continue;
         const clean = rawSrc
-          .replace(/^\/api\/loom\/files\/agent\/[^/]+\//, "")
+          .replace(/^\/api\/loom(?:\/spaces\/[^/]+)?\/files\/agent\/[^/]+\//, "")
           .replace(/^\.?\//, "");
         try {
           const absCandidate =

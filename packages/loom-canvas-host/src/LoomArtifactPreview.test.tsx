@@ -693,4 +693,43 @@ describe("LoomArtifactPreview single-live static screenshot policy", () => {
       track.remove();
     }
   });
+
+  it("extracts space-scoped agent file paths so zoomed-out presentations and webpages render static thumbnails instead of text cover", () => {
+    window.localStorage.setItem("odb:space-id", "space-123");
+    try {
+      const uiHost = createLoomCanvasUiHost(STUB_BACKEND, {
+        agentId: "bot-1",
+        locale: "zh-CN",
+      });
+      const renderPreview = uiHost.renderArtifactPreview!;
+
+      act(() => {
+        root?.render(
+          <div style={{ width: 640, height: 360 }}>
+            {renderPreview({
+              src: "/api/loom/spaces/space-123/files/agent/bot-1/outputs/presentations/%E5%B9%B4%E5%BA%A6%E5%A4%8D%E7%9B%98-demo.html?live=1",
+              title: "2026 年度复盘（示例）",
+              presentation: true,
+              detail: false,
+              nearby: true,
+              active: false,
+              allowPointerEvents: false,
+              onFrameReady: vi.fn(),
+            })}
+          </div>,
+        );
+      });
+
+      const thumbImg = hostEl?.querySelector<HTMLImageElement>("img:not([data-thumb-preload])");
+      expect(thumbImg).not.toBeNull();
+      expect(thumbImg?.getAttribute("src")).toContain(
+        "/api/loom/spaces/space-123/agents/bot-1/thumbnails/render?path=",
+      );
+      expect(thumbImg?.getAttribute("src")).toContain("mode=presentation");
+      expect(hostEl?.querySelector(".canvas-artifact-cover")).toBeNull();
+      expect(hostEl?.querySelector("iframe")).toBeNull();
+    } finally {
+      window.localStorage.removeItem("odb:space-id");
+    }
+  });
 });
