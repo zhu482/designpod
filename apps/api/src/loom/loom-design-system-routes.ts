@@ -124,11 +124,18 @@ export function mountLoomDesignSystemRoutes(
     const actor = await deps.requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
     const locale = resolveRequestLocale(c.req.raw.headers);
+    const rawGranularity = (c.req.query("granularity") ?? "site").trim().toLowerCase();
     const store = getStore(actor.spaceId);
     const result = await store.listWithMirror();
+    const filtered =
+      rawGranularity === "all"
+        ? result.assets
+        : rawGranularity === "section"
+          ? result.assets.filter((item) => item.granularity === "section")
+          : result.assets.filter((item) => item.granularity !== "section");
     return c.json({
       ok: true,
-      assets: result.assets.map((item) => localizeDesignSystemSummary(item, locale)),
+      assets: filtered.map((item) => localizeDesignSystemSummary(item, locale)),
     });
   });
 
