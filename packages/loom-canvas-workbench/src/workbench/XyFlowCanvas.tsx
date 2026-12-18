@@ -598,11 +598,16 @@ function MiniMaxImageGeneratorNode({
     return order;
   }, [visualInlineEditor.tokens]);
 
-  // Use the editor's numbering, including any gaps left by linked inputs.
-  const previews = displayPrimaryImage ? [] : Array.from(visualImageOrder).flatMap(([path, index]) => {
-    const file = attachmentByPath.get(path);
-    return file && !file.sourceNodeId && !file.validationError ? [{ file, index }] : [];
-  });
+  // Linked inputs already have their own image on the canvas.
+  const localImages = draft.attachments.filter(
+    (file) => !file.sourceNodeId && !file.validationError && file.mimeType.startsWith("image/"),
+  );
+  const preview = localImages.length === 1 ? localImages[0] : undefined;
+  const referenceHint = localImages.length > 1
+    ? (isZh ? `已添加 ${localImages.length} 张参考图` : `${localImages.length} reference images added`)
+    : linkedDraftAttachments.length
+      ? (isZh ? "已连接素材，输入提示词生成" : "Inputs linked. Enter a prompt to generate")
+      : (isZh ? "拖入图片，或点击输入提示词生成" : "Drop an image or enter a prompt below");
 
   const canDropReference = !generating && !cropping && !adjusting && !annotating && !rotating;
   const selectWholeImageCard = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -745,28 +750,19 @@ function MiniMaxImageGeneratorNode({
                       : undefined
               }
             />
-          ) : previews.length ? (
-            <div className="image-reference-grid" data-count={Math.min(previews.length, 4)}>
-              {previews.slice(0, 4).map(({ file, index }, position) => (
-                <div key={file.path}>
-                  <CanvasPreviewImage
-                    src={imageFileUrl(file.path)}
-                    alt={file.name}
-                    draggable={false}
-                  />
-                  <span>{isZh ? `图${index}` : `Image${index}`}</span>
-                  {position === 3 && previews.length > 4 && <strong>+{previews.length - 4}</strong>}
-                </div>
-              ))}
-            </div>
+          ) : preview ? (
+            <CanvasPreviewImage
+              className="image-reference-preview"
+              src={imageFileUrl(preview.path)}
+              alt={preview.name}
+              draggable={false}
+            />
           ) : (
             <CanvasEmptyCardSurface
               className="minimax-image-empty"
               frameClassName="minimax-image-dropzone"
               icon={<ImagePlus size={22} strokeWidth={1.75} />}
-              hint={feedback || (linkedDraftAttachments.length
-                ? (isZh ? "已连接素材，输入提示词生成" : "Inputs linked. Enter a prompt to generate")
-                : (isZh ? "拖入图片，或点击输入提示词生成" : "Drop an image or enter a prompt below"))}
+              hint={feedback || referenceHint}
             />
           )}
 

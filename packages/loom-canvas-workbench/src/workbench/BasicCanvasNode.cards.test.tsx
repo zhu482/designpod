@@ -572,7 +572,6 @@ describe("All canvas card composers & silent submissions", () => {
 
   async function renderSelectedImage(image: Partial<Parameters<typeof buildImageNode>[0]["image"]>) {
     const onGenerate = vi.fn().mockResolvedValue(undefined);
-    const onAddConnectedNode = vi.fn();
     const onUploadReference = vi.fn(async (file: File) => ({ path: file.name }));
     const flowNode = buildImageNode({
       image: {
@@ -596,7 +595,7 @@ describe("All canvas card composers & silent submissions", () => {
         onCutout: vi.fn(),
         onAddToChat: vi.fn(),
         onSendAnnotatedToAI: vi.fn(),
-        onAddConnectedNode,
+        onAddConnectedNode: vi.fn(),
         onUploadReference,
         onCropCommit: vi.fn(),
         onAnnotationCommit: vi.fn(),
@@ -630,11 +629,11 @@ describe("All canvas card composers & silent submissions", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
-    return { onGenerate, onAddConnectedNode, onUploadReference };
+    return { onGenerate, onUploadReference };
   }
 
-  it("keeps imported inspiration independent and starts a connected task with its seed prompt", async () => {
-    const { onAddConnectedNode, onGenerate } = await renderSelectedImage({
+  it("shows imported inspiration as a material even when it has a seed prompt", async () => {
+    await renderSelectedImage({
       chatSyncZone: "moodboard",
       prompt: "海报",
       ratio: "3:4",
@@ -642,12 +641,6 @@ describe("All canvas card composers & silent submissions", () => {
     expect(container.querySelector(".image-asset-media")).not.toBeNull();
     expect(container.querySelector(".image-asset-prompt-composer")).toBeNull();
     expect(container.querySelector("[data-image-drop-target]")).toBeNull();
-    const create = [...container.querySelectorAll("button")].find((btn) => btn.textContent === "生成图片");
-    await act(async () => create!.click());
-    expect(onAddConnectedNode).toHaveBeenCalledWith(
-      "img-1", "image", expect.objectContaining({ prompt: "海报", imageRatio: "3:4" }),
-    );
-    expect(onGenerate).not.toHaveBeenCalled();
   });
 
   it("keeps generated results editable and pastes image files into the focused composer", async () => {

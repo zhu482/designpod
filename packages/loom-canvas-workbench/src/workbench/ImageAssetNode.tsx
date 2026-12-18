@@ -5,7 +5,7 @@ import {
   resolveImageEditVisualModel,
 } from './visual-model-routing';
 import { useCanvasImageModels } from '../platform/media-catalog';
-import { Crop, Download, FileText, ImagePlus, Link2, MessageSquarePlus, Pencil, RefreshCw, RotateCw, SlidersHorizontal, Sparkles, Wand2 } from 'lucide-react';
+import { Crop, Download, FileText, Link2, MessageSquarePlus, Pencil, RefreshCw, RotateCw, SlidersHorizontal, Sparkles, Wand2 } from 'lucide-react';
 import { CanvasCardMoreMenu } from './CanvasCardMoreMenu';
 import { CanvasSaveAssetButton } from './CanvasSaveAssetButton';
 import { ian } from '../locales/image-asset-node';
@@ -531,13 +531,6 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
 
   const canEdit = status === 'ready' && !cropping && !adjusting && !annotating && !rotating;
 
-  function addDownstream(kind: ImageConnectedNodeKind) {
-    onAddConnectedNode(image.id, kind, {
-      x: image.x, y: image.y, width: display.width, height: display.height,
-      ...(material && kind === 'image' ? { prompt: promptDraft, imageRatio: image.ratio } : {}),
-    });
-  }
-
   function markGroupHot() {
     if (!image.groupId) return;
     setImageGroupHot(image.groupId);
@@ -587,7 +580,13 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
       {!cropping && !adjusting && !annotating && !rotating && (
         <CanvasNodeSourceHandle
           excludedKinds={excludedCanvasDownstreamKinds('image')}
-          onAddNode={addDownstream}
+          onAddNode={kind => onAddConnectedNode(image.id, kind, {
+            x: image.x,
+            y: image.y,
+            width: display.width,
+            height: display.height,
+            ...(material && kind === 'image' ? { prompt: promptDraft, imageRatio: image.ratio } : {}),
+          })}
         />
       )}
 
@@ -662,11 +661,6 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
               }}
             />
             <div className="image-action-capsule nodrag nopan" onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
-              {material && !grouped && (
-                <Button variant="ghost" className="has-label" onClick={() => addDownstream('image')}>
-                  <ImagePlus size={16} aria-hidden="true" /><span>{ian().generateImage}</span>
-                </Button>
-              )}
               <Button variant="ghost" className="has-label loom-tooltip" data-tooltip={ian().cutoutTitle} aria-label={ian().cutout} disabled={cutoutBusy} onClick={() => onCutout(image.id)}>
                 <CutoutIcon /><span>{cutoutBusy ? ian().cuttingOut : ian().cutout}</span>
               </Button>
