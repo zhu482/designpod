@@ -15,6 +15,7 @@ import React from 'react';
 import { ImageReferenceResourcePicker, type CanvasReferenceResource } from './ImageReferenceResourcePicker';
 import type { CanvasResultSnapshot } from '@designpod/canvas-contracts';
 import { isCanvasCardAspectMismatched, resolveImageAspectSize } from '@designpod/canvas-contracts/canvas-layout';
+import { pasteImageReferences } from './canvas-file-import';
 import { CanvasPreviewImage } from './CanvasPreviewImage';
 import { CanvasGeneratingWave } from './CanvasGeneratingWave';
 import {
@@ -256,6 +257,11 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
   } = data;
   const grouped = Boolean(image.groupId);
   const status = image.status === 'generating' || image.status === 'failed' ? image.status : 'ready';
+  // Imported inspiration may carry a seed prompt. Preserve generation controls
+  // for results and for existing work with attached inputs.
+  const material = image.chatSyncZone === 'moodboard' &&
+    !image.assetKind && !image.taskId && !image.sourceInstanceId && !image.parentImageId &&
+    !image.parentGroupId && !image.generationDraft?.references?.length && !data.linkedAttachments?.length;
   const canRetryImageTask = Boolean(
     (image.assetKind === 'cutout' && image.cutoutSourceImageId) ||
     (image.taskId && image.slotId),
@@ -520,8 +526,10 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
     trigger: () => runGeneratePrompt(promptDraft.trim() || image.prompt?.trim() || ''),
     isRunning: () => status === 'generating' || promptSubmitting,
     isStale: () => upstreamUpdated,
-    canRun: () => status === 'ready' && !promptSubmitting && (Boolean(promptDraft.trim() || image.prompt?.trim()) || linkedAttachments.length > 0),
+    canRun: () => !material && status === 'ready' && !promptSubmitting && (Boolean(promptDraft.trim() || image.prompt?.trim()) || linkedAttachments.length > 0),
   });
+
+  const canEdit = status === 'ready' && !cropping && !adjusting && !annotating && !rotating;
 
   function markGroupHot() {
     if (!image.groupId) return;
@@ -535,7 +543,7 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
 
   return (
     <article
-      className={`image-asset-node is-${status} ${selected ? 'is-selected' : ''} ${grouped ? 'is-grouped' : ''}`}
+      className={`image-asset-node is-${status} ${material ? 'is-material' : ''} ${selected ? 'is-selected' : ''} ${grouped ? 'is-grouped' : ''}`}
       style={{ width: display.width }}
       onPointerEnter={markGroupHot}
       onPointerLeave={scheduleGroupCold}
@@ -577,12 +585,14 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
             y: image.y,
             width: display.width,
             height: display.height,
+            ...(material && kind === 'image' ? { prompt: promptDraft, imageRatio: image.ratio } : {}),
           })}
         />
       )}
 
       <div
         className="image-asset-frame"
+        data-image-drop-target={!material && canEdit ? image.id : undefined}
         style={{ width: display.width, height: display.height }}
       >
         {(status === 'ready' || (status === 'generating' && Boolean(resolvedImageSrc))) && resolvedImageSrc ? (
@@ -641,7 +651,7 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
           />
         ) : null}
 
-        {selected && status === 'ready' && !cropping && !adjusting && !annotating && !rotating && (
+        {selected && canEdit && (
           <>
             <RotateCornerTriggers
               disabled={Boolean(cropSaving)}
@@ -773,7 +783,7 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
         ) : null}
       </div>
 
-      {selected && status === 'ready' && resolvedImageSrc && !cropping && !adjusting && !annotating && !rotating && (
+      {!material && selected && canEdit && resolvedImageSrc && (
         <CanvasCardComposer
           ownerId={data.composerOwnerId || image.id}
           variant="image"
@@ -794,6 +804,9 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
                 ariaLabel={ian().promptAria}
                 className="loom-card-composer-editor"
                 onChange={inlineEditor.handleEditorChange}
+                onPaste={event => {
+                  if (!promptSubmitting) pasteImageReferences(event, uploadReferences);
+                }}
                 onKeyDown={event => {
                   if (event.nativeEvent.isComposing || event.keyCode === 229) return;
                   if (event.key === 'Enter' && !event.shiftKey) {

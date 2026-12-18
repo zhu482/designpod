@@ -129,7 +129,7 @@ import {
   resolveCanvasEdgeKind,
   stableCanvasHandleId,
 } from "./canvas-edge-rules";
-import { classifyImportableFile } from "./canvas-file-import";
+import { classifyImportableFile, clipboardImageFiles, pasteImageReferences } from "./canvas-file-import";
 import {
   CANVAS_INPUT_SELECTOR,
   CANVAS_OVERLAY_SELECTOR,
@@ -598,6 +598,18 @@ function MiniMaxImageGeneratorNode({
     return order;
   }, [visualInlineEditor.tokens]);
 
+  // Linked inputs already have their own image on the canvas.
+  const localImages = draft.attachments.filter(
+    (file) => !file.sourceNodeId && !file.validationError && file.mimeType.startsWith("image/"),
+  );
+  const preview = localImages.length === 1 ? localImages[0] : undefined;
+  const referenceHint = localImages.length > 1
+    ? (isZh ? `已添加 ${localImages.length} 张参考图` : `${localImages.length} reference images added`)
+    : linkedDraftAttachments.length
+      ? (isZh ? "已连接素材，输入提示词生成" : "Inputs linked. Enter a prompt to generate")
+      : (isZh ? "拖入图片，或点击输入提示词生成" : "Drop an image or enter a prompt below");
+
+  const canDropReference = !generating && !cropping && !adjusting && !annotating && !rotating;
   const selectWholeImageCard = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || selected) return;
     const keepExistingSelection = event.shiftKey || event.metaKey || event.ctrlKey;
@@ -660,9 +672,9 @@ function MiniMaxImageGeneratorNode({
             onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => event.stopPropagation()}
           >
-            <label className="image-empty-upload-btn loom-tooltip" data-tooltip={xy().uploadImage}>
+            <label className="image-empty-upload-btn loom-tooltip" data-tooltip={xy().addReference}>
               <Upload size={14} strokeWidth={1.75} aria-hidden="true" />
-              <span>{xy().uploadImage}</span>
+              <span>{xy().addReference}</span>
               <input
                 type="file"
                 accept="image/*"
@@ -686,6 +698,7 @@ function MiniMaxImageGeneratorNode({
 
         <div
           className="minimax-image-frame minimax-image-drag-handle"
+          data-image-drop-target={canDropReference ? instance.id : undefined}
           data-state={
             displayPrimaryImage ? "ready" : generating ? "generating" : failed ? "failed" : "empty"
           }
@@ -737,12 +750,19 @@ function MiniMaxImageGeneratorNode({
                       : undefined
               }
             />
+          ) : preview ? (
+            <CanvasPreviewImage
+              className="image-reference-preview"
+              src={imageFileUrl(preview.path)}
+              alt={preview.name}
+              draggable={false}
+            />
           ) : (
             <CanvasEmptyCardSurface
               className="minimax-image-empty"
               frameClassName="minimax-image-dropzone"
               icon={<ImagePlus size={22} strokeWidth={1.75} />}
-              hint={feedback || (isZh ? "拖入图片，或点击输入提示词生成" : "Drop an image or enter a prompt below")}
+              hint={feedback || referenceHint}
             />
           )}
 
@@ -965,6 +985,10 @@ function MiniMaxImageGeneratorNode({
                 ariaLabel={xy().imagePrompt}
                 className="loom-card-composer-editor"
                 onChange={visualInlineEditor.handleEditorChange}
+                onPaste={(event) => {
+                  if (generating) return;
+                  pasteImageReferences(event, (files) => onAddAttachments(instance.id, files));
+                }}
                 onKeyDown={(event) => {
                   if (event.nativeEvent.isComposing || event.keyCode === 229) return;
                   if (event.key === "Enter" && !event.shiftKey) {
@@ -1696,7 +1720,7 @@ type CanvasSurfaceProps = {
   priorLayout?: CanvasLayoutPosition[] | null;
   onPriorLayoutPersist?: (positions: CanvasLayoutPosition[] | null) => void;
   onViewportPersist: (viewport: CanvasViewport) => void;
-  onFilesDrop?: (files: File[], flowPosition: { x: number; y: number }) => void;
+  onFilesDrop?: (files: File[], flowPosition: { x: number; y: number }, targetId?: string) => void;
   onPasteText?: (text: string, flowPosition: { x: number; y: number }) => void;
   onPasteFigmaClipboard?: (
     payload: ParsedFigmaClipboardPayload & { fallbackImageFile?: File },
@@ -4252,7 +4276,10 @@ function CanvasSurface({
         (file) => classifyImportableFile(file.type, file.name) !== null,
       );
       if (!files.length) return;
-      onFilesDrop(files, flow);
+      const frame = event.target instanceof Element
+        ? event.target.closest<HTMLElement>("[data-image-drop-target]")
+        : null;
+      onFilesDrop(files, flow, frame?.dataset.imageDropTarget);
     },
     [onFilesDrop, onProjectFileDrop, screenToFlowPosition],
   );
@@ -5066,22 +5093,6 @@ function CanvasSurface({
       const clipboard = event.clipboardData;
       if (!clipboard) return;
 
-      const collectImageFiles = (): File[] => {
-        const collected: File[] = [];
-        for (const file of Array.from(clipboard.files ?? [])) {
-          if (file.type.startsWith("image/")) collected.push(file);
-        }
-        if (collected.length === 0) {
-          for (const item of Array.from(clipboard.items ?? [])) {
-            if (item.kind === "file" && item.type.startsWith("image/")) {
-              const file = item.getAsFile();
-              if (file) collected.push(file);
-            }
-          }
-        }
-        return collected;
-      };
-
       // 0a. Internal canvas copy/cut marker takes priority over self-exported Figma HTML
       // so Cmd+C -> Cmd+V inside ODB clones the canvas card instead of re-importing via Figma.
       const text = clipboard.getData("text/plain") || "";
@@ -5099,7 +5110,7 @@ function CanvasSurface({
       const htmlData = clipboard.getData("text/html") || "";
       const figmaPayload = htmlData ? extractFigmaClipboardPayload(htmlData) : null;
       if (figmaPayload && onPasteFigmaClipboard) {
-        const fallbackImageFile = collectImageFiles()[0];
+        const fallbackImageFile = clipboardImageFiles(clipboard)[0];
         event.preventDefault();
         onPasteFigmaClipboard(
           {
@@ -5112,7 +5123,7 @@ function CanvasSurface({
       }
 
       // 1. Pasted image / screenshot files
-      const imageFiles = collectImageFiles();
+      const imageFiles = clipboardImageFiles(clipboard);
       if (imageFiles.length > 0 && onFilesDrop) {
         event.preventDefault();
         onFilesDrop(imageFiles, resolvePasteFlowPoint());

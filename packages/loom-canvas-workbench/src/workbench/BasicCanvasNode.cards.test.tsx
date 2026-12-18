@@ -570,8 +570,9 @@ describe("All canvas card composers & silent submissions", () => {
     expect(onPatch).toHaveBeenCalledWith("sb-1", expect.objectContaining({ storyboardPrompt: "" }));
   });
 
-  it("Image follow-up card invokes direct image onGenerate (never main chat) and clears promptDraft", async () => {
+  async function renderSelectedImage(image: Partial<Parameters<typeof buildImageNode>[0]["image"]>) {
     const onGenerate = vi.fn().mockResolvedValue(undefined);
+    const onUploadReference = vi.fn(async (file: File) => ({ path: file.name }));
     const flowNode = buildImageNode({
       image: {
         id: "img-1",
@@ -580,6 +581,7 @@ describe("All canvas card composers & silent submissions", () => {
         x: 0,
         y: 0,
         status: "ready",
+        ...image,
       },
       callbacks: {
         onReplace: vi.fn(),
@@ -594,6 +596,7 @@ describe("All canvas card composers & silent submissions", () => {
         onAddToChat: vi.fn(),
         onSendAnnotatedToAI: vi.fn(),
         onAddConnectedNode: vi.fn(),
+        onUploadReference,
         onCropCommit: vi.fn(),
         onAnnotationCommit: vi.fn(),
       },
@@ -626,6 +629,40 @@ describe("All canvas card composers & silent submissions", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
+    return { onGenerate, onUploadReference };
+  }
+
+  it("shows imported inspiration as a material even when it has a seed prompt", async () => {
+    await renderSelectedImage({
+      chatSyncZone: "moodboard",
+      prompt: "海报",
+      ratio: "3:4",
+    });
+    expect(container.querySelector(".image-asset-media")).not.toBeNull();
+    expect(container.querySelector(".image-asset-prompt-composer")).toBeNull();
+    expect(container.querySelector("[data-image-drop-target]")).toBeNull();
+  });
+
+  it("keeps generated results editable and pastes image files into the focused composer", async () => {
+    const { onUploadReference } = await renderSelectedImage({
+      chatSyncZone: "moodboard",
+      assetKind: "generated",
+    });
+    const editor = container.querySelector('[data-composer-input="true"]')!;
+    const file = new File(["a"], "sample.png", { type: "image/png" });
+    const paste = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(paste, "clipboardData", { value: { files: [file] } });
+    await act(async () => {
+      editor.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      editor.dispatchEvent(paste);
+    });
+    expect(paste.defaultPrevented).toBe(true);
+    expect(onUploadReference).toHaveBeenCalledExactlyOnceWith(file);
+    expect(container.querySelector("[data-image-drop-target]")?.getAttribute("data-image-drop-target")).toBe("img-1");
+  });
+
+  it("Image follow-up card invokes direct image onGenerate (never main chat) and clears promptDraft", async () => {
+    const { onGenerate } = await renderSelectedImage({ assetKind: "generated" });
     const editor = container.querySelector<HTMLDivElement & { value?: string }>(
       '[data-composer-input="true"][aria-label="图片生成提示词"]',
     );

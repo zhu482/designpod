@@ -126,6 +126,7 @@ import type { CanvasArtifactLaunchRequest } from "./workbench/canvas-artifact";
 import { isCanvasArtifactFile, projectFileArtifactDescriptor } from "./workbench/canvas-artifact";
 import type { CanvasChildPlacementScene } from "./workbench/canvas-child-placement";
 import {
+  CHILD_CARD_GAP_X,
   collectVisibleCanvasObstacles,
   placeChildCardBesideParent,
   resolveVisibleParentAnchor,
@@ -4935,7 +4936,11 @@ function FlowHome({
     }
   }
 
-  async function addDroppedFilesToCanvas(files: File[], flowPosition: { x: number; y: number }) {
+  async function addDroppedFilesToCanvas(
+    files: File[],
+    flowPosition: { x: number; y: number },
+    targetId?: string,
+  ) {
     if (!files.length) return false;
     const context = getCanvasHostContext();
     const staged: Array<
@@ -5186,10 +5191,25 @@ function FlowHome({
       }
 
       if (!staged.length) return false;
+      if (getCanvasHostContext().projectId !== context.projectId)
+        throw new Error(shell.errors.projectSwitched);
+      const scene = buildChildPlacementScene();
+      // Recheck the target after upload. It may have been removed while reading files.
+      const target =
+        targetId && staged.every((entry) => entry.kind === "image")
+          ? resolveVisibleParentAnchor(scene, targetId)
+          : null;
       const positions = placeBatchCardsInGrid({
-        origin: flowPosition,
-        items: staged.map((entry) => ({ width: entry.width, height: entry.height })),
-        obstacles: collectVisibleCanvasObstacles(buildChildPlacementScene()),
+        origin: target
+          ? {
+              x: target.x - CHILD_CARD_GAP_X - Math.max(...staged.map((entry) => entry.width)),
+              y: target.y,
+            }
+          : flowPosition,
+        maxColumns: target ? 1 : undefined,
+        avoidSingleOverlap: Boolean(target),
+        items: staged,
+        obstacles: collectVisibleCanvasObstacles(scene),
       });
       const createdImages: WorkbenchImage[] = [];
       const createdBasicNodes: CanvasBasicNode[] = [];
@@ -5205,6 +5225,16 @@ function FlowHome({
       history.run(() => {
         if (createdImages.length) {
           setImages((current) => [...(Array.isArray(current) ? current : []), ...createdImages]);
+        }
+        if (target && targetId) {
+          setEdges((current) => [
+            ...current,
+            ...createdImages.map(({ id }) => ({
+              id: `e-${id}-${targetId}`,
+              source: id,
+              target: targetId,
+            })),
+          ]);
         }
         if (createdBasicNodes.length) {
           setBasicNodes((current) => [
@@ -7970,9 +8000,11 @@ function FlowHome({
           [instanceId]: { ...draft, attachments: [...draft.attachments, ...saved] },
         };
       });
+      const showsPreview = saved.some((file) => file.mimeType.startsWith("image/")) &&
+        instancesRef.current.some((item) => item.id === instanceId && item.kind === "visual");
       setFeedback((currentFeedback) => ({
         ...currentFeedback,
-        [instanceId]: shell.toasts.addedAttachments(saved.length),
+        [instanceId]: showsPreview ? "" : shell.toasts.addedAttachments(saved.length),
       }));
       return saved;
     } catch (error) {
@@ -11320,9 +11352,7 @@ function FlowHome({
           onNodePositionsCommit={onNodePositionsCommit}
           priorLayout={canvasPriorLayout}
           onPriorLayoutPersist={setCanvasPriorLayout}
-          onFilesDrop={(files, flowPosition) => {
-            void addDroppedFilesToCanvas(files, flowPosition);
-          }}
+          onFilesDrop={addDroppedFilesToCanvas}
           onPasteText={(text, flowPosition) => {
             addPastedTextCard(text, flowPosition);
           }}

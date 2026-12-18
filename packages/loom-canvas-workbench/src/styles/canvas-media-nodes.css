@@ -45,6 +45,14 @@
   background: var(--bg-muted);
   cursor: grab;
 }
+.canvas-workbench .image-asset-node.is-material.is-ready,
+.canvas-workbench .image-asset-node.is-material.is-ready .image-asset-frame {
+  background: transparent;
+  border-color: transparent;
+}
+.canvas-workbench .image-asset-node.is-material.is-ready:not(.is-selected) {
+  box-shadow: none;
+}
 .canvas-workbench .image-asset-media {
   display: block;
   width: 100%;

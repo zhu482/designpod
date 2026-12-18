@@ -91,6 +91,14 @@
   opacity: 0;
   pointer-events: none;
 }
+.canvas-workbench .image-reference-preview {
+  width: 72%;
+  height: 72%;
+  margin: auto;
+  object-fit: contain;
+  pointer-events: none;
+}
+
 .canvas-workbench .minimax-image-frame {
   position: relative;
   display: grid;
