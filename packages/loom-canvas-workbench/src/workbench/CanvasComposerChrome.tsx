@@ -100,6 +100,7 @@ export function CanvasComposerShell({
   className = '',
   ownerId,
   children,
+  onMouseDown,
   onPointerDown,
   onClick,
   onDoubleClick,

@@ -2351,7 +2351,7 @@
 }
 
 .rk-loom-stage .canvas-workbench .minimax-image-generator .minimax-image-frame,
-.rk-loom-stage .canvas-workbench .image-asset-node .image-asset-frame {
+.rk-loom-stage .canvas-workbench .image-asset-node:not(.is-material) .image-asset-frame {
   border-radius: 16px;
   border: 1px solid rgba(230, 231, 235, 0.65);
   background: var(--card, #ffffff);
@@ -2370,7 +2370,7 @@
 }
 
 .rk-loom-stage .canvas-workbench .minimax-image-generator:hover .minimax-image-frame,
-.rk-loom-stage .canvas-workbench .image-asset-node:hover .image-asset-frame {
+.rk-loom-stage .canvas-workbench .image-asset-node:not(.is-material):hover .image-asset-frame {
   border-color: rgba(230, 231, 235, 0.95);
 }
 

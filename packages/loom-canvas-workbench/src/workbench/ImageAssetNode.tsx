@@ -5,7 +5,7 @@ import {
   resolveImageEditVisualModel,
 } from './visual-model-routing';
 import { useCanvasImageModels } from '../platform/media-catalog';
-import { Crop, Download, FileText, Link2, MessageSquarePlus, Pencil, RefreshCw, RotateCw, SlidersHorizontal, Sparkles, Wand2 } from 'lucide-react';
+import { Crop, Download, FileText, ImagePlus, Link2, MessageSquarePlus, Pencil, RefreshCw, RotateCw, SlidersHorizontal, Sparkles, Wand2 } from 'lucide-react';
 import { CanvasCardMoreMenu } from './CanvasCardMoreMenu';
 import { CanvasSaveAssetButton } from './CanvasSaveAssetButton';
 import { ian } from '../locales/image-asset-node';
@@ -15,6 +15,7 @@ import React from 'react';
 import { ImageReferenceResourcePicker, type CanvasReferenceResource } from './ImageReferenceResourcePicker';
 import type { CanvasResultSnapshot } from '@designpod/canvas-contracts';
 import { isCanvasCardAspectMismatched, resolveImageAspectSize } from '@designpod/canvas-contracts/canvas-layout';
+import { pasteImageReferences } from './canvas-file-import';
 import { CanvasPreviewImage } from './CanvasPreviewImage';
 import { CanvasGeneratingWave } from './CanvasGeneratingWave';
 import {
@@ -256,6 +257,11 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
   } = data;
   const grouped = Boolean(image.groupId);
   const status = image.status === 'generating' || image.status === 'failed' ? image.status : 'ready';
+  // Imported inspiration may carry a seed prompt. Preserve generation controls
+  // for results and for existing work with attached inputs.
+  const material = image.chatSyncZone === 'moodboard' &&
+    !image.assetKind && !image.taskId && !image.sourceInstanceId && !image.parentImageId &&
+    !image.parentGroupId && !image.generationDraft?.references?.length && !data.linkedAttachments?.length;
   const canRetryImageTask = Boolean(
     (image.assetKind === 'cutout' && image.cutoutSourceImageId) ||
     (image.taskId && image.slotId),
@@ -520,8 +526,17 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
     trigger: () => runGeneratePrompt(promptDraft.trim() || image.prompt?.trim() || ''),
     isRunning: () => status === 'generating' || promptSubmitting,
     isStale: () => upstreamUpdated,
-    canRun: () => status === 'ready' && !promptSubmitting && (Boolean(promptDraft.trim() || image.prompt?.trim()) || linkedAttachments.length > 0),
+    canRun: () => !material && status === 'ready' && !promptSubmitting && (Boolean(promptDraft.trim() || image.prompt?.trim()) || linkedAttachments.length > 0),
   });
+
+  const canEdit = status === 'ready' && !cropping && !adjusting && !annotating && !rotating;
+
+  function addDownstream(kind: ImageConnectedNodeKind) {
+    onAddConnectedNode(image.id, kind, {
+      x: image.x, y: image.y, width: display.width, height: display.height,
+      ...(material && kind === 'image' ? { prompt: promptDraft, imageRatio: image.ratio } : {}),
+    });
+  }
 
   function markGroupHot() {
     if (!image.groupId) return;
@@ -535,7 +550,7 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
 
   return (
     <article
-      className={`image-asset-node is-${status} ${selected ? 'is-selected' : ''} ${grouped ? 'is-grouped' : ''}`}
+      className={`image-asset-node is-${status} ${material ? 'is-material' : ''} ${selected ? 'is-selected' : ''} ${grouped ? 'is-grouped' : ''}`}
       style={{ width: display.width }}
       onPointerEnter={markGroupHot}
       onPointerLeave={scheduleGroupCold}
@@ -572,17 +587,13 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
       {!cropping && !adjusting && !annotating && !rotating && (
         <CanvasNodeSourceHandle
           excludedKinds={excludedCanvasDownstreamKinds('image')}
-          onAddNode={kind => onAddConnectedNode(image.id, kind, {
-            x: image.x,
-            y: image.y,
-            width: display.width,
-            height: display.height,
-          })}
+          onAddNode={addDownstream}
         />
       )}
 
       <div
         className="image-asset-frame"
+        data-image-drop-target={!material && canEdit ? image.id : undefined}
         style={{ width: display.width, height: display.height }}
       >
         {(status === 'ready' || (status === 'generating' && Boolean(resolvedImageSrc))) && resolvedImageSrc ? (
@@ -641,7 +652,7 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
           />
         ) : null}
 
-        {selected && status === 'ready' && !cropping && !adjusting && !annotating && !rotating && (
+        {selected && canEdit && (
           <>
             <RotateCornerTriggers
               disabled={Boolean(cropSaving)}
@@ -651,6 +662,11 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
               }}
             />
             <div className="image-action-capsule nodrag nopan" onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
+              {material && !grouped && (
+                <Button variant="ghost" className="has-label" onClick={() => addDownstream('image')}>
+                  <ImagePlus size={16} aria-hidden="true" /><span>{ian().generateImage}</span>
+                </Button>
+              )}
               <Button variant="ghost" className="has-label loom-tooltip" data-tooltip={ian().cutoutTitle} aria-label={ian().cutout} disabled={cutoutBusy} onClick={() => onCutout(image.id)}>
                 <CutoutIcon /><span>{cutoutBusy ? ian().cuttingOut : ian().cutout}</span>
               </Button>
@@ -773,7 +789,7 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
         ) : null}
       </div>
 
-      {selected && status === 'ready' && resolvedImageSrc && !cropping && !adjusting && !annotating && !rotating && (
+      {!material && selected && canEdit && resolvedImageSrc && (
         <CanvasCardComposer
           ownerId={data.composerOwnerId || image.id}
           variant="image"
@@ -794,6 +810,9 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
                 ariaLabel={ian().promptAria}
                 className="loom-card-composer-editor"
                 onChange={inlineEditor.handleEditorChange}
+                onPaste={event => {
+                  if (!promptSubmitting) pasteImageReferences(event, uploadReferences);
+                }}
                 onKeyDown={event => {
                   if (event.nativeEvent.isComposing || event.keyCode === 229) return;
                   if (event.key === 'Enter' && !event.shiftKey) {
