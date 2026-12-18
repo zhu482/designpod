@@ -736,8 +736,20 @@ export const loomDesignSystemsApi = {
   get(id: string): Promise<{ ok: true; asset: DesignSystemAsset }> {
     return loomJsonFetch(`/api/loom/design-systems/${encodeURIComponent(id)}`);
   },
-  async extract(input: DesignSystemExtractInput): Promise<{ ok: true; asset: DesignSystemAsset }> {
-    const res = await loomJsonFetch<{ ok: true; asset: DesignSystemAsset }>(
+  async extract(
+    input: DesignSystemExtractInput,
+  ): Promise<{
+    ok: true;
+    asset: DesignSystemAsset;
+    extractedDepth?: "full" | "visual";
+    fallbackReason?: string;
+  }> {
+    const res = await loomJsonFetch<{
+      ok: true;
+      asset: DesignSystemAsset;
+      extractedDepth?: "full" | "visual";
+      fallbackReason?: string;
+    }>(
       "/api/loom/design-systems/extract",
       {
         method: "POST",
@@ -832,6 +844,16 @@ export function resolveInspirationImageUrl(raw: string | null | undefined): stri
 export const loomInspirationApi = {
   getCapabilities(): Promise<{ readonly ok: boolean; readonly visualGalleryEnabled: boolean }> {
     return loomJsonFetch("/api/loom/inspiration/capabilities");
+  },
+  getSchema(): Promise<{
+    readonly ok: boolean;
+    readonly version: string;
+    readonly channels: ReadonlyArray<{
+      readonly id: string;
+      readonly total: number;
+    }>;
+  }> {
+    return loomJsonFetch("/api/loom/inspiration/schema");
   },
   searchGallery(input: PromptGallerySearchInput = {}): Promise<PromptGallerySearchResponse> {
     const params = new URLSearchParams();

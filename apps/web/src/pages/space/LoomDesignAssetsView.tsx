@@ -888,6 +888,8 @@ export function LoomDesignAssetsView({
     setCreating(true);
     try {
       let created: DesignSystemAsset;
+      let extractedDepth: "full" | "visual" | undefined;
+      let fallbackReason: string | undefined;
       if (createMode === "url") {
         const cleanUrl = createUrl.trim();
         if (!/^https?:\/\//i.test(cleanUrl)) {
@@ -900,6 +902,8 @@ export function LoomDesignAssetsView({
           ...(createName.trim() ? { name: createName.trim() } : {}),
         });
         created = res.asset;
+        extractedDepth = res.extractedDepth;
+        fallbackReason = res.fallbackReason;
       } else if (createMode === "image") {
         if (!selectedFile) {
           throw new Error(t`Select a reference image first`);
@@ -914,6 +918,7 @@ export function LoomDesignAssetsView({
           ...(createName.trim() ? { name: createName.trim() } : {}),
         });
         created = res.asset;
+        extractedDepth = res.extractedDepth;
       } else {
         if (!createMarkdown.trim()) {
           throw new Error(t`Paste or upload DESIGN.md content`);
@@ -925,6 +930,7 @@ export function LoomDesignAssetsView({
         created = res.asset;
       }
 
+      const wasDeepRequested = createMode === "url" && captureMode === "deep";
       setShowCreateModal(false);
       resetCreateModal();
       cachedDesignSystemsList = null;
@@ -932,9 +938,17 @@ export function LoomDesignAssetsView({
       await loadList(false, true);
       savedScrollTopRef.current = 0;
       setSelectedAsset(created);
-      toast.success(
-        t`Design system "${created.name}" created and scored ${created.audit.totalScore}/100`,
-      );
+      if (wasDeepRequested && extractedDepth !== "full") {
+        toast.warning(
+          fallbackReason
+            ? t`Design system "${created.name}" created as visual spec (deep synthesis fell back: ${fallbackReason})`
+            : t`Design system "${created.name}" created as visual spec (connect a default multimodal model for full multi-act extraction)`,
+        );
+      } else {
+        toast.success(
+          t`Design system "${created.name}" created and scored ${created.audit.totalScore}/100`,
+        );
+      }
     } catch (err) {
       setCreateError(err instanceof Error ? err.message : t`Failed to extract or import`);
     } finally {

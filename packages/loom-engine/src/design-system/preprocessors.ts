@@ -1316,14 +1316,26 @@ export async function extractWebDeepCaptureViaAgentBrowser(
       }
       if (options?.deepFramesDir) {
         mkdirSync(options.deepFramesDir, { recursive: true });
+        // Promote lazy images to eager before scrolling so deep viewport frames never capture blank placeholders.
+        await run([
+          "eval",
+          `(() => { for (const img of document.querySelectorAll('img')) { img.setAttribute('loading', 'eager'); const ds = img.getAttribute('data-src') || img.getAttribute('data-lazy-src'); if (ds && (!img.src || img.src.startsWith('data:'))) img.src = ds; } return 'ok'; })()`,
+        ]).catch(() => undefined);
         const totalH = Math.max(900, structure?.scrollHeight ?? 3200);
         const maxScroll = Math.max(0, totalH - 900);
         const scrollStops =
           maxScroll > 300 ? [0.33, 0.66, 1.0].map((r) => Math.round(maxScroll * r)) : [];
+        let curY = 0;
         for (let i = 0; i < scrollStops.length; i += 1) {
           const y = scrollStops[i]!;
+          const midY = Math.round((curY + y) / 2);
+          if (midY > curY + 200) {
+            await run(["eval", `window.scrollTo(0, ${midY})`]);
+            await run(["wait", "200"]);
+          }
           await run(["eval", `window.scrollTo(0, ${y})`]);
-          await run(["wait", "550"]);
+          await run(["wait", "800"]);
+          curY = y;
           const fp = join(options.deepFramesDir, `frame_${i + 1}.png`);
           await run(["screenshot", fp]);
           if (existsSync(fp)) framePaths.push(fp);

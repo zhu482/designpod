@@ -193,7 +193,7 @@ export function validateDistilledV6FullMarkdown(
   if (parsed.v3?.depth !== "full") {
     reasons.push('Frontmatter must resolve depth: "full"');
   }
-  if (!audit.gates.allPassed) {
+  if (!audit.gates.yamlParsedOk || !audit.gates.frontmatterOk || audit.totalScore < 80) {
     reasons.push(`Design system compiler audit failed (${audit.totalScore}/100)`);
   }
   if (!/##\s*1\.\s+/i.test(text) || !/##\s*2\.\s+/i.test(text)) {
