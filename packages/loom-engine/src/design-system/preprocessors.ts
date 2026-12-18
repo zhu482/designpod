@@ -14,6 +14,7 @@ import type {
   DesignSystemModality,
   DesignSystemSpecIR,
 } from "@designpod/canvas-contracts/design-system";
+import { resolveAgentBrowserBin } from "../browser/agent-browser-service.js";
 import { contrastHex, hexToRgb, mixHex, rgbToHex } from "./compiler.js";
 import { resolveFfmpegBinary } from "../web-design/video-hydrator.js";
 
@@ -1265,11 +1266,12 @@ export async function extractWebDeepCaptureViaAgentBrowser(
 ): Promise<WebDeepCaptureResult> {
   const start = Date.now();
   const isDeep = options?.captureMode === "deep";
+  const browserBin = resolveAgentBrowserBin();
   const sessionId = `loom-ds-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   const run = async (args: string[]): Promise<{ ok: boolean; stdout: string; stderr: string }> => {
     try {
       const { stdout, stderr } = await execFileAsync(
-        "agent-browser",
+        browserBin,
         ["--session", sessionId, ...args],
         { encoding: "utf8", timeout: 22_000, maxBuffer: 8 * 1024 * 1024 },
       );
