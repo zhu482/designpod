@@ -769,7 +769,7 @@ describe("LoomCanvasCardInlinePreview", () => {
     expect(card?.dataset.cardKind).toBe("sketch");
     expect(card?.textContent).toContain("2026 年终述职逻辑图");
 
-    // Clicking the preview stage opens MediaLightbox
+    // Clicking the preview stage opens WhiteboardLightbox with white paper stage and zoom controls
     act(() => {
       container
         .querySelector<HTMLButtonElement>('button[aria-label="Preview 2026 年终述职逻辑图"]')
@@ -777,10 +777,36 @@ describe("LoomCanvasCardInlinePreview", () => {
     });
     const dialog = document.querySelector('[role="dialog"]');
     expect(dialog).not.toBeNull();
+    const stage = dialog?.querySelector<HTMLElement>(
+      '[data-testid="loom-whiteboard-lightbox-stage"]',
+    );
+    expect(stage?.className).toContain("bg-white");
     expect(dialog?.querySelector("img")?.getAttribute("src")).toMatch(/^data:image\/svg\+xml/);
     expect(dialog?.querySelector<HTMLAnchorElement>("a[download]")?.getAttribute("download")).toBe(
       "2026 年终述职逻辑图.svg",
     );
+
+    const readout = dialog?.querySelector<HTMLButtonElement>(
+      '[data-testid="loom-whiteboard-lightbox-zoom-readout"]',
+    );
+    expect(readout?.textContent).toBe("100%");
+    act(() => {
+      dialog?.querySelector<HTMLButtonElement>('button[aria-label="Zoom in"]')?.click();
+    });
+    expect(readout?.textContent).toBe("125%");
+    act(() => {
+      dialog?.querySelector<HTMLButtonElement>('button[aria-label="Zoom out"]')?.click();
+    });
+    expect(readout?.textContent).toBe("100%");
+    act(() => {
+      stage?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    });
+    expect(readout?.textContent).toBe("180%");
+    const fitButton = [...dialog!.querySelectorAll("button")].find(
+      (btn) => btn.textContent?.trim() === "Fit to view",
+    );
+    act(() => fitButton?.click());
+    expect(readout?.textContent).toBe("100%");
 
     // Close dialog via View on canvas
     const locateButton = [...dialog!.querySelectorAll("button")].find((btn) =>

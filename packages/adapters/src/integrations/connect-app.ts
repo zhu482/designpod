@@ -21,7 +21,17 @@ import { isCuratedAppConnected } from "../tools/tool-search/curated-app-source.j
 import { loadOrganizationReconnectCheck } from "./connection-context.js";
 import { DEFAULT_CONNECTOR_ID } from "./connector-registry.js";
 
-const RECENT_MESSAGES = 50;
+const THREAD_PENDING_DEDUPE_WINDOW = 12;
+
+export interface ConnectAppOptions {
+  /**
+   * When true, returns the validated `app_connect` block without publishing a standalone
+   * mid-turn message so the run can commit it atomically at the footer of its final reply.
+   */
+  readonly deferCommit?: boolean;
+  /** `app_connect` blocks already queued for the current run (checked for dedupe). */
+  readonly pendingBlocks?: readonly Extract<MessageBlock, { kind: "app_connect" }>[];
+}
 
 /** Catalog data is the only source of card content; serialize dedupe with the message write. */
 export async function connectApp(
@@ -31,6 +41,7 @@ export async function connectApp(
   target: { id: string; spaceId: string; threadId: string; botId: string },
   app: unknown,
   effectId: string,
+  options?: ConnectAppOptions,
 ) {
   if (typeof app !== "string" || !app.trim() || app.length > 100) {
     return { error: "Provide an app name or slug of at most 100 characters." };
@@ -143,6 +154,46 @@ export async function connectApp(
     matchConnectorId = connectorId;
     matchProviderSlug = curated.id;
   }
+  const matchesPendingBlock = (candidate: MessageBlock): boolean =>
+    matchesAppConnection(candidate, matchConnectorId, matchProviderSlug, DEFAULT_CONNECTOR_ID) &&
+    candidate.status === "pending" &&
+    candidate.organizationConnectionId === block.organizationConnectionId;
+
+  if (options?.deferCommit) {
+    if (options.pendingBlocks?.some(matchesPendingBlock)) {
+      return {
+        status: "pending" as const,
+        message: reconnect
+          ? "Connection card already queued for this reply. The saved connection gives this app no tools, so wait for the user to reconnect it."
+          : "Connection card already queued for this reply. Wait for the user to connect the app.",
+      };
+    }
+    const recentBotMessages = await deps.prisma.message.findMany({
+      where: { threadId: target.threadId, role: "bot" },
+      select: { id: true, blocks: true },
+      orderBy: { createdAt: "desc" },
+      take: THREAD_PENDING_DEDUPE_WINDOW,
+    });
+    const alreadyPendingInThread = recentBotMessages.some((message) =>
+      storedMessageBlocks(message).some(matchesPendingBlock),
+    );
+    if (alreadyPendingInThread) {
+      return {
+        status: "pending" as const,
+        message: reconnect
+          ? "Connection card already shown above in this conversation. The saved connection gives this app no tools, so wait for the user to reconnect it."
+          : "Connection card already shown above in this conversation. Do not repeat it; wait for the user to connect the app.",
+      };
+    }
+    return {
+      status: "pending" as const,
+      block,
+      message: reconnect
+        ? "Connection card will appear below your reply. The saved connection gives this app no tools, so the user must reconnect it. Wait for them to do so."
+        : "Connection card will appear below your reply. Wait for the user to connect the app.",
+    };
+  }
+
   const committed = await deps.prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT id FROM threads WHERE id = ${target.threadId} FOR UPDATE`;
     const nonce = `connect-app:${effectId}`;
@@ -151,29 +202,17 @@ export async function connectApp(
       select: { id: true },
     });
     if (replayed) return null;
-    // A later request needs a card tied to its own run, even when the app is the same.
+    // Thread-level single active pending card: reuse an unconnected card already visible in recent
+    // conversation instead of spamming duplicate cards across consecutive turns.
     const recent = await tx.message.findMany({
-      where: { threadId: target.threadId, runId: target.id },
+      where: { threadId: target.threadId, role: "bot" },
       select: { id: true, blocks: true },
       orderBy: { createdAt: "desc" },
-      take: RECENT_MESSAGES,
+      take: THREAD_PENDING_DEDUPE_WINDOW,
     });
-    if (
-      recent.some((message) =>
-        storedMessageBlocks(message).some(
-          (candidate) =>
-            matchesAppConnection(
-              candidate,
-              matchConnectorId,
-              matchProviderSlug,
-              DEFAULT_CONNECTOR_ID,
-            ) &&
-            candidate.status === "pending" &&
-            candidate.organizationConnectionId === block.organizationConnectionId,
-        ),
-      )
-    )
+    if (recent.some((message) => storedMessageBlocks(message).some(matchesPendingBlock))) {
       return null;
+    }
     const message = await createThreadMessageInTransaction(tx, {
       threadId: target.threadId,
       botId: target.botId,
@@ -200,7 +239,7 @@ export async function connectApp(
     );
   const shown = committed ? "Connection card shown." : "Connection card already shown.";
   return {
-    status: "pending",
+    status: "pending" as const,
     message: reconnect
       ? `${shown} The saved connection gives this app no tools, so the user must reconnect it. Wait for them to do so.`
       : `${shown} Wait for the user to connect the app.`,

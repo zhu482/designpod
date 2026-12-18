@@ -26,9 +26,31 @@ export interface CdpSessionDriverOptions {
   readonly ownClient?: boolean;
 }
 
+export interface CdpStepVisualEvent {
+  readonly phase: "before" | "after";
+  readonly stepIndex: number;
+  readonly totalSteps: number;
+  readonly step: BrowserBatchStep;
+  readonly x: number;
+  readonly y: number;
+  readonly targetBox?: {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+  };
+  readonly gesture: "move" | "click" | "type" | "scroll" | "scan";
+}
+
 interface ResolvedPoint {
   readonly x: number;
   readonly y: number;
+  readonly box?: {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+  };
   readonly found: boolean;
 }
 
@@ -208,7 +230,12 @@ export class CdpSessionDriver implements DesignBrowserTarget {
 
   async act(
     steps: readonly BrowserBatchStep[],
-    options?: { readonly includeSnapshot?: boolean; readonly returnErrorReport?: boolean },
+    options?: {
+      readonly includeSnapshot?: boolean;
+      readonly returnErrorReport?: boolean;
+      readonly onStepVisual?: (event: CdpStepVisualEvent) => void | Promise<void>;
+      readonly stepPacingMs?: number;
+    },
   ): Promise<{
     readonly completed: number;
     readonly total: number;
@@ -226,7 +253,12 @@ export class CdpSessionDriver implements DesignBrowserTarget {
     for (let i = 0; i < steps.length; i += 1) {
       const step = steps[i]!;
       try {
-        await this.#executeStep(step);
+        await this.#executeStep(step, {
+          stepIndex: i,
+          totalSteps: steps.length,
+          onStepVisual: options?.onStepVisual,
+          stepPacingMs: options?.stepPacingMs ?? 0,
+        });
         completed += 1;
       } catch (err) {
         if (!options?.returnErrorReport) {
@@ -336,10 +368,47 @@ export class CdpSessionDriver implements DesignBrowserTarget {
     }
   }
 
-  async #executeStep(step: BrowserBatchStep): Promise<void> {
+  async #pace(ms: number): Promise<void> {
+    if (ms <= 0) return;
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, ms);
+    });
+  }
+
+  async #executeStep(
+    step: BrowserBatchStep,
+    visual?: {
+      readonly stepIndex: number;
+      readonly totalSteps: number;
+      readonly onStepVisual?: (event: CdpStepVisualEvent) => void | Promise<void>;
+      readonly stepPacingMs: number;
+    },
+  ): Promise<void> {
+    const emit = async (
+      phase: "before" | "after",
+      x: number,
+      y: number,
+      gesture: CdpStepVisualEvent["gesture"],
+      targetBox?: CdpStepVisualEvent["targetBox"],
+    ) => {
+      if (!visual?.onStepVisual) return;
+      await visual.onStepVisual({
+        phase,
+        stepIndex: visual.stepIndex,
+        totalSteps: visual.totalSteps,
+        step,
+        x,
+        y,
+        ...(targetBox ? { targetBox } : {}),
+        gesture,
+      });
+    };
+
     switch (step.action) {
       case "click": {
         const pt = await this.#locateTarget(step.target);
+        await emit("before", pt.x, pt.y, "click", pt.box);
+        if (visual?.stepPacingMs) await this.#pace(visual.stepPacingMs);
         await this.#send("Input.dispatchMouseEvent", {
           type: "mouseMoved",
           x: pt.x,
@@ -359,33 +428,51 @@ export class CdpSessionDriver implements DesignBrowserTarget {
           button: "left",
           clickCount: 1,
         });
+        if (visual?.stepPacingMs) await this.#pace(Math.round(visual.stepPacingMs * 0.6));
+        await emit("after", pt.x, pt.y, "click", pt.box);
         return;
       }
       case "hover": {
         const pt = await this.#locateTarget(step.target);
+        await emit("before", pt.x, pt.y, "move", pt.box);
         await this.#send("Input.dispatchMouseEvent", {
           type: "mouseMoved",
           x: pt.x,
           y: pt.y,
         });
+        if (visual?.stepPacingMs) await this.#pace(visual.stepPacingMs);
+        await emit("after", pt.x, pt.y, "move", pt.box);
         return;
       }
       case "fill": {
         const selector = targetToSelector(step.target);
-        const focused = await this.#evaluateValue<boolean>(`(() => {
+        const targetInfo = await this.#evaluateValue<ResolvedPoint>(`(() => {
           const el = document.querySelector(${JSON.stringify(selector)});
-          if (!el) return false;
+          if (!el) return { x: 0, y: 0, found: false };
           el.scrollIntoView({ block: "center", inline: "center" });
           el.focus();
           if (${JSON.stringify(step.clear !== false)} && "value" in el) {
             el.value = "";
             el.dispatchEvent(new Event("input", { bubbles: true }));
           }
-          return true;
+          const rect = el.getBoundingClientRect();
+          return {
+            x: Math.round(rect.left + rect.width / 2),
+            y: Math.round(rect.top + rect.height / 2),
+            box: {
+              x: Math.round(rect.left),
+              y: Math.round(rect.top),
+              width: Math.round(rect.width),
+              height: Math.round(rect.height),
+            },
+            found: true,
+          };
         })()`);
-        if (!focused) {
+        if (!targetInfo?.found) {
           throw new Error(`Element not found for fill: ${step.target}`);
         }
+        await emit("before", targetInfo.x, targetInfo.y, "type", targetInfo.box);
+        if (visual?.stepPacingMs) await this.#pace(visual.stepPacingMs);
         if (step.value) {
           await this.#send("Input.insertText", { text: step.value });
         }
@@ -396,26 +483,44 @@ export class CdpSessionDriver implements DesignBrowserTarget {
           el.dispatchEvent(new Event("change", { bubbles: true }));
           return true;
         })()`);
+        await emit("after", targetInfo.x, targetInfo.y, "type", targetInfo.box);
         return;
       }
       case "select": {
         const selector = targetToSelector(step.target);
-        const ok = await this.#evaluateValue<boolean>(`(() => {
+        const targetInfo = await this.#evaluateValue<ResolvedPoint>(`(() => {
           const el = document.querySelector(${JSON.stringify(selector)});
-          if (!el || el.tagName.toLowerCase() !== "select") return false;
+          if (!el || el.tagName.toLowerCase() !== "select") return { x: 0, y: 0, found: false };
+          el.scrollIntoView({ block: "center", inline: "center" });
+          const rect = el.getBoundingClientRect();
           el.value = ${JSON.stringify(step.value)};
           el.dispatchEvent(new Event("input", { bubbles: true }));
           el.dispatchEvent(new Event("change", { bubbles: true }));
-          return true;
+          return {
+            x: Math.round(rect.left + rect.width / 2),
+            y: Math.round(rect.top + rect.height / 2),
+            box: {
+              x: Math.round(rect.left),
+              y: Math.round(rect.top),
+              width: Math.round(rect.width),
+              height: Math.round(rect.height),
+            },
+            found: true,
+          };
         })()`);
-        if (!ok) {
+        if (!targetInfo?.found) {
           throw new Error(`Select element not found: ${step.target}`);
         }
+        await emit("before", targetInfo.x, targetInfo.y, "click", targetInfo.box);
+        if (visual?.stepPacingMs) await this.#pace(visual.stepPacingMs);
+        await emit("after", targetInfo.x, targetInfo.y, "click", targetInfo.box);
         return;
       }
       case "press": {
+        let pt: ResolvedPoint = { x: 640, y: 360, found: true };
         if (step.target) {
-          const pt = await this.#locateTarget(step.target);
+          pt = await this.#locateTarget(step.target);
+          await emit("before", pt.x, pt.y, "type", pt.box);
           await this.#send("Input.dispatchMouseEvent", {
             type: "mousePressed",
             x: pt.x,
@@ -430,6 +535,8 @@ export class CdpSessionDriver implements DesignBrowserTarget {
             button: "left",
             clickCount: 1,
           });
+        } else {
+          await emit("before", pt.x, pt.y, "type");
         }
         const def = KEY_DEFINITIONS[step.key];
         const keyPayload: Record<string, unknown> = {
@@ -440,6 +547,8 @@ export class CdpSessionDriver implements DesignBrowserTarget {
         };
         await this.#send("Input.dispatchKeyEvent", { type: "keyDown", ...keyPayload });
         await this.#send("Input.dispatchKeyEvent", { type: "keyUp", ...keyPayload });
+        if (visual?.stepPacingMs) await this.#pace(Math.round(visual.stepPacingMs * 0.5));
+        await emit("after", pt.x, pt.y, "type", pt.box);
         return;
       }
       case "scroll": {
@@ -448,6 +557,10 @@ export class CdpSessionDriver implements DesignBrowserTarget {
         const dx = dir === "right" ? amount : dir === "left" ? -amount : 0;
         const dy = dir === "down" ? amount : dir === "up" ? -amount : 0;
         const selector = step.target ? targetToSelector(step.target) : "";
+        const scrollX = 640;
+        const scrollY = dir === "up" ? 280 : 520;
+        await emit("before", scrollX, scrollY, "scroll");
+        if (visual?.stepPacingMs) await this.#pace(Math.round(visual.stepPacingMs * 0.5));
         await this.#evaluateValue<boolean>(`(() => {
           const target = ${JSON.stringify(selector)}
             ? document.querySelector(${JSON.stringify(selector)})
@@ -459,13 +572,17 @@ export class CdpSessionDriver implements DesignBrowserTarget {
           window.scrollBy({ left: ${dx}, top: ${dy}, behavior: "instant" });
           return true;
         })()`);
+        if (visual?.stepPacingMs) await this.#pace(Math.round(visual.stepPacingMs * 0.6));
+        await emit("after", scrollX, scrollY, "scroll");
         return;
       }
       case "wait": {
         const ms = Math.max(10, Math.min(10_000, Math.round(step.ms ?? 300)));
+        await emit("before", 640, 360, "scan");
         await new Promise<void>((resolve) => {
           setTimeout(resolve, ms);
         });
+        await emit("after", 640, 360, "scan");
       }
     }
   }
@@ -507,7 +624,7 @@ export class CdpSessionDriver implements DesignBrowserTarget {
     };
   }
 
-  async #locateTarget(rawTarget: string): Promise<{ readonly x: number; readonly y: number }> {
+  async #locateTarget(rawTarget: string): Promise<ResolvedPoint> {
     const selector = targetToSelector(rawTarget);
     const point = await this.#evaluateValue<ResolvedPoint>(`(() => {
       const el = document.querySelector(${JSON.stringify(selector)});
@@ -517,13 +634,19 @@ export class CdpSessionDriver implements DesignBrowserTarget {
       return {
         x: Math.round(rect.left + rect.width / 2),
         y: Math.round(rect.top + rect.height / 2),
+        box: {
+          x: Math.round(rect.left),
+          y: Math.round(rect.top),
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+        },
         found: rect.width > 0 && rect.height > 0,
       };
     })()`);
     if (!point?.found) {
       throw new Error(`Interactive target not found or not visible: ${rawTarget}`);
     }
-    return { x: point.x, y: point.y };
+    return point;
   }
 
   async #readPageIdentity(): Promise<{ readonly url: string; readonly title: string }> {

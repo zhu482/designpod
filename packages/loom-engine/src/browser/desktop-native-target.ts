@@ -16,6 +16,7 @@ import {
   stripBrowserSessionSpacePrefix,
 } from "@designpod/canvas-contracts/browser-protocol";
 import type { CdpCommandTransport, CdpSendOptions } from "./cdp-client.js";
+import type { CdpStepVisualEvent } from "./cdp-session-driver.js";
 import { CdpSessionDriver } from "./cdp-session-driver.js";
 
 export interface DesktopBridgeDescriptor {
@@ -52,6 +53,8 @@ export interface DesktopBridgeSessionState {
   readonly canGoBack: boolean;
   readonly canGoForward: boolean;
   readonly viewportMode?: BrowserViewportMode;
+  readonly viewportWidth?: number;
+  readonly viewportHeight?: number;
   readonly loadError: string | null;
   readonly controlMode?: "idle" | "ai" | "user";
   readonly aiActivity?: DesktopBridgeAiActivity | null;
@@ -356,7 +359,12 @@ export class ElectronNativeTarget implements DesignBrowserTarget {
 
   act(
     steps: readonly BrowserBatchStep[],
-    options?: { readonly includeSnapshot?: boolean; readonly returnErrorReport?: boolean },
+    options?: {
+      readonly includeSnapshot?: boolean;
+      readonly returnErrorReport?: boolean;
+      readonly onStepVisual?: (event: CdpStepVisualEvent) => void | Promise<void>;
+      readonly stepPacingMs?: number;
+    },
   ): Promise<{
     readonly completed: number;
     readonly total?: number;

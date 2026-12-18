@@ -317,7 +317,7 @@ describe("BrowserCanvasNode detail-tab screenshot pinning", () => {
         "data:image/png;base64,NATIVE_SHOT_1",
       );
 
-      // AI drives the same native WebContentsView and pushes live activity via onState
+      // AI drives the same native WebContentsView and pushes live activity + cursor via onState
       captureMock.mockResolvedValueOnce({
         base64: "NATIVE_AI_SHOT_2",
         title: "Linear Features",
@@ -332,19 +332,34 @@ describe("BrowserCanvasNode detail-tab screenshot pinning", () => {
           canGoBack: true,
           canGoForward: false,
           viewportMode: "desktop",
+          viewportWidth: 1440,
+          viewportHeight: 900,
           loadError: null,
           controlMode: "ai",
           aiActivity: {
             active: true,
-            action: "act",
+            actionKind: "click",
             label: "AI clicking Features",
             updatedAt: Date.now() + 1000,
+            cursor: {
+              x: 420,
+              y: 180,
+              targetBox: { x: 360, y: 160, width: 120, height: 40 },
+              gesture: "click",
+              seq: 1,
+            },
           },
         });
         await new Promise((r) => setTimeout(r, 40));
       });
 
       expect(container.textContent).toContain("AI acting");
+      expect(container.querySelector(".basic-browser-ai-cursor")).toBeTruthy();
+      expect(container.querySelector(".basic-browser-ai-target-box")).toBeTruthy();
+      expect(container.querySelector(".basic-browser-ai-ripple")).toBeTruthy();
+      expect(container.querySelector<HTMLImageElement>("img")?.getAttribute("src")).toBe(
+        "data:image/png;base64,NATIVE_AI_SHOT_2",
+      );
       expect(MockEventSource.instances).toHaveLength(0);
       expect(fetchMock).not.toHaveBeenCalled();
 

@@ -71,6 +71,7 @@ export async function createReplyState(
     pendingToolNames: [],
     toolCalls: [],
     activatedSkills: [],
+    pendingAppConnectBlocks: [],
     toolOutcomes: new Map(),
     toolStepCalls: new Map(),
     keptResultChars: 0,

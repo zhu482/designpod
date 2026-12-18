@@ -28,6 +28,7 @@ import {
 import type { LoomLocale } from "../locale-utils.js";
 import { pickLoomText, resolveLoomLocale } from "../locale-utils.js";
 import { compressOversizedReferenceImage } from "../media/media-service.js";
+import type { CdpStepVisualEvent } from "./cdp-session-driver.js";
 import type { DesktopBridgeDescriptor } from "./desktop-native-target.js";
 import {
   DesktopNativeBridgeClient,
@@ -498,6 +499,104 @@ export class LoomAgentBrowserService {
     );
   }
 
+  #buildNativeCursor(
+    session: InternalSession,
+    x: number,
+    y: number,
+    gesture: NonNullable<LoomBrowserAiCursor["gesture"]>,
+    targetBox?: LoomBrowserAiCursor["targetBox"],
+  ): LoomBrowserAiCursor {
+    session.cursorSeq += 1;
+    return {
+      x: Math.round(x),
+      y: Math.round(y),
+      ...(targetBox ? { targetBox } : {}),
+      gesture,
+      seq: session.cursorSeq,
+    };
+  }
+
+  #nativeStepLabel(
+    session: InternalSession,
+    step: BrowserBatchStep,
+    stepIndex?: number,
+    totalSteps?: number,
+  ): string {
+    const prefix =
+      typeof stepIndex === "number" && typeof totalSteps === "number" && totalSteps > 1
+        ? `(${stepIndex + 1}/${totalSteps}) `
+        : "";
+    if (step.action === "click") {
+      const name = this.#describeTarget(session, step.target);
+      return `${prefix}${
+        name
+          ? pickLoomText(session.locale, `正在点击「${name}」`, `Clicking "${name}"`)
+          : pickLoomText(session.locale, "正在点击元素", "Clicking element")
+      }`;
+    }
+    if (step.action === "hover") {
+      const name = this.#describeTarget(session, step.target);
+      return `${prefix}${
+        name
+          ? pickLoomText(session.locale, `正在悬停「${name}」`, `Hovering "${name}"`)
+          : pickLoomText(session.locale, "正在悬停元素", "Hovering element")
+      }`;
+    }
+    if (step.action === "fill") {
+      const name = this.#describeTarget(session, step.target);
+      return `${prefix}${
+        name
+          ? pickLoomText(session.locale, `正在输入「${name}」`, `Typing into "${name}"`)
+          : pickLoomText(session.locale, "正在输入内容", "Typing text")
+      }`;
+    }
+    if (step.action === "select") {
+      const name = this.#describeTarget(session, step.target);
+      return `${prefix}${
+        name
+          ? pickLoomText(session.locale, `正在选择「${name}」`, `Selecting "${name}"`)
+          : pickLoomText(session.locale, "正在选择选项", "Selecting option")
+      }`;
+    }
+    if (step.action === "press") {
+      return `${prefix}${pickLoomText(session.locale, `正在按键 ${step.key}`, `Pressing ${step.key}`)}`;
+    }
+    if (step.action === "scroll") {
+      return `${prefix}${
+        step.direction === "up"
+          ? pickLoomText(session.locale, "正在向上浏览页面", "Scrolling up")
+          : step.direction === "down"
+            ? pickLoomText(session.locale, "正在向下浏览页面", "Scrolling down")
+            : pickLoomText(session.locale, "正在滑动页面", "Scrolling page")
+      }`;
+    }
+    return `${prefix}${pickLoomText(session.locale, "正在等待页面…", "Waiting for page…")}`;
+  }
+
+  #nativeStepPacingMs(): number {
+    if (process.env.VITEST === "true" || process.env.NODE_ENV === "test") return 0;
+    return 180;
+  }
+
+  #createNativeStepVisualHandler(
+    session: InternalSession,
+    target: ElectronNativeTarget,
+  ): (event: CdpStepVisualEvent) => Promise<void> {
+    return async (ev) => {
+      const label = this.#nativeStepLabel(session, ev.step, ev.stepIndex, ev.totalSteps);
+      const gesture = ev.phase === "after" && ev.gesture === "click" ? "move" : ev.gesture;
+      await target
+        .setAiStatus("ai", {
+          active: true,
+          actionKind: ev.step.action,
+          label,
+          updatedAt: Date.now(),
+          cursor: this.#buildNativeCursor(session, ev.x, ev.y, gesture, ev.targetBox),
+        })
+        .catch(() => undefined);
+    };
+  }
+
   #scheduleNativeAiIdle(session: InternalSession, target: ElectronNativeTarget): void {
     if (session.aiIdleTimer) {
       clearTimeout(session.aiIdleTimer);
@@ -513,7 +612,7 @@ export class LoomAgentBrowserService {
           return null;
         })
         .catch(() => undefined);
-    }, 4_000);
+    }, 2_500);
   }
 
   async #assertNativeAiMayControl(
@@ -542,6 +641,8 @@ export class LoomAgentBrowserService {
       canGoBack?: boolean;
       canGoForward?: boolean;
       viewportMode?: BrowserViewportMode;
+      viewportWidth?: number;
+      viewportHeight?: number;
       loadError?: string | null;
       controlMode?: LoomBrowserControlMode;
     } | null,
@@ -551,6 +652,14 @@ export class LoomAgentBrowserService {
       ? normalizeBrowserViewportMode(nativeState.viewportMode, session.state.viewportMode)
       : session.state.viewportMode;
     const preset = BROWSER_VIEWPORT_PRESETS[mode];
+    const width =
+      typeof nativeState.viewportWidth === "number" && nativeState.viewportWidth > 0
+        ? Math.round(nativeState.viewportWidth)
+        : preset.width;
+    const height =
+      typeof nativeState.viewportHeight === "number" && nativeState.viewportHeight > 0
+        ? Math.round(nativeState.viewportHeight)
+        : preset.height;
     return this.#updateState(session, {
       url: nativeState.url ?? session.state.url,
       title: nativeState.title ?? session.state.title,
@@ -558,8 +667,8 @@ export class LoomAgentBrowserService {
       canGoBack: Boolean(nativeState.canGoBack),
       canGoForward: Boolean(nativeState.canGoForward),
       viewportMode: mode,
-      viewportWidth: preset.width,
-      viewportHeight: preset.height,
+      viewportWidth: width,
+      viewportHeight: height,
       loadError: nativeState.loadError ?? null,
       active: Boolean(nativeState.url),
       ...(nativeState.controlMode ? { controlMode: nativeState.controlMode } : {}),
@@ -1484,26 +1593,45 @@ export class LoomAgentBrowserService {
             await assertOutboundHttpUrl(assertSafeHttpUrl(normalized, session.locale))
           ).toString();
           if (isAi) {
+            const vw = session.state.viewportWidth || 1280;
+            const vh = session.state.viewportHeight || 800;
             await nativeTarget
               .setAiStatus("ai", {
                 active: true,
                 actionKind: "open",
                 label: pickLoomText(session.locale, "AI 正在打开网页…", "AI is opening webpage…"),
                 updatedAt: Date.now(),
+                cursor: this.#buildNativeCursor(session, vw * 0.5, vh * 0.16, "move"),
               })
               .catch(() => undefined);
           }
           const loaded = await nativeTarget.navigate(safeUrl, {
             ...(input.mode ? { mode: normalizeBrowserViewportMode(input.mode) } : {}),
           });
-          if (isAi) {
-            this.#scheduleNativeAiIdle(session, nativeTarget);
-          }
           const nativeState = await nativeTarget.getState();
-          return this.#syncStateFromNative(
+          const synced = this.#syncStateFromNative(
             session,
             nativeState ?? { url: loaded.url, title: loaded.title },
           );
+          if (isAi) {
+            const vw = synced.viewportWidth || 1280;
+            const vh = synced.viewportHeight || 800;
+            await nativeTarget
+              .setAiStatus("ai", {
+                active: true,
+                actionKind: "open",
+                label: pickLoomText(
+                  session.locale,
+                  "页面已打开，AI 正在查看…",
+                  "Page loaded, AI is inspecting…",
+                ),
+                updatedAt: Date.now(),
+                cursor: this.#buildNativeCursor(session, vw * 0.5, vh * 0.26, "scan"),
+              })
+              .catch(() => undefined);
+            this.#scheduleNativeAiIdle(session, nativeTarget);
+          }
+          return synced;
         }
         if (input.action === "back") await nativeTarget.back();
         else if (input.action === "forward") await nativeTarget.forward();
@@ -1819,6 +1947,8 @@ export class LoomAgentBrowserService {
           );
         }
         if (isAi) {
+          const vw = nativeState.viewportWidth || session.state.viewportWidth || 1280;
+          const vh = nativeState.viewportHeight || session.state.viewportHeight || 800;
           await nativeTarget
             .setAiStatus("ai", {
               active: true,
@@ -1831,6 +1961,7 @@ export class LoomAgentBrowserService {
                   )
                 : pickLoomText(session.locale, "正在截取页面画面…", "Capturing page screenshot…"),
               updatedAt: Date.now(),
+              cursor: this.#buildNativeCursor(session, vw * 0.54, vh * 0.34, "scan"),
             })
             .catch(() => undefined);
         }
@@ -1928,12 +2059,15 @@ export class LoomAgentBrowserService {
           );
         }
         if (isAi) {
+          const vw = nativeState.viewportWidth || session.state.viewportWidth || 1280;
+          const vh = nativeState.viewportHeight || session.state.viewportHeight || 800;
           await nativeTarget
             .setAiStatus("ai", {
               active: true,
               actionKind: "collect",
               label: pickLoomText(session.locale, "正在采集页面内容…", "Collecting page content…"),
               updatedAt: Date.now(),
+              cursor: this.#buildNativeCursor(session, vw * 0.52, vh * 0.42, "scan"),
             })
             .catch(() => undefined);
         }
@@ -2177,12 +2311,15 @@ export class LoomAgentBrowserService {
           );
         }
         if (isAi) {
+          const vw = nativeState.viewportWidth || session.state.viewportWidth || 1280;
+          const vh = nativeState.viewportHeight || session.state.viewportHeight || 800;
           await nativeTarget
             .setAiStatus("ai", {
               active: true,
               actionKind: "snapshot",
               label: pickLoomText(session.locale, "正在识别页面元素…", "Inspecting page elements…"),
               updatedAt: Date.now(),
+              cursor: this.#buildNativeCursor(session, vw * 0.44, vh * 0.28, "scan"),
             })
             .catch(() => undefined);
         }
@@ -2334,31 +2471,11 @@ export class LoomAgentBrowserService {
             ),
           );
         }
-        const label =
-          action.kind === "click"
-            ? pickLoomText(session.locale, "AI 正在点击元素…", "AI is clicking element…")
-            : action.kind === "fill" || action.kind === "type"
-              ? pickLoomText(session.locale, "AI 正在输入内容…", "AI is typing…")
-              : action.kind === "press"
-                ? pickLoomText(
-                    session.locale,
-                    `AI 正在按键 ${action.key}`,
-                    `AI pressing ${action.key}`,
-                  )
-                : action.kind === "scroll"
-                  ? pickLoomText(session.locale, "AI 正在滚动浏览…", "AI is scrolling…")
-                  : pickLoomText(session.locale, "AI 正在等待页面…", "AI is waiting…");
-        await nativeTarget
-          .setAiStatus("ai", {
-            active: true,
-            actionKind: action.kind,
-            label,
-            updatedAt: Date.now(),
-          })
-          .catch(() => undefined);
-
         const step = toBatchStep(action);
-        const result = await nativeTarget.act([step]);
+        const result = await nativeTarget.act([step], {
+          onStepVisual: this.#createNativeStepVisualHandler(session, nativeTarget),
+          stepPacingMs: this.#nativeStepPacingMs(),
+        });
         this.#scheduleNativeAiIdle(session, nativeTarget);
         const afterState = await nativeTarget.getState();
         return this.#syncStateFromNative(
@@ -2551,23 +2668,12 @@ export class LoomAgentBrowserService {
             ),
           );
         }
-        await nativeTarget
-          .setAiStatus("ai", {
-            active: true,
-            actionKind: clampedActions[0]?.kind ?? "click",
-            label: pickLoomText(
-              session.locale,
-              `AI 正在连续执行 ${clampedActions.length} 步操作…`,
-              `AI running ${clampedActions.length} browser steps…`,
-            ),
-            updatedAt: Date.now(),
-          })
-          .catch(() => undefined);
-
         const batchSteps = clampedActions.map(toBatchStep);
         const result = await nativeTarget.act(batchSteps, {
           includeSnapshot: Boolean(options?.includeSnapshot),
           returnErrorReport: true,
+          onStepVisual: this.#createNativeStepVisualHandler(session, nativeTarget),
+          stepPacingMs: this.#nativeStepPacingMs(),
         });
         this.#scheduleNativeAiIdle(session, nativeTarget);
         const afterState = await nativeTarget.getState();

@@ -105,6 +105,11 @@ const { ipcRenderer } = require("electron");
   let inspectorHud = null;
   let inspectorActions = null;
   let inspectorBanner = null;
+  let aiBox = null;
+  let aiCursor = null;
+  let aiRipple = null;
+  let aiTag = null;
+  let lastAiRippleSeq = -1;
   let inspectorMode = false;
   let inspectedEl = null;
   let pinnedInspectedEl = null;
@@ -387,6 +392,15 @@ const { ipcRenderer } = require("electron");
       .loom-inspect-hud { position: fixed; display: none; pointer-events: none; max-width: 360px; padding: 4px 8px; border-radius: 7px; background: rgba(20,21,24,0.92); color: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 6px 18px rgba(0,0,0,0.2); z-index: 2147483646; }
       .loom-inspect-actions { height: 34px; border-radius: 11px; padding: 4px 6px; gap: 4px; z-index: 2147483647; }
       .loom-inspect-banner { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); display: none; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 999px; background: rgba(20,21,24,0.9); color: #ffffff; font-size: 11.5px; font-weight: 500; pointer-events: none; box-shadow: 0 6px 20px rgba(0,0,0,0.18); z-index: 2147483647; }
+      .loom-ai-box { position: fixed; display: none; pointer-events: none; box-sizing: border-box; border: 1.5px solid #141518; background: rgba(20,21,24,0.08); box-shadow: 0 0 0 1.5px rgba(255,255,255,0.88), 0 6px 18px rgba(20,21,24,0.12); border-radius: 6px; transition: left 150ms cubic-bezier(0.22,1,0.36,1), top 150ms cubic-bezier(0.22,1,0.36,1), width 150ms cubic-bezier(0.22,1,0.36,1), height 150ms cubic-bezier(0.22,1,0.36,1); z-index: 2147483644; }
+      .loom-ai-cursor { position: fixed; display: none; pointer-events: none; transform: translate(-4px, -3px); transition: left 170ms cubic-bezier(0.22,1,0.36,1), top 170ms cubic-bezier(0.22,1,0.36,1); z-index: 2147483647; }
+      .loom-ai-pointer { display: block; width: 26px; height: 26px; filter: drop-shadow(0 3px 8px rgba(0,0,0,0.28)); }
+      .loom-ai-ripple { position: absolute; left: 4px; top: 3px; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 999px; border: 2px solid #141518; box-shadow: 0 0 0 1.5px rgba(255,255,255,0.9); opacity: 0; pointer-events: none; }
+      .loom-ai-ripple.is-pulse { animation: loomAiRipple 480ms cubic-bezier(0.16,1,0.3,1) forwards; }
+      @keyframes loomAiRipple { 0% { transform: scale(0.5); opacity: 0.95; } 100% { transform: scale(3.4); opacity: 0; } }
+      .loom-ai-tag { position: absolute; left: 18px; top: 18px; padding: 3px 8px; border-radius: 999px; background: rgba(20,21,24,0.92); color: #ffffff; border: 1px solid rgba(255,255,255,0.2); font-size: 11px; font-weight: 500; line-height: 1.25; white-space: nowrap; max-width: 200px; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 6px 16px rgba(0,0,0,0.22); }
+      .loom-ai-tag.is-flip-x { left: auto; right: 12px; }
+      .loom-ai-tag.is-flip-y { top: auto; bottom: 22px; }
       @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
     `;
 
@@ -555,6 +569,27 @@ const { ipcRenderer } = require("electron");
     });
     inspectorActions.append(cropSectionBtn, tokenBtn);
 
+    aiBox = document.createElement("div");
+    aiBox.className = "loom-ai-box";
+    aiCursor = document.createElement("div");
+    aiCursor.className = "loom-ai-cursor";
+    aiRipple = document.createElement("span");
+    aiRipple.className = "loom-ai-ripple";
+    const ptrSvg = document.createElementNS(SVG_NS, "svg");
+    ptrSvg.setAttribute("class", "loom-ai-pointer");
+    ptrSvg.setAttribute("viewBox", "0 0 24 24");
+    ptrSvg.setAttribute("fill", "none");
+    const ptrPath = document.createElementNS(SVG_NS, "path");
+    ptrPath.setAttribute("d", "M4.5 3.5L19.5 11.4L12.6 13.4L10.3 20.1L4.5 3.5Z");
+    ptrPath.setAttribute("fill", "#141518");
+    ptrPath.setAttribute("stroke", "#FFFFFF");
+    ptrPath.setAttribute("stroke-width", "2.2");
+    ptrPath.setAttribute("stroke-linejoin", "round");
+    ptrSvg.appendChild(ptrPath);
+    aiTag = document.createElement("span");
+    aiTag.className = "loom-ai-tag";
+    aiCursor.append(aiRipple, ptrSvg, aiTag);
+
     shadow.append(
       style,
       imageBadge,
@@ -563,6 +598,8 @@ const { ipcRenderer } = require("electron");
       inspectorHud,
       inspectorActions,
       inspectorBanner,
+      aiBox,
+      aiCursor,
     );
     container.appendChild(host);
   }
@@ -845,6 +882,57 @@ const { ipcRenderer } = require("electron");
     },
     true,
   );
+
+  function aiGestureText(gesture) {
+    if (gesture === "click") return IS_ZH ? "AI 点击" : "AI Click";
+    if (gesture === "type") return IS_ZH ? "AI 输入" : "AI Type";
+    if (gesture === "scroll") return IS_ZH ? "AI 滚动" : "AI Scroll";
+    if (gesture === "scan") return IS_ZH ? "AI 查看" : "AI Inspect";
+    return IS_ZH ? "AI 移动" : "AI Move";
+  }
+
+  function renderAiCursor(payload) {
+    const cur = payload?.active ? payload.cursor : null;
+    if (!cur || typeof cur.x !== "number" || typeof cur.y !== "number") {
+      if (aiBox) aiBox.style.display = "none";
+      if (aiCursor) aiCursor.style.display = "none";
+      return;
+    }
+    ensureMounted();
+    if (!aiCursor || !aiBox || !aiTag || !aiRipple) return;
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 800;
+    const x = clamp(Math.round(cur.x), 4, Math.max(4, vw - 4));
+    const y = clamp(Math.round(cur.y), 4, Math.max(4, vh - 4));
+    if (cur.targetBox && cur.targetBox.width > 0 && cur.targetBox.height > 0) {
+      aiBox.style.left = `${Math.max(0, Math.round(cur.targetBox.x))}px`;
+      aiBox.style.top = `${Math.max(0, Math.round(cur.targetBox.y))}px`;
+      aiBox.style.width = `${Math.max(8, Math.round(cur.targetBox.width))}px`;
+      aiBox.style.height = `${Math.max(8, Math.round(cur.targetBox.height))}px`;
+      aiBox.style.display = "block";
+    } else {
+      aiBox.style.display = "none";
+    }
+    aiCursor.style.left = `${x}px`;
+    aiCursor.style.top = `${y}px`;
+    aiCursor.style.display = "block";
+    aiTag.textContent =
+      typeof payload.label === "string" && payload.label.trim()
+        ? payload.label.trim().slice(0, 32)
+        : aiGestureText(cur.gesture);
+    aiTag.classList.toggle("is-flip-x", x > vw * 0.72);
+    aiTag.classList.toggle("is-flip-y", y > vh * 0.8);
+    if (cur.gesture === "click" && cur.seq !== lastAiRippleSeq) {
+      lastAiRippleSeq = cur.seq;
+      aiRipple.classList.remove("is-pulse");
+      void aiRipple.offsetWidth;
+      aiRipple.classList.add("is-pulse");
+    }
+  }
+
+  ipcRenderer.on("__loom_browser_ai_cursor__", (_event, payload) => {
+    renderAiCursor(payload);
+  });
 
   window.addEventListener(
     "scroll",

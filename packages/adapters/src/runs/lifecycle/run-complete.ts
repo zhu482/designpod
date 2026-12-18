@@ -336,9 +336,14 @@ async function finalReply(ctx: RunContext) {
   // A member a group message named nobody for may end silently with the sentinel, a placeholder
   // such as a lone dot, or nothing at all, as long as it did no work: tool steps or a posted
   // message are still shown.
+  const pendingAppConnectBlocks = ctx.state.handedOff
+    ? []
+    : (reply.pendingAppConnectBlocks ?? []);
+  const hasPendingAppConnect = pendingAppConnectBlocks.length > 0;
   const groupSilentEnd =
     ctx.groupReplyOptional &&
     !ctx.allowSilentEmptyRun &&
+    !hasPendingAppConnect &&
     (isNoResponseReply(reply.assembled, reply.messageSegments) ||
       isPlaceholderReply(reply.assembled, reply.messageSegments) ||
       !(reply.assembled.trim() || reply.messageSegments.length)) &&
@@ -357,25 +362,36 @@ async function finalReply(ctx: RunContext) {
         : stripStrayNoResponse(reply.assembled, reply.messageSegments);
   let completionBlocks = silentReply.blocks;
   if (!silentReply.assembled || isBackgroundRunTrigger(run.trigger)) {
-    // Mid-turn progress already posted durable chat messages; skip the empty
-    // "…" fallback so we do not add a junk final bubble.
+    // Mid-turn progress or deferred app_connect cards already provide durable reply output;
+    // skip the empty "…" fallback so we do not add a junk final bubble.
     completionBlocks = completionMessageSegments(completionBlocks, {
       allowSilentEmpty:
-        ctx.allowSilentEmptyRun || reply.publishedMidTurnUserMessage || groupSilentEnd,
+        ctx.allowSilentEmptyRun ||
+        reply.publishedMidTurnUserMessage ||
+        hasPendingAppConnect ||
+        groupSilentEnd,
       emptyResponseText: ctx.emptyResponseText,
       suppressOutput: ctx.state.handedOff || isBackgroundRunTrigger(run.trigger),
-      skipEmptyFallback: reply.publishedTerminalSubagent || reply.publishedMidTurnUserMessage,
+      skipEmptyFallback:
+        reply.publishedTerminalSubagent ||
+        reply.publishedMidTurnUserMessage ||
+        hasPendingAppConnect,
     });
   }
-  const blocks = ctx.state.handedOff
+  const baseBlocks = ctx.state.handedOff
     ? []
     : withActivatedSkills(
         finalBlocksAfterMidTurnProgress(
           redactBlocks(completionBlocks, ctx.secrets),
-          reply.publishedMidTurnUserMessage || runAllowsSilentEmpty(run.trigger),
+          reply.publishedMidTurnUserMessage ||
+            hasPendingAppConnect ||
+            runAllowsSilentEmpty(run.trigger),
         ),
         reply.activatedSkills,
       );
+  // Commit deferred app_connect cards atomically at the footer of the final turn message
+  // so they always appear beneath the explanation with zero mid-turn flash or layout jump.
+  const blocks = hasPendingAppConnect ? [...baseBlocks, ...pendingAppConnectBlocks] : baseBlocks;
   const text = ctx.state.handedOff
     ? ""
     : redactSecrets(completionNotificationBody(silentReply.assembled, blocks), ctx.secrets);
@@ -387,6 +403,7 @@ async function finalReply(ctx: RunContext) {
   // failure, not a successful delegated summary.
   if (
     !ctx.state.handedOff &&
+    !hasPendingAppConnect &&
     !silentReply.assembled.trim() &&
     emptyDelegatedToolTurnShouldFail(completionBlocks)
   ) {

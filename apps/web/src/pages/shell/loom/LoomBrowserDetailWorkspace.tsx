@@ -355,7 +355,7 @@ export function LoomBrowserDetailWorkspace({
 
   const lastCapturedSyncUrlRef = useRef("");
   const syncMeta = useCallback(
-    (next: BrowserSessionState, options?: { captureFrame?: boolean }) => {
+    (next: BrowserSessionState, options?: { captureFrame?: boolean; force?: boolean }) => {
       if (!next.url && !next.title) return;
       onMetaChangeRef.current?.({
         title: next.title || formatCompactUrl(next.url) || coreT`Browser`,
@@ -381,7 +381,7 @@ export function LoomBrowserDetailWorkspace({
       if (options?.captureFrame && nativeBrowser) {
         const targetUrl = next.url;
         const captureKey = `${targetUrl}::${Date.now() >> 11}`;
-        if (lastCapturedSyncUrlRef.current === captureKey) return;
+        if (!options.force && lastCapturedSyncUrlRef.current === captureKey) return;
         lastCapturedSyncUrlRef.current = captureKey;
         void nativeBrowser
           .capture(sessionId, false)
@@ -900,7 +900,7 @@ export function LoomBrowserDetailWorkspace({
       lastNativeSyncRef.current = null;
       const snapshotState = stateRef.current;
       if (snapshotState.url) {
-        syncMeta(snapshotState, { captureFrame: true });
+        syncMeta(snapshotState, { captureFrame: true, force: true });
       }
       void nativeBrowser.sync({ sessionId, visible: false });
     };

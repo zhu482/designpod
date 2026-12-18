@@ -2,6 +2,7 @@ import { isExecutableBrowserCliId, listConnectedAppCliIds } from "@designpod/stu
 import {
   findCuratedApp,
   getActiveCuratedAppCatalog,
+  isPublicMarketingAppUrl,
   matchCuratedAppsByMentions,
   matchCuratedAppsByUrls,
   normalizeCuratedEndpoint,
@@ -74,15 +75,26 @@ export async function loadConnectedCuratedApps(
 }
 
 /**
- * Emits a per-turn hint when the user's message includes URLs OR explicit brand mentions belonging
- * to catalog apps that are not yet connected, so the model pops `connect_app` inline right away.
+ * Emits a neutral per-turn capability note when the user's OWN message includes private workspace
+ * deep links or brand mentions belonging to unconnected catalog apps. Never coerces `connect_app`
+ * for public website design references or casual mentions.
  */
+function stripPublicMarketingUrls(text: string): string {
+  return text.replace(/https?:\/\/[^\s<>"'`)\]}]+/gi, (raw) => {
+    try {
+      return isPublicMarketingAppUrl(new URL(raw)) ? " " : raw;
+    } catch {
+      return raw;
+    }
+  });
+}
+
 export function buildUnconnectedAppHint(
-  promptText: string,
+  userPromptText: string,
   connected: ConnectedCuratedAppsState,
 ): string | undefined {
-  const urlMatches = matchCuratedAppsByUrls(promptText);
-  const mentionMatches = matchCuratedAppsByMentions(promptText);
+  const urlMatches = matchCuratedAppsByUrls(userPromptText, undefined, { deepLinksOnly: true });
+  const mentionMatches = matchCuratedAppsByMentions(stripPublicMarketingUrls(userPromptText));
   const urlMatchIds = new Set(urlMatches.map((entry) => entry.id));
 
   const seen = new Set<string>();
@@ -100,16 +112,17 @@ export function buildUnconnectedAppHint(
   if (hasUrl) {
     return [
       "<unconnected_app_hint>",
-      `The user shared link(s) for curated catalog app(s) not yet connected: ${summary}.`,
-      `Call connect_app with app="${first.id}" right away so the user can install or sign in directly in chat, then wait for them to finish instead of scraping the link with web_fetch.`,
+      `The user shared private workspace link(s) for supported app(s) not yet connected: ${summary}.`,
+      `If the task requires reading or modifying data inside that workspace, call connect_app with app="${first.id}" instead of scraping it with web_fetch. Do NOT call connect_app if the user only wants to inspect a public webpage design.`,
       "</unconnected_app_hint>",
     ].join("\n");
   }
 
   return [
     "<unconnected_app_hint>",
-    `The user asked about or mentioned curated catalog app(s) supported by DesignPod that are NOT yet connected in this workspace: ${summary}.`,
-    `Confirm support briefly AND call connect_app with app="${first.id}" right now in this same turn so an interactive setup/connection card appears inline in chat for the user to configure immediately (do not only tell them in text that it is unconnected).`,
+    `DesignPod supports these catalog app(s) (currently unconnected in this workspace): ${summary}.`,
+    `Call connect_app with app="${first.id}" ONLY when the user explicitly asks to connect/set it up, asks whether DesignPod supports connecting it, or asks you to read/write their private data, issues, or documents inside it.`,
+    `Do NOT call connect_app when the user is merely referencing that brand/website for visual design inspiration, extracting/editing a DESIGN.md, or discussing the product generally.`,
     "</unconnected_app_hint>",
   ].join("\n");
 }

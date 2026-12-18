@@ -151,6 +151,8 @@ interface DesktopNativeBrowserState {
   canGoBack: boolean;
   canGoForward: boolean;
   viewportMode?: "mobile" | "tablet" | "desktop";
+  viewportWidth?: number;
+  viewportHeight?: number;
   loadError: string | null;
   controlMode?: "idle" | "ai" | "user";
   aiActivity?: BrowserAiActivity | null;
@@ -302,7 +304,10 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
   const serverUrlRef = useRef<string>("");
   const lastServerSyncUrlRef = useRef<string>("");
   const nativeCaptureInFlightRef = useRef(false);
+  const pendingNativeCaptureRef = useRef<string | null>(null);
   const lastNativeCaptureRef = useRef<{ key: string; at: number }>({ key: "", at: 0 });
+  const viewportSizeRef = useRef({ width: initialPreset.width, height: initialPreset.height });
+  viewportSizeRef.current = { width: state.viewportWidth, height: state.viewportHeight };
   const nativeBrowser = getDesktopNativeBrowser();
 
   const mergeNativeState = useCallback(
@@ -314,6 +319,14 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
             ? "desktop"
             : prev.viewportMode;
       const preset = BROWSER_VIEWPORT_PRESETS[nextMode];
+      const viewportWidth =
+        typeof next.viewportWidth === "number" && next.viewportWidth >= 20
+          ? Math.round(next.viewportWidth)
+          : preset.width;
+      const viewportHeight =
+        typeof next.viewportHeight === "number" && next.viewportHeight >= 20
+          ? Math.round(next.viewportHeight)
+          : preset.height;
       return {
         ...prev,
         url: next.url,
@@ -322,8 +335,8 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
         canGoBack: next.canGoBack,
         canGoForward: next.canGoForward,
         viewportMode: nextMode,
-        viewportWidth: preset.width,
-        viewportHeight: preset.height,
+        viewportWidth,
+        viewportHeight,
         loadError: next.loadError,
         active: Boolean(next.url),
         ...(next.controlMode ? { controlMode: next.controlMode } : {}),
@@ -333,20 +346,26 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
     [],
   );
 
+  const refreshNativeThumbnailRef = useRef<(reasonKey?: string) => Promise<void>>(async () => {});
   const refreshNativeThumbnail = useCallback(
     async (reasonKey?: string) => {
       if (!nativeBrowser) return;
       const now = Date.now();
       const key = reasonKey || "";
-      if (nativeCaptureInFlightRef.current) return;
+      const isUrgent = key.startsWith("force:") || key.startsWith("ai:");
+      if (nativeCaptureInFlightRef.current) {
+        pendingNativeCaptureRef.current = key || "force:trailing";
+        return;
+      }
       if (
+        !isUrgent &&
         key &&
         lastNativeCaptureRef.current.key === key &&
-        now - lastNativeCaptureRef.current.at < 400
+        now - lastNativeCaptureRef.current.at < 300
       ) {
         return;
       }
-      if (now - lastNativeCaptureRef.current.at < 250 && !key.startsWith("force:")) {
+      if (!isUrgent && now - lastNativeCaptureRef.current.at < 180) {
         return;
       }
       nativeCaptureInFlightRef.current = true;
@@ -357,19 +376,26 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
         const src = shot.base64.startsWith("data:")
           ? shot.base64
           : `data:image/png;base64,${shot.base64}`;
-        setLiveFrame((prev) => ({
+        const dims = viewportSizeRef.current;
+        setLiveFrame({
           src,
-          width: prev?.width || BROWSER_VIEWPORT_PRESETS[initialMode].width,
-          height: prev?.height || BROWSER_VIEWPORT_PRESETS[initialMode].height,
-        }));
+          width: dims.width || BROWSER_VIEWPORT_PRESETS[initialMode].width,
+          height: dims.height || BROWSER_VIEWPORT_PRESETS[initialMode].height,
+        });
       } catch {
         // Ignore transient offscreen capture errors while the view is still loading
       } finally {
         nativeCaptureInFlightRef.current = false;
+        const pending = pendingNativeCaptureRef.current;
+        if (pending !== null) {
+          pendingNativeCaptureRef.current = null;
+          void refreshNativeThumbnailRef.current(pending);
+        }
       }
     },
     [initialMode, nativeBrowser, sessionId],
   );
+  refreshNativeThumbnailRef.current = refreshNativeThumbnail;
 
   const flashNotice = useCallback((msg: string) => {
     notifyCanvasToast(msg);
@@ -601,7 +627,10 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
         setAddressDraft(formatCompactUrl(next.url));
       }
       if (next.url && !next.loading) {
-        const captureKey = `${next.url}|${next.controlMode ?? "idle"}|${next.aiActivity?.updatedAt ?? 0}`;
+        const captureKey =
+          next.controlMode === "ai"
+            ? `ai:${next.aiActivity?.cursor?.seq ?? next.aiActivity?.updatedAt ?? Date.now()}`
+            : `force:state-${Date.now()}`;
         void refreshNativeThumbnail(captureKey);
       }
     });
@@ -612,11 +641,10 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
     let cancelled = false;
     void (async () => {
       const cachedDetail = getLoomBrowserSyncEntry(sessionId);
-      if (cachedDetail && cachedDetail.source === "detail" && cachedDetail.url) {
-        applyDetailSync(cachedDetail);
-        return;
-      }
       if (nativeBrowser) {
+        if (cachedDetail && cachedDetail.source === "detail" && cachedDetail.url) {
+          applyDetailSync(cachedDetail);
+        }
         try {
           const remote = nativeBrowser.getState ? await nativeBrowser.getState(sessionId) : null;
           if (cancelled) return;
@@ -629,7 +657,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
             if (!editingAddressRef.current) setAddressDraft(formatCompactUrl(remote.url));
             if (remote.url) autoLoadedUrlRef.current = remote.url;
             if (remote.url && !remote.loading) {
-              void refreshNativeThumbnail(`hydrate:${remote.url}`);
+              void refreshNativeThumbnail(`force:hydrate-${Date.now()}`);
             }
             return;
           }
@@ -640,6 +668,10 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
         } catch {
           // Ignore transient native hydration error
         }
+        return;
+      }
+      if (cachedDetail && cachedDetail.source === "detail" && cachedDetail.url) {
+        applyDetailSync(cachedDetail);
         return;
       }
       try {
@@ -694,6 +726,15 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
   const controlModeRef = useRef(state.controlMode);
   controlModeRef.current = state.controlMode;
   const streamActive = pageVisible && (nearby || state.controlMode === "ai");
+  const prevStreamActiveRef = useRef(streamActive);
+
+  // Refresh native card preview when the card returns to view (e.g. switching back from Detail Tab)
+  useEffect(() => {
+    const becameActive = streamActive && !prevStreamActiveRef.current;
+    prevStreamActiveRef.current = streamActive;
+    if (!becameActive || !nativeBrowser || !state.url || state.loading) return;
+    void refreshNativeThumbnail(`force:visible-${Date.now()}`);
+  }, [nativeBrowser, refreshNativeThumbnail, state.loading, state.url, streamActive]);
 
   // Subscribe once per active session to SSE live frame stream (web-only; desktop uses native WebContentsView)
   useEffect(() => {

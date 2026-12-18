@@ -14,7 +14,21 @@ describe("buildUnconnectedAppHint", () => {
     expect(hint).toContain("<unconnected_app_hint>");
     expect(hint).toContain('MasterGo (app="mastergo")');
     expect(hint).toContain('Feishu (app="feishu")');
-    expect(hint).toContain('Call connect_app with app="mastergo"');
+    expect(hint).toContain('call connect_app with app="mastergo"');
+  });
+
+  it("ignores public marketing homepages like https://linear.app shared for design inspiration", () => {
+    const empty = {
+      mcpEndpoints: new Set<string>(),
+      mcpSlugs: new Set<string>(),
+      cliIds: new Set<string>(),
+    };
+    expect(buildUnconnectedAppHint("帮我分析 https://linear.app 官网设计规范", empty)).toBeUndefined();
+    expect(
+      buildUnconnectedAppHint("参考 https://linear.app/features 的暗色质感做落地页", empty),
+    ).toBeUndefined();
+    const deep = buildUnconnectedAppHint("看下这个 issue https://linear.app/acme/issue/ENG-42", empty);
+    expect(deep).toContain('Linear (app="linear")');
   });
 
   it("returns undefined once the matching app is connected", () => {
@@ -43,7 +57,8 @@ describe("buildUnconnectedAppHint", () => {
     });
     expect(hint).toContain("<unconnected_app_hint>");
     expect(hint).toContain('MasterGo (app="mastergo")');
-    expect(hint).toContain('call connect_app with app="mastergo" right now');
+    expect(hint).toContain('Call connect_app with app="mastergo" ONLY when');
+    expect(hint).toContain("Do NOT call connect_app when");
   });
 
   it("skips mention hint once already connected and ignores generic words", () => {

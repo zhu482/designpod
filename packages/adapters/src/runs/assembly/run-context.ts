@@ -155,6 +155,12 @@ export interface ReplyState {
   }[];
   /** Skills verified as active during this run (prompt expansion, taught skill, or `skill_read`). */
   activatedSkills?: string[];
+  /**
+   * Actionable `app_connect` cards requested by `connect_app` during this run.
+   * Committed atomically at the footer of the final turn reply so cards never flash above
+   * in-flight progress and jump underneath afterward.
+   */
+  pendingAppConnectBlocks: Extract<MessageBlock, { kind: "app_connect" }>[];
   /** How each finished call ended, by execution id. */
   toolOutcomes: Map<string, ToolStepOutcome>;
   /** What each call that shows as its own step was called with and returned, by execution id. */

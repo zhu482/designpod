@@ -34,6 +34,7 @@ const ReplySnapshotSchema = z.object({
   steeringResets: z.number().optional(),
   lastSteeringResetAt: z.number().optional(),
   turnStartedAtMs: z.number().optional(),
+  pendingAppConnectBlocks: z.array(MessageBlock).optional(),
 });
 export type ReplySnapshot = z.infer<typeof ReplySnapshotSchema>;
 
@@ -78,6 +79,9 @@ export function snapshotReply(reply: ReplyState): ReplySnapshot {
       lastSteeringResetAt: reply.lastSteeringResetAt,
     }),
     turnStartedAtMs: reply.turnStartedAtMs,
+    ...(reply.pendingAppConnectBlocks.length > 0 && {
+      pendingAppConnectBlocks: reply.pendingAppConnectBlocks,
+    }),
   };
 }
 
@@ -97,8 +101,21 @@ export function restoreReply(reply: ReplyState, saved: unknown, runId: string): 
     );
     return;
   }
-  const { latestScreenshot, toolOutcomes, toolStepCalls, version: _, ...rest } = parsed.data;
+  const {
+    latestScreenshot,
+    toolOutcomes,
+    toolStepCalls,
+    pendingAppConnectBlocks,
+    version: _,
+    ...rest
+  } = parsed.data;
   Object.assign(reply, rest);
+  if (pendingAppConnectBlocks) {
+    reply.pendingAppConnectBlocks = pendingAppConnectBlocks.filter(
+      (block): block is Extract<MessageBlock, { kind: "app_connect" }> =>
+        block.kind === "app_connect",
+    );
+  }
   reply.toolOutcomes = new Map(toolOutcomes);
   reply.toolStepCalls = new Map(toolStepCalls);
   const mimeType = latestScreenshot && storedImageMimeType(latestScreenshot.mimeType);

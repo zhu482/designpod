@@ -1,5 +1,5 @@
-import { useLingui } from "@lingui/react/macro";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@designpod/ui-web";
+import { useLingui } from "@lingui/react/macro";
 import { Download, X } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 
@@ -26,6 +26,8 @@ export interface MediaLightboxProps {
   footer?: ReactNode;
   /** Optional data-testid placed on the DialogContent popup. */
   testId?: string;
+  /** Use a wider viewport stage suited for diagrams and whiteboards. */
+  wide?: boolean;
   /** The media node (<img>, <video>, or custom picture loader). */
   children: ReactNode;
 }
@@ -50,6 +52,7 @@ export function MediaLightbox({
   stageOverlay,
   footer,
   testId,
+  wide = false,
   children,
 }: MediaLightboxProps) {
   const { t } = useLingui();
@@ -67,7 +70,11 @@ export function MediaLightbox({
             onClose();
           }
         }}
-        className="flex h-[min(90vh,56rem)] w-[min(94vw,68rem)] max-w-none flex-col gap-3 border-0 bg-transparent p-0 text-white shadow-none ring-0 sm:max-w-none"
+        className={
+          wide
+            ? "flex h-[min(92vh,58rem)] w-[min(95vw,76rem)] max-w-none flex-col gap-3 border-0 bg-transparent p-0 text-white shadow-none ring-0 sm:max-w-none"
+            : "flex h-[min(90vh,56rem)] w-[min(94vw,68rem)] max-w-none flex-col gap-3 border-0 bg-transparent p-0 text-white shadow-none ring-0 sm:max-w-none"
+        }
       >
         <DialogTitle className="sr-only">{title}</DialogTitle>
 

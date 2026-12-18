@@ -36,7 +36,7 @@ import {
   ZoomIn as ZoomInIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { encodeLoomAgentFileUrl, loomProjectsApi } from "../../lib/loom/loom-api-client";
 import {
   useLoomCanvasContext,
@@ -457,6 +457,221 @@ function MediaLightbox({
   );
 }
 
+const WHITEBOARD_MIN_ZOOM = 0.4;
+const WHITEBOARD_MAX_ZOOM = 4;
+
+function clampWhiteboardZoom(next: number): number {
+  return Math.round(Math.min(WHITEBOARD_MAX_ZOOM, Math.max(WHITEBOARD_MIN_ZOOM, next)) * 100) / 100;
+}
+
+function WhiteboardLightbox({
+  mediaUrl,
+  accessibleTitle,
+  displayTitle,
+  subtitle,
+  onOpenCanvas,
+  onClose,
+}: {
+  mediaUrl: string;
+  accessibleTitle: string;
+  displayTitle: ReactNode;
+  subtitle?: string | undefined;
+  onOpenCanvas?: () => void;
+  onClose: () => void;
+}) {
+  const { t } = useLingui();
+  const downloadFilename = resolveDownloadFilename(accessibleTitle, mediaUrl, "image");
+  const [scale, setScale] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [dragging, setDragging] = useState(false);
+  const [stageEl, setStageEl] = useState<HTMLDivElement | null>(null);
+  const dragOriginRef = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
+
+  const resetView = useCallback(() => {
+    setScale(1);
+    setPan({ x: 0, y: 0 });
+  }, []);
+
+  const zoomBy = useCallback((delta: number) => {
+    setScale((prev) => {
+      const next = clampWhiteboardZoom(prev + delta);
+      if (next <= 1) setPan({ x: 0, y: 0 });
+      return next;
+    });
+  }, []);
+
+  useEventListener(
+    stageEl,
+    "wheel",
+    (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const delta = event.deltaY < 0 ? 0.16 : -0.16;
+      zoomBy(delta);
+    },
+    { passive: false },
+  );
+
+  const keyTarget: Window | null = typeof window !== "undefined" ? window : null;
+  useEventListener(keyTarget, "keydown", (event) => {
+    if (event.key === "+" || event.key === "=") {
+      event.preventDefault();
+      zoomBy(0.25);
+    } else if (event.key === "-") {
+      event.preventDefault();
+      zoomBy(-0.25);
+    } else if (event.key === "0") {
+      event.preventDefault();
+      resetView();
+    }
+  });
+
+  const handlePointerDown = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      if (event.button !== 0 || scale <= 1) return;
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+      setDragging(true);
+      dragOriginRef.current = {
+        x: event.clientX,
+        y: event.clientY,
+        panX: pan.x,
+        panY: pan.y,
+      };
+    },
+    [pan.x, pan.y, scale],
+  );
+
+  const handlePointerMove = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    const origin = dragOriginRef.current;
+    if (!origin) return;
+    setPan({
+      x: origin.panX + (event.clientX - origin.x),
+      y: origin.panY + (event.clientY - origin.y),
+    });
+  }, []);
+
+  const handlePointerUp = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragOriginRef.current) return;
+    dragOriginRef.current = null;
+    setDragging(false);
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  }, []);
+
+  const handleDoubleClick = useCallback(() => {
+    if (scale > 1.05) {
+      resetView();
+    } else {
+      setScale(1.8);
+      setPan({ x: 0, y: 0 });
+    }
+  }, [resetView, scale]);
+
+  const pct = Math.round(scale * 100);
+  const stageCursor = dragging ? "cursor-grabbing" : scale > 1 ? "cursor-grab" : "cursor-zoom-in";
+
+  return (
+    <SharedMediaLightbox
+      open
+      wide
+      onClose={onClose}
+      title={accessibleTitle}
+      displayTitle={displayTitle}
+      subtitle={subtitle}
+      downloadHref={mediaUrl}
+      downloadFilename={downloadFilename}
+      downloadLabel={t`Download image`}
+      closeLabel={t`Close image preview`}
+      topActions={
+        onOpenCanvas ? (
+          <button
+            type="button"
+            onClick={onOpenCanvas}
+            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-white/15 bg-white/12 px-3 text-label font-medium text-white backdrop-blur-md transition-colors hover:bg-white/22"
+          >
+            <span>{t`View on canvas`}</span>
+            <ArrowUpRightIcon className="size-3.5" aria-hidden="true" />
+          </button>
+        ) : null
+      }
+      footer={
+        <div className="flex justify-center">
+          <div className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/65 px-1.5 py-1 backdrop-blur-md">
+            <button
+              type="button"
+              aria-label={t`Zoom out`}
+              onClick={() => zoomBy(-0.25)}
+              className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-body-sm font-medium text-white/90 transition-colors hover:bg-white/15 hover:text-white"
+            >
+              −
+            </button>
+            <button
+              type="button"
+              data-testid="loom-whiteboard-lightbox-zoom-readout"
+              aria-label={t`Fit to view`}
+              onClick={resetView}
+              className="inline-flex h-7 min-w-12 cursor-pointer items-center justify-center rounded-full px-1.5 font-mono text-caption font-medium text-white/90 tabular-nums transition-colors hover:bg-white/15 hover:text-white"
+            >
+              {pct}%
+            </button>
+            <button
+              type="button"
+              aria-label={t`Zoom in`}
+              onClick={() => zoomBy(0.25)}
+              className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-body-sm font-medium text-white/90 transition-colors hover:bg-white/15 hover:text-white"
+            >
+              +
+            </button>
+            <span aria-hidden="true" className="mx-0.5 h-3.5 w-px bg-white/15" />
+            <button
+              type="button"
+              onClick={resetView}
+              className="inline-flex h-7 cursor-pointer items-center justify-center rounded-full px-2.5 text-caption font-medium text-white/90 transition-colors hover:bg-white/15 hover:text-white"
+            >
+              {t`Fit to view`}
+            </button>
+          </div>
+        </div>
+      }
+    >
+      <div
+        ref={setStageEl}
+        role="application"
+        aria-label={accessibleTitle}
+        data-testid="loom-whiteboard-lightbox-stage"
+        data-lightbox-keep=""
+        data-zoomed={scale > 1 ? "true" : "false"}
+        data-dragging={dragging ? "true" : "false"}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        onDoubleClick={handleDoubleClick}
+        className={`relative flex size-full items-center justify-center overflow-hidden rounded-2xl bg-white shadow-2xl select-none touch-none ${stageCursor}`}
+      >
+        <div
+          className={`flex max-h-full max-w-full items-center justify-center p-6 ${
+            dragging ? "" : "transition-transform duration-75 ease-out"
+          }`}
+          style={{
+            transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${scale})`,
+            transformOrigin: "center center",
+            willChange: "transform",
+          }}
+        >
+          <img
+            src={mediaUrl}
+            alt={accessibleTitle}
+            draggable={false}
+            className="pointer-events-none block max-h-[min(74vh,46rem)] max-w-[min(90vw,72rem)] object-contain"
+          />
+        </div>
+      </div>
+    </SharedMediaLightbox>
+  );
+}
+
 /**
  * Compact horizontal inline preview card rendered in chat messages for `[title](canvas:<projectId>/<cardId>)`.
  * Uses phrasing-valid markup (`<span>` / `<button>` / `<img>` / `<video>`) so it safely mounts inside markdown `<p>` blocks.
@@ -624,12 +839,11 @@ function SketchInlineCard({
         </span>
       </span>
       {lightboxOpen ? (
-        <MediaLightbox
-          kind="image"
+        <WhiteboardLightbox
           mediaUrl={displaySrc}
           accessibleTitle={accessibleTitle}
           displayTitle={displayTitle}
-          aspectRatio={statsBadge || undefined}
+          subtitle={statsBadge || undefined}
           onOpenCanvas={
             onOpenCanvas
               ? () => {

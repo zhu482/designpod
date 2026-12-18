@@ -570,13 +570,15 @@ export async function buildTurnPrompt(
           deps.dataDir,
         )
       : undefined;
+  // Match only the user's own turn text (never attached file bodies / canvas card titles from prior turns).
+  const userTurnText = task.prompt;
   const unconnectedAppHint =
     canConnectApps && connectedCuratedApps
-      ? buildUnconnectedAppHint(taskPrompt, connectedCuratedApps)
+      ? buildUnconnectedAppHint(userTurnText, connectedCuratedApps)
       : undefined;
   const connectedAppCliHint =
     canRunAppCli && connectedCuratedApps
-      ? buildConnectedAppCliHint(taskPrompt, connectedCuratedApps)
+      ? buildConnectedAppCliHint(userTurnText, connectedCuratedApps)
       : undefined;
   const prompt = [
     replyContext,

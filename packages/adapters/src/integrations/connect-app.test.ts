@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { connectApp } from "./connect-app.js";
 
 const stored = vi.hoisted(
-  () => [] as { blocks: MessageBlock[]; clientNonce: string; runId: string }[],
+  () => [] as { threadId: string; role: string; blocks: MessageBlock[]; clientNonce: string; runId: string }[],
 );
 vi.mock("@designpod/db", async (original) => ({
   ...(await original<typeof db>()),
@@ -24,20 +24,27 @@ const entry: ConnectionCatalogItem = {
   noAuth: false,
 };
 function fixture(items = [entry]) {
+  const messageRepo = {
+    findMany: vi.fn(
+      async ({ where }: { where: { threadId?: string; role?: string; runId?: string } }) =>
+        stored.filter(
+          (message) =>
+            (!where.threadId || message.threadId === where.threadId) &&
+            (!where.role || message.role === where.role) &&
+            (!where.runId || message.runId === where.runId),
+        ),
+    ),
+    findFirst: vi.fn(
+      async ({ where }: { where: { clientNonce: string } }) =>
+        stored.find((message) => message.clientNonce === where.clientNonce) ?? null,
+    ),
+  };
   const tx = {
     $executeRaw: vi.fn(),
-    message: {
-      findMany: vi.fn(async ({ where }: { where: { runId: string } }) =>
-        stored.filter((message) => message.runId === where.runId),
-      ),
-      findFirst: vi.fn(
-        async ({ where }: { where: { clientNonce: string } }) =>
-          stored.find((message) => message.clientNonce === where.clientNonce) ?? null,
-      ),
-    },
+    message: messageRepo,
   };
   const deps = {
-    prisma: { $transaction: vi.fn(async (fn) => fn(tx)) },
+    prisma: { $transaction: vi.fn(async (fn) => fn(tx)), message: messageRepo },
     events: { notify: vi.fn() },
   } as unknown as Parameters<typeof connectApp>[0];
   const catalog = vi.fn(async () => items);
@@ -124,7 +131,7 @@ describe("connect_app execution", () => {
     expect(stored).toHaveLength(1);
   });
 
-  it("shows a new card for a later request by the same member and bot", async () => {
+  it("dedupes an already pending card across consecutive turns in the same thread", async () => {
     const f = fixture();
     await f.call();
     await connectApp(
@@ -135,7 +142,54 @@ describe("connect_app execution", () => {
       "Gmail",
       "other-effect",
     );
-    expect(stored.map((message) => message.runId)).toEqual(["run", "later-run"]);
+    expect(stored.map((message) => message.runId)).toEqual(["run"]);
+
+    // Once the earlier card is no longer pending (e.g. connected/resolved), a later request can post a fresh card.
+    stored[0]!.blocks = stored[0]!.blocks.map(
+      (block) => ({ ...block, status: "connected" }) as MessageBlock,
+    );
+    await connectApp(
+      f.deps,
+      f.providers,
+      f.context,
+      { ...f.target, id: "third-run" },
+      "Gmail",
+      "third-effect",
+    );
+    expect(stored.map((message) => message.runId)).toEqual(["run", "third-run"]);
+  });
+
+  it("supports deferCommit mode to return turn-footer blocks without mid-turn DB inserts and dedupes against pendingBlocks", async () => {
+    const f = fixture();
+    const first = await connectApp(
+      f.deps,
+      f.providers,
+      f.context,
+      f.target,
+      "Gmail",
+      "eff-1",
+      { deferCommit: true, pendingBlocks: [] },
+    );
+    expect(stored).toHaveLength(0);
+    expect(first).toMatchObject({
+      status: "pending",
+      block: { kind: "app_connect", provider: "gmail", status: "pending" },
+    });
+    const firstBlock = "block" in first ? first.block! : undefined;
+    expect(firstBlock).toBeDefined();
+
+    // Same-turn dedupe against pendingBlocks
+    const second = await connectApp(
+      f.deps,
+      f.providers,
+      f.context,
+      f.target,
+      "Gmail",
+      "eff-2",
+      { deferCommit: true, pendingBlocks: [firstBlock!] },
+    );
+    expect("block" in second).toBe(false);
+    expect(second).toMatchObject({ status: "pending" });
   });
 });
 

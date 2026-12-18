@@ -211,6 +211,8 @@ export interface OdbDesktopBrowserState {
   canGoBack: boolean;
   canGoForward: boolean;
   viewportMode?: "mobile" | "tablet" | "desktop";
+  viewportWidth?: number;
+  viewportHeight?: number;
   loadError: string | null;
   controlMode?: "idle" | "ai" | "user";
   aiActivity?: OdbDesktopBrowserAiActivity | null;

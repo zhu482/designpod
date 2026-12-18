@@ -823,24 +823,48 @@ export function hostnameMatchesDomain(hostname: string, domain: string): boolean
   return host === suffix || host.endsWith(`.${suffix}`);
 }
 
+const PUBLIC_MARKETING_PATH_RE =
+  /^\/(?:features|pricing|about|blog|changelog|customers|enterprise|security|download|brand|careers|contact|legal|privacy|terms|press|showcase|templates|integrations|switch|plan|method|now|mobile|product|solutions|developers|docs|home|index\.html)?\/?$/i;
+
+/**
+ * Returns true when a URL looks like a public marketing homepage/landing page (e.g. `https://linear.app`
+ * or `https://linear.app/features`) rather than a private workspace resource/document/issue deep link.
+ */
+export function isPublicMarketingAppUrl(parsed: URL): boolean {
+  const pathname = parsed.pathname.trim();
+  const hasWorkspaceSubdomain =
+    parsed.hostname.split(".").length >= 3 && !/^www\./i.test(parsed.hostname);
+  if (hasWorkspaceSubdomain && pathname !== "" && pathname !== "/") {
+    return false;
+  }
+  return PUBLIC_MARKETING_PATH_RE.test(pathname);
+}
+
 /**
  * Matches URLs inside text against curated app domain rules, deduplicated in order of appearance.
+ * Pass `deepLinksOnly: true` to ignore bare public marketing homepages (e.g. `https://linear.app`
+ * shared for design reference) while still matching private workspace/file/issue URLs.
  */
 export function matchCuratedAppsByUrls(
   text: string,
   catalog: readonly CuratedAppCatalogEntry[] = getActiveCuratedAppCatalog(),
+  options?: { readonly deepLinksOnly?: boolean },
 ): CuratedAppCatalogEntry[] {
   const urls = extractUrlsFromText(text);
   if (urls.length === 0) return [];
   const seen = new Set<string>();
   const matched: CuratedAppCatalogEntry[] = [];
   for (const url of urls) {
-    let hostname = "";
+    let parsed: URL;
     try {
-      hostname = new URL(url).hostname;
+      parsed = new URL(url);
     } catch {
       continue;
     }
+    if (options?.deepLinksOnly && isPublicMarketingAppUrl(parsed)) {
+      continue;
+    }
+    const hostname = parsed.hostname;
     for (const entry of catalog) {
       if (seen.has(entry.id)) continue;
       if (entry.domains.some((domain) => hostnameMatchesDomain(hostname, domain))) {

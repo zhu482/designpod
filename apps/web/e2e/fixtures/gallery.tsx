@@ -1139,7 +1139,24 @@ const GALLERY_QUICK_TWEAK: OpenUiQuickTweakPayload = {
   defaultAccent: "#141518",
   accents: ["#141518", "#2563EB", "#059669", "#C2410C"],
   defaultRatio: "16:9",
-  ratios: ["16:9", "3:4"],
+  ratios: ["16:9", "9:16", "3:4"],
+};
+
+const GALLERY_QUICK_TWEAK_IMAGE: OpenUiQuickTweakPayload = {
+  schema: "designpod.quick-tweak.v1",
+  title: "手冲咖啡棚拍主视觉",
+  kindLabel: "图片",
+  agentId: BOT.botId,
+  projectId: "proj-gallery",
+  cardId: "canvas-img-1",
+  outputPath: "outputs/images/coffee-hero.png",
+  prompt: "手冲咖啡棚拍主视觉海报",
+  thumbnailUrl: PREFLIGHT_COVER_ATELIER,
+  defaultTone: "light",
+  defaultAccent: "#C2410C",
+  accents: ["#C2410C", "#141518", "#0F766E", "#7C3AED"],
+  defaultRatio: "3:4",
+  ratios: ["3:4", "1:1", "16:9"],
 };
 
 const GALLERY_OUTLINE_EDITOR: OpenUiOutlineEditorPayload = {
@@ -1255,16 +1272,34 @@ const openUiTweak: Scenario = {
   label: "OpenUI Quick Tweak",
   bots: DESIGN_BOT,
   messages: [
-    user("刚生成的首页很顺，我想试下深色、换个主色再切个画幅看看。"),
+    user("现在的画布预览卡和加上「底部轻调栏」之后有什么区别？"),
     message("bot", [
       {
         kind: "text",
-        text: "直接点卡片底部的轻调条即可实时预览浅/深、换主色与比例，满意后点「出新变体」直连画布生成：",
+        text: "**现状（现在的真实原生画布预览卡）**：只能点缩略图放大或点「画布 ↗」跳转，想改深色/换主色/换比例还得重新打字：\n\n[手冲咖啡棚拍主视觉](canvas:proj-gallery/canvas-img-1)",
+      },
+    ]),
+    message("bot", [
+      {
+        kind: "text",
+        text: "**加上 #3「底部轻调栏」之后（网页产物）**：完全沿用上面的原生画布卡，只用一根细分割线在底部接出常用微调项，不用打字直接点「出新变体」：",
       },
       {
         kind: "openui",
         source: buildQuickTweakOpenUi(GALLERY_QUICK_TWEAK),
         data: GALLERY_QUICK_TWEAK as unknown as Record<string, unknown>,
+        status: "pending",
+      },
+    ]),
+    message("bot", [
+      {
+        kind: "text",
+        text: "**加上 #3「底部轻调栏」之后（图片产物）**：同样贴在成品卡底下，顺手切比例、换光影氛围再来一版：",
+      },
+      {
+        kind: "openui",
+        source: buildQuickTweakOpenUi(GALLERY_QUICK_TWEAK_IMAGE),
+        data: GALLERY_QUICK_TWEAK_IMAGE as unknown as Record<string, unknown>,
         status: "pending",
       },
     ]),
@@ -1570,7 +1605,7 @@ function ScenarioTranscript({ view }: { view: View }) {
       bots={scenario.bots}
     />
   );
-  if (scenario.id === "multimodal-ask") {
+  if (scenario.id === "multimodal-ask" || scenario.id === "openui-tweak") {
     return (
       <LoomCanvasNavigationProvider
         agentId={BOT.botId}
@@ -1657,7 +1692,7 @@ function Gallery() {
 }
 
 const OPENUI_ZH_OVERLAY: Record<string, string> = {
-  [msg`Canvas`.id]: "画布规范",
+  [msg`Canvas`.id]: "画布",
   [msg`Saved`.id]: "个人库",
   [msg`Preset`.id]: "官方规范",
   [msg`Recommended`.id]: "推荐",
@@ -1745,6 +1780,8 @@ const OPENUI_ZH_OVERLAY: Record<string, string> = {
   [msg`Expired`.id]: "已过期",
   [msg`Selected ${0}/${1}`.id]: "已选 {0}/{1}",
   [msg`Additional notes: ${0}`.id]: "补充说明：{0}",
+  [msg`Variant queued on canvas`.id]: "已在画布排队生成新变体",
+  [msg`Click to enlarge`.id]: "点击放大",
 };
 
 const initialLocale: GalleryLocale = params.get("locale") === "zh-CN" ? "zh-CN" : "en";

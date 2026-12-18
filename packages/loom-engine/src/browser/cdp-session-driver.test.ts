@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CdpSocketLike } from "./cdp-client.js";
 import { CdpClient } from "./cdp-client.js";
+import type { CdpStepVisualEvent } from "./cdp-session-driver.js";
 import { CdpSessionDriver } from "./cdp-session-driver.js";
 
 class MockCdpSocket implements CdpSocketLike {
@@ -74,10 +75,19 @@ describe("CdpClient & CdpSessionDriver", () => {
       }
       if (msg.method === "Runtime.evaluate") {
         const expr = String(msg.params?.expression ?? "");
-        if (expr.includes("found: rect.width > 0")) {
+        if (expr.includes("found: rect.width > 0") || expr.includes("el.focus()")) {
           sock.emitMessage({
             id: msg.id,
-            result: { result: { value: { x: 240, y: 120, found: true } } },
+            result: {
+              result: {
+                value: {
+                  x: 240,
+                  y: 120,
+                  box: { x: 90, y: 100, width: 300, height: 40 },
+                  found: true,
+                },
+              },
+            },
           });
           return;
         }
@@ -138,13 +148,19 @@ describe("CdpClient & CdpSessionDriver", () => {
       sessionId: "test-session",
     });
 
+    const visuals: CdpStepVisualEvent[] = [];
     const result = await driver.act(
       [
         { action: "fill", target: "@e1", value: "minimal" },
         { action: "press", key: "Enter" },
         { action: "click", target: "@e1" },
       ],
-      { includeSnapshot: true },
+      {
+        includeSnapshot: true,
+        onStepVisual: (ev) => {
+          visuals.push(ev);
+        },
+      },
     );
 
     expect(result.completed).toBe(3);
@@ -153,6 +169,19 @@ describe("CdpClient & CdpSessionDriver", () => {
     expect(socket.sent.some((m) => m.method === "Input.insertText")).toBe(true);
     expect(socket.sent.some((m) => m.method === "Input.dispatchKeyEvent")).toBe(true);
     expect(socket.sent.some((m) => m.method === "Input.dispatchMouseEvent")).toBe(true);
+    expect(visuals.some((v) => v.phase === "before" && v.gesture === "type" && v.x === 240)).toBe(
+      true,
+    );
+    expect(
+      visuals.some(
+        (v) =>
+          v.phase === "before" &&
+          v.gesture === "click" &&
+          v.targetBox?.width === 300 &&
+          v.targetBox?.height === 40,
+      ),
+    ).toBe(true);
+    expect(visuals.some((v) => v.phase === "after" && v.step.action === "click")).toBe(true);
   });
 
   it("applies real mobile emulation and captures clipped section screenshots", async () => {

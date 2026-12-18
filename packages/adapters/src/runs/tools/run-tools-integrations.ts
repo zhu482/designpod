@@ -17,11 +17,6 @@ import { webFetchFromTool, webSearchFromTool } from "../../web/web-tools.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { publishMessage } from "../assembly/run-messages.js";
 import { runScopedToolExecutionId } from "../lifecycle/run-effects.js";
-import {
-  flushProgress,
-  publishMidTurnNarration,
-  showNarrationStatus,
-} from "../lifecycle/run-progress.js";
 import { modelCreditBillingEnabled } from "../turn/run-model.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import { toolAskFor } from "./run-tool-questions.js";
@@ -191,17 +186,22 @@ export const integrationTools: ToolHandlers = {
   async connect_app(ctx, call) {
     const { deps, run, runId, context } = ctx;
     const { args, executionId, applied } = call;
-    await flushProgress(ctx);
-    await showNarrationStatus(ctx, await publishMidTurnNarration(ctx, true));
-    return call.finish(
-      await connectApp(
-        deps,
-        deps.connectors?.managedProviders?.() ?? [],
-        context,
-        run,
-        args.app,
-        applied?.effect.id ?? runScopedToolExecutionId(runId, executionId),
-      ),
+    const result = await connectApp(
+      deps,
+      deps.connectors?.managedProviders?.() ?? [],
+      context,
+      run,
+      args.app,
+      applied?.effect.id ?? runScopedToolExecutionId(runId, executionId),
+      {
+        deferCommit: true,
+        pendingBlocks: ctx.state.reply.pendingAppConnectBlocks,
+      },
     );
+    if ("block" in result && result.block) {
+      ctx.state.reply.pendingAppConnectBlocks.push(result.block);
+      return call.finish({ status: result.status, message: result.message });
+    }
+    return call.finish(result);
   },
 };
