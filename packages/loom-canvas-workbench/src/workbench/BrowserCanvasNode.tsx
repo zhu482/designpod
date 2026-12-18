@@ -1,6 +1,13 @@
 "use client";
 
 import { Button } from "@designpod/canvas-components";
+import {
+  BROWSER_VIEWPORT_PRESETS,
+  formatCompactBrowserUrl,
+  sanitizeBrowserSessionId,
+  browserSessionIdForNode as sharedBrowserSessionIdForNode,
+} from "@designpod/canvas-contracts/browser-protocol";
+import type { DesignSystemAsset } from "@designpod/canvas-contracts/design-system";
 import { useReactFlow } from "@xyflow/react";
 import {
   ArrowLeft,
@@ -22,15 +29,21 @@ import {
 import type React from "react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { getCanvasHostContext } from "../platform/api-base";
+import type { LoomBrowserSyncPayload } from "../platform/canvas-event-bus";
+import {
+  emitLoomCanvasEvent,
+  getLoomBrowserSyncEntry,
+  onLoomCanvasEvent,
+  setLoomBrowserSyncEntry,
+} from "../platform/canvas-event-bus";
 import { useCanvasLocale } from "../platform/canvas-locale";
-import { emitLoomCanvasEvent, onLoomCanvasEvent } from "../platform/canvas-event-bus";
 import { notifyCanvasToast } from "../platform/canvas-toast";
 import type { BasicCanvasNodeData, CanvasBasicNode } from "./BasicCanvasNode";
 import { CanvasSendToChatButton } from "./BasicCanvasNode";
 import { CanvasCardMoreMenu } from "./CanvasCardMoreMenu";
-import { CanvasSaveAssetButton } from "./CanvasSaveAssetButton";
 import { CanvasOutputNode } from "./CanvasOutputNode";
 import { useCanvasRenderDetail } from "./CanvasRenderPolicy";
+import { CanvasSaveAssetButton } from "./CanvasSaveAssetButton";
 import { excludedCanvasDownstreamKinds } from "./canvas-node-catalog";
 
 export const BROWSER_CARD_DEFAULT_WIDTH = 640;
@@ -50,10 +63,24 @@ const QUICK_SITES: readonly BrowserQuickSite[] = [
   { name: "Behance", url: "https://www.behance.net", badge: "Bē", color: "#1769ff" },
   { name: "Pinterest", url: "https://www.pinterest.com", badge: "P", color: "#e60023" },
   { name: "Mobbin", url: "https://mobbin.com", badge: "Mb", color: "#171717" },
-  { name: "花瓣", nameEn: "Huaban", url: "https://huaban.com", badge: "花", badgeEn: "Hb", color: "#f43f5e" },
+  {
+    name: "花瓣",
+    nameEn: "Huaban",
+    url: "https://huaban.com",
+    badge: "花",
+    badgeEn: "Hb",
+    color: "#f43f5e",
+  },
   { name: "Awwwards", url: "https://www.awwwards.com", badge: "W.", color: "#262626" },
   { name: "Godly", url: "https://godly.website", badge: "G", color: "#6366f1" },
-  { name: "小红书", nameEn: "RedNote", url: "https://www.xiaohongshu.com", badge: "红", badgeEn: "R", color: "#ff2442" },
+  {
+    name: "小红书",
+    nameEn: "RedNote",
+    url: "https://www.xiaohongshu.com",
+    badge: "红",
+    badgeEn: "R",
+    color: "#ff2442",
+  },
 ];
 
 interface BrowserAiCursor {
@@ -123,16 +150,28 @@ interface DesktopNativeBrowserState {
   loading: boolean;
   canGoBack: boolean;
   canGoForward: boolean;
+  viewportMode?: "mobile" | "tablet" | "desktop";
   loadError: string | null;
+  controlMode?: "idle" | "ai" | "user";
+  aiActivity?: BrowserAiActivity | null;
 }
 
 interface DesktopNativeBrowser {
-  sync: (input: { sessionId: string; visible: boolean }) => Promise<DesktopNativeBrowserState | null>;
+  getState?: (sessionId: string) => Promise<DesktopNativeBrowserState | null>;
+  sync: (input: {
+    sessionId: string;
+    visible: boolean;
+  }) => Promise<DesktopNativeBrowserState | null>;
   navigate: (input: {
     sessionId: string;
-    action: "load" | "back" | "forward" | "reload" | "home";
+    action: "load" | "back" | "forward" | "reload" | "home" | "set-mode";
     url?: string;
+    mode?: "mobile" | "tablet" | "desktop";
   }) => Promise<DesktopNativeBrowserState | null>;
+  setControlMode?: (
+    sessionId: string,
+    mode: "idle" | "user",
+  ) => Promise<DesktopNativeBrowserState | null>;
   extract: (sessionId: string) => Promise<{
     url: string;
     title: string;
@@ -145,28 +184,10 @@ interface DesktopNativeBrowser {
   onState: (listener: (state: DesktopNativeBrowserState) => void) => () => void;
 }
 
-interface BrowserSyncPayload {
-  sessionId: string;
-  nodeId?: string;
-  url: string;
-  title?: string;
-  canGoBack?: boolean;
-  canGoForward?: boolean;
-  frameDataUrl?: string;
-  source: "card" | "detail";
-  updatedAt: number;
-}
-
 function getDesktopNativeBrowser(): DesktopNativeBrowser | undefined {
   if (typeof window === "undefined") return undefined;
-  return (window as unknown as { odbDesktop?: { browser?: DesktopNativeBrowser } })
-    .odbDesktop?.browser;
-}
-
-function getBrowserSyncCache(): Record<string, BrowserSyncPayload> {
-  const w = window as unknown as { __loomBrowserSyncCache?: Record<string, BrowserSyncPayload> };
-  if (!w.__loomBrowserSyncCache) w.__loomBrowserSyncCache = {};
-  return w.__loomBrowserSyncCache;
+  return (window as unknown as { odbDesktop?: { browser?: DesktopNativeBrowser } }).odbDesktop
+    ?.browser;
 }
 
 function normalizeUrlForCompare(raw: string | undefined): string {
@@ -180,19 +201,33 @@ function normalizeUrlForCompare(raw: string | undefined): string {
 }
 
 function browserSessionIdForNode(nodeId: string): string {
-  return `node-${nodeId.replace(/[^a-zA-Z0-9_-]+/g, "-").slice(0, 48)}`;
+  return sharedBrowserSessionIdForNode(nodeId);
 }
 
 function formatCompactUrl(raw: string): string {
-  if (!raw) return "";
+  return formatCompactBrowserUrl(raw);
+}
+
+function activeSpaceIdForBrowserCard(): string | null {
+  if (typeof window === "undefined") return null;
   try {
-    const parsed = new URL(raw);
-    const host = parsed.hostname.replace(/^www\./, "");
-    const suffix = parsed.pathname === "/" ? "" : parsed.pathname;
-    return `${host}${suffix}${parsed.search}`;
+    return window.localStorage.getItem("odb:space-id");
   } catch {
-    return raw;
+    return null;
   }
+}
+
+function browserCardFetch(url: string, init?: RequestInit): Promise<Response> {
+  const headers = new Headers(init?.headers);
+  const spaceId = activeSpaceIdForBrowserCard();
+  if (spaceId) headers.set("x-odb-space-id", spaceId);
+  return fetch(url, { credentials: "include", ...init, headers });
+}
+
+function browserCardStreamUrl(sessionId: string, mode: string): string {
+  const spaceId = activeSpaceIdForBrowserCard();
+  const spaceQuery = spaceId ? `&spaceId=${encodeURIComponent(spaceId)}` : "";
+  return `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/stream?mode=${encodeURIComponent(mode)}${spaceQuery}`;
 }
 
 export const BrowserCanvasNode = memo(function BrowserCanvasNode({
@@ -234,6 +269,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
     [item.id, selected, setNodes],
   );
 
+  const initialPreset = BROWSER_VIEWPORT_PRESETS[initialMode];
   const [state, setState] = useState<BrowserSessionState>({
     sessionId,
     url: item.browserUrl || "",
@@ -242,8 +278,8 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
     canGoBack: false,
     canGoForward: false,
     viewportMode: initialMode,
-    viewportWidth: initialMode === "mobile" ? 430 : 1280,
-    viewportHeight: initialMode === "mobile" ? 844 : 800,
+    viewportWidth: initialPreset.width,
+    viewportHeight: initialPreset.height,
     loadError: null,
     active: false,
   });
@@ -265,7 +301,75 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
   const pinnedFrameUrlRef = useRef<string>("");
   const serverUrlRef = useRef<string>("");
   const lastServerSyncUrlRef = useRef<string>("");
+  const nativeCaptureInFlightRef = useRef(false);
+  const lastNativeCaptureRef = useRef<{ key: string; at: number }>({ key: "", at: 0 });
   const nativeBrowser = getDesktopNativeBrowser();
+
+  const mergeNativeState = useCallback(
+    (prev: BrowserSessionState, next: DesktopNativeBrowserState): BrowserSessionState => {
+      const nextMode: "desktop" | "mobile" =
+        next.viewportMode === "mobile"
+          ? "mobile"
+          : next.viewportMode === "desktop" || next.viewportMode === "tablet"
+            ? "desktop"
+            : prev.viewportMode;
+      const preset = BROWSER_VIEWPORT_PRESETS[nextMode];
+      return {
+        ...prev,
+        url: next.url,
+        title: next.title || (next.url ? prev.title : ""),
+        loading: next.loading,
+        canGoBack: next.canGoBack,
+        canGoForward: next.canGoForward,
+        viewportMode: nextMode,
+        viewportWidth: preset.width,
+        viewportHeight: preset.height,
+        loadError: next.loadError,
+        active: Boolean(next.url),
+        ...(next.controlMode ? { controlMode: next.controlMode } : {}),
+        ...(next.aiActivity !== undefined ? { aiActivity: next.aiActivity } : {}),
+      };
+    },
+    [],
+  );
+
+  const refreshNativeThumbnail = useCallback(
+    async (reasonKey?: string) => {
+      if (!nativeBrowser) return;
+      const now = Date.now();
+      const key = reasonKey || "";
+      if (nativeCaptureInFlightRef.current) return;
+      if (
+        key &&
+        lastNativeCaptureRef.current.key === key &&
+        now - lastNativeCaptureRef.current.at < 400
+      ) {
+        return;
+      }
+      if (now - lastNativeCaptureRef.current.at < 250 && !key.startsWith("force:")) {
+        return;
+      }
+      nativeCaptureInFlightRef.current = true;
+      lastNativeCaptureRef.current = { key, at: now };
+      try {
+        const shot = await nativeBrowser.capture(sessionId, false);
+        if (!shot?.base64) return;
+        const src = shot.base64.startsWith("data:")
+          ? shot.base64
+          : `data:image/png;base64,${shot.base64}`;
+        setLiveFrame((prev) => ({
+          src,
+          width: prev?.width || BROWSER_VIEWPORT_PRESETS[initialMode].width,
+          height: prev?.height || BROWSER_VIEWPORT_PRESETS[initialMode].height,
+        }));
+      } catch {
+        // Ignore transient offscreen capture errors while the view is still loading
+      } finally {
+        nativeCaptureInFlightRef.current = false;
+      }
+    },
+    [initialMode, nativeBrowser, sessionId],
+  );
 
   const flashNotice = useCallback((msg: string) => {
     notifyCanvasToast(msg);
@@ -300,6 +404,64 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
       action: "load" | "back" | "forward" | "reload" | "home" | "set-mode",
       options?: { url?: string; mode?: "desktop" | "mobile"; silentSyncOnly?: boolean },
     ) => {
+      if (nativeBrowser) {
+        if (options?.silentSyncOnly) return;
+        if (action === "load") {
+          pinnedFrameUrlRef.current = "";
+          setState((prev) => ({
+            ...prev,
+            loading: true,
+            loadError: null,
+            url: options?.url || prev.url,
+            active: true,
+          }));
+        } else if (action === "reload") {
+          pinnedFrameUrlRef.current = "";
+          setState((prev) => ({ ...prev, loading: true, loadError: null }));
+        }
+        try {
+          const next = await nativeBrowser.navigate({
+            sessionId,
+            action,
+            ...(options?.url ? { url: options.url } : {}),
+            ...(options?.mode ? { mode: options.mode } : {}),
+          });
+          if (!next) return;
+          if (action === "home") {
+            pinnedFrameUrlRef.current = "";
+            setLiveFrame(null);
+          }
+          setState((prev) => {
+            const merged = mergeNativeState(prev, next);
+            syncNodeMetaRef.current(merged);
+            return merged;
+          });
+          if (!editingAddressRef.current) {
+            setAddressDraft(formatCompactUrl(next.url));
+          }
+          if (next.url) {
+            setLoomBrowserSyncEntry({
+              sessionId,
+              nodeId: item.id,
+              url: next.url,
+              title: next.title,
+              canGoBack: next.canGoBack,
+              canGoForward: next.canGoForward,
+              source: "card",
+              updatedAt: Date.now(),
+            });
+            if (!next.loading) {
+              void refreshNativeThumbnail(`force:${next.url}`);
+            }
+          }
+        } catch (err) {
+          const msg =
+            err instanceof Error ? err.message : isZh ? "浏览器加载失败" : "Browser failed to load";
+          setState((prev) => ({ ...prev, loading: false, loadError: msg }));
+        }
+        return;
+      }
+
       if (action === "load" && !options?.silentSyncOnly) {
         // Explicit navigation from canvas card unpins any previous detail screenshot so new frames render immediately.
         pinnedFrameUrlRef.current = "";
@@ -314,21 +476,11 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
         pinnedFrameUrlRef.current = "";
         setState((prev) => ({ ...prev, loading: true, loadError: null }));
       }
-      if (!options?.silentSyncOnly && nativeBrowser && action !== "set-mode") {
-        void nativeBrowser
-          .navigate({
-            sessionId,
-            action,
-            ...(options?.url ? { url: options.url } : {}),
-          })
-          .catch(() => undefined);
-      }
       try {
-        const res = await fetch(
+        const res = await browserCardFetch(
           `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/navigate`,
           {
             method: "POST",
-            credentials: "include",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({
               action,
@@ -352,7 +504,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
         }
         syncNodeMetaRef.current(payload);
         if (payload.url) {
-          const syncDetail: BrowserSyncPayload = {
+          setLoomBrowserSyncEntry({
             sessionId,
             nodeId: item.id,
             url: payload.url,
@@ -361,22 +513,21 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
             canGoForward: payload.canGoForward,
             source: "card",
             updatedAt: Date.now(),
-          };
-          getBrowserSyncCache()[sessionId] = syncDetail;
-          emitLoomCanvasEvent("loom:browser-sync", syncDetail as unknown as Record<string, unknown>);
+          });
         }
       } catch (err) {
         if (options?.silentSyncOnly) return;
-        const msg = err instanceof Error ? err.message : (isZh ? "浏览器加载失败" : "Browser failed to load");
+        const msg =
+          err instanceof Error ? err.message : isZh ? "浏览器加载失败" : "Browser failed to load";
         setState((prev) => ({ ...prev, loading: false, loadError: msg }));
       }
     },
-    [isZh, item.id, nativeBrowser, sessionId],
+    [isZh, item.id, mergeNativeState, nativeBrowser, refreshNativeThumbnail, sessionId],
   );
 
   // Apply external sync from Detail Tab (URL + title + real Electron WebContentsView screenshot!)
   const applyDetailSync = useCallback(
-    (detail: BrowserSyncPayload) => {
+    (detail: LoomBrowserSyncPayload) => {
       if (detail.sessionId !== sessionId || detail.source !== "detail" || !detail.url) return;
       setState((prev) => {
         const next: BrowserSessionState = {
@@ -400,12 +551,13 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
         pinnedFrameUrlRef.current = detail.url;
         setLiveFrame((prev) => ({
           src: detail.frameDataUrl!,
-          width: prev?.width || (initialMode === "mobile" ? 430 : 1280),
-          height: prev?.height || (initialMode === "mobile" ? 844 : 800),
+          width: prev?.width || BROWSER_VIEWPORT_PRESETS[initialMode].width,
+          height: prev?.height || BROWSER_VIEWPORT_PRESETS[initialMode].height,
         }));
       }
-      // Keep headless server session aligned in background so in-card clicks/scrolls act on the same page
+      // Keep headless server session aligned in web-only mode so in-card clicks/scrolls act on the same page
       if (
+        !nativeBrowser &&
         normalizeUrlForCompare(serverUrlRef.current) !== normalizeUrlForCompare(detail.url) &&
         normalizeUrlForCompare(lastServerSyncUrlRef.current) !== normalizeUrlForCompare(detail.url)
       ) {
@@ -413,57 +565,86 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
         void navigate("load", { url: detail.url, silentSyncOnly: true });
       }
     },
-    [initialMode, navigate, sessionId],
+    [initialMode, nativeBrowser, navigate, sessionId],
   );
 
   useEffect(() => {
-    const cached = getBrowserSyncCache()[sessionId];
+    const cached = getLoomBrowserSyncEntry(sessionId);
     if (cached && cached.source === "detail" && cached.url) {
       applyDetailSync(cached);
     }
     return onLoomCanvasEvent("loom:browser-sync", (detail) => {
-      if (detail) applyDetailSync(detail as unknown as BrowserSyncPayload);
+      if (detail) applyDetailSync(detail as unknown as LoomBrowserSyncPayload);
     });
   }, [applyDetailSync, sessionId]);
 
-  // Also subscribe to Electron nativeBrowser state changes directly for this sessionId
+  // Subscribe to Electron nativeBrowser state changes directly for this sessionId (single engine on desktop)
   useEffect(() => {
     if (!nativeBrowser) return;
     return nativeBrowser.onState((next) => {
-      if (next.sessionId !== sessionId || !next.url) return;
+      if (
+        sanitizeBrowserSessionId(next.sessionId, "") !== sanitizeBrowserSessionId(sessionId, "")
+      ) {
+        return;
+      }
+      if (!next.url && next.controlMode !== "ai" && next.controlMode !== "user") {
+        setState((prev) => mergeNativeState(prev, next));
+        setLiveFrame(null);
+        return;
+      }
       setState((prev) => {
-        const merged: BrowserSessionState = {
-          ...prev,
-          url: next.url,
-          title: next.title || prev.title,
-          loading: next.loading,
-          canGoBack: next.canGoBack,
-          canGoForward: next.canGoForward,
-          loadError: next.loadError,
-          active: true,
-        };
+        const merged = mergeNativeState(prev, next);
         syncNodeMetaRef.current(merged);
         return merged;
       });
       if (!editingAddressRef.current) {
         setAddressDraft(formatCompactUrl(next.url));
       }
+      if (next.url && !next.loading) {
+        const captureKey = `${next.url}|${next.controlMode ?? "idle"}|${next.aiActivity?.updatedAt ?? 0}`;
+        void refreshNativeThumbnail(captureKey);
+      }
     });
-  }, [nativeBrowser, sessionId]);
+  }, [mergeNativeState, nativeBrowser, refreshNativeThumbnail, sessionId]);
 
   // Hydrate live session state and auto-open persisted browserUrl on mount
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const cachedDetail = getBrowserSyncCache()[sessionId];
+      const cachedDetail = getLoomBrowserSyncEntry(sessionId);
       if (cachedDetail && cachedDetail.source === "detail" && cachedDetail.url) {
         applyDetailSync(cachedDetail);
         return;
       }
+      if (nativeBrowser) {
+        try {
+          const remote = nativeBrowser.getState ? await nativeBrowser.getState(sessionId) : null;
+          if (cancelled) return;
+          if (remote && (remote.url || remote.controlMode === "ai")) {
+            setState((prev) => {
+              const merged = mergeNativeState(prev, remote);
+              syncNodeMetaRef.current(merged);
+              return merged;
+            });
+            if (!editingAddressRef.current) setAddressDraft(formatCompactUrl(remote.url));
+            if (remote.url) autoLoadedUrlRef.current = remote.url;
+            if (remote.url && !remote.loading) {
+              void refreshNativeThumbnail(`hydrate:${remote.url}`);
+            }
+            return;
+          }
+          if (item.browserUrl && autoLoadedUrlRef.current !== item.browserUrl) {
+            autoLoadedUrlRef.current = item.browserUrl;
+            await navigate("load", { url: item.browserUrl });
+          }
+        } catch {
+          // Ignore transient native hydration error
+        }
+        return;
+      }
       try {
-        const res = await fetch(
+        const res = await browserCardFetch(
           `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/state?mode=${initialMode}`,
-          { credentials: "include" },
         );
         if (!res.ok || cancelled) return;
         const remote = (await res.json()) as BrowserSessionState;
@@ -497,7 +678,16 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
     return () => {
       cancelled = true;
     };
-  }, [applyDetailSync, initialMode, item.browserUrl, navigate, sessionId]);
+  }, [
+    applyDetailSync,
+    initialMode,
+    item.browserUrl,
+    mergeNativeState,
+    nativeBrowser,
+    navigate,
+    refreshNativeThumbnail,
+    sessionId,
+  ]);
 
   const selectedRef = useRef(Boolean(selected));
   selectedRef.current = Boolean(selected);
@@ -505,21 +695,19 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
   controlModeRef.current = state.controlMode;
   const streamActive = pageVisible && (nearby || state.controlMode === "ai");
 
-  // Subscribe once per active session to SSE live frame stream (paused offscreen or in detail tabs)
+  // Subscribe once per active session to SSE live frame stream (web-only; desktop uses native WebContentsView)
   useEffect(() => {
-    if (!streamActive) return undefined;
+    if (!streamActive || nativeBrowser) return undefined;
     let closed = false;
     let rafId = 0;
     let pendingFrame: { src: string; width: number; height: number } | null = null;
     let lastFrameAppliedAt = 0;
-    const source = new EventSource(
-      `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/stream?mode=${initialMode}`,
-      { withCredentials: true },
-    );
+    const source = new EventSource(browserCardStreamUrl(sessionId, initialMode), {
+      withCredentials: true,
+    });
     source.onopen = () => {
-      void fetch(
+      void browserCardFetch(
         `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/state?mode=${initialMode}`,
-        { credentials: "include" },
       )
         .then((res) => (res.ok ? (res.json() as Promise<BrowserSessionState>) : null))
         .then((remote) => {
@@ -613,7 +801,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
       if (rafId !== 0) window.cancelAnimationFrame(rafId);
       source.close();
     };
-  }, [initialMode, sessionId, streamActive]);
+  }, [initialMode, nativeBrowser, sessionId, streamActive]);
 
   const mapCoords = useCallback(
     (clientX: number, clientY: number): { x: number; y: number } | null => {
@@ -633,15 +821,15 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
 
   const postInput = useCallback(
     (payload: Record<string, unknown>) => {
+      if (nativeBrowser) return;
       pinnedFrameUrlRef.current = "";
-      void fetch(`/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/input`, {
+      void browserCardFetch(`/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/input`, {
         method: "POST",
-        credentials: "include",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(payload),
       }).catch(() => undefined);
     },
-    [sessionId],
+    [nativeBrowser, sessionId],
   );
 
   const submitAddress = (inputEl?: HTMLInputElement | null) => {
@@ -663,31 +851,56 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
     if (!agentId || !state.url || capturing) return;
     setCapturing(true);
     try {
-      const res = await fetch(
-        `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/capture`,
-        {
-          method: "POST",
-          credentials: "include",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ agentId, target: "canvas" }),
-        },
-      );
-      const payload = (await res.json()) as {
-        ok?: boolean;
-        file?: { path: string; size?: number; mimeType?: string };
-        error?: string;
-      };
-      if (!res.ok || !payload.ok || !payload.file?.path) {
-        throw new Error(payload.error || (isZh ? "截屏失败" : "Screenshot failed"));
+      let filePath = "";
+      if (nativeBrowser) {
+        const shot = await nativeBrowser.capture(sessionId, false).catch(() => null);
+        if (shot?.base64) {
+          const uploadRes = await browserCardFetch("/api/loom/browser/upload-capture", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              agentId,
+              base64: shot.base64,
+              title: shot.title || state.title || (isZh ? "网页截屏" : "Web screenshot"),
+            }),
+          });
+          const uploadPayload = (await uploadRes.json()) as {
+            ok?: boolean;
+            file?: { path: string };
+            error?: string;
+          };
+          if (uploadRes.ok && uploadPayload.ok && uploadPayload.file?.path) {
+            filePath = uploadPayload.file.path;
+          }
+        }
+      }
+      if (!filePath) {
+        const res = await browserCardFetch(
+          `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/capture`,
+          {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ agentId, target: "canvas" }),
+          },
+        );
+        const payload = (await res.json()) as {
+          ok?: boolean;
+          file?: { path: string; size?: number; mimeType?: string };
+          error?: string;
+        };
+        if (!res.ok || !payload.ok || !payload.file?.path) {
+          throw new Error(payload.error || (isZh ? "截屏失败" : "Screenshot failed"));
+        }
+        filePath = payload.file.path;
       }
       emitLoomCanvasEvent("loom:browser-spawn-image", {
         sourceNodeId: item.id,
-        path: payload.file.path,
+        path: filePath,
         title: state.title || (isZh ? "网页截屏" : "Web screenshot"),
       });
       flashNotice(isZh ? "已截屏并生成画布图片卡" : "Captured screenshot to canvas");
     } catch (err) {
-      flashNotice(err instanceof Error ? err.message : (isZh ? "截屏失败" : "Screenshot failed"));
+      flashNotice(err instanceof Error ? err.message : isZh ? "截屏失败" : "Screenshot failed");
     } finally {
       setCapturing(false);
     }
@@ -706,9 +919,8 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
               nativeBrowser.capture(sessionId, false).catch(() => null),
             ]);
             if (nativePayload?.url) {
-              const snapRes = await fetch("/api/loom/design-systems/extract", {
+              const snapRes = await browserCardFetch("/api/loom/design-systems/extract", {
                 method: "POST",
-                credentials: "include",
                 headers: { "content-type": "application/json" },
                 body: JSON.stringify({
                   mode: "browser-snapshot",
@@ -716,7 +928,8 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
                   ...(nativeShot?.base64 ? { coverBase64: nativeShot.base64 } : {}),
                   snapshot: {
                     url: nativePayload.url,
-                    title: nativePayload.title || state.title || formatCompactUrl(nativePayload.url),
+                    title:
+                      nativePayload.title || state.title || formatCompactUrl(nativePayload.url),
                     viewportWidth: nativePayload.designSpecs?.viewportWidth || state.viewportWidth,
                     colors: nativePayload.designSpecs?.colors || [],
                     fonts: nativePayload.designSpecs?.fonts || [],
@@ -727,7 +940,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
               if (snapRes.ok) {
                 const snapPayload = (await snapRes.json()) as {
                   ok?: boolean;
-                  asset?: import("@designpod/canvas-contracts/design-system").DesignSystemAsset;
+                  asset?: DesignSystemAsset;
                 };
                 if (snapPayload.ok && snapPayload.asset) return snapPayload.asset;
               }
@@ -738,9 +951,8 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
         }
 
         // 1. Primary server path: live browser session DOM + cover capture
-        const res = await fetch("/api/loom/design-systems/extract", {
+        const res = await browserCardFetch("/api/loom/design-systems/extract", {
           method: "POST",
-          credentials: "include",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
             mode: "browser-session",
@@ -751,16 +963,15 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
         if (res.ok) {
           const payload = (await res.json()) as {
             ok?: boolean;
-            asset?: import("@designpod/canvas-contracts/design-system").DesignSystemAsset;
+            asset?: DesignSystemAsset;
             error?: string;
           };
           if (payload.ok && payload.asset) return payload.asset;
         }
 
         // 2. Fallback path: extract lightweight snapshot from browser session and compile via v2.4 pipeline
-        const sniffRes = await fetch(
+        const sniffRes = await browserCardFetch(
           `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/extract`,
-          { credentials: "include" },
         );
         const sniffPayload = (await sniffRes.json()) as {
           ok?: boolean;
@@ -770,11 +981,12 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
           error?: string;
         };
         if (!sniffRes.ok || !sniffPayload.ok) {
-          throw new Error(sniffPayload.error || (isZh ? "提取规范失败" : "Failed to extract design system"));
+          throw new Error(
+            sniffPayload.error || (isZh ? "提取规范失败" : "Failed to extract design system"),
+          );
         }
-        const snapRes = await fetch("/api/loom/design-systems/extract", {
+        const snapRes = await browserCardFetch("/api/loom/design-systems/extract", {
           method: "POST",
-          credentials: "include",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
             mode: "browser-snapshot",
@@ -791,11 +1003,13 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
         });
         const snapPayload = (await snapRes.json()) as {
           ok?: boolean;
-          asset?: import("@designpod/canvas-contracts/design-system").DesignSystemAsset;
+          asset?: DesignSystemAsset;
           error?: string;
         };
         if (!snapRes.ok || !snapPayload.ok || !snapPayload.asset) {
-          throw new Error(snapPayload.error || (isZh ? "提取规范失败" : "Failed to extract design system"));
+          throw new Error(
+            snapPayload.error || (isZh ? "提取规范失败" : "Failed to extract design system"),
+          );
         }
         return snapPayload.asset;
       };
@@ -814,9 +1028,19 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
         markdown: asset.markdown,
         snapshot,
       });
-      flashNotice(isZh ? "已提取设计规范、存入「我的提取」并打开画布卡片" : "Design system extracted and added to canvas");
+      flashNotice(
+        isZh
+          ? "已提取设计规范、存入「我的提取」并打开画布卡片"
+          : "Design system extracted and added to canvas",
+      );
     } catch (err) {
-      flashNotice(err instanceof Error ? err.message : (isZh ? "提取规范失败" : "Failed to extract design system"));
+      flashNotice(
+        err instanceof Error
+          ? err.message
+          : isZh
+            ? "提取规范失败"
+            : "Failed to extract design system",
+      );
     } finally {
       setExtracting(false);
     }
@@ -826,32 +1050,43 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
     if (takingOver) return;
     setTakingOver(true);
     try {
-      const res = await fetch(
-        `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/control`,
-        {
-          method: "POST",
-          credentials: "include",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ mode }),
-        },
-      );
-      const payload = (await res.json()) as {
-        ok?: boolean;
-        state?: BrowserSessionState;
-        error?: string;
-      };
-      if (!res.ok || !payload.ok || !payload.state) {
-        throw new Error(payload.error || (isZh ? "切换控制权失败" : "Failed to switch control"));
+      if (nativeBrowser?.setControlMode) {
+        const next = await nativeBrowser.setControlMode(sessionId, mode);
+        if (!next) {
+          throw new Error(isZh ? "切换控制权失败" : "Failed to switch control");
+        }
+        setState((prev) => mergeNativeState(prev, next));
+      } else {
+        const res = await browserCardFetch(
+          `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/control`,
+          {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ mode }),
+          },
+        );
+        const payload = (await res.json()) as {
+          ok?: boolean;
+          state?: BrowserSessionState;
+          error?: string;
+        };
+        if (!res.ok || !payload.ok || !payload.state) {
+          throw new Error(payload.error || (isZh ? "切换控制权失败" : "Failed to switch control"));
+        }
+        setState(payload.state);
       }
-      setState(payload.state);
       if (mode === "user") {
         stageRef.current?.focus();
-        flashNotice(isZh ? "已接管浏览器，可直接点击或输入" : "Took over browser — click or type directly");
+        flashNotice(
+          isZh ? "已接管浏览器，可直接点击或输入" : "Took over browser. Click or type directly",
+        );
       } else {
         flashNotice(isZh ? "已交回 AI 控制权" : "Returned control to AI");
       }
     } catch (err) {
-      flashNotice(err instanceof Error ? err.message : (isZh ? "切换控制权失败" : "Failed to switch control"));
+      flashNotice(
+        err instanceof Error ? err.message : isZh ? "切换控制权失败" : "Failed to switch control",
+      );
     } finally {
       setTakingOver(false);
     }
@@ -1251,8 +1486,18 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
                 alt={visibleTitle}
                 className="basic-browser-live-img"
                 draggable={false}
+                onDoubleClick={() => {
+                  if (!nativeBrowser || isAiControlling) return;
+                  emitLoomCanvasEvent("loom:open-browser-tab", {
+                    sessionId,
+                    nodeId: item.id,
+                    title: visibleTitle,
+                    url: state.url,
+                    mode: state.viewportMode,
+                  });
+                }}
                 onPointerDown={(e) => {
-                  if (isAiControlling) return;
+                  if (nativeBrowser || isAiControlling) return;
                   stageRef.current?.focus();
                   const pos = mapCoords(e.clientX, e.clientY);
                   if (!pos) return;
@@ -1365,7 +1610,8 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
                 ) : null}
                 <span className="basic-browser-ai-hud-text">
                   {isAiControlling
-                    ? state.aiActivity?.label || (isZh ? "AI 正在操作页面…" : "AI is controlling the page…")
+                    ? state.aiActivity?.label ||
+                      (isZh ? "AI 正在操作页面…" : "AI is controlling the page…")
                     : isZh
                       ? "已由你接管 · 可点击与编辑"
                       : "You are in control · click or type"}
@@ -1373,7 +1619,9 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
               </div>
               {isAiControlling ? (
                 <>
-                  <span className="basic-browser-ai-readonly-pill">{isZh ? "只读观看" : "Read-only"}</span>
+                  <span className="basic-browser-ai-readonly-pill">
+                    {isZh ? "只读观看" : "Read-only"}
+                  </span>
                   <div className="basic-browser-ai-takeover-wrap">
                     <button
                       type="button"
@@ -1382,7 +1630,15 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
                       onClick={() => void handleControlMode("user")}
                     >
                       <Hand size={12.5} strokeWidth={1.75} aria-hidden="true" />
-                      <span>{takingOver ? (isZh ? "切换中…" : "Switching…") : isZh ? "接管" : "Take over"}</span>
+                      <span>
+                        {takingOver
+                          ? isZh
+                            ? "切换中…"
+                            : "Switching…"
+                          : isZh
+                            ? "接管"
+                            : "Take over"}
+                      </span>
                     </button>
                   </div>
                 </>
@@ -1394,7 +1650,15 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
                   onClick={() => void handleControlMode("idle")}
                 >
                   <Play size={12} strokeWidth={1.75} aria-hidden="true" />
-                  <span>{takingOver ? (isZh ? "切换中…" : "Switching…") : isZh ? "交回 AI" : "Return to AI"}</span>
+                  <span>
+                    {takingOver
+                      ? isZh
+                        ? "切换中…"
+                        : "Switching…"
+                      : isZh
+                        ? "交回 AI"
+                        : "Return to AI"}
+                  </span>
                 </button>
               )}
             </div>

@@ -10,6 +10,7 @@ import {
   tokenizeAndExpandDesignQuery,
 } from "@designpod/studio-engine/design-query-engine";
 import { imageSizeOfBytes } from "@designpod/studio-engine/image-size";
+import { cleanReferenceSearchQuery } from "@designpod/studio-engine/inspiration/unified-reference-search";
 import { formatCompactWebSearchCandidate } from "@designpod/studio-engine/inspiration/web-grounding-core";
 import type { MultiToolImageInput } from "../../media/tool-result-image.js";
 import { multiImageToolResult } from "../../media/tool-result-image.js";
@@ -817,12 +818,13 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
         const sortRaw = optString(call.args.sort);
         const appStyleRaw = optString(call.args.app_style);
         const viewTypeRaw = optString(call.args.view_type);
-        const mergedQ = [optString(call.args.q), ...(stringList(call.args.queries) ?? [])]
+        const rawMergedQ = [optString(call.args.q), ...(stringList(call.args.queries) ?? [])]
           .filter(Boolean)
           .join(" ")
           .trim();
+        const mergedQ = rawMergedQ ? cleanReferenceSearchQuery(rawMergedQ) : "";
         const resolvedTrack = inferWebSearchTrackDefaults({
-          queryText: mergedQ,
+          queryText: rawMergedQ,
           scope: scopeRaw,
           platform: platformRaw,
           webScope: webScopeRaw,
@@ -1066,7 +1068,8 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
               .filter(Boolean)
               .join(" ")
               .trim();
-            return mergedQ ? { q: mergedQ } : {};
+            const cleanedQ = mergedQ ? cleanReferenceSearchQuery(mergedQ) : "";
+            return cleanedQ ? { q: cleanedQ } : {};
           })(),
           ...(sortRaw === "random" || sortRaw === "latest"
             ? { sort: sortRaw as "random" | "latest" }
@@ -1122,10 +1125,11 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
           toneRaw === "light" || toneRaw === "dark" || toneRaw === "all"
             ? (toneRaw as "light" | "dark" | "all")
             : undefined;
-        const mergedQ = [optString(call.args.q), ...(stringList(call.args.queries) ?? [])]
+        const rawMergedQ = [optString(call.args.q), ...(stringList(call.args.queries) ?? [])]
           .filter(Boolean)
           .join(" ")
           .trim();
+        const mergedQ = rawMergedQ ? cleanReferenceSearchQuery(rawMergedQ) : "";
 
         if (mode === "anchor_set") {
           const anchorRes = await inspirationService.pickSlidesAnchorSetAsync({

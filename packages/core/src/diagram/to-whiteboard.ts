@@ -1,4 +1,5 @@
 import { measureTextWidth } from "./measure.js";
+import { renderDiagramSvg } from "./render-svg.js";
 import type { DiagramLayout, DiagramSpec, DiagramTreeNodeSpec } from "./types.js";
 
 interface PlaitTextLeaf {
@@ -30,7 +31,11 @@ function makeParagraph(
   };
 }
 
-function makeCardText(title: string, subtitle: string | undefined, isMuted: boolean): {
+function makeCardText(
+  title: string,
+  subtitle: string | undefined,
+  isMuted: boolean,
+): {
   text: PlaitTextParagraph;
   textHeight: number;
 } {
@@ -276,11 +281,7 @@ function buildCompiledDiagramElements(
       ];
       const routedPoints: Array<[number, number]> =
         e.points.length > 2
-          ? [
-              p1,
-              ...e.points.slice(1, -1).map(([px, py]): [number, number] => [sx(px), sy(py)]),
-              p2,
-            ]
+          ? [p1, ...e.points.slice(1, -1).map(([px, py]): [number, number] => [sx(px), sy(py)]), p2]
           : [p1, p2];
 
       const aid = makePlaitId("arr", ++seq.n);
@@ -309,7 +310,10 @@ function buildCompiledDiagramElements(
             if (len > 0.5) {
               const dx = bx - ax;
               const dy = by - ay;
-              const proj = Math.max(0, Math.min(1, ((lx - ax) * dx + (ly - ay) * dy) / (len * len)));
+              const proj = Math.max(
+                0,
+                Math.min(1, ((lx - ax) * dx + (ly - ay) * dy) / (len * len)),
+              );
               const px = ax + dx * proj;
               const py = ay + dy * proj;
               const d = Math.hypot(lx - px, ly - py);
@@ -389,7 +393,11 @@ export function compileDiagramToWhiteboardJson(spec: DiagramSpec, layout: Diagra
     spec.title?.trim() ||
     spec.root?.title ||
     spec.groups[0]?.title ||
-    (spec.type === "tree" ? "结构导图" : spec.type === "architecture" ? "系统架构图" : "逻辑流程图");
+    (spec.type === "tree"
+      ? "结构导图"
+      : spec.type === "architecture"
+        ? "系统架构图"
+        : "逻辑流程图");
   const compiled = buildCompiledDiagramElements(spec, layout);
 
   const envelope = {
@@ -431,7 +439,11 @@ export function mergeDiagramIntoWhiteboardJson(
   existingRawJson: string,
   spec: DiagramSpec,
   layout: DiagramLayout,
-  options?: { replaceBoard?: boolean | undefined; title?: string | undefined; markdown?: string | undefined },
+  options?: {
+    replaceBoard?: boolean | undefined;
+    title?: string | undefined;
+    markdown?: string | undefined;
+  },
 ): MergeDiagramWhiteboardResult {
   let existingDoc: Record<string, unknown> = {};
   if (existingRawJson.trim()) {
@@ -451,7 +463,10 @@ export function mergeDiagramIntoWhiteboardJson(
       ? (existingDoc.children as Array<Record<string, unknown>>)
       : [];
 
-  const originY = existingChildren.length > 0 ? Math.max(100, Math.round(findMaxBottomY(existingChildren) + 120)) : 100;
+  const originY =
+    existingChildren.length > 0
+      ? Math.max(100, Math.round(findMaxBottomY(existingChildren) + 120))
+      : 100;
   const compiled = buildCompiledDiagramElements(spec, layout, { x: 120, y: originY });
   const mergedChildren = [...existingChildren, ...compiled.children];
 
@@ -461,7 +476,11 @@ export function mergeDiagramIntoWhiteboardJson(
     (typeof existingDoc.title === "string" && existingDoc.title.trim()) ||
     spec.root?.title ||
     spec.groups[0]?.title ||
-    (spec.type === "tree" ? "结构导图" : spec.type === "architecture" ? "系统架构图" : "逻辑流程图");
+    (spec.type === "tree"
+      ? "结构导图"
+      : spec.type === "architecture"
+        ? "系统架构图"
+        : "逻辑流程图");
 
   const prevStats =
     !replaceBoard && existingDoc.stats && typeof existingDoc.stats === "object"
@@ -475,12 +494,15 @@ export function mergeDiagramIntoWhiteboardJson(
       : "";
   const aiContextMarkdown = prevMarkdown ? `${prevMarkdown}\n\n---\n\n${nextSummary}` : nextSummary;
 
+  const previewSvg = existingChildren.length === 0 ? renderDiagramSvg(layout) : undefined;
+
   const envelope = {
     format: "loom-whiteboard-v3",
     title,
     updatedAt: new Date().toISOString(),
     children: mergedChildren,
     aiContextMarkdown,
+    ...(previewSvg ? { previewSvg } : {}),
     stats: {
       notes: Number(prevStats.notes ?? 0),
       mindmaps: Number(prevStats.mindmaps ?? 0) + compiled.stats.mindmaps,

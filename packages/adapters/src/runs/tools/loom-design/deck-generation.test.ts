@@ -210,10 +210,16 @@ describe("runStreamingHtmlArtifactGeneration for presentations", () => {
     };
 
     const dedicated = selectDedicatedSvgSlideNumbers(sixSlideOutline);
-    expect(dedicated.size).toBe(2);
-    expect(dedicated.has(2)).toBe(false); // ordinary KPI slide stays single-pass
+    expect(dedicated.size).toBe(4);
+    expect(dedicated.has(1)).toBe(false); // cover never uses dedicated SVG
+    expect(dedicated.has(6)).toBe(false); // photo slide stays on image track
     expect(dedicated.has(3)).toBe(true);
     expect(dedicated.has(4)).toBe(true);
+    // Explicit maxCount=2 still prioritizes the highest-complexity architecture slides
+    const top2 = selectDedicatedSvgSlideNumbers(sixSlideOutline, undefined, 2);
+    expect(top2.size).toBe(2);
+    expect(top2.has(3)).toBe(true);
+    expect(top2.has(4)).toBe(true);
 
     // Delayed Slide 6 image must NOT block Slide 1 or non-image Slides 2..5 from finishing!
     let resolveSlide6Image!: () => void;
@@ -363,11 +369,13 @@ describe("runStreamingHtmlArtifactGeneration for presentations", () => {
 
     expect(extractValidStandaloneSlideSvg("<svg viewBox='0 0 100 100'><rect/></svg>", 2)).toBeNull();
     const richSvg = [
-      '<svg data-loom-diagram="1" viewBox="0 0 1120 420">',
+      '<svg data-loom-diagram="1" viewBox="0 0 1120 430">',
       '<defs><linearGradient id="s2-g"><stop offset="0%" stop-color="#B64A3A"/></linearGradient></defs>',
       '<text x="40" y="48" font-size="28">郡县三级治理架构</text>',
-      '<polygon points="1,1 2,2 3,3"/><polygon points="4,4 5,5 6,6"/><polygon points="7,7 8,8 9,9"/>',
-      '<line x1="0" y1="0" x2="10" y2="10"/><line x1="0" y1="10" x2="10" y2="0"/><circle cx="5" cy="5" r="3"/>',
+      '<g data-layer="grid"><line x1="40" y1="100" x2="1080" y2="100"/><line x1="40" y1="220" x2="1080" y2="220"/><line x1="40" y1="340" x2="1080" y2="340"/></g>',
+      '<g data-layer="geometry"><rect x="100" y="80" width="200" height="60"/><rect x="460" y="80" width="200" height="60"/><rect x="820" y="80" width="200" height="60"/><polygon points="1,1 2,2 3,3"/><polygon points="4,4 5,5 6,6"/><polygon points="7,7 8,8 9,9"/></g>',
+      '<g data-layer="accents"><circle cx="200" cy="220" r="10"/><circle cx="200" cy="220" r="4"/><path d="M 200 140 C 200 180 560 180 560 220"/></g>',
+      '<g data-layer="annotations"><line x1="200" y1="220" x2="260" y2="260"/><text x="270" y="264" font-size="14">中央直管</text></g>',
       "</svg>",
     ].join("");
     const strippedSvg = extractValidStandaloneSlideSvg(richSvg, 2, "郡县三级治理架构");
@@ -427,7 +435,7 @@ describe("runStreamingHtmlArtifactGeneration for presentations", () => {
     let slide2HtmlPrompt = "";
     const runtime = {
       async *run(params: { prompt: string }) {
-        if (params.prompt.includes("独立 SVG 矢量精工任务")) {
+        if (params.prompt.includes("独立高精 SVG 精绘任务")) {
           dedicatedSvgCalls += 1;
           yield { type: "text", text: richSvg };
           yield { type: "done", text: richSvg };

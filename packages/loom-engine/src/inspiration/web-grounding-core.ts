@@ -473,11 +473,11 @@ export function buildWebReferenceCraftBrief(
     const densityLabel = labelOf(tax.density, DENSITY_SPECS);
     const appStyleLabel = labelOf(tax.appStyle, APP_STYLE_SPECS);
     const viewTypeLabel = labelOf(tax.viewType, APP_VIEW_TYPE_SPECS);
-    const domainLabels = tax.domain
+    const domainLabels = (tax.domain ?? [])
       .map((d) => labelOf(d, UNIFIED_DOMAIN_SPECS))
       .filter(Boolean)
       .join("/");
-    const styleLabels = tax.style
+    const styleLabels = (tax.style ?? [])
       .map((s) => labelOf(s, UNIFIED_STYLE_SPECS))
       .filter(Boolean)
       .join("/");
@@ -488,13 +488,23 @@ export function buildWebReferenceCraftBrief(
     const appComponentLabels = (tax.components ?? []).filter(Boolean).join("、");
 
     const scoreNote =
-      typeof tax.aestheticScore === "number" ? ` · 审美评级 ${tax.aestheticScore}/9` : "";
-    lines.push(
-      `   - 13 维工艺解剖：${scopeLabel} · ${pageLabel} · ${toneLabel}/${hueLabel} · ${densityLabel}${scoreNote}`,
+      typeof tax.aestheticScore === "number" ? `审美评级 ${tax.aestheticScore}/9` : undefined;
+    const toneHue = [toneLabel, hueLabel].filter(Boolean).join("/");
+    const anatomyParts = [scopeLabel, pageLabel, toneHue || undefined, densityLabel, scoreNote].filter(
+      Boolean,
     );
-    lines.push(
-      `   - 核心视觉骨架：首屏主角「${heroLabel}」 · 版式「${layoutLabel}」 · 表面工艺「${craftLabel}」 · 字体「${fontLabel}」`,
-    );
+    if (anatomyParts.length > 0) {
+      lines.push(`   - 13 维工艺解剖：${anatomyParts.join(" · ")}`);
+    }
+    const skeletonParts = [
+      heroLabel ? `首屏主角「${heroLabel}」` : undefined,
+      layoutLabel ? `版式「${layoutLabel}」` : undefined,
+      craftLabel ? `表面工艺「${craftLabel}」` : undefined,
+      fontLabel ? `字体「${fontLabel}」` : undefined,
+    ].filter(Boolean);
+    if (skeletonParts.length > 0) {
+      lines.push(`   - 核心视觉骨架：${skeletonParts.join(" · ")}`);
+    }
     const extras: string[] = [];
     if (appStyleLabel) extras.push(`应用风格=${appStyleLabel}`);
     if (viewTypeLabel) extras.push(`页面形态=${viewTypeLabel}`);
@@ -507,11 +517,14 @@ export function buildWebReferenceCraftBrief(
     }
     if (tax.visualSummary) {
       lines.push(`   - 画面大白话：${tax.visualSummary}`);
+    } else if (item.description?.trim()) {
+      lines.push(`   - 参考描述：${item.description.trim().slice(0, 180)}`);
     }
     const redLines = deriveWebAntiPatternRedLines(tax);
     lines.push(`   - 反面红线（必须避开）：${redLines.join(" ")}`);
   } else {
-    const styleStr = item.styles.length > 0 ? item.styles.join("/") : "克制现代";
+    const styles = item.styles ?? [];
+    const styleStr = styles.length > 0 ? styles.join("/") : "克制现代";
     const descPart = item.description ? ` — ${item.description.trim().slice(0, 180)}` : "";
     lines.push(`   - 站点特征：${item.category} · ${styleStr}${descPart}`);
   }

@@ -36,10 +36,12 @@ import {
 } from "@designpod/studio-engine/web-design";
 import { createIdleWatchdog } from "../../models/model-oneshot.js";
 import type { RunContext } from "../assembly/run-context.js";
+import { publishMessage } from "../assembly/run-messages.js";
 import type {
   ArtifactImageSpec,
   LoomArtifactFormat,
   ProcessMilestonePayload,
+  ResolvedL1DesignSystemPayload,
 } from "./loom-design/artifact-generation-engine.js";
 import {
   buildLoomArtifactPrompt,
@@ -48,13 +50,14 @@ import {
   detectLoomMediaCapabilities,
   encodeWorkspaceFileUrl,
   ensureDesignSystemCardLinkedOnCanvas,
+  evaluateWebpagePreflight,
   extractGeneratedArtifactHtml,
   extractGeneratedDocumentMarkdown,
   injectResolvedImageSlotsIntoHtml,
   inspectTargetUpstreamProcessState,
+  isOpenUiPreflightExperimentActive,
   orchestrateWebpageProcessMilestones,
   previewFastL1WebsiteDesignSystemMatch,
-  type ResolvedL1DesignSystemPayload,
   resolveL1WebpageEntry,
   runStreamingHtmlArtifactGeneration,
   stampTargetLastGeneratedInputsHash,
@@ -568,6 +571,67 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       : undefined;
   const upstreamCardId = explicitUpstreamCardId ?? derivedUpstreamCardId;
 
+  // Experiment-gated OpenUI preflight: for unlocked open-text webpage/App builds,
+  // emit a 1-screen visual direction card before burning generation tokens.
+  if (
+    format === "webpage" &&
+    call.args.skip_preflight !== true &&
+    isOpenUiPreflightExperimentActive()
+  ) {
+    const preflightInheritedDs =
+      !requestedDesignSystemId && !branchedFromCardId && canvasSnap?.state
+        ? resolveUpstreamDesignSystemFromCanvasState(canvasSnap.state, [
+            requestedCardId,
+            upstreamCardId,
+          ])
+        : null;
+    const preflightHasExplicitInspiration =
+      Array.isArray(call.args.inspiration_ids) &&
+      call.args.inspiration_ids.some((v) => typeof v === "string" && v.trim().length > 0);
+    const preflightHasExplicitRefImages =
+      Array.isArray(call.args.reference_images) &&
+      call.args.reference_images.some((v) => typeof v === "string" && v.trim().length > 0);
+    const preflightTurnRefs = ctx.state?.turnReferenceImages;
+    const preflightDecision = evaluateWebpagePreflight({
+      prompt,
+      title: initialTitle,
+      agentId: ctx.bot.id,
+      projectId,
+      outputPath,
+      dsStore: services.getDesignSystemStore(scoped.spaceKey),
+      personalAssetStore: services.getPersonalAssetStore(scoped.spaceKey),
+      canvasState: (canvasSnap?.state as LoomCanvasRecord | undefined) ?? null,
+      hasExistingHtml: Boolean(sourcePath),
+      editMode,
+      hasExplicitDesignSystem: Boolean(requestedDesignSystemId),
+      hasInheritedCanvasDesignSystem: Boolean(preflightInheritedDs?.designSystemId),
+      hasExplicitInspirationIds: preflightHasExplicitInspiration,
+      hasUserReferenceImages:
+        preflightHasExplicitRefImages || Boolean(preflightTurnRefs && preflightTurnRefs.length > 0),
+      referenceStrategy: parseReferenceStrategy(call.args.reference_strategy, "auto"),
+    });
+    if (preflightDecision.shouldPreflight) {
+      await publishMessage(ctx.deps, ctx.run, "bot", [
+        {
+          kind: "openui",
+          source: preflightDecision.openuiSource,
+          data: preflightDecision.payload as unknown as Record<string, unknown>,
+          status: "pending",
+        },
+      ]);
+      await discardSupersededPrecreatedCard(ctx, canvasStore, scoped.key, pre, "__preflight__");
+      return call.finish({
+        ok: true,
+        awaiting_preflight_confirmation: true,
+        reason: preflightDecision.reason,
+        latency_ms: preflightDecision.latencyMs,
+        recommended_direction: preflightDecision.payload.directions[0]?.name,
+        next_action:
+          "STOP_AND_WAIT: A visual preflight card has been shown to the user with the recommended default pre-selected. Briefly mention the recommended direction in one short sentence and wait for their click. Do NOT call loom_webpage again this turn.",
+      });
+    }
+  }
+
   // Step 1: Immediately spawn or reuse the pure light-wave generating card (<20ms + SSE delta).
   let activeCardId = requestedCardId;
   const reserveDeckCorridor =
@@ -880,9 +944,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
               hasUserReferenceImages: designPacket.referenceImages.length > 0,
               referenceStrategy,
               preferredAutoMatchedId: initialAutoMatchedDs?.id,
-              hasUserModifiedUpstreamProcess: Boolean(
-                upstreamProcessState?.hasAnyUserModification,
-              ),
+              hasUserModifiedUpstreamProcess: Boolean(upstreamProcessState?.hasAnyUserModification),
               hasActiveUpstreamProcessNodes: Boolean(upstreamProcessState?.hasAnyProcessNodes),
             })
           : undefined;
@@ -1982,7 +2044,9 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
             ...(l1WebpageEntry?.route.isAppUi
               ? {
                   qaProfile: {
-                    route: existingContent?.trim() ? ("app-edit-patch" as const) : ("app-ui" as const),
+                    route: existingContent?.trim()
+                      ? ("app-edit-patch" as const)
+                      : ("app-ui" as const),
                     preserveNativeMotion: false,
                     verifyReferenceFidelity: true,
                     sectionOnly: false,

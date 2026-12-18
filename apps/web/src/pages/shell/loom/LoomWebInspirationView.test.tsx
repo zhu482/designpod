@@ -457,4 +457,44 @@ describe("LoomWebInspirationView brand launch sync cache resilience", () => {
       }),
     );
   });
+
+  it("displays muted tabular asset counts on gallery channels and removes the active black dot", async () => {
+    searchSlidesInspirationMock.mockResolvedValue({
+      ...emptySyncResponse(false),
+      total: 1079,
+      items: [],
+    });
+
+    await act(async () => {
+      root.render(
+        <I18nProvider i18n={i18n}>
+          <LoomWebInspirationView
+            mode="slides"
+            channelCounts={{ visual: 13842, web: 7554, slides: 1520 }}
+            searchQuery=""
+            sort="score"
+            seed={7}
+            refreshSignal={0}
+            onSwitchChannel={vi.fn()}
+            onExtractDesignSystem={vi.fn()}
+          />
+        </I18nProvider>,
+      );
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      await Promise.resolve();
+    });
+
+    const visualCount = host.querySelector('[data-testid="gallery-channel-visual-count"]');
+    const webCount = host.querySelector('[data-testid="gallery-channel-web-count"]');
+    const slidesCount = host.querySelector('[data-testid="gallery-channel-slides-count"]');
+    expect(visualCount?.textContent).toBe("13,842");
+    expect(webCount?.textContent).toBe("7,554");
+    expect(slidesCount?.textContent).toBe("1,520");
+
+    // No obsidian active dot inside the channel switcher tabs
+    const slidesTab = host.querySelector('[data-testid="gallery-channel-slides"]');
+    expect(slidesTab?.querySelector(".rounded-full.bg-primary")).toBeNull();
+  });
 });

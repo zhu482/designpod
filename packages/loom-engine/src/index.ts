@@ -1,5 +1,4 @@
 export * from "./agent-tools/library-assets.js";
-export * from "./browser-capture-contract.js";
 export * from "./canvas-context.js";
 export * from "./canvas-store.js";
 export * from "./cloud-mirror.js";

@@ -1,12 +1,14 @@
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join } from "node:path";
+import { sanitizeBrowserSessionId } from "@designpod/canvas-contracts/browser-protocol";
 import type {
   DesignSystemExtractInput,
   DesignSystemImportInput,
   DesignSystemPatchInput,
 } from "@designpod/canvas-contracts/design-system";
-import { sanitizeBrowserSessionId } from "@designpod/studio-engine/browser/agent-browser-service";
+import type { Actor } from "@designpod/contracts";
+import { pickLoomText, resolveRequestLocale } from "@designpod/studio-engine";
 import {
   DesignSystemReferencedError,
   extractDesignSystemAsset,
@@ -20,9 +22,7 @@ import {
   fetchPublicResource,
   shouldAllowPrivateOutboundUrls,
 } from "@designpod/studio-engine/inspiration/public-fetch";
-import type { Actor } from "@designpod/contracts";
 import type { Context, Hono } from "hono";
-import { pickLoomText, resolveRequestLocale } from "@designpod/studio-engine";
 
 export interface MountLoomDesignSystemRoutesDeps {
   readonly engineDataRoot: string;
@@ -300,7 +300,11 @@ export function mountLoomDesignSystemRoutes(
     const body = await c.req.json().catch(() => ({}));
     if (!isRecord(body) || typeof body.mode !== "string") {
       return c.json(
-        { ok: false, error: "mode (url | browser-session | browser-snapshot | image | video | html) is required" },
+        {
+          ok: false,
+          error:
+            "mode (url | browser-session | browser-snapshot | image | video | html) is required",
+        },
         400,
       );
     }
@@ -317,7 +321,10 @@ export function mountLoomDesignSystemRoutes(
       return c.json({ ok: false, error: `Unsupported extract mode: ${String(input.mode)}` }, 400);
     }
     if (input.mode === "browser-snapshot" && !input.snapshot?.url) {
-      return c.json({ ok: false, error: "snapshot.url is required for browser-snapshot mode" }, 400);
+      return c.json(
+        { ok: false, error: "snapshot.url is required for browser-snapshot mode" },
+        400,
+      );
     }
     if (input.mode === "browser-session" && !input.sessionId) {
       return c.json({ ok: false, error: "sessionId is required for browser-session mode" }, 400);
@@ -328,7 +335,11 @@ export function mountLoomDesignSystemRoutes(
     if (input.mode === "html" && !input.html?.trim()) {
       return c.json({ ok: false, error: "html content is required for html mode" }, 400);
     }
-    if ((input.mode === "image" || input.mode === "video") && !input.base64 && !(input.mode === "image" && input.imageUrl)) {
+    if (
+      (input.mode === "image" || input.mode === "video") &&
+      !input.base64 &&
+      !(input.mode === "image" && input.imageUrl)
+    ) {
       return c.json({ ok: false, error: "base64 media payload or imageUrl is required" }, 400);
     }
 

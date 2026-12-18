@@ -1,4 +1,6 @@
-import { PROJECT_FILE_DRAG_MIME, type ProjectFileDragPayload } from "@designpod/canvas-contracts";
+import type { ProjectFileDragPayload } from "@designpod/canvas-contracts";
+import { PROJECT_FILE_DRAG_MIME } from "@designpod/canvas-contracts";
+import { formatCompactBrowserUrl } from "@designpod/canvas-contracts/browser-protocol";
 import {
   ArrowLeft,
   BookmarkPlus,
@@ -16,8 +18,8 @@ import {
 } from "lucide-react";
 import React from "react";
 import { BrowserInspirationHome, resolveBrowserAddressInput } from "./browser-inspiration";
-import { buildLoomFileUrl } from "./ipc-transport";
 import { formatWorkspaceFileTitle } from "./html-thumbnail";
+import { buildLoomFileUrl } from "./ipc-transport";
 import { isZhLocale, pickLocaleText } from "./locale-utils";
 import type { LoomCanvasBackend, LoomCanvasFileInfo, LoomCollectorBrowserState } from "./types";
 
@@ -32,15 +34,7 @@ const EMPTY_STATE: LoomCollectorBrowserState = {
 };
 
 function formatDisplayUrl(raw: string): string {
-  if (!raw) return "";
-  try {
-    const parsed = new URL(raw);
-    const host = parsed.hostname.replace(/^www\./, "");
-    const path = parsed.pathname === "/" ? "" : parsed.pathname;
-    return `${host}${path}${parsed.search}`;
-  } catch {
-    return raw;
-  }
+  return formatCompactBrowserUrl(raw);
 }
 
 export interface CollectorBrowserTabProps {
@@ -92,9 +86,12 @@ export function CollectorBrowserTab({
   const imgRef = React.useRef<HTMLImageElement>(null);
   const lastMoveSentAtRef = React.useRef(0);
   const lastBoundsKeyRef = React.useRef<string>("");
+  const overlayOpenRef = React.useRef(false);
   const editingAddressRef = React.useRef(false);
   editingAddressRef.current = editingAddress;
-  const usesStreamMode = Boolean(backend.collectorBrowserStreamUrl && !backend.collectorBrowserSetBounds);
+  const usesStreamMode = Boolean(
+    backend.collectorBrowserStreamUrl && !backend.collectorBrowserSetBounds,
+  );
 
   const collectedFiles = React.useMemo(
     () =>
@@ -128,7 +125,10 @@ export function CollectorBrowserTab({
   React.useEffect(() => {
     const unsub = backend.subscribeCollectorBrowserEvent?.((event) => {
       if (event.type === "state") {
-        const normalizedState: LoomCollectorBrowserState = { ...event.state, viewportMode: "mobile" };
+        const normalizedState: LoomCollectorBrowserState = {
+          ...event.state,
+          viewportMode: "mobile",
+        };
         setBrowserState(normalizedState);
         onStateChange?.(normalizedState);
         if (!editingAddressRef.current) {
@@ -161,8 +161,9 @@ export function CollectorBrowserTab({
     if (
       !active ||
       !browserState.url ||
-      Boolean(browserState.loadError) ||
+      browserState.loadError ||
       !isIntersecting ||
+      overlayOpenRef.current ||
       extractedImages !== null
     ) {
       hideNativeView();
@@ -196,7 +197,16 @@ export function CollectorBrowserTab({
         height,
       })
       .catch(() => undefined);
-  }, [active, agentId, backend, browserState.loadError, browserState.url, extractedImages, hideNativeView, isIntersecting]);
+  }, [
+    active,
+    agentId,
+    backend,
+    browserState.loadError,
+    browserState.url,
+    extractedImages,
+    hideNativeView,
+    isIntersecting,
+  ]);
 
   // Track intersection visibility so switching outer tabs hides the native WebContentsView immediately
   React.useEffect(() => {
@@ -218,10 +228,17 @@ export function CollectorBrowserTab({
 
   React.useEffect(() => {
     const onInspectorVisibility = (event: Event) => {
-      if (!(event instanceof CustomEvent) || typeof event.detail !== "object" || event.detail === null) return;
+      if (
+        !(event instanceof CustomEvent) ||
+        typeof event.detail !== "object" ||
+        event.detail === null
+      )
+        return;
       if (event.detail.open === true) {
+        overlayOpenRef.current = true;
         hideNativeView();
       } else {
+        overlayOpenRef.current = false;
         syncBounds();
       }
     };
@@ -280,10 +297,7 @@ export function CollectorBrowserTab({
   }, [backend]);
 
   const navigate = React.useCallback(
-    async (
-      action: "load" | "back" | "forward" | "reload" | "home",
-      options?: { url?: string },
-    ) => {
+    async (action: "load" | "back" | "forward" | "reload" | "home", options?: { url?: string }) => {
       if (!backend.collectorBrowserNavigate) return;
       if (action === "home" || action === "load" || action === "reload") {
         setLiveFrame(null);
@@ -361,16 +375,23 @@ export function CollectorBrowserTab({
         // Ignore malformed SSE payload
       }
     });
+    let errorStallTimer: number | null = null;
     source.addEventListener("state", (event) => {
       try {
-        const msg = JSON.parse((event as MessageEvent).data) as { state?: LoomCollectorBrowserState };
+        const msg = JSON.parse((event as MessageEvent).data) as {
+          state?: LoomCollectorBrowserState;
+        };
         if (msg.state) {
-          setBrowserState(msg.state);
-          onStateChangeRef.current?.(msg.state);
+          const normalizedState: LoomCollectorBrowserState = {
+            ...msg.state,
+            viewportMode: "mobile",
+          };
+          setBrowserState(normalizedState);
+          onStateChangeRef.current?.(normalizedState);
           if (!editingAddressRef.current) {
-            setAddressDraft(formatDisplayUrl(msg.state.url));
+            setAddressDraft(formatDisplayUrl(normalizedState.url));
           }
-          if (!msg.state.url) {
+          if (!normalizedState.url) {
             setLiveFrame(null);
             setStreamStalled(false);
           }
@@ -380,14 +401,16 @@ export function CollectorBrowserTab({
       }
     });
     source.onerror = () => {
-      if (!receivedFrame) {
-        window.setTimeout(() => {
+      if (!receivedFrame && errorStallTimer === null) {
+        errorStallTimer = window.setTimeout(() => {
+          errorStallTimer = null;
           if (!receivedFrame) setStreamStalled(true);
         }, 3_000);
       }
     };
     return () => {
       window.clearTimeout(stallTimer);
+      if (errorStallTimer !== null) window.clearTimeout(errorStallTimer);
       source.close();
     };
   }, [active, backend.collectorBrowserStreamUrl, hasStreamPage, usesStreamMode]);
@@ -432,7 +455,9 @@ export function CollectorBrowserTab({
         onNotice(t("已截屏并添加到画布", "Screenshot added to canvas"));
       }
     } catch (error) {
-      onNotice(error instanceof Error ? error.message : t("截取画面失败", "Failed to capture screenshot"));
+      onNotice(
+        error instanceof Error ? error.message : t("截取画面失败", "Failed to capture screenshot"),
+      );
     } finally {
       setCapturing(false);
     }
@@ -449,10 +474,19 @@ export function CollectorBrowserTab({
       const res = await backend.collectorBrowserExtractPage();
       setExtractedImages(res.images ?? []);
       if (!res.images?.length) {
-        onNotice(t("当前页面未检测到可抓取的大图，可直接用相机截屏", "No large images detected on this page. Use the camera button to capture a screenshot."));
+        onNotice(
+          t(
+            "当前页面未检测到可抓取的大图，可直接用相机截屏",
+            "No large images detected on this page. Use the camera button to capture a screenshot.",
+          ),
+        );
       }
     } catch (error) {
-      onNotice(error instanceof Error ? error.message : t("抓取页面图片失败", "Failed to extract page images"));
+      onNotice(
+        error instanceof Error
+          ? error.message
+          : t("抓取页面图片失败", "Failed to extract page images"),
+      );
     } finally {
       setExtractingImages(false);
     }
@@ -635,7 +669,11 @@ export function CollectorBrowserTab({
               <strong>{t("页面未能打开", "Page could not be loaded")}</strong>
               <p>{browserState.loadError}</p>
               <div className="loom-collector-error-actions">
-                <button type="button" className="is-primary" onClick={() => void navigate("reload")}>
+                <button
+                  type="button"
+                  className="is-primary"
+                  onClick={() => void navigate("reload")}
+                >
                   {t("重试", "Retry")}
                 </button>
                 <button type="button" onClick={() => void navigate("home")}>
@@ -644,7 +682,7 @@ export function CollectorBrowserTab({
                 </button>
                 <button type="button" onClick={handleOpenInBuiltIn}>
                   <ExternalLink size={12} />
-                  {t("在外部打开", "Open externally")}
+                  {t("在浏览器标签打开", "Open in Browser Tab")}
                 </button>
               </div>
             </div>
@@ -696,7 +734,8 @@ export function CollectorBrowserTab({
                         eventType: "mousePressed",
                         x: pos.x,
                         y: pos.y,
-                        button: event.button === 2 ? "right" : event.button === 1 ? "middle" : "left",
+                        button:
+                          event.button === 2 ? "right" : event.button === 1 ? "middle" : "left",
                         clickCount: event.detail || 1,
                       });
                     }}
@@ -708,7 +747,8 @@ export function CollectorBrowserTab({
                         eventType: "mouseReleased",
                         x: pos.x,
                         y: pos.y,
-                        button: event.button === 2 ? "right" : event.button === 1 ? "middle" : "left",
+                        button:
+                          event.button === 2 ? "right" : event.button === 1 ? "middle" : "left",
                         clickCount: event.detail || 1,
                       });
                     }}
@@ -743,7 +783,10 @@ export function CollectorBrowserTab({
                   <div className="loom-collector-live-placeholder">
                     <span>
                       {streamStalled
-                        ? t("实时画面暂未就绪，可能因后台重启或页面无响应", "Live stream unavailable or timed out")
+                        ? t(
+                            "实时画面暂未就绪，可能因后台重启或页面无响应",
+                            "Live stream unavailable or timed out",
+                          )
                         : t("正在加载实时网页画面…", "Loading live page stream…")}
                     </span>
                     {streamStalled ? (
@@ -766,9 +809,16 @@ export function CollectorBrowserTab({
               ) : null}
 
               {extractedImages !== null ? (
-                <div className="loom-collector-extract-overlay" onClick={(e) => e.stopPropagation()}>
+                <div
+                  className="loom-collector-extract-overlay"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <div className="loom-collector-extract-header">
-                    <span>{zh ? `页面图片（${extractedImages.length}）` : `Page images (${extractedImages.length})`}</span>
+                    <span>
+                      {zh
+                        ? `页面图片（${extractedImages.length}）`
+                        : `Page images (${extractedImages.length})`}
+                    </span>
                     <button
                       type="button"
                       className="loom-collector-nav-btn"
@@ -780,13 +830,21 @@ export function CollectorBrowserTab({
                   </div>
                   {extractedImages.length === 0 ? (
                     <div className="loom-collector-extract-empty">
-                      {t("未检测到页面大图，可点右上角相机直接截屏", "No large images detected. Use the camera button to capture a screenshot.")}
+                      {t(
+                        "未检测到页面大图，可点右上角相机直接截屏",
+                        "No large images detected. Use the camera button to capture a screenshot.",
+                      )}
                     </div>
                   ) : (
                     <div className="loom-collector-extract-grid">
                       {extractedImages.map((img) => (
                         <div key={img.src} className="loom-collector-extract-card">
-                          <img src={img.src} alt={img.alt} loading="lazy" referrerPolicy="no-referrer" />
+                          <img
+                            src={img.src}
+                            alt={img.alt}
+                            loading="lazy"
+                            referrerPolicy="no-referrer"
+                          />
                           <div className="loom-collector-extract-actions">
                             <button
                               type="button"
@@ -828,7 +886,9 @@ export function CollectorBrowserTab({
         )}
       </div>
 
-      <div className={`loom-collector-tray${trayExpanded && collectedFiles.length > 0 ? " is-expanded" : ""}`}>
+      <div
+        className={`loom-collector-tray${trayExpanded && collectedFiles.length > 0 ? " is-expanded" : ""}`}
+      >
         <button
           type="button"
           className="loom-collector-tray-header"
@@ -839,14 +899,18 @@ export function CollectorBrowserTab({
         >
           <span className="loom-collector-tray-title">
             {t("已采集", "Collected")}
-            {collectedFiles.length > 0 ? <span className="loom-collector-tray-count">{collectedFiles.length}</span> : null}
+            {collectedFiles.length > 0 ? (
+              <span className="loom-collector-tray-count">{collectedFiles.length}</span>
+            ) : null}
           </span>
           {collectedFiles.length > 0 ? (
             <span className="loom-collector-tray-toggle">
               {trayExpanded ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
             </span>
           ) : (
-            <span className="loom-collector-tray-hint">{t("右键网页图片快速收集", "Right-click images to collect")}</span>
+            <span className="loom-collector-tray-hint">
+              {t("右键网页图片快速收集", "Right-click images to collect")}
+            </span>
           )}
         </button>
 
@@ -859,7 +923,9 @@ export function CollectorBrowserTab({
                 <div
                   key={file.path}
                   className="loom-collector-tray-item"
-                  title={zh ? `拖拽或点击添加到画布：${name}` : `Drag or click to add to canvas: ${name}`}
+                  title={
+                    zh ? `拖拽或点击添加到画布：${name}` : `Drag or click to add to canvas: ${name}`
+                  }
                   draggable
                   onDragStart={(event) => {
                     const payload: ProjectFileDragPayload = {
@@ -920,10 +986,18 @@ export function CollectorBrowserTab({
                             draftDetail.resolve = resolve;
                             draftDetail.reject = reject;
                           });
-                          window.dispatchEvent(new CustomEvent("loom:open-library-save-draft", { detail: draftDetail }));
+                          window.dispatchEvent(
+                            new CustomEvent("loom:open-library-save-draft", {
+                              detail: draftDetail,
+                            }),
+                          );
                           if (draftDetail.handled) {
                             void waitConfirm.catch((error) =>
-                              onNotice(error instanceof Error ? error.message : t("保存失败", "Save failed")),
+                              onNotice(
+                                error instanceof Error
+                                  ? error.message
+                                  : t("保存失败", "Save failed"),
+                              ),
                             );
                             return;
                           }
@@ -939,7 +1013,13 @@ export function CollectorBrowserTab({
                                 );
                               }
                             })
-                            .catch((error) => onNotice(error instanceof Error ? error.message : t("保存失败", "Save failed")));
+                            .catch((error) =>
+                              onNotice(
+                                error instanceof Error
+                                  ? error.message
+                                  : t("保存失败", "Save failed"),
+                              ),
+                            );
                         }}
                       >
                         <BookmarkPlus size={11.5} />

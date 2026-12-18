@@ -1,3 +1,4 @@
+import { browserSessionIdForNode } from "@designpod/canvas-contracts/browser-protocol";
 import type { Node } from "@xyflow/react";
 import { projectFileUrl, projectScopedUrl } from "../platform/api-base";
 import type { LoomCanvasNodeSummary } from "../platform/canvas-event-bus";
@@ -139,10 +140,7 @@ export function resolveCanvasNodeSummary(
     typeof data.node?.browserUrl === "string" && data.node.browserUrl.trim()
       ? data.node.browserUrl.trim()
       : undefined;
-  const browserSessionId =
-    kind === "browser"
-      ? `node-${node.id.replace(/[^a-zA-Z0-9_-]+/g, "-").slice(0, 48)}`
-      : undefined;
+  const browserSessionId = kind === "browser" ? browserSessionIdForNode(node.id) : undefined;
   const firstMember = data.members?.[0];
   const filePath =
     data.node?.projectFilePath ||

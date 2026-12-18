@@ -76,7 +76,10 @@ export interface LoomDocumentEditorProps {
   onWriteBase64File?: ((relPath: string, base64: string) => Promise<void>) | undefined;
   listWorkspaceDocs?: (() => Promise<Array<{ path: string; title: string }>>) | undefined;
   onCreateLinkedDoc?:
-    | ((input: { title: string; markdown: string }) => Promise<{ path: string; title: string } | null>)
+    | ((input: {
+        title: string;
+        markdown: string;
+      }) => Promise<{ path: string; title: string } | null>)
     | undefined;
   onOpenLinkedDoc?: ((filePath: string) => Promise<void> | void) | undefined;
   onStageText?: ((text: string) => void) | undefined;
@@ -130,6 +133,8 @@ export interface LoomReasoningSavedDetail {
   path: string;
   previewPngPath: string;
   previewUpdated?: boolean;
+  previewCleared?: boolean;
+  isEmpty?: boolean;
   aiContextPath: string;
   updatedAt: string;
   stats: LoomReasoningStats;

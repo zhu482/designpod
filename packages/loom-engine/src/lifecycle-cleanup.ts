@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { spacePrefixForBrowserSessions } from "@designpod/canvas-contracts/browser-protocol";
 import { sanitizeLoomSegment, withAdvisoryFileLockSync, writeFileAtomicSync } from "./atomic-fs.js";
 
 function readJsonRecord(filePath: string): Record<string, unknown> | null {
@@ -314,14 +315,28 @@ export function cleanupLoomSpaceData(
   safeRm(join(root, "loom-engine", "web-audits", spaceKey));
   safeRm(join(root, "loom", "workspace-settings", `${spaceKey}.json`));
 
-  // Clean per-space browser profile dirs (`browser-profiles/<cleanSpace>-*`)
+  // Clean per-space browser profile dirs and _control sidecars (`browser-profiles/<prefix>-*`)
   const profilesDir = join(root, "loom-engine", "browser-profiles");
   if (existsSync(profilesDir)) {
-    const prefix = `${spaceKey.slice(0, 16)}-`;
+    const normalizedPrefix = `${spacePrefixForBrowserSessions(spaceId)}-`;
+    const legacyPrefix = `${spaceKey.slice(0, 16)}-`;
+    const matchesSpace = (name: string) =>
+      name.startsWith(normalizedPrefix) ||
+      name.startsWith(legacyPrefix) ||
+      name.startsWith(`${spaceKey}-`);
     try {
       for (const entry of readdirSync(profilesDir)) {
-        if (entry.startsWith(prefix) || entry.startsWith(`${spaceKey}-`)) {
+        if (entry === "_control") continue;
+        if (matchesSpace(entry)) {
           safeRm(join(profilesDir, entry));
+        }
+      }
+      const controlDir = join(profilesDir, "_control");
+      if (existsSync(controlDir)) {
+        for (const entry of readdirSync(controlDir)) {
+          if (matchesSpace(entry)) {
+            safeRm(join(controlDir, entry));
+          }
         }
       }
     } catch {

@@ -248,10 +248,10 @@ export function readWorkspaceBrowserPreference(
 
 function formatBrowserPreferenceNote(pref: WorkspaceBrowserPreference): string | undefined {
   if (pref.defaultBrowser === "user_chrome") {
-    return "默认浏览器偏好：用户已设置默认使用「我的 Chrome（CDP）」。凡是网页浏览/搜索/操作任务，优先直接调用 `loom_user_chrome` 接管用户本机 Chrome（仅当用户在画布聚焦了内置浏览器卡片或明确要求放到画布预览时，才使用 `loom_browser_*`）。";
+    return "默认浏览器偏好：用户已设置默认使用「我的 Chrome（CDP）」。凡是网页浏览/搜索/操作任务，优先直接调用 `loom_user_chrome` 接管用户本机 Chrome（仅当用户在画布聚焦了内置浏览器卡片或明确要求放到画布预览时，才使用 `loom_browser`）。";
   }
   if (pref.defaultBrowser === "auto") {
-    return "默认浏览器偏好：按场景自动选择——需要复用用户已登录站点或操作用户已开标签页时优先使用 `loom_user_chrome`；画布预览、灵感采集或网页 QA 时使用 `loom_browser_*`。";
+    return "默认浏览器偏好：按场景自动选择——需要复用用户已登录站点或操作用户已开标签页时优先使用 `loom_user_chrome`；画布预览、灵感采集或网页 QA 时使用 `loom_browser`。";
   }
   return undefined;
 }

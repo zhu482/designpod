@@ -2748,7 +2748,10 @@ function FlowHome({
       ...(kind === "sketch"
         ? {
             sketchPending: true,
-            projectFilePath: projectLayoutPath(PROJECT_LAYOUT.sketches, `canvas-${id}.sketch.json`),
+            projectFilePath: projectLayoutPath(
+              PROJECT_LAYOUT.sketches,
+              `canvas-${id}.reasoning.json`,
+            ),
           }
         : {}),
       ...(kind === "page" ? { artifactFormat: artifactFormat ?? "html" } : {}),
@@ -4397,12 +4400,12 @@ function FlowHome({
     const projectId = getCanvasHostContext().projectId;
     const destination = projectLayoutPath(
       PROJECT_LAYOUT.sketches,
-      `canvas-${crypto.randomUUID()}.sketch.json`,
+      `canvas-${crypto.randomUUID()}.reasoning.json`,
     );
     try {
       if (!uiHost?.duplicateSketch) throw new Error(shell.workflow.opFailed);
       await uiHost.duplicateSketch(
-        source.projectFilePath || `canvas-${id}.sketch.json`,
+        source.projectFilePath || `canvas-${id}.reasoning.json`,
         destination,
         source.sketchPending === true,
       );

@@ -165,6 +165,64 @@ describe("slide outline normalisation", () => {
     expect(outline?.slides.find((s) => s.role === "metrics")?.image).toBe("");
   });
 
+  it("enforces strict SVG vs raster image boundary and scales image cap dynamically on long decks", () => {
+    const boundaryDeck = normalizeSlideOutline(
+      {
+        slides: [
+          { role: "cover", title: "封面", image: "产品工作室主视觉" },
+          {
+            role: "comparison",
+            archetype: "matrix-2x2",
+            title: "竞品四象限",
+            items: [
+              { label: "A", detail: "高" },
+              { label: "B", detail: "中" },
+              { label: "C", detail: "低" },
+              { label: "D", detail: "潜" },
+            ],
+            image: "极简抽象科技感背景",
+          },
+          {
+            role: "breakdown",
+            archetype: "split-asymmetric",
+            title: "增长结构拆解",
+            items: [{ label: "A", detail: "说明" }],
+            image: "一张精致的桑基图展示收入流向",
+          },
+          {
+            role: "case",
+            archetype: "split-asymmetric",
+            title: "线下门店实拍",
+            items: [{ label: "体验", detail: "落地" }],
+            image: "阳光穿透落地窗的极简旗舰店实拍",
+          },
+          { role: "closing", title: "结尾" },
+        ],
+      },
+      HINTS,
+    );
+    expect(boundaryDeck?.slides[1]?.image).toBe("");
+    expect(boundaryDeck?.slides[2]?.image).toBe("");
+    expect(boundaryDeck?.slides[3]?.image).toBe("阳光穿透落地窗的极简旗舰店实拍");
+
+    const longDeck = normalizeSlideOutline(
+      {
+        slides: [
+          { role: "cover", title: "封面", image: "主视觉" },
+          ...Array.from({ length: 16 }, (_, i) => ({
+            role: "case",
+            title: `案例${i + 1}`,
+            image: `实景摄影${i + 1}`,
+          })),
+          { role: "closing", title: "结尾" },
+        ],
+      },
+      { mode: "balanced", slides: 18 },
+    );
+    // 18 slides -> Math.min(10, Math.ceil(18 * 0.45)) = 9 raster images allowed
+    expect(longDeck?.slides.filter((s) => s.image).length).toBe(9);
+  });
+
   it("rejects unusable input and parses fenced JSON", () => {
     expect(normalizeSlideOutline(null, HINTS)).toBeUndefined();
     expect(

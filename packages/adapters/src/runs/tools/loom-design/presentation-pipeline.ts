@@ -17,6 +17,10 @@ import path from "node:path";
 import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import type { WebInspirationItem } from "@designpod/canvas-contracts/inspiration";
 import type { LoomInspirationService } from "@designpod/studio-engine/inspiration/inspiration-service";
+import {
+  buildSlideSemanticQuery,
+  searchUnifiedReferences,
+} from "@designpod/studio-engine/inspiration/unified-reference-search";
 import type { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
 import type { ReferenceOrigin, ReferenceStrategy } from "@designpod/studio-engine/reference-hub";
 import {
@@ -41,7 +45,10 @@ import type {
   StreamingHtmlArtifactMediaHost,
 } from "./artifact-generation-engine.js";
 import { encodeWorkspaceFileUrl } from "./artifact-generation-engine.js";
-import { extractDesignSystemMediaDna } from "./brand-media-director.js";
+import {
+  extractDesignSystemMediaDna,
+} from "./brand-media-director.js";
+import { buildSlideDatavizSearchQuery } from "./deck-svg-precision.js";
 import type {
   ProcessArtifactRole,
   ProcessMilestonePayload,
@@ -72,7 +79,7 @@ import { matchPersonalAssetForImageSlot } from "./streaming-image-slots.js";
 
 export { buildFallbackDeckDesignMarkdown, inferDeckAestheticAndTone };
 
-const MAX_STRUCTURE_REF_IMAGES = 10;
+const MAX_STRUCTURE_REF_IMAGES = 16;
 const MAX_EARLY_DECK_IMAGES = 5;
 
 export interface ComplexSlideStructureRef {
@@ -719,120 +726,164 @@ export async function preparePresentationDeckContext(
       );
     };
 
-    for (let i = 0; i < slideOutline.slides.length; i += 1) {
-      if (structureRefs.length >= MAX_STRUCTURE_REF_IMAGES) break;
+    const searchDataviz = (
+      q: Parameters<LoomInspirationService["searchDatavizInspiration"]>[0],
+      timeoutMs?: number,
+    ) =>
+      typeof input.inspirationService?.searchDatavizInspirationAsync === "function"
+        ? input.inspirationService.searchDatavizInspirationAsync(q, { timeoutMs })
+        : Promise.resolve(input.inspirationService!.searchDatavizInspiration(q));
+    const searchSlides = (
+      q: Parameters<LoomInspirationService["searchSlidesInspiration"]>[0],
+      timeoutMs?: number,
+    ) =>
+      typeof input.inspirationService?.searchSlidesInspirationAsync === "function"
+        ? input.inspirationService.searchSlidesInspirationAsync(q, { timeoutMs })
+        : Promise.resolve(input.inspirationService!.searchSlidesInspiration(q));
+
+    // Phase 1: Resolve personal-library matches synchronously in slide order and collect slides
+    // needing public reference lookup (capped to MAX_STRUCTURE_REF_IMAGES + 2 buffer slots).
+    interface SlideLookupSlot {
+      readonly slideIndex: number;
+      readonly slide: (typeof slideOutline.slides)[number];
+      readonly spec: ReturnType<typeof classifySlideLayoutReference>;
+      readonly personalPicked?: WebInspirationItem | undefined;
+    }
+    const candidateSlots: SlideLookupSlot[] = [];
+    const reservedPersonalIds = new Set<string>(usedIds);
+    const maxSlotsToQuery = Math.min(slideOutline.slides.length, MAX_STRUCTURE_REF_IMAGES + 2);
+
+    for (let i = 0; i < maxSlotsToQuery; i += 1) {
       const slide = slideOutline.slides[i];
       if (!slide) continue;
       const spec = classifySlideLayoutReference(slide);
-      try {
-        let picked: WebInspirationItem | undefined;
-        const personalQueue =
-          spec.sourceKind === "dataviz" ? personalDatavizQueue : personalSlidesQueue;
-        // When user already attached explicit cover/poster references, do not let an unrelated
-        // personal-library slide hijack Slide 1 cover layout (unless library_only is forced).
-        const allowPersonalForSlide = !(
-          slide.role === "cover" &&
-          explicitImgs.length > 0 &&
-          refStrategy !== "library_only"
-        );
-        const personalMatch = allowPersonalForSlide
-          ? personalQueue.find((it) => !usedIds.has(it.id) && !isOppositeTonePersonalRef(it))
-          : undefined;
-        if (personalMatch) {
-          picked = personalMatch;
-        } else if (structPlan.allowPublic && input.inspirationService) {
-          const searchDataviz = (
-            q: Parameters<LoomInspirationService["searchDatavizInspiration"]>[0],
-          ) =>
-            typeof input.inspirationService?.searchDatavizInspirationAsync === "function"
-              ? input.inspirationService.searchDatavizInspirationAsync(q)
-              : Promise.resolve(input.inspirationService!.searchDatavizInspiration(q));
-          const searchSlides = (
-            q: Parameters<LoomInspirationService["searchSlidesInspiration"]>[0],
-          ) =>
-            typeof input.inspirationService?.searchSlidesInspirationAsync === "function"
-              ? input.inspirationService.searchSlidesInspirationAsync(q)
-              : Promise.resolve(input.inspirationService!.searchSlidesInspiration(q));
-          if (spec.sourceKind === "dataviz") {
-            const pickBestUnused = (
-              items: readonly WebInspirationItem[],
-            ): WebInspirationItem | undefined => {
-              const unused = items.filter((it) => !usedIds.has(it.id));
-              if (unused.length === 0) return undefined;
-              return [...unused].sort(
-                (a, b) => (b.taxonomy?.aestheticScore ?? 0) - (a.taxonomy?.aestheticScore ?? 0),
-              )[0];
-            };
-            const strictRes = await searchDataviz({
-              ...(spec.category ? { category: spec.category } : {}),
-              tone: deckTone,
-              minScore: 8,
-              limit: 20,
-            });
-            picked = pickBestUnused(strictRes.items);
-            if (!picked && spec.category) {
-              // Relax minScore BEFORE dropping tone so light decks never pull dark AI diagrams
-              // when tone-matched charts exist in the same category.
-              const sameToneCatRes = await searchDataviz({
-                category: spec.category,
+      const personalQueue =
+        spec.sourceKind === "dataviz" ? personalDatavizQueue : personalSlidesQueue;
+      // When user already attached explicit cover/poster references, do not let an unrelated
+      // personal-library slide hijack Slide 1 cover layout (unless library_only is forced).
+      const allowPersonalForSlide = !(
+        slide.role === "cover" &&
+        explicitImgs.length > 0 &&
+        refStrategy !== "library_only"
+      );
+      const personalMatch = allowPersonalForSlide
+        ? personalQueue.find((it) => !reservedPersonalIds.has(it.id) && !isOppositeTonePersonalRef(it))
+        : undefined;
+      if (personalMatch) {
+        reservedPersonalIds.add(personalMatch.id);
+      }
+      candidateSlots.push({
+        slideIndex: i,
+        slide,
+        spec,
+        ...(personalMatch ? { personalPicked: personalMatch } : {}),
+      });
+    }
+
+    // Phase 2: Parallel unified semantic search across all non-personal slides (replaces up to
+    // 7 sequential HTTP retries per slide with a single parallel wave + in-memory soft fallback).
+    const resolvedStyle = trackB.resolvedAesthetic ?? deckAesthetic;
+    const publicCandidatesBySlot = await Promise.all(
+      candidateSlots.map(async (slot): Promise<readonly WebInspirationItem[]> => {
+        if (slot.personalPicked || !structPlan.allowPublic || !input.inspirationService) {
+          return [];
+        }
+        const morphologyQuery = buildSlideDatavizSearchQuery(slot.slide);
+        const slideQuery = buildSlideSemanticQuery(slot.slide, slot.spec.category);
+        try {
+          if (slot.spec.sourceKind === "dataviz") {
+            const unified = await searchUnifiedReferences({
+              profile: "dataviz",
+              rawQuery: [morphologyQuery, slot.slide.coreMessage, slot.spec.category],
+              softFilters: {
+                ...(slot.spec.category ? { category: slot.spec.category } : {}),
                 tone: deckTone,
+                minScore: 8,
+              },
+              limit: 8,
+              minDesired: 2,
+              fetchCloud: async ({ q, timeoutMs, broad }) => {
+                const res = await searchDataviz(
+                  {
+                    ...(q ? { q } : {}),
+                    ...(!broad && slot.spec.category ? { category: slot.spec.category } : {}),
+                    tone: deckTone,
+                    limit: 20,
+                  },
+                  timeoutMs,
+                );
+                return res.items;
+              },
+              fetchLocal: async ({ q }) => {
+                const res = await searchDataviz({
+                  ...(q ? { q } : {}),
+                  ...(slot.spec.category ? { category: slot.spec.category } : {}),
+                  limit: 20,
+                });
+                return res.items;
+              },
+            });
+            return unified.items;
+          }
+
+          const unified = await searchUnifiedReferences({
+            profile: "slides-layout",
+            rawQuery: [morphologyQuery, slideQuery],
+            softFilters: {
+              ...(slot.spec.category ? { category: slot.spec.category } : {}),
+              style: resolvedStyle,
+              tone: deckTone,
+            },
+            limit: 8,
+            minDesired: 2,
+            fetchCloud: async ({ q, timeoutMs, broad }) => {
+              const res = await searchSlides(
+                {
+                  ...(q ? { q } : {}),
+                  ...(slot.spec.category ? { category: slot.spec.category } : {}),
+                  ...(!broad ? { tone: deckTone } : {}),
+                  limit: 20,
+                },
+                timeoutMs,
+              );
+              return res.items;
+            },
+            fetchLocal: async ({ q }) => {
+              const res = await searchSlides({
+                ...(q ? { q } : {}),
+                ...(slot.spec.category ? { category: slot.spec.category } : {}),
                 limit: 20,
               });
-              picked = pickBestUnused(sameToneCatRes.items);
-            }
-            if (!picked) {
-              const sameToneRes = await searchDataviz({ tone: deckTone, limit: 20 });
-              picked = pickBestUnused(sameToneRes.items);
-            }
-            if (!picked && spec.category) {
-              const catOnlyRes = await searchDataviz({ category: spec.category, limit: 20 });
-              picked = pickBestUnused(catOnlyRes.items) ?? catOnlyRes.items[0];
-            }
-            if (!picked) {
-              picked = strictRes.items[0];
-            }
-          } else {
-            const sameStyleToneRes = await searchSlides({
-              ...(spec.category ? { category: spec.category } : {}),
-              style: trackB.resolvedAesthetic ?? deckAesthetic,
-              tone: deckTone,
-              limit: 12,
-            });
-            picked = sameStyleToneRes.items.find((it: WebInspirationItem) => !usedIds.has(it.id));
-            if (!picked) {
-              const sameToneCatRes = await searchSlides({
-                ...(spec.category ? { category: spec.category } : {}),
-                tone: deckTone,
-                limit: 16,
-              });
-              picked = sameToneCatRes.items.find((it: WebInspirationItem) => !usedIds.has(it.id));
-            }
-            if (!picked) {
-              const catRes = await searchSlides({
-                ...(spec.category ? { category: spec.category } : {}),
-                limit: 16,
-              });
-              picked =
-                catRes.items.find((it: WebInspirationItem) => !usedIds.has(it.id)) ??
-                catRes.items[0] ??
-                sameStyleToneRes.items[0];
-            }
-          }
+              return res.items;
+            },
+          });
+          return unified.items;
+        } catch {
+          return [];
         }
-        if (picked) {
-          usedIds.add(picked.id);
-          const ref: ComplexSlideStructureRef = {
-            slideNumber: i + 1,
-            role: slide.role,
-            title: slide.title,
-            sourceKind: spec.sourceKind,
-            item: picked,
-          };
-          structureRefs.push(ref);
-          structureRefMetaBySlide.set(ref.slideNumber, ref);
-        }
-      } catch {
-        // Non-blocking
+      }),
+    );
+
+    // Phase 3: Deterministic ascending-order deduplication across parallel slide results.
+    for (let idx = 0; idx < candidateSlots.length; idx += 1) {
+      if (structureRefs.length >= MAX_STRUCTURE_REF_IMAGES) break;
+      const slot = candidateSlots[idx]!;
+      const candidates = publicCandidatesBySlot[idx] ?? [];
+      const picked =
+        slot.personalPicked ??
+        candidates.find((it) => !usedIds.has(it.id)) ??
+        candidates[0];
+      if (picked) {
+        usedIds.add(picked.id);
+        const ref: ComplexSlideStructureRef = {
+          slideNumber: slot.slideIndex + 1,
+          role: slot.slide.role,
+          title: slot.slide.title,
+          sourceKind: slot.spec.sourceKind,
+          item: picked,
+        };
+        structureRefs.push(ref);
+        structureRefMetaBySlide.set(ref.slideNumber, ref);
       }
     }
 

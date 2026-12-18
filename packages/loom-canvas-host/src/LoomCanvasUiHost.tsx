@@ -8,6 +8,7 @@ import type {
   CanvasUiHost,
 } from "@designpod/canvas-workbench";
 import { measureDocumentContentHeight } from "@designpod/canvas-workbench";
+import { onLoomCanvasEvent } from "@designpod/canvas-workbench/events";
 import { Check, FilePenLine } from "lucide-react";
 import React from "react";
 import { createPortal } from "react-dom";
@@ -33,15 +34,17 @@ import {
   dispatchWebPageSaved,
   getDefaultNewWebpageHtml,
 } from "./webpage";
-import type { LoomReasoningSavedDetail, LoomReasoningStats } from "./whiteboard";
 import {
-  DESIGNPOD_REASONING_SAVED_EVENT,
   formatReasoningStatsBadge,
   parseReasoningFileEnvelope,
+  renderWhiteboardEnvelopeFallbackDataUrl,
+} from "./whiteboard/codec";
+import type { LoomReasoningSavedDetail, LoomReasoningStats } from "./whiteboard/paths";
+import {
+  DESIGNPOD_REASONING_SAVED_EVENT,
   REASONING_PREVIEW_VERSION,
   reasoningDisplayName,
-  renderWhiteboardEnvelopeFallbackDataUrl,
-} from "./whiteboard";
+} from "./whiteboard/paths";
 
 const WEB_VIEWPORT = { designWidth: 1440, designHeight: 900 };
 const DECK_VIEWPORT = { designWidth: 1280, designHeight: 720 };
@@ -1693,7 +1696,9 @@ function LoomArtifactPreview({
 function LoomReasoningCardCover({
   agentId,
   serverId,
+  nodeId,
   path,
+  updatedAt,
   pending,
   onCreated,
   onStatsChange,
@@ -1703,7 +1708,9 @@ function LoomReasoningCardCover({
 }: {
   agentId: string;
   serverId?: string | undefined;
+  nodeId?: string | undefined;
   path: string;
+  updatedAt?: string | undefined;
   pending: boolean;
   onCreated: () => Promise<void>;
   onStatsChange?: ((statsText: string) => void) | undefined;
@@ -1717,6 +1724,7 @@ function LoomReasoningCardCover({
   const [stats, setStats] = React.useState<LoomReasoningStats | null>(null);
   const [revision, setRevision] = React.useState(0);
   const [opening, setOpening] = React.useState(false);
+  const loadSeqRef = React.useRef(0);
   const [scheme, setScheme] = React.useState<"light" | "dark">(() =>
     typeof document === "undefined" ? "dark" : readOpenbotColorScheme(),
   );
@@ -1733,8 +1741,10 @@ function LoomReasoningCardCover({
   }, []);
 
   const loadMeta = React.useCallback(async () => {
+    const seq = ++loadSeqRef.current;
     try {
       const stat = await backend.statFile(agentId, path);
+      if (seq !== loadSeqRef.current) return;
       if (!stat.exists) {
         setPreviewPath(null);
         setFallbackDataUrl(null);
@@ -1742,6 +1752,7 @@ function LoomReasoningCardCover({
         return;
       }
       const raw = await backend.readTextFile(agentId, path);
+      if (seq !== loadSeqRef.current) return;
       const envelope = parseReasoningFileEnvelope(raw.content, path);
       setStats(envelope?.stats ?? null);
       const hasFreshPreview =
@@ -1751,9 +1762,11 @@ function LoomReasoningCardCover({
         const pngStat = await backend
           .statFile(agentId, envelope.previewPngPath)
           .catch(() => ({ exists: false }));
+        if (seq !== loadSeqRef.current) return;
         if (pngStat.exists) {
           setPreviewPath(envelope.previewPngPath);
           setFallbackDataUrl(null);
+          setRevision((prev) => prev + 1);
           return;
         }
       }
@@ -1763,6 +1776,7 @@ function LoomReasoningCardCover({
         : null;
       setFallbackDataUrl(generated);
     } catch {
+      if (seq !== loadSeqRef.current) return;
       setPreviewPath(null);
       setFallbackDataUrl(null);
       setStats(null);
@@ -1771,7 +1785,19 @@ function LoomReasoningCardCover({
 
   React.useEffect(() => {
     void loadMeta();
-  }, [loadMeta]);
+  }, [loadMeta, updatedAt]);
+
+  React.useEffect(() => {
+    return onLoomCanvasEvent("loom:canvas-refresh-now", (rawDetail) => {
+      const detail = rawDetail as { phase?: string; nodeIds?: unknown } | undefined;
+      if (detail?.phase === "streaming") return;
+      const nodeIds = Array.isArray(detail?.nodeIds)
+        ? detail.nodeIds.filter((id): id is string => typeof id === "string")
+        : null;
+      if (nodeIds && nodeId && !nodeIds.includes(nodeId)) return;
+      void loadMeta();
+    });
+  }, [loadMeta, nodeId]);
 
   React.useEffect(() => {
     const normalizedPath = path.replace(/\\/g, "/").replace(/^\/+/, "");
@@ -1781,17 +1807,20 @@ function LoomReasoningCardCover({
       const savedPath = detail.path.replace(/\\/g, "/").replace(/^\/+/, "");
       if (savedPath !== normalizedPath) return;
       setStats(detail.stats);
-      // Only refresh the thumbnail image when a new PNG snapshot was actually written;
-      // never re-read the full JSON file from disk on routine text auto-saves.
-      if (detail.previewUpdated && detail.previewPngPath) {
+      if (detail.isEmpty) {
+        setPreviewPath(null);
+        setFallbackDataUrl(null);
+      } else if (detail.previewUpdated && detail.previewPngPath) {
         setFallbackDataUrl(null);
         setPreviewPath(detail.previewPngPath);
         setRevision((prev) => prev + 1);
+      } else if (detail.previewCleared) {
+        void loadMeta();
       }
     };
     window.addEventListener(DESIGNPOD_REASONING_SAVED_EVENT, handleSaved);
     return () => window.removeEventListener(DESIGNPOD_REASONING_SAVED_EVENT, handleSaved);
-  }, [agentId, path]);
+  }, [agentId, loadMeta, path]);
 
   const openReasoningBoard = React.useCallback(async () => {
     if (opening) return;
@@ -1810,7 +1839,7 @@ function LoomReasoningCardCover({
     }
   }, [agentId, backend, onCreated, onOpenArtifact, opening, path, pending]);
 
-  const statsText = stats ? formatReasoningStatsBadge(stats) : "";
+  const statsText = stats ? formatReasoningStatsBadge(stats, locale) : "";
   React.useEffect(() => {
     onStatsChange?.(statsText);
   }, [onStatsChange, statsText]);
@@ -1967,7 +1996,9 @@ export function createLoomCanvasUiHost(
       <LoomReasoningCardCover
         agentId={options.agentId}
         serverId={options.serverId}
+        nodeId={sketchProps.nodeId}
         path={sketchProps.path}
+        updatedAt={sketchProps.updatedAt}
         pending={sketchProps.pending}
         onCreated={sketchProps.onCreated}
         onStatsChange={sketchProps.onStatsChange}

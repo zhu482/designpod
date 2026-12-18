@@ -28,6 +28,7 @@ export interface LoomPlaitWhiteboardEnvelope {
   aiContextMarkdown: string;
   previewPngPath?: string;
   previewVersion?: number;
+  previewSvg?: string;
   aiContextPath?: string;
   stats: LoomReasoningStats;
 }
@@ -42,6 +43,7 @@ export interface LegacyExcalidrawEnvelope {
   aiContextMarkdown: string;
   previewPngPath?: string;
   previewVersion?: number;
+  previewSvg?: string;
   aiContextPath?: string;
   stats: LoomReasoningStats;
 }
@@ -55,6 +57,7 @@ export interface LegacyLoomReasoningEnvelope {
   aiContextMarkdown: string;
   previewPngPath?: string;
   previewVersion?: number;
+  previewSvg?: string;
   aiContextPath?: string;
   stats: LoomReasoningStats;
 }
@@ -366,6 +369,12 @@ export function formatReasoningStatsBadge(
   }
   if (stats.connectors > 0) {
     parts.push(isZh ? `${stats.connectors} 连线` : `${stats.connectors} edge`);
+  }
+  if (parts.length === 0) {
+    const otherTotal = stats.frames + stats.links + stats.attachments + stats.drawings;
+    if (otherTotal > 0) {
+      parts.push(isZh ? `${otherTotal} 元素` : `${otherTotal} items`);
+    }
   }
   return parts.join(" · ");
 }
@@ -846,6 +855,9 @@ export function parseReasoningFileEnvelope(
         ...(typeof parsed.previewVersion === "number"
           ? { previewVersion: parsed.previewVersion }
           : {}),
+        ...(typeof parsed.previewSvg === "string" && parsed.previewSvg.trim().startsWith("<svg")
+          ? { previewSvg: parsed.previewSvg }
+          : {}),
         ...(typeof parsed.aiContextPath === "string"
           ? { aiContextPath: parsed.aiContextPath }
           : {}),
@@ -877,6 +889,9 @@ export function parseReasoningFileEnvelope(
           : {}),
         ...(typeof parsed.previewVersion === "number"
           ? { previewVersion: parsed.previewVersion }
+          : {}),
+        ...(typeof parsed.previewSvg === "string" && parsed.previewSvg.trim().startsWith("<svg")
+          ? { previewSvg: parsed.previewSvg }
           : {}),
         ...(typeof parsed.aiContextPath === "string"
           ? { aiContextPath: parsed.aiContextPath }
@@ -925,6 +940,9 @@ export function parseReasoningFileEnvelope(
           : {}),
         ...(typeof parsed.previewVersion === "number"
           ? { previewVersion: parsed.previewVersion }
+          : {}),
+        ...(typeof parsed.previewSvg === "string" && parsed.previewSvg.trim().startsWith("<svg")
+          ? { previewSvg: parsed.previewSvg }
           : {}),
         ...(typeof parsed.aiContextPath === "string"
           ? { aiContextPath: parsed.aiContextPath }
@@ -1044,9 +1062,118 @@ interface PreviewBox {
   strokeWidth?: number;
   dashed?: boolean;
   hasArrow?: boolean;
+  isBackdrop?: boolean;
+  curveMode?: "straight" | "elbow" | "curve" | "mind";
+  srcConn?: [number, number];
+  dstConn?: [number, number];
   text?: string;
   textColor?: string;
+  textAlign?: "left" | "center" | "right";
+  bold?: boolean;
+  edgeLabel?: string;
+  edgeLabelPoint?: [number, number];
   points?: Point[];
+}
+
+function adaptPreviewFill(rawFill: string | undefined, isDark: boolean): string {
+  if (!rawFill) return isDark ? "#1e2025" : "#ffffff";
+  if (!isDark) return rawFill;
+  const lower = rawFill.toLowerCase();
+  if (lower === "#ffffff" || lower === "#fff") return "#202228";
+  if (lower === "#fcfcfb" || lower === "#fafaf9" || lower === "#f8fafc") return "#181a1f";
+  return rawFill;
+}
+
+function adaptPreviewStroke(
+  rawStroke: string | undefined,
+  isDark: boolean,
+  fallback: string,
+): string {
+  if (!rawStroke) return fallback;
+  if (!isDark) return rawStroke;
+  const lower = rawStroke.toLowerCase();
+  if (lower === "#18181b" || lower === "#141518") return "#e4e4e7";
+  if (lower === "#e7e5e4" || lower === "#e5e5e4" || lower === "#d6d3d1") return "#3a3d46";
+  return rawStroke;
+}
+
+function escapeXmlAttr(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function pointAlongPolyline(points: readonly Point[], ratio: number): [number, number] {
+  if (points.length === 0) return [0, 0];
+  if (points.length === 1) return [points[0]![0], points[0]![1]];
+  const clamped = Math.max(0.05, Math.min(0.95, ratio));
+  let total = 0;
+  const segs: number[] = [];
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const len = Math.hypot(points[i + 1]![0] - points[i]![0], points[i + 1]![1] - points[i]![1]);
+    segs.push(len);
+    total += len;
+  }
+  if (total <= 0.5) {
+    const last = points[points.length - 1]!;
+    return [(points[0]![0] + last[0]) / 2, (points[0]![1] + last[1]) / 2];
+  }
+  let target = total * clamped;
+  for (let i = 0; i < segs.length; i += 1) {
+    const len = segs[i]!;
+    if (target <= len || i === segs.length - 1) {
+      const t = len > 0.5 ? target / len : 0.5;
+      const a = points[i]!;
+      const b = points[i + 1]!;
+      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    }
+    target -= len;
+  }
+  const mid = points[Math.floor(points.length / 2)]!;
+  return [mid[0], mid[1]];
+}
+
+function extractArrowLabel(
+  el: PlaitArrowLine | PlaitVectorLine,
+): { text: string; position: number } | null {
+  const texts = (el as { texts?: Array<{ text?: unknown; position?: number }> }).texts;
+  if (!Array.isArray(texts) || texts.length === 0) return null;
+  for (const item of texts) {
+    const label = extractSlatePlainText(item?.text).trim();
+    if (label) {
+      return {
+        text: label,
+        position:
+          typeof item.position === "number" && Number.isFinite(item.position) ? item.position : 0.5,
+      };
+    }
+  }
+  return null;
+}
+
+function extractTextAlignAndBold(node: unknown): {
+  align?: "left" | "center" | "right";
+  bold?: boolean;
+} {
+  if (!node || typeof node !== "object") return {};
+  const rec = node as { align?: unknown; children?: Array<{ bold?: unknown }> };
+  const align =
+    rec.align === "left" || rec.align === "center" || rec.align === "right" ? rec.align : undefined;
+  const bold = Array.isArray(rec.children) ? rec.children[0]?.bold === true : undefined;
+  return { ...(align ? { align } : {}), ...(bold ? { bold } : {}) };
+}
+
+function estimatePreviewLabelWidth(text: string, fontSize = 13.5): number {
+  let width = 0;
+  for (const ch of text) {
+    width += /[\u2e80-\u9fff\uf900-\ufaff\ufe30-\ufe4f\uff00-\uffef]/.test(ch)
+      ? fontSize * 1.02
+      : fontSize * 0.58;
+  }
+  return Math.ceil(width);
 }
 
 function flattenChildrenToPreviewBoxes(
@@ -1056,59 +1183,128 @@ function flattenChildrenToPreviewBoxes(
   const out: PreviewBox[] = [];
   const defaultStroke = isDark ? "#7c8394" : "#cbd5e1";
 
-  const collectMindBoxes = (node: MindElement, x: number, y: number, depth: number): number => {
-    const label = extractSlatePlainText(node.data?.topic).trim() || "Topic";
-    const w = depth === 0 ? 156 : 128;
-    const h = depth === 0 ? 44 : 36;
-    const branchColors = ["#b8acd6", "#e3a688", "#88bea4", "#8cb0d9"];
-    const fill = depth === 0 ? (isDark ? "#f5f5f7" : "#141518") : isDark ? "#23252c" : "#ffffff";
-    const stroke = depth === 0 ? fill : branchColors[Math.max(0, depth - 1) % branchColors.length]!;
-    const textColor =
-      depth === 0 ? (isDark ? "#141518" : "#ffffff") : isDark ? "#f5f5f7" : "#141518";
+  interface MeasuredMindTree {
+    label: string;
+    depth: number;
+    w: number;
+    h: number;
+    subtreeH: number;
+    children: MeasuredMindTree[];
+  }
+
+  const MIND_GAP_X = 54;
+  const MIND_GAP_Y = 14;
+  const MIND_BRANCH_GAP_Y = 22;
+  const branchColors = ["#b8acd6", "#e3a688", "#88bea4", "#8cb0d9"];
+
+  const measureMindTree = (node: MindElement, depth: number): MeasuredMindTree => {
+    const raw = extractSlatePlainText(node.data?.topic).trim() || "Topic";
+    const label = raw.length > 26 ? `${raw.slice(0, 25)}…` : raw;
+    const fontSize = depth === 0 ? 14 : depth === 1 ? 13.5 : 12.5;
+    const textW = estimatePreviewLabelWidth(label, fontSize);
+    const padX = depth === 0 ? 34 : depth === 1 ? 28 : 24;
+    const w = Math.max(depth === 0 ? 132 : 96, Math.min(340, textW + padX));
+    const h = depth === 0 ? 44 : depth === 1 ? 38 : 34;
     const kids = Array.isArray(node.children) ? node.children : [];
-    const totalKidsH = kids.length > 0 ? kids.length * 50 - 14 : h;
-    const selfY = y + Math.max(0, (totalKidsH - h) / 2);
+    const measuredKids = kids.map((child) => measureMindTree(child, depth + 1));
+    const gapY = depth === 0 ? MIND_BRANCH_GAP_Y : MIND_GAP_Y;
+    const kidsTotalH =
+      measuredKids.length > 0
+        ? measuredKids.reduce((sum, k) => sum + k.subtreeH, 0) +
+          gapY * Math.max(0, measuredKids.length - 1)
+        : 0;
+    return {
+      label,
+      depth,
+      w,
+      h,
+      subtreeH: Math.max(h, kidsTotalH),
+      children: measuredKids,
+    };
+  };
+
+  const placeMindTree = (
+    node: MeasuredMindTree,
+    x: number,
+    topY: number,
+    branchIndex: number,
+  ): number => {
+    const selfY = topY + (node.subtreeH - node.h) / 2;
+    const centerY = selfY + node.h / 2;
+    const fill =
+      node.depth === 0
+        ? isDark
+          ? "#f5f5f7"
+          : "#18181b"
+        : node.depth === 1
+          ? isDark
+            ? "#23252c"
+            : "#ffffff"
+          : isDark
+            ? "#1e2026"
+            : "#fafaf9";
+    const stroke =
+      node.depth === 0
+        ? fill
+        : node.depth === 1
+          ? branchColors[branchIndex % branchColors.length]!
+          : isDark
+            ? "#3a3d46"
+            : "#e7e5e4";
+    const textColor =
+      node.depth === 0 ? (isDark ? "#141518" : "#ffffff") : isDark ? "#f5f5f7" : "#18181b";
 
     out.push({
       kind: "rect",
       x,
       y: selfY,
-      w,
-      h,
+      w: node.w,
+      h: node.h,
       fill,
       stroke,
-      strokeWidth: 1.5,
-      text: label,
+      strokeWidth: node.depth <= 1 ? 1.5 : 1.1,
+      text: node.label,
       textColor,
+      bold: node.depth <= 1,
     });
 
-    let cursorY = y;
-    for (let i = 0; i < kids.length; i += 1) {
-      const child = kids[i]!;
-      const childX = x + w + 56;
-      const usedH = collectMindBoxes(child, childX, cursorY, depth + 1);
-      const childMidY = cursorY + Math.min(usedH, 36) / 2;
-      out.push({
-        kind: "line",
-        x: x + w,
-        y: selfY + h / 2,
-        w: 56,
-        h: Math.abs(childMidY - (selfY + h / 2)),
-        stroke: branchColors[i % branchColors.length]!,
-        points: [
-          [x + w, selfY + h / 2],
-          [childX, childMidY],
-        ],
-      });
-      cursorY += Math.max(50, usedH + 14);
+    if (node.children.length > 0) {
+      const gapY = node.depth === 0 ? MIND_BRANCH_GAP_Y : MIND_GAP_Y;
+      const kidsTotalH =
+        node.children.reduce((sum, k) => sum + k.subtreeH, 0) +
+        gapY * Math.max(0, node.children.length - 1);
+      let cursorY = topY + (node.subtreeH - kidsTotalH) / 2;
+      const childX = x + node.w + MIND_GAP_X;
+      for (let i = 0; i < node.children.length; i += 1) {
+        const child = node.children[i]!;
+        const childBranchIdx = node.depth === 0 ? i : branchIndex;
+        const childCenterY = placeMindTree(child, childX, cursorY, childBranchIdx);
+        out.push({
+          kind: "line",
+          x: x + node.w,
+          y: Math.min(centerY, childCenterY),
+          w: MIND_GAP_X,
+          h: Math.max(2, Math.abs(childCenterY - centerY)),
+          stroke: branchColors[childBranchIdx % branchColors.length]!,
+          strokeWidth: node.depth === 0 ? 1.6 : 1.25,
+          curveMode: "mind",
+          points: [
+            [x + node.w, centerY],
+            [childX, childCenterY],
+          ],
+        });
+        cursorY += child.subtreeH + gapY;
+      }
     }
-    return Math.max(h, cursorY - y);
+
+    return centerY;
   };
 
   for (const el of children) {
     if (isMindRootElement(el)) {
       const rootPt = Array.isArray(el.points) && el.points[0] ? el.points[0] : [200, 180];
-      collectMindBoxes(el, rootPt[0] ?? 200, rootPt[1] ?? 180, 0);
+      const measured = measureMindTree(el, 0);
+      placeMindTree(measured, rootPt[0] ?? 200, rootPt[1] ?? 180, 0);
     } else if (isDrawGeometry(el) && Array.isArray(el.points) && el.points.length >= 2) {
       const [p1, p2] = el.points;
       const x = Math.min(p1[0], p2[0]);
@@ -1117,6 +1313,10 @@ function flattenChildrenToPreviewBoxes(
       const h = Math.max(12, Math.abs(p2[1] - p1[1]));
       const shape = el.shape as string;
       const text = extractSlatePlainText(el.text).trim();
+      const rawFill = typeof el.fill === "string" ? el.fill : undefined;
+      const rawStroke = typeof el.strokeColor === "string" ? el.strokeColor : undefined;
+      const textMeta = extractTextAlignAndBold(el.text);
+      const isBackdrop = shape !== "text" && shape !== "diamond" && shape !== "ellipse" && !text;
       out.push({
         kind:
           shape === "diamond"
@@ -1130,12 +1330,24 @@ function flattenChildrenToPreviewBoxes(
         y,
         w,
         h,
-        fill: typeof el.fill === "string" ? el.fill : isDark ? "#1e2025" : "#ffffff",
-        stroke: typeof el.strokeColor === "string" ? el.strokeColor : defaultStroke,
+        fill: adaptPreviewFill(rawFill, isDark),
+        stroke: adaptPreviewStroke(rawStroke, isDark, defaultStroke),
         strokeWidth: Number(el.strokeWidth ?? 1.5),
         dashed: (el as { strokeStyle?: string }).strokeStyle === "dashed",
+        ...(isBackdrop ? { isBackdrop: true } : {}),
         text,
-        textColor: el.fill === "#141518" ? "#ffffff" : isDark ? "#f5f5f7" : "#141518",
+        textColor:
+          rawFill === "#141518" || rawFill === "#18181b"
+            ? "#ffffff"
+            : shape === "text"
+              ? isDark
+                ? "#a1a1aa"
+                : "#78716c"
+              : isDark
+                ? "#f5f5f7"
+                : "#141518",
+        ...(textMeta.align ? { textAlign: textMeta.align } : {}),
+        ...(textMeta.bold ? { bold: textMeta.bold } : {}),
       });
     } else if (
       (isArrowLineElement(el) || isVectorLineElement(el)) &&
@@ -1146,16 +1358,55 @@ function flattenChildrenToPreviewBoxes(
       const ys = el.points.map((p) => p[1]);
       const minX = Math.min(...xs);
       const minY = Math.min(...ys);
+      const arrowLabel = extractArrowLabel(el);
+      const rawShape =
+        typeof (el as { shape?: unknown }).shape === "string"
+          ? ((el as { shape: string }).shape as string).toLowerCase()
+          : "";
+      const curveMode: PreviewBox["curveMode"] =
+        rawShape === "curve"
+          ? "curve"
+          : rawShape === "elbow"
+            ? "elbow"
+            : rawShape === "straight"
+              ? "straight"
+              : el.points.length > 2
+                ? "elbow"
+                : "straight";
+      const srcConnRaw = (el as { source?: { connection?: unknown } }).source?.connection;
+      const dstConnRaw = (el as { target?: { connection?: unknown } }).target?.connection;
+      const toConn = (raw: unknown): [number, number] | undefined =>
+        Array.isArray(raw) &&
+        raw.length >= 2 &&
+        typeof raw[0] === "number" &&
+        typeof raw[1] === "number"
+          ? [raw[0], raw[1]]
+          : undefined;
+      const srcConn = toConn(srcConnRaw);
+      const dstConn = toConn(dstConnRaw);
       out.push({
         kind: "line",
         x: minX,
         y: minY,
         w: Math.max(4, Math.max(...xs) - minX),
         h: Math.max(4, Math.max(...ys) - minY),
-        stroke: typeof el.strokeColor === "string" ? el.strokeColor : defaultStroke,
+        stroke: adaptPreviewStroke(
+          typeof el.strokeColor === "string" ? el.strokeColor : undefined,
+          isDark,
+          defaultStroke,
+        ),
         strokeWidth: Number(el.strokeWidth ?? 1.5),
         dashed: (el as { strokeStyle?: string }).strokeStyle === "dashed",
         hasArrow: isArrowLineElement(el),
+        curveMode,
+        ...(srcConn ? { srcConn } : {}),
+        ...(dstConn ? { dstConn } : {}),
+        ...(arrowLabel
+          ? {
+              edgeLabel: arrowLabel.text,
+              edgeLabelPoint: pointAlongPolyline(el.points, arrowLabel.position),
+            }
+          : {}),
         points: el.points,
       });
     }
@@ -1186,8 +1437,8 @@ export function renderWhiteboardFallbackDataUrl(
   const pad = 28;
   const bw = Math.max(40, maxX - minX + pad * 2);
   const bh = Math.max(40, maxY - minY + pad * 2);
-  const outW = 640;
-  const outH = 400;
+  const outW = 1280;
+  const outH = 800;
   const canvas = document.createElement("canvas");
   canvas.width = outW;
   canvas.height = outH;
@@ -1300,21 +1551,310 @@ export function renderWhiteboardFallbackDataUrl(
   }
 }
 
+function connNormalVector(conn: [number, number] | undefined): [number, number] | null {
+  if (!conn) return null;
+  const [cx, cy] = conn;
+  if (cy <= 0.15) return [0, -1];
+  if (cy >= 0.85) return [0, 1];
+  if (cx <= 0.15) return [-1, 0];
+  if (cx >= 0.85) return [1, 0];
+  return null;
+}
+
+function buildRoundedElbowSvgPath(points: readonly Point[], radius = 12): string {
+  if (points.length < 2) return "";
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  if (points.length === 2) {
+    return `M ${r1(points[0]![0])} ${r1(points[0]![1])} L ${r1(points[1]![0])} ${r1(points[1]![1])}`;
+  }
+  const segs: string[] = [`M ${r1(points[0]![0])} ${r1(points[0]![1])}`];
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const prev = points[i - 1]!;
+    const curr = points[i]!;
+    const next = points[i + 1]!;
+    const v1x = prev[0] - curr[0];
+    const v1y = prev[1] - curr[1];
+    const v2x = next[0] - curr[0];
+    const v2y = next[1] - curr[1];
+    const len1 = Math.hypot(v1x, v1y);
+    const len2 = Math.hypot(v2x, v2y);
+    if (len1 < 2 || len2 < 2) {
+      segs.push(`L ${r1(curr[0])} ${r1(curr[1])}`);
+      continue;
+    }
+    const r = Math.min(radius, len1 * 0.45, len2 * 0.45);
+    const ax = curr[0] + (v1x / len1) * r;
+    const ay = curr[1] + (v1y / len1) * r;
+    const bx = curr[0] + (v2x / len2) * r;
+    const by = curr[1] + (v2y / len2) * r;
+    segs.push(`L ${r1(ax)} ${r1(ay)} Q ${r1(curr[0])} ${r1(curr[1])} ${r1(bx)} ${r1(by)}`);
+  }
+  const last = points[points.length - 1]!;
+  segs.push(`L ${r1(last[0])} ${r1(last[1])}`);
+  return segs.join(" ");
+}
+
+function buildConnectorSvgPath(b: PreviewBox): {
+  d: string;
+  arrowAngle: number;
+  labelPoint?: [number, number];
+} {
+  const pts = b.points ?? [];
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  const first = pts[0]!;
+  const last = pts[pts.length - 1]!;
+
+  if (b.curveMode === "mind" && pts.length === 2) {
+    const [x1, y1] = first;
+    const [x2, y2] = last;
+    const dx = x2 - x1;
+    const c1x = x1 + dx * 0.52;
+    const c2x = x2 - dx * 0.48;
+    return {
+      d: `M ${r1(x1)} ${r1(y1)} C ${r1(c1x)} ${r1(y1)}, ${r1(c2x)} ${r1(y2)}, ${r1(x2)} ${r1(y2)}`,
+      arrowAngle: Math.atan2(0, dx || 1),
+    };
+  }
+
+  if (b.curveMode === "curve") {
+    if (pts.length === 2) {
+      const [x1, y1] = first;
+      const [x2, y2] = last;
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const dist = Math.hypot(dx, dy);
+      const handle = Math.max(24, Math.min(110, dist * 0.42));
+      const srcN = connNormalVector(b.srcConn);
+      const dstN = connNormalVector(b.dstConn);
+      let c1x: number;
+      let c1y: number;
+      let c2x: number;
+      let c2y: number;
+      if (srcN && dstN) {
+        c1x = x1 + srcN[0] * handle;
+        c1y = y1 + srcN[1] * handle;
+        c2x = x2 + dstN[0] * handle;
+        c2y = y2 + dstN[1] * handle;
+      } else if (Math.abs(dx) >= Math.abs(dy)) {
+        c1x = x1 + dx * 0.5;
+        c1y = y1;
+        c2x = x2 - dx * 0.5;
+        c2y = y2;
+      } else {
+        c1x = x1;
+        c1y = y1 + dy * 0.5;
+        c2x = x2;
+        c2y = y2 - dy * 0.5;
+      }
+      const midX = 0.125 * x1 + 0.375 * c1x + 0.375 * c2x + 0.125 * x2;
+      const midY = 0.125 * y1 + 0.375 * c1y + 0.375 * c2y + 0.125 * y2;
+      return {
+        d: `M ${r1(x1)} ${r1(y1)} C ${r1(c1x)} ${r1(c1y)}, ${r1(c2x)} ${r1(c2y)}, ${r1(x2)} ${r1(y2)}`,
+        arrowAngle: Math.atan2(y2 - c2y, x2 - c2x),
+        labelPoint: [midX, midY],
+      };
+    }
+    const segs: string[] = [`M ${r1(first[0])} ${r1(first[1])}`];
+    for (let i = 1; i < pts.length - 1; i += 1) {
+      const curr = pts[i]!;
+      const next = pts[i + 1]!;
+      const mx = i === pts.length - 2 ? next[0] : (curr[0] + next[0]) / 2;
+      const my = i === pts.length - 2 ? next[1] : (curr[1] + next[1]) / 2;
+      segs.push(`Q ${r1(curr[0])} ${r1(curr[1])} ${r1(mx)} ${r1(my)}`);
+    }
+    const prev = pts[pts.length - 2]!;
+    return {
+      d: segs.join(" "),
+      arrowAngle: Math.atan2(last[1] - prev[1], last[0] - prev[0]),
+    };
+  }
+
+  if (b.curveMode === "elbow" || pts.length > 2) {
+    const prev = pts[pts.length - 2]!;
+    return {
+      d: buildRoundedElbowSvgPath(pts, 12),
+      arrowAngle: Math.atan2(last[1] - prev[1], last[0] - prev[0]),
+    };
+  }
+
+  const prev = pts[pts.length - 2]!;
+  return {
+    d: `M ${r1(first[0])} ${r1(first[1])} L ${r1(last[0])} ${r1(last[1])}`,
+    arrowAngle: Math.atan2(last[1] - prev[1], last[0] - prev[0]),
+  };
+}
+
+export function renderWhiteboardSvgDataUrl(
+  children: readonly PlaitElement[],
+  isDark = false,
+): string | null {
+  if (children.length === 0) return null;
+  const boxes = flattenChildrenToPreviewBoxes(children, isDark);
+  if (boxes.length === 0) return null;
+
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  for (const b of boxes) {
+    minX = Math.min(minX, b.x);
+    minY = Math.min(minY, b.y);
+    maxX = Math.max(maxX, b.x + b.w);
+    maxY = Math.max(maxY, b.y + b.h);
+  }
+  if (!Number.isFinite(minX) || !Number.isFinite(minY)) return null;
+
+  const pad = 32;
+  const vx = Math.round(minX - pad);
+  const vy = Math.round(minY - pad);
+  const vw = Math.max(120, Math.round(maxX - minX + pad * 2));
+  const vh = Math.max(80, Math.round(maxY - minY + pad * 2));
+  const knockoutBg = isDark ? "#18191d" : "#ffffff";
+  const subColor = isDark ? "#a1a1aa" : "#78716c";
+  const fontFamily =
+    "-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif";
+
+  const backdrops: PreviewBox[] = [];
+  const connectors: PreviewBox[] = [];
+  const headerTexts: PreviewBox[] = [];
+  const foregroundNodes: PreviewBox[] = [];
+  for (const b of boxes) {
+    if (b.kind === "line") connectors.push(b);
+    else if (b.kind === "text") headerTexts.push(b);
+    else if (b.isBackdrop) backdrops.push(b);
+    else foregroundNodes.push(b);
+  }
+
+  const parts: string[] = [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx} ${vy} ${vw} ${vh}" width="${vw}" height="${vh}">`,
+    `<defs><filter id="wb-card-shadow" x="-8%" y="-12%" width="116%" height="132%"><feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#18181b" flood-opacity="${isDark ? "0.22" : "0.05"}"/></filter></defs>`,
+  ];
+  if (isDark) {
+    parts.push(`<rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="#18191d" />`);
+  }
+
+  const renderShapeBox = (b: PreviewBox, withShadow: boolean) => {
+    const strokeW = b.strokeWidth ?? 1.5;
+    const dashAttr = b.dashed ? ' stroke-dasharray="5 4"' : "";
+    const filterAttr = withShadow && !b.dashed ? ' filter="url(#wb-card-shadow)"' : "";
+
+    if (b.kind === "ellipse") {
+      parts.push(
+        `<ellipse cx="${(b.x + b.w / 2).toFixed(1)}" cy="${(b.y + b.h / 2).toFixed(1)}" rx="${(b.w / 2).toFixed(1)}" ry="${(b.h / 2).toFixed(1)}" fill="${escapeXmlAttr(b.fill ?? "none")}" stroke="${escapeXmlAttr(b.stroke)}" stroke-width="${strokeW}"${dashAttr}${filterAttr} />`,
+      );
+    } else if (b.kind === "diamond") {
+      const cx = b.x + b.w / 2;
+      const cy = b.y + b.h / 2;
+      parts.push(
+        `<polygon points="${cx.toFixed(1)},${b.y.toFixed(1)} ${(b.x + b.w).toFixed(1)},${cy.toFixed(1)} ${cx.toFixed(1)},${(b.y + b.h).toFixed(1)} ${b.x.toFixed(1)},${cy.toFixed(1)}" fill="${escapeXmlAttr(b.fill ?? "none")}" stroke="${escapeXmlAttr(b.stroke)}" stroke-width="${strokeW}" stroke-linejoin="round"${dashAttr}${filterAttr} />`,
+      );
+    } else if (b.kind === "rect") {
+      const r = Math.min(b.isBackdrop ? 16 : 12, b.w / 2, b.h / 2);
+      parts.push(
+        `<rect x="${b.x.toFixed(1)}" y="${b.y.toFixed(1)}" width="${b.w.toFixed(1)}" height="${b.h.toFixed(1)}" rx="${r.toFixed(1)}" fill="${escapeXmlAttr(b.fill ?? "none")}" stroke="${escapeXmlAttr(b.stroke)}" stroke-width="${strokeW}"${dashAttr}${filterAttr} />`,
+      );
+    }
+
+    if (b.text) {
+      const lines = b.text
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
+      const primary = lines[0]?.slice(0, 28) ?? "";
+      const secondary = lines[1]?.slice(0, 32) ?? "";
+      const color = escapeXmlAttr(b.textColor ?? b.stroke);
+      if (b.kind === "text") {
+        const anchor =
+          b.textAlign === "left" ? "start" : b.textAlign === "right" ? "end" : "middle";
+        const tx =
+          b.textAlign === "left"
+            ? b.x + 2
+            : b.textAlign === "right"
+              ? b.x + b.w - 2
+              : b.x + b.w / 2;
+        const ty = b.y + b.h / 2 + 4.5;
+        parts.push(
+          `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${anchor}" fill="${color}" font-size="13" font-weight="${b.bold ? "600" : "500"}" stroke="${knockoutBg}" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-family="${fontFamily}">${escapeXmlAttr(primary)}</text>`,
+        );
+      } else if (secondary && b.h >= 48) {
+        const cx = (b.x + b.w / 2).toFixed(1);
+        const cy = b.y + b.h / 2;
+        parts.push(
+          `<text x="${cx}" y="${(cy - 6).toFixed(1)}" text-anchor="middle" fill="${color}" font-size="13.5" font-weight="600" font-family="${fontFamily}">${escapeXmlAttr(primary)}</text>`,
+          `<text x="${cx}" y="${(cy + 13).toFixed(1)}" text-anchor="middle" fill="${subColor}" font-size="11.5" font-weight="400" font-family="${fontFamily}">${escapeXmlAttr(secondary)}</text>`,
+        );
+      } else if (primary) {
+        const cx = (b.x + b.w / 2).toFixed(1);
+        const cy = (b.y + b.h / 2 + 4.5).toFixed(1);
+        parts.push(
+          `<text x="${cx}" y="${cy}" text-anchor="middle" fill="${color}" font-size="13.5" font-weight="${b.bold ? "600" : "500"}" font-family="${fontFamily}">${escapeXmlAttr(primary)}</text>`,
+        );
+      }
+    }
+  };
+
+  for (const b of backdrops) renderShapeBox(b, false);
+
+  const labelDraws: Array<{ x: number; y: number; text: string }> = [];
+  for (const b of connectors) {
+    if (!b.points || b.points.length < 2) continue;
+    const strokeW = b.strokeWidth ?? 1.5;
+    const dashAttr = b.dashed ? ' stroke-dasharray="5 4"' : "";
+    const { d, arrowAngle, labelPoint } = buildConnectorSvgPath(b);
+    parts.push(
+      `<path d="${d}" fill="none" stroke="${escapeXmlAttr(b.stroke)}" stroke-width="${strokeW}" stroke-linecap="round" stroke-linejoin="round"${dashAttr} />`,
+    );
+    if (b.hasArrow) {
+      const last = b.points[b.points.length - 1]!;
+      const headLen = 8.5;
+      const p1x = (last[0] - headLen * Math.cos(arrowAngle - Math.PI / 6)).toFixed(1);
+      const p1y = (last[1] - headLen * Math.sin(arrowAngle - Math.PI / 6)).toFixed(1);
+      const p2x = (last[0] - headLen * Math.cos(arrowAngle + Math.PI / 6)).toFixed(1);
+      const p2y = (last[1] - headLen * Math.sin(arrowAngle + Math.PI / 6)).toFixed(1);
+      parts.push(
+        `<polygon points="${last[0].toFixed(1)},${last[1].toFixed(1)} ${p1x},${p1y} ${p2x},${p2y}" fill="${escapeXmlAttr(b.stroke)}" />`,
+      );
+    }
+    if (b.edgeLabel) {
+      const pt = labelPoint ?? b.edgeLabelPoint;
+      if (pt) labelDraws.push({ x: pt[0], y: pt[1], text: b.edgeLabel });
+    }
+  }
+
+  for (const lbl of labelDraws) {
+    const clipped = lbl.text.slice(0, 14);
+    const pillW = Math.max(36, clipped.length * 11 + 14);
+    parts.push(
+      `<rect x="${(lbl.x - pillW / 2).toFixed(1)}" y="${(lbl.y - 10).toFixed(1)}" width="${pillW}" height="20" rx="6" fill="${knockoutBg}" />`,
+      `<text x="${lbl.x.toFixed(1)}" y="${(lbl.y + 4).toFixed(1)}" text-anchor="middle" fill="${subColor}" font-size="11.5" font-family="${fontFamily}">${escapeXmlAttr(clipped)}</text>`,
+    );
+  }
+
+  for (const b of headerTexts) renderShapeBox(b, false);
+  for (const b of foregroundNodes) renderShapeBox(b, true);
+
+  parts.push("</svg>");
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(parts.join(""))}`;
+}
+
 export function renderWhiteboardEnvelopeFallbackDataUrl(
   envelope: LoomAnyWhiteboardEnvelope | null | undefined,
   isDark = false,
 ): string | null {
   if (!envelope) return null;
   if (envelope.format === "loom-whiteboard-v3") {
-    return renderWhiteboardFallbackDataUrl(envelope.children, isDark);
+    if (!isDark && envelope.previewSvg?.trim().startsWith("<svg")) {
+      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(envelope.previewSvg)}`;
+    }
+    return renderWhiteboardSvgDataUrl(envelope.children, isDark);
   }
   if (envelope.format === "loom-whiteboard-v2") {
-    return renderWhiteboardFallbackDataUrl(
+    return renderWhiteboardSvgDataUrl(
       migrateExcalidrawToPlait(envelope.elements, envelope.files),
       isDark,
     );
   }
-  return renderWhiteboardFallbackDataUrl(
+  return renderWhiteboardSvgDataUrl(
     migrateBlocksuiteSnapshotToPlait(envelope.snapshot, envelope.assets),
     isDark,
   );

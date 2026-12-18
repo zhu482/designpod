@@ -1,3 +1,4 @@
+import { browserSessionIdForNode } from "@designpod/canvas-contracts/browser-protocol";
 import { t } from "@lingui/core/macro";
 import type { UserMessageContextTag } from "../../../lib/loom/chat-message-display";
 
@@ -70,7 +71,7 @@ export function canvasCardKindLabel(kind: string): string {
 }
 
 function browserSessionKeyForNode(nodeId: string): string {
-  return `node-${nodeId.replace(/[^a-zA-Z0-9_-]+/g, "-").slice(0, 48)}`;
+  return browserSessionIdForNode(nodeId);
 }
 
 function stripTitleMarkdown(raw: string): string {
@@ -203,7 +204,7 @@ export function buildFocusedCanvasCardsContext(cards: readonly FocusedCanvasCard
       blocks.push(
         [
           `[当前聚焦画布卡片：${card.title} | 类型：浏览器 (browser) | node_id: ${card.id} | session_id: ${sessionId} | url: ${card.browserUrl || "(空白页)"}]`,
-          `（重要：用户当前在画布上聚焦了这张浏览器卡片。当用户要求在此浏览器中搜索、浏览、点击、填表或找图时，必须亲自操作这张卡片：先调用 loom_browser(action="snapshot", node_id="${card.id}", session_id="${sessionId}") 查看当前可交互元素 @eN，再用 loom_browser(action="act", sub_action="click"|"fill"|"press"|"scroll", node_id="${card.id}", session_id="${sessionId}") 在页面内真实点击与输入，最后用 loom_browser(action="collect", ...) 采集回画布。不要绕开浏览器改用 web_search/web_fetch，也不要另开第二张浏览器卡片。）`,
+          `（重要：用户当前在画布上聚焦了这张浏览器卡片。当用户要求在此浏览器中搜索、浏览、点击、填表或找图时，必须亲自操作这张卡片：先调用 loom_browser(action="snapshot", node_id="${card.id}", session_id="${sessionId}") 查看当前可交互元素 @eN，再用 loom_browser(action="act", interaction="click"|"fill"|"press"|"scroll", node_id="${card.id}", session_id="${sessionId}") 在页面内真实点击与输入，最后用 loom_browser(action="collect", ...) 采集回画布。不要绕开浏览器改用 web_search/web_fetch，也不要另开第二张浏览器卡片。）`,
         ].join("\n"),
       );
       continue;

@@ -153,26 +153,32 @@ describe("Module 1: Infinite Canvas & 8 Detail Editors end-to-end", () => {
     expect(pptxBytes.subarray(0, 2).toString("utf8")).toBe("PK");
     expect(pptxBytes.includes("ppt/slides/slide1.xml")).toBe(true);
 
-    // Reasoning whiteboard structured nodes/edges
+    // Reasoning whiteboard structured nodes/edges via unified draw action
     const boardCard = await runTool("loom_canvas", ctx, {
       action: "write_file",
-      path: "outputs/sketches/plan.reasoning.json",
+      path: "outputs/whiteboards/plan.reasoning.json",
       card_title: "方案结构图",
       text: "{}",
     });
     const boardCardId = String((boardCard.canvasCard as { nodeId: string }).nodeId);
     const boardUpdated = await runTool("loom_whiteboard", ctx, {
-      action: "draw_flowchart",
+      action: "draw",
       card_id: boardCardId,
+      replace_board: true,
       nodes: [
-        { id: "a", label: "需求输入" },
-        { id: "b", label: "设计方案" },
+        { id: "a", title: "需求输入" },
+        { id: "b", title: "设计方案" },
       ],
       edges: [{ from: "a", to: "b", label: "推导" }],
     });
     expect(boardUpdated.ok).toBe(true);
     expect(boardUpdated.nodeCount).toBe(2);
     expect(boardUpdated.edgeCount).toBe(1);
+    const savedBoardRaw = await canvasStore.readTextFile(
+      agentKey,
+      "outputs/whiteboards/plan.reasoning.json",
+    );
+    expect(savedBoardRaw.content).toContain('"previewSvg": "<svg');
 
     // Table surgical edits + TSV/JSON export
     const tableCard = await runTool("loom_canvas", ctx, {

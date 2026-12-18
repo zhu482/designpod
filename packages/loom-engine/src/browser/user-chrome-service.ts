@@ -3,7 +3,16 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import type {
+  BrowserDesignSnapshot,
+  BrowserExtractedPageData,
+} from "@designpod/canvas-contracts/browser-protocol";
+import {
+  assertSafeBrowserHttpUrl,
+  normalizeBrowserUrl,
+} from "@designpod/canvas-contracts/browser-protocol";
 import { resolveAgentBrowserBin } from "./agent-browser-service.js";
+import { UserChromeDirectCdp } from "./user-chrome-cdp.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -32,8 +41,12 @@ export interface UserChromeTab {
 
 export interface UserChromeStatus {
   readonly connected: boolean;
+  readonly readyToConnect?: boolean;
+  readonly detectedBrowser?: string;
   readonly approvalPending: boolean;
   readonly cdpTarget: string;
+  readonly browserName?: string;
+  readonly transport?: "cdp" | "cli";
   readonly tabs: readonly UserChromeTab[];
   readonly message: string;
   readonly setupGuide?: string;
@@ -45,6 +58,7 @@ export interface UserChromeActionInput {
     | "dblclick"
     | "fill"
     | "type"
+    | "select"
     | "press"
     | "hover"
     | "scroll"
@@ -54,6 +68,7 @@ export interface UserChromeActionInput {
     | "wait";
   readonly target?: string;
   readonly text?: string;
+  readonly value?: string;
   readonly key?: string;
   readonly direction?: "up" | "down" | "left" | "right";
   readonly amount?: number;
@@ -72,8 +87,8 @@ export type UserChromeExecFn = (
 ) => Promise<UserChromeExecResult>;
 
 const SETUP_GUIDE_ZH = [
-  "请在你的 Chrome 地址栏打开 `chrome://inspect/#remote-debugging`，勾选启用远程调试（Edge / Brave / Arc 可用 `--remote-debugging-port=9222` 启动并通过 `cdp` 参数指定端口）。",
-  "首次连接时如果 Chrome 弹出“允许远程调试”确认框，点击「允许」后重试即可。",
+  "在 Chrome 地址栏打开 `chrome://inspect/#remote-debugging`，勾选启用远程调试即可，无需配置任何端口。",
+  "点击连接时 Chrome 会弹出「允许远程调试」确认框，点「允许」即可直接连接。",
 ].join("\n");
 
 function augmentedEnv(baseEnv: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
@@ -120,7 +135,9 @@ export function normalizeUserChromeCdpTarget(raw?: string | number): string | un
     throw new Error(`不支持的 CDP 协议：${parsed.protocol}`);
   }
   if (!["127.0.0.1", "localhost", "::1", "[::1]"].includes(parsed.hostname)) {
-    throw new Error("出于安全限制，仅允许连接本机 Chrome/Chromium 的 CDP 端点（127.0.0.1 / localhost）");
+    throw new Error(
+      "出于安全限制，仅允许连接本机 Chrome/Chromium 的 CDP 端点（127.0.0.1 / localhost）",
+    );
   }
   return parsed.toString();
 }
@@ -128,21 +145,15 @@ export function normalizeUserChromeCdpTarget(raw?: string | number): string | un
 export function normalizeSafeWebUrl(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) throw new Error("url 不能为空");
-  if (/^https?:\/\//i.test(trimmed)) {
-    const parsed = new URL(trimmed);
-    return parsed.toString();
-  }
-  if (
-    !/\s/.test(trimmed) &&
-    !trimmed.includes("://") &&
-    (trimmed.includes(".") || /^localhost(:\d+)?(\/|$)/i.test(trimmed))
-  ) {
-    return new URL(`https://${trimmed}`).toString();
-  }
-  if (trimmed.includes("://") || /^(?:javascript|data|file|chrome):/i.test(trimmed)) {
+  if (/^(?:javascript|data|file|chrome):/i.test(trimmed)) {
     throw new Error(`出于安全限制，仅允许打开 http/https 网页：${trimmed}`);
   }
-  return `https://www.google.com/search?q=${encodeURIComponent(trimmed)}`;
+  const normalized = normalizeBrowserUrl(trimmed);
+  try {
+    return assertSafeBrowserHttpUrl(normalized, "zh-CN");
+  } catch {
+    throw new Error(`出于安全限制，仅允许打开 http/https 网页：${trimmed}`);
+  }
 }
 
 export function normalizeSelectorRef(raw: string): string {
@@ -159,9 +170,7 @@ export function parseAgentBrowserTabsOutput(raw: string): UserChromeTab[] {
   const jsonStart = trimmed.indexOf("{");
   const arrStart = trimmed.indexOf("[");
   const candidateIdx =
-    jsonStart >= 0 && arrStart >= 0
-      ? Math.min(jsonStart, arrStart)
-      : Math.max(jsonStart, arrStart);
+    jsonStart >= 0 && arrStart >= 0 ? Math.min(jsonStart, arrStart) : Math.max(jsonStart, arrStart);
   if (candidateIdx >= 0) {
     try {
       const parsed = JSON.parse(trimmed.slice(candidateIdx)) as unknown;
@@ -171,7 +180,9 @@ export function parseAgentBrowserTabsOutput(raw: string): UserChromeTab[] {
             typeof parsed === "object" &&
             Array.isArray((parsed as { data?: { tabs?: unknown[] }; tabs?: unknown[] }).data?.tabs)
           ? (parsed as { data: { tabs: unknown[] } }).data.tabs
-          : parsed && typeof parsed === "object" && Array.isArray((parsed as { tabs?: unknown[] }).tabs)
+          : parsed &&
+              typeof parsed === "object" &&
+              Array.isArray((parsed as { tabs?: unknown[] }).tabs)
             ? (parsed as { tabs: unknown[] }).tabs
             : null;
       if (list) {
@@ -236,7 +247,8 @@ function classifyConnectionError(error: unknown): {
   if (lower.includes("waiting for remote-debugging approval") || lower.includes("approval")) {
     return {
       approvalPending: true,
-      message: "Chrome 正在等待你点击“允许远程调试”弹窗授权，请在 Chrome 弹窗中点击「允许」后重试。",
+      message:
+        "Chrome 正在等待你点击“允许远程调试”弹窗授权，请在 Chrome 弹窗中点击「允许」后重试。",
     };
   }
   if (
@@ -275,7 +287,14 @@ function extractCommandText(stdout: string): string {
   if (trimmed.startsWith("{")) {
     try {
       const parsed = JSON.parse(trimmed) as {
-        data?: { text?: string; value?: unknown; snapshot?: string; url?: string; title?: string; result?: unknown };
+        data?: {
+          text?: string;
+          value?: unknown;
+          snapshot?: string;
+          url?: string;
+          title?: string;
+          result?: unknown;
+        };
       };
       const d = parsed.data;
       if (d) {
@@ -301,15 +320,25 @@ export class LoomUserChromeService {
   readonly #exec: UserChromeExecFn;
   readonly #env: NodeJS.ProcessEnv;
   readonly #resolveBin: () => string;
+  readonly #directCdp: UserChromeDirectCdp;
+  readonly #preferDirectCdp: boolean;
 
   constructor(deps?: {
     exec?: UserChromeExecFn;
     env?: NodeJS.ProcessEnv;
     resolveBin?: () => string;
+    preferDirectCdp?: boolean;
   }) {
     this.#exec = deps?.exec ?? defaultExec;
     this.#env = deps?.env ?? process.env;
     this.#resolveBin = deps?.resolveBin ?? (() => resolveAgentBrowserBin(this.#env));
+    this.#directCdp = new UserChromeDirectCdp();
+    // When callers inject a custom CLI `exec` stub (e.g. unit tests), honor it unless opted into direct CDP.
+    this.#preferDirectCdp = deps?.preferDirectCdp ?? !deps?.exec;
+  }
+
+  close(): void {
+    this.#directCdp.close();
   }
 
   async #run(
@@ -347,8 +376,58 @@ export class LoomUserChromeService {
     };
   }
 
-  async status(options?: UserChromeConnectionOptions): Promise<UserChromeStatus> {
-    const cdpTarget = normalizeUserChromeCdpTarget(options?.cdp) ?? "auto-connect";
+  async status(
+    options?: UserChromeConnectionOptions & { readonly passive?: boolean },
+  ): Promise<UserChromeStatus> {
+    const normalizedCdp = normalizeUserChromeCdpTarget(options?.cdp);
+    const cdpTarget = normalizedCdp ?? "auto-connect";
+
+    if (this.#preferDirectCdp) {
+      const direct = await this.#directCdp.probe(normalizedCdp);
+      if (direct?.connected) {
+        const tabs: UserChromeTab[] = direct.tabs.map((t) => ({
+          index: t.index,
+          title: t.title,
+          url: t.url,
+          active: t.active,
+        }));
+        return {
+          connected: true,
+          readyToConnect: false,
+          approvalPending: false,
+          cdpTarget: direct.cdpTarget,
+          browserName: direct.browserName,
+          transport: "cdp",
+          tabs,
+          message: `已连接 ${direct.browserName}（共 ${tabs.length} 个标签页）。`,
+        };
+      }
+      if (direct?.readyToConnect) {
+        return {
+          connected: false,
+          readyToConnect: true,
+          detectedBrowser: direct.detectedBrowser ?? direct.browserName,
+          approvalPending: false,
+          cdpTarget: direct.cdpTarget,
+          browserName: direct.browserName,
+          transport: "cdp",
+          tabs: [],
+          message: `检测到本机 ${direct.browserName}，点击连接并在 Chrome 弹窗中点「允许」即可。`,
+        };
+      }
+      if (options?.passive) {
+        return {
+          connected: false,
+          readyToConnect: false,
+          approvalPending: false,
+          cdpTarget,
+          tabs: [],
+          message: "未检测到已开启远程调试的 Chrome 浏览器。",
+          setupGuide: SETUP_GUIDE_ZH,
+        };
+      }
+    }
+
     const bin = this.#resolveBin();
     const prefix = buildUserChromePrefixArgs(options);
     try {
@@ -359,8 +438,10 @@ export class LoomUserChromeService {
       const tabs = parseAgentBrowserTabsOutput(res.stdout);
       return {
         connected: true,
+        readyToConnect: false,
         approvalPending: false,
         cdpTarget,
+        transport: "cli",
         tabs,
         message: `已连接到你的本机浏览器（共 ${tabs.length} 个标签页）。`,
       };
@@ -368,6 +449,7 @@ export class LoomUserChromeService {
       const classified = classifyConnectionError(error);
       return {
         connected: false,
+        readyToConnect: false,
         approvalPending: classified.approvalPending,
         cdpTarget,
         tabs: [],
@@ -377,7 +459,64 @@ export class LoomUserChromeService {
     }
   }
 
-  async listTabs(options?: UserChromeConnectionOptions): Promise<{ tabs: readonly UserChromeTab[] }> {
+  async connect(options?: UserChromeConnectionOptions): Promise<UserChromeStatus> {
+    const normalizedCdp = normalizeUserChromeCdpTarget(options?.cdp);
+
+    if (this.#preferDirectCdp) {
+      const direct = await this.#directCdp.connect(normalizedCdp, 25_000);
+      if (direct?.connected) {
+        const tabs: UserChromeTab[] = direct.tabs.map((t) => ({
+          index: t.index,
+          title: t.title,
+          url: t.url,
+          active: t.active,
+        }));
+        return {
+          connected: true,
+          readyToConnect: false,
+          approvalPending: false,
+          cdpTarget: direct.cdpTarget,
+          browserName: direct.browserName,
+          transport: "cdp",
+          tabs,
+          message: `已连接 ${direct.browserName}（共 ${tabs.length} 个标签页）。`,
+        };
+      }
+      if (direct?.approvalPending) {
+        return {
+          connected: false,
+          readyToConnect: true,
+          detectedBrowser: direct.detectedBrowser ?? direct.browserName,
+          approvalPending: true,
+          cdpTarget: direct.cdpTarget,
+          browserName: direct.browserName,
+          transport: "cdp",
+          tabs: [],
+          message: "请在 Chrome 弹出的「允许远程调试」窗口中点击「允许」，然后重试连接。",
+        };
+      }
+    }
+
+    return this.status({ ...options, passive: false });
+  }
+
+  async listTabs(
+    options?: UserChromeConnectionOptions,
+  ): Promise<{ tabs: readonly UserChromeTab[] }> {
+    const normalizedCdp = normalizeUserChromeCdpTarget(options?.cdp);
+    if (this.#preferDirectCdp) {
+      const directTabs = await this.#directCdp.listTabs(normalizedCdp);
+      if (directTabs) {
+        return {
+          tabs: directTabs.map((t) => ({
+            index: t.index,
+            title: t.title,
+            url: t.url,
+            active: t.active,
+          })),
+        };
+      }
+    }
     const stdout = await this.#run(["tab", "list", "--json"], options);
     return { tabs: parseAgentBrowserTabsOutput(stdout) };
   }
@@ -388,6 +527,11 @@ export class LoomUserChromeService {
   ): Promise<{ tabIndex: number; url: string; title: string }> {
     if (!Number.isInteger(tabIndex) || tabIndex < 0) {
       throw new Error("tab_index 必须为非负整数");
+    }
+    const normalizedCdp = normalizeUserChromeCdpTarget(options?.cdp);
+    if (this.#preferDirectCdp) {
+      const switched = await this.#directCdp.switchTab(tabIndex, normalizedCdp);
+      if (switched) return switched;
     }
     await this.#run(["tab", String(tabIndex)], options);
     const meta = await this.#currentPageMeta(options);
@@ -401,6 +545,21 @@ export class LoomUserChromeService {
     if (!Number.isInteger(tabIndex) || tabIndex < 0) {
       throw new Error("tab_index 必须为非负整数");
     }
+    const normalizedCdp = normalizeUserChromeCdpTarget(options?.cdp);
+    if (this.#preferDirectCdp) {
+      const closed = await this.#directCdp.closeTab(tabIndex, normalizedCdp);
+      if (closed) {
+        return {
+          closedTabIndex: closed.closedTabIndex,
+          tabs: closed.tabs.map((t) => ({
+            index: t.index,
+            title: t.title,
+            url: t.url,
+            active: t.active,
+          })),
+        };
+      }
+    }
     await this.#run(["tab", "close", String(tabIndex)], options);
     const { tabs } = await this.listTabs(options);
     return { closedTabIndex: tabIndex, tabs };
@@ -412,6 +571,11 @@ export class LoomUserChromeService {
   ): Promise<{ url: string; title: string; newTab: boolean }> {
     const safeUrl = normalizeSafeWebUrl(url);
     const newTab = options?.newTab !== false;
+    const normalizedCdp = normalizeUserChromeCdpTarget(options?.cdp);
+    if (this.#preferDirectCdp) {
+      const opened = await this.#directCdp.open(safeUrl, { newTab, cdp: normalizedCdp });
+      if (opened) return opened;
+    }
     if (newTab) {
       await this.#run(["tab", "new", safeUrl], options);
     } else {
@@ -428,8 +592,33 @@ export class LoomUserChromeService {
     title: string;
     snapshot: string;
     truncated: boolean;
+    designSnapshot?: BrowserDesignSnapshot;
     screenshot?: { bytes: Buffer; mimeType: "image/png" };
   }> {
+    const normalizedCdp = normalizeUserChromeCdpTarget(options?.cdp);
+    if (this.#preferDirectCdp) {
+      const direct = await this.#directCdp.snapshot({ cdp: normalizedCdp });
+      if (direct) {
+        const truncated = direct.snapshot.length > MAX_SNAPSHOT_CHARS;
+        const snapshot = truncated
+          ? `${direct.snapshot.slice(0, MAX_SNAPSHOT_CHARS)}\n…[truncated]`
+          : direct.snapshot;
+        let screenshot: { bytes: Buffer; mimeType: "image/png" } | undefined;
+        if (options?.annotate) {
+          const cap = await this.screenshot({ ...options, annotate: false });
+          screenshot = { bytes: cap.bytes, mimeType: cap.mimeType };
+        }
+        return {
+          url: direct.url,
+          title: direct.title,
+          snapshot,
+          truncated,
+          designSnapshot: direct.designSnapshot,
+          ...(screenshot ? { screenshot } : {}),
+        };
+      }
+    }
+
     const interactive = options?.interactive !== false;
     const raw = await this.#run(interactive ? ["snapshot", "-i"] : ["snapshot"], options);
     const text = extractCommandText(raw);
@@ -449,11 +638,35 @@ export class LoomUserChromeService {
     options?: UserChromeConnectionOptions & { snapshotAfter?: boolean },
   ): Promise<{
     completed: number;
+    total?: number;
+    failedStepIndex?: number;
+    error?: string;
     url: string;
     title: string;
     snapshot?: string;
   }> {
     if (!actions.length) throw new Error("至少需要提供 1 个操作");
+    const normalizedCdp = normalizeUserChromeCdpTarget(options?.cdp);
+    if (this.#preferDirectCdp) {
+      const direct = await this.#directCdp.act(actions, {
+        cdp: normalizedCdp,
+        snapshotAfter: options?.snapshotAfter !== false,
+      });
+      if (direct) {
+        return {
+          completed: direct.completed,
+          total: direct.total,
+          ...(direct.failedStepIndex !== undefined
+            ? { failedStepIndex: direct.failedStepIndex }
+            : {}),
+          ...(direct.error ? { error: direct.error } : {}),
+          url: direct.url,
+          title: direct.title,
+          ...(direct.snapshot ? { snapshot: direct.snapshot } : {}),
+        };
+      }
+    }
+
     let completed = 0;
     for (const item of actions.slice(0, 20)) {
       const target = item.target ? normalizeSelectorRef(item.target) : "";
@@ -472,14 +685,18 @@ export class LoomUserChromeService {
           break;
         case "fill":
           if (!target) throw new Error("fill 需要提供 target");
-          await this.#run(["fill", target, item.text ?? ""], options);
+          await this.#run(["fill", target, item.text ?? item.value ?? ""], options);
           break;
         case "type":
           if (target) {
-            await this.#run(["type", target, item.text ?? ""], options);
+            await this.#run(["type", target, item.text ?? item.value ?? ""], options);
           } else {
-            await this.#run(["keyboard", "inserttext", item.text ?? ""], options);
+            await this.#run(["keyboard", "inserttext", item.text ?? item.value ?? ""], options);
           }
+          break;
+        case "select":
+          if (!target) throw new Error("select 需要提供 target");
+          await this.#run(["select", target, item.value ?? item.text ?? ""], options);
           break;
         case "press":
           await this.#run(["press", item.key?.trim() || "Enter"], options);
@@ -529,6 +746,19 @@ export class LoomUserChromeService {
   async readText(
     options?: UserChromeConnectionOptions,
   ): Promise<{ url: string; title: string; text: string; truncated: boolean }> {
+    const normalizedCdp = normalizeUserChromeCdpTarget(options?.cdp);
+    if (this.#preferDirectCdp) {
+      const direct = await this.#directCdp.readText(normalizedCdp);
+      if (direct) {
+        const truncated = direct.text.length > MAX_TEXT_CHARS;
+        return {
+          url: direct.url,
+          title: direct.title,
+          text: truncated ? `${direct.text.slice(0, MAX_TEXT_CHARS)}\n…[truncated]` : direct.text,
+          truncated,
+        };
+      }
+    }
     let raw = "";
     try {
       raw = await this.#run(["read"], options);
@@ -546,8 +776,24 @@ export class LoomUserChromeService {
   }
 
   async screenshot(
-    options?: UserChromeConnectionOptions & { annotate?: boolean; fullPage?: boolean },
+    options?: UserChromeConnectionOptions & {
+      annotate?: boolean;
+      fullPage?: boolean;
+      target?: string;
+      padding?: number;
+    },
   ): Promise<{ url: string; title: string; bytes: Buffer; mimeType: "image/png" }> {
+    const normalizedCdp = normalizeUserChromeCdpTarget(options?.cdp);
+    if (this.#preferDirectCdp && !options?.annotate) {
+      const direct = await this.#directCdp.screenshot({
+        cdp: normalizedCdp,
+        ...(options?.fullPage !== undefined ? { fullPage: options.fullPage } : {}),
+        ...(options?.target ? { target: options.target } : {}),
+        ...(options?.padding !== undefined ? { padding: options.padding } : {}),
+      });
+      if (direct) return direct;
+    }
+
     const tempDir = await mkdtemp(path.join(os.tmpdir(), "loom-user-chrome-shot-"));
     const outFile = path.join(tempDir, "capture.png");
     try {
@@ -566,12 +812,34 @@ export class LoomUserChromeService {
     }
   }
 
+  async extractDesign(options?: UserChromeConnectionOptions & { isZh?: boolean }): Promise<{
+    readonly extracted: BrowserExtractedPageData;
+    readonly designSnapshot: BrowserDesignSnapshot;
+  }> {
+    const normalizedCdp = normalizeUserChromeCdpTarget(options?.cdp);
+    if (this.#preferDirectCdp) {
+      const direct = await this.#directCdp.extractDesign({
+        cdp: normalizedCdp,
+        isZh: options?.isZh,
+      });
+      if (direct) return direct;
+    }
+    throw new Error(
+      `提取页面设计规范需要直接 CDP 连接。请开启浏览器远程调试后重试。\n${SETUP_GUIDE_ZH}`,
+    );
+  }
+
   async evalJs(
     expression: string,
     options?: UserChromeConnectionOptions,
   ): Promise<{ url: string; title: string; result: string }> {
     const expr = expression.trim();
     if (!expr) throw new Error("expression 不能为空");
+    const normalizedCdp = normalizeUserChromeCdpTarget(options?.cdp);
+    if (this.#preferDirectCdp) {
+      const direct = await this.#directCdp.evalJs(expr, normalizedCdp);
+      if (direct) return direct;
+    }
     const raw = await this.#run(["eval", expr], options);
     const meta = await this.#currentPageMeta(options);
     return { ...meta, result: extractCommandText(raw) };

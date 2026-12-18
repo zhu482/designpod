@@ -122,7 +122,10 @@ describe("loom_slides, loom_webpage, and loom_whiteboard surgical file edits", (
       "<h1>New</h1><footer>Done</footer>\n</body>",
     );
 
-    const fonts = await runTool("loom_webpage", ctx, { action: "list_fonts", mood: "editorial-serif" });
+    const fonts = await runTool("loom_webpage", ctx, {
+      action: "list_fonts",
+      mood: "editorial-serif",
+    });
     expect(fonts.ok).toBe(true);
 
     const reasonWrite = await runTool("loom_canvas", ctx, {
@@ -133,7 +136,7 @@ describe("loom_slides, loom_webpage, and loom_whiteboard surgical file edits", (
     });
     const reasonCardId = (reasonWrite.canvasCard as { nodeId: string }).nodeId;
     const reasonRes = await runTool("loom_whiteboard", ctx, {
-      action: "add_elements",
+      action: "edit",
       card_id: reasonCardId,
       title: "核心推理",
       elements: [{ kind: "note", text: "先统一视觉语气" }],
@@ -141,9 +144,9 @@ describe("loom_slides, loom_webpage, and loom_whiteboard surgical file edits", (
     expect(reasonRes.ok).toBe(true);
     expect(reasonRes.format).toBe("loom-whiteboard-v3");
 
-    // Also supports updating an active whiteboard directly by file_path with mindmap
+    // Also supports updating an active whiteboard directly by file_path with mindmap via unified draw
     const mindRes = await runTool("loom_whiteboard", ctx, {
-      action: "draw_mindmap",
+      action: "draw",
       file_path: "sources/notes/flow.reasoning.json",
       mindmap: {
         topic: "发布路线",
@@ -151,7 +154,17 @@ describe("loom_slides, loom_webpage, and loom_whiteboard surgical file edits", (
       },
     });
     expect(mindRes.ok).toBe(true);
+    expect(mindRes.layoutUsed).toBe("tree");
     expect(Number(mindRes.elementCount)).toBeGreaterThanOrEqual(2);
+
+    // Supports incremental mindmap branch expansion via edit
+    const expandRes = await runTool("loom_whiteboard", ctx, {
+      action: "edit",
+      file_path: "sources/notes/flow.reasoning.json",
+      append_to_topic: "阶段一",
+      branches: [{ topic: "灰度发布" }],
+    });
+    expect(expandRes.ok).toBe(true);
   });
 });
 
@@ -247,11 +260,18 @@ describe("loom_canvas spatial layout, viewport, view_settings, edges, loom_story
       (await runTool("loom_canvas", ctx, { action: "move", card_id: n1, x: 80, y: 90 })).ok,
     ).toBe(true);
     expect(
-      (await runTool("loom_canvas", ctx, { action: "resize", card_id: n1, width: 520, height: 320 }))
-        .ok,
+      (
+        await runTool("loom_canvas", ctx, {
+          action: "resize",
+          card_id: n1,
+          width: 520,
+          height: 320,
+        })
+      ).ok,
     ).toBe(true);
     expect(
-      (await runTool("loom_canvas", ctx, { action: "rename", card_id: n1, title: "A · 精修版" })).ok,
+      (await runTool("loom_canvas", ctx, { action: "rename", card_id: n1, title: "A · 精修版" }))
+        .ok,
     ).toBe(true);
 
     const dup = await runTool("loom_canvas", ctx, {
@@ -296,9 +316,9 @@ describe("loom_canvas spatial layout, viewport, view_settings, edges, loom_story
         })
       ).ok,
     ).toBe(true);
-    expect(
-      (await runTool("loom_canvas", ctx, { action: "ungroup", group_id: "grp-1" })).ok,
-    ).toBe(true);
+    expect((await runTool("loom_canvas", ctx, { action: "ungroup", group_id: "grp-1" })).ok).toBe(
+      true,
+    );
 
     expect(
       (
@@ -354,12 +374,12 @@ describe("loom_canvas spatial layout, viewport, view_settings, edges, loom_story
         })
       ).ok,
     ).toBe(true);
-    expect((await runTool("loom_canvas", ctx, { action: "viewport", mode: "zoom_to" })).error).toMatch(
-      /zoom/i,
-    );
-    expect((await runTool("loom_canvas", ctx, { action: "viewport", mode: "focus" })).error).toMatch(
-      /card_id/i,
-    );
+    expect(
+      (await runTool("loom_canvas", ctx, { action: "viewport", mode: "zoom_to" })).error,
+    ).toMatch(/zoom/i);
+    expect(
+      (await runTool("loom_canvas", ctx, { action: "viewport", mode: "focus" })).error,
+    ).toMatch(/card_id/i);
 
     // View settings (background, tone, connections_visible) & validation guard
     expect(

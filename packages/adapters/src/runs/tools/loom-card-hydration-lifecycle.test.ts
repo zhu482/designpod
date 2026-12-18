@@ -353,4 +353,66 @@ describe("unified canvas card hydration & lifecycle boundaries", () => {
       height: 360,
     });
   });
+
+  it("maps sketch/whiteboard/reasoning kinds to sketch cards and clears sketchPending with fresh updatedAt on update", async () => {
+    const store = makeCanvasStore();
+    const key = "agent-sketch-sync-1";
+
+    const viaSketch = await upsertNodeOnCanvas(store, key, {
+      title: "工作流白板",
+      kind: "sketch",
+      filePath: "outputs/whiteboards/wf-board.reasoning.json",
+    });
+    const viaWhiteboard = await upsertNodeOnCanvas(store, key, {
+      projectId: viaSketch.projectId,
+      title: "推演白板",
+      kind: "whiteboard",
+      filePath: "outputs/whiteboards/plan-board.reasoning.json",
+    });
+
+    const snap1 = await store.getCanvasState(key, viaSketch.projectId);
+    const nodes1 = ((snap1.state as Record<string, unknown>).workbenchBasicNodes ??
+      []) as LoomCanvasRecord[];
+    expect(nodes1.find((n) => n.id === viaSketch.nodeId)?.kind).toBe("sketch");
+    expect(nodes1.find((n) => n.id === viaWhiteboard.nodeId)?.kind).toBe("sketch");
+
+    // Simulate a blank user-created sketch card (sketchPending: true) updated by AI
+    await store.patchCanvasState({
+      agentId: key,
+      projectId: viaSketch.projectId,
+      base: { workbenchBasicNodes: nodes1 },
+      changes: {
+        workbenchBasicNodes: [
+          ...nodes1,
+          {
+            id: "blank-sketch-1",
+            kind: "sketch",
+            title: "白板",
+            sketchPending: true,
+            projectFilePath: "outputs/whiteboards/blank-sketch-1.reasoning.json",
+            x: 100,
+            y: 100,
+            width: 460,
+            height: 300,
+          },
+        ],
+      },
+    });
+
+    await upsertNodeOnCanvas(store, key, {
+      projectId: viaSketch.projectId,
+      cardId: "blank-sketch-1",
+      title: "述职逻辑图",
+      kind: "reasoning",
+      status: "done",
+    });
+
+    const snap2 = await store.getCanvasState(key, viaSketch.projectId);
+    const nodes2 = (snap2.state as { workbenchBasicNodes: Array<Record<string, unknown>> })
+      .workbenchBasicNodes;
+    const updatedBlank = nodes2.find((n) => n.id === "blank-sketch-1");
+    expect(updatedBlank?.title).toBe("述职逻辑图");
+    expect(updatedBlank?.sketchPending).toBeUndefined();
+    expect(typeof updatedBlank?.updatedAt).toBe("string");
+  });
 });

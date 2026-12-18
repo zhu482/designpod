@@ -86,7 +86,11 @@ import type { InspirationActionPayload } from "./LoomInspirationDetailModal";
 import { LoomInspirationDetailModal } from "./LoomInspirationDetailModal";
 import type { UseLoomSkillPayload } from "./LoomMarketplaceView";
 import { LoomMarketplaceView } from "./LoomMarketplaceView";
-import type { GalleryChannel, PresentationSubScope } from "./LoomWebInspirationView";
+import type {
+  GalleryChannel,
+  GalleryChannelCounts,
+  PresentationSubScope,
+} from "./LoomWebInspirationView";
 import { GALLERY_CHANNEL_OPTIONS, LoomWebInspirationView } from "./LoomWebInspirationView";
 
 export type InspirationHubTab = "gallery" | "daily" | "assistants" | "skills" | "apps";
@@ -488,6 +492,7 @@ const MasonryColumn = memo(function MasonryColumn({
 });
 
 let cachedVisualGalleryEnabled: boolean | null = null;
+let cachedGalleryChannelCounts: GalleryChannelCounts | null = null;
 
 export function LoomInspirationView({
   active = true,
@@ -573,12 +578,26 @@ export function LoomInspirationView({
     },
     [visualGalleryEnabled],
   );
+  const [galleryChannelCounts, setGalleryChannelCounts] = useState<GalleryChannelCounts>(
+    () => cachedGalleryChannelCounts ?? {},
+  );
   const visibleGalleryChannels = useMemo(
     () =>
-      visualGalleryEnabled
+      (visualGalleryEnabled
         ? GALLERY_CHANNEL_OPTIONS
-        : GALLERY_CHANNEL_OPTIONS.filter((ch) => ch.id !== "visual"),
-    [visualGalleryEnabled],
+        : GALLERY_CHANNEL_OPTIONS.filter((ch) => ch.id !== "visual")
+      ).map((ch) => {
+        const count =
+          ch.id === "visual"
+            ? galleryChannelCounts.visual
+            : ch.id === "web"
+              ? galleryChannelCounts.web
+              : ch.id === "slides"
+                ? galleryChannelCounts.slides
+                : undefined;
+        return count !== undefined ? { ...ch, count } : ch;
+      }),
+    [visualGalleryEnabled, galleryChannelCounts],
   );
   const [webSearchInput, setWebSearchInput] = useState("");
   const [webSort, setWebSort] = useState<"score" | "latest" | "random">("score");
@@ -642,6 +661,34 @@ export function LoomInspirationView({
         cachedVisualGalleryEnabled = false;
         setVisualGalleryEnabled(false);
         setGalleryChannel((curr) => (curr === "visual" ? "design-system" : curr));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    loomInspirationApi
+      .getSchema()
+      .then((schema) => {
+        if (cancelled || !Array.isArray(schema?.channels)) return;
+        const byId = new Map(schema.channels.map((ch) => [ch.id, ch.total]));
+        const visualTotal = byId.get("visual");
+        const webTotal = byId.get("web");
+        const slidesTotal = byId.get("slides") ?? 0;
+        const datavizTotal = byId.get("dataviz") ?? 0;
+        const presentationTotal = slidesTotal + datavizTotal;
+        const nextCounts: GalleryChannelCounts = {
+          ...(typeof visualTotal === "number" && visualTotal > 0 ? { visual: visualTotal } : {}),
+          ...(typeof webTotal === "number" && webTotal > 0 ? { web: webTotal } : {}),
+          ...(presentationTotal > 0 ? { slides: presentationTotal } : {}),
+        };
+        cachedGalleryChannelCounts = nextCounts;
+        setGalleryChannelCounts(nextCounts);
+      })
+      .catch(() => {
+        // Non-blocking: sidebar still renders cleanly without counts if schema is unavailable.
       });
     return () => {
       cancelled = true;
@@ -1582,6 +1629,7 @@ export function LoomInspirationView({
             <ExploreChannelGroup
               title={t`Content Type`}
               ariaLabel={t`Content Type`}
+              hideActiveDot
               options={visibleGalleryChannels}
               activeId="web"
               onSelect={handleSelectGalleryChannel}
@@ -1822,6 +1870,7 @@ export function LoomInspirationView({
           initialWebScope={webInitialScope}
           initialSlidesScope={slidesInitialScope}
           fullSiteCount={dsMarketAssets.length > 0 ? dsMarketAssets.length : undefined}
+          channelCounts={galleryChannelCounts}
           visualGalleryEnabled={visualGalleryEnabled}
           searchQuery={webSearchInput}
           sort={webSort}
@@ -1905,6 +1954,7 @@ export function LoomInspirationView({
             <ExploreChannelGroup
               title={t`Content Type`}
               ariaLabel={t`Content Type`}
+              hideActiveDot
               options={visibleGalleryChannels}
               activeId={galleryChannel}
               onSelect={handleSelectGalleryChannel}

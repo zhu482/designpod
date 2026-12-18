@@ -36,6 +36,7 @@ import { useNavigate } from "react-router-dom";
 import { MediaLightbox } from "../../../components/MediaLightbox";
 import { ArtifactFileCard } from "../../../components/messages/ArtifactFileCard";
 import { LoomCanvasCardInlinePreview } from "../../../components/messages/LoomCanvasCardInlinePreview";
+import { OpenUiBlockCard } from "../../../components/messages/OpenUiBlockCard";
 import { composerEnterToSendPreference } from "../../../lib/composer/composer-enter-to-send-pref";
 import { parseUserMessageDisplay } from "../../../lib/loom/chat-message-display";
 import {
@@ -104,6 +105,7 @@ function messageVisibleInDock(message: ThreadMessage): boolean {
       block.kind === "image" ||
       block.kind === "file" ||
       block.kind === "ask" ||
+      block.kind === "openui" ||
       block.kind === "card" ||
       block.kind === "steps" ||
       block.kind === "progress",
@@ -346,6 +348,13 @@ function DockMessageBubble({
                 <p key={idx} className="text-caption text-muted-foreground">
                   {block.text}
                 </p>
+              );
+            }
+            if (block.kind === "openui") {
+              return (
+                <div key={idx} className="w-full min-w-0">
+                  <OpenUiBlockCard block={block} messageId={message.id} compact />
+                </div>
               );
             }
             if (block.kind === "ask") {
@@ -622,7 +631,8 @@ export function LoomDockChatPopover({
     const last = visibleMessages.at(-1);
     if (!last) return `${botId}:0`;
     const textLen = last.blocks.reduce(
-      (sum, block) => sum + ("text" in block && typeof block.text === "string" ? block.text.length : 0),
+      (sum, block) =>
+        sum + ("text" in block && typeof block.text === "string" ? block.text.length : 0),
       0,
     );
     return `${botId}:${visibleMessages.length}:${last.id}:${last.blocks.length}:${textLen}`;
@@ -652,11 +662,7 @@ export function LoomDockChatPopover({
     observer.observe(content);
     return () => observer.disconnect();
   }, [scrollToBottom]);
-  const statusSubtitle = isWorking
-    ? t`Thinking…`
-    : bot.unread
-      ? t`New message`
-      : t`Ready`;
+  const statusSubtitle = isWorking ? t`Thinking…` : bot.unread ? t`New message` : t`Ready`;
   const memberName = useCallback(
     (id: string | undefined) => (id ? botsRef.current.find((b) => b.id === id)?.name : undefined),
     [],
@@ -829,44 +835,44 @@ export function LoomDockChatPopover({
               className="loom-no-scrollbar relative z-10 min-h-0 flex-1 overflow-y-auto px-3.5 py-3"
             >
               <div ref={scrollContentRef} className="space-y-2.5">
-              {loading && !snapshot ? (
-                <div className="flex h-full flex-col items-center justify-center gap-2 text-body-sm text-muted-foreground">
-                  <Spinner className="size-4" />
-                  <span>{t`Loading recent messages…`}</span>
-                </div>
-              ) : loadError && !snapshot ? (
-                <div className="flex h-full items-center justify-center px-3">
-                  <FailureStateCard
-                    variant="card"
-                    tone="error"
-                    title={t`Failed to load conversation`}
-                    reason={loadError}
-                    primaryAction={{
-                      label: t`Retry`,
-                      onClick: () => setReloadNonce((n) => n + 1),
-                    }}
-                  />
-                </div>
-              ) : visibleMessages.length === 0 ? (
-                <div className="flex h-full flex-col items-center justify-center gap-1.5 px-4 text-center">
-                  <p className="text-body-sm font-medium text-foreground">
-                    {t`Start chatting with ${bot.name} anytime`}
-                  </p>
-                  <p className="text-caption text-muted-foreground">
-                    {t`Paste screenshots or drag images directly. Reply images support HD preview.`}
-                  </p>
-                </div>
-              ) : (
-                visibleMessages.map((msg) => (
-                  <DockMessageBubble
-                    key={msg.id}
-                    botId={botId}
-                    message={msg}
-                    onZoomImage={onZoomImage}
-                    onOpenInMain={onOpenInMain}
-                  />
-                ))
-              )}
+                {loading && !snapshot ? (
+                  <div className="flex h-full flex-col items-center justify-center gap-2 text-body-sm text-muted-foreground">
+                    <Spinner className="size-4" />
+                    <span>{t`Loading recent messages…`}</span>
+                  </div>
+                ) : loadError && !snapshot ? (
+                  <div className="flex h-full items-center justify-center px-3">
+                    <FailureStateCard
+                      variant="card"
+                      tone="error"
+                      title={t`Failed to load conversation`}
+                      reason={loadError}
+                      primaryAction={{
+                        label: t`Retry`,
+                        onClick: () => setReloadNonce((n) => n + 1),
+                      }}
+                    />
+                  </div>
+                ) : visibleMessages.length === 0 ? (
+                  <div className="flex h-full flex-col items-center justify-center gap-1.5 px-4 text-center">
+                    <p className="text-body-sm font-medium text-foreground">
+                      {t`Start chatting with ${bot.name} anytime`}
+                    </p>
+                    <p className="text-caption text-muted-foreground">
+                      {t`Paste screenshots or drag images directly. Reply images support HD preview.`}
+                    </p>
+                  </div>
+                ) : (
+                  visibleMessages.map((msg) => (
+                    <DockMessageBubble
+                      key={msg.id}
+                      botId={botId}
+                      message={msg}
+                      onZoomImage={onZoomImage}
+                      onOpenInMain={onOpenInMain}
+                    />
+                  ))
+                )}
               </div>
             </div>
 
@@ -1363,11 +1369,7 @@ function LoomMultiBotDock({
                     data-testid={`agent-dock-seat-${bot.id}`}
                     aria-label={t`Chat with ${bot.name}`}
                     title={
-                      standalone
-                        ? isWorking
-                          ? t`${bot.name} · Working`
-                          : bot.name
-                        : undefined
+                      standalone ? (isWorking ? t`${bot.name} · Working` : bot.name) : undefined
                     }
                     aria-pressed={selected}
                     onDragStart={() => {

@@ -10,6 +10,14 @@ import type {
   LoomWorkflowStepRun,
 } from "@designpod/canvas-contracts/workflow-graph";
 import { DESIGNPOD_WORKFLOW_NODE_KINDS } from "@designpod/canvas-contracts/workflow-graph";
+import type { DiagramSpec, DiagramTreeNodeSpec } from "@designpod/core/diagram";
+import {
+  layoutDiagram,
+  mergeDiagramIntoWhiteboardJson,
+  parseDiagramSpec,
+} from "@designpod/core/diagram";
+import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
+import { pickLoomText } from "@designpod/studio-engine";
 import { getSharedLoomBrowserService } from "@designpod/studio-engine/browser/agent-browser-service";
 import { buildLoomCanvasMapForPrompt } from "@designpod/studio-engine/canvas-context";
 import { assertOutboundHttpUrl } from "@designpod/studio-engine/inspiration/public-fetch";
@@ -23,8 +31,6 @@ import { convertCanvasStateToWorkflowGraph } from "@designpod/studio-engine/work
 import { matchWorkflowsByIntent } from "@designpod/studio-engine/workflows/workflow-match";
 import { createDefaultPresetWorkflows } from "@designpod/studio-engine/workflows/workflow-presets";
 import { LoomWorkflowRunner } from "@designpod/studio-engine/workflows/workflow-runner";
-import { pickLoomText } from "@designpod/studio-engine";
-import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
 import { runOneShotModelPrompt } from "../../models/model-oneshot.js";
 import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
@@ -44,6 +50,93 @@ import {
 const DEFAULT_WAIT_MS = 12_000;
 const MAX_WAIT_MS = 25_000;
 const activeRunnersByRunId = new Map<string, LoomWorkflowRunner>();
+
+function buildTreeFromMarkdownOutline(title: string, rawMarkdown: string): DiagramTreeNodeSpec {
+  let seq = 0;
+  const nextId = () => `wf-tree-${++seq}`;
+  const root: DiagramTreeNodeSpec = {
+    id: nextId(),
+    title: title.trim() || "思维白板",
+    children: [],
+  };
+  const lines = rawMarkdown
+    .split(/\r?\n/)
+    .map((line) => line.replace(/\t/g, "  "))
+    .filter((line) => line.trim().length > 0 && !/^\s*```/.test(line));
+
+  let currentSection: DiagramTreeNodeSpec | null = null;
+  const listStack: Array<{ indent: number; node: DiagramTreeNodeSpec }> = [];
+
+  for (const line of lines) {
+    const headingMatch = line.match(/^\s*(#{1,4})\s+(.+)$/);
+    if (headingMatch?.[2]) {
+      const level = headingMatch[1]!.length;
+      const text = headingMatch[2].replace(/[*_`]/g, "").trim();
+      if (!text) continue;
+      if (level === 1 && root.children.length === 0) {
+        root.title = text;
+        currentSection = null;
+        listStack.length = 0;
+        continue;
+      }
+      const section: DiagramTreeNodeSpec = { id: nextId(), title: text, children: [] };
+      if (level <= 2 || !currentSection) {
+        root.children.push(section);
+        currentSection = section;
+      } else {
+        currentSection.children.push(section);
+      }
+      listStack.length = 0;
+      continue;
+    }
+
+    const bulletMatch = line.match(/^(\s*)(?:[-*+]|\d+[.)])\s+(.+)$/);
+    if (bulletMatch?.[2]) {
+      const indent = bulletMatch[1]?.length ?? 0;
+      const text = bulletMatch[2].replace(/[*_`]/g, "").trim();
+      if (!text) continue;
+      const node: DiagramTreeNodeSpec = { id: nextId(), title: text, children: [] };
+      while (listStack.length > 0 && listStack[listStack.length - 1]!.indent >= indent) {
+        listStack.pop();
+      }
+      const parent = listStack[listStack.length - 1]?.node ?? currentSection ?? root;
+      parent.children.push(node);
+      listStack.push({ indent, node });
+    }
+  }
+
+  if (root.children.length === 0) {
+    const fallbackLines = lines
+      .map((l) => l.replace(/^[#>*\-\d.\s]+/, "").trim())
+      .filter(Boolean)
+      .slice(0, 8);
+    for (const item of fallbackLines) {
+      root.children.push({ id: nextId(), title: item.slice(0, 48), children: [] });
+    }
+  }
+  return root;
+}
+
+function compileWorkflowWhiteboardJson(title: string, rawContent: string): string {
+  const trimmed = rawContent.trim();
+  const fenced = trimmed.match(/```(?:diagram|json)?\s*([\s\S]*?)```/i)?.[1]?.trim() ?? trimmed;
+  const parsedSpec = parseDiagramSpec(fenced);
+  const spec: DiagramSpec = parsedSpec ?? {
+    type: "tree",
+    direction: "LR",
+    title: title.trim() || "思维白板",
+    groups: [],
+    nodes: [],
+    edges: [],
+    root: buildTreeFromMarkdownOutline(title, rawContent),
+  };
+  const layout = layoutDiagram(spec);
+  return mergeDiagramIntoWhiteboardJson("", spec, layout, {
+    replaceBoard: true,
+    title: title.trim() || spec.title,
+    markdown: rawContent,
+  }).json;
+}
 
 function isTerminalRunStatus(status: LoomWorkflowRun["status"]): boolean {
   return status === "succeeded" || status === "failed" || status === "cancelled";
@@ -208,20 +301,25 @@ function buildWorkflowRunner(
       const cleanAgent = sanitizeSegment(input.agentId) ?? ctx.bot.id;
       const compositeKey = `${spaceKey}::${cleanAgent}`;
       const isHtml = input.kind === "webpage";
+      const isWhiteboard = input.kind === "whiteboard";
       const safeSlug =
         input.title
           .replace(/[^\p{L}\p{N}_-]+/gu, "-")
           .replace(/^-+|-+$/g, "")
           .slice(0, 48) || "workflow-output";
-      const ext = isHtml ? "html" : "md";
       const relPath =
         input.imagePath?.trim() ||
-        `workflows/outputs/${Date.now().toString(36)}-${safeSlug}.${ext}`;
+        (isWhiteboard
+          ? `outputs/whiteboards/${Date.now().toString(36)}-${safeSlug}.reasoning.json`
+          : `workflows/outputs/${Date.now().toString(36)}-${safeSlug}.${isHtml ? "html" : "md"}`);
       if (!input.imagePath && typeof input.content === "string") {
+        const textToWrite = isWhiteboard
+          ? compileWorkflowWhiteboardJson(input.title, input.content)
+          : input.content;
         await services.canvasStore.writeFile({
           agentId: compositeKey,
           path: relPath,
-          text: input.content,
+          text: textToWrite,
         });
       }
       const savedLib = await assetStore
@@ -244,15 +342,15 @@ function buildWorkflowRunner(
                 ? "presentation"
                 : input.kind === "webpage"
                   ? "webpage"
-                  : input.kind === "whiteboard"
-                    ? "sketch"
+                  : isWhiteboard
+                    ? "reasoning"
                     : "document";
         const upserted = await upsertNodeOnCanvas(services.canvasStore, compositeKey, {
           projectId: targetProjectId,
           kind: nodeKind,
           title: input.title,
           filePath: relPath,
-          ...(typeof input.content === "string" && !isHtml
+          ...(typeof input.content === "string" && !isHtml && !isWhiteboard
             ? { content: input.content.slice(0, 2000) }
             : {}),
         }).catch(() => null);
@@ -449,16 +547,28 @@ function buildWorkflowRunner(
         agentId: sanitizeSegment(input.agentId) ?? ctx.bot.id,
       });
       const res = await mcp.callTool(input.toolName, input.args);
-      const text = res.content.map((c) => c.text).join("\n").trim();
+      const text = res.content
+        .map((c) => c.text)
+        .join("\n")
+        .trim();
       if (res.isError) {
         throw new Error(
-          text || pickLoomText(locale, `工具 ${input.toolName} 执行失败`, `Tool ${input.toolName} failed`),
+          text ||
+            pickLoomText(
+              locale,
+              `工具 ${input.toolName} 执行失败`,
+              `Tool ${input.toolName} failed`,
+            ),
         );
       }
       return {
         text:
           text ||
-          pickLoomText(locale, `工具 ${input.toolName} 执行完成`, `Tool ${input.toolName} completed`),
+          pickLoomText(
+            locale,
+            `工具 ${input.toolName} 执行完成`,
+            `Tool ${input.toolName} completed`,
+          ),
         data: res.structuredContent,
       };
     },
@@ -470,13 +580,20 @@ function buildWorkflowRunner(
       if (input.operation === "touch_card") {
         const cardId = typeof input.args.cardId === "string" ? input.args.cardId : "";
         if (!cardId) {
-          throw new Error(pickLoomText(locale, "touch_card 需要提供 cardId", "touch_card requires cardId"));
+          throw new Error(
+            pickLoomText(locale, "touch_card 需要提供 cardId", "touch_card requires cardId"),
+          );
         }
-        const applied = await applyCanvasOpOnProject(services.canvasStore, compositeKey, projectId, {
-          type: "touch-card",
-          id: cardId,
-          ...(typeof input.args.note === "string" ? { note: input.args.note } : {}),
-        });
+        const applied = await applyCanvasOpOnProject(
+          services.canvasStore,
+          compositeKey,
+          projectId,
+          {
+            type: "touch-card",
+            id: cardId,
+            ...(typeof input.args.note === "string" ? { note: input.args.note } : {}),
+          },
+        );
         return {
           text: pickLoomText(locale, `已刷新画布卡片 ${cardId}`, `Refreshed canvas card ${cardId}`),
           cardId,
@@ -604,7 +721,8 @@ async function buildWorkflowCapabilitiesPayload(
     {
       kind: "asset",
       category: "input",
-      summary: "Inject personal library assets (reference images, docs, brand guidelines) or fixed text.",
+      summary:
+        "Inject personal library assets (reference images, docs, brand guidelines) or fixed text.",
       keyConfig: {
         assetIds: "Array of personal asset IDs",
         text: "Optional inline reference text or brand/style constraints",
@@ -627,7 +745,8 @@ async function buildWorkflowCapabilitiesPayload(
     {
       kind: "condition",
       category: "condition",
-      summary: "AI or rule-based branching node routing downstream edges by branch ID (e.g. yes / no).",
+      summary:
+        "AI or rule-based branching node routing downstream edges by branch ID (e.g. yes / no).",
       keyConfig: {
         rule: "Evaluation criterion for routing",
         routes: "Array of { id, label, condition? } matched against outgoing edge.branch",
@@ -637,7 +756,8 @@ async function buildWorkflowCapabilitiesPayload(
     {
       kind: "approval",
       category: "condition",
-      summary: "Human-in-the-loop pause node presenting interactive choices or feedback before continuing.",
+      summary:
+        "Human-in-the-loop pause node presenting interactive choices or feedback before continuing.",
       keyConfig: {
         mode: ["ai", "custom"],
         questionPrompt: "Instruction for AI to generate structured review questions",
@@ -648,7 +768,8 @@ async function buildWorkflowCapabilitiesPayload(
     {
       kind: "artifact",
       category: "output",
-      summary: "Generate rich creative outputs (document, webpage, slides, whiteboard, image, video) and deliver to canvas.",
+      summary:
+        "Generate rich creative outputs (document, webpage, slides, whiteboard, image, video) and deliver to canvas.",
       keyConfig: {
         kind: ["document", "webpage", "slides", "whiteboard", "image", "video"],
         title: "Deliverable title shown on canvas card",
@@ -662,7 +783,8 @@ async function buildWorkflowCapabilitiesPayload(
     {
       kind: "notify",
       category: "output",
-      summary: "Send completion alerts, save files, post to chat, or push to external IM channels / webhooks.",
+      summary:
+        "Send completion alerts, save files, post to chat, or push to external IM channels / webhooks.",
       keyConfig: {
         target: ["notify", "file", "channel", "messaging", "webhook"],
         title: "Notification title",
@@ -674,7 +796,8 @@ async function buildWorkflowCapabilitiesPayload(
     {
       kind: "browser",
       category: "advanced",
-      summary: "Open URL, inspect page DOM/snapshot, or capture reference screenshot inside workflow.",
+      summary:
+        "Open URL, inspect page DOM/snapshot, or capture reference screenshot inside workflow.",
       keyConfig: { action: ["open", "snapshot", "screenshot"], url: "Target URL" },
     },
     {
@@ -1394,8 +1517,7 @@ async function loomSaveWorkflow(ctx: RunContext, call: ToolCall) {
         return call.finish({ error: `Workflow not found: ${workflowId}` });
       }
       const copyName =
-        name ||
-        pickLoomText(locale, `${existing.name}（副本）`, `${existing.name} (Copy)`);
+        name || pickLoomText(locale, `${existing.name}（副本）`, `${existing.name} (Copy)`);
       const cloned = store.create({
         name: copyName,
         description: description !== undefined ? description : existing.description,
@@ -1676,7 +1798,6 @@ async function loomSaveWorkflow(ctx: RunContext, call: ToolCall) {
       return call.finish({ error: validated.error });
     }
 
-    const locale = await resolveRunLocale(ctx);
     const created = store.create({
       name: finalName,
       ...(description !== undefined
@@ -1721,7 +1842,13 @@ async function loomSaveWorkflow(ctx: RunContext, call: ToolCall) {
   }
 }
 
-const WORKFLOW_QUERY_ACTIONS = new Set(["list", "get", "match_intent", "list_presets", "capabilities"]);
+const WORKFLOW_QUERY_ACTIONS = new Set([
+  "list",
+  "get",
+  "match_intent",
+  "list_presets",
+  "capabilities",
+]);
 const WORKFLOW_SAVE_ACTIONS = new Set(["save", "patch", "duplicate", "delete"]);
 const WORKFLOW_RUN_ACTIONS = new Set([
   "start",
@@ -1734,9 +1861,7 @@ const WORKFLOW_RUN_ACTIONS = new Set([
 
 async function loomWorkflow(ctx: RunContext, call: ToolCall) {
   const action =
-    typeof call.args.action === "string" && call.args.action.trim()
-      ? call.args.action.trim()
-      : "";
+    typeof call.args.action === "string" && call.args.action.trim() ? call.args.action.trim() : "";
   if (WORKFLOW_QUERY_ACTIONS.has(action)) {
     return loomListWorkflows(ctx, call);
   }

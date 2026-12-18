@@ -20,6 +20,7 @@ export {
   parseReasoningFileEnvelope,
   renderWhiteboardEnvelopeFallbackDataUrl,
   renderWhiteboardFallbackDataUrl,
+  renderWhiteboardSvgDataUrl,
   resolvePlaitThemeForScheme,
   type WhiteboardElement,
 } from "./codec";
@@ -28,10 +29,10 @@ export {
   type PlaitWhiteboardProps,
 } from "./PlaitWhiteboard";
 export {
+  DESIGNPOD_REASONING_SAVED_EVENT,
   dispatchReasoningSaved,
   isMarkdownFilePath,
   isReasoningFilePath,
-  DESIGNPOD_REASONING_SAVED_EVENT,
   type LoomReasoningSavedDetail,
   type LoomReasoningStats,
   REASONING_PREVIEW_VERSION,

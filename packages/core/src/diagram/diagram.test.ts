@@ -37,15 +37,43 @@ const COMPLEX_ARCHITECTURE_JSON = JSON.stringify({
     { id: "check", group: "s1", title: "场合明确?", kind: "decision" },
     { id: "ask", group: "s1", title: "最多追问一轮", kind: "muted" },
     { id: "outline", group: "s1", title: "冻结大纲", subtitle: "密度流派" },
-    { id: "spec", group: "s2", title: "提炼并锁死视觉规范", subtitle: "三锚点定色盘与字阶", kind: "focus" },
-    { id: "blueprint", group: "s2", title: "输出每页版式与图表蓝图", subtitle: "跨库借骨架，强制剥色重染" },
-    { id: "images", group: "s2", title: "并发提前生成关键页配图", subtitle: "共用同一套视觉美术指导" },
-    { id: "stream", group: "s3", title: "流式生成整套幻灯片", subtitle: "注入工艺铁律与图标配图", kind: "focus" },
+    {
+      id: "spec",
+      group: "s2",
+      title: "提炼并锁死视觉规范",
+      subtitle: "三锚点定色盘与字阶",
+      kind: "focus",
+    },
+    {
+      id: "blueprint",
+      group: "s2",
+      title: "输出每页版式与图表蓝图",
+      subtitle: "跨库借骨架，强制剥色重染",
+    },
+    {
+      id: "images",
+      group: "s2",
+      title: "并发提前生成关键页配图",
+      subtitle: "共用同一套视觉美术指导",
+    },
+    {
+      id: "stream",
+      group: "s3",
+      title: "流式生成整套幻灯片",
+      subtitle: "注入工艺铁律与图标配图",
+      kind: "focus",
+    },
     { id: "audit", group: "s3", title: "逐页渲染硬体检", subtitle: "查溢出重叠对比字数" },
     { id: "qa", group: "s3", title: "截图看图挑刺", subtitle: "审留白质感与节奏" },
     { id: "gate", group: "s3", title: "零阻断?", kind: "decision" },
     { id: "fix", group: "s3", title: "合并手术修补（最多两轮可回滚）", kind: "muted" },
-    { id: "deliver", group: "s3", title: "交付画布卡片", subtitle: "即看即播可编辑", kind: "focus" },
+    {
+      id: "deliver",
+      group: "s3",
+      title: "交付画布卡片",
+      subtitle: "即看即播可编辑",
+      kind: "focus",
+    },
     { id: "export", group: "s3", title: "微调导出", subtitle: "改单页转档" },
   ],
   edges: [
@@ -121,10 +149,7 @@ describe("structured diagram engine", () => {
       for (let j = i + 1; j < layout.nodes.length; j += 1) {
         const a = layout.nodes[i]!;
         const b = layout.nodes[j]!;
-        expect(
-          boxesOverlap(a, b),
-          `Nodes "${a.id}" and "${b.id}" overlapped`,
-        ).toBe(false);
+        expect(boxesOverlap(a, b), `Nodes "${a.id}" and "${b.id}" overlapped`).toBe(false);
       }
     }
 
@@ -180,7 +205,11 @@ describe("structured diagram engine", () => {
     const wbJson = bundle.buildWhiteboardJson();
     const parsed = JSON.parse(wbJson) as {
       format: string;
-      children: Array<{ type: string; source?: { boundId?: string }; target?: { boundId?: string } }>;
+      children: Array<{
+        type: string;
+        source?: { boundId?: string };
+        target?: { boundId?: string };
+      }>;
       stats: { frames: number; shapes: number; connectors: number };
     };
     expect(parsed.format).toBe("loom-whiteboard-v3");
@@ -349,7 +378,10 @@ describe("structured diagram engine", () => {
     // 5. Compiled Plait JSON preserves non-default label position on supply feeder
     const wb = mergeDiagramIntoWhiteboardJson("", spec, layout, { replaceBoard: true });
     const parsed = JSON.parse(wb.json) as {
-      children: Array<{ type: string; texts?: Array<{ position?: number; text?: { children?: Array<{ text?: string }> } }> }>;
+      children: Array<{
+        type: string;
+        texts?: Array<{ position?: number; text?: { children?: Array<{ text?: string }> } }>;
+      }>;
     };
     const supplyArrow = parsed.children.find(
       (el) =>
@@ -357,5 +389,48 @@ describe("structured diagram engine", () => {
         el.texts?.some((t) => t.text?.children?.some((c) => c.text === "提交候选")),
     );
     expect(supplyArrow?.texts?.[0]?.position).toBeLessThan(0.45);
+  });
+
+  it("routes same-row skip edges underneath row 0 when a top supply lane exists instead of slicing through supply headers", () => {
+    const spec = parseDiagramSpec(
+      JSON.stringify({
+        type: "architecture",
+        direction: "LR",
+        title: "夏日新品全链路架构",
+        groups: [
+          { id: "sup", title: "底层资产与运营支撑", variant: "supply" },
+          { id: "s1", title: "一、公域触达", variant: "stage", row: 1 },
+          { id: "s2", title: "二、深度转化", variant: "stage", row: 1 },
+        ],
+        nodes: [
+          { id: "vis", group: "sup", title: "视觉系统" },
+          { id: "chain", group: "sup", title: "冷萃供应链" },
+          { id: "a", group: "s1", title: "首页承接" },
+          { id: "b", group: "s1", title: "限定菜单" },
+          { id: "c", group: "s2", title: "工艺拆解" },
+          { id: "d", group: "s2", title: "领券核销", kind: "focus" },
+        ],
+        edges: [
+          { from: "vis", to: "a", role: "supply", style: "dashed" },
+          { from: "chain", to: "c", role: "supply", style: "dashed" },
+          { from: "a", to: "b" },
+          { from: "b", to: "c" },
+          { from: "c", to: "d" },
+          // Skip edge spanning across b & c while supply lane sits directly above
+          { from: "a", to: "d", label: "直达核销" },
+        ],
+      }),
+    );
+    expect(spec).not.toBeNull();
+    const layout = layoutDiagram(spec!);
+    const supGroup = layout.groups.find((g) => g.id === "sup")!;
+    const skipEdge = layout.edges.find((e) => e.from === "a" && e.to === "d")!;
+    expect(skipEdge.routeKind).toBe("elbow");
+    expect(skipEdge.srcConn).toEqual([0.5, 1]);
+    expect(skipEdge.dstConn).toEqual([0.5, 1]);
+    // Every waypoint of the skip edge stays strictly below the supply group
+    for (const [, py] of skipEdge.points) {
+      expect(py).toBeGreaterThan(supGroup.y + supGroup.h);
+    }
   });
 });

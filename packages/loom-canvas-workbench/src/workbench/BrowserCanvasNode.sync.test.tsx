@@ -17,7 +17,8 @@ vi.mock("@xyflow/react", () => ({
 
 import { emitLoomCanvasEvent } from "../platform/canvas-event-bus";
 import { CanvasLocaleProvider } from "../platform/canvas-locale";
-import { CanvasUiHostProvider, type CanvasUiHost } from "../platform/ui-host";
+import type { CanvasUiHost } from "../platform/ui-host";
+import { CanvasUiHostProvider } from "../platform/ui-host";
 import type { BasicCanvasNodeData } from "./BasicCanvasNode";
 import { BrowserCanvasNode } from "./BrowserCanvasNode";
 
@@ -67,8 +68,9 @@ describe("BrowserCanvasNode detail-tab screenshot pinning", () => {
     MockEventSource.instances = [];
     (globalThis as unknown as { EventSource: typeof EventSource }).EventSource =
       MockEventSource as unknown as typeof EventSource;
-    (globalThis as unknown as { __loomBrowserSyncCache?: Record<string, unknown> }).__loomBrowserSyncCache =
-      {};
+    (
+      globalThis as unknown as { __loomBrowserSyncCache?: Record<string, unknown> }
+    ).__loomBrowserSyncCache = {};
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes("/navigate")) {
@@ -227,5 +229,139 @@ describe("BrowserCanvasNode detail-tab screenshot pinning", () => {
     expect(container.querySelector<HTMLImageElement>("img")?.getAttribute("src")).toBe(
       "data:image/jpeg;base64,AI_LIVE_SHOT",
     );
+  });
+
+  it("uses single-engine nativeBrowser on Desktop without spawning headless SSE or /navigate fetches", async () => {
+    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>;
+    fetchMock.mockClear();
+
+    let stateListener: ((state: Record<string, unknown>) => void) | null = null;
+    const captureMock = vi.fn(async () => ({
+      base64: "NATIVE_SHOT_1",
+      title: "Linear",
+      url: "https://linear.app",
+    }));
+    const setControlModeMock = vi.fn(async (_sessionId: string, mode: "idle" | "user") => ({
+      sessionId: "node-browser-1",
+      url: "https://linear.app/features",
+      title: "Linear Features",
+      loading: false,
+      canGoBack: true,
+      canGoForward: false,
+      viewportMode: "desktop" as const,
+      loadError: null,
+      controlMode: mode,
+      aiActivity: null,
+    }));
+
+    (window as unknown as { odbDesktop?: unknown }).odbDesktop = {
+      browser: {
+        getState: vi.fn(async () => ({
+          sessionId: "node-browser-1",
+          url: "https://linear.app",
+          title: "Linear",
+          loading: false,
+          canGoBack: false,
+          canGoForward: false,
+          viewportMode: "desktop",
+          loadError: null,
+          controlMode: "idle",
+          aiActivity: null,
+        })),
+        sync: vi.fn(async () => null),
+        navigate: vi.fn(async () => null),
+        setControlMode: setControlModeMock,
+        extract: vi.fn(async () => null),
+        capture: captureMock,
+        onState: vi.fn((cb: (state: Record<string, unknown>) => void) => {
+          stateListener = cb;
+          return () => {
+            stateListener = null;
+          };
+        }),
+      },
+    };
+
+    try {
+      const data: BasicCanvasNodeData = {
+        node: {
+          id: "browser-1",
+          kind: "browser",
+          x: 0,
+          y: 0,
+          width: 640,
+          height: 460,
+          title: "Linear",
+          browserUrl: "https://linear.app",
+          browserTitle: "Linear",
+          browserMode: "desktop",
+        },
+        onPatch: vi.fn(),
+        onRemove: vi.fn(),
+      };
+
+      await act(async () => {
+        root.render(
+          <CanvasLocaleProvider locale="en">
+            <CanvasUiHostProvider value={createTestUiHost()}>
+              <BrowserCanvasNode data={data} selected={true} />
+            </CanvasUiHostProvider>
+          </CanvasLocaleProvider>,
+        );
+        await new Promise((r) => setTimeout(r, 30));
+      });
+
+      expect(MockEventSource.instances).toHaveLength(0);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(container.querySelector<HTMLImageElement>("img")?.getAttribute("src")).toBe(
+        "data:image/png;base64,NATIVE_SHOT_1",
+      );
+
+      // AI drives the same native WebContentsView and pushes live activity via onState
+      captureMock.mockResolvedValueOnce({
+        base64: "NATIVE_AI_SHOT_2",
+        title: "Linear Features",
+        url: "https://linear.app/features",
+      });
+      await act(async () => {
+        stateListener?.({
+          sessionId: "node-browser-1",
+          url: "https://linear.app/features",
+          title: "Linear Features",
+          loading: false,
+          canGoBack: true,
+          canGoForward: false,
+          viewportMode: "desktop",
+          loadError: null,
+          controlMode: "ai",
+          aiActivity: {
+            active: true,
+            action: "act",
+            label: "AI clicking Features",
+            updatedAt: Date.now() + 1000,
+          },
+        });
+        await new Promise((r) => setTimeout(r, 40));
+      });
+
+      expect(container.textContent).toContain("AI acting");
+      expect(MockEventSource.instances).toHaveLength(0);
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      // Clicking Take over routes through nativeBrowser.setControlMode("user")
+      const takeOverBtn = Array.from(container.querySelectorAll("button")).find((btn) =>
+        btn.textContent?.includes("Take over"),
+      );
+      expect(takeOverBtn).toBeTruthy();
+      await act(async () => {
+        takeOverBtn!.click();
+        await new Promise((r) => setTimeout(r, 20));
+      });
+
+      expect(setControlModeMock).toHaveBeenCalledWith("node-browser-1", "user");
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      delete (window as unknown as { odbDesktop?: unknown }).odbDesktop;
+    }
   });
 });

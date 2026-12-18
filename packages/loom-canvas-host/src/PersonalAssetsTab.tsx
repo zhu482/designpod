@@ -4,17 +4,23 @@ import type {
   ProjectFileDragPayload,
   ProjectFileKind,
 } from "@designpod/canvas-contracts";
-import { PERSONAL_ASSET_DRAG_MIME, PROJECT_FILE_ADD_TO_CANVAS_EVENT } from "@designpod/canvas-contracts";
+import {
+  PERSONAL_ASSET_DRAG_MIME,
+  PROJECT_FILE_ADD_TO_CANVAS_EVENT,
+} from "@designpod/canvas-contracts";
 import type { DesignSystemAssetSummary } from "@designpod/canvas-contracts/design-system";
-import type { LoomLibraryModality, LoomLibraryModalityFilter } from "@designpod/canvas-contracts/library";
+import type {
+  LoomLibraryModality,
+  LoomLibraryModalityFilter,
+} from "@designpod/canvas-contracts/library";
 import {
   classifyLibraryModality,
   classifyLibrarySubkind,
+  DESIGNPOD_LIBRARY_MODALITY_FILTERS,
   extractMarkdownFromBytes,
   formatLibraryModalityLabel,
   isBinarySpreadsheetFile,
   isWordDocumentFile,
-  DESIGNPOD_LIBRARY_MODALITY_FILTERS,
   matchesPersonalAssetBotId,
   parseSpreadsheetBytes,
   resolvePersonalAssetBotId,
@@ -62,10 +68,10 @@ import type {
   LoomPersonalAssetKind,
 } from "./types";
 import {
-  isReasoningFilePath,
   parseReasoningFileEnvelope,
   renderWhiteboardEnvelopeFallbackDataUrl,
-} from "./whiteboard";
+} from "./whiteboard/codec";
+import { isReasoningFilePath } from "./whiteboard/paths";
 
 type ViewMode = "list" | "grid";
 type KindTab = LoomLibraryModalityFilter;
@@ -391,7 +397,10 @@ type HoverTextPreviewResult =
   | { readonly kind: "text"; readonly text: string }
   | { readonly kind: "card" };
 
-const PERSONAL_TEXT_PREVIEW_CACHE = new Map<string, Exclude<HoverTextPreviewResult, { kind: "loading" }>>();
+const PERSONAL_TEXT_PREVIEW_CACHE = new Map<
+  string,
+  Exclude<HoverTextPreviewResult, { kind: "loading" }>
+>();
 
 function rememberHoverTextPreview(
   key: string,
@@ -429,10 +438,18 @@ function isOpaqueBinaryDocFile(filename: string, mime: string): boolean {
   const lower = filename.toLowerCase();
   const lowerMime = mime.toLowerCase();
   if (isPdfAssetFile(lower, lowerMime)) return true;
-  if (/\.(?:pptx?|odp|odt|ods|pages|key|numbers|zip|tar|gz|7z|rar|dmg|exe|bin|woff2?|ttf|otf)$/i.test(lower)) {
+  if (
+    /\.(?:pptx?|odp|odt|ods|pages|key|numbers|zip|tar|gz|7z|rar|dmg|exe|bin|woff2?|ttf|otf)$/i.test(
+      lower,
+    )
+  ) {
     return true;
   }
-  if (/^application\/(?:pdf|zip|octet-stream|x-zip|vnd\.openxmlformats-officedocument\.presentationml)/i.test(lowerMime)) {
+  if (
+    /^application\/(?:pdf|zip|octet-stream|x-zip|vnd\.openxmlformats-officedocument\.presentationml)/i.test(
+      lowerMime,
+    )
+  ) {
     return true;
   }
   return false;
@@ -462,14 +479,7 @@ const PersonalAssetHoverLayer = React.memo(
       onAddDesignSystemToCanvas: (ds: DesignSystemAssetSummary) => void;
     }
   >(function PersonalAssetHoverLayer(
-    {
-      locale,
-      backend,
-      resolveAgentName,
-      onOpenEditor,
-      onUseOnCanvas,
-      onAddDesignSystemToCanvas,
-    },
+    { locale, backend, resolveAgentName, onOpenEditor, onUseOnCanvas, onAddDesignSystemToCanvas },
     ref,
   ) {
     const t = React.useCallback(
@@ -702,9 +712,7 @@ const PersonalAssetHoverLayer = React.memo(
       const ds = preview.target.ds;
       const theme = ds.previewTheme;
       const swatches = ds.previewSwatches.slice(0, 6);
-      const dots = theme?.dots?.length
-        ? theme.dots.slice(0, 5)
-        : swatches.map((s) => s.value);
+      const dots = theme?.dots?.length ? theme.dots.slice(0, 5) : swatches.map((s) => s.value);
       return createPortal(
         <article
           className="loom-insp-hover-card"
@@ -827,11 +835,12 @@ const PersonalAssetHoverLayer = React.memo(
       (previewModality === "image" && Boolean(url)) ||
       (previewModality === "video" && !previewSubkind && Boolean(url));
     const typeLabel = formatModalityLabelForLocale(previewModality, previewSubkind, locale);
-    const specBadge = dims?.width && dims?.height
-      ? `${dims.width}×${dims.height}`
-      : latest
-        ? formatBytes(latest.size)
-        : formatDate(asset.updatedAt);
+    const specBadge =
+      dims?.width && dims?.height
+        ? `${dims.width}×${dims.height}`
+        : latest
+          ? formatBytes(latest.size)
+          : formatDate(asset.updatedAt);
     const sourceHost = asset.source.url ? hostFromUrl(asset.source.url) : "";
     const ownerLabel = sourceHost || resolveAgentName(asset.source.projectId);
     const secondaryTag = asset.tags[0] || (latest ? formatBytes(latest.size) : "");
@@ -861,11 +870,7 @@ const PersonalAssetHoverLayer = React.memo(
                 </span>
               )
             ) : previewModality === "whiteboard" ? (
-              <WhiteboardAssetThumb
-                url={url}
-                filename={latest?.filename || asset.name}
-                size={24}
-              />
+              <WhiteboardAssetThumb url={url} filename={latest?.filename || asset.name} size={24} />
             ) : (previewModality === "webpage" || previewModality === "presentation") &&
               (url || asset.thumbnailUrl) ? (
               <StaticHtmlThumb

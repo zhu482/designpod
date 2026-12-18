@@ -235,7 +235,7 @@ describe("LoomAgentBrowserService control takeover & cross-process sync", () => 
     const tmpDir = await mkdtemp(path.join(os.tmpdir(), "loom-browser-corrupt-"));
     try {
       const svc = new LoomAgentBrowserService(tmpDir);
-      const controlDir = path.join(tmpDir, "loom-browser", "profiles", "_control");
+      const controlDir = path.join(tmpDir, "browser-profiles", "_control");
       await mkdir(controlDir, { recursive: true });
       await writeFile(
         path.join(controlDir, "f9fdc5523575b919-collector.json"),

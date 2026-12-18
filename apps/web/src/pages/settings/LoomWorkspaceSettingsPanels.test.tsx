@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
-import { i18n } from "@lingui/core";
 import { flush } from "@designpod/core/test-async";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type * as UiWeb from "@designpod/ui-web";
+import { i18n } from "@lingui/core";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -25,10 +25,16 @@ const mediaApiMocks = vi.hoisted(() => ({
   getConfig: vi.fn(),
 }));
 
+const userChromeApiMocks = vi.hoisted(() => ({
+  status: vi.fn(),
+  connect: vi.fn(),
+}));
+
 vi.mock("../../lib/loom/loom-api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../lib/loom/loom-api-client")>()),
   loomWorkspaceSettingsApi: apiMocks,
   loomMediaApi: mediaApiMocks,
+  loomUserChromeApi: userChromeApiMocks,
 }));
 
 vi.mock("@designpod/ui-web", async (importOriginal) => ({
@@ -170,6 +176,27 @@ beforeEach(() => {
     ],
   });
   apiMocks.stopRun.mockResolvedValue({ stopped: true });
+  userChromeApiMocks.status.mockResolvedValue({
+    ok: true,
+    connected: false,
+    readyToConnect: true,
+    detectedBrowser: "Google Chrome",
+    approvalPending: false,
+    cdpTarget: "auto-connect",
+    tabs: [],
+    message: "Google Chrome detected",
+  });
+  userChromeApiMocks.connect.mockResolvedValue({
+    ok: true,
+    connected: true,
+    readyToConnect: false,
+    browserName: "Google Chrome",
+    approvalPending: false,
+    cdpTarget: "ws://127.0.0.1:9222/devtools/browser/test",
+    transport: "cdp",
+    tabs: [{ index: 0, title: "Figma", url: "https://www.figma.com", active: true }],
+    message: "Connected",
+  });
 });
 
 afterEach(() => {
@@ -397,16 +424,14 @@ describe("LoomWorkspaceSettingsPanels", () => {
     }
   });
 
-  it("shows CDP port input in LoomBrowserProfilesPanel only when user_chrome mode is selected", async () => {
+  it("auto-prompts Chrome connection without exposing any port configuration input", async () => {
     const view = await renderPanel(<LoomBrowserProfilesPanel />);
     try {
       const browserSelect = view.container.querySelector<HTMLSelectElement>(
         '[data-testid="browser-profiles-default-browser-select"]',
       )!;
       expect(browserSelect.value).toBe("builtin");
-      expect(
-        view.container.querySelector('[data-testid="browser-profiles-cdp-input"]'),
-      ).toBeNull();
+      expect(view.container.querySelector('[data-testid="browser-profiles-cdp-input"]')).toBeNull();
 
       await act(async () => {
         browserSelect.value = "user_chrome";
@@ -417,29 +442,11 @@ describe("LoomWorkspaceSettingsPanels", () => {
       expect(apiMocks.saveSettings).toHaveBeenCalledWith({
         browserProfiles: { defaultBrowser: "user_chrome" },
       });
-
-      const cdpInput = view.container.querySelector<HTMLInputElement>(
-        '[data-testid="browser-profiles-cdp-input"]',
-      )!;
-      expect(cdpInput).toBeTruthy();
-
-      const setNativeInput = Object.getOwnPropertyDescriptor(
-        HTMLInputElement.prototype,
-        "value",
-      )?.set;
-      await act(async () => {
-        cdpInput.focus();
-        setNativeInput?.call(cdpInput, "9222");
-        cdpInput.dispatchEvent(new Event("input", { bubbles: true }));
-      });
-      await act(async () => {
-        cdpInput.blur();
-      });
-      await act(flush);
-
-      expect(apiMocks.saveSettings).toHaveBeenCalledWith({
-        browserProfiles: { userChromeCdp: "9222" },
-      });
+      expect(view.container.querySelector('[data-testid="browser-profiles-cdp-input"]')).toBeNull();
+      expect(userChromeApiMocks.connect).toHaveBeenCalledTimes(1);
+      expect(
+        view.container.querySelector('[data-testid="user-chrome-connection-badge"]')?.textContent,
+      ).toContain("Connected");
     } finally {
       await view.unmount();
     }

@@ -987,7 +987,7 @@ app.whenReady().then(async () => {
   await startAppIcon(userDataDir);
   await startAppBehavior(userDataDir);
   await startAgentDock(userDataDir);
-  startEmbeddedBrowser();
+  startEmbeddedBrowser(userDataDir);
   installApplicationMenu();
   const browserAuth = createBrowserAuthHandlers((target) => shell.openExternal(target));
   app.on("before-quit", browserAuth.cancelAll);

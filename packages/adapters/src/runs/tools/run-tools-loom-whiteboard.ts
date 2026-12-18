@@ -1,9 +1,15 @@
 import { join, resolve, sep } from "node:path";
 import type { LoomCanvasRecord } from "@designpod/canvas-contracts/ipc";
+import type { DiagramSpec } from "@designpod/core/diagram";
+import {
+  layoutDiagram,
+  mergeDiagramIntoWhiteboardJson,
+  normalizeDiagramSpec,
+  parseDiagramSpec,
+} from "@designpod/core/diagram";
 import { imageSizeOfBytes } from "@designpod/studio-engine/image-size";
 import type {
   WhiteboardArrowShape,
-  WhiteboardDiagramType,
   WhiteboardDirection,
   WhiteboardExtraElementInput,
   WhiteboardFlowEdgeInput,
@@ -12,7 +18,6 @@ import type {
   WhiteboardMindLayout,
   WhiteboardMindmapInput,
   WhiteboardStrokeStyle,
-  WhiteboardThemeName,
 } from "@designpod/studio-engine/whiteboard-engine";
 import {
   addWhiteboardElements,
@@ -22,12 +27,6 @@ import {
   inspectWhiteboard,
   updateWhiteboardElement,
 } from "@designpod/studio-engine/whiteboard-engine";
-import {
-  layoutDiagram,
-  mergeDiagramIntoWhiteboardJson,
-  normalizeDiagramSpec,
-  parseDiagramSpec,
-} from "@designpod/core/diagram";
 import { detectImageMimeType } from "../../media/image-mime-type.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { loadLocalImageFileBytes } from "./loom-design/visual-tool-results.js";
@@ -133,6 +132,71 @@ function slugifyFileStem(title: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 36);
   return ascii || `whiteboard-${Date.now().toString(36)}`;
+}
+
+function convertMindmapNodeToDiagramTree(raw: unknown): Record<string, unknown> | null {
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    return trimmed ? { title: trimmed, children: [] } : null;
+  }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const rec = raw as Record<string, unknown>;
+  const title = optString(rec.title) ?? optString(rec.topic) ?? optString(rec.label);
+  if (!title) return null;
+  const subtitle = optString(rec.subtitle) ?? optString(rec.note);
+  const children = Array.isArray(rec.children)
+    ? rec.children
+        .map((child) => convertMindmapNodeToDiagramTree(child))
+        .filter((child): child is Record<string, unknown> => child !== null)
+    : [];
+  return {
+    title,
+    ...(subtitle ? { subtitle } : {}),
+    children,
+  };
+}
+
+function resolveUnifiedDiagramSpec(
+  args: Record<string, unknown>,
+  title: string | undefined,
+): DiagramSpec | null {
+  const rawDiagram = args.diagram;
+  if (typeof rawDiagram === "string") {
+    return parseDiagramSpec(rawDiagram);
+  }
+  if (rawDiagram && typeof rawDiagram === "object" && !Array.isArray(rawDiagram)) {
+    return normalizeDiagramSpec({
+      ...(title ? { title } : {}),
+      ...(rawDiagram as Record<string, unknown>),
+    });
+  }
+  if (args.mindmap && typeof args.mindmap === "object" && !Array.isArray(args.mindmap)) {
+    const root = convertMindmapNodeToDiagramTree(args.mindmap);
+    if (root) {
+      const mindLayout = optString(args.layout)?.toLowerCase();
+      return normalizeDiagramSpec({
+        type: "tree",
+        direction: mindLayout === "downward" ? "TD" : "LR",
+        ...(title ? { title } : {}),
+        root,
+      });
+    }
+  }
+  const hasNodes = Array.isArray(args.nodes) && args.nodes.length > 0;
+  const hasGroups = Array.isArray(args.groups) && args.groups.length > 0;
+  const inferredType =
+    optString(args.type) ??
+    (args.root ? "tree" : hasGroups ? "architecture" : hasNodes ? "flow" : undefined);
+  if (!inferredType) return null;
+  return normalizeDiagramSpec({
+    type: inferredType,
+    ...(title ? { title } : {}),
+    direction: optString(args.direction),
+    groups: args.groups,
+    nodes: args.nodes,
+    edges: args.edges,
+    root: args.root,
+  });
 }
 
 async function resolveWhiteboardTarget(
@@ -246,8 +310,9 @@ async function persistWhiteboardMutation(
 
   if (target.cardId) {
     const applied = await applyCanvasOpOnProject(canvasStore, target.scopedKey, target.projectId, {
-      type: title || target.newlyLinked ? "update-card" : "touch-card",
+      type: "update-card",
       id: target.cardId,
+      status: "done",
       ...(title ? { title } : {}),
       ...(target.newlyLinked ? { file: target.filePath, mime: "application/json" } : {}),
     });
@@ -271,8 +336,7 @@ async function loomWhiteboard(ctx: RunContext, call: ToolCall) {
   const action = optString(call.args.action);
   if (!action) {
     return call.finish({
-      error:
-        "action is required (inspect | draw_diagram | draw_flowchart | draw_mindmap | add_elements | update_element | delete_elements | clear).",
+      error: "action is required (draw | edit | inspect | clear).",
     });
   }
 
@@ -292,39 +356,99 @@ async function loomWhiteboard(ctx: RunContext, call: ToolCall) {
     }
 
     const allowCreate =
-      action === "draw_diagram" ||
-      action === "draw_flowchart" ||
-      action === "draw_mindmap" ||
-      action === "add_elements";
+      action === "draw" || (action === "edit" && Array.isArray(call.args.elements));
     const target = await resolveWhiteboardTarget(ctx, call, allowCreate);
     if ("error" in target) return call.finish({ error: target.error });
     const title = optString(call.args.title);
 
-    if (action === "draw_diagram") {
-      const rawDiagram = call.args.diagram;
-      const spec =
-        typeof rawDiagram === "string"
-          ? parseDiagramSpec(rawDiagram)
-          : normalizeDiagramSpec(
-              rawDiagram && typeof rawDiagram === "object" && !Array.isArray(rawDiagram)
-                ? {
-                    ...(title ? { title } : {}),
-                    ...(rawDiagram as Record<string, unknown>),
-                  }
-                : {
-                    type: optString(call.args.type) ?? optString(call.args.diagram_type),
-                    ...(title ? { title } : {}),
-                    direction: optString(call.args.direction),
-                    groups: call.args.groups,
-                    nodes: call.args.nodes,
-                    edges: call.args.edges,
-                    root: call.args.root,
-                  },
-            );
+    if (action === "draw") {
+      const dtRaw = optString(call.args.diagram_type)?.toLowerCase();
+      const specialtyType = dtRaw === "matrix" || dtRaw === "timeline" ? dtRaw : undefined;
+      const mermaidInput = rawString(call.args.mermaid)?.trim();
+
+      if (specialtyType || mermaidInput) {
+        const dirRaw = optString(call.args.direction)?.toUpperCase();
+        const direction: WhiteboardDirection | undefined =
+          dirRaw === "LR" ? "LR" : dirRaw === "TD" || dirRaw === "TB" ? "TD" : undefined;
+        const rawNodes = Array.isArray(call.args.nodes)
+          ? (call.args.nodes as Array<Record<string, unknown>>).map(
+              (n): WhiteboardFlowNodeInput => ({
+                id: optString(n.id),
+                label: optString(n.label) ?? optString(n.title) ?? "节点",
+                kind: optString(n.kind) ?? optString(n.shape),
+                note: optString(n.note) ?? optString(n.subtitle),
+                group: optString(n.group),
+                fill: optString(n.fill),
+                strokeColor: optString(n.stroke_color) ?? optString(n.strokeColor),
+                strokeStyle: (optString(n.stroke_style) ?? optString(n.strokeStyle)) as
+                  | WhiteboardStrokeStyle
+                  | undefined,
+              }),
+            )
+          : undefined;
+        const rawEdges = Array.isArray(call.args.edges)
+          ? (call.args.edges as Array<Record<string, unknown>>).map(
+              (e): WhiteboardFlowEdgeInput => ({
+                from: String(e.from ?? "").trim(),
+                to: String(e.to ?? "").trim(),
+                label: optString(e.label),
+                shape: (optString(e.shape) ?? optString(e.arrow_shape)) as
+                  | WhiteboardArrowShape
+                  | undefined,
+                strokeStyle: (optString(e.stroke_style) ?? optString(e.strokeStyle)) as
+                  | WhiteboardStrokeStyle
+                  | undefined,
+                strokeColor: optString(e.stroke_color) ?? optString(e.strokeColor),
+                bidirectional: e.bidirectional === true,
+              }),
+            )
+          : undefined;
+        const rawGroups = Array.isArray(call.args.groups)
+          ? (call.args.groups as Array<Record<string, unknown>>)
+              .map(
+                (g): WhiteboardFlowGroupInput => ({
+                  id: optString(g.id) ?? "",
+                  title: optString(g.title) ?? optString(g.label) ?? "分组",
+                  fill: optString(g.fill),
+                  strokeColor: optString(g.stroke_color) ?? optString(g.strokeColor),
+                }),
+              )
+              .filter((g) => g.id.length > 0)
+          : undefined;
+
+        const updated = drawWhiteboardFlowchart(target.existingJson, {
+          title,
+          mermaid: mermaidInput,
+          diagramType: specialtyType,
+          direction,
+          nodes: rawNodes,
+          edges: rawEdges,
+          groups: rawGroups,
+          autoLayout: true,
+          replaceBoard: call.args.replace_board === true,
+          markdown: rawString(call.args.markdown),
+        });
+        const persisted = await persistWhiteboardMutation(ctx, target, updated.json, title);
+        return call.finish({
+          ok: true,
+          action,
+          format: "loom-whiteboard-v3",
+          layoutUsed: updated.layoutUsed ?? specialtyType ?? "mermaid",
+          ...persisted,
+          filePath: target.filePath,
+          nodeCount: updated.nodeCount,
+          edgeCount: updated.edgeCount,
+          elementCount: updated.elementCount,
+          addedIds: updated.addedIds,
+          note: "Layout and typography are finalized deterministically — do not loop on inspect/edit unless fixing a factual text error.",
+        });
+      }
+
+      const spec = resolveUnifiedDiagramSpec(call.args, title);
       if (!spec) {
         return call.finish({
           error:
-            "draw_diagram requires a valid diagram spec: { type: 'architecture' | 'flow', groups?, nodes, edges } or { type: 'tree', root }.",
+            "draw requires a valid diagram ({ type: 'architecture' | 'flow' | 'tree', groups?, nodes?, edges?, root? }), mindmap, mermaid, or diagram_type ('matrix' | 'timeline').",
         });
       }
       const layout = layoutDiagram(spec);
@@ -349,207 +473,7 @@ async function loomWhiteboard(ctx: RunContext, call: ToolCall) {
       });
     }
 
-    if (action === "draw_flowchart") {
-      const dirRaw = optString(call.args.direction)?.toUpperCase();
-      const direction: WhiteboardDirection | undefined =
-        dirRaw === "LR" ? "LR" : dirRaw === "TD" || dirRaw === "TB" ? "TD" : undefined;
-      const dtRaw = optString(call.args.diagram_type)?.toLowerCase();
-      const diagramType: WhiteboardDiagramType | undefined =
-        dtRaw === "flowchart" ||
-        dtRaw === "stages" ||
-        dtRaw === "architecture" ||
-        dtRaw === "matrix" ||
-        dtRaw === "timeline"
-          ? dtRaw
-          : undefined;
-      const themeRaw = optString(call.args.theme)?.toLowerCase();
-      const theme: WhiteboardThemeName | undefined =
-        themeRaw === "mist" || themeRaw === "warm" || themeRaw === "slate" ? themeRaw : undefined;
-
-      const rawNodes = Array.isArray(call.args.nodes)
-        ? (call.args.nodes as Array<Record<string, unknown>>).map(
-            (n): WhiteboardFlowNodeInput => ({
-              id: optString(n.id),
-              label: optString(n.label) ?? optString(n.title) ?? "节点",
-              kind: optString(n.kind) ?? optString(n.shape),
-              note: optString(n.note),
-              group: optString(n.group),
-              fill: optString(n.fill),
-              strokeColor: optString(n.stroke_color) ?? optString(n.strokeColor),
-              strokeStyle: (optString(n.stroke_style) ?? optString(n.strokeStyle)) as
-                | WhiteboardStrokeStyle
-                | undefined,
-              x: optNumber(n.x),
-              y: optNumber(n.y),
-            }),
-          )
-        : undefined;
-
-      const rawEdges = Array.isArray(call.args.edges)
-        ? (call.args.edges as Array<Record<string, unknown>>).map(
-            (e): WhiteboardFlowEdgeInput => ({
-              from: String(e.from ?? "").trim(),
-              to: String(e.to ?? "").trim(),
-              label: optString(e.label),
-              shape: (optString(e.shape) ?? optString(e.arrow_shape)) as
-                | WhiteboardArrowShape
-                | undefined,
-              strokeStyle: (optString(e.stroke_style) ?? optString(e.strokeStyle)) as
-                | WhiteboardStrokeStyle
-                | undefined,
-              strokeColor: optString(e.stroke_color) ?? optString(e.strokeColor),
-              bidirectional: e.bidirectional === true,
-            }),
-          )
-        : undefined;
-
-      const rawGroups = Array.isArray(call.args.groups)
-        ? (call.args.groups as Array<Record<string, unknown>>)
-            .map(
-              (g): WhiteboardFlowGroupInput => ({
-                id: optString(g.id) ?? "",
-                title: optString(g.title) ?? optString(g.label) ?? "分组",
-                fill: optString(g.fill),
-                strokeColor: optString(g.stroke_color) ?? optString(g.strokeColor),
-              }),
-            )
-            .filter((g) => g.id.length > 0)
-        : undefined;
-
-      const hasManualCoords =
-        Array.isArray(call.args.nodes) &&
-        (call.args.nodes as Array<Record<string, unknown>>).some(
-          (n) => optNumber(n.x) !== undefined || optNumber(n.y) !== undefined,
-        );
-      const canUseUnifiedEngine =
-        !rawString(call.args.mermaid) &&
-        diagramType !== "matrix" &&
-        diagramType !== "timeline" &&
-        call.args.auto_layout !== false &&
-        (!theme || theme === "mist") &&
-        !hasManualCoords &&
-        Array.isArray(call.args.nodes) &&
-        call.args.nodes.length > 0;
-
-      if (canUseUnifiedEngine) {
-        const unifiedNodes = (call.args.nodes as Array<Record<string, unknown>>).map((n) => {
-          const rawKind = (optString(n.kind) ?? optString(n.shape) ?? "").toLowerCase();
-          const kind =
-            rawKind === "decision" || rawKind === "diamond"
-              ? "decision"
-              : rawKind === "focus" || rawKind === "highlight"
-                ? "focus"
-                : rawKind === "muted" || rawKind === "note" || rawKind === "warning"
-                  ? "muted"
-                  : "card";
-          return {
-            id: optString(n.id),
-            title: optString(n.title) ?? optString(n.label) ?? "节点",
-            subtitle: optString(n.subtitle) ?? optString(n.note),
-            kind,
-            group: optString(n.group),
-            role: optString(n.role),
-          };
-        });
-        const unifiedEdges = Array.isArray(call.args.edges)
-          ? (call.args.edges as Array<Record<string, unknown>>).map((e) => {
-              const strokeStyle = (
-                optString(e.style) ??
-                optString(e.stroke_style) ??
-                optString(e.strokeStyle) ??
-                ""
-              ).toLowerCase();
-              return {
-                from: String(e.from ?? "").trim(),
-                to: String(e.to ?? "").trim(),
-                label: optString(e.label),
-                style: strokeStyle === "dashed" ? "dashed" : "solid",
-                emphasis: e.emphasis === true,
-              };
-            })
-          : [];
-        const unifiedGroups = Array.isArray(call.args.groups)
-          ? (call.args.groups as Array<Record<string, unknown>>)
-              .map((g) => ({
-                id: optString(g.id) ?? "",
-                title: optString(g.title) ?? optString(g.label) ?? "分组",
-                variant: optString(g.variant),
-                row: optNumber(g.row),
-              }))
-              .filter((g) => g.id.length > 0)
-          : undefined;
-        const unifiedType =
-          diagramType === "architecture" ||
-          diagramType === "stages" ||
-          (unifiedGroups && unifiedGroups.length > 0)
-            ? "architecture"
-            : "flow";
-        const unifiedSpec = normalizeDiagramSpec({
-          type: unifiedType,
-          ...(title ? { title } : {}),
-          direction: direction === "TD" ? "TD" : "LR",
-          groups: unifiedGroups,
-          nodes: unifiedNodes,
-          edges: unifiedEdges,
-        });
-        if (unifiedSpec) {
-          const layout = layoutDiagram(unifiedSpec);
-          const merged = mergeDiagramIntoWhiteboardJson(target.existingJson, unifiedSpec, layout, {
-            replaceBoard: call.args.replace_board === true,
-            markdown: rawString(call.args.markdown),
-          });
-          const persisted = await persistWhiteboardMutation(
-            ctx,
-            target,
-            merged.json,
-            title ?? unifiedSpec.title,
-          );
-          return call.finish({
-            ok: true,
-            action,
-            format: "loom-whiteboard-v3",
-            layoutUsed: unifiedSpec.type,
-            ...persisted,
-            filePath: target.filePath,
-            nodeCount: merged.nodeCount,
-            edgeCount: merged.edgeCount,
-            elementCount: merged.elementCount,
-            addedIds: merged.addedIds,
-            note: "Layout, grouping, corridor routing, and typography are deterministically finalized by the unified DesignPod diagram engine — do not inspect or nudge element coordinates unless fixing a factual text mistake.",
-          });
-        }
-      }
-
-      const updated = drawWhiteboardFlowchart(target.existingJson, {
-        title,
-        mermaid: rawString(call.args.mermaid),
-        diagramType,
-        theme,
-        direction,
-        nodes: rawNodes,
-        edges: rawEdges,
-        groups: rawGroups,
-        autoLayout: call.args.auto_layout !== false,
-        replaceBoard: call.args.replace_board === true,
-        markdown: rawString(call.args.markdown),
-      });
-      const persisted = await persistWhiteboardMutation(ctx, target, updated.json, title);
-      return call.finish({
-        ok: true,
-        action,
-        format: "loom-whiteboard-v3",
-        layoutUsed: updated.layoutUsed ?? diagramType ?? "flowchart",
-        ...persisted,
-        filePath: target.filePath,
-        nodeCount: updated.nodeCount,
-        edgeCount: updated.edgeCount,
-        elementCount: updated.elementCount,
-        addedIds: updated.addedIds,
-        note: "Layout, alignment, balanced CJK wrapping, and port routing are deterministically finalized by the whiteboard engine — do not inspect or nudge element coordinates unless fixing a factual content error.",
-      });
-    }
-
-    if (action === "draw_mindmap") {
+    if (action === "edit") {
       const updateTopicObj =
         call.args.update_topic &&
         typeof call.args.update_topic === "object" &&
@@ -562,182 +486,176 @@ async function loomWhiteboard(ctx: RunContext, call: ToolCall) {
         !Array.isArray(call.args.add_summary)
           ? (call.args.add_summary as Record<string, unknown>)
           : undefined;
+      const hasMindmapEdit = Boolean(
+        optString(call.args.append_to_topic) ||
+          updateTopicObj ||
+          optString(call.args.delete_topic) ||
+          summaryObj,
+      );
 
-      const updated = drawWhiteboardMindmap(target.existingJson, {
-        title,
-        mindmap:
-          call.args.mindmap &&
-          typeof call.args.mindmap === "object" &&
-          !Array.isArray(call.args.mindmap)
-            ? (call.args.mindmap as WhiteboardMindmapInput)
-            : undefined,
-        appendToTopic: optString(call.args.append_to_topic),
-        branches: Array.isArray(call.args.branches)
-          ? (call.args.branches as Array<string | WhiteboardMindmapInput>)
-          : undefined,
-        updateTopic:
-          updateTopicObj &&
-          optString(updateTopicObj.target) &&
-          optString(updateTopicObj.new_topic ?? updateTopicObj.newTopic)
-            ? {
-                target: optString(updateTopicObj.target)!,
-                newTopic: optString(updateTopicObj.new_topic ?? updateTopicObj.newTopic)!,
-              }
-            : undefined,
-        deleteTopic: optString(call.args.delete_topic),
-        addSummary:
-          summaryObj &&
-          Array.isArray(summaryObj.child_topics ?? summaryObj.childTopics) &&
-          optString(summaryObj.summary_text ?? summaryObj.summaryText)
-            ? {
-                parentTopic: optString(summaryObj.parent_topic ?? summaryObj.parentTopic),
-                childTopics: ((summaryObj.child_topics ?? summaryObj.childTopics) as unknown[])
-                  .map((x) => (typeof x === "string" ? x.trim() : ""))
-                  .filter(Boolean),
-                summaryText: optString(summaryObj.summary_text ?? summaryObj.summaryText)!,
-              }
-            : undefined,
-        layout: optString(call.args.layout) as WhiteboardMindLayout | undefined,
-        replaceBoard: call.args.replace_board === true,
-        markdown: rawString(call.args.markdown),
-      });
-      const persisted = await persistWhiteboardMutation(ctx, target, updated.json, title);
-      return call.finish({
-        ok: true,
-        action,
-        format: "loom-whiteboard-v3",
-        ...persisted,
-        filePath: target.filePath,
-        elementCount: updated.elementCount,
-        addedIds: updated.addedIds,
-        updatedIds: updated.updatedIds,
-        deletedIds: updated.deletedIds,
-      });
-    }
+      let currentJson = target.existingJson;
+      const addedIds: string[] = [];
+      const updatedIds: string[] = [];
+      const deletedIds: string[] = [];
+      let elementCount = 0;
+      let mutated = false;
 
-    if (action === "add_elements") {
+      if (hasMindmapEdit) {
+        const res = drawWhiteboardMindmap(currentJson, {
+          title,
+          appendToTopic: optString(call.args.append_to_topic),
+          branches: Array.isArray(call.args.branches)
+            ? (call.args.branches as Array<string | WhiteboardMindmapInput>)
+            : undefined,
+          updateTopic:
+            updateTopicObj &&
+            optString(updateTopicObj.target) &&
+            optString(updateTopicObj.new_topic ?? updateTopicObj.newTopic)
+              ? {
+                  target: optString(updateTopicObj.target)!,
+                  newTopic: optString(updateTopicObj.new_topic ?? updateTopicObj.newTopic)!,
+                }
+              : undefined,
+          deleteTopic: optString(call.args.delete_topic),
+          addSummary:
+            summaryObj &&
+            Array.isArray(summaryObj.child_topics ?? summaryObj.childTopics) &&
+            optString(summaryObj.summary_text ?? summaryObj.summaryText)
+              ? {
+                  parentTopic: optString(summaryObj.parent_topic ?? summaryObj.parentTopic),
+                  childTopics: ((summaryObj.child_topics ?? summaryObj.childTopics) as unknown[])
+                    .map((x) => (typeof x === "string" ? x.trim() : ""))
+                    .filter(Boolean),
+                  summaryText: optString(summaryObj.summary_text ?? summaryObj.summaryText)!,
+                }
+              : undefined,
+          layout: optString(call.args.layout) as WhiteboardMindLayout | undefined,
+          replaceBoard: false,
+          markdown: rawString(call.args.markdown),
+        });
+        currentJson = res.json;
+        addedIds.push(...res.addedIds);
+        updatedIds.push(...res.updatedIds);
+        deletedIds.push(...res.deletedIds);
+        elementCount = res.elementCount;
+        mutated = true;
+      }
+
       const rawItems = Array.isArray(call.args.elements)
         ? (call.args.elements as Array<Record<string, unknown>>)
         : [];
-      if (rawItems.length === 0) {
-        return call.finish({ error: "elements array is required for action='add_elements'." });
-      }
-      const mapped: WhiteboardExtraElementInput[] = [];
-      for (const raw of rawItems) {
-        const kind = (optString(raw.kind) ?? "note") as WhiteboardExtraElementInput["kind"];
-        let imageUrl = optString(raw.image_url) ?? optString(raw.imageUrl);
-        let width = optNumber(raw.width);
-        let height = optNumber(raw.height);
-        if (kind === "image" && !imageUrl) {
-          const imagePath = optString(raw.image_path) ?? optString(raw.imagePath);
-          if (imagePath) {
-            const resolved = resolveWorkspaceImageAsDataUrl(ctx, imagePath, width, height);
-            if (resolved) {
-              imageUrl = resolved.url;
-              width = resolved.width;
-              height = resolved.height;
+      if (rawItems.length > 0) {
+        const mapped: WhiteboardExtraElementInput[] = [];
+        for (const raw of rawItems) {
+          const kind = (optString(raw.kind) ?? "note") as WhiteboardExtraElementInput["kind"];
+          let imageUrl = optString(raw.image_url) ?? optString(raw.imageUrl);
+          let width = optNumber(raw.width);
+          let height = optNumber(raw.height);
+          if (kind === "image" && !imageUrl) {
+            const imagePath = optString(raw.image_path) ?? optString(raw.imagePath);
+            if (imagePath) {
+              const resolved = resolveWorkspaceImageAsDataUrl(ctx, imagePath, width, height);
+              if (resolved) {
+                imageUrl = resolved.url;
+                width = resolved.width;
+                height = resolved.height;
+              }
             }
           }
+          mapped.push({
+            kind,
+            id: optString(raw.id),
+            text: rawString(raw.text),
+            title: optString(raw.title),
+            note: optString(raw.note),
+            shape: optString(raw.shape),
+            x: optNumber(raw.x),
+            y: optNumber(raw.y),
+            width,
+            height,
+            fill: optString(raw.fill),
+            strokeColor: optString(raw.stroke_color) ?? optString(raw.strokeColor),
+            strokeStyle: (optString(raw.stroke_style) ?? optString(raw.strokeStyle)) as
+              | WhiteboardStrokeStyle
+              | undefined,
+            textColor: optString(raw.text_color) ?? optString(raw.textColor),
+            bold: raw.bold === true,
+            align: optString(raw.align) as "left" | "center" | "right" | undefined,
+            imageUrl,
+            fromId: optString(raw.from_id) ?? optString(raw.fromId) ?? optString(raw.from),
+            toId: optString(raw.to_id) ?? optString(raw.toId) ?? optString(raw.to),
+            label: optString(raw.label),
+            arrowShape: (optString(raw.arrow_shape) ?? optString(raw.arrowShape)) as
+              | WhiteboardArrowShape
+              | undefined,
+          });
         }
-        mapped.push({
-          kind,
-          id: optString(raw.id),
-          text: rawString(raw.text),
-          title: optString(raw.title),
-          note: optString(raw.note),
-          shape: optString(raw.shape),
-          x: optNumber(raw.x),
-          y: optNumber(raw.y),
-          width,
-          height,
-          fill: optString(raw.fill),
-          strokeColor: optString(raw.stroke_color) ?? optString(raw.strokeColor),
-          strokeStyle: (optString(raw.stroke_style) ?? optString(raw.strokeStyle)) as
-            | WhiteboardStrokeStyle
-            | undefined,
-          textColor: optString(raw.text_color) ?? optString(raw.textColor),
-          bold: raw.bold === true,
-          align: optString(raw.align) as "left" | "center" | "right" | undefined,
-          imageUrl,
-          fromId: optString(raw.from_id) ?? optString(raw.fromId) ?? optString(raw.from),
-          toId: optString(raw.to_id) ?? optString(raw.toId) ?? optString(raw.to),
-          label: optString(raw.label),
-          arrowShape: (optString(raw.arrow_shape) ?? optString(raw.arrowShape)) as
-            | WhiteboardArrowShape
-            | undefined,
+        const res = addWhiteboardElements(currentJson, mapped, {
+          title,
+          replaceBoard: call.args.replace_board === true,
+        });
+        currentJson = res.json;
+        addedIds.push(...res.addedIds);
+        elementCount = res.elementCount;
+        mutated = true;
+      }
+
+      const deleteIds = Array.isArray(call.args.delete_element_ids)
+        ? call.args.delete_element_ids.filter(
+            (x): x is string => typeof x === "string" && x.trim().length > 0,
+          )
+        : [];
+      if (deleteIds.length > 0) {
+        const res = deleteWhiteboardElements(currentJson, deleteIds);
+        currentJson = res.json;
+        deletedIds.push(...res.deletedIds);
+        elementCount = res.elementCount;
+        mutated = true;
+      }
+
+      const elementId = optString(call.args.element_id);
+      if (elementId) {
+        const res = updateWhiteboardElement(currentJson, elementId, {
+          text: rawString(call.args.text),
+          title: optString(call.args.element_title),
+          note: rawString(call.args.note),
+          fill: optString(call.args.fill),
+          strokeColor: optString(call.args.stroke_color),
+          strokeStyle: optString(call.args.stroke_style) as WhiteboardStrokeStyle | undefined,
+          x: optNumber(call.args.x),
+          y: optNumber(call.args.y),
+          width: optNumber(call.args.width),
+          height: optNumber(call.args.height),
+        });
+        if (res.updatedIds.length === 0) {
+          return call.finish({
+            error: `Element "${elementId}" was not found on whiteboard "${target.filePath}". Call action='inspect' first to list valid element IDs.`,
+          });
+        }
+        currentJson = res.json;
+        updatedIds.push(...res.updatedIds);
+        elementCount = res.elementCount;
+        mutated = true;
+      }
+
+      if (!mutated) {
+        return call.finish({
+          error:
+            "edit requires at least one change: elements, element_id, delete_element_ids, or mindmap edit (append_to_topic / update_topic / delete_topic / add_summary).",
         });
       }
-      const updated = addWhiteboardElements(target.existingJson, mapped, {
-        title,
-        replaceBoard: call.args.replace_board === true,
-      });
-      const persisted = await persistWhiteboardMutation(ctx, target, updated.json, title);
+
+      const persisted = await persistWhiteboardMutation(ctx, target, currentJson, title);
       return call.finish({
         ok: true,
         action,
         format: "loom-whiteboard-v3",
         ...persisted,
         filePath: target.filePath,
-        elementCount: updated.elementCount,
-        addedIds: updated.addedIds,
-      });
-    }
-
-    if (action === "update_element") {
-      const elementId = optString(call.args.element_id);
-      if (!elementId) {
-        return call.finish({ error: "element_id is required for action='update_element'." });
-      }
-      const updated = updateWhiteboardElement(target.existingJson, elementId, {
-        text: rawString(call.args.text),
-        title: optString(call.args.element_title),
-        note: rawString(call.args.note),
-        fill: optString(call.args.fill),
-        strokeColor: optString(call.args.stroke_color),
-        strokeStyle: optString(call.args.stroke_style) as WhiteboardStrokeStyle | undefined,
-        x: optNumber(call.args.x),
-        y: optNumber(call.args.y),
-        width: optNumber(call.args.width),
-        height: optNumber(call.args.height),
-      });
-      if (updated.updatedIds.length === 0) {
-        return call.finish({
-          error: `Element "${elementId}" was not found on whiteboard "${target.filePath}". Call action='inspect' first to list valid element IDs.`,
-        });
-      }
-      const persisted = await persistWhiteboardMutation(ctx, target, updated.json, title);
-      return call.finish({
-        ok: true,
-        action,
-        ...persisted,
-        filePath: target.filePath,
-        updatedIds: updated.updatedIds,
-        elementCount: updated.elementCount,
-      });
-    }
-
-    if (action === "delete_elements") {
-      const ids = Array.isArray(call.args.element_ids)
-        ? call.args.element_ids.filter(
-            (x): x is string => typeof x === "string" && x.trim().length > 0,
-          )
-        : optString(call.args.element_id)
-          ? [optString(call.args.element_id)!]
-          : [];
-      if (ids.length === 0) {
-        return call.finish({
-          error: "element_ids (or element_id) is required for action='delete_elements'.",
-        });
-      }
-      const updated = deleteWhiteboardElements(target.existingJson, ids);
-      const persisted = await persistWhiteboardMutation(ctx, target, updated.json, title);
-      return call.finish({
-        ok: true,
-        action,
-        ...persisted,
-        filePath: target.filePath,
-        deletedIds: updated.deletedIds,
-        elementCount: updated.elementCount,
+        elementCount,
+        addedIds,
+        updatedIds,
+        deletedIds,
       });
     }
 
@@ -750,6 +668,7 @@ async function loomWhiteboard(ctx: RunContext, call: ToolCall) {
       return call.finish({
         ok: true,
         action,
+        format: "loom-whiteboard-v3",
         ...persisted,
         filePath: target.filePath,
         elementCount: updated.elementCount,
@@ -757,7 +676,7 @@ async function loomWhiteboard(ctx: RunContext, call: ToolCall) {
     }
 
     return call.finish({
-      error: `Unsupported loom_whiteboard action: "${action}".`,
+      error: `Unsupported loom_whiteboard action: "${action}". Use draw | edit | inspect | clear.`,
     });
   } catch (error) {
     return call.finish({ error: error instanceof Error ? error.message : String(error) });

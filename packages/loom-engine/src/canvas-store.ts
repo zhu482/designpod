@@ -2492,6 +2492,10 @@ export function applyQueuedOp(
         if (file) updated.projectFilePath = file;
         if (status === "done" || file) {
           updated = omitRecordKey(updated, "generation");
+          if (item.kind === "sketch") {
+            updated = omitRecordKey(updated, "sketchPending");
+            updated.updatedAt = new Date().toISOString();
+          }
           if (item.kind === "page") {
             const prevArtifact = isDynamicRecord(updated.artifact)
               ? toCanvasRecord(updated.artifact)
@@ -3349,6 +3353,7 @@ export function applyQueuedOp(
           : pickLoomText(locale, "思考白板", "Whiteboard"),
       ...(file ? { projectFilePath: file } : {}),
       sourceMime: "application/json",
+      updatedAt: new Date().toISOString(),
       ...(status === "generating"
         ? {
             generation: buildGenerationRecord(id, "generating", {

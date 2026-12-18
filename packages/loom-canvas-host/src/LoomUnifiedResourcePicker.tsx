@@ -1,4 +1,10 @@
 import type {
+  ProjectFileCanvasAddOptions,
+  ProjectFileDragPayload,
+} from "@designpod/canvas-contracts";
+import { PROJECT_FILE_ADD_TO_CANVAS_EVENT } from "@designpod/canvas-contracts";
+import type { DesignSystemAssetSummary } from "@designpod/canvas-contracts/design-system";
+import type {
   CanvasAssetPickerProps,
   CanvasDesignSystemReference,
   CanvasDialogRenderProps,
@@ -6,9 +12,6 @@ import type {
   PresentationTemplateReference,
   ReferenceImageAsset,
 } from "@designpod/canvas-workbench";
-import type { ProjectFileCanvasAddOptions, ProjectFileDragPayload } from "@designpod/canvas-contracts";
-import { PROJECT_FILE_ADD_TO_CANVAS_EVENT } from "@designpod/canvas-contracts";
-import type { DesignSystemAssetSummary } from "@designpod/canvas-contracts/design-system";
 import {
   Check,
   FileCode2,
@@ -41,7 +44,10 @@ import {
   personalAssetFileUrl,
 } from "./PersonalAssetsTab";
 import { dedupeProjectFiles } from "./project-file-dedup";
-import { parseReasoningFileEnvelope, renderWhiteboardEnvelopeFallbackDataUrl } from "./whiteboard";
+import {
+  parseReasoningFileEnvelope,
+  renderWhiteboardEnvelopeFallbackDataUrl,
+} from "./whiteboard/codec";
 
 function matchesPickerAgentFilter(
   sourceProjectId: string | null | undefined,

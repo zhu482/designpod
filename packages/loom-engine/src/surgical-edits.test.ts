@@ -4,7 +4,6 @@ import {
   editCsvTable,
   editPresentationSlide,
   patchWebpageHtml,
-  updateReasoningWhiteboard,
 } from "./surgical-edits.js";
 
 const SAMPLE_DECK = `<!doctype html><html><body>
@@ -84,95 +83,6 @@ describe("patchWebpageHtml", () => {
     expect(() =>
       patchWebpageHtml("<html><body>Hi</body></html>", { find: "Missing", replace: "X" }),
     ).toThrow(/not found/i);
-  });
-});
-
-describe("updateReasoningWhiteboard", () => {
-  it("appends notes cleanly even on empty/malformed JSON and supports full markdown override", () => {
-    const first = updateReasoningWhiteboard("{bad-json", {
-      title: "产品思路",
-      addNote: "先收敛主视觉",
-    });
-    const parsed1 = JSON.parse(first.json) as {
-      aiAddedNotes: Array<{ text: string }>;
-      aiContextMarkdown: string;
-    };
-    expect(first.notesCount).toBe(1);
-    expect(parsed1.aiAddedNotes[0]?.text).toBe("先收敛主视觉");
-    expect(parsed1.aiContextMarkdown).toBe("# 产品思路\n\n- 先收敛主视觉");
-
-    const second = updateReasoningWhiteboard(first.json, {
-      addNote: "再做响应式适配",
-      markdown: "# 重写总结\n\n已完成定稿",
-    });
-    const parsed2 = JSON.parse(second.json) as {
-      aiAddedNotes: Array<{ text: string }>;
-      aiContextMarkdown: string;
-    };
-    expect(second.notesCount).toBe(2);
-    expect(parsed2.aiContextMarkdown).toBe("# 重写总结\n\n已完成定稿");
-  });
-
-  it("persists structured diagram nodes and edges alongside summary notes", () => {
-    const res = updateReasoningWhiteboard("{}", {
-      title: "用户增长漏斗",
-      nodes: [
-        { id: "n1", label: "投放曝光", kind: "input", note: "信息流广告" },
-        { id: "n2", label: "落地页转化", kind: "webpage", x: 320, y: 120 },
-      ],
-      edges: [{ from: "n1", to: "n2", label: "点击进入" }],
-    });
-    expect(res.nodeCount).toBe(2);
-    expect(res.edgeCount).toBe(1);
-    const parsed = JSON.parse(res.json) as {
-      format: string;
-      children: Array<{
-        type: string;
-        source?: { boundId?: string };
-        target?: { boundId?: string };
-      }>;
-      aiGraph: { nodes: Array<{ id: string }>; edges: Array<{ from: string; to: string }> };
-    };
-    expect(parsed.format).toBe("loom-whiteboard-v3");
-    expect(parsed.aiGraph.nodes.map((n) => n.id)).toEqual(["n1", "n2"]);
-    expect(parsed.aiGraph.edges).toEqual([{ from: "n1", to: "n2", label: "点击进入" }]);
-    expect(parsed.children.filter((el) => el.type === "geometry")).toHaveLength(2);
-    const arrow = parsed.children.find((el) => el.type === "arrow-line");
-    expect(arrow?.source?.boundId).toBeTruthy();
-    expect(arrow?.target?.boundId).toBeTruthy();
-  });
-
-  it("writes native Plait mindmap trees and appends branches onto existing topics without wiping elements", () => {
-    const first = updateReasoningWhiteboard("{}", {
-      title: "发布规划",
-      mindmap: {
-        topic: "上线计划",
-        children: [{ topic: "核心分支 1" }, { topic: "核心分支 2" }],
-      },
-    });
-    expect(first.elementCount).toBe(1);
-
-    const expanded = updateReasoningWhiteboard(first.json, {
-      appendToTopic: "核心分支 1",
-      branches: [{ topic: "灰度验证" }, { topic: "监控告警" }],
-    });
-    const parsed = JSON.parse(expanded.json) as {
-      format: string;
-      children: Array<{
-        type: string;
-        children?: Array<{
-          data?: { topic?: { children?: Array<{ text?: string }> } };
-          children?: Array<{ data?: { topic?: { children?: Array<{ text?: string }> } } }>;
-        }>;
-      }>;
-    };
-    expect(parsed.format).toBe("loom-whiteboard-v3");
-    expect(parsed.children).toHaveLength(1);
-    const branch1 = parsed.children[0]?.children?.[0];
-    expect(branch1?.children?.map((c) => c.data?.topic?.children?.[0]?.text)).toEqual([
-      "灰度验证",
-      "监控告警",
-    ]);
   });
 });
 

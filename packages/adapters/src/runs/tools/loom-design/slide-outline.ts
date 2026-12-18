@@ -80,9 +80,27 @@ export interface SlideOutline {
 }
 
 const MAX_SLIDES = 30;
-const MAX_IMAGE_SLIDES = 5;
+const BASE_MAX_IMAGE_SLIDES = 5;
+const HARD_MAX_IMAGE_SLIDES = 10;
 const NO_IMAGE_ROLES = new Set<DeckRole>(["metrics", "trend", "agenda"]);
+const SVG_OWNED_ARCHETYPES = new Set<DeckArchetypeId>([
+  "chart-focus",
+  "kpi-band",
+  "layered-stack",
+  "hub-spoke",
+  "timeline-rail",
+  "matrix-2x2",
+]);
+/** Catches accidental raster prompts asking AI image-gen to draw charts/diagrams (belongs to Precision SVG). */
+const IMAGE_PROMPT_SVG_LEAK_RE =
+  /\b(?:bar\s*chart|line\s*chart|pie\s*chart|sankey|flowchart|org\s*chart|system\s*architecture|timeline\s*diagram|quadrant\s*matrix|data\s*visualization|infographic)\b|柱状图|折线图|饼图|桑基图|架构图|流程图|拓扑图|时间轴|四象限|象限图|矩阵图|路线图|数据图表|信息图|雷达图|热力图|瀑布图|漏斗图|气泡图|散点图|甘特图/i;
 const ANCHOR_ROLES = new Set<DeckRole>(["cover", "agenda", "section", "closing"]);
+
+/** Dynamic raster image allowance: 5 on <=11-slide decks, scaling smoothly up to 10 on long decks. */
+export function resolveMaxImageSlidesForDeck(totalSlides: number): number {
+  const scaled = Math.ceil(Math.max(1, totalSlides) * 0.45);
+  return Math.min(HARD_MAX_IMAGE_SLIDES, Math.max(BASE_MAX_IMAGE_SLIDES, scaled));
+}
 const CJK_RE = /[\u3400-\u9fff]/;
 
 export function inferDefaultSlideImageTreatment(slide: {
@@ -296,6 +314,7 @@ export function normalizeSlideOutline(
   const uses = new Map<DeckArchetypeId, number>();
   let prev: DeckArchetypeId | undefined;
   let imageCount = 0;
+  const maxImageSlidesForDeck = resolveMaxImageSlidesForDeck(drafts.length);
   const slides: SlideOutlineSlide[] = drafts.map((d) => {
     const allowedPreferred =
       d.archetype && DECK_ARCHETYPES[d.archetype].roles.includes(d.role) ? d.archetype : undefined;
@@ -317,12 +336,22 @@ export function normalizeSlideOutline(
     const rhythm: DeckRhythm = ANCHOR_ROLES.has(d.role)
       ? "anchor"
       : (d.rhythm ?? defaultRhythm(d.role));
+    const isSvgLeakImage =
+      Boolean(d.image) &&
+      d.imageTreatment !== "illustrated-plate" &&
+      IMAGE_PROMPT_SVG_LEAK_RE.test(d.image);
     const disallowImage =
-      NO_IMAGE_ROLES.has(d.role) || (d.role === "process" && d.imageTreatment !== "illustrated-plate");
+      NO_IMAGE_ROLES.has(d.role) ||
+      SVG_OWNED_ARCHETYPES.has(archetype) ||
+      (d.role === "process" && d.imageTreatment !== "illustrated-plate") ||
+      isSvgLeakImage;
+    if (isSvgLeakImage) {
+      repairs.push(`「${d.title.slice(0, 12)}」的图表/架构类配图已转交高精 SVG 通道，避免生图出乱码`);
+    }
     let image = disallowImage ? "" : d.image;
     if (image) {
       imageCount += 1;
-      if (imageCount > MAX_IMAGE_SLIDES) image = "";
+      if (imageCount > maxImageSlidesForDeck) image = "";
     }
     const imageTreatment = image
       ? (d.imageTreatment ??

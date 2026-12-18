@@ -28,7 +28,7 @@ import type {
 } from "@designpod/studio-engine/web-design";
 import {
   resolveWebpageEntryRoute,
-  retrieveTopAppReference,
+  retrieveTopAppReferenceAsync,
   retrieveWebDesignReferenceAsync,
 } from "@designpod/studio-engine/web-design";
 
@@ -284,10 +284,10 @@ export async function resolveL1WebpageEntry(
     resolvedDesignSystemDepth: resolvedDepth,
   });
 
-  // Channel B (App UI): automatic <25ms Top-1 curated 8-9pt App reference retrieval shared by Chat & Canvas.
+  // Channel B (App UI): unified cloud-first (1.5s timeout -> local fallback) Top-1 App reference retrieval.
   const autoMatchedAppRef =
     finalRoute.shouldAutoMatchAppRef && !process.env.VITEST
-      ? retrieveTopAppReference({
+      ? await retrieveTopAppReferenceAsync({
           prompt: input.prompt,
           title: input.title,
           dataDir: input.dataDir,

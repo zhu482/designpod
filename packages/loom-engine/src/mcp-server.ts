@@ -20,6 +20,7 @@ import { applyQueuedOp, LoomCanvasStore } from "./canvas-store.js";
 import { isLoomVisualGalleryEnabled } from "./cloud-mirror.js";
 import { LoomDesignSystemStore } from "./design-system/store.js";
 import { LoomInspirationService } from "./inspiration/inspiration-service.js";
+import { cleanReferenceSearchQuery } from "./inspiration/unified-reference-search.js";
 import { pickLoomText, resolveLoomLocale } from "./locale-utils.js";
 import type { LoomMediaSecretCipher } from "./media/config-store.js";
 import { LoomMediaService } from "./media/media-service.js";
@@ -1224,8 +1225,9 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
               typeof args.limit === "number" && Number.isFinite(args.limit)
                 ? Math.max(1, Math.min(40, Math.round(args.limit)))
                 : 12;
+            const cleanedQ = cleanStr(args.q) ? cleanReferenceSearchQuery(cleanStr(args.q)!) : "";
             const res = await getInspiration().searchWebInspirationAsync({
-              ...(cleanStr(args.q) ? { q: cleanStr(args.q) } : {}),
+              ...(cleanedQ ? { q: cleanedQ } : {}),
               ...(platformRaw === "web" || platformRaw === "mobile" || platformRaw === "all"
                 ? { platform: platformRaw }
                 : {}),
@@ -1259,8 +1261,9 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
               typeof args.limit === "number" && Number.isFinite(args.limit)
                 ? Math.max(1, Math.min(40, Math.round(args.limit)))
                 : 12;
+            const cleanedQ = cleanStr(args.q) ? cleanReferenceSearchQuery(cleanStr(args.q)!) : "";
             const res = await getInspiration().searchDatavizInspirationAsync({
-              ...(cleanStr(args.q) ? { q: cleanStr(args.q) } : {}),
+              ...(cleanedQ ? { q: cleanedQ } : {}),
               ...(toneRaw === "light" || toneRaw === "dark" || toneRaw === "all"
                 ? { tone: toneRaw }
                 : {}),
@@ -1289,8 +1292,9 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
               typeof args.limit === "number" && Number.isFinite(args.limit)
                 ? Math.max(1, Math.min(40, Math.round(args.limit)))
                 : 12;
+            const cleanedQ = cleanStr(args.q) ? cleanReferenceSearchQuery(cleanStr(args.q)!) : "";
             const res = await getInspiration().searchSlidesInspirationAsync({
-              ...(cleanStr(args.q) ? { q: cleanStr(args.q) } : {}),
+              ...(cleanedQ ? { q: cleanedQ } : {}),
               ...(tone ? { tone } : {}),
               ...(cleanStr(args.category) ? { category: cleanStr(args.category) } : {}),
               ...(cleanStr(args.style) ? { style: cleanStr(args.style) } : {}),

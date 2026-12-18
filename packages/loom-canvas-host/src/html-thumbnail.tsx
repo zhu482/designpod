@@ -3,9 +3,12 @@ import { isZhLocale } from "./locale-utils";
 import type { LoomCanvasBackend, LoomCanvasFileInfo } from "./types";
 
 export {
+  formatReasoningStatsBadge,
   parseReasoningFileEnvelope,
   renderWhiteboardEnvelopeFallbackDataUrl,
 } from "./whiteboard/codec";
+export type { LoomReasoningSavedDetail } from "./whiteboard/paths";
+export { DESIGNPOD_REASONING_SAVED_EVENT } from "./whiteboard/paths";
 
 interface DesktopThumbnailBridge {
   captureHtml?: (input: {

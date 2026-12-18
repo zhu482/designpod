@@ -129,16 +129,14 @@ export const ipcChannels = {
     error: "Screenshot capture unavailable",
   }),
   "desktop.screenshot.copyImage": appPage<Desktop["screenshot"]["copyImage"]>(false),
-  "desktop.screenshot.permissionStatus": appPage<Desktop["screenshot"]["permissionStatus"]>("unknown"),
-  "desktop.screenshot.openPermissionSettings": appPage<
-    Desktop["screenshot"]["openPermissionSettings"]
-  >(false),
-  "desktop.screenshot.accessibilityStatus": appPage<
-    NonNullable<Desktop["screenshot"]["accessibilityStatus"]>
-  >("unknown"),
-  "desktop.screenshot.openAccessibilitySettings": appPage<
-    NonNullable<Desktop["screenshot"]["openAccessibilitySettings"]>
-  >(false),
+  "desktop.screenshot.permissionStatus":
+    appPage<Desktop["screenshot"]["permissionStatus"]>("unknown"),
+  "desktop.screenshot.openPermissionSettings":
+    appPage<Desktop["screenshot"]["openPermissionSettings"]>(false),
+  "desktop.screenshot.accessibilityStatus":
+    appPage<NonNullable<Desktop["screenshot"]["accessibilityStatus"]>>("unknown"),
+  "desktop.screenshot.openAccessibilitySettings":
+    appPage<NonNullable<Desktop["screenshot"]["openAccessibilitySettings"]>>(false),
   "desktop.appIcon.get": appPageLive<Desktop["appIcon"]["get"]>(),
   "desktop.appIcon.set": appPage<Desktop["appIcon"]["set"]>(false),
   "desktop.badge.set": appPage<Desktop["badge"]["set"]>(false),
@@ -146,8 +144,12 @@ export const ipcChannels = {
   "desktop.browser.close": appPage<Desktop["browser"]["close"]>(false),
   "desktop.browser.extract": appPage<Desktop["browser"]["extract"]>(null),
   "desktop.browser.fetchImage": appPage<Desktop["browser"]["fetchImage"]>(null),
+  "desktop.browser.getState": appPage<NonNullable<Desktop["browser"]["getState"]>>(null),
   "desktop.browser.navigate": appPage<Desktop["browser"]["navigate"]>(null),
+  "desktop.browser.setControlMode":
+    appPage<NonNullable<Desktop["browser"]["setControlMode"]>>(null),
   "desktop.browser.setGrid": appPage<Desktop["browser"]["setGrid"]>(false),
+  "desktop.browser.setInspector": appPage<NonNullable<Desktop["browser"]["setInspector"]>>(false),
   "desktop.browser.sync": appPage<Desktop["browser"]["sync"]>(null),
   "desktop.clipboard.write": appPage<Desktop["clipboard"]["writeText"]>(false),
   "desktop.computer.requestAccess": appPage<Desktop["computer"]["requestAccess"]>(REJECTS),

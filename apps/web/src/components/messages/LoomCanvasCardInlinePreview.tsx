@@ -1,16 +1,19 @@
-import type { MessageDescriptor } from "@lingui/core";
-import { i18n } from "@lingui/core";
-import { t as coreT, msg } from "@lingui/core/macro";
-import { useLingui } from "@lingui/react/macro";
+import type { CanonicalCanvasCardKind } from "@designpod/canvas-contracts";
+import { normalizeCanvasCardKind, resolveCanvasCardKindLabel } from "@designpod/canvas-contracts";
+import type { LoomReasoningSavedDetail } from "@designpod/canvas-host/html-thumbnail";
 import {
+  DESIGNPOD_REASONING_SAVED_EVENT,
+  formatReasoningStatsBadge,
   parseReasoningFileEnvelope,
   renderWhiteboardEnvelopeFallbackDataUrl,
   StaticHtmlThumb,
 } from "@designpod/canvas-host/html-thumbnail";
 import { onLoomCanvasEvent } from "@designpod/canvas-workbench/events";
-import type { CanonicalCanvasCardKind } from "@designpod/canvas-contracts";
-import { normalizeCanvasCardKind, resolveCanvasCardKindLabel } from "@designpod/canvas-contracts";
 import type { CanvasCardRef } from "@designpod/chat-ui/web";
+import type { MessageDescriptor } from "@lingui/core";
+import { i18n } from "@lingui/core";
+import { t as coreT, msg } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowUpRight as ArrowUpRightIcon,
@@ -40,6 +43,7 @@ import {
   useRestoreCanvasCard,
   useRetryCanvasCard,
 } from "../../lib/loom/loom-canvas-navigation";
+import { useEventListener } from "../../lib/use-event-listener";
 import { MediaLightbox as SharedMediaLightbox } from "../MediaLightbox";
 
 export type ResolvedCanvasCardKind = CanonicalCanvasCardKind;
@@ -378,6 +382,9 @@ function kindMeta(
 function resolveDownloadFilename(title: string, mediaUrl: string, kind: "image" | "video"): string {
   const safeBase =
     title.replace(/[\\/:*?"<>|]+/g, "").trim() || (kind === "video" ? "video" : "image");
+  if (/^data:image\/svg\+xml/i.test(mediaUrl)) {
+    return safeBase.toLowerCase().endsWith(".svg") ? safeBase : `${safeBase}.svg`;
+  }
   const urlWithoutQuery = mediaUrl.split("?")[0] ?? "";
   const extMatch = /\.([a-z0-9]{2,5})$/i.exec(urlWithoutQuery);
   const ext = extMatch?.[1]?.toLowerCase() ?? (kind === "video" ? "mp4" : "png");
@@ -454,70 +461,187 @@ function MediaLightbox({
  * Compact horizontal inline preview card rendered in chat messages for `[title](canvas:<projectId>/<cardId>)`.
  * Uses phrasing-valid markup (`<span>` / `<button>` / `<img>` / `<video>`) so it safely mounts inside markdown `<p>` blocks.
  */
-function SketchInlineThumb({
+function SketchInlineCard({
   agentId,
   sourceUrl,
   directThumbnailUrl,
   cacheVersion,
-  alt,
-  fallback,
+  displayTitle,
+  accessibleTitle,
+  kindLabel,
+  locale,
+  fallbackIcon,
+  onOpenCanvas,
 }: {
   agentId: string | undefined;
   sourceUrl: string | undefined;
   directThumbnailUrl: string | undefined;
   cacheVersion: string | undefined;
-  alt: string;
-  fallback: ReactNode;
+  displayTitle: ReactNode;
+  accessibleTitle: string;
+  kindLabel: string;
+  locale: string;
+  fallbackIcon: ReactNode;
+  onOpenCanvas?: () => void;
 }) {
+  const { t } = useLingui();
   const [pngFailed, setPngFailed] = useState(false);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [savedRevision, setSavedRevision] = useState(0);
+
+  const savedEventTarget: EventTarget | null =
+    agentId && sourceUrl && typeof window !== "undefined" ? window : null;
+
+  useEventListener(savedEventTarget, DESIGNPOD_REASONING_SAVED_EVENT, (event) => {
+    const detail = (event as CustomEvent<LoomReasoningSavedDetail>).detail;
+    if (!detail || !agentId || detail.agentId !== agentId) return;
+    const normalizedPath = detail.path.replace(/\\/g, "/").replace(/^\/+/, "");
+    const savedUrl = encodeLoomAgentFileUrl(agentId, normalizedPath);
+    if (sourceUrl && savedUrl !== sourceUrl) return;
+    setPngFailed(false);
+    setSavedRevision((prev) => prev + 1);
+  });
 
   const sketchThumbQuery = useQuery({
-    queryKey: ["loom-sketch-inline-thumb", agentId ?? "", sourceUrl ?? "", cacheVersion ?? "0"],
-    enabled: Boolean(sourceUrl && (!directThumbnailUrl || pngFailed)),
+    queryKey: [
+      "loom-sketch-inline-thumb",
+      agentId ?? "",
+      sourceUrl ?? "",
+      cacheVersion ?? "0",
+      savedRevision,
+    ],
+    enabled: Boolean(sourceUrl),
     staleTime: 30_000,
     queryFn: async () => {
       if (!sourceUrl) return null;
       const res = await fetch(sourceUrl);
       if (!res.ok) return null;
       const raw = await res.text();
-      const envelope = parseReasoningFileEnvelope(raw, "board.reasoning.json");
+      const envelope = parseReasoningFileEnvelope(raw, "board.reasoning.json", locale);
       if (!envelope) return null;
+      const revToken = encodeURIComponent(`${envelope.updatedAt || ""}-${savedRevision}`);
       const pngUrl =
         agentId && envelope.previewPngPath
-          ? encodeLoomAgentFileUrl(agentId, envelope.previewPngPath)
+          ? `${encodeLoomAgentFileUrl(agentId, envelope.previewPngPath)}?rev=${revToken}`
           : undefined;
       const svgDataUrl = renderWhiteboardEnvelopeFallbackDataUrl(envelope, false);
-      return { pngUrl, svgDataUrl };
+      const statsBadge = formatReasoningStatsBadge(envelope.stats, locale);
+      return { pngUrl, svgDataUrl, statsBadge };
     },
   });
 
   useEffect(() => {
     setPngFailed(false);
-  }, [directThumbnailUrl, sourceUrl, cacheVersion]);
+  }, [directThumbnailUrl, sourceUrl, cacheVersion, savedRevision]);
 
-  const pngSrc = !pngFailed ? (directThumbnailUrl ?? sketchThumbQuery.data?.pngUrl) : undefined;
+  const hasAuthoritativeEnvelope = sketchThumbQuery.isSuccess && sketchThumbQuery.data !== null;
+  const resolvedPngUrl = hasAuthoritativeEnvelope
+    ? sketchThumbQuery.data?.pngUrl
+    : (directThumbnailUrl ?? sketchThumbQuery.data?.pngUrl);
+  const pngSrc = !pngFailed ? resolvedPngUrl : undefined;
   const displaySrc = pngSrc ?? sketchThumbQuery.data?.svgDataUrl ?? undefined;
+  const statsBadge = sketchThumbQuery.data?.statsBadge;
+  const subtitle = [kindLabel, statsBadge].filter(Boolean).join(" · ");
 
   if (!displaySrc) {
     return (
-      <span className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-muted/80 text-foreground/80">
-        {fallback}
-      </span>
+      <button
+        type="button"
+        data-testid="loom-canvas-inline-card"
+        data-card-status="ready"
+        data-card-kind="sketch"
+        onClick={() => onOpenCanvas?.()}
+        className="my-2.5 flex w-full max-w-[360px] cursor-pointer items-center gap-3 rounded-2xl border border-border/80 bg-card p-2 text-left shadow-xs transition-all hover:border-border hover:shadow-md"
+      >
+        <span className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-muted/80 text-foreground/80">
+          {fallbackIcon}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate text-body leading-5 font-semibold tracking-tight text-foreground">
+            {displayTitle}
+          </span>
+          <span className="truncate text-label leading-[18px] text-muted-foreground">
+            {subtitle}
+          </span>
+        </span>
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border/50 bg-muted/65 px-3 py-1.5 text-label leading-4 font-medium text-foreground">
+          <span>{t`Canvas`}</span>
+          <ArrowUpRightIcon className="size-3.5" aria-hidden="true" />
+        </span>
+      </button>
     );
   }
 
   return (
-    <span className="block size-14 shrink-0 overflow-hidden rounded-xl bg-background ring-1 ring-inset ring-border/70">
-      <img
-        src={displaySrc}
-        alt={alt}
-        loading="lazy"
-        onError={() => {
-          if (pngSrc) setPngFailed(true);
-        }}
-        className="size-full object-contain p-1"
-      />
-    </span>
+    <>
+      <span
+        data-testid="loom-canvas-inline-card"
+        data-card-status="ready"
+        data-card-kind="sketch"
+        className="group my-3 block w-full max-w-[560px] overflow-hidden rounded-2xl border border-border/80 bg-card shadow-xs transition-all hover:border-border hover:shadow-md"
+      >
+        <button
+          type="button"
+          onClick={() => setLightboxOpen(true)}
+          aria-label={t`Preview ${accessibleTitle}`}
+          className="relative block w-full cursor-zoom-in bg-muted/25 p-3 text-left focus-visible:outline-none"
+        >
+          <img
+            src={displaySrc}
+            alt={accessibleTitle}
+            loading="lazy"
+            onError={() => {
+              if (pngSrc) setPngFailed(true);
+            }}
+            className="mx-auto max-h-[280px] w-full rounded-lg object-contain"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-2.5 right-2.5 inline-flex size-7 items-center justify-center rounded-full border border-border/60 bg-background/85 text-foreground/75 opacity-0 shadow-xs backdrop-blur-sm transition-opacity group-hover:opacity-100"
+          >
+            <ZoomInIcon className="size-3.5" />
+          </span>
+        </button>
+        <span className="flex items-center justify-between gap-3 border-t border-border/60 px-3.5 py-2.5">
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="truncate text-body leading-5 font-semibold tracking-tight text-foreground">
+              {displayTitle}
+            </span>
+            <span className="truncate text-label leading-[18px] text-muted-foreground">
+              {subtitle}
+            </span>
+          </span>
+          {onOpenCanvas ? (
+            <button
+              type="button"
+              onClick={onOpenCanvas}
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border/50 bg-muted/65 px-3 py-1.5 text-label leading-4 font-medium text-foreground transition-colors hover:bg-muted"
+            >
+              <span>{t`Canvas`}</span>
+              <ArrowUpRightIcon className="size-3.5" aria-hidden="true" />
+            </button>
+          ) : null}
+        </span>
+      </span>
+      {lightboxOpen ? (
+        <MediaLightbox
+          kind="image"
+          mediaUrl={displaySrc}
+          accessibleTitle={accessibleTitle}
+          displayTitle={displayTitle}
+          aspectRatio={statsBadge || undefined}
+          onOpenCanvas={
+            onOpenCanvas
+              ? () => {
+                  setLightboxOpen(false);
+                  onOpenCanvas();
+                }
+              : undefined
+          }
+          onClose={() => setLightboxOpen(false)}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -960,9 +1084,25 @@ export function LoomCanvasCardInlinePreview({
     );
   }
 
+  if (resolved.kind === "sketch") {
+    return (
+      <SketchInlineCard
+        agentId={effectiveAgentId}
+        sourceUrl={mediaUrl}
+        directThumbnailUrl={resolved.thumbnailUrl}
+        cacheVersion={resolved.cacheVersion}
+        displayTitle={displayTitle}
+        accessibleTitle={accessibleTitle}
+        kindLabel={kindLabel}
+        locale={activeI18n.locale}
+        fallbackIcon={<KindIcon className="size-5" aria-hidden="true" />}
+        onOpenCanvas={openCanvasCard ? () => openCanvasCard(cardRef) : undefined}
+      />
+    );
+  }
+
   const showStaticHtmlThumb =
     (resolved.kind === "webpage" || resolved.kind === "presentation") && Boolean(mediaUrl);
-  const showSketchThumb = resolved.kind === "sketch" && Boolean(mediaUrl || resolved.thumbnailUrl);
   const showDirectImageThumb =
     (resolved.kind === "text" || resolved.kind === "storyboard") &&
     Boolean(resolved.thumbnailUrl) &&
@@ -992,15 +1132,6 @@ export function LoomCanvasCardInlinePreview({
               <KindIcon className="size-5" aria-hidden="true" />
             </span>
           }
-        />
-      ) : showSketchThumb ? (
-        <SketchInlineThumb
-          agentId={effectiveAgentId}
-          sourceUrl={mediaUrl}
-          directThumbnailUrl={resolved.thumbnailUrl}
-          cacheVersion={resolved.cacheVersion}
-          alt={accessibleTitle}
-          fallback={<KindIcon className="size-5" aria-hidden="true" />}
         />
       ) : showDirectImageThumb && resolved.thumbnailUrl ? (
         <span className="block size-14 shrink-0 overflow-hidden rounded-xl bg-muted/80 ring-1 ring-inset ring-foreground/5">

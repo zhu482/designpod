@@ -1,5 +1,16 @@
+import type { BrowserViewportMode } from "@designpod/canvas-contracts/browser-protocol";
+import {
+  BROWSER_VIEWPORT_PRESETS,
+  formatCompactBrowserUrl,
+  sanitizeBrowserSessionId,
+} from "@designpod/canvas-contracts/browser-protocol";
 import type { DesignSystemAsset } from "@designpod/canvas-contracts/design-system";
-import { emitLoomCanvasEvent } from "@designpod/canvas-workbench/events";
+import { BrowserInspirationHome } from "@designpod/canvas-host/browser-inspiration";
+import {
+  emitLoomCanvasEvent,
+  getLoomBrowserSyncEntry,
+  setLoomBrowserSyncEntry,
+} from "@designpod/canvas-workbench/events";
 import { Checkbox, humanizeUiError, InlineFieldError } from "@designpod/ui-web";
 import { t as coreT } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -7,17 +18,13 @@ import {
   ArrowLeft,
   ArrowRight,
   Bookmark as BookmarkPlus,
-  Camera,
-  CircleCheck as CheckCircle2,
   ChevronDown,
   Copy,
+  Crosshair,
   ExternalLink,
-  FileText,
-  FolderPlus,
   Grid3X3,
   Hand,
   Home,
-  Image as Images,
   LoaderCircle,
   Lock,
   Monitor,
@@ -29,7 +36,6 @@ import {
   Search,
   Send,
   Smartphone,
-  Sparkles,
   Star,
   Sun,
   Tablet,
@@ -42,15 +48,8 @@ import {
   loomDesignSystemsApi,
   loomPersonalAssetsApi,
 } from "../../../lib/loom/loom-api-client";
-import { selectedSpaceId, withSpaceHeaders } from "../../../lib/query/rpc";
-
-function browserFetch(url: string, init?: RequestInit): Promise<Response> {
-  const headers = withSpaceHeaders(init?.headers);
-  return fetch(url, { credentials: "include", ...init, headers });
-}
-
-import { BrowserInspirationHome } from "@designpod/canvas-host/browser-inspiration";
 import { desktopBridge } from "../../../lib/platform/desktop";
+import { selectedSpaceId, withSpaceHeaders } from "../../../lib/query/rpc";
 import {
   AssetEditorialCard,
   AssetPrimaryButton,
@@ -58,8 +57,12 @@ import {
   LoomAssetPreviewModal,
 } from "./LoomAssetPreviewModal";
 
-export type BrowserViewportMode = "desktop" | "tablet" | "mobile";
-type InspectorTab = "specs" | "assets";
+function browserFetch(url: string, init?: RequestInit): Promise<Response> {
+  const headers = withSpaceHeaders(init?.headers);
+  return fetch(url, { credentials: "include", ...init, headers });
+}
+
+export type { BrowserViewportMode };
 
 interface BrowserAiCursor {
   x: number;
@@ -165,50 +168,36 @@ interface CollectDraft {
 }
 
 function formatCompactUrl(raw: string): string {
-  if (!raw) return "";
-  try {
-    const parsed = new URL(raw);
-    const host = parsed.hostname.replace(/^www\./, "");
-    const suffix = parsed.pathname === "/" ? "" : parsed.pathname;
-    return `${host}${suffix}${parsed.search}`;
-  } catch {
-    return raw;
-  }
-}
-
-function roleLabel(role: ExtractedFont["role"]): string {
-  if (role === "display") return coreT`Display`;
-  if (role === "mono") return coreT`Mono`;
-  return coreT`Body`;
+  return formatCompactBrowserUrl(raw);
 }
 
 export interface LoomBrowserDetailWorkspaceProps {
   agentId: string;
-  projectId?: string;
   sessionId: string;
   nodeId?: string;
   initialUrl?: string;
   initialMode?: BrowserViewportMode;
   onMetaChange?: (meta: { title: string; url: string }) => void;
-  onStageText?: (text: string) => void;
   onBackToCanvas?: () => void;
   onNotice?: (message: string) => void;
 }
 
 export function LoomBrowserDetailWorkspace({
   agentId,
-  sessionId,
+  sessionId: rawSessionId,
   nodeId,
   initialUrl,
   initialMode = "desktop",
   onMetaChange,
-  onStageText,
   onBackToCanvas,
   onNotice,
 }: LoomBrowserDetailWorkspaceProps) {
   const { t, i18n } = useLingui();
   const nativeBrowser = desktopBridge()?.browser;
   const isNative = Boolean(nativeBrowser);
+  const sessionId = sanitizeBrowserSessionId(rawSessionId, "browser");
+  const initialUrlRef = useRef(initialUrl);
+  const initialPreset = BROWSER_VIEWPORT_PRESETS[initialMode];
 
   const [state, setState] = useState<BrowserSessionState>(() => ({
     sessionId,
@@ -218,8 +207,8 @@ export function LoomBrowserDetailWorkspace({
     canGoBack: false,
     canGoForward: false,
     viewportMode: initialMode,
-    viewportWidth: initialMode === "mobile" ? 390 : initialMode === "tablet" ? 768 : 1440,
-    viewportHeight: initialMode === "mobile" ? 844 : initialMode === "tablet" ? 1024 : 900,
+    viewportWidth: initialPreset.width,
+    viewportHeight: initialPreset.height,
     loadError: null,
     active: false,
   }));
@@ -227,12 +216,6 @@ export function LoomBrowserDetailWorkspace({
   const [startQuery, setStartQuery] = useState("");
   const [editingAddress, setEditingAddress] = useState(false);
   const [hasFrame, setHasFrame] = useState(false);
-  const [capturing, setCapturing] = useState(false);
-  const [sniffing, setSniffing] = useState(false);
-  const [sniffedForUrl, setSniffedForUrl] = useState("");
-  const [extractedText, setExtractedText] = useState("");
-  const [extractedImages, setExtractedImages] = useState<readonly ExtractedImage[]>([]);
-  const [designSpecs, setDesignSpecs] = useState<DesignSpecsPayload | null>(null);
   const [extractedAsset, setExtractedAsset] = useState<DesignSystemAsset | null>(null);
   const [extractedAssetForUrl, setExtractedAssetForUrl] = useState("");
   const [extractingAsset, setExtractingAsset] = useState(false);
@@ -240,13 +223,9 @@ export function LoomBrowserDetailWorkspace({
   const [drawerTheme, setDrawerTheme] = useState<"light" | "dark">("light");
   const [showRawMd, setShowRawMd] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(false);
-  const [inspectorTab, setInspectorTab] = useState<InspectorTab>("specs");
   const [gridMode, setGridMode] = useState<"off" | "columns" | "baseline8">("off");
+  const [inspectorPickMode, setInspectorPickMode] = useState(false);
   const [copiedColorHex, setCopiedColorHex] = useState<string | null>(null);
-  const [savingImageUrl, setSavingImageUrl] = useState<string | null>(null);
-  const [savingSpecsLibrary, setSavingSpecsLibrary] = useState(false);
-  const [batchSavingImages, setBatchSavingImages] = useState(false);
-  const [batchSavingLibrary, setBatchSavingLibrary] = useState(false);
   const [takingOver, setTakingOver] = useState(false);
   const [collectDraft, setCollectDraft] = useState<CollectDraft | null>(null);
   const [savingCollect, setSavingCollect] = useState(false);
@@ -261,8 +240,8 @@ export function LoomBrowserDetailWorkspace({
 
   // Zero-rerender screencast & coalesced input pipeline refs
   const frameMetaRef = useRef<{ width: number; height: number }>({
-    width: initialMode === "mobile" ? 390 : initialMode === "tablet" ? 768 : 1440,
-    height: initialMode === "mobile" ? 844 : initialMode === "tablet" ? 1024 : 900,
+    width: initialPreset.width,
+    height: initialPreset.height,
   });
   const pendingFrameSrcRef = useRef<string | null>(null);
   const frameRafRef = useRef<number | null>(null);
@@ -278,7 +257,6 @@ export function LoomBrowserDetailWorkspace({
   const editingAddressRef = useRef(false);
   editingAddressRef.current = editingAddress;
   const autoLoadedUrlRef = useRef("");
-  const sniffInFlightUrlRef = useRef("");
   const onMetaChangeRef = useRef(onMetaChange);
   onMetaChangeRef.current = onMetaChange;
   const onNoticeRef = useRef(onNotice);
@@ -293,11 +271,36 @@ export function LoomBrowserDetailWorkspace({
   }, []);
 
   const returnToCanvas = useCallback(() => {
-    if (nativeBrowser) {
-      void nativeBrowser.sync({ sessionId, visible: false });
+    const back = () => {
+      if (nativeBrowser) {
+        void nativeBrowser.sync({ sessionId, visible: false });
+      }
+      onBackToCanvasRef.current?.();
+    };
+    if (nativeBrowser && stateRef.current.url) {
+      void nativeBrowser
+        .capture(sessionId, false)
+        .then((shot) => {
+          if (shot?.base64) {
+            setLoomBrowserSyncEntry({
+              sessionId,
+              ...(nodeId ? { nodeId } : {}),
+              url: stateRef.current.url,
+              title: stateRef.current.title || formatCompactUrl(stateRef.current.url),
+              canGoBack: stateRef.current.canGoBack,
+              canGoForward: stateRef.current.canGoForward,
+              frameDataUrl: `data:image/png;base64,${shot.base64}`,
+              source: "detail",
+              updatedAt: Date.now(),
+            });
+          }
+        })
+        .catch(() => undefined)
+        .finally(back);
+      return;
     }
-    onBackToCanvasRef.current?.();
-  }, [nativeBrowser, sessionId]);
+    back();
+  }, [nativeBrowser, nodeId, sessionId]);
 
   const openSaveToLibraryModal = useCallback(
     (draftInput: {
@@ -359,24 +362,7 @@ export function LoomBrowserDetailWorkspace({
         url: next.url || "",
       });
       if (!next.url) return;
-      const w = window as unknown as {
-        __loomBrowserSyncCache?: Record<
-          string,
-          {
-            sessionId: string;
-            nodeId?: string;
-            url: string;
-            title?: string;
-            canGoBack?: boolean;
-            canGoForward?: boolean;
-            frameDataUrl?: string;
-            source: "card" | "detail";
-            updatedAt: number;
-          }
-        >;
-      };
-      if (!w.__loomBrowserSyncCache) w.__loomBrowserSyncCache = {};
-      const prevCached = w.__loomBrowserSyncCache[sessionId];
+      const prevCached = getLoomBrowserSyncEntry(sessionId);
       const baseDetail = {
         sessionId,
         ...(nodeId ? { nodeId } : {}),
@@ -390,8 +376,7 @@ export function LoomBrowserDetailWorkspace({
         source: "detail" as const,
         updatedAt: Date.now(),
       };
-      w.__loomBrowserSyncCache[sessionId] = baseDetail;
-      emitLoomCanvasEvent("loom:browser-sync", baseDetail as unknown as Record<string, unknown>);
+      setLoomBrowserSyncEntry(baseDetail);
 
       if (options?.captureFrame && nativeBrowser) {
         const targetUrl = next.url;
@@ -402,18 +387,13 @@ export function LoomBrowserDetailWorkspace({
           .capture(sessionId, false)
           .then((shot) => {
             if (!shot?.base64 || shot.base64.length < 200) return;
-            const withFrame = {
+            setLoomBrowserSyncEntry({
               ...baseDetail,
               url: shot.url || targetUrl,
               title: shot.title || baseDetail.title,
               frameDataUrl: `data:image/png;base64,${shot.base64}`,
               updatedAt: Date.now(),
-            };
-            w.__loomBrowserSyncCache![sessionId] = withFrame;
-            emitLoomCanvasEvent(
-              "loom:browser-sync",
-              withFrame as unknown as Record<string, unknown>,
-            );
+            });
           })
           .catch(() => undefined);
       }
@@ -453,62 +433,12 @@ export function LoomBrowserDetailWorkspace({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const fetchDesignSniff = useCallback(
-    async (targetUrl: string, force = false) => {
-      if (!targetUrl) return;
-      if (!force && (sniffedForUrl === targetUrl || sniffInFlightUrlRef.current === targetUrl)) {
-        return;
-      }
-      sniffInFlightUrlRef.current = targetUrl;
-      setSniffing(true);
-      try {
-        if (nativeBrowser) {
-          const payload = await nativeBrowser.extract(sessionId);
-          if (!payload) {
-            throw new Error(coreT`Design inspection failed`);
-          }
-          setExtractedImages(payload.images ?? []);
-          setExtractedText(payload.text ?? "");
-          setDesignSpecs(payload.designSpecs ?? null);
-          setSniffedForUrl(targetUrl);
-          return;
-        }
-        const res = await browserFetch(
-          `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/extract`,
-          { credentials: "include" },
-        );
-        const payload = (await res.json()) as PageExtractPayload;
-        if (!res.ok || !payload.ok) {
-          throw new Error(payload.error || coreT`Design inspection failed`);
-        }
-        setExtractedImages(payload.images ?? []);
-        setExtractedText(payload.text ?? "");
-        setDesignSpecs(payload.designSpecs ?? null);
-        setSniffedForUrl(targetUrl);
-      } catch (err) {
-        if (force) {
-          notify(err instanceof Error ? err.message : coreT`Design inspection failed`);
-        }
-      } finally {
-        if (sniffInFlightUrlRef.current === targetUrl) {
-          sniffInFlightUrlRef.current = "";
-        }
-        setSniffing(false);
-      }
-    },
-    [nativeBrowser, notify, sessionId, sniffedForUrl],
-  );
-
   const navigate = useCallback(
     async (
       action: "load" | "back" | "forward" | "reload" | "home" | "set-mode" | "resize",
       options?: { url?: string; mode?: BrowserViewportMode; width?: number; height?: number },
     ) => {
       if (action === "load") {
-        setSniffedForUrl("");
-        setExtractedImages([]);
-        setExtractedText("");
-        setDesignSpecs(null);
         setExtractedAsset(null);
         setExtractedAssetForUrl("");
         setExtractAssetError(null);
@@ -521,22 +451,26 @@ export function LoomBrowserDetailWorkspace({
           loadError: null,
           url: options?.url || prev.url,
         }));
-      } else if (action === "reload") {
-        setSniffedForUrl("");
       }
 
       if (nativeBrowser) {
         if (action === "resize") return;
         if (action === "set-mode") {
           const nextMode: BrowserViewportMode = options?.mode ?? "desktop";
-          const nextW = nextMode === "mobile" ? 390 : nextMode === "tablet" ? 768 : 1440;
-          const nextH = nextMode === "mobile" ? 844 : nextMode === "tablet" ? 1024 : 900;
+          const preset = BROWSER_VIEWPORT_PRESETS[nextMode];
           setState((prev) => ({
             ...prev,
             viewportMode: nextMode,
-            viewportWidth: nextW,
-            viewportHeight: nextH,
+            viewportWidth: preset.width,
+            viewportHeight: preset.height,
           }));
+          void nativeBrowser
+            .navigate({
+              sessionId,
+              action: "set-mode",
+              mode: nextMode,
+            })
+            .catch(() => undefined);
           const labels: Record<BrowserViewportMode, string> = {
             desktop: coreT`Desktop full width`,
             tablet: coreT`Tablet 768px`,
@@ -550,12 +484,9 @@ export function LoomBrowserDetailWorkspace({
             sessionId,
             action,
             ...(options?.url ? { url: options.url } : {}),
+            ...(options?.mode ? { mode: options.mode } : {}),
           });
           if (action === "home") {
-            setSniffedForUrl("");
-            setExtractedImages([]);
-            setExtractedText("");
-            setDesignSpecs(null);
             setExtractedAsset(null);
             setExtractedAssetForUrl("");
             setExtractAssetError(null);
@@ -647,10 +578,9 @@ export function LoomBrowserDetailWorkspace({
           pendingFrameSrcRef.current = null;
           hasFrameRef.current = false;
           setHasFrame(false);
-          setSniffedForUrl("");
-          setExtractedImages([]);
-          setExtractedText("");
-          setDesignSpecs(null);
+          setExtractedAsset(null);
+          setExtractedAssetForUrl("");
+          setExtractAssetError(null);
           setInspectorOpen(false);
           onMetaChangeRef.current?.({ title: coreT`Browser`, url: "" });
         } else {
@@ -672,31 +602,30 @@ export function LoomBrowserDetailWorkspace({
     [measureDesktopHostSize, nativeBrowser, notify, sessionId, syncMeta],
   );
 
-  // Hydrate existing session state or auto-open initialUrl on mount.
+  // Hydrate existing session state or auto-open initialUrl on mount / session switch.
   useEffect(() => {
     let cancelled = false;
+    const mountInitialUrl = initialUrlRef.current;
     void (async () => {
       if (nativeBrowser) {
         try {
-          const syncCache = (
-            window as unknown as {
-              __loomBrowserSyncCache?: Record<string, { url?: string; source?: string }>;
-            }
-          ).__loomBrowserSyncCache?.[sessionId];
-          const remote = await nativeBrowser.sync({ sessionId, visible: false });
+          const syncCache = getLoomBrowserSyncEntry(sessionId);
+          const remote = nativeBrowser.getState
+            ? await nativeBrowser.getState(sessionId)
+            : await nativeBrowser.sync({ sessionId, visible: false });
           if (cancelled) return;
           const cardRequestedUrl =
             syncCache?.source === "card" && syncCache.url
               ? syncCache.url
-              : initialUrl && !remote?.url
-                ? initialUrl
+              : mountInitialUrl && !remote?.url
+                ? mountInitialUrl
                 : "";
           if (cardRequestedUrl && cardRequestedUrl !== remote?.url) {
             autoLoadedUrlRef.current = cardRequestedUrl;
             await navigate("load", { url: cardRequestedUrl });
             return;
           }
-          if (remote?.url) {
+          if (remote?.url || remote?.controlMode === "ai" || remote?.controlMode === "user") {
             const merged: BrowserSessionState = {
               ...stateRef.current,
               url: remote.url,
@@ -704,18 +633,22 @@ export function LoomBrowserDetailWorkspace({
               loading: remote.loading,
               canGoBack: remote.canGoBack,
               canGoForward: remote.canGoForward,
+              viewportMode: remote.viewportMode ?? stateRef.current.viewportMode,
               loadError: remote.loadError,
-              active: true,
+              active: Boolean(remote.url),
+              ...(remote.controlMode ? { controlMode: remote.controlMode } : {}),
+              ...(remote.aiActivity !== undefined ? { aiActivity: remote.aiActivity } : {}),
             };
             setState(merged);
+            setInspectorPickMode(Boolean(remote.inspectorEnabled));
             if (!editingAddressRef.current) setAddressDraft(formatCompactUrl(remote.url));
-            autoLoadedUrlRef.current = remote.url;
-            syncMeta(merged, { captureFrame: !remote.loading });
+            if (remote.url) autoLoadedUrlRef.current = remote.url;
+            if (remote.url) syncMeta(merged, { captureFrame: !remote.loading });
             return;
           }
-          if (initialUrl && autoLoadedUrlRef.current !== initialUrl) {
-            autoLoadedUrlRef.current = initialUrl;
-            await navigate("load", { url: initialUrl });
+          if (mountInitialUrl && autoLoadedUrlRef.current !== mountInitialUrl) {
+            autoLoadedUrlRef.current = mountInitialUrl;
+            await navigate("load", { url: mountInitialUrl });
           }
         } catch {
           // Ignore transient IPC hydration errors.
@@ -742,9 +675,9 @@ export function LoomBrowserDetailWorkspace({
           syncMeta(remote);
           return;
         }
-        if (initialUrl && autoLoadedUrlRef.current !== initialUrl) {
-          autoLoadedUrlRef.current = initialUrl;
-          await navigate("load", { url: initialUrl });
+        if (mountInitialUrl && autoLoadedUrlRef.current !== mountInitialUrl) {
+          autoLoadedUrlRef.current = mountInitialUrl;
+          await navigate("load", { url: mountInitialUrl });
         }
       } catch {
         // Ignore transient hydration failures.
@@ -753,13 +686,19 @@ export function LoomBrowserDetailWorkspace({
     return () => {
       cancelled = true;
     };
-  }, [initialMode, initialUrl, nativeBrowser, navigate, sessionId, syncMeta]);
+  }, [initialMode, nativeBrowser, navigate, sessionId, syncMeta]);
 
   // Native Electron WebContentsView live state updates + bounds/visibility synchronization.
   useEffect(() => {
     if (!nativeBrowser) return;
     const unsub = nativeBrowser.onState((next) => {
-      if (next.sessionId !== sessionId) return;
+      if (sanitizeBrowserSessionId(next.sessionId, "") !== sessionId) return;
+      const prevUrl = stateRef.current.url;
+      if (next.url && prevUrl && next.url !== prevUrl) {
+        setExtractedAsset(null);
+        setExtractedAssetForUrl("");
+        setExtractAssetError(null);
+      }
       const merged: BrowserSessionState = {
         ...stateRef.current,
         url: next.url,
@@ -767,18 +706,74 @@ export function LoomBrowserDetailWorkspace({
         loading: next.loading,
         canGoBack: next.canGoBack,
         canGoForward: next.canGoForward,
+        viewportMode: next.viewportMode ?? stateRef.current.viewportMode,
         loadError: next.loadError,
         active: Boolean(next.url),
+        ...(next.controlMode ? { controlMode: next.controlMode } : {}),
+        ...(next.aiActivity !== undefined ? { aiActivity: next.aiActivity } : {}),
       };
       setState(merged);
+      if (typeof next.inspectorEnabled === "boolean") {
+        setInspectorPickMode(next.inspectorEnabled);
+      }
       if (!editingAddressRef.current) {
         setAddressDraft(formatCompactUrl(next.url));
       }
       syncMeta(merged, { captureFrame: !next.loading && Boolean(next.url) });
     });
     const unsubCollect = nativeBrowser.onCollect((evt) => {
-      if (evt.sessionId !== sessionId) return;
+      if (sanitizeBrowserSessionId(evt.sessionId, "") !== sessionId) return;
       if (evt.target === "canvas") {
+        if (evt.kind === "design-token" && evt.text) {
+          const cardTitle = evt.title || evt.pageTitle || coreT`Design Tokens`;
+          emitLoomCanvasEvent("loom:browser-spawn-text", {
+            ...(nodeId ? { sourceNodeId: nodeId } : {}),
+            title: cardTitle.slice(0, 32),
+            text: evt.text.slice(0, 6000),
+          });
+          notify(coreT`Added design tokens to canvas`);
+          returnToCanvas();
+          return;
+        }
+        if (evt.kind === "section" && evt.image?.base64) {
+          const sectionImage = evt.image;
+          void (async () => {
+            try {
+              const cardTitle = evt.title || evt.pageTitle || coreT`Web Section`;
+              const upRes = await browserFetch("/api/loom/browser/upload-capture", {
+                method: "POST",
+                credentials: "include",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({
+                  agentId,
+                  base64: sectionImage.base64,
+                  mime: sectionImage.mime,
+                  title: cardTitle,
+                }),
+              });
+              const upJson = (await upRes.json()) as {
+                ok?: boolean;
+                file?: { path: string };
+                error?: string;
+              };
+              if (!upRes.ok || !upJson.ok || !upJson.file?.path) {
+                throw new Error(upJson.error || coreT`Failed to save section screenshot`);
+              }
+              emitLoomCanvasEvent("loom:browser-spawn-image", {
+                ...(nodeId ? { sourceNodeId: nodeId } : {}),
+                path: upJson.file.path,
+                title: cardTitle.slice(0, 36),
+              });
+              notify(coreT`Added section screenshot to canvas`);
+              returnToCanvas();
+            } catch (err) {
+              notify(
+                err instanceof Error ? err.message : coreT`Failed to capture section to canvas`,
+              );
+            }
+          })();
+          return;
+        }
         if (evt.kind === "selection" && evt.text) {
           const cardTitle = evt.title || evt.pageTitle || coreT`Web Selection`;
           const md = `# ${cardTitle}\n\n${coreT`Source: ${evt.pageUrl}`}\n\n${evt.text}`;
@@ -803,6 +798,7 @@ export function LoomBrowserDetailWorkspace({
                   body: JSON.stringify({
                     agentId,
                     base64: evt.image.base64,
+                    mime: evt.image.mime,
                     title: evt.title || evt.pageTitle || coreT`Web Reference Image`,
                   }),
                 });
@@ -862,7 +858,7 @@ export function LoomBrowserDetailWorkspace({
           ? evt.text.replace(/\s+/g, " ").trim().slice(0, 28)
           : evt.pageTitle || coreT`Web Capture`);
       openSaveToLibraryModal({
-        kind: evt.kind,
+        kind: evt.kind === "selection" || evt.kind === "design-token" ? "selection" : "image",
         name: defaultName,
         pageUrl: evt.pageUrl,
         pageTitle: evt.pageTitle,
@@ -886,16 +882,6 @@ export function LoomBrowserDetailWorkspace({
     syncMeta,
   ]);
 
-  // Hide the native WebContentsView only when this workspace unmounts or switches session.
-  useEffect(() => {
-    if (!nativeBrowser) return;
-    lastNativeSyncRef.current = null;
-    return () => {
-      lastNativeSyncRef.current = null;
-      void nativeBrowser.sync({ sessionId, visible: false });
-    };
-  }, [nativeBrowser, sessionId]);
-
   const hasActiveUrl = Boolean(state.url);
   const hasCollectModal = Boolean(collectDraft);
   const lastNativeSyncRef = useRef<{
@@ -905,6 +891,20 @@ export function LoomBrowserDetailWorkspace({
     width: number;
     height: number;
   } | null>(null);
+
+  // Capture latest visible frame BEFORE detaching WebContentsView on unmount or session switch.
+  useEffect(() => {
+    if (!nativeBrowser) return;
+    lastNativeSyncRef.current = null;
+    return () => {
+      lastNativeSyncRef.current = null;
+      const snapshotState = stateRef.current;
+      if (snapshotState.url) {
+        syncMeta(snapshotState, { captureFrame: true });
+      }
+      void nativeBrowser.sync({ sessionId, visible: false });
+    };
+  }, [nativeBrowser, sessionId, syncMeta]);
   useEffect(() => {
     if (!nativeBrowser) return;
     const sendHide = () => {
@@ -991,10 +991,6 @@ export function LoomBrowserDetailWorkspace({
     window.addEventListener("scroll", scheduleSync, true);
 
     return () => {
-      if (stateRef.current.url) {
-        // Push the latest visible screenshot frame to the Canvas Card right before hiding the Detail Tab!
-        syncMeta(stateRef.current, { captureFrame: true });
-      }
       if (rafId !== null) window.cancelAnimationFrame(rafId);
       resizeObs.disconnect();
       mutObs.disconnect();
@@ -1140,25 +1136,7 @@ export function LoomBrowserDetailWorkspace({
       observer.disconnect();
       if (timer !== null) window.clearTimeout(timer);
     };
-  }, [hasActiveUrl, measureDesktopHostSize, navigate, state.viewportMode]);
-
-  // Auto-sniff design specs & images ONLY when the inspector drawer is explicitly open.
-  useEffect(() => {
-    if (!inspectorOpen || !state.active || !state.url || state.loading || state.loadError) return;
-    if (sniffedForUrl === state.url) return;
-    const timer = window.setTimeout(() => {
-      void fetchDesignSniff(state.url);
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, [
-    fetchDesignSniff,
-    inspectorOpen,
-    sniffedForUrl,
-    state.active,
-    state.loadError,
-    state.loading,
-    state.url,
-  ]);
+  }, [hasActiveUrl, measureDesktopHostSize, nativeBrowser, navigate, state.viewportMode]);
 
   const mapCoords = useCallback((clientX: number, clientY: number) => {
     const img = imgRef.current;
@@ -1217,9 +1195,9 @@ export function LoomBrowserDetailWorkspace({
     };
   }, []);
 
-  const isAiControlling = !isNative && state.controlMode === "ai";
-  const isUserTakenOver = !isNative && state.controlMode === "user";
-  const aiCursor = isAiControlling ? state.aiActivity?.cursor : undefined;
+  const isAiControlling = state.controlMode === "ai";
+  const isUserTakenOver = state.controlMode === "user";
+  const aiCursor = !isNative && isAiControlling ? state.aiActivity?.cursor : undefined;
   const cursorVw = frameMetaRef.current.width || state.viewportWidth || 1440;
   const cursorVh = frameMetaRef.current.height || state.viewportHeight || 900;
 
@@ -1235,30 +1213,49 @@ export function LoomBrowserDetailWorkspace({
 
   const handleControlMode = useCallback(
     async (mode: "user" | "idle") => {
-      if (isNative || takingOver) return;
+      if (takingOver) return;
       setTakingOver(true);
       try {
-        const res = await browserFetch(
-          `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/control`,
-          {
-            method: "POST",
-            credentials: "include",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ mode }),
-          },
-        );
-        const payload = (await res.json()) as {
-          ok?: boolean;
-          state?: BrowserSessionState;
-          error?: string;
-        };
-        if (!res.ok || !payload.ok || !payload.state) {
-          throw new Error(payload.error || coreT`Failed to switch control`);
+        if (nativeBrowser?.setControlMode) {
+          const next = await nativeBrowser.setControlMode(sessionId, mode);
+          if (!next) {
+            throw new Error(coreT`Failed to switch control`);
+          }
+          setState((prev) => ({
+            ...prev,
+            url: next.url || prev.url,
+            title: next.title || prev.title,
+            loading: next.loading,
+            canGoBack: next.canGoBack,
+            canGoForward: next.canGoForward,
+            viewportMode: next.viewportMode ?? prev.viewportMode,
+            loadError: next.loadError,
+            controlMode: next.controlMode ?? mode,
+            aiActivity: next.aiActivity ?? null,
+          }));
+        } else {
+          const res = await browserFetch(
+            `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/control`,
+            {
+              method: "POST",
+              credentials: "include",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ mode }),
+            },
+          );
+          const payload = (await res.json()) as {
+            ok?: boolean;
+            state?: BrowserSessionState;
+            error?: string;
+          };
+          if (!res.ok || !payload.ok || !payload.state) {
+            throw new Error(payload.error || coreT`Failed to switch control`);
+          }
+          setState(payload.state);
         }
-        setState(payload.state);
         if (mode === "user") {
           stageRef.current?.focus();
-          notify(coreT`You are in control — click or type directly`);
+          notify(coreT`You are in control. Click or type directly`);
         } else {
           notify(coreT`Control handed back to AI`);
         }
@@ -1268,7 +1265,7 @@ export function LoomBrowserDetailWorkspace({
         setTakingOver(false);
       }
     },
-    [isNative, notify, sessionId, takingOver],
+    [nativeBrowser, notify, sessionId, takingOver],
   );
 
   const handleSubmitUrl = (event: FormEvent) => {
@@ -1303,10 +1300,6 @@ export function LoomBrowserDetailWorkspace({
           if (!payload) {
             throw new Error(coreT`Unable to read page structure, please try again later`);
           }
-          setExtractedImages(payload.images ?? []);
-          setExtractedText(payload.text ?? "");
-          setDesignSpecs(payload.designSpecs ?? null);
-          setSniffedForUrl(targetUrl);
 
           const res = await loomDesignSystemsApi.extract({
             mode: "browser-snapshot",
@@ -1339,10 +1332,6 @@ export function LoomBrowserDetailWorkspace({
             if (!sniffRes.ok || !sniffPayload.ok) {
               throw new Error(sniffPayload.error || coreT`Failed to extract design system`);
             }
-            setExtractedImages(sniffPayload.images ?? []);
-            setExtractedText(sniffPayload.text ?? "");
-            setDesignSpecs(sniffPayload.designSpecs ?? null);
-            setSniffedForUrl(targetUrl);
             const res = await loomDesignSystemsApi.extract({
               mode: "browser-snapshot",
               captureMode: "deep",
@@ -1397,16 +1386,15 @@ export function LoomBrowserDetailWorkspace({
     ],
   );
 
-  const handleOpenInspectorTab = (tab: InspectorTab) => {
+  const handleToggleInspector = () => {
     if (!state.url) {
       notify(t`Open a webpage first to extract its design system`);
       return;
     }
-    if (inspectorOpen && inspectorTab === tab) {
+    if (inspectorOpen) {
       setInspectorOpen(false);
       return;
     }
-    setInspectorTab("specs");
     setInspectorOpen(true);
     void extractAndSyncDesignSystem(state.url, false);
   };
@@ -1432,73 +1420,15 @@ export function LoomBrowserDetailWorkspace({
     );
   };
 
-  const handleCaptureToCanvas = async (fullPage = false) => {
-    if (!agentId || !state.url || capturing) return;
-    setCapturing(true);
-    try {
-      let filePath = "";
-      if (nativeBrowser) {
-        const shot = await nativeBrowser.capture(sessionId, fullPage);
-        if (!shot?.base64) {
-          throw new Error(t`Screenshot failed`);
-        }
-        const uploadRes = await browserFetch("/api/loom/browser/upload-capture", {
-          method: "POST",
-          credentials: "include",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            agentId,
-            base64: shot.base64,
-            title: shot.title || state.title || t`Web Screenshot`,
-          }),
-        });
-        const uploadPayload = (await uploadRes.json()) as {
-          ok?: boolean;
-          file?: { path: string };
-          error?: string;
-        };
-        if (!uploadRes.ok || !uploadPayload.ok || !uploadPayload.file?.path) {
-          throw new Error(uploadPayload.error || t`Failed to save screenshot`);
-        }
-        filePath = uploadPayload.file.path;
-      } else {
-        const res = await browserFetch(
-          `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/capture`,
-          {
-            method: "POST",
-            credentials: "include",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              agentId,
-              target: "canvas",
-              ...(fullPage ? { fullPage: true } : {}),
-            }),
-          },
-        );
-        const payload = (await res.json()) as {
-          ok?: boolean;
-          file?: { path: string };
-          error?: string;
-        };
-        if (!res.ok || !payload.ok || !payload.file?.path) {
-          throw new Error(payload.error || t`Screenshot failed`);
-        }
-        filePath = payload.file.path;
-      }
-      emitLoomCanvasEvent("loom:browser-spawn-image", {
-        ...(nodeId ? { sourceNodeId: nodeId } : {}),
-        path: filePath,
-        title: state.title || t`Web Screenshot`,
-      });
-      notify(
-        fullPage ? t`Full-page screenshot added to canvas` : t`Screenshot captured as canvas card`,
-      );
-      returnToCanvas();
-    } catch (err) {
-      notify(err instanceof Error ? err.message : t`Screenshot failed`);
-    } finally {
-      setCapturing(false);
+  const handleToggleDesignPicker = () => {
+    if (!nativeBrowser?.setInspector) return;
+    if (!state.url) {
+      notify(t`Open a webpage to inspect elements`);
+      return;
     }
+    const next = !inspectorPickMode;
+    setInspectorPickMode(next);
+    void nativeBrowser.setInspector(sessionId, next);
   };
 
   const handleCopyColor = async (hex: string) => {
@@ -1511,289 +1441,17 @@ export function LoomBrowserDetailWorkspace({
     notify(t`Copied color ${hex}`);
   };
 
-  const formatDesignSpecsMarkdown = useCallback(() => {
-    const title = state.title || formatCompactUrl(state.url) || coreT`Web Design Specs`;
-    const colorsLine =
-      designSpecs && designSpecs.colors.length > 0
-        ? designSpecs.colors
-            .map((c) => coreT`- \`${c.hex}\` (${c.role} · ${c.count} occurrences)`)
-            .join("\n")
-        : coreT`- No explicit color tokens detected`;
-    const fontsLine =
-      designSpecs && designSpecs.fonts.length > 0
-        ? designSpecs.fonts
-            .map((f) => `- **${roleLabel(f.role)}**: \`${f.family}\` · ${f.sizePx}px / ${f.weight}`)
-            .join("\n")
-        : coreT`- No font information detected`;
-    const summary =
-      designSpecs?.layoutSummary ||
-      coreT`Captured visual design tokens for layout, color, and typography reference.`;
-    return coreT`# ${title} · Design Specs\n\nSource: ${state.url}\nViewport: ${state.viewportWidth}px\n\n## Colors\n${colorsLine}\n\n## Typography\n${fontsLine}\n\n## Layout Notes\n${summary}`;
-  }, [designSpecs, state.title, state.url, state.viewportWidth]);
-
-  const handleSavePaletteToCanvas = () => {
-    if (!state.url || !designSpecs?.colors.length) {
-      notify(t`No valid colors extracted yet`);
-      return;
-    }
-    const pageTitle = state.title || formatCompactUrl(state.url);
-    const md = t`# ${pageTitle} · Color Palette\n\nSource: ${state.url}\n\n${designSpecs.colors
-      .map((c) => `- \`${c.hex}\` (${c.role})`)
-      .join("\n")}`;
-    const shortName = (state.title || t`Webpage`).slice(0, 18);
-    emitLoomCanvasEvent("loom:browser-spawn-text", {
-      ...(nodeId ? { sourceNodeId: nodeId } : {}),
-      title: t`${shortName} · Palette`,
-      text: md,
-    });
-    notify(t`Saved ${designSpecs.colors.length} color(s) as a palette card on canvas`);
-    returnToCanvas();
-  };
-
-  const handleSpawnSpecsToCanvas = () => {
-    if (!state.url) return;
-    const shortName = (state.title || t`Webpage`).slice(0, 18);
-    emitLoomCanvasEvent("loom:browser-spawn-text", {
-      ...(nodeId ? { sourceNodeId: nodeId } : {}),
-      title: t`${shortName} · Design Specs`,
-      text: formatDesignSpecsMarkdown(),
-    });
-    notify(t`Extracted page design specs and added to canvas`);
-    returnToCanvas();
-  };
-
   const handleSendSpecsToAi = () => {
-    if (!state.url) return;
-    const md = extractedAsset?.markdown || formatDesignSpecsMarkdown();
-    const assetName = extractedAsset?.name || state.title || formatCompactUrl(state.url);
+    if (!state.url || !extractedAsset?.markdown) return;
+    const assetName = extractedAsset.name || state.title || formatCompactUrl(state.url);
     emitLoomCanvasEvent("loom:stage-composer-context", {
-      id: `design-spec:${extractedAsset?.id || state.url}`,
+      id: `design-spec:${extractedAsset.id || state.url}`,
       kind: "canvas",
       label: t`Design Spec · ${assetName}`,
-      hiddenContext: t`Please strictly follow this extracted design system "${assetName}" when designing or generating the page:\n\n${md}`,
+      hiddenContext: t`Please strictly follow this extracted design system "${assetName}" when designing or generating the page:\n\n${extractedAsset.markdown}`,
       openChat: true,
     });
     notify(t`Attached design spec to chat composer`);
-  };
-
-  const handleExtractTextToCanvas = () => {
-    if (!state.url) return;
-    if (!extractedText.trim()) {
-      void fetchDesignSniff(state.url, true);
-      notify(t`Scanning page copy, please try again shortly`);
-      return;
-    }
-    const pageHeading = state.title || t`Web Summary`;
-    const bodyText = `# ${pageHeading}\n\n${t`Source: ${state.url}`}\n\n${extractedText.trim()}`;
-    const shortName = (state.title || t`Webpage`).slice(0, 22);
-    emitLoomCanvasEvent("loom:browser-spawn-text", {
-      ...(nodeId ? { sourceNodeId: nodeId } : {}),
-      title: t`${shortName} · Copy`,
-      text: bodyText.slice(0, 6000),
-    });
-    notify(t`Extracted page copy as a text card`);
-    returnToCanvas();
-  };
-
-  const saveOneImageToCanvas = useCallback(
-    async (img: ExtractedImage, silent = false) => {
-      if (!agentId) return false;
-      let savedPath = "";
-      if (nativeBrowser) {
-        const fetched = await nativeBrowser.fetchImage(sessionId, img.src);
-        if (fetched?.base64) {
-          const uploadRes = await browserFetch("/api/loom/browser/upload-capture", {
-            method: "POST",
-            credentials: "include",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              agentId,
-              base64: fetched.base64,
-              title: img.alt || state.title || coreT`Web Reference Image`,
-            }),
-          });
-          const uploadPayload = (await uploadRes.json()) as {
-            ok?: boolean;
-            file?: { path: string };
-          };
-          if (uploadRes.ok && uploadPayload.ok && uploadPayload.file?.path) {
-            savedPath = uploadPayload.file.path;
-          }
-        }
-      }
-
-      if (!savedPath) {
-        const res = await browserFetch(
-          `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/save-image`,
-          {
-            method: "POST",
-            credentials: "include",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              agentId,
-              imageUrl: img.src,
-              title: img.alt || state.title || coreT`Web Reference Image`,
-              target: "canvas",
-            }),
-          },
-        );
-        const payload = (await res.json()) as {
-          ok?: boolean;
-          file?: { path: string };
-          error?: string;
-        };
-        if (!res.ok || !payload.ok || !payload.file?.path) {
-          if (!silent) {
-            throw new Error(payload.error || coreT`Failed to fetch image`);
-          }
-          return false;
-        }
-        savedPath = payload.file.path;
-      }
-
-      emitLoomCanvasEvent("loom:browser-spawn-image", {
-        ...(nodeId ? { sourceNodeId: nodeId } : {}),
-        path: savedPath,
-        title: img.alt || state.title || coreT`Web Reference Image`,
-      });
-      return true;
-    },
-    [agentId, nativeBrowser, nodeId, sessionId, state.title],
-  );
-
-  const saveOneImageToLibrary = useCallback(
-    async (img: ExtractedImage, silent = false) => {
-      if (nativeBrowser) {
-        const fetched = await nativeBrowser.fetchImage(sessionId, img.src);
-        if (fetched?.base64) {
-          const title = (img.alt || state.title || coreT`Web Reference Image`).slice(0, 64);
-          await loomPersonalAssetsApi.create({
-            name: title,
-            kind: "image",
-            base64: fetched.base64,
-            mime: fetched.mime,
-            filename: `${title}${fetched.ext}`,
-            source: { url: state.url },
-          });
-          return true;
-        }
-      }
-      if (!agentId) return false;
-      const res = await browserFetch(
-        `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/save-image`,
-        {
-          method: "POST",
-          credentials: "include",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            agentId,
-            imageUrl: img.src,
-            title: img.alt || state.title || coreT`Web Reference Image`,
-            target: "personal-asset",
-          }),
-        },
-      );
-      const payload = (await res.json()) as { ok?: boolean; error?: string };
-      if (!res.ok || !payload.ok) {
-        if (!silent) {
-          throw new Error(payload.error || coreT`Failed to save to library`);
-        }
-        return false;
-      }
-      emitPersonalAssetsChanged();
-      return true;
-    },
-    [agentId, nativeBrowser, sessionId, state.title, state.url],
-  );
-
-  const handleSaveExtractedImage = async (img: ExtractedImage) => {
-    if (savingImageUrl || batchSavingImages) return;
-    setSavingImageUrl(img.src);
-    try {
-      const saved = await saveOneImageToCanvas(img);
-      if (saved) {
-        notify(t`Added image to canvas`);
-        returnToCanvas();
-      }
-    } catch (err) {
-      notify(err instanceof Error ? err.message : t`Failed to fetch image`);
-    } finally {
-      setSavingImageUrl(null);
-    }
-  };
-
-  const handleSaveExtractedImageToLibrary = (img: ExtractedImage) => {
-    if (savingImageUrl || batchSavingLibrary) return;
-    openSaveToLibraryModal({
-      kind: "image",
-      name: img.alt || state.title || t`Web Reference Image`,
-      imageUrl: img.src,
-      pageUrl: state.url,
-      pageTitle: state.title || formatCompactUrl(state.url) || t`Web Reference Image`,
-    });
-  };
-
-  const handleBatchSaveImages = async () => {
-    if (batchSavingImages || extractedImages.length === 0) return;
-    const targets = extractedImages.slice(0, 6);
-    setBatchSavingImages(true);
-    let successCount = 0;
-    try {
-      for (const img of targets) {
-        const ok = await saveOneImageToCanvas(img, true);
-        if (ok) successCount += 1;
-      }
-      if (successCount > 0) {
-        notify(t`Added ${successCount} page image(s) to canvas`);
-        returnToCanvas();
-      } else {
-        notify(t`External images are hotlink-protected; use full-page screenshot instead`);
-      }
-    } finally {
-      setBatchSavingImages(false);
-    }
-  };
-
-  const handleBatchSaveLibraryImages = async () => {
-    if (batchSavingLibrary || extractedImages.length === 0) return;
-    const targets = extractedImages.slice(0, 6);
-    setBatchSavingLibrary(true);
-    let successCount = 0;
-    try {
-      for (const img of targets) {
-        const ok = await saveOneImageToLibrary(img, true);
-        if (ok) successCount += 1;
-      }
-      if (successCount > 0) {
-        notify(t`Saved ${successCount} image(s) to library`);
-      } else {
-        notify(t`Some images are hotlink-protected; right-click on the page to save directly`);
-      }
-    } finally {
-      setBatchSavingLibrary(false);
-    }
-  };
-
-  const handleSaveSpecsToLibrary = async () => {
-    if (!state.url || savingSpecsLibrary) return;
-    setSavingSpecsLibrary(true);
-    try {
-      const title = state.title || formatCompactUrl(state.url) || t`Webpage`;
-      const shortTitle = title.slice(0, 48);
-      await loomPersonalAssetsApi.create({
-        name: t`${shortTitle} · Design Specs`,
-        kind: "text",
-        content: formatDesignSpecsMarkdown(),
-        filename: `${title.slice(0, 32)}-design-specs.md`,
-        mime: "text/markdown",
-        source: { url: state.url },
-      });
-      notify(t`Saved page design specs to library`);
-    } catch (err) {
-      notify(err instanceof Error ? err.message : t`Failed to save design specs`);
-    } finally {
-      setSavingSpecsLibrary(false);
-    }
   };
 
   const handleSaveCollectDraftToLibrary = async () => {
@@ -1960,8 +1618,46 @@ export function LoomBrowserDetailWorkspace({
           </div>
         </form>
 
-        {/* Right: Viewport + Grid Aids & Core Design Inspector Actions */}
+        {/* Right: AI Control HUD (Desktop native) + Viewport + Grid Aids & Core Design Inspector Actions */}
         <div className="col-span-4 flex items-center justify-end gap-1.5">
+          {isNative && (isAiControlling || isUserTakenOver) ? (
+            <div
+              data-testid="desktop-browser-ai-hud"
+              className="inline-flex h-8 max-w-[260px] items-center gap-1.5 rounded-full border border-border/70 bg-secondary/90 pl-2.5 pr-1 text-label"
+            >
+              <span
+                aria-hidden="true"
+                className={`size-2 shrink-0 rounded-full bg-emerald-500 ${
+                  isAiControlling ? "animate-pulse" : ""
+                }`}
+              />
+              <span className="truncate font-medium text-foreground">
+                {isAiControlling ? state.aiActivity?.label || t`AI acting` : t`In your control`}
+              </span>
+              {isAiControlling ? (
+                <button
+                  type="button"
+                  disabled={takingOver}
+                  onClick={() => void handleControlMode("user")}
+                  className="inline-flex h-6 shrink-0 items-center gap-1 rounded-full bg-primary px-2.5 text-caption font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-55"
+                >
+                  <Hand className="size-3" />
+                  <span>{takingOver ? t`Switching…` : t`Take over`}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={takingOver}
+                  onClick={() => void handleControlMode("idle")}
+                  className="inline-flex h-6 shrink-0 items-center gap-1 rounded-full bg-card px-2.5 text-caption font-semibold text-foreground shadow-2xs transition-colors hover:bg-card/80 disabled:opacity-55"
+                >
+                  <Play className="size-3" />
+                  <span>{takingOver ? t`Switching…` : t`Hand back`}</span>
+                </button>
+              )}
+            </div>
+          ) : null}
+
           <div className="hidden items-center rounded-full border border-border/60 bg-secondary/80 p-0.5 xl:inline-flex">
             <button
               type="button"
@@ -2023,11 +1719,32 @@ export function LoomBrowserDetailWorkspace({
             >
               <Grid3X3 className="size-3.5" />
             </button>
+            {isNative && nativeBrowser?.setInspector ? (
+              <button
+                type="button"
+                title={
+                  inspectorPickMode
+                    ? t`Exit element inspector (Esc)`
+                    : t`Inspect elements and crop sections to canvas`
+                }
+                aria-label={t`Inspect and capture element`}
+                aria-pressed={inspectorPickMode}
+                disabled={isAiControlling || !hasPage}
+                onClick={handleToggleDesignPicker}
+                className={`flex size-7 items-center justify-center rounded-full transition-colors disabled:opacity-35 ${
+                  inspectorPickMode
+                    ? "bg-primary text-primary-foreground shadow-2xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Crosshair className="size-3.5" />
+              </button>
+            ) : null}
           </div>
 
           <button
             type="button"
-            onClick={() => handleOpenInspectorTab("specs")}
+            onClick={handleToggleInspector}
             className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-label font-medium transition-colors ${
               hasPage && inspectorOpen
                 ? "bg-primary text-primary-foreground shadow-2xs hover:bg-primary/90"

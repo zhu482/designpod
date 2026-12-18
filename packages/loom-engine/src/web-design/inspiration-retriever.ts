@@ -34,6 +34,7 @@ import {
 import type { BuiltInDesignSystemPreset } from "../design-system/presets.js";
 import { BUILT_IN_DESIGN_SYSTEM_PRESETS } from "../design-system/presets.js";
 import { CloudAestheticSearchClient } from "../inspiration/cloud-search-client.js";
+import { searchUnifiedReferences } from "../inspiration/unified-reference-search.js";
 import { assertOutboundHttpUrl } from "../inspiration/public-fetch.js";
 import {
   buildWebDiversityStyleKey,
@@ -1316,6 +1317,9 @@ export async function retrieveWebDesignReferenceAsync(input: {
   skipLegacyWebRefs?: boolean;
   excludePresetIds?: readonly string[];
   referenceStrategy?: ReferenceStrategy | undefined;
+  /** Optional cloud client injection for deterministic unit tests. */
+  cloudClient?: Pick<CloudAestheticSearchClient, "isConfigured" | "searchChannel"> | undefined;
+  timeoutMs?: number | undefined;
 }): Promise<WebDesignReferenceResolution> {
   const start = Date.now();
   const base = retrieveWebDesignReference({ ...input, fastMode: true });
@@ -1332,7 +1336,8 @@ export async function retrieveWebDesignReferenceAsync(input: {
   const strategy = parseReferenceStrategy(input.referenceStrategy, "auto");
   const fullQuery = `${input.title ?? ""}\n${input.prompt}`.trim();
   const track = base.track;
-  if (track !== "c-side-showcase" || !cloudWebRetriever.isConfigured()) {
+  const activeCloudClient = input.cloudClient ?? cloudWebRetriever;
+  if (track !== "c-side-showcase" || !activeCloudClient.isConfigured()) {
     return retrieveWebDesignReference(input);
   }
 
@@ -1384,12 +1389,28 @@ export async function retrieveWebDesignReferenceAsync(input: {
   }
 
   try {
-    const cloudRes = await cloudWebRetriever.searchChannel("web", {
-      q: fullQuery.slice(0, 260),
-      platform: "web",
-      limit: 4,
+    const unified = await searchUnifiedReferences({
+      profile: "website",
+      rawQuery: [input.title, input.prompt],
+      hardFilters: { excludeBEnd: true },
+      limit: 3,
+      minDesired: 2,
+      timeoutMs: input.timeoutMs,
+      cacheNamespace: input.cloudClient ? undefined : "webpage-cloud-fallback",
+      fetchCloud: async ({ q, timeoutMs }) => {
+        const res = await activeCloudClient.searchChannel(
+          "web",
+          {
+            ...(q ? { q } : {}),
+            platform: "web",
+            limit: 12,
+          },
+          { timeoutMs },
+        );
+        return res.items ?? [];
+      },
     });
-    const refs: RetrievedInspirationRef[] = cloudRes.items.slice(0, 3).map((item) => ({
+    const refs: RetrievedInspirationRef[] = unified.items.slice(0, 3).map((item) => ({
       id: item.id,
       title: item.title,
       scope: item.scope === "full-site" ? "full-site" : "module",

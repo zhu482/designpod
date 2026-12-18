@@ -736,9 +736,7 @@ export const loomDesignSystemsApi = {
   get(id: string): Promise<{ ok: true; asset: DesignSystemAsset }> {
     return loomJsonFetch(`/api/loom/design-systems/${encodeURIComponent(id)}`);
   },
-  async extract(
-    input: DesignSystemExtractInput,
-  ): Promise<{
+  async extract(input: DesignSystemExtractInput): Promise<{
     ok: true;
     asset: DesignSystemAsset;
     extractedDepth?: "full" | "visual";
@@ -749,13 +747,10 @@ export const loomDesignSystemsApi = {
       asset: DesignSystemAsset;
       extractedDepth?: "full" | "visual";
       fallbackReason?: string;
-    }>(
-      "/api/loom/design-systems/extract",
-      {
-        method: "POST",
-        body: JSON.stringify(input),
-      },
-    );
+    }>("/api/loom/design-systems/extract", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
     invalidateLoomCache("designSystems");
     recordStarNudgeMilestone("design_system_extracted");
     return res;
@@ -1187,6 +1182,7 @@ export interface LoomCanvasTextGenerateInput {
 export interface LoomCanvasArtifactJob {
   readonly id: string;
   readonly agentId: string;
+  readonly cardId?: string;
   readonly format: "html" | "presentation";
   readonly outputPath: string;
   readonly status: "running" | "succeeded" | "failed";
@@ -1383,6 +1379,27 @@ export const loomCanvasAiApi = {
       { retryTransientGateway: true, retryDelayMs: 900 },
     ),
 
+  recordPreflightState: (input: {
+    agentId: string;
+    messageId: string;
+    status: "submitted" | "dismissed";
+    summary?: string;
+    resultCardId?: string;
+  }): Promise<{ ok: boolean; persisted?: boolean }> =>
+    loomJsonFetch<{ ok: boolean; persisted?: boolean }>(
+      `/api/loom/agents/${encodeURIComponent(input.agentId)}/preflight/state`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messageId: input.messageId,
+          status: input.status,
+          ...(input.summary !== undefined ? { summary: input.summary } : {}),
+          ...(input.resultCardId !== undefined ? { resultCardId: input.resultCardId } : {}),
+        }),
+      },
+    ),
+
   pollGenerateArtifactJob: async (
     agentId: string,
     jobId: string,
@@ -1472,7 +1489,7 @@ export function createOdbLoomBackend(options: {
       loading: boolean;
       canGoBack: boolean;
       canGoForward: boolean;
-      viewportMode?: "mobile" | "desktop";
+      viewportMode?: "mobile" | "tablet" | "desktop";
       loadError: string | null;
     } | null,
   ): LoomCollectorBrowserState => {
@@ -1483,7 +1500,12 @@ export function createOdbLoomBackend(options: {
       loading: Boolean(raw.loading),
       canGoBack: Boolean(raw.canGoBack),
       canGoForward: Boolean(raw.canGoForward),
-      viewportMode: raw.viewportMode ?? collectorLastState.viewportMode ?? "mobile",
+      viewportMode:
+        raw.viewportMode === "desktop"
+          ? "desktop"
+          : raw.viewportMode === "mobile"
+            ? "mobile"
+            : collectorLastState.viewportMode || "mobile",
       loadError: raw.loadError ?? null,
     };
     return collectorLastState;
@@ -1583,10 +1605,12 @@ export function createOdbLoomBackend(options: {
           return toCollectorState(next);
         },
         collectorBrowserGetState: async () => {
-          const next = await nativeBrowser.sync({
-            sessionId: COLLECTOR_SESSION_ID,
-            visible: false,
-          });
+          const next = nativeBrowser.getState
+            ? await nativeBrowser.getState(COLLECTOR_SESSION_ID)
+            : await nativeBrowser.sync({
+                sessionId: COLLECTOR_SESSION_ID,
+                visible: false,
+              });
           return toCollectorState(next);
         },
         collectorBrowserNavigate: async (input) => {
@@ -1774,10 +1798,10 @@ export function createOdbLoomBackend(options: {
         },
       }
     : {
-        collectorBrowserStreamUrl: (() => {
+        get collectorBrowserStreamUrl() {
           const sid = selectedSpaceId();
           return `/api/loom/browser/sessions/collector/stream?mode=mobile${sid ? `&spaceId=${encodeURIComponent(sid)}` : ""}`;
-        })(),
+        },
         collectorBrowserGetState: () =>
           loomJsonFetch("/api/loom/browser/sessions/collector/state?mode=mobile"),
         collectorBrowserNavigate: (input) =>
@@ -2630,5 +2654,32 @@ export const loomAppClisApi = {
     );
     invalidateLoomCache("appClis");
     return res.status;
+  },
+};
+
+export interface LoomUserChromeStatus {
+  ok: boolean;
+  connected: boolean;
+  readyToConnect?: boolean;
+  detectedBrowser?: string;
+  approvalPending: boolean;
+  cdpTarget: string;
+  browserName?: string;
+  transport?: "cdp" | "cli";
+  tabs: Array<{ index: number; title: string; url: string; active: boolean }>;
+  message: string;
+  setupGuide?: string;
+}
+
+export const loomUserChromeApi = {
+  async status(cdp?: string): Promise<LoomUserChromeStatus> {
+    const query = cdp?.trim() ? `?cdp=${encodeURIComponent(cdp.trim())}` : "";
+    return loomJsonFetch<LoomUserChromeStatus>(`/api/loom/browser/user-chrome/status${query}`);
+  },
+  async connect(cdp?: string): Promise<LoomUserChromeStatus> {
+    return loomJsonFetch<LoomUserChromeStatus>("/api/loom/browser/user-chrome/connect", {
+      method: "POST",
+      body: JSON.stringify(cdp?.trim() ? { cdp: cdp.trim() } : {}),
+    });
   },
 };

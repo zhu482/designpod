@@ -295,3 +295,36 @@ export const loomCanvasBus = {
   emit: emitLoomCanvasEvent,
   on: onLoomCanvasEvent,
 } as const;
+
+export interface LoomBrowserSyncPayload {
+  sessionId: string;
+  nodeId?: string;
+  url: string;
+  title?: string;
+  canGoBack?: boolean;
+  canGoForward?: boolean;
+  frameDataUrl?: string;
+  source: "card" | "detail";
+  updatedAt: number;
+}
+
+function getBrowserSyncStore(): Record<string, LoomBrowserSyncPayload> | null {
+  if (typeof window === "undefined") return null;
+  const w = window as unknown as {
+    __loomBrowserSyncCache?: Record<string, LoomBrowserSyncPayload>;
+  };
+  if (!w.__loomBrowserSyncCache) w.__loomBrowserSyncCache = {};
+  return w.__loomBrowserSyncCache;
+}
+
+export function getLoomBrowserSyncEntry(sessionId: string): LoomBrowserSyncPayload | undefined {
+  return getBrowserSyncStore()?.[sessionId];
+}
+
+export function setLoomBrowserSyncEntry(payload: LoomBrowserSyncPayload): void {
+  const store = getBrowserSyncStore();
+  if (store) {
+    store[payload.sessionId] = payload;
+  }
+  emitLoomCanvasEvent("loom:browser-sync", payload as unknown as Record<string, unknown>);
+}

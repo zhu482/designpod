@@ -62,11 +62,10 @@ import type {
   LoomPersonalAssetKind,
 } from "./types";
 import {
-  isReasoningFilePath,
   parseReasoningFileEnvelope,
-  REASONING_PREVIEW_VERSION,
   renderWhiteboardEnvelopeFallbackDataUrl,
-} from "./whiteboard";
+} from "./whiteboard/codec";
+import { isReasoningFilePath, REASONING_PREVIEW_VERSION } from "./whiteboard/paths";
 
 export const ASSETS_DRAWER_MIN_WIDTH = 240;
 export const ASSETS_DRAWER_MAX_WIDTH = 680;

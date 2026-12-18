@@ -853,7 +853,7 @@ function buildUpsertCanvasOp(
       ...coords,
     };
   }
-  if (options.kind === "reasoning") {
+  if (options.kind === "reasoning" || options.kind === "sketch" || options.kind === "whiteboard") {
     return {
       type: "add-sketch",
       ...(options.filePath ? { file: options.filePath } : {}),

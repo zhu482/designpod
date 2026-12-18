@@ -463,12 +463,15 @@ const WebInspirationCard = memo(function WebInspirationCard({
   );
 });
 
+export type GalleryChannelCounts = Partial<Record<"visual" | "web" | "slides", number>>;
+
 export function LoomWebInspirationView({
   mode = "web",
   initialPlatform = "web",
   initialWebScope = "section",
   initialSlidesScope = "slides",
   fullSiteCount,
+  channelCounts,
   visualGalleryEnabled = true,
   searchQuery,
   sort,
@@ -484,6 +487,7 @@ export function LoomWebInspirationView({
   initialWebScope?: "all" | WebInspirationWebScope;
   initialSlidesScope?: PresentationSubScope;
   fullSiteCount?: number;
+  channelCounts?: GalleryChannelCounts;
   visualGalleryEnabled?: boolean;
   searchQuery: string;
   sort: "score" | "latest" | "random";
@@ -980,11 +984,21 @@ export function LoomWebInspirationView({
         <ExploreChannelGroup
           title={t`Content Type`}
           ariaLabel={t`Content Type`}
-          options={
-            visualGalleryEnabled
-              ? GALLERY_CHANNEL_OPTIONS
-              : GALLERY_CHANNEL_OPTIONS.filter((opt) => opt.id !== "visual")
-          }
+          hideActiveDot
+          options={(visualGalleryEnabled
+            ? GALLERY_CHANNEL_OPTIONS
+            : GALLERY_CHANNEL_OPTIONS.filter((opt) => opt.id !== "visual")
+          ).map((opt) => {
+            const count =
+              opt.id === "visual"
+                ? channelCounts?.visual
+                : opt.id === "web"
+                  ? channelCounts?.web
+                  : opt.id === "slides"
+                    ? channelCounts?.slides
+                    : undefined;
+            return count !== undefined ? { ...opt, count } : opt;
+          })}
           activeId={isPresentationChannel ? "slides" : mode}
           onSelect={onSwitchChannel}
         />

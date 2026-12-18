@@ -10,6 +10,8 @@ export interface ExploreChannelOption<T extends string = string> {
   readonly zhFallback?: string;
   readonly icon: LucideIcon;
   readonly testId?: string;
+  /** Optional total asset count shown as a quiet right-aligned tabular numeral instead of an active dot. */
+  readonly count?: number;
 }
 
 export interface ExploreSegmentedOption<T extends string = string> {
@@ -79,14 +81,18 @@ export function ExploreChannelGroup<T extends string>({
   options,
   activeId,
   onSelect,
+  hideActiveDot = false,
 }: {
   title: string;
   ariaLabel: string;
   options: readonly ExploreChannelOption<T>[];
   activeId: T;
   onSelect: (id: T) => void;
+  hideActiveDot?: boolean;
 }) {
   const { i18n } = useLingui();
+  const hasAnyCount = options.some((opt) => typeof opt.count === "number" && opt.count > 0);
+  const suppressDot = hideActiveDot || hasAnyCount;
   return (
     <div className="flex flex-col gap-1.5 border-b border-border/50 pb-4">
       <span className="mb-1 px-2 text-label leading-[16px] font-medium tracking-[0.1px] text-muted-foreground">
@@ -96,6 +102,7 @@ export function ExploreChannelGroup<T extends string>({
         {options.map((opt) => {
           const Icon = opt.icon;
           const active = opt.id === activeId;
+          const showCount = typeof opt.count === "number" && opt.count > 0;
           return (
             <button
               key={opt.id}
@@ -104,7 +111,7 @@ export function ExploreChannelGroup<T extends string>({
               aria-selected={active}
               data-testid={opt.testId}
               onClick={() => onSelect(opt.id)}
-              className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              className={`group flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 active
                   ? "bg-background text-foreground dark:bg-secondary/80"
                   : "text-muted-foreground hover:bg-background/60 hover:text-foreground dark:hover:bg-secondary/45"
@@ -123,12 +130,25 @@ export function ExploreChannelGroup<T extends string>({
                   {resolveExploreLabel(opt.label, opt.zhFallback, i18n)}
                 </span>
               </span>
-              <span
-                aria-hidden="true"
-                className={`size-1.5 shrink-0 rounded-full bg-primary transition-opacity duration-120 ${
-                  active ? "opacity-100" : "opacity-0"
-                }`}
-              />
+              {showCount ? (
+                <span
+                  data-testid={opt.testId ? `${opt.testId}-count` : undefined}
+                  className={`shrink-0 text-[11px] leading-none tabular-nums tracking-[-0.01em] transition-colors duration-120 ${
+                    active
+                      ? "font-medium text-muted-foreground/85"
+                      : "font-normal text-muted-foreground/55 group-hover:text-muted-foreground/80"
+                  }`}
+                >
+                  {opt.count!.toLocaleString()}
+                </span>
+              ) : !suppressDot ? (
+                <span
+                  aria-hidden="true"
+                  className={`size-1.5 shrink-0 rounded-full bg-primary transition-opacity duration-120 ${
+                    active ? "opacity-100" : "opacity-0"
+                  }`}
+                />
+              ) : null}
             </button>
           );
         })}

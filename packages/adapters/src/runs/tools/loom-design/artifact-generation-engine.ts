@@ -50,6 +50,7 @@ import { normalizeReferenceImageForModel } from "../../../media/tool-result-imag
 import { createIdleWatchdog } from "../../../models/model-oneshot.js";
 import type { DesignSystemMediaDna } from "./brand-media-director.js";
 import { extractDesignSystemMediaDna } from "./brand-media-director.js";
+import { buildDeckImageSlotProtocol, buildDeckPromptHeader } from "./deck-prompt.js";
 import {
   activateSlideInStreamingPreviewHtml,
   awaitSlideImageReady,
@@ -65,25 +66,25 @@ import {
   selectDedicatedSvgSlideNumbers,
   slideNeedsSvgCraft,
 } from "./deck-slide-authoring.js";
-import { buildDeckImageSlotProtocol, buildDeckPromptHeader } from "./deck-prompt.js";
 import type { GeneratedImageSurfaceReport } from "./image-surface-probe.js";
 import { formatImageSurfaceDirective } from "./image-surface-probe.js";
+import { normalizeReferenceImagesForL4Stream } from "./l4-media-orchestrator.js";
 import type { ComplexSlideStructureRef } from "./presentation-pipeline.js";
 import type { SlideOutline } from "./slide-outline.js";
-import { normalizeReferenceImagesForL4Stream } from "./l4-media-orchestrator.js";
+import type { PersonalVisualAssetCandidate } from "./streaming-image-slots.js";
 import {
   composeMediaReferencePaths,
   DEFAULT_MAX_STREAMING_IMAGE_SLOTS,
   extractDeclaredImageSlotsFromHtml,
   finalizeDeclaredImageSlotsInHtml,
   matchPersonalAssetForImageSlot,
-  type PersonalVisualAssetCandidate,
   stageStyleReferenceImageForMedia,
   stampStreamingImageSlotIds,
 } from "./streaming-image-slots.js";
 
 export type LoomArtifactFormat = "webpage" | "presentation" | "document";
 
+export { resolveDesignSystemFromCanvasState } from "../run-tools-loom-canvas-query.js";
 export {
   computeMoodboardGroupGeometry,
   computeUpstreamProcessLayout,
@@ -100,13 +101,6 @@ export {
   type TargetUpstreamProcessState,
 } from "./canvas-process-artifacts.js";
 export {
-  buildFallbackDeckDesignMarkdown,
-  inferDeckAestheticAndTone,
-  type PreparePresentationDeckInput,
-  type PresentationPipelineResult,
-  preparePresentationDeckContext,
-} from "./presentation-pipeline.js";
-export {
   activateSlideInStreamingPreviewHtml,
   composeInFlightSlidePreviewHtml,
   extractSharedHeadStyleForBatch,
@@ -117,15 +111,6 @@ export {
   selectDedicatedSvgSlideNumbers,
   slideNeedsSvgCraft,
 } from "./deck-slide-authoring.js";
-export {
-  formatDeckBlueprintMarkdown,
-  formatSlideOutlineBlock,
-  parseDeckBlueprintMarkdown,
-  planSlideOutline,
-  type SlideOutline,
-} from "./slide-outline.js";
-
-export { resolveDesignSystemFromCanvasState } from "../run-tools-loom-canvas-query.js";
 export {
   type L1WebpageEntryResolution,
   previewFastL1WebsiteDesignSystemMatch,
@@ -141,7 +126,33 @@ export {
   normalizeReferenceImagesForL4Stream,
   toPersonalVisualAssetCandidates,
 } from "./l4-media-orchestrator.js";
+export {
+  buildFallbackDeckDesignMarkdown,
+  inferDeckAestheticAndTone,
+  type PreparePresentationDeckInput,
+  type PresentationPipelineResult,
+  preparePresentationDeckContext,
+} from "./presentation-pipeline.js";
+export {
+  formatDeckBlueprintMarkdown,
+  formatSlideOutlineBlock,
+  parseDeckBlueprintMarkdown,
+  planSlideOutline,
+  type SlideOutline,
+} from "./slide-outline.js";
 export type { PersonalVisualAssetCandidate } from "./streaming-image-slots.js";
+export type {
+  EvaluateWebpagePreflightInput,
+  EvaluateWebpagePreflightResult,
+  WebpagePreflightSkipReason,
+} from "./webpage-preflight.js";
+export {
+  buildLockedPreflightPrompt,
+  evaluateWebpagePreflight,
+  extractCanvasDesignSystemIds,
+  isOpenUiPreflightExperimentActive,
+  OPENUI_PREFLIGHT_EXPERIMENT_KEY,
+} from "./webpage-preflight.js";
 export {
   formatWebpageBlueprintMarkdown,
   formatWebpageBlueprintPromptBlock,
@@ -586,7 +597,7 @@ export function buildLoomArtifactPrompt(input: {
       [
         "应用统一工艺底线（皮肤与组件解耦，严格还原参考图，绝不乱发挥）：",
         '1. 标记与换肤：`<html>` 必须声明 `data-ui-surface="software-app"`；已绑统一 `DESIGN.md` 时原样贴入品牌 `:root` 经令牌桥接自动换肤，未绑定时严格按参考图提炼真实底色、字阶、圆角与对比度（≥ 4.5:1）写入 `:root`。',
-        "2. 有组件直接拼、没组件照参考图画：命中的标准控件直接复用下文按需切入的无样式组件 CSS 与 `data-component`；未覆盖的特色区标 `data-component=\"Custom:...\"` 并忠实还原参考图样式，绝不擅自加参考图没有的边框、角标或原生丑 `<select>`。",
+        '2. 有组件直接拼、没组件照参考图画：命中的标准控件直接复用下文按需切入的无样式组件 CSS 与 `data-component`；未覆盖的特色区标 `data-component="Custom:..."` 并忠实还原参考图样式，绝不擅自加参考图没有的边框、角标或原生丑 `<select>`。',
         mediaNote,
         '4. 真交互与图标预水合：导航切换、实时搜索筛选、右侧滑出详情抽屉（Esc 关闭）与 Toast 全部写通真实 JS 状态；静态图标用 `<i data-loom-icon="lucide:...">`，JS 动态渲染图标必须克隆静态 `<template>` 预水合 SVG，严禁在 `<script>` 字符串里写未水合 `<i data-loom-icon>` 或 Emoji 图标。',
       ].join("\n"),
@@ -1094,7 +1105,10 @@ export async function runStreamingHtmlArtifactGeneration(
       resolvedImages,
       pendingImageSpecs,
       isPresentation
-        ? { activateLatestSlide: true, ...(plannedTotalSlides ? { totalSlides: plannedTotalSlides } : {}) }
+        ? {
+            activateLatestSlide: true,
+            ...(plannedTotalSlides ? { totalSlides: plannedTotalSlides } : {}),
+          }
         : undefined,
     );
     if (!previewHtml) return;

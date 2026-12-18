@@ -423,16 +423,8 @@ type StepCategory = NonNullable<ToolStep["category"]>;
  * (such as the skill name or MCP connector name) so step rows and receipts need no fragile regexes.
  */
 const DESIGNPOD_SKILL_TOOLS = new Set(["loom_skills"]);
-const DESIGNPOD_WEB_TOOLS = new Set([
-  "loom_browser",
-  "loom_user_chrome",
-  "loom_inspiration",
-]);
-const DESIGNPOD_WORKFLOW_TOOLS = new Set([
-  "loom_app_cli",
-  "loom_workflow",
-  "loom_notification",
-]);
+const DESIGNPOD_WEB_TOOLS = new Set(["loom_browser", "loom_user_chrome", "loom_inspiration"]);
+const DESIGNPOD_WORKFLOW_TOOLS = new Set(["loom_app_cli", "loom_workflow", "loom_notification"]);
 const DESIGNPOD_FILE_TOOLS = new Set(["loom_doc", "loom_library"]);
 const DESIGNPOD_CANVAS_TOOLS = new Set([
   "loom_canvas_query",
@@ -593,12 +585,9 @@ const DESIGNPOD_ACTION_SUFFIX: Readonly<Record<string, Record<string, string>>> 
     export: "导出文档/表格",
   },
   loom_whiteboard: {
+    draw: "绘制白板",
+    edit: "编辑白板",
     inspect: "查看白板元素",
-    draw_flowchart: "绘制流程图",
-    draw_mindmap: "绘制思维导图",
-    add_elements: "添加白板元素",
-    update_element: "修改白板元素",
-    delete_elements: "删除白板元素",
     clear: "清空白板",
   },
   loom_user_chrome: {
@@ -691,7 +680,10 @@ export function formatLoomToolStepLabel(
       if (kind === "video") return "媒体创作 · 视频";
       if (kind === "music" || kind === "audio") return "媒体创作 · 配乐";
     }
-    if ((lower === "loom_webpage" || lower === "loom_slides" || lower === "loom_doc") && action === "export") {
+    if (
+      (lower === "loom_webpage" || lower === "loom_slides" || lower === "loom_doc") &&
+      action === "export"
+    ) {
       const format = readLoomArgString(args, "format")?.toUpperCase();
       if (format) return `${base} · 导出 ${format}`;
     }

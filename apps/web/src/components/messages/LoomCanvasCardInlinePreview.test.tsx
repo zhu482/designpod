@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { DESIGNPOD_REASONING_SAVED_EVENT } from "@designpod/canvas-host/html-thumbnail";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import type { Root } from "react-dom/client";
@@ -675,6 +676,320 @@ describe("LoomCanvasCardInlinePreview", () => {
     expect(resolveCanvasCardPreview(state, "sb-with-shot", "bot-1")).toMatchObject({
       kind: "storyboard",
       thumbnailUrl: "/api/loom/files/agent/bot-1/outputs/images/shot-1.png",
+    });
+  });
+
+  it("renders a full-width whiteboard diagram preview card with lightbox zoom and canvas locate", async () => {
+    const onOpenCanvasCard = vi.fn();
+    const boardJson = JSON.stringify({
+      format: "loom-whiteboard-v3",
+      title: "2026 年终述职逻辑图",
+      updatedAt: "2026-12-18T12:00:00.000Z",
+      children: [
+        {
+          id: "n1",
+          type: "geometry",
+          shape: "roundRectangle",
+          points: [
+            [80, 80],
+            [240, 140],
+          ],
+          fill: "#ffffff",
+          strokeColor: "#18181b",
+          text: { children: [{ text: "底层方法支撑" }] },
+        },
+        {
+          id: "a1",
+          type: "arrow-line",
+          strokeColor: "#78716c",
+          points: [
+            [240, 110],
+            [320, 110],
+          ],
+        },
+      ],
+      stats: {
+        notes: 0,
+        mindmaps: 0,
+        shapes: 1,
+        connectors: 1,
+        frames: 0,
+        links: 0,
+        attachments: 0,
+        drawings: 0,
+      },
+    });
+
+    vi.spyOn(loomProjectsApi, "getCanvasState").mockResolvedValue({
+      revision: 3,
+      state: {
+        workbenchBasicNodes: [
+          {
+            id: "sketch-1",
+            kind: "sketch",
+            title: "2026 年终述职逻辑图",
+            projectFilePath: "outputs/whiteboards/review.reasoning.json",
+            updatedAt: "2026-12-18T12:00:00.000Z",
+          },
+        ],
+      },
+    });
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(boardJson, { status: 200, headers: { "content-type": "application/json" } }),
+    );
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    act(() =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <LoomCanvasNavigationProvider
+            agentId="bot-chief"
+            activeProjectId="proj-1"
+            onOpenCanvasCard={onOpenCanvasCard}
+          >
+            <LoomCanvasCardInlinePreview
+              cardRef={{ projectId: "proj-1", cardId: "sketch-1" }}
+              label="2026 年终述职逻辑图"
+            />
+          </LoomCanvasNavigationProvider>
+        </QueryClientProvider>,
+      ),
+    );
+
+    const img = await vi.waitFor(() => {
+      const el = container.querySelector<HTMLImageElement>("img");
+      if (!el?.getAttribute("src")?.startsWith("data:image/svg+xml")) {
+        throw new Error("waiting for whiteboard vector SVG preview");
+      }
+      return el;
+    });
+    expect(img).toBeTruthy();
+
+    const card = container.querySelector<HTMLElement>('[data-testid="loom-canvas-inline-card"]');
+    expect(card?.dataset.cardKind).toBe("sketch");
+    expect(card?.textContent).toContain("2026 年终述职逻辑图");
+
+    // Clicking the preview stage opens MediaLightbox
+    act(() => {
+      container
+        .querySelector<HTMLButtonElement>('button[aria-label="Preview 2026 年终述职逻辑图"]')
+        ?.click();
+    });
+    const dialog = document.querySelector('[role="dialog"]');
+    expect(dialog).not.toBeNull();
+    expect(dialog?.querySelector("img")?.getAttribute("src")).toMatch(/^data:image\/svg\+xml/);
+    expect(dialog?.querySelector<HTMLAnchorElement>("a[download]")?.getAttribute("download")).toBe(
+      "2026 年终述职逻辑图.svg",
+    );
+
+    // Close dialog via View on canvas
+    const locateButton = [...dialog!.querySelectorAll("button")].find((btn) =>
+      btn.textContent?.includes("View on canvas"),
+    );
+    act(() => locateButton?.click());
+    expect(onOpenCanvasCard).toHaveBeenCalledWith({ projectId: "proj-1", cardId: "sketch-1" });
+  });
+
+  it("refreshes chat whiteboard preview on manual editor save and clears when emptied", async () => {
+    const boardPath = "outputs/whiteboards/review.reasoning.json";
+    let currentBoardJson = JSON.stringify({
+      format: "loom-whiteboard-v3",
+      title: "手动编辑白板",
+      updatedAt: "2026-12-18T12:00:00.000Z",
+      previewPngPath: ".loom/reasoning-cache/review.png",
+      children: [
+        {
+          id: "n1",
+          type: "geometry",
+          shape: "roundRectangle",
+          points: [
+            [80, 80],
+            [240, 140],
+          ],
+          text: { children: [{ text: "旧内容" }] },
+        },
+      ],
+      stats: {
+        notes: 0,
+        mindmaps: 0,
+        shapes: 1,
+        connectors: 0,
+        frames: 0,
+        links: 0,
+        attachments: 0,
+        drawings: 0,
+      },
+    });
+
+    vi.spyOn(loomProjectsApi, "getCanvasState").mockResolvedValue({
+      revision: 3,
+      state: {
+        workbenchBasicNodes: [
+          {
+            id: "sketch-edit",
+            kind: "sketch",
+            title: "手动编辑白板",
+            projectFilePath: boardPath,
+            previewPngPath: ".loom/reasoning-cache/review.png",
+          },
+        ],
+      },
+    });
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      async () =>
+        new Response(currentBoardJson, {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+    );
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    act(() =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <LoomCanvasNavigationProvider
+            agentId="bot-chief"
+            activeProjectId="proj-1"
+            onOpenCanvasCard={undefined}
+          >
+            <LoomCanvasCardInlinePreview
+              cardRef={{ projectId: "proj-1", cardId: "sketch-edit" }}
+              label="手动编辑白板"
+            />
+          </LoomCanvasNavigationProvider>
+        </QueryClientProvider>,
+      ),
+    );
+
+    const initialImg = await vi.waitFor(() => {
+      const el = container.querySelector<HTMLImageElement>("img");
+      if (!el?.getAttribute("src")?.includes("?rev=")) {
+        throw new Error("waiting for cache-busted png preview");
+      }
+      return el;
+    });
+    const initialSrc = initialImg.getAttribute("src")!;
+
+    // 1. User manually edits whiteboard in PlaitWhiteboard and saves a new PNG
+    currentBoardJson = JSON.stringify({
+      format: "loom-whiteboard-v3",
+      title: "手动编辑白板",
+      updatedAt: "2026-12-18T12:05:00.000Z",
+      previewPngPath: ".loom/reasoning-cache/review.png",
+      children: [
+        {
+          id: "n1",
+          type: "geometry",
+          shape: "roundRectangle",
+          points: [
+            [80, 80],
+            [240, 140],
+          ],
+          text: { children: [{ text: "新内容" }] },
+        },
+        {
+          id: "n2",
+          type: "geometry",
+          shape: "roundRectangle",
+          points: [
+            [300, 80],
+            [440, 140],
+          ],
+          text: { children: [{ text: "新增节点" }] },
+        },
+      ],
+      stats: {
+        notes: 0,
+        mindmaps: 0,
+        shapes: 2,
+        connectors: 0,
+        frames: 0,
+        links: 0,
+        attachments: 0,
+        drawings: 0,
+      },
+    });
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent(DESIGNPOD_REASONING_SAVED_EVENT, {
+          detail: {
+            agentId: "bot-chief",
+            path: boardPath,
+            previewPngPath: ".loom/reasoning-cache/review.png",
+            previewUpdated: true,
+            previewCleared: false,
+            isEmpty: false,
+            aiContextPath: ".loom/reasoning-cache/review.md",
+            updatedAt: "2026-12-18T12:05:00.000Z",
+            stats: {
+              notes: 0,
+              mindmaps: 0,
+              shapes: 2,
+              connectors: 0,
+              frames: 0,
+              links: 0,
+              attachments: 0,
+              drawings: 0,
+            },
+          },
+        }),
+      );
+    });
+
+    await vi.waitFor(() => {
+      const nextSrc = container.querySelector<HTMLImageElement>("img")?.getAttribute("src");
+      expect(nextSrc).toBeTruthy();
+      expect(nextSrc).not.toBe(initialSrc);
+    });
+
+    // 2. User clears all elements inside PlaitWhiteboard -> chat card must drop stale preview
+    currentBoardJson = JSON.stringify({
+      format: "loom-whiteboard-v3",
+      title: "手动编辑白板",
+      updatedAt: "2026-12-18T12:06:00.000Z",
+      children: [],
+      stats: {
+        notes: 0,
+        mindmaps: 0,
+        shapes: 0,
+        connectors: 0,
+        frames: 0,
+        links: 0,
+        attachments: 0,
+        drawings: 0,
+      },
+    });
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent(DESIGNPOD_REASONING_SAVED_EVENT, {
+          detail: {
+            agentId: "bot-chief",
+            path: boardPath,
+            previewPngPath: "",
+            previewUpdated: false,
+            previewCleared: true,
+            isEmpty: true,
+            aiContextPath: ".loom/reasoning-cache/review.md",
+            updatedAt: "2026-12-18T12:06:00.000Z",
+            stats: {
+              notes: 0,
+              mindmaps: 0,
+              shapes: 0,
+              connectors: 0,
+              frames: 0,
+              links: 0,
+              attachments: 0,
+              drawings: 0,
+            },
+          },
+        }),
+      );
+    });
+
+    await vi.waitFor(() => {
+      expect(container.querySelector("img")).toBeNull();
     });
   });
 });

@@ -1010,4 +1010,151 @@ describe("presentation-pipeline", () => {
     expect(typoHeadings).toHaveLength(1);
     expect(res.deckDesignSystem?.markdown).not.toContain("Playfair Display");
   });
+
+  it("passes non-empty cleaned semantic q for EVERY slide (dataviz + slides) and executes slide searches in parallel", async () => {
+    const datavizQueries: Array<string | undefined> = [];
+    const slideQueries: Array<string | undefined> = [];
+    let inFlight = 0;
+    let maxConcurrent = 0;
+
+    const trackedDelay = async () => {
+      inFlight += 1;
+      maxConcurrent = Math.max(maxConcurrent, inFlight);
+      await new Promise((r) => setTimeout(r, 25));
+      inFlight -= 1;
+    };
+
+    const inspSvc = {
+      ...makeMockInspirationService(),
+      searchDatavizInspirationAsync: vi.fn(async (input: { q?: string; category?: string }) => {
+        datavizQueries.push(input.q);
+        await trackedDelay();
+        return {
+          items: [
+            makeItem(
+              `dataviz:${datavizQueries.length}`,
+              input.category ?? "架构与流程图",
+              `图表 ${input.q ?? ""}`,
+              "极简数据",
+            ),
+            makeItem(
+              `dataviz:${datavizQueries.length}:b`,
+              input.category ?? "架构与流程图",
+              `备用图表 ${input.q ?? ""}`,
+              "极简数据",
+            ),
+          ],
+          total: 2,
+          facets: { categories: [], styles: [], tones: [] },
+        };
+      }),
+      searchSlidesInspirationAsync: vi.fn(async (input: { q?: string; category?: string }) => {
+        slideQueries.push(input.q);
+        await trackedDelay();
+        return {
+          items: [
+            makeItem(
+              `slides:${slideQueries.length}`,
+              input.category ?? "要点 / Bento 卡片",
+              `版式 ${input.q ?? ""}`,
+              "当代编辑社论",
+            ),
+            makeItem(
+              `slides:${slideQueries.length}:b`,
+              input.category ?? "要点 / Bento 卡片",
+              `备用版式 ${input.q ?? ""}`,
+              "当代编辑社论",
+            ),
+          ],
+          total: 2,
+          facets: { categories: [], styles: [], tones: [] },
+        };
+      }),
+    } as unknown as LoomInspirationService;
+
+    const outlineJson = JSON.stringify({
+      mode: "balanced",
+      storyline: "AI 算力架构演进",
+      titleGrammar: "claim",
+      slides: [
+        {
+          role: "cover",
+          archetype: "mono-statement",
+          rhythm: "anchor",
+          title: "新一代光子计算架构",
+          coreMessage: "突破铜互连能耗墙",
+          visualAnchor: "极简激光折射主视觉",
+          items: [],
+          image: "",
+        },
+        {
+          role: "trend",
+          archetype: "chart-focus",
+          rhythm: "dense",
+          title: "推理延迟同比下降 84%",
+          coreMessage: "每瓦特吞吐跃升 6 倍",
+          visualAnchor: "折线与柱状双轴趋势图",
+          items: [{ label: "P99 延迟", detail: "12ms" }],
+          image: "",
+        },
+        {
+          role: "breakdown",
+          archetype: "split-asymmetric",
+          rhythm: "dense",
+          title: "三大硬件解耦支柱",
+          coreMessage: "光互联 + 存算一体 + 液冷机柜",
+          visualAnchor: "三张 Bento 卡片拆解",
+          items: [{ label: "光互联", detail: "1.6Tbps" }],
+          image: "",
+        },
+        {
+          role: "closing",
+          archetype: "closing-action",
+          rhythm: "anchor",
+          title: "Q4 启动集群试点",
+          coreMessage: "联合三大数据中心落地",
+          visualAnchor: "三步行动卡",
+          items: [],
+          image: "",
+        },
+      ],
+    });
+
+    const runtime = {
+      async *run(req: { instructions: string }) {
+        if (req.instructions.includes("presentation strategist")) {
+          yield { type: "text", text: outlineJson };
+          yield { type: "done", text: outlineJson };
+          return;
+        }
+        yield {
+          type: "done",
+          text: "# Deck DESIGN.md\n```css\n:root { --bg: #FAF8F4; --ink: #141414; --accent: #C83E2B; }\n```",
+        };
+      },
+    };
+
+    const res = await preparePresentationDeckContext({
+      runtime: runtime as unknown as AgentRuntime,
+      runModel: { provider: "openai", id: "gpt-5", apiKey: "test" } as AgentRunModel,
+      botId: "chief",
+      spaceId: "space-1",
+      userId: "user-1",
+      title: "新一代光子计算架构",
+      prompt: "做一份光子计算技术白皮书 PPT",
+      inspirationService: inspSvc,
+      enableOutlineInTests: true,
+      enablePipelineLlmInTests: true,
+    });
+
+    expect(datavizQueries.length).toBeGreaterThanOrEqual(1);
+    expect(slideQueries.length).toBeGreaterThanOrEqual(2);
+    for (const q of [...datavizQueries, ...slideQueries]) {
+      expect(typeof q).toBe("string");
+      expect((q ?? "").trim().length).toBeGreaterThan(2);
+    }
+    // Concurrent parallel execution across slides (at least 2 searches overlap in flight)
+    expect(maxConcurrent).toBeGreaterThanOrEqual(2);
+    expect(res.structureRefCount).toBe(4);
+  });
 });

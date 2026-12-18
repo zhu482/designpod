@@ -17,197 +17,34 @@ import type { LoomImageTreatment } from "@designpod/studio-engine/web-design";
 import { loadSlidesSvgCraftDirective } from "@designpod/studio-engine/web-design";
 import { normalizeReferenceImageForModel } from "../../../media/tool-result-image.js";
 import type { ArtifactImageSpec } from "./artifact-generation-engine.js";
+import {
+  extractValidStandaloneSlideSvg,
+  MAX_DEDICATED_SVG_SLIDES_PER_DECK,
+  resolveSlideSvgSlotSpec,
+  runDedicatedPrecisionSvgPass,
+  type SlideSvgSlotSpec,
+  selectDedicatedSvgSlideNumbers,
+  slideNeedsSvgCraft,
+} from "./deck-svg-precision.js";
 import type { GeneratedImageSurfaceReport } from "./image-surface-probe.js";
 import { formatImageSurfaceDirective } from "./image-surface-probe.js";
 import type { ComplexSlideStructureRef } from "./presentation-pipeline.js";
 import type { SlideOutline, SlideOutlineSlide } from "./slide-outline.js";
 
+export {
+  extractValidStandaloneSlideSvg,
+  MAX_DEDICATED_SVG_SLIDES_PER_DECK,
+  selectDedicatedSvgSlideNumbers,
+  slideNeedsSvgCraft,
+};
+
 export const DECK_SHARED_CSS_MAX_CHARS = 14_000;
 export const DECK_PARALLEL_MIN_SLIDES = 4;
-export const DECK_PARALLEL_CONCURRENCY = 6;
-export const MAX_DEDICATED_SVG_SLIDES_PER_DECK = 2;
+export const DECK_PARALLEL_CONCURRENCY = 8;
 export const PER_SLIDE_IMAGE_WAIT_MS = 25_000;
 const PARALLEL_SLIDE_STREAM_THROTTLE_MS = 320;
 const PARALLEL_SLIDE_SPOTLIGHT_DWELL_MS = 900;
 const PARALLEL_SLIDE_MIN_LIVE_BODY_CHARS = 60;
-
-const SVG_CRAFT_ROLES = new Set<SlideOutlineSlide["role"]>([
-  "metrics",
-  "comparison",
-  "process",
-  "trend",
-  "breakdown",
-]);
-
-const SVG_CRAFT_ARCHETYPES = new Set<SlideOutlineSlide["archetype"]>([
-  "chart-focus",
-  "timeline-rail",
-  "hub-spoke",
-  "matrix-2x2",
-  "layered-stack",
-  "compare-columns",
-  "kpi-band",
-  "big-number",
-]);
-
-const SVG_CRAFT_CUE_RE =
-  /图表|折线|柱状|面积|桑基|漏斗|雷达|热力|散点|时间轴|路线图|架构|流程|拓扑|等距|剖面|对比|矩阵|层级|机制|演变|演进|chart|diagram|timeline|workflow|architecture|isometric|matrix|sankey|funnel|stack/i;
-
-const SVG_CRAFT_REF_CATEGORIES = new Set<string>([
-  "架构 / 流程拆解",
-  "路线图 / 时间轴",
-  "数据图表",
-  "对比 / 矩阵",
-]);
-
-const ULTRA_COMPLEX_ARCH_ARCHETYPES = new Set<SlideOutlineSlide["archetype"]>([
-  "layered-stack",
-  "hub-spoke",
-]);
-
-const ULTRA_COMPLEX_SVG_CATEGORIES = new Set<string>([
-  "架构与流程图",
-  "组合信息图",
-  "架构 / 流程拆解",
-]);
-
-const ULTRA_COMPLEX_SVG_CUE_RE =
-  /架构|拓扑|分层|系统链路|泳道|桑基|等距|剖面|治理架构|核心引擎|流水线|architecture|topology|sankey|isometric|pipeline/i;
-
-/**
- * Decides whether a single slide should receive the inline SVG handbook (`slides-svg-craft.md`).
- */
-export function slideNeedsSvgCraft(
-  slide: SlideOutlineSlide,
-  structureRefOrFlag: boolean | ComplexSlideStructureRef | undefined = false,
-): boolean {
-  if (slide.role === "cover" || slide.role === "closing" || slide.role === "image") {
-    return false;
-  }
-  if (slide.image?.trim() && slide.role !== "metrics" && slide.role !== "trend") {
-    return false;
-  }
-  if (typeof structureRefOrFlag === "boolean") {
-    if (structureRefOrFlag) return true;
-  } else if (structureRefOrFlag) {
-    if (
-      structureRefOrFlag.sourceKind === "dataviz" ||
-      SVG_CRAFT_REF_CATEGORIES.has(structureRefOrFlag.item.category ?? "")
-    ) {
-      return true;
-    }
-  }
-  if (SVG_CRAFT_ROLES.has(slide.role)) return true;
-  if (SVG_CRAFT_ARCHETYPES.has(slide.archetype)) return true;
-  const text = `${slide.title} ${slide.coreMessage} ${slide.visualAnchor ?? ""}`;
-  return SVG_CRAFT_CUE_RE.test(text);
-}
-
-/**
- * Caps standalone pre-authored SVG passes to at most `maxCount` (default 2) ultra-complex
- * architecture/composite-infographic slides per deck. Ordinary KPI/bar/line/comparison/timeline
- * slides author cleanly in 1 single pass with their matched reference + `slides-svg-craft.md`.
- */
-export function selectDedicatedSvgSlideNumbers(
-  outline: SlideOutline,
-  structureRefsBySlide?: ReadonlyMap<number, ComplexSlideStructureRef>,
-  maxCount = MAX_DEDICATED_SVG_SLIDES_PER_DECK,
-): Set<number> {
-  const candidates: Array<{ readonly slideNumber: number; readonly priority: number }> = [];
-  for (let i = 1; i < outline.slides.length; i += 1) {
-    const slideNumber = i + 1;
-    const slide = outline.slides[i];
-    if (!slide) continue;
-    const structureRef = structureRefsBySlide?.get(slideNumber);
-    if (!slideNeedsSvgCraft(slide, structureRef)) continue;
-
-    let priority = 0;
-    if (ULTRA_COMPLEX_ARCH_ARCHETYPES.has(slide.archetype)) priority += 3;
-    if (structureRef && ULTRA_COMPLEX_SVG_CATEGORIES.has(structureRef.item.category ?? "")) {
-      priority += 2;
-    }
-    const text = `${slide.title} ${slide.coreMessage} ${slide.visualAnchor ?? ""}`;
-    if (ULTRA_COMPLEX_SVG_CUE_RE.test(text)) priority += 2;
-    if (priority >= 2) {
-      candidates.push({ slideNumber, priority });
-    }
-  }
-  candidates.sort((a, b) => b.priority - a.priority || a.slideNumber - b.slideNumber);
-  return new Set(candidates.slice(0, maxCount).map((c) => c.slideNumber));
-}
-
-const STANDALONE_SVG_INSTRUCTIONS = [
-  "You are a Principal Editorial Data-Visualization & Vector Architecture Illustrator (Pentagram / The Economist / Apple Keynote). You have NO tools.",
-  "Output ONLY one raw, borderless, self-contained inline `<svg ...>...</svg>` element matching the locked `Deck DESIGN.md` `:root` palette — zero markdown fences, zero prose.",
-  'Include `data-loom-chart="1"` or `data-loom-diagram="1"` plus exact `viewBox="0 0 W H"`. Prefix EVERY `<defs>` ID with the required `sN-` prefix.',
-  "No outer card border `<rect>` around the SVG; fill 84–92% of the viewBox cleanly; all text >=12px with >=24px inset and zero overlap; on-line labels sit over opaque canvas-matched `<rect>`; never duplicate the slide title inside the `<svg>`; never hand-draw maps, ruins, portraits, or cartoon doodles.",
-].join("\n");
-
-function stripDuplicateTitleTextsFromSvg(svg: string, slideTitle?: string): string {
-  if (!slideTitle || slideTitle.trim().length < 3) return svg;
-  const normTitle = slideTitle.replace(/[\s，。！？：；、|｜·\-—/]+/g, "").toLowerCase();
-  if (normTitle.length < 3) return svg;
-  return svg.replace(
-    /<text\b([^>]*)>([\s\S]*?)<\/text>/gi,
-    (full, attrs: string, inner: string) => {
-      const plain = inner
-        .replace(/<[^>]+>/g, "")
-        .replace(/[\s，。！？：；、|｜·\-—/]+/g, "")
-        .toLowerCase();
-      if (plain.length < 3) return full;
-      const yMatch = /\by\s*=\s*["'](\d+(?:\.\d+)?)["']/i.exec(attrs);
-      const fsMatch = /\bfont-size\s*=\s*["'](\d+(?:\.\d+)?)["']/i.exec(attrs);
-      const yVal = yMatch ? Number.parseFloat(yMatch[1]!) : 999;
-      const fsVal = fsMatch ? Number.parseFloat(fsMatch[1]!) : 14;
-      const overlapsTitle =
-        plain === normTitle ||
-        (plain.length >= 4 &&
-          normTitle.includes(plain) &&
-          plain.length / normTitle.length >= 0.45) ||
-        (normTitle.length >= 4 && plain.includes(normTitle));
-      if (overlapsTitle && (yVal <= 145 || fsVal >= 22)) {
-        return "";
-      }
-      return full;
-    },
-  );
-}
-
-/** Extracts and validates a balanced, high-craft standalone `<svg>` block from a dedicated SVG pass. */
-export function extractValidStandaloneSlideSvg(
-  rawText: string,
-  slideNumber: number,
-  slideTitle?: string,
-): string | null {
-  const cleaned = rawText
-    .replace(/^```(?:svg|xml|html)?\s*\r?\n/i, "")
-    .replace(/\r?\n```$/i, "")
-    .trim();
-  const match = /<svg\b[^>]*>[\s\S]*?<\/svg>/i.exec(cleaned);
-  if (!match) return null;
-  let svg = match[0].trim();
-  const opens = (svg.match(/<svg\b/gi) ?? []).length;
-  const closes = (svg.match(/<\/svg>/gi) ?? []).length;
-  if (opens !== 1 || closes !== 1) return null;
-  if (!/\bviewBox\s*=\s*["'][^"']+["']/i.test(svg)) return null;
-  const hasDefs = /<defs\b[\s\S]*?<\/defs>/i.test(svg);
-  const primitiveCount = (
-    svg.match(/<(?:path|rect|circle|ellipse|polygon|polyline|line)\b/gi) ?? []
-  ).length;
-  if (!hasDefs || primitiveCount < 6) return null;
-  if (!/\bdata-loom-(?:chart|diagram)\s*=/i.test(svg)) {
-    svg = svg.replace(/^<svg\b/i, `<svg data-loom-diagram="1"`);
-  }
-  svg = svg.replace(/^<svg\b([^>]*)>/i, (_m, rawAttrs: string) => {
-    const cleanedAttrs = rawAttrs
-      .replace(/\s+\b(?:width|height)\s*=\s*["'][^"']*["']/gi, "")
-      .replace(/\s+\bpreserveAspectRatio\s*=\s*["'][^"']*["']/gi, "");
-    return `<svg${cleanedAttrs} width="100%" height="100%" preserveAspectRatio="xMidYMid meet">`;
-  });
-  svg = stripDuplicateTitleTextsFromSvg(svg, slideTitle);
-  void slideNumber;
-  return svg;
-}
 
 export function buildImageTreatmentCssGuidance(
   treatment: LoomImageTreatment | undefined,
@@ -661,7 +498,7 @@ function buildCompactRhythmHint(slide: SlideOutlineSlide): string {
   return '<slide-rhythm mode="dense">繁在图、简在框 · 可视化/解析页：留白 35%–45%，正文 ≤145 字，图表直接落底不套外框，外层仅主标题 + 1 句核心洞察 + 2–3 条无框短要点。</slide-rhythm>';
 }
 
-function buildSingleDeckSlidePrompt(input: {
+export function buildSingleDeckSlidePrompt(input: {
   readonly slideNumber: number;
   readonly totalSlides: number;
   readonly title: string;
@@ -676,6 +513,7 @@ function buildSingleDeckSlidePrompt(input: {
   readonly needsSvgCraft: boolean;
   readonly svgCraftDirective?: string;
   readonly preAuthoredSvg?: string;
+  readonly preAuthoredSvgSlotSpec?: SlideSvgSlotSpec;
   readonly imageSurfaceReport?: GeneratedImageSurfaceReport;
   readonly attachedImageLabels?: readonly string[];
 }): string {
@@ -728,7 +566,9 @@ function buildSingleDeckSlidePrompt(input: {
   const preAuthoredSvgBlock = input.preAuthoredSvg
     ? [
         "<pre-authored-slide-svg>",
-        "以下为独立 SVG 精绘通道生成的出版级 `<svg>`，请原样完整嵌入主视觉区（不要删简 `<defs>`），同时在真实 HTML 层保留清晰标题与结论：",
+        input.preAuthoredSvgSlotSpec
+          ? `以下为独立高精 SVG 通道按本页画幅契约（${input.preAuthoredSvgSlotSpec.layoutHint}）生成的出版级 \`<svg>\`：请原样完整嵌入主视觉容器（容器使用 \`aspect-ratio: ${input.preAuthoredSvgSlotSpec.aspectCss}; width: 100%; max-height: ${input.preAuthoredSvgSlotSpec.height + 40}px;\`，确保 1:1 铺满不二次缩糊、不删简 \`<defs>\` 与四层 \`<g>\`），并在真实 HTML 层保留清晰单行标题与核心结论：`
+          : "以下为独立 SVG 精绘通道生成的出版级 `<svg>`，请原样完整嵌入主视觉区（不要删简 `<defs>`），同时在真实 HTML 层保留清晰标题与结论：",
         input.preAuthoredSvg,
         "</pre-authored-slide-svg>",
       ].join("\n")
@@ -855,8 +695,8 @@ const SINGLE_SLIDE_SYSTEM_INSTRUCTIONS = [
 ].join("\n");
 
 /**
- * Runs Slides `2..N` in parallel (`CONCURRENCY = 6`) with per-slide non-blocking image awaiting
- * and selective standalone SVG pre-authoring (capped at <=2 ultra-complex slides per deck).
+ * Runs Slides `2..N` in parallel (`CONCURRENCY = 8`) with per-slide non-blocking image awaiting
+ * and standalone precision SVG pre-authoring (bounded per-slide timeout + 0ms quality gate).
  */
 export async function runParallelDeckSlidesAuthoring(
   input: RunParallelDeckSlidesInput,
@@ -955,90 +795,40 @@ export async function runParallelDeckSlidesAuthoring(
       }
     }
 
-    // Selective standalone SVG pre-authoring ONLY for <=2 ultra-complex architecture/composite slides.
+    // Dedicated precision SVG lane (visual-first chart/diagram slides, bounded timeout + 0ms
+    // quality gate + at most 1 retry, running concurrently with image & text slides).
     let preAuthoredSvg: string | undefined;
+    let preAuthoredSvgSlotSpec: SlideSvgSlotSpec | undefined;
     const shouldRunDedicatedSvgPass =
       dedicatedSvgSlides.has(slideNumber) &&
       Boolean(svgCraftDirective) &&
       (!process.env.VITEST || Boolean(input.enableDedicatedSvgInTests)) &&
       !input.signal?.aborted;
     if (shouldRunDedicatedSvgPass) {
-      const svgRunId = `${input.genRunId}-s${slideNumber}-svg`;
-      const isChart =
-        slide.role === "metrics" ||
-        slide.role === "trend" ||
-        slide.archetype === "chart-focus" ||
-        structureRef?.sourceKind === "dataviz";
-      const targetViewBox =
-        slide.archetype === "layered-stack" || slide.archetype === "timeline-rail"
-          ? "0 0 1120 420"
-          : "0 0 760 440";
-      const refDescEn = (structureRef?.item as { descriptionEn?: string } | undefined)?.descriptionEn;
-      const svgPrompt = [
-        `【独立 SVG 矢量精工任务 · 第 ${slideNumber} 页】`,
-        `目标属性：\`${isChart ? 'data-loom-chart="1"' : 'data-loom-diagram="1"'}\` | \`viewBox="${targetViewBox}"\` | \`<defs>\` ID 前缀：\`s${slideNumber}-\``,
-        `标题：${slide.title} | 核心论点：${slide.coreMessage}`,
-        slide.visualAnchor ? `视觉构想：${slide.visualAnchor}` : "",
-        structureBlueprint ? `结构指引：${structureBlueprint}` : "",
-        slide.items.length > 0
-          ? `要点：\n${slide.items.map((it, idx) => `${idx + 1}. ${it.label}：${it.detail}`).join("\n")}`
-          : "",
-        input.designSystemMarkdown?.trim()
-          ? `<deck-design-md>\n${input.designSystemMarkdown.trim().slice(0, 2600)}\n</deck-design-md>`
-          : "",
-        `<slides-svg-craft-directive>\n${svgCraftDirective}\n</slides-svg-craft-directive>`,
-        structureRef
-          ? `附带可视化参考（${structureRef.item.title}）：${refDescEn ?? structureRef.item.description ?? ""} — 还原细节几何，配色 100% 映射为 Deck DESIGN.md \`:root\`。`
-          : "",
-        "请直接输出唯一一段完整的 `<svg ...>...</svg>`（无围栏、无外边框矩形、无重复页标题、文字 ≥12px 且零重叠）。",
-      ]
-        .filter(Boolean)
-        .join("\n\n");
-      try {
-        const effectiveSvgModel: AgentRunModel =
-          input.runModel.provider === "grok-cli" && !input.runModel.thinkingLevel
-            ? { ...input.runModel, thinkingLevel: "low" }
-            : input.runModel;
-        const svgChunks: string[] = [];
-        let svgDone: string | undefined;
-        for await (const event of input.runtime.run(
-          {
-            botId: input.botId,
-            threadId: svgRunId,
-            runId: svgRunId,
-            model: effectiveSvgModel,
-            instructions: STANDALONE_SVG_INSTRUCTIONS,
-            prompt: svgPrompt,
-            ...(normalizedStructRefImg ? { currentTurnImages: [normalizedStructRefImg] } : {}),
-            history: [],
-            tools: [],
-            allowSilentEmpty: false,
-            usageOperationKind: "answer",
-          },
-          {
-            operationId: svgRunId,
-            traceId: input.traceId ?? svgRunId,
-            spaceId: input.spaceId,
-            userId: input.userId,
-            botId: input.botId,
-            runId: svgRunId,
-            ...(input.signal ? { signal: input.signal } : {}),
-          },
-        )) {
-          input.onActivity?.();
-          if (event.type === "text" && event.text) svgChunks.push(event.text);
-          else if (event.type === "done" && typeof event.text === "string" && event.text.trim()) {
-            svgDone = event.text;
-          }
-        }
-        const rawSvg = svgChunks.join("").trim() || (svgDone ?? "").trim();
-        const validated = extractValidStandaloneSlideSvg(rawSvg, slideNumber, slide.title);
-        if (validated) preAuthoredSvg = validated;
-      } catch (err) {
-        getLogger().warn("loom_artifact.deck_dedicated_svg_fallback", {
-          slideNumber,
-          error: err instanceof Error ? err.message : String(err),
-        });
+      const slotSpec = resolveSlideSvgSlotSpec(slide, structureRef);
+      const svgResult = await runDedicatedPrecisionSvgPass({
+        runtime: input.runtime,
+        runModel: input.runModel,
+        botId: input.botId,
+        spaceId: input.spaceId,
+        userId: input.userId,
+        ...(input.traceId ? { traceId: input.traceId } : {}),
+        genRunId: input.genRunId,
+        slideNumber,
+        slide,
+        slotSpec,
+        ...(input.designSystemMarkdown ? { designSystemMarkdown: input.designSystemMarkdown } : {}),
+        sharedCss,
+        ...(structureBlueprint ? { structureBlueprint } : {}),
+        ...(structureRef ? { structureRef } : {}),
+        ...(normalizedStructRefImg ? { normalizedStructRefImg } : {}),
+        ...(svgCraftDirective ? { svgCraftDirective } : {}),
+        ...(input.signal ? { signal: input.signal } : {}),
+        ...(input.onActivity ? { onActivity: input.onActivity } : {}),
+      });
+      if (svgResult.svg) {
+        preAuthoredSvg = svgResult.svg;
+        preAuthoredSvgSlotSpec = svgResult.slotSpec;
       }
     }
 
@@ -1059,6 +849,7 @@ export async function runParallelDeckSlidesAuthoring(
       needsSvgCraft: needsSvg,
       ...(needsSvg && svgCraftDirective ? { svgCraftDirective } : {}),
       ...(preAuthoredSvg ? { preAuthoredSvg } : {}),
+      ...(preAuthoredSvgSlotSpec ? { preAuthoredSvgSlotSpec } : {}),
     });
 
     const runSinglePass = async (imgs: readonly AgentInputImage[], suffix: string): Promise<string> => {

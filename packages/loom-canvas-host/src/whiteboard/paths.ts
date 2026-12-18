@@ -20,6 +20,8 @@ export interface LoomReasoningSavedDetail {
   path: string;
   previewPngPath: string;
   previewUpdated?: boolean;
+  previewCleared?: boolean;
+  isEmpty?: boolean;
   aiContextPath: string;
   updatedAt: string;
   stats: LoomReasoningStats;

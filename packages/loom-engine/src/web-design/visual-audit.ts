@@ -5,11 +5,13 @@
  */
 
 import { execFile } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
+import { resolveAgentBrowserBin } from "../browser/agent-browser-service.js";
 import type { DeckAuditIssueCode } from "./deck-audit-codes.js";
 
 const execFileAsync = promisify(execFile);
@@ -1397,7 +1399,7 @@ export async function auditRenderedWebpageHtml(
   const start = Date.now();
   const dir = mkdtempSync(join(tmpdir(), "loom-web-audit-"));
   const htmlPath = join(dir, "audit-target.html");
-  const sessionId = `loom-audit-${Date.now().toString(36)}`;
+  const sessionId = `loom-audit-${Date.now().toString(36)}-${randomBytes(3).toString("hex")}`;
   const runtimeErrorTrap =
     '<script>(function(){window.__loomRuntimeErrors=[];window.addEventListener("error",function(e){if(e&&e.message)window.__loomRuntimeErrors.push(String(e.message).slice(0,140));});window.addEventListener("unhandledrejection",function(e){var r=e&&e.reason;window.__loomRuntimeErrors.push(String(r&&r.message||r||"Unhandled rejection").slice(0,140));});})();</script>';
   const effectiveWorkspaceDir =
@@ -1422,7 +1424,7 @@ export async function auditRenderedWebpageHtml(
     : html;
   const baseTag =
     options?.baseDir && !/<base\b/i.test(rewrittenHtml)
-      ? `<base href="file://${options.baseDir!.replace(/\/+$/, "")}/" />`
+      ? `<base href="${pathToFileURL(`${options.baseDir.replace(/\/+$/, "")}/`).href}" />`
       : "";
   const auditHtml = /<head\b[^>]*>/i.test(rewrittenHtml)
     ? rewrittenHtml.replace(/<head\b[^>]*>/i, (m) => `${m}${baseTag}${runtimeErrorTrap}`)
@@ -1431,14 +1433,15 @@ export async function auditRenderedWebpageHtml(
 
   const run = async (args: string[]): Promise<{ ok: boolean; stdout: string; stderr: string }> => {
     try {
+      const env = { ...process.env, PATH: `/opt/homebrew/bin:${process.env.PATH ?? ""}` };
       const { stdout, stderr } = await execFileAsync(
-        "agent-browser",
+        resolveAgentBrowserBin(env),
         ["--session", sessionId, ...args],
         {
           encoding: "utf8",
           timeout: 18_000,
           maxBuffer: 8 * 1024 * 1024,
-          env: { ...process.env, PATH: `/opt/homebrew/bin:${process.env.PATH ?? ""}` },
+          env,
         },
       );
       return { ok: true, stdout: stdout ?? "", stderr: stderr ?? "" };
@@ -1454,7 +1457,7 @@ export async function auditRenderedWebpageHtml(
   ];
   try {
     await run(["set", "viewport", "1440", "900"]);
-    const openRes = await run(["open", `file://${htmlPath}`]);
+    const openRes = await run(["open", pathToFileURL(htmlPath).href]);
     if (!openRes.ok) {
       return {
         passed: !issues.some((i) => i.severity === "error"),
@@ -1579,12 +1582,12 @@ export async function auditRenderedPresentationHtml(
   const start = Date.now();
   const dir = mkdtempSync(join(tmpdir(), "loom-deck-audit-"));
   const htmlPath = join(dir, "audit-deck.html");
-  const sessionId = `loom-deck-audit-${Date.now().toString(36)}`;
+  const sessionId = `loom-deck-audit-${Date.now().toString(36)}-${randomBytes(3).toString("hex")}`;
   const runtimeErrorTrap =
     '<script>(function(){window.__loomRuntimeErrors=[];window.addEventListener("error",function(e){if(e&&e.message)window.__loomRuntimeErrors.push(String(e.message).slice(0,140));});window.addEventListener("unhandledrejection",function(e){var r=e&&e.reason;window.__loomRuntimeErrors.push(String(r&&r.message||r||"Unhandled rejection").slice(0,140));});})();</script>';
   const baseTag =
     options?.baseDir && !/<base\b/i.test(html)
-      ? `<base href="file://${options.baseDir!.replace(/\/+$/, "")}/" />`
+      ? `<base href="${pathToFileURL(`${options.baseDir.replace(/\/+$/, "")}/`).href}" />`
       : "";
   const auditHtml = /<head\b[^>]*>/i.test(html)
     ? html.replace(/<head\b[^>]*>/i, (m) => `${m}${baseTag}${runtimeErrorTrap}`)
@@ -1593,14 +1596,15 @@ export async function auditRenderedPresentationHtml(
 
   const run = async (args: string[]): Promise<{ ok: boolean; stdout: string; stderr: string }> => {
     try {
+      const env = { ...process.env, PATH: `/opt/homebrew/bin:${process.env.PATH ?? ""}` };
       const { stdout, stderr } = await execFileAsync(
-        "agent-browser",
+        resolveAgentBrowserBin(env),
         ["--session", sessionId, ...args],
         {
           encoding: "utf8",
           timeout: 18_000,
           maxBuffer: 8 * 1024 * 1024,
-          env: { ...process.env, PATH: `/opt/homebrew/bin:${process.env.PATH ?? ""}` },
+          env,
         },
       );
       return { ok: true, stdout: stdout ?? "", stderr: stderr ?? "" };
@@ -1616,7 +1620,7 @@ export async function auditRenderedPresentationHtml(
   ];
   try {
     await run(["set", "viewport", "1280", "720"]);
-    const openRes = await run(["open", `file://${htmlPath}`]);
+    const openRes = await run(["open", pathToFileURL(htmlPath).href]);
     if (!openRes.ok) {
       return {
         passed: !issues.some((i) => i.severity === "error"),

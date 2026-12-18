@@ -2168,17 +2168,16 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
 
   const handleCloseTab = useCallback((path: string) => {
     const closing = openTabsRef.current.find((t) => t.path === path);
-    if (closing?.kind === "browser" && closing.browserSessionId) {
+    if (closing?.kind === "browser" && closing.browserSessionId && !closing.browserNodeId) {
       const nativeBrowser = window.odbDesktop?.browser;
       if (nativeBrowser) {
         void nativeBrowser.close(closing.browserSessionId).catch(() => undefined);
-      } else if (!closing.browserNodeId) {
-        void fetch(`/api/loom/browser/sessions/${encodeURIComponent(closing.browserSessionId)}`, {
-          method: "DELETE",
-          credentials: "include",
-          headers: withSpaceHeaders(),
-        }).catch(() => undefined);
       }
+      void fetch(`/api/loom/browser/sessions/${encodeURIComponent(closing.browserSessionId)}`, {
+        method: "DELETE",
+        credentials: "include",
+        headers: withSpaceHeaders(),
+      }).catch(() => undefined);
     }
     setOpenTabs((prev) => prev.filter((t) => t.path !== path));
     setActiveTabPath((current) => (current === path ? null : current));
@@ -3612,8 +3611,8 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                   />
                 ) : activeTab.kind === "browser" ? (
                   <LoomBrowserDetailWorkspace
+                    key={activeTab.path}
                     agentId={agentId}
-                    projectId={projectId}
                     sessionId={
                       activeTab.browserSessionId || activeTab.path.replace("browser://", "")
                     }
@@ -3627,13 +3626,12 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                             ? {
                                 ...tab,
                                 name: title.slice(0, 28) || t`Browser`,
-                                browserInitialUrl: url || tab.browserInitialUrl,
+                                browserInitialUrl: url,
                               }
                             : tab,
                         ),
                       );
                     }}
-                    onStageText={handleStageText}
                     onBackToCanvas={() => setActiveTabPath(null)}
                     onNotice={showToast}
                   />

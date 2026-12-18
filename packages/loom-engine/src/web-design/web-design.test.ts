@@ -3,7 +3,7 @@ import { access, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   auditAiSlopSignals,
   auditReferenceFidelity,
@@ -32,6 +32,7 @@ import {
   resolveFfmpegBinary,
   resolveMotionRecipe,
   retrieveWebDesignReference,
+  retrieveWebDesignReferenceAsync,
   searchFontCatalog,
 } from "./index.js";
 
@@ -899,5 +900,64 @@ describe("web-design asset foundation (fonts & 6-family icons)", () => {
     // Calling a second time is now a clean no-op
     const second = injectWebFontsIntoHtml(res.html);
     expect(second.injectedLinks).toBe(0);
+  });
+
+  it("retrieveWebDesignReferenceAsync cleans filler from cloud query and strictly excludes b-end items for C-side showcase", async () => {
+    const searchChannel = vi.fn(async (_channel, input) => {
+      expect(input.q).toContain("精品手冲咖啡");
+      expect(input.q).not.toContain("帮我做一个");
+      expect(input.q).not.toContain("要有导航栏");
+      return {
+        items: [
+          {
+            id: "web:b-end-leak",
+            title: "咖啡门店库存管理后台",
+            description: "B-end ERP table",
+            thumbnailUrl: "https://example.com/b-end.webp",
+            scope: "full-site" as const,
+            platform: "web" as const,
+            webScope: "b-end" as const,
+            carrier: "screenshot" as const,
+            category: "SaaS",
+            styles: ["极简"],
+            tags: ["咖啡", "后台"],
+            sourceId: "curated",
+            sourceName: "Curated",
+            fetchedAt: Date.now(),
+          },
+          {
+            id: "web:c-end-coffee",
+            title: "精品手冲咖啡品牌官网",
+            description: "Specialty pour-over coffee brand showcase",
+            thumbnailUrl: "https://example.com/coffee.webp",
+            scope: "full-site" as const,
+            platform: "web" as const,
+            webScope: "full-site" as const,
+            carrier: "screenshot" as const,
+            category: "餐饮美食",
+            styles: ["暖白社论"],
+            tags: ["咖啡", "手冲"],
+            sourceId: "awwwards",
+            sourceName: "Awwwards",
+            fetchedAt: Date.now(),
+          },
+        ],
+        total: 2,
+        facets: { categories: [], styles: [], tones: [] },
+      };
+    });
+
+    const res = await retrieveWebDesignReferenceAsync({
+      title: "RoastLab",
+      prompt: "帮我做一个高级感的精品手冲咖啡官网，要有导航栏和联系表单",
+      cloudClient: {
+        isConfigured: () => true,
+        searchChannel: searchChannel as never,
+      },
+    });
+
+    expect(searchChannel).toHaveBeenCalled();
+    expect(res.level).toBe("L1-inspiration");
+    expect(res.inspirationRefs.map((r) => r.id)).toEqual(["web:c-end-coffee"]);
   });
 });

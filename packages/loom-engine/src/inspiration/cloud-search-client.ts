@@ -156,12 +156,16 @@ export class CloudAestheticSearchClient {
 
   private async requestJson<T>(
     path: string,
-    init: { method: "GET" | "POST"; body?: unknown },
+    init: { method: "GET" | "POST"; body?: unknown; timeoutMs?: number | undefined },
   ): Promise<T> {
     const cfg = resolveCloudSearchApiConfig();
     if (!cfg) {
       throw new Error("Cloud search API is not configured");
     }
+    const timeoutMs =
+      typeof init.timeoutMs === "number" && Number.isFinite(init.timeoutMs) && init.timeoutMs > 0
+        ? Math.min(30_000, Math.max(200, Math.round(init.timeoutMs)))
+        : CLOUD_TIMEOUT_MS;
     const res = await this.fetchImpl(`${cfg.baseUrl}${path}`, {
       method: init.method,
       headers: {
@@ -169,7 +173,7 @@ export class CloudAestheticSearchClient {
         ...cfg.headers,
       },
       ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
-      signal: AbortSignal.timeout(CLOUD_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) {
       throw new Error(`Cloud search API returned HTTP ${res.status}`);
@@ -295,6 +299,7 @@ export class CloudAestheticSearchClient {
   async searchChannel(
     channel: "web" | "slides" | "dataviz",
     input: WebInspirationQueryInput = {},
+    options?: { readonly timeoutMs?: number | undefined },
   ): Promise<WebInspirationResponse> {
     const body = {
       channel,
@@ -317,7 +322,11 @@ export class CloudAestheticSearchClient {
       ...(input.offset !== undefined ? { offset: input.offset } : {}),
       ...(input.limit !== undefined ? { limit: input.limit } : {}),
     };
-    return this.requestJson<WebInspirationResponse>("/v1/search", { method: "POST", body });
+    return this.requestJson<WebInspirationResponse>("/v1/search", {
+      method: "POST",
+      body,
+      timeoutMs: options?.timeoutMs,
+    });
   }
 
   async getChannelItem(id: string, searchId?: string): Promise<WebInspirationItem | null> {

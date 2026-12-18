@@ -2,16 +2,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  LoomBotHabitsStore,
-  localizeHabitScene,
-  type LoomBotHabitsContext,
-} from "./bot-habits.js";
-import {
-  BrowserCaptureValidationError,
-  decodeBrowserCaptureImageBody,
-  parseBrowserCaptureEnvelope,
-} from "./browser-capture-contract.js";
+import type { LoomBotHabitsContext } from "./bot-habits.js";
+import { LoomBotHabitsStore, localizeHabitScene } from "./bot-habits.js";
 import { applyQueuedOp, LoomCanvasStore, LoomPathForbiddenError } from "./canvas-store.js";
 import { LoomCliRuntimeManager } from "./cli-runtime-manager.js";
 import {
@@ -25,18 +17,15 @@ import { renderApiImage, testApiProviderConnection } from "./media/api-providers
 import { renderApiMusic } from "./media/api-providers-extended.js";
 import {
   cutoutCapabilityError,
+  DESIGNPOD_IMAGE_MODELS,
   getLoomMediaModelsCatalog,
   getMediaModelsCatalog,
-  DESIGNPOD_IMAGE_MODELS,
   localizeMediaModelCatalog,
 } from "./media/models.js";
+import { extractPromptText, parseAnalysisMetadataJson } from "./personal-asset-analysis.js";
 import {
-  extractPromptText,
-  parseAnalysisMetadataJson,
-} from "./personal-asset-analysis.js";
-import {
-  getMotionRecipeTitle,
   DESIGNPOD_MOTION_RECIPES,
+  getMotionRecipeTitle,
   localizeMotionRecipe,
   resolveMotionRecipe,
 } from "./web-design/motion-recipes.js";
@@ -268,14 +257,6 @@ describe("English localization across @designpod/studio-engine", () => {
         locale: "en",
       }),
     ).rejects.toThrow(/Suno gateway Base URL is not configured/);
-  });
-
-  it("localizes browser-capture-contract validation errors", () => {
-    expect(() => parseBrowserCaptureEnvelope({}, "en")).toThrowError(BrowserCaptureValidationError);
-    expect(() => parseBrowserCaptureEnvelope({}, "en")).toThrow(/Unsupported schema: undefined/);
-    expect(() => decodeBrowserCaptureImageBody(new Uint8Array([1, 2]), "en")).toThrow(
-      /Incomplete image capture body/,
-    );
   });
 
   it("localizes canvas-store project defaults, op card fallbacks, and errors", async () => {

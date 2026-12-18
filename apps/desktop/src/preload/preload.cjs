@@ -61,9 +61,14 @@ contextBridge.exposeInMainWorld("odbDesktop", {
     set: (count) => ipcRenderer.invoke("desktop.badge.set", count),
   },
   browser: {
+    getState: (sessionId) => ipcRenderer.invoke("desktop.browser.getState", sessionId),
+    setControlMode: (sessionId, mode) =>
+      ipcRenderer.invoke("desktop.browser.setControlMode", sessionId, mode),
     sync: (input) => ipcRenderer.invoke("desktop.browser.sync", input),
     navigate: (input) => ipcRenderer.invoke("desktop.browser.navigate", input),
-    setGrid: (sessionId, enabled) => ipcRenderer.invoke("desktop.browser.setGrid", sessionId, enabled),
+    setGrid: (sessionId, mode) => ipcRenderer.invoke("desktop.browser.setGrid", sessionId, mode),
+    setInspector: (sessionId, enabled) =>
+      ipcRenderer.invoke("desktop.browser.setInspector", sessionId, enabled),
     extract: (sessionId) => ipcRenderer.invoke("desktop.browser.extract", sessionId),
     capture: (sessionId, fullPage) =>
       ipcRenderer.invoke("desktop.browser.capture", sessionId, fullPage),

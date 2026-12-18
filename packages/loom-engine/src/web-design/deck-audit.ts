@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
+import { resolveAgentBrowserBin } from "../browser/agent-browser-service.js";
 import type { DeckAuditOptions } from "./deck-audit-eval.js";
 import {
   auditDeckStatic,
@@ -114,14 +115,15 @@ export async function auditRenderedDeckHtml(
 
   const run = async (args: string[]): Promise<{ ok: boolean; stdout: string; stderr: string }> => {
     try {
+      const env = { ...process.env, PATH: `/opt/homebrew/bin:${process.env.PATH ?? ""}` };
       const { stdout, stderr } = await execFileAsync(
-        "agent-browser",
+        resolveAgentBrowserBin(env),
         ["--session", sessionId, ...args],
         {
           encoding: "utf8",
           timeout: 25_000,
           maxBuffer: 16 * 1024 * 1024,
-          env: { ...process.env, PATH: `/opt/homebrew/bin:${process.env.PATH ?? ""}` },
+          env,
         },
       );
       return { ok: true, stdout: stdout ?? "", stderr: stderr ?? "" };

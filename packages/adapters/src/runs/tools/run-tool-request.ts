@@ -978,6 +978,7 @@ function findHighRiskChromeActionDetail(args: Record<string, unknown>): string |
     const summaryParts = [
       step.action,
       step.type,
+      step.target,
       step.selector,
       step.ref,
       step.label,
@@ -1181,7 +1182,11 @@ export function applyLoomDestructiveApprovalHold(
       return;
     }
     if (action === "close_tab") {
-      const tabId = readTrimmedStringArg(request.args, "tab_id", "target_id", "url");
+      const tabIndex =
+        typeof request.args.tab_index === "number" && Number.isFinite(request.args.tab_index)
+          ? `#${Math.round(request.args.tab_index)}`
+          : "";
+      const tabId = tabIndex || readTrimmedStringArg(request.args, "tab_id", "target_id", "url");
       holdLoomApproval(
         request,
         pickLoomText(loc, "关闭用户本机 Chrome 标签页", "Close local Chrome tab"),

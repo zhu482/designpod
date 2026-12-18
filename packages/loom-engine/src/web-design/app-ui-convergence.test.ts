@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { WebAssetTaxonomy } from "@designpod/canvas-contracts/asset-taxonomy";
 import type { WebInspirationItem } from "@designpod/canvas-contracts/inspiration";
 import {
@@ -9,6 +9,7 @@ import {
   orchestrateWebpageL3,
   resolveWebpageEntryRoute,
   retrieveTopAppReference,
+  retrieveTopAppReferenceAsync,
   selectNeededAppComponents,
 } from "./index.js";
 
@@ -264,5 +265,83 @@ describe("Unified L1–L5 App UI Convergence", () => {
 </body>
 </html>`;
     expect(auditAppUiStaticSignals(cleanHtml, { isAppUi: true })).toHaveLength(0);
+  });
+
+  it("L2 async App UI retriever calls cloud first with cleaned query & viewport lock, falls back on timeout, and ranks relevance above fixed bonuses", async () => {
+    const cloudSearchSpy = vi.fn(async (_channel, input) => {
+      expect(input.platform).toBe("web");
+      expect(input.webScope).toBe("b-end");
+      expect(input.q).toContain("财务风控审批");
+      expect(input.q).not.toContain("帮我做一个");
+      return {
+        items: [
+          makeAppItem({
+            id: "curated-app-5k:cloud_finance",
+            title: "企业财务风控审批工作台",
+            platform: "web",
+            webScope: "b-end",
+            tone: "light",
+            taxonomy: makeWebTax({
+              tone: "light",
+              aestheticScore: 9,
+              viewType: "table-list",
+              visualSummary: "财务风控审批与多级对账表格",
+            }),
+          }),
+        ],
+        total: 1,
+        facets: { categories: [], styles: [], tones: [] },
+      };
+    });
+
+    const cloudHit = await retrieveTopAppReferenceAsync({
+      prompt: "帮我做一个高级感的桌面端财务风控审批后台",
+      cloudClient: {
+        isConfigured: () => true,
+        searchChannel: cloudSearchSpy as never,
+      },
+    });
+    expect(cloudHit?.id).toBe("curated-app-5k:cloud_finance");
+    expect(cloudHit?.source).toBe("cloud");
+    expect(cloudSearchSpy).toHaveBeenCalled();
+
+    // Timeout fallback to local catalog + semantic relevance beats irrelevant 9pt curated item
+    const localFallbackCatalog: WebInspirationItem[] = [
+      makeAppItem({
+        id: "curated-app-5k:irrelevant_fitness",
+        title: "健身打卡日历表格",
+        platform: "web",
+        webScope: "b-end",
+        tone: "light",
+        taxonomy: makeWebTax({ tone: "light", aestheticScore: 9, viewType: "table-list" }),
+      }),
+      makeAppItem({
+        id: "verified:finance_8pt",
+        title: "企业财务风控审批发票对账后台",
+        sourceId: "verified-b-end",
+        platform: "web",
+        webScope: "b-end",
+        tone: "light",
+        tags: ["财务", "风控", "审批", "发票"],
+        taxonomy: makeWebTax({
+          tone: "light",
+          aestheticScore: 8,
+          viewType: "table-list",
+          components: ["审批流抽屉", "风控对账表"],
+        }),
+      }),
+    ];
+
+    const fallbackHit = await retrieveTopAppReferenceAsync({
+      prompt: "桌面端企业财务风控审批发票对账后台",
+      catalogItems: localFallbackCatalog,
+      timeoutMs: 40,
+      cloudClient: {
+        isConfigured: () => true,
+        searchChannel: (() => new Promise(() => {})) as never,
+      },
+    });
+    expect(fallbackHit?.source).toBe("local");
+    expect(fallbackHit?.id).toBe("verified:finance_8pt");
   });
 });

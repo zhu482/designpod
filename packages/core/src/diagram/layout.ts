@@ -335,7 +335,8 @@ function layoutSubgraph(
       }
       // Dynamic vertical gap if edges between layer l and l+1 carry labels
       const hasLabeledEdge = dagEdges.some(
-        (e) => (layerById.get(e.from) ?? -1) === l && (layerById.get(e.to) ?? -1) === l + 1 && e.label,
+        (e) =>
+          (layerById.get(e.from) ?? -1) === l && (layerById.get(e.to) ?? -1) === l + 1 && e.label,
       );
       cursorY += rowH + (hasLabeledEdge ? 54 : 38);
     }
@@ -388,11 +389,18 @@ function layoutSubgraph(
     if (l < layers.length - 1) {
       let maxLabelW = 0;
       for (const e of dagEdges) {
-        if ((layerById.get(e.from) ?? -1) === l && (layerById.get(e.to) ?? -1) === l + 1 && e.label) {
+        if (
+          (layerById.get(e.from) ?? -1) === l &&
+          (layerById.get(e.to) ?? -1) === l + 1 &&
+          e.label
+        ) {
           maxLabelW = Math.max(maxLabelW, measureTextWidth(e.label, 11, 400));
         }
       }
-      const gapX = maxLabelW > 0 ? Math.max(NODE_GAP_X_DEFAULT + 12, snapGrid(maxLabelW + 40, 4)) : NODE_GAP_X_DEFAULT;
+      const gapX =
+        maxLabelW > 0
+          ? Math.max(NODE_GAP_X_DEFAULT + 12, snapGrid(maxLabelW + 40, 4))
+          : NODE_GAP_X_DEFAULT;
       cursorX += colW + gapX;
     } else {
       cursorX += colW;
@@ -407,8 +415,12 @@ function layoutSubgraph(
       const box = measured.get(id)!;
       const inc = incomingByNode.get(id) ?? [];
       const out = outgoingByNode.get(id) ?? [];
-      const incRects = inc.map((e) => placed.get(e.from)).filter((r): r is NonNullable<typeof r> => Boolean(r));
-      const outRects = out.map((e) => placed.get(e.to)).filter((r): r is NonNullable<typeof r> => Boolean(r));
+      const incRects = inc
+        .map((e) => placed.get(e.from))
+        .filter((r): r is NonNullable<typeof r> => Boolean(r));
+      const outRects = out
+        .map((e) => placed.get(e.to))
+        .filter((r): r is NonNullable<typeof r> => Boolean(r));
       const incCx =
         incRects.length > 0
           ? incRects.reduce((s, r) => s + r.x + r.w / 2, 0) / incRects.length
@@ -512,7 +524,12 @@ function measureTreeNodeBox(node: DiagramTreeNodeSpec, depth: number): MeasuredN
     const subH = wrappedSub.lines.length > 0 ? 4 + wrappedSub.lines.length * 14 : 0;
     const h = snapGrid(Math.max(wrappedSub.lines.length > 0 ? 50 : 38, titleH + subH + 18), 4);
     return {
-      spec: { id: node.id, title: node.title, subtitle: node.subtitle, kind: node.kind ?? "default" },
+      spec: {
+        id: node.id,
+        title: node.title,
+        subtitle: node.subtitle,
+        kind: node.kind ?? "default",
+      },
       titleLines,
       subtitleLines: wrappedSub.lines,
       w,
@@ -545,7 +562,10 @@ function measureTreeNodeBox(node: DiagramTreeNodeSpec, depth: number): MeasuredN
 function layoutTreeDiagram(spec: DiagramSpec): DiagramLayout {
   const root = spec.root!;
   const isTD = spec.direction === "TD";
-  const measuredNodes = new Map<string, { node: DiagramTreeNodeSpec; box: MeasuredNodeBox; depth: number }>();
+  const measuredNodes = new Map<
+    string,
+    { node: DiagramTreeNodeSpec; box: MeasuredNodeBox; depth: number }
+  >();
 
   const measureRec = (node: DiagramTreeNodeSpec, depth: number) => {
     const box = measureTreeNodeBox(node, depth);
@@ -701,8 +721,7 @@ function layoutTreeDiagram(spec: DiagramSpec): DiagramLayout {
       return box.w;
     }
     const childrenTotal =
-      node.children.reduce((acc, c) => acc + calcWidth(c), 0) +
-      (node.children.length - 1) * gapX;
+      node.children.reduce((acc, c) => acc + calcWidth(c), 0) + (node.children.length - 1) * gapX;
     const w = Math.max(box.w, childrenTotal);
     subtreeW.set(node.id, w);
     return w;
@@ -996,11 +1015,8 @@ function layoutGraphDiagram(spec: DiagramSpec): DiagramLayout {
 
     // Determine supply lane height (placed at the top if any supply groups exist)
     const supplyLaneH =
-      supplyGroups.length > 0
-        ? Math.max(...supplyGroups.map((g) => localLayouts.get(g.id)!.h))
-        : 0;
-    const stagesStartY =
-      CANVAS_PAD_Y + (supplyLaneH > 0 ? supplyLaneH + SUPPLY_GAP_Y : 0);
+      supplyGroups.length > 0 ? Math.max(...supplyGroups.map((g) => localLayouts.get(g.id)!.h)) : 0;
+    const stagesStartY = CANVAS_PAD_Y + (supplyLaneH > 0 ? supplyLaneH + SUPPLY_GAP_Y : 0);
 
     // Measure max row width (also accounting for supply lane anchored to the last stage of row 0)
     const rowNaturalWidths = stageRows.map((row) =>
@@ -1153,15 +1169,14 @@ function layoutGraphDiagram(spec: DiagramSpec): DiagramLayout {
         const x = Math.max(CANVAS_PAD_X, Math.max(item.desiredX, prevSupplyRight + STAGE_GAP_X));
         const y = CANVAS_PAD_Y;
         const padTop = sg.title ? GROUP_PAD_TOP : GROUP_PAD_BOTTOM;
-        const innerOffsetY = padTop + Math.round((supplyLaneH - padTop - GROUP_PAD_BOTTOM - info.sub.height) / 2);
+        const innerOffsetY =
+          padTop + Math.round((supplyLaneH - padTop - GROUP_PAD_BOTTOM - info.sub.height) / 2);
 
         // Spread supply nodes across container width neatly if container was widened to match target stage
         const sgNodes = nodesByGroup.get(sg.id) ?? [];
         const extraSpace = Math.max(0, containerW - GROUP_PAD_X * 2 - info.sub.width);
         const distributedGap =
-          sgNodes.length > 1
-            ? Math.min(36, Math.floor(extraSpace / (sgNodes.length - 1)))
-            : 0;
+          sgNodes.length > 1 ? Math.min(36, Math.floor(extraSpace / (sgNodes.length - 1))) : 0;
         const usedW = info.sub.width + distributedGap * Math.max(0, sgNodes.length - 1);
         const startInnerX = Math.round((containerW - usedW) / 2);
 
@@ -1232,7 +1247,10 @@ function layoutGraphDiagram(spec: DiagramSpec): DiagramLayout {
     }
   }
   for (const list of topFeedersByTarget.values()) {
-    list.sort((a, b) => (positionedNodesMap.get(a.from)?.cx ?? 0) - (positionedNodesMap.get(b.from)?.cx ?? 0));
+    list.sort(
+      (a, b) =>
+        (positionedNodesMap.get(a.from)?.cx ?? 0) - (positionedNodesMap.get(b.from)?.cx ?? 0),
+    );
   }
 
   // Track right-edge corridor bus usage so multi-output wrap edges share a clean rail
@@ -1281,9 +1299,7 @@ function layoutGraphDiagram(spec: DiagramSpec): DiagramLayout {
       const x2 = Math.max(dst.x + 18, Math.min(dst.x + dst.w - 18, naturalLandX));
       const y2 = dst.y;
       const dstGroup = dst.group ? groupById.get(dst.group) : undefined;
-      const cleanGapY = dstGroup
-        ? Math.round((y1 + dstGroup.y) / 2)
-        : Math.round((y1 + y2) / 2);
+      const cleanGapY = dstGroup ? Math.round((y1 + dstGroup.y) / 2) : Math.round((y1 + y2) / 2);
 
       // Check if an upper stacked card sits vertically between supply card and dst
       const blockingNodes = positionedNodes.filter(
@@ -1356,7 +1372,9 @@ function layoutGraphDiagram(spec: DiagramSpec): DiagramLayout {
       const rbDst = rowBounds.get(dstRow);
       const rbSrc = rowBounds.get(srcRow);
       const corridorY =
-        rbDst && rbSrc ? Math.round((rbDst.bottom + rbSrc.top) / 2) : Math.round((dst.y + dst.h + src.y) / 2);
+        rbDst && rbSrc
+          ? Math.round((rbDst.bottom + rbSrc.top) / 2)
+          : Math.round((dst.y + dst.h + src.y) / 2);
       const srcGroup = src.group ? groupById.get(src.group) : undefined;
       const dstGroup = dst.group ? groupById.get(dst.group) : undefined;
       const blockedAbove = positionedNodes.some(
@@ -1491,7 +1509,9 @@ function layoutGraphDiagram(spec: DiagramSpec): DiagramLayout {
       const rbSrc = rowBounds.get(srcRow);
       const rbDst = rowBounds.get(dstRow);
       const baseCorridorY =
-        rbSrc && rbDst ? Math.round((rbSrc.bottom + rbDst.top) / 2) : Math.round((src.y + src.h + dst.y) / 2);
+        rbSrc && rbDst
+          ? Math.round((rbSrc.bottom + rbDst.top) / 2)
+          : Math.round((src.y + src.h + dst.y) / 2);
       const isRejectOrLoop = edge.style === "dashed" || edge.role === "loop";
       const corridorY = isRejectOrLoop ? baseCorridorY + 9 : baseCorridorY - 5;
 
@@ -1596,29 +1616,51 @@ function layoutGraphDiagram(spec: DiagramSpec): DiagramLayout {
       );
 
       if (blocked) {
-        // Arch cleanly above the obstacle(s)
-        const minTop = positionedNodes
-          .filter(
-            (other) =>
-              other.id !== src.id &&
-              other.id !== dst.id &&
-              other.x < x2 &&
-              other.x + other.w > x1,
-          )
-          .reduce((acc, o) => Math.min(acc, o.y), Math.min(src.y, dst.y));
-        const archY = minTop - 22;
-        points = [
-          [src.cx, src.y],
-          [src.cx, archY],
-          [dst.cx, archY],
-          [dst.cx, dst.y],
-        ];
-        path = roundedPolylinePath(points, 12);
-        srcConn = [0.5, 0];
-        dstConn = [0.5, 0];
-        routeKind = "elbow";
-        labelX = (src.cx + dst.cx) / 2;
-        labelY = archY;
+        const sameRowSpan = positionedNodes.filter(
+          (other) =>
+            other.id !== src.id &&
+            other.id !== dst.id &&
+            getNodeRow(other) === srcRow &&
+            other.x < x2 &&
+            other.x + other.w > x1,
+        );
+        const hasSupplyAbove = srcRow === 0 && positionedGroups.some((g) => g.variant === "supply");
+        if (hasSupplyAbove) {
+          // Route cleanly underneath same-row cards so skip edges never slice through top supply feeders or group titles
+          const maxBottom = sameRowSpan.reduce(
+            (acc, o) => Math.max(acc, o.y + o.h),
+            Math.max(src.y + src.h, dst.y + dst.h),
+          );
+          const underY = maxBottom + 20;
+          points = [
+            [src.cx, src.y + src.h],
+            [src.cx, underY],
+            [dst.cx, underY],
+            [dst.cx, dst.y + dst.h],
+          ];
+          path = roundedPolylinePath(points, 12);
+          srcConn = [0.5, 1];
+          dstConn = [0.5, 1];
+          routeKind = "elbow";
+          labelX = (src.cx + dst.cx) / 2;
+          labelY = underY;
+        } else {
+          // Arch cleanly above same-row obstacle(s) only (never jump into upper rows/supply lanes)
+          const minTop = sameRowSpan.reduce((acc, o) => Math.min(acc, o.y), Math.min(src.y, dst.y));
+          const archY = minTop - 20;
+          points = [
+            [src.cx, src.y],
+            [src.cx, archY],
+            [dst.cx, archY],
+            [dst.cx, dst.y],
+          ];
+          path = roundedPolylinePath(points, 12);
+          srcConn = [0.5, 0];
+          dstConn = [0.5, 0];
+          routeKind = "elbow";
+          labelX = (src.cx + dst.cx) / 2;
+          labelY = archY;
+        }
       } else if (Math.abs(y1 - y2) < 6) {
         const ay = round1((y1 + y2) / 2);
         path = `M ${round1(x1)} ${ay} L ${round1(x2)} ${ay}`;

@@ -230,6 +230,19 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     answerId: z.string().optional(),
   }),
   z.object({
+    kind: z.literal("openui"),
+    /** Streaming-first OpenUI line-oriented declarative UI source. */
+    source: z.string().max(32_000),
+    /** Server-verified hydration data (thumbnails, designSystemId, asset paths, dispatch context). */
+    data: z.record(z.string(), z.unknown()).optional(),
+    /** Interactive lifecycle state once the user confirms or skips the card. */
+    status: z.enum(["pending", "submitted", "dismissed"]).optional(),
+    /** Compact plain-language summary for replay, quoting, and mobile fallback. */
+    summary: z.string().max(1_000).optional(),
+    /** Canvas card ID created when a direct-dispatch confirmation starts generation. */
+    resultCardId: z.string().max(128).optional(),
+  }),
+  z.object({
     /** Inline app authorization card: logo, name, one-line
         description, and an Authorize button that flips to connected. */
     kind: z.literal("app_connect"),

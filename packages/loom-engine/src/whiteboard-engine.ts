@@ -2112,9 +2112,10 @@ function finalizeWhiteboardDoc(
     doc.title = "思考白板";
   }
   doc.children = children;
-  // Clear stale cached PNG snapshot so canvas & chat re-render fresh vector/PNG preview.
+  // Clear stale cached PNG/SVG snapshot so canvas & chat re-render fresh preview.
   delete doc.previewPngPath;
   delete doc.previewVersion;
+  delete doc.previewSvg;
   if (opts.resetViewport) {
     // Full board redraw invalidates the previous viewport scroll/zoom; let the detail view fit cleanly.
     delete doc.viewport;

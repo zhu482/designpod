@@ -178,7 +178,9 @@ export interface CanvasUiHost {
   cacheArtifactThumbnail?: (src: string, frame: HTMLIFrameElement) => void;
   /** A file-backed sketch preview. The host owns its existing editor and persistence. */
   renderSketch?: (props: {
+    nodeId?: string;
     path: string;
+    updatedAt?: string;
     selected: boolean;
     pending: boolean;
     onCreated: () => Promise<void>;

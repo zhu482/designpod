@@ -297,6 +297,8 @@ export type CanvasBasicNode = {
   projectFilePath?: string;
   /** Only a newly inserted blank card may create its backing file on first open. */
   sketchPending?: boolean;
+  /** Timestamp bumped by AI/server writes so file-backed covers re-read fresh content. */
+  updatedAt?: string | number;
   resultHistory?: CanvasResultSnapshot[];
   activeVersionId?: string;
   sourceMime?: string;
@@ -5063,7 +5065,9 @@ function SketchCanvasNode({ data, selected }: { data: BasicCanvasNodeData; selec
           />
         ) : (
           host?.renderSketch?.({
+            nodeId: item.id,
             path,
+            ...(item.updatedAt !== undefined ? { updatedAt: String(item.updatedAt) } : {}),
             selected: Boolean(selected),
             pending,
             onCreated: handleCreated,

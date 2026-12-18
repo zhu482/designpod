@@ -1,5 +1,3 @@
-import { msg, t as coreT } from "@lingui/core/macro";
-import { useLingui } from "@lingui/react/macro";
 import {
   BotAvatar,
   Button,
@@ -10,6 +8,8 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@designpod/ui-web";
+import { t as coreT, msg } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, HardDrive, LayoutGrid, RefreshCw, Square, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -22,8 +22,8 @@ import {
   SettingsGroup,
   SettingsRow,
 } from "../../components/settings/SettingsRows";
-import { OrganizationMembersSettings } from "../../components/spaces/OrganizationMembersSettings";
 import { JoinTeamDialog } from "../../components/spaces/JoinTeamDialog";
+import { OrganizationMembersSettings } from "../../components/spaces/OrganizationMembersSettings";
 import type {
   LoomPersonalityLanguage,
   LoomPersonalityTone,
@@ -32,7 +32,11 @@ import type {
   LoomWorkspaceMediaOverrides,
   LoomWorkspaceSettings,
 } from "../../lib/loom/loom-api-client";
-import { loomMediaApi, loomWorkspaceSettingsApi } from "../../lib/loom/loom-api-client";
+import {
+  loomMediaApi,
+  loomUserChromeApi,
+  loomWorkspaceSettingsApi,
+} from "../../lib/loom/loom-api-client";
 import { DESIGNPOD_QUERY_KEYS } from "../../lib/loom/loom-query-keys";
 import { desktopBridge } from "../../lib/platform/desktop";
 import { useQueryUserId, useSave, useSpaceQueries } from "../../lib/query/query";
@@ -258,7 +262,10 @@ export function LoomWorkspaceMediaOverridesCard({ spaceId }: { spaceId?: string 
   const mediaConfig = mediaQuery.data?.config ?? null;
 
   return (
-    <SettingsGroup title={t`Default Models · Creative`} data-testid="loom-workspace-media-overrides">
+    <SettingsGroup
+      title={t`Default Models · Creative`}
+      data-testid="loom-workspace-media-overrides"
+    >
       <SettingsRow
         label={
           <SettingLabel
@@ -847,25 +854,50 @@ export function LoomPersonalityPanel() {
 /** 4. Browser Profiles & Trusted Sites. */
 export function LoomBrowserProfilesPanel({ spaceId }: { spaceId?: string | null } = {}) {
   const { t } = useLingui();
+  const queryClient = useQueryClient();
   const { settings, saveError, savePatch } = useLoomWorkspaceSettings(spaceId);
   const defaultBrowserId = useId();
-  const cdpInputId = useId();
   const isoId = useId();
   const cookieId = useId();
   const popupId = useId();
   const defaultBrowser = settings.browserProfiles.defaultBrowser ?? "builtin";
-  const savedCdp = settings.browserProfiles.userChromeCdp ?? "";
-  const [cdpDraft, setCdpDraft] = useState(savedCdp);
+  const [connectingChrome, setConnectingChrome] = useState(false);
+  const [copiedInspectUrl, setCopiedInspectUrl] = useState(false);
+  const showUserChromeControls = defaultBrowser === "user_chrome" || defaultBrowser === "auto";
 
-  useEffect(() => {
-    setCdpDraft(savedCdp);
-  }, [savedCdp]);
+  const userChromeStatusQuery = useQuery({
+    queryKey: ["loom-user-chrome-status"] as const,
+    queryFn: () => loomUserChromeApi.status(),
+    enabled: showUserChromeControls,
+    staleTime: 15_000,
+    retry: false,
+  });
 
-  function commitCdpDraft() {
-    const trimmed = cdpDraft.trim();
-    if (trimmed === savedCdp) return;
-    void savePatch({ browserProfiles: { userChromeCdp: trimmed } });
+  async function handleConnectChrome() {
+    if (connectingChrome) return;
+    setConnectingChrome(true);
+    try {
+      await queryClient.cancelQueries({ queryKey: ["loom-user-chrome-status"] });
+      const next = await loomUserChromeApi.connect();
+      await queryClient.cancelQueries({ queryKey: ["loom-user-chrome-status"] });
+      queryClient.setQueryData(["loom-user-chrome-status"], next);
+    } catch {
+      void userChromeStatusQuery.refetch();
+    } finally {
+      setConnectingChrome(false);
+    }
   }
+
+  function handleCopyInspectUrl() {
+    void navigator.clipboard?.writeText("chrome://inspect/#remote-debugging");
+    setCopiedInspectUrl(true);
+    window.setTimeout(() => setCopiedInspectUrl(false), 1800);
+  }
+
+  const chromeStatus = userChromeStatusQuery.data;
+  const isConnected = Boolean(chromeStatus?.connected);
+  const isWaitingApproval = connectingChrome || Boolean(chromeStatus?.approvalPending);
+  const detectedName = chromeStatus?.detectedBrowser || chromeStatus?.browserName || "Chrome";
 
   return (
     <div className="space-y-6" data-testid="loom-browser-profiles-panel">
@@ -884,46 +916,115 @@ export function LoomBrowserProfilesPanel({ spaceId }: { spaceId?: string | null 
               data-testid="browser-profiles-default-browser-select"
               className={`w-52 max-w-full ${SETTINGS_SELECT_PILL}`}
               value={defaultBrowser}
-              onValueChange={(value) =>
+              onValueChange={(value) => {
+                const nextMode = value as "builtin" | "user_chrome" | "auto";
                 void savePatch({
                   browserProfiles: {
-                    defaultBrowser: value as "builtin" | "user_chrome" | "auto",
+                    defaultBrowser: nextMode,
                   },
-                })
-              }
+                });
+                if (nextMode === "user_chrome" && !isConnected) {
+                  void handleConnectChrome();
+                }
+              }}
               options={[
                 { value: "builtin", label: t`Built-in browser` },
-                { value: "user_chrome", label: t`My Chrome (CDP)` },
+                { value: "user_chrome", label: t`My Chrome` },
                 { value: "auto", label: t`Auto by scenario` },
               ]}
             />
           }
         />
 
-        {defaultBrowser === "user_chrome" ? (
+        {showUserChromeControls ? (
           <SettingsRow
             label={
               <SettingLabel
-                htmlFor={cdpInputId}
-                title={t`CDP port (optional)`}
-                description={t`Leave blank to auto-detect local Google Chrome, or enter a local port (e.g. 9222) for Edge / Brave / Arc. Enable remote debugging at chrome://inspect/#remote-debugging first.`}
+                title={t`Local browser connection`}
+                description={
+                  isWaitingApproval
+                    ? t`Check your ${detectedName} window and click Allow to finish connecting.`
+                    : isConnected
+                      ? t`Connected to ${detectedName} (${chromeStatus?.tabs.length ?? 0} open tabs).`
+                      : chromeStatus?.readyToConnect
+                        ? t`${detectedName} detected on this device. Click Connect and approve the browser prompt to share your signed-in tabs.`
+                        : t`Turn on remote debugging once at chrome://inspect/#remote-debugging, then click Connect. No port setup needed.`
+                }
               />
             }
             control={
-              <Input
-                id={cdpInputId}
-                data-testid="browser-profiles-cdp-input"
-                className="w-52 max-w-full"
-                placeholder={t`Auto-detect (e.g. 9222)`}
-                value={cdpDraft}
-                onChange={(event) => setCdpDraft(event.target.value)}
-                onBlur={commitCdpDraft}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.currentTarget.blur();
-                  }
-                }}
-              />
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <span
+                  data-testid="user-chrome-connection-badge"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-secondary/70 px-2.5 py-1 text-caption font-medium text-foreground"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`size-2 rounded-full ${
+                      isConnected
+                        ? "bg-emerald-500"
+                        : isWaitingApproval
+                          ? "animate-pulse bg-amber-500"
+                          : chromeStatus?.readyToConnect
+                            ? "bg-primary"
+                            : "bg-muted-foreground/50"
+                    }`}
+                  />
+                  <span>
+                    {isConnected
+                      ? t`Connected`
+                      : isWaitingApproval
+                        ? t`Waiting for Allow`
+                        : chromeStatus?.readyToConnect
+                          ? t`Ready to connect`
+                          : t`Not connected`}
+                  </span>
+                </span>
+                {!isConnected && !chromeStatus?.readyToConnect ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className={SETTINGS_PILL_BUTTON}
+                    onClick={handleCopyInspectUrl}
+                  >
+                    {copiedInspectUrl ? (
+                      <Check className="size-3.5" />
+                    ) : (
+                      <Copy className="size-3.5" />
+                    )}
+                    <span>{copiedInspectUrl ? t`Copied link` : t`Copy Chrome link`}</span>
+                  </Button>
+                ) : null}
+                {isConnected ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className={SETTINGS_PILL_BUTTON}
+                    disabled={userChromeStatusQuery.isFetching}
+                    onClick={() => void userChromeStatusQuery.refetch()}
+                  >
+                    <RefreshCw
+                      className={`size-3.5 ${userChromeStatusQuery.isFetching ? "animate-spin" : ""}`}
+                    />
+                    <span>{t`Refresh`}</span>
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="default"
+                    size="sm"
+                    data-testid="user-chrome-connect-btn"
+                    className={SETTINGS_PILL_BUTTON}
+                    disabled={connectingChrome}
+                    onClick={() => void handleConnectChrome()}
+                  >
+                    {connectingChrome ? <RefreshCw className="size-3.5 animate-spin" /> : null}
+                    <span>{connectingChrome ? t`Waiting for Chrome…` : t`Connect browser`}</span>
+                  </Button>
+                )}
+              </div>
             }
           />
         ) : null}
@@ -1245,9 +1346,7 @@ export function LoomStorageSettingsPanel({ spaceId }: { spaceId?: string | null 
               {snapshot ? formatBytes(snapshot.totalBytes) : "—"}
             </div>
             <div className="mt-1 text-label text-muted-foreground">
-              {snapshot
-                ? t`Measured ${formatRelativeTime(snapshot.computedAt)}`
-                : t`Measured —`}
+              {snapshot ? t`Measured ${formatRelativeTime(snapshot.computedAt)}` : t`Measured —`}
               {snapshot?.diskFreeBytes !== null && snapshot?.diskFreeBytes !== undefined
                 ? ` · ${t`${formatBytes(snapshot.diskFreeBytes)} free on disk`}`
                 : ""}

@@ -182,6 +182,8 @@ function replyBlockText(block: MessageBlock): string {
       return block.text;
     case "choice":
       return block.question;
+    case "openui":
+      return block.summary ?? "Interactive design card";
     case "card":
       return block.lines.map((line) => `${line.k}: ${line.v}`).join(", ");
     case "steps":

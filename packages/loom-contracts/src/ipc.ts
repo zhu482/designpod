@@ -915,26 +915,6 @@ export interface LoomCollectorBrowserState {
   readonly loadError?: string | null | undefined;
 }
 
-export interface LoomCollectorBrowserBoundsInput {
-  readonly visible: boolean;
-  readonly agentId?: string | undefined;
-  readonly x?: number | undefined;
-  readonly y?: number | undefined;
-  readonly width?: number | undefined;
-  readonly height?: number | undefined;
-}
-
-export interface LoomCollectorBrowserNavigateInput {
-  readonly action: "load" | "back" | "forward" | "reload" | "home" | "set-mode";
-  readonly url?: string | undefined;
-  readonly mode?: "mobile" | "desktop" | undefined;
-}
-
-export interface LoomCollectorBrowserCaptureInput {
-  readonly agentId: string;
-  readonly target: "canvas" | "personal-asset";
-}
-
 export interface LoomCollectorBrowserCaptureResult {
   readonly ok: boolean;
   readonly filePath?: string | undefined;

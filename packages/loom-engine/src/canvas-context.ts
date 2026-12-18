@@ -572,7 +572,7 @@ export function resolveUpstreamDesignSystemFromCanvasState(
     const target = str(edge.target);
     if (!source || !target) continue;
     const edgeData = asRecord(edge.data);
-    if (Boolean(edgeData?.paused || edge.paused === true)) continue;
+    if (edgeData?.paused || edge.paused === true) continue;
     activeIncoming.set(target, [...(activeIncoming.get(target) ?? []), source]);
   }
 
@@ -710,7 +710,7 @@ export function buildLoomCanvasMapForPrompt(
             const src = str(e.source);
             const tgt = str(e.target);
             const eData = asRecord(e.data);
-            if (!src || !tgt || Boolean(eData?.paused || e.paused === true)) continue;
+            if (!src || !tgt || eData?.paused || e.paused === true) continue;
             if (!dsById.has(src)) continue;
             const list = linkedByDsNode.get(src) ?? [];
             const label = `${compactText(titleById.get(tgt) ?? tgt, 18)}(${tgt})`;
@@ -735,7 +735,7 @@ export function buildLoomCanvasMapForPrompt(
       `<loom-workspace-mode mode="chat-only" projectsCount="${projects.length}" outputsCount="${totalOutputs}" deliverablesCount="${totalDeliverables}"${projectAttr ? ` projects="${projectAttr.replace(/"/g, "'")}"` : ""}>`,
       ...(portfolioLines.length > 0 ? ["【助手项目总盘】", ...portfolioLines] : []),
       ...activeDsSummaryLines,
-      "当前用户在对话视图（后台已关联当前项目画布）。日常问答和简短回复留在对话即可；若产出明确的结构化创作成果（网页/原型、演示文稿 PPT、长文档/方案/PRD、数据表格、生图/生视频、分镜脚本、思考白板），请直接选择对应卡片工具默默落到当前项目画布，并用 `[卡片标题](canvas:<projectId>/<cardId>)` 在对话中给出跳转链接（不要强迫用户手动切界面）。",
+      "当前用户在对话视图（后台已关联当前项目画布）。日常问答、简短回复以及逻辑图/架构图/流程图（直接用结构化 ```diagram 块呈现完整大图，用户可一键转白板）留在对话即可；若产出明确的结构化创作成果（网页/原型、演示文稿 PPT、长文档/方案/PRD、数据表格、生图/生视频、分镜脚本，或用户明确要求创建/修改画布白板），请直接选择对应卡片工具落到当前项目画布，并用 `[卡片标题](canvas:<projectId>/<cardId>)` 在对话中给出跳转链接（不要强迫用户手动切界面）。",
       "</loom-workspace-mode>",
     ].join("\n");
   }
@@ -1070,12 +1070,8 @@ export function buildLoomCanvasMapForPrompt(
       ? cards
       : [
           ...cards.filter((card) => selectedSet.has(card.id)),
-          ...cards.filter(
-            (card) => !selectedSet.has(card.id) && card.rawKind === "design-system",
-          ),
-          ...cards.filter(
-            (card) => !selectedSet.has(card.id) && card.rawKind !== "design-system",
-          ),
+          ...cards.filter((card) => !selectedSet.has(card.id) && card.rawKind === "design-system"),
+          ...cards.filter((card) => !selectedSet.has(card.id) && card.rawKind !== "design-system"),
         ].slice(0, MAX_MAP_CARDS);
 
   const focusBits: string[] = [];
@@ -1300,52 +1296,52 @@ export function resolveLoomFocusedVisualImages(
     const parsed = asRecord(readJsonCachedSync(statePath));
     const state = asRecord(parsed?.state);
     if (state) {
-        const selectedSet = new Set(selectedIds);
-        const images = asRecordArray(state.workbenchImages);
-        const taskDrafts = asRecord(state.workbenchTaskDrafts) ?? {};
-        for (const img of images) {
-          const id = str(img.id);
-          if (!selectedSet.has(id)) continue;
+      const selectedSet = new Set(selectedIds);
+      const images = asRecordArray(state.workbenchImages);
+      const taskDrafts = asRecord(state.workbenchTaskDrafts) ?? {};
+      for (const img of images) {
+        const id = str(img.id);
+        if (!selectedSet.has(id)) continue;
+        const filePath = str(img.projectFilePath) || str(img.filePath) || str(img.path);
+        if (filePath) tryPushImage(filePath);
+      }
+      for (const node of asRecordArray(state.workbenchBasicNodes)) {
+        const id = str(node.id);
+        if (!selectedSet.has(id)) continue;
+        const kind = str(node.kind);
+        const filePath = str(node.projectFilePath) || str(node.filePath);
+        if (kind === "image" && filePath) tryPushImage(filePath);
+        else if (kind === "sketch" && filePath) tryPushReasoningPng(filePath);
+      }
+      for (const inst of asRecordArray(state.workbenchInstances)) {
+        const id = str(inst.id);
+        if (!selectedSet.has(id)) continue;
+        const childImages = images.filter((img) => str(img.sourceInstanceId) === id);
+        const ordered = [
+          ...childImages.filter((img) => Boolean(img.embeddedInSource)),
+          ...childImages.filter((img) => !img.embeddedInSource),
+        ];
+        for (const img of ordered) {
           const filePath = str(img.projectFilePath) || str(img.filePath) || str(img.path);
           if (filePath) tryPushImage(filePath);
         }
-        for (const node of asRecordArray(state.workbenchBasicNodes)) {
-          const id = str(node.id);
-          if (!selectedSet.has(id)) continue;
-          const kind = str(node.kind);
-          const filePath = str(node.projectFilePath) || str(node.filePath);
-          if (kind === "image" && filePath) tryPushImage(filePath);
-          else if (kind === "sketch" && filePath) tryPushReasoningPng(filePath);
-        }
-        for (const inst of asRecordArray(state.workbenchInstances)) {
-          const id = str(inst.id);
-          if (!selectedSet.has(id)) continue;
-          const childImages = images.filter((img) => str(img.sourceInstanceId) === id);
-          const ordered = [
-            ...childImages.filter((img) => Boolean(img.embeddedInSource)),
-            ...childImages.filter((img) => !img.embeddedInSource),
-          ];
-          for (const img of ordered) {
-            const filePath = str(img.projectFilePath) || str(img.filePath) || str(img.path);
-            if (filePath) tryPushImage(filePath);
-          }
-          const draft = asRecord(taskDrafts[id]);
-          for (const att of asRecordArray(draft?.attachments)) {
-            const attPath = str(att.path);
-            if (attPath) tryPushImage(attPath);
-          }
-        }
-        for (const group of asRecordArray(state.workbenchImageGroups)) {
-          const gid = str(group.id);
-          if (!selectedSet.has(gid)) continue;
-          const memberIds = new Set(stringArray(group.memberIds));
-          for (const img of images) {
-            if (!memberIds.has(str(img.id)) && str(img.groupId) !== gid) continue;
-            const filePath = str(img.projectFilePath) || str(img.filePath) || str(img.path);
-            if (filePath) tryPushImage(filePath);
-          }
+        const draft = asRecord(taskDrafts[id]);
+        for (const att of asRecordArray(draft?.attachments)) {
+          const attPath = str(att.path);
+          if (attPath) tryPushImage(attPath);
         }
       }
+      for (const group of asRecordArray(state.workbenchImageGroups)) {
+        const gid = str(group.id);
+        if (!selectedSet.has(gid)) continue;
+        const memberIds = new Set(stringArray(group.memberIds));
+        for (const img of images) {
+          if (!memberIds.has(str(img.id)) && str(img.groupId) !== gid) continue;
+          const filePath = str(img.projectFilePath) || str(img.filePath) || str(img.path);
+          if (filePath) tryPushImage(filePath);
+        }
+      }
+    }
   }
 
   return result;

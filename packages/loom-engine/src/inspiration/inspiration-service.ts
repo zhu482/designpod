@@ -48,6 +48,7 @@ import type {
   CloudInspirationSchema,
 } from "./cloud-search-client.js";
 import { CloudAestheticSearchClient } from "./cloud-search-client.js";
+import { cleanReferenceSearchQuery } from "./unified-reference-search.js";
 import { PromptGalleryCollector } from "./collector.js";
 import { isValidReportDate } from "./daily-report/report.js";
 import { DailyReportService } from "./daily-report/service.js";
@@ -357,7 +358,11 @@ export class LoomInspirationService {
 
   async searchGallery(input: PromptGallerySearchInput): Promise<PromptGallerySearchResponse> {
     if (this.cloudSearch.isConfigured() && input.source !== "jimeng") {
-      return this.cloudSearch.searchVisual(input);
+      try {
+        return await this.cloudSearch.searchVisual(input);
+      } catch {
+        // Non-blocking: fall back to local visual gallery DB when cloud times out or is offline.
+      }
     }
     this.ensureSeeded();
     const limit = Math.min(
@@ -463,7 +468,11 @@ export class LoomInspirationService {
     if (!this.cloudSearch.isConfigured()) {
       return { seedId: input.seedId, items: [] };
     }
-    return this.cloudSearch.similarVisual(input);
+    try {
+      return await this.cloudSearch.similarVisual(input);
+    } catch {
+      return { seedId: input.seedId, items: [] };
+    }
   }
 
   submitCopyrightReport(input: CopyrightReportInput): {
@@ -523,7 +532,11 @@ export class LoomInspirationService {
     input: PromptGalleryFacetsInput,
   ): Promise<PromptGalleryFacetsResponse> {
     if (this.cloudSearch.isConfigured()) {
-      return this.cloudSearch.getVisualFacets();
+      try {
+        return await this.cloudSearch.getVisualFacets();
+      } catch {
+        // Non-blocking: fall back to local gallery facets when cloud is unreachable.
+      }
     }
     return this.getGalleryFacets(input);
   }
@@ -805,7 +818,11 @@ export class LoomInspirationService {
 
   async getInspirationSchemaAsync(): Promise<CloudInspirationSchema> {
     if (this.cloudSearch.isConfigured()) {
-      return this.cloudSearch.getSchema();
+      try {
+        return await this.cloudSearch.getSchema();
+      } catch {
+        // Non-blocking: fall back to local schema totals when cloud is unreachable.
+      }
     }
     const visualFacets = this.getGalleryFacets({});
     const webRes = this.webInspiration.search({ limit: 1 });
@@ -861,10 +878,16 @@ export class LoomInspirationService {
 
   async searchWebInspirationAsync(
     input: WebInspirationQueryInput = {},
-    options?: { diversify?: boolean; locale?: string | null },
+    options?: { diversify?: boolean; locale?: string | null; timeoutMs?: number },
   ): Promise<WebInspirationResponse> {
     if (this.cloudSearch.isConfigured()) {
-      return this.cloudSearch.searchChannel("web", input);
+      try {
+        return await this.cloudSearch.searchChannel("web", input, {
+          timeoutMs: options?.timeoutMs,
+        });
+      } catch {
+        // Non-blocking: seamlessly fall back to local web catalog when cloud times out or is offline.
+      }
     }
     return this.searchWebInspiration(input, options);
   }
@@ -879,10 +902,16 @@ export class LoomInspirationService {
 
   async searchDatavizInspirationAsync(
     input: WebInspirationQueryInput = {},
-    options?: { diversify?: boolean; locale?: string | null },
+    options?: { diversify?: boolean; locale?: string | null; timeoutMs?: number },
   ): Promise<WebInspirationResponse> {
     if (this.cloudSearch.isConfigured()) {
-      return this.cloudSearch.searchChannel("dataviz", input);
+      try {
+        return await this.cloudSearch.searchChannel("dataviz", input, {
+          timeoutMs: options?.timeoutMs,
+        });
+      } catch {
+        // Non-blocking: fall back to local dataviz catalog when cloud times out or is offline.
+      }
     }
     return this.searchDatavizInspiration(input, options);
   }
@@ -897,10 +926,16 @@ export class LoomInspirationService {
 
   async searchSlidesInspirationAsync(
     input: WebInspirationQueryInput = {},
-    options?: { diversify?: boolean; locale?: string | null },
+    options?: { diversify?: boolean; locale?: string | null; timeoutMs?: number },
   ): Promise<WebInspirationResponse> {
     if (this.cloudSearch.isConfigured()) {
-      return this.cloudSearch.searchChannel("slides", input);
+      try {
+        return await this.cloudSearch.searchChannel("slides", input, {
+          timeoutMs: options?.timeoutMs,
+        });
+      } catch {
+        // Non-blocking: fall back to local slides catalog when cloud times out or is offline.
+      }
     }
     return this.searchSlidesInspiration(input, options);
   }
@@ -920,7 +955,11 @@ export class LoomInspirationService {
     if (!this.cloudSearch.isConfigured()) {
       return { channel, seedId: input.seedId, items: [] };
     }
-    return this.cloudSearch.similarChannel(channel, input);
+    try {
+      return await this.cloudSearch.similarChannel(channel, input);
+    } catch {
+      return { channel, seedId: input.seedId, items: [] };
+    }
   }
 
   searchWebInspiration(
@@ -1115,7 +1154,7 @@ export class LoomInspirationService {
     readonly q?: string | undefined;
     readonly seed?: number | undefined;
   }) {
-    const cleanQ = input.q?.trim() || undefined;
+    const cleanQ = input.q ? cleanReferenceSearchQuery(input.q) || undefined : undefined;
     const explicitStyle = input.style?.trim() || undefined;
     const resolvedStyle = this.resolveSlidesAnchorStyle(input);
     const tone = input.tone === "light" || input.tone === "dark" ? input.tone : "all";
@@ -1186,7 +1225,7 @@ export class LoomInspirationService {
     readonly totalInAesthetic: number;
     readonly items: ReturnType<WebInspirationService["search"]>["items"];
   } {
-    const cleanQ = input.q?.trim() || undefined;
+    const cleanQ = input.q ? cleanReferenceSearchQuery(input.q) || undefined : undefined;
     const explicitStyle = input.style?.trim() || undefined;
     const resolvedStyle = this.resolveSlidesAnchorStyle(input);
     const tone = input.tone === "light" || input.tone === "dark" ? input.tone : "all";

@@ -189,6 +189,20 @@ export interface OdbDesktopBrowserBounds {
   height: number;
 }
 
+export interface OdbDesktopBrowserAiActivity {
+  active: boolean;
+  actionKind: string;
+  label: string;
+  updatedAt: number;
+  cursor?: {
+    x: number;
+    y: number;
+    targetBox?: { x: number; y: number; width: number; height: number };
+    gesture?: "move" | "click" | "type" | "scroll" | "scan";
+    seq: number;
+  };
+}
+
 export interface OdbDesktopBrowserState {
   sessionId: string;
   url: string;
@@ -196,8 +210,11 @@ export interface OdbDesktopBrowserState {
   loading: boolean;
   canGoBack: boolean;
   canGoForward: boolean;
-  viewportMode?: "mobile" | "desktop";
+  viewportMode?: "mobile" | "tablet" | "desktop";
   loadError: string | null;
+  controlMode?: "idle" | "ai" | "user";
+  aiActivity?: OdbDesktopBrowserAiActivity | null;
+  inspectorEnabled?: boolean;
 }
 
 export interface OdbDesktopBrowserExtractResult {
@@ -232,7 +249,7 @@ export interface OdbDesktopBrowserFetchedImage {
 
 export interface OdbDesktopBrowserCollectEvent {
   sessionId: string;
-  kind: "image" | "selection";
+  kind: "image" | "selection" | "section" | "design-token";
   target: "canvas" | "library";
   pageUrl: string;
   pageTitle: string;
@@ -256,6 +273,11 @@ export interface OdbDesktop {
   };
   /** Absent on older desktop releases. */
   browser?: {
+    getState?: (sessionId: string) => Promise<OdbDesktopBrowserState | null>;
+    setControlMode?: (
+      sessionId: string,
+      mode: "idle" | "user",
+    ) => Promise<OdbDesktopBrowserState | null>;
     sync: (input: {
       sessionId: string;
       visible: boolean;
@@ -265,12 +287,13 @@ export interface OdbDesktop {
       sessionId: string;
       action: "load" | "back" | "forward" | "reload" | "home" | "set-mode";
       url?: string;
-      mode?: "mobile" | "desktop";
+      mode?: "mobile" | "tablet" | "desktop";
     }) => Promise<OdbDesktopBrowserState | null>;
     setGrid: (
       sessionId: string,
       mode: boolean | "off" | "columns" | "baseline8",
     ) => Promise<boolean>;
+    setInspector?: (sessionId: string, enabled: boolean) => Promise<boolean>;
     extract: (sessionId: string) => Promise<OdbDesktopBrowserExtractResult | null>;
     capture: (
       sessionId: string,

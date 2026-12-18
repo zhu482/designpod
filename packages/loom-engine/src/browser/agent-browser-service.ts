@@ -5,17 +5,40 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { type LoomLocale, pickLoomText, resolveLoomLocale } from "../locale-utils.js";
+import type {
+  BrowserBatchStep,
+  BrowserCaptureClip,
+  BrowserDesignSnapshot,
+  BrowserViewportMode,
+} from "@designpod/canvas-contracts/browser-protocol";
+import {
+  assertSafeBrowserHttpUrl,
+  BROWSER_VIEWPORT_PRESETS,
+  buildExtractPageScript as buildSharedExtractPageScript,
+  normalizeBrowserUrl,
+  normalizeBrowserViewportMode,
+  sanitizeBrowserSessionId as sharedSanitizeBrowserSessionId,
+} from "@designpod/canvas-contracts/browser-protocol";
+import { writeFileAtomicSync } from "../atomic-fs.js";
 import {
   assertOutboundHttpUrl,
   fetchPublicResource,
   shouldAllowPrivateOutboundUrls,
 } from "../inspiration/public-fetch.js";
+import type { LoomLocale } from "../locale-utils.js";
+import { pickLoomText, resolveLoomLocale } from "../locale-utils.js";
 import { compressOversizedReferenceImage } from "../media/media-service.js";
+import type { DesktopBridgeDescriptor } from "./desktop-native-target.js";
+import {
+  DesktopNativeBridgeClient,
+  discoverDesktopBrowserBridge,
+  ElectronNativeTarget,
+  formatDesignSnapshotForLlm,
+} from "./desktop-native-target.js";
 
 const execFileAsync = promisify(execFile);
 
-export type LoomBrowserViewportMode = "mobile" | "tablet" | "desktop";
+export type LoomBrowserViewportMode = BrowserViewportMode;
 export type LoomBrowserControlMode = "idle" | "ai" | "user";
 
 export interface LoomBrowserAiCursor {
@@ -37,8 +60,10 @@ export interface LoomBrowserAiActivity {
     | "open"
     | "snapshot"
     | "click"
+    | "hover"
     | "fill"
     | "type"
+    | "select"
     | "press"
     | "scroll"
     | "wait"
@@ -109,6 +134,7 @@ export interface LoomBrowserSnapshotResult {
   readonly origin?: string;
   readonly snapshot: string;
   readonly refs: Record<string, { name?: string; role?: string }>;
+  readonly designSnapshot?: BrowserDesignSnapshot;
 }
 
 export type LoomBrowserInputEvent =
@@ -164,21 +190,61 @@ export type LoomBrowserStreamMessage =
 
 export type LoomBrowserAiAction =
   | { readonly kind: "click"; readonly target: string }
+  | { readonly kind: "hover"; readonly target: string }
   | { readonly kind: "fill"; readonly target: string; readonly text: string }
   | { readonly kind: "type"; readonly target: string; readonly text: string }
-  | { readonly kind: "press"; readonly key: string }
+  | { readonly kind: "select"; readonly target: string; readonly value: string }
+  | { readonly kind: "press"; readonly key: string; readonly target?: string }
   | {
       readonly kind: "scroll";
       readonly direction: "up" | "down" | "left" | "right";
       readonly amount?: number;
+      readonly target?: string;
     }
   | { readonly kind: "wait"; readonly ms?: number; readonly selector?: string };
 
-const VIEWPORT_PRESETS: Record<LoomBrowserViewportMode, { width: number; height: number }> = {
-  mobile: { width: 390, height: 844 },
-  tablet: { width: 768, height: 1024 },
-  desktop: { width: 1440, height: 900 },
-};
+export interface LoomBrowserBatchResult {
+  readonly state: LoomBrowserSessionState;
+  readonly completed: number;
+  readonly total: number;
+  readonly failedStepIndex?: number;
+  readonly error?: string;
+  readonly snapshot?: LoomBrowserSnapshotResult;
+}
+
+function toBatchStep(action: LoomBrowserAiAction): BrowserBatchStep {
+  switch (action.kind) {
+    case "click":
+      return { action: "click", target: action.target };
+    case "hover":
+      return { action: "hover", target: action.target };
+    case "fill":
+    case "type":
+      return {
+        action: "fill",
+        target: action.target,
+        value: action.text,
+        clear: action.kind === "fill",
+      };
+    case "select":
+      return { action: "select", target: action.target, value: action.value };
+    case "press":
+      return {
+        action: "press",
+        key: action.key,
+        ...(action.target ? { target: action.target } : {}),
+      };
+    case "scroll":
+      return {
+        action: "scroll",
+        direction: action.direction,
+        amount: action.amount ?? 600,
+        ...(action.target ? { target: action.target } : {}),
+      };
+    case "wait":
+      return { action: "wait", ms: action.ms ?? 800 };
+  }
+}
 
 const DEFAULT_CMD_TIMEOUT_MS = 35_000;
 const WS_IDLE_DISCONNECT_MS = 20_000;
@@ -260,29 +326,11 @@ export function resolveAgentBrowserBin(env: NodeJS.ProcessEnv = process.env): st
 }
 
 export function sanitizeBrowserSessionId(raw: string): string {
-  const clean = raw
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 64);
-  return clean || "collector";
+  return sharedSanitizeBrowserSessionId(raw, "collector");
 }
 
 const LOCAL_FILE_EXT_RE =
   /\.(?:html?|htm|md|markdown|json|ya?ml|txt|csv|tsx?|jsx?|css|svg|png|jpe?g|webp|gif|pdf|pptx?)$/i;
-
-function looksLikeHostSegment(raw: string): boolean {
-  const hostPart = raw.split(/[/?#]/, 1)[0]?.trim() ?? "";
-  if (!hostPart) return false;
-  if (/^localhost(?::\d+)?$/i.test(hostPart)) return true;
-  if (/^\[::1\](?::\d+)?$/.test(hostPart)) return true;
-  if (/^\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?$/.test(hostPart)) return true;
-  const hostWithoutPort = hostPart.replace(/:\d+$/, "");
-  if (!hostWithoutPort.includes(".")) return false;
-  if (LOCAL_FILE_EXT_RE.test(hostWithoutPort)) return false;
-  return /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(hostWithoutPort);
-}
 
 function isValidWebHostname(hostname: string): boolean {
   const clean = hostname.trim().toLowerCase();
@@ -309,27 +357,12 @@ function isValidPersistedHttpUrl(raw: string): boolean {
 }
 
 function normalizeUrlInput(raw: string): string {
-  const trimmed = raw.trim();
-  if (!trimmed) return "";
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  if (!/\s/.test(trimmed) && looksLikeHostSegment(trimmed)) {
-    return `https://${trimmed}`;
-  }
-  return `https://www.google.com/search?q=${encodeURIComponent(trimmed)}`;
+  return normalizeBrowserUrl(raw);
 }
 
 function assertSafeHttpUrl(url: string, locale?: string | null): string {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    throw new Error(pickLoomText(locale, `无效网址：${url}`, `Invalid URL: ${url}`));
-  }
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new Error(
-      pickLoomText(locale, "仅支持 http / https 网页地址", "Only http / https URLs are supported"),
-    );
-  }
+  const safe = assertSafeBrowserHttpUrl(url, locale);
+  const parsed = new URL(safe);
   if (!isValidWebHostname(parsed.hostname)) {
     throw new Error(
       pickLoomText(
@@ -339,7 +372,7 @@ function assertSafeHttpUrl(url: string, locale?: string | null): string {
       ),
     );
   }
-  return parsed.toString();
+  return safe;
 }
 
 export interface LoomBrowserProfilePolicy {
@@ -428,203 +461,15 @@ interface InternalSession {
 
 function buildExtractPageScript(locale?: string | null): string {
   const isZh = resolveLoomLocale(locale) === "zh-CN";
-  return `((isZh) => {
-  const seen = new Set();
-  const images = [];
-  const addImg = (src, alt, w, h) => {
-    if (!src || typeof src !== "string") return;
-    const clean = src.trim();
-    if (!clean || clean.startsWith("data:image/svg") || clean.startsWith("blob:")) return;
-    if (!/^https?:\\/\\//i.test(clean) && !clean.startsWith("data:image/")) return;
-    if (seen.has(clean)) return;
-    seen.add(clean);
-    images.push({ src: clean, alt: String(alt || "").slice(0, 120), width: Math.round(w || 0), height: Math.round(h || 0) });
-  };
-
-  for (const img of Array.from(document.images || [])) {
-    const rect = img.getBoundingClientRect();
-    const w = img.naturalWidth || rect.width || 0;
-    const h = img.naturalHeight || rect.height || 0;
-    if (w < 64 && h < 64) continue;
-    addImg(img.currentSrc || img.src || img.getAttribute("data-src") || "", img.alt || img.title || "", w, h);
-  }
-
-  for (const el of Array.from(document.querySelectorAll("[style*='background-image'], figure, picture source")).slice(0, 200)) {
-    if (el.tagName === "SOURCE") {
-      const srcset = el.getAttribute("srcset") || "";
-      const first = srcset.split(",")[0]?.trim().split(/\\s+/)[0];
-      if (first) addImg(first, "", 400, 300);
-      continue;
-    }
-    const bg = getComputedStyle(el).backgroundImage || "";
-    const match = /url\\(["']?([^"')]+)["']?\\)/i.exec(bg);
-    if (match && match[1]) {
-      const rect = el.getBoundingClientRect();
-      if (rect.width >= 80 && rect.height >= 80) {
-        addImg(match[1], el.getAttribute("aria-label") || "", rect.width, rect.height);
-      }
-    }
-  }
-
-  images.sort((a, b) => (b.width * b.height) - (a.width * a.height));
-
-  // Real DOM design-spec sniffing (colors, fonts, layout summary)
-  const parseRgb = (raw) => {
-    if (!raw || typeof raw !== "string") return null;
-    const m = /^rgba?\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)(?:\\s*,\\s*([\\d.]+))?\\s*\\)$/i.exec(raw.trim());
-    if (!m) return null;
-    const alpha = m[4] !== undefined ? Number(m[4]) : 1;
-    if (!Number.isFinite(alpha) || alpha < 0.4) return null;
-    const r = Number(m[1]);
-    const g = Number(m[2]);
-    const b = Number(m[3]);
-    const hex = "#" + [r, g, b].map((v) => Math.max(0, Math.min(255, v)).toString(16).padStart(2, "0")).join("").toUpperCase();
-    return { r, g, b, hex };
-  };
-
-  const colorMap = new Map();
-  const addColor = (raw, weight, roleHint) => {
-    const parsed = parseRgb(raw);
-    if (!parsed) return;
-    const prev = colorMap.get(parsed.hex);
-    if (prev) {
-      prev.weight += weight;
-      prev.count += 1;
-    } else {
-      colorMap.set(parsed.hex, { ...parsed, weight, count: 1, role: roleHint });
-    }
-  };
-
-  if (document.documentElement) {
-    const rootStyle = getComputedStyle(document.documentElement);
-    addColor(rootStyle.backgroundColor, 12, "background");
-  }
-  if (document.body) {
-    const bodyStyle = getComputedStyle(document.body);
-    addColor(bodyStyle.backgroundColor, 14, "background");
-    addColor(bodyStyle.color, 10, "text");
-  }
-
-  const sampleEls = Array.from(document.querySelectorAll("header, nav, main, section, article, aside, button, a, h1, h2, h3, p, div")).slice(0, 240);
-  let gridCount = 0;
-  let cardCount = 0;
-  for (const el of sampleEls) {
-    const rect = el.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) continue;
-    const cs = getComputedStyle(el);
-    if (cs.display === "grid" || cs.display === "inline-grid" || cs.display === "flex") {
-      gridCount += 1;
-    }
-    if (el.tagName === "ARTICLE" || (rect.width >= 160 && rect.height >= 120 && rect.width <= 600 && cs.borderRadius && cs.borderRadius !== "0px")) {
-      cardCount += 1;
-    }
-    const areaFactor = Math.max(1, Math.min(8, Math.round((rect.width * rect.height) / 30000)));
-    const tag = el.tagName;
-    const isInteractive = tag === "BUTTON" || tag === "A";
-    addColor(cs.backgroundColor, isInteractive ? 6 : areaFactor, isInteractive ? "accent" : "surface");
-    addColor(cs.color, tag.startsWith("H") ? 5 : 2, "text");
-    if (cs.borderTopColor && cs.borderTopWidth !== "0px") {
-      addColor(cs.borderTopColor, 1, "surface");
-    }
-  }
-
-  const sortedColors = Array.from(colorMap.values()).sort((a, b) => b.weight - a.weight);
-  const pickedColors = [];
-  for (const candidate of sortedColors) {
-    const tooClose = pickedColors.some((item) => {
-      const dr = item.r - candidate.r;
-      const dg = item.g - candidate.g;
-      const db = item.b - candidate.b;
-      return Math.sqrt(dr * dr + dg * dg + db * db) < 22;
-    });
-    if (!tooClose) {
-      const maxC = Math.max(candidate.r, candidate.g, candidate.b);
-      const minC = Math.min(candidate.r, candidate.g, candidate.b);
-      const sat = maxC - minC;
-      const role = candidate.role === "accent" && sat >= 28 ? "accent" : candidate.role;
-      pickedColors.push({ hex: candidate.hex, count: candidate.count, role, r: candidate.r, g: candidate.g, b: candidate.b });
-    }
-    if (pickedColors.length >= 8) break;
-  }
-
-  const pickFirstVisible = (selectors) => {
-    for (const sel of selectors) {
-      for (const el of Array.from(document.querySelectorAll(sel)).slice(0, 12)) {
-        const rect = el.getBoundingClientRect();
-        if (rect.width > 0 && rect.height > 0 && (el.textContent || "").trim()) {
-          return el;
-        }
-      }
-    }
-    return null;
-  };
-  const cleanFamily = (raw) => String(raw || "").split(",")[0].replace(/["']/g, "").trim() || "System UI";
-  const fonts = [];
-  const seenFontKey = new Set();
-  const pushFont = (el, role) => {
-    if (!el) return;
-    const cs = getComputedStyle(el);
-    const family = cleanFamily(cs.fontFamily);
-    const sizePx = Math.round(parseFloat(cs.fontSize) || 14);
-    const weight = String(cs.fontWeight || "400");
-    const key = role + ":" + family;
-    if (seenFontKey.has(key)) return;
-    seenFontKey.add(key);
-    fonts.push({ family, role, sizePx, weight });
-  };
-
-  pushFont(pickFirstVisible(["h1", "h2"]), "display");
-  pushFont(pickFirstVisible(["p", "article", "main"]) || document.body, "body");
-  pushFont(pickFirstVisible(["code", "pre", "kbd"]), "mono");
-
-  const hasHeader = Boolean(document.querySelector("header, nav"));
-  const hasH1 = Boolean(pickFirstVisible(["h1"]));
-  const sectionCount = document.querySelectorAll("section, article").length;
-  const cues = [];
-  if (hasHeader) cues.push(isZh ? "顶部导航结构" : "top navigation");
-  if (hasH1) cues.push(isZh ? "Hero 主视觉标题" : "hero headline");
-  if (gridCount > 0) {
-    cues.push(isZh ? (gridCount + " 处网格/弹性布局") : (gridCount + " grid/flex layouts"));
-  }
-  if (cardCount > 0) {
-    const clampedCards = Math.min(cardCount, 48);
-    cues.push(isZh ? (clampedCards + " 个卡片/圆角模块") : (clampedCards + " cards/rounded modules"));
-  } else if (sectionCount > 0) {
-    cues.push(isZh ? (sectionCount + " 个内容区块") : (sectionCount + " content sections"));
-  }
-  const layoutSummary = cues.length > 0
-    ? (isZh
-        ? ("识别为含" + cues.join("、") + "，检测到 " + images.length + " 项页面媒体资源，可直接提炼设计规范或采回画布。")
-        : ("Detected " + cues.join(", ") + " and " + images.length + " media assets, ready for design-system extraction or canvas import."))
-    : (isZh
-        ? ("已完成当前页面渲染规范扫描，检测到 " + pickedColors.length + " 组代表配色与 " + images.length + " 项媒体资源。")
-        : ("Completed page rendering scan with " + pickedColors.length + " palette colors and " + images.length + " media assets."));
-
-  const metaDesc = document.querySelector("meta[name='description']")?.getAttribute("content")
-    || document.querySelector("meta[property='og:description']")?.getAttribute("content")
-    || "";
-  const rawText = (document.body?.innerText || "").replace(/\\s+\\n/g, "\\n").replace(/\\n{3,}/g, "\\n\\n").trim();
-  return JSON.stringify({
-    url: location.href,
-    title: document.title || location.hostname,
-    description: metaDesc.slice(0, 400),
-    text: rawText.slice(0, 12000),
-    images: images.slice(0, 48),
-    designSpecs: {
-      colors: pickedColors.map((c) => ({ hex: c.hex, count: c.count, role: c.role })),
-      fonts,
-      layoutSummary,
-      viewportWidth: window.innerWidth || 0,
-      viewportHeight: window.innerHeight || 0,
-    },
-  });
-})(${isZh ? "true" : "false"})`;
+  return `JSON.stringify(${buildSharedExtractPageScript(isZh)})`;
 }
 
 export class LoomAgentBrowserService {
+  readonly #dataRoot: string;
   readonly #profilesRoot: string;
   readonly #sessions = new Map<string, InternalSession>();
   #policyResolver: ((spaceId: string) => LoomBrowserProfilePolicy) | null = null;
+  #bridgeCache: { at: number; descriptor: DesktopBridgeDescriptor | null } | null = null;
   #probeCache: {
     at: number;
     available: boolean;
@@ -632,7 +477,93 @@ export class LoomAgentBrowserService {
   } | null = null;
 
   constructor(dataRoot: string) {
+    this.#dataRoot = dataRoot;
     this.#profilesRoot = path.join(dataRoot, "browser-profiles");
+  }
+
+  #resolveNativeTarget(session: InternalSession): ElectronNativeTarget | null {
+    const now = Date.now();
+    if (!this.#bridgeCache || now - this.#bridgeCache.at > 1_000) {
+      this.#bridgeCache = {
+        at: now,
+        descriptor: discoverDesktopBrowserBridge(this.#dataRoot),
+      };
+    }
+    const desc = this.#bridgeCache.descriptor;
+    if (!desc) return null;
+    return new ElectronNativeTarget(
+      new DesktopNativeBridgeClient(desc),
+      session.sessionId,
+      session.spaceId,
+    );
+  }
+
+  #scheduleNativeAiIdle(session: InternalSession, target: ElectronNativeTarget): void {
+    if (session.aiIdleTimer) {
+      clearTimeout(session.aiIdleTimer);
+    }
+    session.aiIdleTimer = setTimeout(() => {
+      session.aiIdleTimer = null;
+      void target
+        .getState()
+        .then((st) => {
+          if (st?.controlMode === "ai") {
+            return target.setAiStatus("idle", null);
+          }
+          return null;
+        })
+        .catch(() => undefined);
+    }, 4_000);
+  }
+
+  async #assertNativeAiMayControl(
+    target: ElectronNativeTarget,
+    session: InternalSession,
+  ): Promise<Awaited<ReturnType<ElectronNativeTarget["getState"]>>> {
+    const nativeState = await target.getState();
+    if (nativeState?.controlMode === "user") {
+      throw new Error(
+        pickLoomText(
+          session.locale,
+          "用户已接管当前浏览器，请暂停操作并等待用户交回控制权。",
+          "The user has taken over this browser. Pause and wait for the user to hand control back.",
+        ),
+      );
+    }
+    return nativeState;
+  }
+
+  #syncStateFromNative(
+    session: InternalSession,
+    nativeState: {
+      url?: string;
+      title?: string;
+      loading?: boolean;
+      canGoBack?: boolean;
+      canGoForward?: boolean;
+      viewportMode?: BrowserViewportMode;
+      loadError?: string | null;
+      controlMode?: LoomBrowserControlMode;
+    } | null,
+  ): LoomBrowserSessionState {
+    if (!nativeState) return session.state;
+    const mode = nativeState.viewportMode
+      ? normalizeBrowserViewportMode(nativeState.viewportMode, session.state.viewportMode)
+      : session.state.viewportMode;
+    const preset = BROWSER_VIEWPORT_PRESETS[mode];
+    return this.#updateState(session, {
+      url: nativeState.url ?? session.state.url,
+      title: nativeState.title ?? session.state.title,
+      loading: Boolean(nativeState.loading),
+      canGoBack: Boolean(nativeState.canGoBack),
+      canGoForward: Boolean(nativeState.canGoForward),
+      viewportMode: mode,
+      viewportWidth: preset.width,
+      viewportHeight: preset.height,
+      loadError: nativeState.loadError ?? null,
+      active: Boolean(nativeState.url),
+      ...(nativeState.controlMode ? { controlMode: nativeState.controlMode } : {}),
+    });
   }
 
   setPolicyResolver(resolver: (spaceId: string) => LoomBrowserProfilePolicy): void {
@@ -731,7 +662,7 @@ export class LoomAgentBrowserService {
 
     const inferredSpace =
       spaceId?.trim() || (sessionId.includes("-") ? sessionId.split("-")[0] : "") || "default";
-    const preset = VIEWPORT_PRESETS[defaultMode];
+    const preset = BROWSER_VIEWPORT_PRESETS[defaultMode];
     const session: InternalSession = {
       sessionId,
       cliSessionName: `loom-${sessionId}`,
@@ -813,7 +744,7 @@ export class LoomAgentBrowserService {
     const targetPath = this.#controlFilePath(session.sessionId);
     const task = async () => {
       await mkdir(controlDir, { recursive: true });
-      await writeFile(targetPath, JSON.stringify(record), "utf8");
+      writeFileAtomicSync(targetPath, JSON.stringify(record));
     };
     const next = session.persistQueue.then(task, task).catch(() => undefined);
     session.persistQueue = next;
@@ -841,10 +772,12 @@ export class LoomAgentBrowserService {
     }
 
     const restoredUrl =
-      typeof parsed.url === "string" && parsed.url
-        ? isValidPersistedHttpUrl(parsed.url)
-          ? parsed.url
-          : ""
+      typeof parsed.url === "string"
+        ? parsed.url === ""
+          ? ""
+          : isValidPersistedHttpUrl(parsed.url)
+            ? parsed.url
+            : ""
         : undefined;
     const restoredLoadError =
       restoredUrl === ""
@@ -866,7 +799,7 @@ export class LoomAgentBrowserService {
           ? { title: parsed.title }
           : {}),
       ...(restoredUrl !== "" && typeof parsed.active === "boolean"
-        ? { active: parsed.active || session.state.active }
+        ? { active: parsed.active }
         : {}),
       loadError: restoredLoadError,
       ...(parsed.viewportMode === "mobile" ||
@@ -1366,8 +1299,9 @@ export class LoomAgentBrowserService {
     rawSessionId: string,
     mode: LoomBrowserControlMode,
     locale?: string | null,
+    spaceId?: string,
   ): Promise<LoomBrowserSessionState> {
-    const session = this.#getOrCreateSession(rawSessionId, "desktop", undefined, locale);
+    const session = this.#getOrCreateSession(rawSessionId, "desktop", spaceId, locale);
     if (session.aiIdleTimer) {
       clearTimeout(session.aiIdleTimer);
       session.aiIdleTimer = null;
@@ -1385,6 +1319,10 @@ export class LoomAgentBrowserService {
       controlMode: mode,
       aiActivity,
     });
+    const nativeTarget = this.#resolveNativeTarget(session);
+    if (nativeTarget) {
+      await nativeTarget.setAiStatus(mode, aiActivity).catch(() => undefined);
+    }
     await this.#persistControlState(session);
     return nextState;
   }
@@ -1429,13 +1367,9 @@ export class LoomAgentBrowserService {
         void this.#persistControlState(session);
       } else {
         session.autoRecovering = true;
-        void this.navigate(
-          session.sessionId,
-          { action: "reload" },
-          defaultMode,
-          session.spaceId,
-          { locale: session.locale },
-        )
+        void this.navigate(session.sessionId, { action: "reload" }, defaultMode, session.spaceId, {
+          locale: session.locale,
+        })
           .catch(() => undefined)
           .finally(() => {
             session.autoRecovering = false;
@@ -1492,8 +1426,12 @@ export class LoomAgentBrowserService {
     };
   }
 
-  async sendInput(rawSessionId: string, event: LoomBrowserInputEvent): Promise<boolean> {
-    const session = this.#getOrCreateSession(rawSessionId);
+  async sendInput(
+    rawSessionId: string,
+    event: LoomBrowserInputEvent,
+    spaceId?: string,
+  ): Promise<boolean> {
+    const session = this.#getOrCreateSession(rawSessionId, "desktop", spaceId);
     await this.#syncFromDiskControl(session, false);
     if (session.state.controlMode === "ai") return false;
     if (!session.state.active) return false;
@@ -1520,15 +1458,61 @@ export class LoomAgentBrowserService {
     spaceId?: string,
     options?: { readonly actor?: "ai" | "user"; readonly locale?: string | null },
   ): Promise<LoomBrowserSessionState> {
-    const session = this.#getOrCreateSession(
-      rawSessionId,
-      defaultMode,
-      spaceId,
-      options?.locale,
-    );
+    const session = this.#getOrCreateSession(rawSessionId, defaultMode, spaceId, options?.locale);
     const dynamicSize = this.#clampViewportSize(input.width, input.height);
     const isAi = options?.actor === "ai";
     return this.#enqueue(session, async () => {
+      const nativeTarget = this.#resolveNativeTarget(session);
+      if (nativeTarget && input.action !== "resize") {
+        if (isAi) {
+          await this.#assertNativeAiMayControl(nativeTarget, session);
+        }
+        if (input.action === "home") {
+          const nativeState = await nativeTarget.home();
+          return this.#syncStateFromNative(session, nativeState ?? { url: "", title: "" });
+        }
+        if (input.action === "set-mode") {
+          const nextMode = normalizeBrowserViewportMode(input.mode, "desktop");
+          await nativeTarget.setViewport(nextMode);
+          const nativeState = await nativeTarget.getState();
+          return this.#syncStateFromNative(session, nativeState);
+        }
+        if (input.action === "load") {
+          const normalized = normalizeUrlInput(input.url ?? "");
+          if (!normalized) return session.state;
+          const safeUrl = (
+            await assertOutboundHttpUrl(assertSafeHttpUrl(normalized, session.locale))
+          ).toString();
+          if (isAi) {
+            await nativeTarget
+              .setAiStatus("ai", {
+                active: true,
+                actionKind: "open",
+                label: pickLoomText(session.locale, "AI 正在打开网页…", "AI is opening webpage…"),
+                updatedAt: Date.now(),
+              })
+              .catch(() => undefined);
+          }
+          const loaded = await nativeTarget.navigate(safeUrl, {
+            ...(input.mode ? { mode: normalizeBrowserViewportMode(input.mode) } : {}),
+          });
+          if (isAi) {
+            this.#scheduleNativeAiIdle(session, nativeTarget);
+          }
+          const nativeState = await nativeTarget.getState();
+          return this.#syncStateFromNative(
+            session,
+            nativeState ?? { url: loaded.url, title: loaded.title },
+          );
+        }
+        if (input.action === "back") await nativeTarget.back();
+        else if (input.action === "forward") await nativeTarget.forward();
+        else if (input.action === "reload") await nativeTarget.reload();
+        if (isAi) this.#scheduleNativeAiIdle(session, nativeTarget);
+        const nativeState = await nativeTarget.getState();
+        return this.#syncStateFromNative(session, nativeState);
+      }
+
       if (isAi) {
         await this.#assertAiMayControl(session);
       } else if (input.action !== "resize") {
@@ -1549,6 +1533,7 @@ export class LoomAgentBrowserService {
         const homeState = this.#updateState(session, {
           url: "",
           title: "",
+          active: false,
           loading: false,
           loadError: null,
         });
@@ -1588,7 +1573,7 @@ export class LoomAgentBrowserService {
         const nextMode: LoomBrowserViewportMode =
           input.mode === "mobile" || input.mode === "tablet" ? input.mode : "desktop";
         const targetSize =
-          nextMode === "desktop" && dynamicSize ? dynamicSize : VIEWPORT_PRESETS[nextMode];
+          nextMode === "desktop" && dynamicSize ? dynamicSize : BROWSER_VIEWPORT_PRESETS[nextMode];
         if (session.state.active) {
           await this.#execCliJson(
             session,
@@ -1620,17 +1605,26 @@ export class LoomAgentBrowserService {
         const safeUrl = (
           await assertOutboundHttpUrl(assertSafeHttpUrl(normalized, session.locale))
         ).toString();
+        const prevWidth = session.state.viewportWidth;
+        const prevHeight = session.state.viewportHeight;
+        const prevMode = session.state.viewportMode;
+        const targetMode = input.mode
+          ? normalizeBrowserViewportMode(input.mode, prevMode)
+          : prevMode;
         const loadTargetSize =
-          session.state.viewportMode === "desktop" && dynamicSize
+          targetMode === "desktop" && dynamicSize
             ? dynamicSize
-            : {
-                width: session.state.viewportWidth,
-                height: session.state.viewportHeight,
-              };
+            : targetMode !== prevMode
+              ? BROWSER_VIEWPORT_PRESETS[targetMode]
+              : {
+                  width: prevWidth,
+                  height: prevHeight,
+                };
         this.#updateState(session, {
           url: safeUrl,
           loading: true,
           loadError: null,
+          viewportMode: targetMode,
           viewportWidth: loadTargetSize.width,
           viewportHeight: loadTargetSize.height,
         });
@@ -1651,15 +1645,24 @@ export class LoomAgentBrowserService {
           const wasActive = session.state.active;
           const sizeChanged =
             !wasActive ||
-            (session.state.viewportMode === "desktop" &&
-              dynamicSize !== null &&
-              (Math.abs(dynamicSize.width - session.state.viewportWidth) > 8 ||
-                Math.abs(dynamicSize.height - session.state.viewportHeight) > 8));
+            targetMode !== prevMode ||
+            Math.abs(loadTargetSize.width - prevWidth) > 8 ||
+            Math.abs(loadTargetSize.height - prevHeight) > 8;
+          if (wasActive && sizeChanged) {
+            await this.#execCliJson(
+              session,
+              ["set", "viewport", String(loadTargetSize.width), String(loadTargetSize.height)],
+              {
+                includeProfile: false,
+                timeoutMs: 8_000,
+              },
+            ).catch(() => undefined);
+          }
           const data = await this.#execCliJson<{ url?: string; title?: string }>(session, [
             "open",
             safeUrl,
           ]);
-          if (sizeChanged) {
+          if (!wasActive && sizeChanged) {
             await this.#execCliJson(
               session,
               ["set", "viewport", String(loadTargetSize.width), String(loadTargetSize.height)],
@@ -1679,6 +1682,9 @@ export class LoomAgentBrowserService {
           const nextState = this.#updateState(session, {
             url: finalUrl,
             title: finalTitle || session.state.title,
+            viewportMode: targetMode,
+            viewportWidth: loadTargetSize.width,
+            viewportHeight: loadTargetSize.height,
             loading: false,
             loadError: null,
             active: true,
@@ -1782,13 +1788,68 @@ export class LoomAgentBrowserService {
     rawSessionId: string,
     options?: {
       readonly fullPage?: boolean;
+      readonly target?: string;
+      readonly padding?: number;
+      readonly clip?: BrowserCaptureClip;
       readonly actor?: "ai" | "user";
       readonly locale?: string | null;
+      readonly spaceId?: string;
     },
   ): Promise<{ bytes: Buffer; mime: "image/png"; url: string; title: string }> {
-    const session = this.#getOrCreateSession(rawSessionId, "desktop", undefined, options?.locale);
+    const session = this.#getOrCreateSession(
+      rawSessionId,
+      "desktop",
+      options?.spaceId,
+      options?.locale,
+    );
     const isAi = options?.actor === "ai";
     return this.#enqueue(session, async () => {
+      const nativeTarget = this.#resolveNativeTarget(session);
+      if (nativeTarget) {
+        const nativeState = isAi
+          ? await this.#assertNativeAiMayControl(nativeTarget, session)
+          : await nativeTarget.getState();
+        if (!nativeState?.url) {
+          throw new Error(
+            pickLoomText(
+              session.locale,
+              "当前浏览器还没有打开任何网页",
+              "No webpage is currently open in the browser",
+            ),
+          );
+        }
+        if (isAi) {
+          await nativeTarget
+            .setAiStatus("ai", {
+              active: true,
+              actionKind: "collect",
+              label: options?.target
+                ? pickLoomText(
+                    session.locale,
+                    `正在截取区块 ${options.target}…`,
+                    `Capturing section ${options.target}…`,
+                  )
+                : pickLoomText(session.locale, "正在截取页面画面…", "Capturing page screenshot…"),
+              updatedAt: Date.now(),
+            })
+            .catch(() => undefined);
+        }
+        const shot = await nativeTarget.capture({
+          ...(options?.fullPage !== undefined ? { fullPage: options.fullPage } : {}),
+          ...(options?.target ? { target: options.target } : {}),
+          ...(options?.padding !== undefined ? { padding: options.padding } : {}),
+          ...(options?.clip ? { clip: options.clip } : {}),
+          format: "png",
+        });
+        if (isAi) this.#scheduleNativeAiIdle(session, nativeTarget);
+        return {
+          bytes: Buffer.from(shot.base64, "base64"),
+          mime: "image/png",
+          url: shot.url || nativeState.url,
+          title: shot.title || nativeState.title || nativeState.url,
+        };
+      }
+
       if (isAi) {
         await this.#assertAiMayControl(session);
       } else {
@@ -1838,11 +1899,68 @@ export class LoomAgentBrowserService {
 
   async extractPageContent(
     rawSessionId: string,
-    options?: { readonly actor?: "ai" | "user"; readonly locale?: string | null },
+    options?: {
+      readonly actor?: "ai" | "user";
+      readonly locale?: string | null;
+      readonly spaceId?: string;
+    },
   ): Promise<LoomBrowserPageContent> {
-    const session = this.#getOrCreateSession(rawSessionId, "desktop", undefined, options?.locale);
+    const session = this.#getOrCreateSession(
+      rawSessionId,
+      "desktop",
+      options?.spaceId,
+      options?.locale,
+    );
     const isAi = options?.actor === "ai";
     return this.#enqueue(session, async () => {
+      const nativeTarget = this.#resolveNativeTarget(session);
+      if (nativeTarget) {
+        const nativeState = isAi
+          ? await this.#assertNativeAiMayControl(nativeTarget, session)
+          : await nativeTarget.getState();
+        if (!nativeState?.url) {
+          throw new Error(
+            pickLoomText(
+              session.locale,
+              "当前浏览器还没有打开任何网页",
+              "No webpage is currently open in the browser",
+            ),
+          );
+        }
+        if (isAi) {
+          await nativeTarget
+            .setAiStatus("ai", {
+              active: true,
+              actionKind: "collect",
+              label: pickLoomText(session.locale, "正在采集页面内容…", "Collecting page content…"),
+              updatedAt: Date.now(),
+            })
+            .catch(() => undefined);
+        }
+        const extracted = await nativeTarget.extractPage({
+          isZh: resolveLoomLocale(session.locale) === "zh-CN",
+        });
+        if (isAi) this.#scheduleNativeAiIdle(session, nativeTarget);
+        this.#syncStateFromNative(session, {
+          url: extracted.url || nativeState.url,
+          title: extracted.title || nativeState.title,
+        });
+        return {
+          url: extracted.url,
+          title: extracted.title,
+          description: extracted.description,
+          text: extracted.text,
+          images: extracted.images.map((img) => ({ ...img })),
+          designSpecs: {
+            colors: extracted.designSpecs.colors.map((c) => ({ ...c })),
+            fonts: extracted.designSpecs.fonts.map((f) => ({ ...f })),
+            layoutSummary: extracted.designSpecs.layoutSummary,
+            viewportWidth: extracted.designSpecs.viewportWidth,
+            viewportHeight: extracted.designSpecs.viewportHeight,
+          },
+        };
+      }
+
       if (isAi) {
         await this.#assertAiMayControl(session);
       } else {
@@ -1899,8 +2017,9 @@ export class LoomAgentBrowserService {
     rawSessionId: string,
     imageUrl: string,
     locale?: string | null,
+    spaceId?: string,
   ): Promise<{ bytes: Buffer; mime: string; ext: string }> {
-    const session = this.#getOrCreateSession(rawSessionId, "desktop", undefined, locale);
+    const session = this.#getOrCreateSession(rawSessionId, "desktop", spaceId, locale);
     const trimmed = imageUrl.trim();
     if (trimmed.startsWith("data:image/")) {
       const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(trimmed);
@@ -1923,6 +2042,17 @@ export class LoomAgentBrowserService {
     const safeUrl = (
       await assertOutboundHttpUrl(assertSafeHttpUrl(trimmed, session.locale))
     ).toString();
+    const nativeTarget = this.#resolveNativeTarget(session);
+    if (nativeTarget) {
+      const nativeImg = await nativeTarget.fetchImage(safeUrl).catch(() => null);
+      if (nativeImg?.base64) {
+        return {
+          bytes: Buffer.from(nativeImg.base64, "base64"),
+          mime: nativeImg.mime,
+          ext: nativeImg.ext,
+        };
+      }
+    }
     const headers: Record<string, string> = {
       "user-agent":
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
@@ -2032,6 +2162,48 @@ export class LoomAgentBrowserService {
     const session = this.#getOrCreateSession(rawSessionId, "desktop", undefined, options?.locale);
     const isAi = options?.actor === "ai";
     return this.#enqueue(session, async () => {
+      const nativeTarget = this.#resolveNativeTarget(session);
+      if (nativeTarget) {
+        const nativeState = isAi
+          ? await this.#assertNativeAiMayControl(nativeTarget, session)
+          : await nativeTarget.getState();
+        if (!nativeState?.url) {
+          throw new Error(
+            pickLoomText(
+              session.locale,
+              "当前浏览器还没有打开任何网页",
+              "No webpage is currently open in the browser",
+            ),
+          );
+        }
+        if (isAi) {
+          await nativeTarget
+            .setAiStatus("ai", {
+              active: true,
+              actionKind: "snapshot",
+              label: pickLoomText(session.locale, "正在识别页面元素…", "Inspecting page elements…"),
+              updatedAt: Date.now(),
+            })
+            .catch(() => undefined);
+        }
+        const snap = await nativeTarget.snapshot({ maxElements: 120 });
+        const formatted = formatDesignSnapshotForLlm(snap);
+        session.lastRefs = formatted.refs;
+        this.#syncStateFromNative(session, {
+          url: snap.url || nativeState.url,
+          title: snap.title || nativeState.title,
+        });
+        if (isAi) this.#scheduleNativeAiIdle(session, nativeTarget);
+        return {
+          sessionId: session.sessionId,
+          url: snap.url || nativeState.url,
+          title: snap.title || nativeState.title,
+          snapshot: formatted.text,
+          refs: formatted.refs,
+          designSnapshot: snap,
+        };
+      }
+
       if (isAi) {
         await this.#assertAiMayControl(session);
       } else {
@@ -2090,6 +2262,31 @@ export class LoomAgentBrowserService {
   ): Promise<{ sessionId: string; url: string; title: string; result: T }> {
     const session = this.#getOrCreateSession(rawSessionId, "desktop", undefined, locale);
     return this.#enqueue(session, async () => {
+      const nativeTarget = this.#resolveNativeTarget(session);
+      if (nativeTarget) {
+        const nativeState = await nativeTarget.getState();
+        if (!nativeState?.url) {
+          throw new Error(
+            pickLoomText(
+              session.locale,
+              "当前浏览器还没有打开任何网页",
+              "No webpage is currently open in the browser",
+            ),
+          );
+        }
+        const raw = await nativeTarget.evaluateExpression<unknown>(expression);
+        const parsed =
+          typeof raw === "string" && (raw.startsWith("{") || raw.startsWith("["))
+            ? (JSON.parse(raw) as T)
+            : (raw as T);
+        return {
+          sessionId: session.sessionId,
+          url: nativeState.url,
+          title: nativeState.title,
+          result: parsed,
+        };
+      }
+
       await this.#syncFromDiskControl(session, false);
       if (!session.state.active || !session.state.url) {
         throw new Error(
@@ -2125,6 +2322,51 @@ export class LoomAgentBrowserService {
   ): Promise<LoomBrowserSessionState> {
     const session = this.#getOrCreateSession(rawSessionId, "desktop", undefined, options?.locale);
     return this.#enqueue(session, async () => {
+      const nativeTarget = this.#resolveNativeTarget(session);
+      if (nativeTarget) {
+        const nativeState = await this.#assertNativeAiMayControl(nativeTarget, session);
+        if (!nativeState?.url) {
+          throw new Error(
+            pickLoomText(
+              session.locale,
+              "当前浏览器还没有打开任何网页",
+              "No webpage is currently open in the browser",
+            ),
+          );
+        }
+        const label =
+          action.kind === "click"
+            ? pickLoomText(session.locale, "AI 正在点击元素…", "AI is clicking element…")
+            : action.kind === "fill" || action.kind === "type"
+              ? pickLoomText(session.locale, "AI 正在输入内容…", "AI is typing…")
+              : action.kind === "press"
+                ? pickLoomText(
+                    session.locale,
+                    `AI 正在按键 ${action.key}`,
+                    `AI pressing ${action.key}`,
+                  )
+                : action.kind === "scroll"
+                  ? pickLoomText(session.locale, "AI 正在滚动浏览…", "AI is scrolling…")
+                  : pickLoomText(session.locale, "AI 正在等待页面…", "AI is waiting…");
+        await nativeTarget
+          .setAiStatus("ai", {
+            active: true,
+            actionKind: action.kind,
+            label,
+            updatedAt: Date.now(),
+          })
+          .catch(() => undefined);
+
+        const step = toBatchStep(action);
+        const result = await nativeTarget.act([step]);
+        this.#scheduleNativeAiIdle(session, nativeTarget);
+        const afterState = await nativeTarget.getState();
+        return this.#syncStateFromNative(
+          session,
+          afterState ?? { url: result.url, title: result.title },
+        );
+      }
+
       await this.#assertAiMayControl(session);
       if (!session.state.active || !session.state.url) {
         throw new Error(
@@ -2192,6 +2434,14 @@ export class LoomAgentBrowserService {
         });
         await pauseMs(220);
         await this.#execCliJson(session, [action.kind, formatted, action.text], {
+          includeProfile: false,
+        });
+      } else if (action.kind === "hover") {
+        const formatted = formatTarget(action.target);
+        await this.#execCliJson(session, ["hover", formatted], { includeProfile: false });
+      } else if (action.kind === "select") {
+        const formatted = formatTarget(action.target);
+        await this.#execCliJson(session, ["select", formatted, action.value], {
           includeProfile: false,
         });
       } else if (action.kind === "press") {
@@ -2273,6 +2523,126 @@ export class LoomAgentBrowserService {
     });
   }
 
+  async actBatch(
+    rawSessionId: string,
+    actions: readonly LoomBrowserAiAction[],
+    options?: { readonly includeSnapshot?: boolean; readonly locale?: string | null },
+  ): Promise<LoomBrowserBatchResult> {
+    const session = this.#getOrCreateSession(rawSessionId, "desktop", undefined, options?.locale);
+    const clampedActions = actions.slice(0, 20);
+    if (clampedActions.length === 0) {
+      return {
+        state: session.state,
+        completed: 0,
+        total: 0,
+      };
+    }
+
+    const nativeTarget = this.#resolveNativeTarget(session);
+    if (nativeTarget) {
+      return this.#enqueue(session, async () => {
+        const nativeState = await this.#assertNativeAiMayControl(nativeTarget, session);
+        if (!nativeState?.url) {
+          throw new Error(
+            pickLoomText(
+              session.locale,
+              "当前浏览器还没有打开任何网页",
+              "No webpage is currently open in the browser",
+            ),
+          );
+        }
+        await nativeTarget
+          .setAiStatus("ai", {
+            active: true,
+            actionKind: clampedActions[0]?.kind ?? "click",
+            label: pickLoomText(
+              session.locale,
+              `AI 正在连续执行 ${clampedActions.length} 步操作…`,
+              `AI running ${clampedActions.length} browser steps…`,
+            ),
+            updatedAt: Date.now(),
+          })
+          .catch(() => undefined);
+
+        const batchSteps = clampedActions.map(toBatchStep);
+        const result = await nativeTarget.act(batchSteps, {
+          includeSnapshot: Boolean(options?.includeSnapshot),
+          returnErrorReport: true,
+        });
+        this.#scheduleNativeAiIdle(session, nativeTarget);
+        const afterState = await nativeTarget.getState();
+        const synced = this.#syncStateFromNative(
+          session,
+          afterState ?? { url: result.url, title: result.title },
+        );
+
+        let snapshotResult: LoomBrowserSnapshotResult | undefined;
+        if (result.snapshot) {
+          const formatted = formatDesignSnapshotForLlm(result.snapshot);
+          session.lastRefs = formatted.refs;
+          snapshotResult = {
+            sessionId: session.sessionId,
+            url: result.snapshot.url || synced.url,
+            title: result.snapshot.title || synced.title,
+            snapshot: formatted.text,
+            refs: formatted.refs,
+            designSnapshot: result.snapshot,
+          };
+        }
+
+        return {
+          state: synced,
+          completed: result.completed,
+          total: clampedActions.length,
+          ...(result.failedStepIndex !== undefined
+            ? { failedStepIndex: result.failedStepIndex }
+            : {}),
+          ...(result.error ? { error: result.error } : {}),
+          ...(snapshotResult ? { snapshot: snapshotResult } : {}),
+        };
+      });
+    }
+
+    // Headless fallback: execute sequentially with partial-failure reporting
+    let completed = 0;
+    let failedStepIndex: number | undefined;
+    let errorMessage: string | undefined;
+    let lastState = session.state;
+
+    for (let i = 0; i < clampedActions.length; i += 1) {
+      try {
+        lastState = await this.act(rawSessionId, clampedActions[i]!, { locale: options?.locale });
+        completed += 1;
+      } catch (err) {
+        failedStepIndex = i;
+        errorMessage = err instanceof Error ? err.message : String(err);
+        break;
+      }
+    }
+
+    let snapshotResult: LoomBrowserSnapshotResult | undefined;
+    if (options?.includeSnapshot) {
+      try {
+        snapshotResult = await this.snapshot(rawSessionId, {
+          interactive: true,
+          actor: "ai",
+          locale: options?.locale,
+        });
+      } catch {
+        // Best-effort post-batch snapshot on fallback path
+      }
+    }
+
+    return {
+      state: lastState,
+      completed,
+      total: clampedActions.length,
+      ...(failedStepIndex !== undefined ? { failedStepIndex } : {}),
+      ...(errorMessage ? { error: errorMessage } : {}),
+      ...(snapshotResult ? { snapshot: snapshotResult } : {}),
+    };
+  }
+
   async closeSession(rawSessionId: string): Promise<void> {
     const sessionId = sanitizeBrowserSessionId(rawSessionId);
     const session = this.#sessions.get(sessionId);
@@ -2299,6 +2669,12 @@ export class LoomAgentBrowserService {
         session.ws = null;
       }
       this.#sessions.delete(sessionId);
+    }
+    const bridgeDesc = discoverDesktopBrowserBridge(this.#dataRoot);
+    if (bridgeDesc) {
+      const nativeClient = new DesktopNativeBridgeClient(bridgeDesc);
+      const nativeTarget = new ElectronNativeTarget(nativeClient, sessionId, session?.spaceId);
+      await nativeTarget.close().catch(() => undefined);
     }
     await rm(this.#controlFilePath(sessionId), { force: true }).catch(() => undefined);
     const env = augmentedEnv();
@@ -2327,10 +2703,9 @@ export class LoomAgentBrowserService {
     return closedCount;
   }
 
-  closeAll(): void {
-    for (const sessionId of Array.from(this.#sessions.keys())) {
-      void this.closeSession(sessionId);
-    }
+  async closeAll(): Promise<void> {
+    const ids = Array.from(this.#sessions.keys());
+    await Promise.allSettled(ids.map((sessionId) => this.closeSession(sessionId)));
   }
 }
 

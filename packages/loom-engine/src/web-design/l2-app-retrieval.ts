@@ -1,21 +1,31 @@
 /**
- * L2 App UI Reference Retriever (Pure, Modular, Sub-25ms Warm).
+ * L2 App UI Reference Retriever (Unified Engine Powered: Cloud-First + Local Fallback).
  *
- * Enforces the 5 strict matching principles over the unified `web-inspiration.json` App subset
+ * Enforces the 5 strict matching principles over the unified `web` App subset
  * (`platform: "mobile"` + `platform: "web", webScope: "b-end"`):
- * 1. Viewport hard-lock (`mobile` 390×844 portrait-only vs `desktop` 1440×900 B-end only).
- * 2. Quality floor: `aestheticScore >= 8` with strong boost for `curated-app-5k` 8-9pt items.
- * 3. Graceful soft-fallback via `applyWebFineFiltersWithSoftFallback` (preserves `viewType` longest).
+ * 1. Viewport hard-lock (`mobile` portrait-only vs `desktop` B-end only).
+ * 2. Quality floor: `curated-app-5k` or `aestheticScore >= 8`.
+ * 3. Single-fetch in-memory soft-fallback (preserves `viewType` longest).
  * 4. Automatic tone alignment when a bound `DESIGN.md` specifies explicit dark/light polarity.
- * 5. Returns ONLY the single Top-1 crisp reference + craft brief + components list (zero visual split-brain).
+ * 5. Semantic-first ranking + top-band diversification returning ONLY the single Top-1 crisp reference.
  */
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import type { WebInspirationItem } from "@designpod/canvas-contracts/inspiration";
-import { scoreDesignCandidate, tokenizeAndExpandDesignQuery } from "../design-query-engine.js";
+import { CloudAestheticSearchClient } from "../inspiration/cloud-search-client.js";
 import {
-  applyWebFineFiltersWithSoftFallback,
+  applyHardReferenceBoundaries,
+  applyInMemorySoftFallback,
+  cleanReferenceSearchQuery,
+  isCuratedAppItem,
+  isPortraitOrSquareMobileItem,
+  rankReferenceCandidates,
+  REFERENCE_CHANNEL_PROFILES,
+  searchUnifiedReferences,
+} from "../inspiration/unified-reference-search.js";
+import {
+  asWebAssetTaxonomy,
   buildWebReferenceCraftBrief,
 } from "../inspiration/web-grounding-core.js";
 import { extractDesignSystemGroundHint } from "./image-hydrator.js";
@@ -38,6 +48,8 @@ export interface ResolvedAppReference {
   readonly thumbnailUrl?: string | undefined;
   readonly relaxedFilters: readonly string[];
   readonly elapsedMs: number;
+  readonly source?: "cloud" | "local" | undefined;
+  readonly cleanedQuery?: string | undefined;
 }
 
 export interface RetrieveTopAppReferenceInput {
@@ -51,6 +63,17 @@ export interface RetrieveTopAppReferenceInput {
   readonly catalogItems?: readonly WebInspirationItem[] | undefined;
 }
 
+export interface RetrieveTopAppReferenceAsyncInput extends RetrieveTopAppReferenceInput {
+  /** Optional cloud client injection for deterministic unit tests. */
+  readonly cloudClient?: Pick<CloudAestheticSearchClient, "isConfigured" | "searchChannel"> | undefined;
+  /** Cloud timeout guard in ms (default: 1500ms). */
+  readonly timeoutMs?: number | undefined;
+  /** Enable mild top-band rotation to avoid locking onto the same #1 screenshot every run. */
+  readonly diversify?: boolean | undefined;
+  readonly seed?: number | undefined;
+  readonly bypassCache?: boolean | undefined;
+}
+
 interface CachedAppCatalog {
   readonly filePath: string;
   readonly webDir: string;
@@ -61,6 +84,7 @@ interface CachedAppCatalog {
 }
 
 let cachedAppCatalog: CachedAppCatalog | null = null;
+const defaultCloudAppClient = new CloudAestheticSearchClient();
 
 function resolveLocalWebInspirationFile(dataDir?: string): { filePath: string; webDir: string } | null {
   const candidates: string[] = [];
@@ -81,16 +105,6 @@ function resolveLocalWebInspirationFile(dataDir?: string): { filePath: string; w
   return null;
 }
 
-function isPortraitOrSquareMobileItem(item: WebInspirationItem): boolean {
-  const w = item.imageWidth;
-  const h = item.imageHeight;
-  if (typeof w === "number" && typeof h === "number" && w > 0 && h > 0) {
-    // Reject obvious wide desktop/video thumbnails misfiled into mobile
-    return w <= h * 1.1;
-  }
-  return true;
-}
-
 function partitionAppCatalog(items: readonly WebInspirationItem[]): {
   readonly desktopItems: readonly WebInspirationItem[];
   readonly mobileItems: readonly WebInspirationItem[];
@@ -100,8 +114,7 @@ function partitionAppCatalog(items: readonly WebInspirationItem[]): {
   for (const item of items) {
     if (item.sourceId === "unsection") continue;
     const score = Number(item.taxonomy?.aestheticScore ?? 0);
-    const isCurated = item.id.startsWith("curated-app-5k:") || item.sourceId.startsWith("curated-app-5k");
-    if (!isCurated && score < 8) continue;
+    if (!isCuratedAppItem(item) && score < 8) continue;
 
     if (item.platform === "mobile") {
       if (isPortraitOrSquareMobileItem(item)) {
@@ -175,30 +188,59 @@ function inferBoundDesignSystemTone(markdown?: string): "light" | "dark" | undef
   return undefined;
 }
 
-function buildAppItemSearchText(item: WebInspirationItem): string {
-  const tax = item.taxonomy && item.taxonomy.kind !== "brand" ? item.taxonomy : undefined;
-  return [
-    item.title,
-    item.description,
-    item.category,
-    item.industry,
-    ...(item.tags ?? []),
-    ...(item.styles ?? []),
-    tax?.visualSummary,
-    tax?.visualSummaryEn,
-    ...(tax?.components ?? []),
-    ...(tax?.visualKeywords ?? []),
-    ...(tax?.visualKeywordsEn ?? []),
-    tax?.appStyle,
-    tax?.viewType,
-  ]
-    .filter(Boolean)
-    .join(" ");
+function formatResolvedAppReference(params: {
+  readonly item: WebInspirationItem;
+  readonly viewport: L1AppViewport;
+  readonly score: number;
+  readonly relaxedFilters: readonly string[];
+  readonly elapsedMs: number;
+  readonly webDir?: string | undefined;
+  readonly source: "cloud" | "local";
+  readonly cleanedQuery: string;
+}): ResolvedAppReference {
+  const { item, viewport, score, relaxedFilters, elapsedMs, webDir, source, cleanedQuery } = params;
+  const tax = asWebAssetTaxonomy(item.taxonomy);
+  const isCurated = isCuratedAppItem(item);
+  const components = [...(tax?.components ?? [])];
+  const craftBrief = buildWebReferenceCraftBrief({
+    title: item.title,
+    scope: item.scope,
+    category: item.category,
+    styles: item.styles,
+    description: item.description,
+    taxonomy: item.taxonomy,
+  });
+  const localImagePath = resolveLocalThumbPath(item, webDir);
+
+  return {
+    id: item.id,
+    title: item.title,
+    viewport,
+    score: Math.round(score * 10) / 10,
+    aestheticScore: Number(tax?.aestheticScore ?? 8),
+    isCurated,
+    ...(tax?.appStyle ? { appStyle: tax.appStyle } : {}),
+    ...(tax?.viewType ? { viewType: tax.viewType } : {}),
+    ...(item.tone === "light" || item.tone === "dark"
+      ? { tone: item.tone }
+      : tax?.tone === "light" || tax?.tone === "dark"
+        ? { tone: tax.tone }
+        : {}),
+    components,
+    craftBrief,
+    ...(localImagePath ? { localImagePath } : {}),
+    ...(item.thumbnailUrl ? { thumbnailUrl: item.thumbnailUrl } : {}),
+    relaxedFilters,
+    elapsedMs,
+    source,
+    cleanedQuery,
+  };
 }
 
 /**
- * Retrieves the single best 8-9pt App UI reference matching viewport, morphology, style,
- * bound DESIGN.md polarity, and bilingual scenario keywords.
+ * Sync local-only variant of the App UI reference retriever.
+ * Shares the exact same query cleaning, hard boundaries, soft-fallback order,
+ * and semantic-first ranking as `retrieveTopAppReferenceAsync`.
  */
 export function retrieveTopAppReference(
   input: RetrieveTopAppReferenceInput,
@@ -210,8 +252,7 @@ export function retrieveTopAppReference(
   let pool: readonly WebInspirationItem[];
   let webDir: string | undefined;
   if (input.catalogItems) {
-    const partitioned = partitionAppCatalog(input.catalogItems);
-    pool = viewport === "mobile" ? partitioned.mobileItems : partitioned.desktopItems;
+    pool = applyHardReferenceBoundaries(input.catalogItems, "app-ui", { viewport });
   } else {
     const loaded = loadAppCatalog(input.dataDir);
     if (!loaded) return undefined;
@@ -221,95 +262,120 @@ export function retrieveTopAppReference(
 
   if (pool.length === 0) return undefined;
 
-  // Step 1: Align tone polarity if user bound a DESIGN.md (unless user explicitly requested opposite)
   const desiredTone = hints.tone ?? inferBoundDesignSystemTone(input.designSystemMarkdown);
+  const cleanedQuery = cleanReferenceSearchQuery([input.title, input.prompt]);
+  const softFilters = {
+    ...(hints.viewType ? { viewType: hints.viewType } : {}),
+    ...(hints.appStyle ? { appStyle: hints.appStyle } : {}),
+    ...(desiredTone ? { tone: desiredTone } : {}),
+    minScore: 8,
+  };
 
-  // Step 2: Apply fine taxonomy filters (viewType preserved longest via soft fallback)
-  const filtered = applyWebFineFiltersWithSoftFallback(
+  const softRes = applyInMemorySoftFallback(
     pool,
-    {
+    softFilters,
+    REFERENCE_CHANNEL_PROFILES["app-ui"].relaxationOrder,
+    3,
+  );
+  const ranked = rankReferenceCandidates({
+    items: softRes.items,
+    cleanedQuery,
+    source: "local",
+    profile: "app-ui",
+    softFilters,
+  });
+
+  const winner = ranked[0];
+  if (!winner) return undefined;
+
+  return formatResolvedAppReference({
+    item: winner.item,
+    viewport,
+    score: winner.score,
+    relaxedFilters: softRes.relaxedFilters,
+    elapsedMs: Math.round((performance.now() - startedAt) * 100) / 100,
+    webDir,
+    source: "local",
+    cleanedQuery,
+  });
+}
+
+/**
+ * Cloud-first async App UI reference retriever powered by the Unified Reference Search Engine:
+ * 1. Cleans query `q` and calls cloud vector search (`channel: "web"`, viewport-locked) with a strict 1.5s timeout.
+ * 2. Falls back seamlessly to local `web-inspiration.json` (or injected `catalogItems`) when offline/timed out.
+ * 3. Ranks semantic relevance first (bounded tie-breakers) with top-band diversification so repeated runs stay fresh.
+ */
+export async function retrieveTopAppReferenceAsync(
+  input: RetrieveTopAppReferenceAsyncInput,
+): Promise<ResolvedAppReference | undefined> {
+  const startedAt = performance.now();
+  const hints = input.hints ?? inferAppSearchHints(input.prompt, input.title);
+  const viewport = hints.viewport;
+  const desiredTone = hints.tone ?? inferBoundDesignSystemTone(input.designSystemMarkdown);
+  const cloudClient = input.cloudClient ?? defaultCloudAppClient;
+
+  let resolvedWebDir: string | undefined;
+  const loadLocalPool = (): readonly WebInspirationItem[] => {
+    if (input.catalogItems) return input.catalogItems;
+    const loaded = loadAppCatalog(input.dataDir);
+    if (!loaded) return [];
+    resolvedWebDir = loaded.webDir;
+    return viewport === "mobile" ? loaded.mobileItems : loaded.desktopItems;
+  };
+
+  const canUseCloud = cloudClient.isConfigured() && (!input.catalogItems || Boolean(input.cloudClient));
+
+  const res = await searchUnifiedReferences({
+    profile: "app-ui",
+    rawQuery: [input.title, input.prompt],
+    hardFilters: { viewport },
+    softFilters: {
       ...(hints.viewType ? { viewType: hints.viewType } : {}),
       ...(hints.appStyle ? { appStyle: hints.appStyle } : {}),
+      ...(desiredTone ? { tone: desiredTone } : {}),
       minScore: 8,
     },
-    { minDesired: 3 },
-  );
-  const candidates = filtered.items.length > 0 ? filtered.items : pool;
-
-  // Step 3: Score every candidate deterministically (curated quality + bilingual relevance + tone alignment)
-  const queryText = `${input.title ?? ""} ${input.prompt}`.trim();
-  const expanded = tokenizeAndExpandDesignQuery(queryText);
-
-  let bestItem: WebInspirationItem | undefined;
-  let bestScore = Number.NEGATIVE_INFINITY;
-
-  for (const item of candidates) {
-    const tax = item.taxonomy && item.taxonomy.kind !== "brand" ? item.taxonomy : undefined;
-    const isCurated =
-      item.id.startsWith("curated-app-5k:") || item.sourceId.startsWith("curated-app-5k");
-    const aestheticScore = Number(tax?.aestheticScore ?? 8);
-
-    const lexical = queryText
-      ? scoreDesignCandidate(expanded, [
-          { text: item.title, weight: 3 },
-          { text: [...(item.tags ?? []), ...(tax?.components ?? [])].join(" "), weight: 2.5 },
-          { text: `${item.category ?? ""} ${(item.styles ?? []).join(" ")} ${item.industry ?? ""}`, weight: 2 },
-          { text: buildAppItemSearchText(item), weight: 1.5 },
-        ]).score
-      : 0;
-
-    let total = lexical;
-    if (isCurated) total += 35;
-    if (aestheticScore >= 9) total += 12;
-    if (hints.viewType && tax?.viewType === hints.viewType) total += 28;
-    if (hints.appStyle && tax?.appStyle === hints.appStyle) total += 18;
-    if (desiredTone) {
-      const itemTone = item.tone ?? tax?.tone;
-      if (itemTone === desiredTone) total += 14;
-      else if (itemTone && itemTone !== desiredTone) total -= 10;
-    }
-
-    if (total > bestScore) {
-      bestScore = total;
-      bestItem = item;
-    }
-  }
-
-  if (!bestItem) return undefined;
-
-  const tax = bestItem.taxonomy && bestItem.taxonomy.kind !== "brand" ? bestItem.taxonomy : undefined;
-  const isCurated =
-    bestItem.id.startsWith("curated-app-5k:") || bestItem.sourceId.startsWith("curated-app-5k");
-  const components = [...(tax?.components ?? [])];
-  const craftBrief = buildWebReferenceCraftBrief({
-    title: bestItem.title,
-    scope: bestItem.scope,
-    category: bestItem.category,
-    styles: bestItem.styles,
-    description: bestItem.description,
-    taxonomy: bestItem.taxonomy,
+    limit: 1,
+    minDesired: 1,
+    timeoutMs: input.timeoutMs,
+    diversify: input.diversify ?? true,
+    seed: input.seed,
+    cacheNamespace: input.catalogItems || input.cloudClient ? undefined : "l2-app-ui",
+    bypassCache: input.bypassCache,
+    fetchCloud: canUseCloud
+      ? async ({ q, timeoutMs, broad }) => {
+          const response = await cloudClient.searchChannel(
+            "web",
+            {
+              ...(q ? { q } : {}),
+              platform: viewport === "mobile" ? "mobile" : "web",
+              ...(viewport === "desktop" ? { webScope: "b-end" as const } : {}),
+              ...(!broad ? { minScore: 8 } : {}),
+              ...(!broad && hints.viewType ? { viewType: hints.viewType } : {}),
+              ...(!broad && hints.appStyle ? { appStyle: hints.appStyle } : {}),
+              ...(!broad && desiredTone ? { tone: desiredTone } : {}),
+              limit: 24,
+            },
+            { timeoutMs },
+          );
+          return response.items ?? [];
+        }
+      : undefined,
+    fetchLocal: () => loadLocalPool(),
   });
-  const localImagePath = resolveLocalThumbPath(bestItem, webDir);
 
-  return {
-    id: bestItem.id,
-    title: bestItem.title,
+  const winner = res.scoredItems[0];
+  if (!winner) return undefined;
+
+  return formatResolvedAppReference({
+    item: winner.item,
     viewport,
-    score: Math.round(bestScore * 10) / 10,
-    aestheticScore: Number(tax?.aestheticScore ?? 8),
-    isCurated,
-    ...(tax?.appStyle ? { appStyle: tax.appStyle } : {}),
-    ...(tax?.viewType ? { viewType: tax.viewType } : {}),
-    ...(bestItem.tone === "light" || bestItem.tone === "dark"
-      ? { tone: bestItem.tone }
-      : tax?.tone === "light" || tax?.tone === "dark"
-        ? { tone: tax.tone }
-        : {}),
-    components,
-    craftBrief,
-    ...(localImagePath ? { localImagePath } : {}),
-    ...(bestItem.thumbnailUrl ? { thumbnailUrl: bestItem.thumbnailUrl } : {}),
-    relaxedFilters: filtered.relaxedFilters,
+    score: winner.score,
+    relaxedFilters: res.relaxedFilters,
     elapsedMs: Math.round((performance.now() - startedAt) * 100) / 100,
-  };
+    webDir: resolvedWebDir,
+    source: res.source,
+    cleanedQuery: res.cleanedQuery,
+  });
 }

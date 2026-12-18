@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { extname } from "node:path";
+import { scopedBrowserSessionId } from "@designpod/canvas-contracts/browser-protocol";
 import type { DesignSystemExtractInput } from "@designpod/canvas-contracts/design-system";
 import { pickLoomText } from "@designpod/studio-engine";
-import { sanitizeBrowserSessionId } from "@designpod/studio-engine/browser/agent-browser-service";
 import type {
   DesignSystemMultimodalRunner,
   LoomDesignSystemStore,
@@ -149,7 +149,7 @@ export async function extractCustomDesignSystem(input: {
     if (!sessionId) {
       return { error: "session_id is required to extract a design system from browser." };
     }
-    scopedSessionId = `${sanitizeBrowserSessionId(scoped.spaceKey).slice(0, 16)}-${sanitizeBrowserSessionId(sessionId)}`;
+    scopedSessionId = scopedBrowserSessionId(scoped.spaceKey, sessionId);
     extractInput = {
       mode: "browser-session",
       sessionId,
@@ -191,8 +191,7 @@ export async function extractCustomDesignSystem(input: {
     };
   }
 
-  const runMultimodalPrompt =
-    captureMode === "deep" ? buildChatMultimodalRunner(ctx) : undefined;
+  const runMultimodalPrompt = captureMode === "deep" ? buildChatMultimodalRunner(ctx) : undefined;
   const result = await extractDesignSystemAsset({
     store,
     engineDataRoot: services.engineDataRoot,

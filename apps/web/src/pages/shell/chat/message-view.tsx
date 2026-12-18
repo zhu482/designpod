@@ -37,6 +37,7 @@ import {
 } from "../../../components/messages/ExecutionReceiptStrip";
 import { LoomCanvasCardInlinePreview } from "../../../components/messages/LoomCanvasCardInlinePreview";
 import { McpAppCard } from "../../../components/messages/McpAppCard";
+import { OpenUiBlockCard } from "../../../components/messages/OpenUiBlockCard";
 import { OutgoingDraftCard } from "../../../components/messages/OutgoingDraftCard";
 import { SubagentCard } from "../../../components/messages/SubagentCard";
 import {
@@ -821,6 +822,14 @@ export const MessageView = memo(function MessageView({
                     </div>
                   ))}
                 </div>
+              </div>
+            );
+          }
+          if (block.kind === "openui") {
+            return (
+              <div key={i} className="relative w-full min-w-0">
+                <OpenUiBlockCard block={block} messageId={message.id} canInteract={canAnswer} />
+                {i === hoverAnchorIndex ? hoverActions : null}
               </div>
             );
           }

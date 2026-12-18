@@ -1,18 +1,25 @@
-import { pickLoomText } from "@designpod/studio-engine";
 import { resolve } from "node:path";
-import type { LoomCanvasRecord } from "@designpod/canvas-contracts/ipc";
+import type {
+  BrowserDesignTokenSummary,
+  BrowserSectionLandmark,
+} from "@designpod/canvas-contracts/browser-protocol";
+import {
+  browserSessionIdForNode,
+  normalizeBrowserViewportMode,
+  scopedBrowserSessionId,
+  slugifyBrowserTitle,
+} from "@designpod/canvas-contracts/browser-protocol";
 import {
   computeCreationZonePlacement,
   extractCanvasViewportHint,
 } from "@designpod/canvas-contracts/canvas-layout";
+import type { LoomCanvasRecord } from "@designpod/canvas-contracts/ipc";
+import { pickLoomText } from "@designpod/studio-engine";
 import type {
   LoomBrowserAiAction,
   LoomBrowserViewportMode,
 } from "@designpod/studio-engine/browser/agent-browser-service";
-import {
-  getSharedLoomBrowserService,
-  sanitizeBrowserSessionId,
-} from "@designpod/studio-engine/browser/agent-browser-service";
+import { getSharedLoomBrowserService } from "@designpod/studio-engine/browser/agent-browser-service";
 import type { UserChromeActionInput } from "@designpod/studio-engine/browser/user-chrome-service";
 import { getSharedUserChromeService } from "@designpod/studio-engine/browser/user-chrome-service";
 import { imageSizeOfBytes } from "@designpod/studio-engine/image-size";
@@ -29,27 +36,69 @@ import {
   withCanvasProjectLock,
 } from "./run-tools-loom-shared.js";
 
-function scopedBrowserSessionId(spaceId: string, rawSessionId: string): string {
-  const cleanSpace = sanitizeBrowserSessionId(spaceId).slice(0, 16);
-  const cleanSession = sanitizeBrowserSessionId(rawSessionId);
-  if (cleanSession.startsWith(`${cleanSpace}-`)) {
-    return cleanSession;
-  }
-  return `${cleanSpace}-${cleanSession}`;
-}
-
-function browserSessionKeyForNodeId(nodeId: string): string {
-  return `node-${nodeId.replace(/[^a-zA-Z0-9_-]+/g, "-").slice(0, 48)}`;
-}
-
 function slugTitle(raw: string, fallback: string): string {
-  const clean = raw
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[^a-z0-9\u4e00-\u9fff]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 32);
-  return clean || fallback;
+  return slugifyBrowserTitle(raw, fallback);
+}
+
+function formatDesignTokensMarkdown(input: {
+  readonly locale: string;
+  readonly title: string;
+  readonly url: string;
+  readonly layoutSummary: string;
+  readonly colors: readonly { readonly hex: string; readonly role: string }[];
+  readonly fonts: readonly {
+    readonly family: string;
+    readonly role: string;
+    readonly sizePx: number;
+    readonly weight: string;
+  }[];
+  readonly designTokens?: BrowserDesignTokenSummary;
+  readonly sections: readonly BrowserSectionLandmark[];
+}): string {
+  const { locale, title, url, layoutSummary, colors, fonts, designTokens, sections } = input;
+  const mdLines: string[] = [
+    `# ${title}`,
+    "",
+    `${pickLoomText(locale, "来源：", "Source: ")}${url}`,
+    ...(layoutSummary ? [`${pickLoomText(locale, "布局：", "Layout: ")}${layoutSummary}`] : []),
+  ];
+  if (colors.length > 0) {
+    mdLines.push(
+      "",
+      `## ${pickLoomText(locale, "色彩系统", "Palette")}`,
+      ...colors.slice(0, 8).map((c) => `- \`${c.hex}\` (${c.role})`),
+    );
+  }
+  if (fonts.length > 0) {
+    mdLines.push(
+      "",
+      `## ${pickLoomText(locale, "字体排版", "Typography")}`,
+      ...fonts.map((f) => `- **${f.role}**: ${f.family} ${f.sizePx}px / ${f.weight}`),
+    );
+  }
+  if (designTokens && (designTokens.radii.length > 0 || designTokens.spacings.length > 0)) {
+    mdLines.push(
+      "",
+      `## ${pickLoomText(locale, "圆角与间距", "Radii & Spacing")}`,
+      ...(designTokens.radii.length > 0 ? [`- Radii: ${designTokens.radii.join(", ")}`] : []),
+      ...(designTokens.spacings.length > 0
+        ? [`- Spacing: ${designTokens.spacings.join(", ")}`]
+        : []),
+    );
+  }
+  if (sections.length > 0) {
+    mdLines.push(
+      "",
+      `## ${pickLoomText(locale, "页面区块", "Sections")}`,
+      ...sections
+        .slice(0, 10)
+        .map(
+          (s) =>
+            `- ${s.ref ? `\`@${s.ref}\` ` : ""}**${s.tag}** ${s.label} (${s.width ?? 0}×${s.height}px)`,
+        ),
+    );
+  }
+  return mdLines.join("\n").slice(0, 8000);
 }
 
 function resolveSessionArg(call: ToolCall): { rawSessionId: string; nodeId?: string } {
@@ -57,7 +106,7 @@ function resolveSessionArg(call: ToolCall): { rawSessionId: string; nodeId?: str
     typeof call.args.session_id === "string" ? call.args.session_id.trim() : "";
   const nodeId = typeof call.args.node_id === "string" ? call.args.node_id.trim() : "";
   if (explicitSession) return { rawSessionId: explicitSession, ...(nodeId ? { nodeId } : {}) };
-  if (nodeId) return { rawSessionId: browserSessionKeyForNodeId(nodeId), nodeId };
+  if (nodeId) return { rawSessionId: browserSessionIdForNode(nodeId), nodeId };
   return { rawSessionId: "collector" };
 }
 
@@ -164,7 +213,7 @@ async function loomBrowserOpen(ctx: RunContext, call: ToolCall) {
   const url = typeof call.args.url === "string" ? call.args.url.trim() : "";
   if (!url) return call.finish({ error: "url is required." });
 
-  const mode: LoomBrowserViewportMode = call.args.mode === "mobile" ? "mobile" : "desktop";
+  const mode: LoomBrowserViewportMode = normalizeBrowserViewportMode(call.args.mode, "desktop");
   const projectId =
     typeof call.args.project_id === "string" ? call.args.project_id.trim() || undefined : undefined;
   const requestedNodeId =
@@ -185,7 +234,7 @@ async function loomBrowserOpen(ctx: RunContext, call: ToolCall) {
       typeof call.args.session_id === "string" && call.args.session_id.trim()
         ? call.args.session_id.trim()
         : nodeId
-          ? browserSessionKeyForNodeId(nodeId)
+          ? browserSessionIdForNode(nodeId)
           : "collector";
 
     if (placeOnCanvas && nodeId && /^https?:\/\//i.test(url)) {
@@ -264,6 +313,14 @@ async function loomBrowserSnapshot(ctx: RunContext, call: ToolCall) {
       title: snap.title,
       snapshot: snap.snapshot.slice(0, 12_000),
       ref_count: Object.keys(snap.refs).length,
+      ...(snap.designSnapshot
+        ? {
+            section_count: snap.designSnapshot.sections.length,
+            ...(snap.designSnapshot.designTokens
+              ? { design_tokens: snap.designSnapshot.designTokens }
+              : {}),
+          }
+        : {}),
     });
   } catch (error) {
     return call.finish({ error: error instanceof Error ? error.message : String(error) });
@@ -289,23 +346,43 @@ function parseSingleBrowserStep(
     }
     return { kind: "ai", action: { kind: "click", target } };
   }
+  if (kind === "hover") {
+    const target = typeof item.target === "string" ? item.target.trim() : "";
+    if (!target) {
+      return { error: "target (e.g. '@e1' or CSS selector) is required for hover." };
+    }
+    return { kind: "ai", action: { kind: "hover", target } };
+  }
   if (kind === "fill" || kind === "type") {
     const target = typeof item.target === "string" ? item.target.trim() : "";
-    const text = typeof item.text === "string" ? item.text : "";
+    const text =
+      typeof item.text === "string" ? item.text : typeof item.value === "string" ? item.value : "";
     if (!target) return { error: `target is required for ${kind}.` };
     return { kind: "ai", action: { kind, target, text } };
+  }
+  if (kind === "select") {
+    const target = typeof item.target === "string" ? item.target.trim() : "";
+    const value =
+      typeof item.value === "string" ? item.value : typeof item.text === "string" ? item.text : "";
+    if (!target) return { error: "target is required for select." };
+    return { kind: "ai", action: { kind: "select", target, value } };
   }
   if (kind === "press") {
     const key = typeof item.key === "string" ? item.key.trim() : "";
     if (!key) return { error: "key (e.g. 'Enter') is required for press." };
-    return { kind: "ai", action: { kind: "press", key } };
+    const target = typeof item.target === "string" ? item.target.trim() : "";
+    return { kind: "ai", action: { kind: "press", key, ...(target ? { target } : {}) } };
   }
   if (kind === "scroll") {
     const dir = item.direction;
     const direction =
       dir === "up" || dir === "down" || dir === "left" || dir === "right" ? dir : "down";
     const amount = typeof item.amount === "number" ? item.amount : 600;
-    return { kind: "ai", action: { kind: "scroll", direction, amount } };
+    const target = typeof item.target === "string" ? item.target.trim() : "";
+    return {
+      kind: "ai",
+      action: { kind: "scroll", direction, amount, ...(target ? { target } : {}) },
+    };
   }
   if (kind === "wait") {
     return {
@@ -322,7 +399,7 @@ function parseSingleBrowserStep(
     };
   }
   return {
-    error: `Unsupported browser interaction '${kind || "(empty)"}'. Use click, fill, type, press, scroll, wait, back, forward, or reload.`,
+    error: `Unsupported browser interaction '${kind || "(empty)"}'. Use click, hover, fill, type, select, press, scroll, wait, back, forward, or reload.`,
   };
 }
 
@@ -374,23 +451,74 @@ async function loomBrowserAct(ctx: RunContext, call: ToolCall) {
 
   try {
     const scopedSession = scopedBrowserSessionId(scoped.spaceKey, rawSessionId);
+    const isBatchCall = Array.isArray(call.args.actions) && call.args.actions.length > 0;
+    const snapshotAfter =
+      typeof call.args.snapshot_after === "boolean" ? call.args.snapshot_after : isBatchCall;
     let lastState:
       | Awaited<ReturnType<typeof browser.act>>
       | Awaited<ReturnType<typeof browser.navigate>>
       | undefined;
-    for (const step of steps) {
+    let finalSnapshot: Awaited<ReturnType<typeof browser.snapshot>> | undefined;
+    let totalExecuted = 0;
+    let failedStepIndex: number | undefined;
+    let failedError: string | undefined;
+
+    const currentState = browser.getState
+      ? browser.getState(scopedSession, "desktop", scoped.spaceKey, locale)
+      : undefined;
+    const viewportMode = currentState?.viewportMode ?? "desktop";
+
+    let idx = 0;
+    while (idx < steps.length) {
+      const step = steps[idx]!;
       if (step.kind === "nav") {
         lastState = await browser.navigate(
           scopedSession,
-          { action: step.action, mode: "desktop" },
-          "desktop",
+          { action: step.action },
+          viewportMode,
           scoped.spaceKey,
           { actor: "ai", locale },
         );
+        totalExecuted += 1;
+        idx += 1;
+        continue;
+      }
+
+      const chunkStart = idx;
+      const aiChunk: LoomBrowserAiAction[] = [];
+      while (idx < steps.length && steps[idx]?.kind === "ai") {
+        aiChunk.push((steps[idx] as { kind: "ai"; action: LoomBrowserAiAction }).action);
+        idx += 1;
+      }
+      const isFinalChunk = idx >= steps.length;
+
+      if (typeof browser.actBatch === "function") {
+        const batchRes = await browser.actBatch(scopedSession, aiChunk, {
+          includeSnapshot: snapshotAfter && isFinalChunk,
+          locale,
+        });
+        lastState = batchRes.state;
+        totalExecuted += batchRes.completed;
+        if (batchRes.snapshot) finalSnapshot = batchRes.snapshot;
+        if (batchRes.failedStepIndex !== undefined) {
+          failedStepIndex = chunkStart + batchRes.failedStepIndex;
+          failedError = batchRes.error || "Browser batch step failed";
+          break;
+        }
       } else {
-        lastState = await browser.act(scopedSession, step.action, { locale });
+        for (const action of aiChunk) {
+          lastState = await browser.act(scopedSession, action, { locale });
+          totalExecuted += 1;
+        }
       }
     }
+
+    if (snapshotAfter && !finalSnapshot && failedStepIndex === undefined) {
+      finalSnapshot = await browser
+        .snapshot(scopedSession, { interactive: true, actor: "ai", locale })
+        .catch(() => undefined);
+    }
+
     if (nodeId && lastState?.url) {
       await upsertBrowserNodeMetaOnCanvas(ctx, ctx.deps.dataDir, scoped.key, {
         projectId,
@@ -400,13 +528,39 @@ async function loomBrowserAct(ctx: RunContext, call: ToolCall) {
         mode: lastState.viewportMode,
       }).catch(() => undefined);
     }
+
+    if (failedStepIndex !== undefined) {
+      return call.finish({
+        ok: false,
+        error: failedError,
+        session_id: rawSessionId,
+        ...(nodeId ? { node_id: nodeId } : {}),
+        stepsExecuted: totalExecuted,
+        failedStepIndex,
+        url: lastState?.url ?? "",
+        title: lastState?.title ?? "",
+        ...(finalSnapshot
+          ? {
+              snapshot: finalSnapshot.snapshot.slice(0, 12_000),
+              ref_count: Object.keys(finalSnapshot.refs).length,
+            }
+          : {}),
+      });
+    }
+
     return call.finish({
       ok: true,
       session_id: rawSessionId,
       ...(nodeId ? { node_id: nodeId } : {}),
-      stepsExecuted: steps.length,
+      stepsExecuted: totalExecuted,
       url: lastState?.url ?? "",
       title: lastState?.title ?? "",
+      ...(finalSnapshot
+        ? {
+            snapshot: finalSnapshot.snapshot.slice(0, 12_000),
+            ref_count: Object.keys(finalSnapshot.refs).length,
+          }
+        : {}),
     });
   } catch (error) {
     return call.finish({ error: error instanceof Error ? error.message : String(error) });
@@ -425,10 +579,14 @@ function findMatchingBrowserNodeId(
   const browserNodes = nodes.filter((n) => n && typeof n === "object" && n.kind === "browser");
   if (browserNodes.length === 0) return undefined;
   const bySession = browserNodes.find(
-    (n) => typeof n.id === "string" && browserSessionKeyForNodeId(n.id) === rawSessionId,
+    (n) => typeof n.id === "string" && browserSessionIdForNode(n.id) === rawSessionId,
   );
   if (bySession && typeof bySession.id === "string") return bySession.id;
-  if (rawSessionId === "collector" && browserNodes.length === 1 && typeof browserNodes[0]?.id === "string") {
+  if (
+    rawSessionId === "collector" &&
+    browserNodes.length === 1 &&
+    typeof browserNodes[0]?.id === "string"
+  ) {
     return browserNodes[0].id;
   }
   return undefined;
@@ -479,11 +637,27 @@ async function loomBrowserCollect(ctx: RunContext, call: ToolCall) {
   try {
     if (mode === "screenshot") {
       const fullPage = call.args.full_page === true;
-      const shot = await browser.captureScreenshot(scopedSession, { fullPage, actor: "ai", locale });
+      const target =
+        typeof call.args.target === "string" && call.args.target.trim()
+          ? call.args.target.trim()
+          : undefined;
+      const padding =
+        typeof call.args.padding === "number" && Number.isFinite(call.args.padding)
+          ? Math.max(0, Math.min(80, Math.round(call.args.padding)))
+          : undefined;
+      const shot = await browser.captureScreenshot(scopedSession, {
+        fullPage,
+        ...(target ? { target } : {}),
+        ...(padding !== undefined ? { padding } : {}),
+        actor: "ai",
+        locale,
+      });
       const title =
         typeof call.args.title === "string" && call.args.title.trim()
           ? call.args.title.trim()
-          : shot.title || pickLoomText(locale, "网页截屏", "Web Screenshot");
+          : target
+            ? `${shot.title || pickLoomText(locale, "网页区块", "Web Section")} (${target})`
+            : shot.title || pickLoomText(locale, "网页截屏", "Web Screenshot");
       const relPath = `inputs/collected/${Date.now()}-${slugTitle(title, "browser-shot")}.png`;
       const saved = await canvasStore.writeFile({
         agentId: scoped.key,
@@ -491,8 +665,8 @@ async function loomBrowserCollect(ctx: RunContext, call: ToolCall) {
         base64: shot.bytes.toString("base64"),
       });
       let card: { nodeId: string; revision: number; projectId: string } | undefined;
+      const dims = imageSizeOfBytes(shot.bytes);
       if (addToCanvas) {
-        const dims = imageSizeOfBytes(shot.bytes);
         card = await upsertNodeOnCanvas(canvasStore, scoped.key, {
           projectId,
           title,
@@ -507,7 +681,63 @@ async function loomBrowserCollect(ctx: RunContext, call: ToolCall) {
         mode: "screenshot",
         url: shot.url,
         title,
+        ...(target ? { target } : {}),
+        ...(dims ? { width: dims.width, height: dims.height } : {}),
         path: saved.path,
+        ...(card ? { card } : {}),
+      });
+    }
+
+    if (mode === "design_tokens") {
+      const [content, snap] = await Promise.all([
+        browser.extractPageContent(scopedSession, { actor: "ai", locale }),
+        browser
+          .snapshot(scopedSession, { interactive: false, actor: "ai", locale })
+          .catch(() => null),
+      ]);
+      const colors = content.designSpecs?.colors ?? [];
+      const fonts = content.designSpecs?.fonts ?? [];
+      const layoutSummary = content.designSpecs?.layoutSummary ?? "";
+      const designTokens = snap?.designSnapshot?.designTokens;
+      const sections = snap?.designSnapshot?.sections ?? [];
+      const title =
+        typeof call.args.title === "string" && call.args.title.trim()
+          ? call.args.title.trim()
+          : pickLoomText(
+              locale,
+              `${(content.title || "网页").slice(0, 24)} · 设计规范`,
+              `${(content.title || "Webpage").slice(0, 24)} · Design Tokens`,
+            );
+      const markdown = formatDesignTokensMarkdown({
+        locale,
+        title,
+        url: content.url,
+        layoutSummary,
+        colors,
+        fonts,
+        ...(designTokens ? { designTokens } : {}),
+        sections,
+      });
+      let card: { nodeId: string; revision: number; projectId: string } | undefined;
+      if (addToCanvas) {
+        card = await upsertNodeOnCanvas(canvasStore, scoped.key, {
+          projectId,
+          title,
+          kind: "text",
+          content: markdown,
+          ...(sourceBrowserNodeId ? { upstreamNodeId: sourceBrowserNodeId } : {}),
+        });
+      }
+      return call.finish({
+        ok: true,
+        mode: "design_tokens",
+        url: content.url,
+        title,
+        layout_summary: layoutSummary,
+        colors,
+        fonts,
+        ...(designTokens ? { design_tokens: designTokens } : {}),
+        sections,
         ...(card ? { card } : {}),
       });
     }
@@ -534,12 +764,13 @@ async function loomBrowserCollect(ctx: RunContext, call: ToolCall) {
         });
       }
       if (sourceBrowserNodeId) {
+        const sessionState = browser.getState(scopedSession, "desktop", scoped.spaceKey, locale);
         await upsertBrowserNodeMetaOnCanvas(ctx, ctx.deps.dataDir, scoped.key, {
           projectId,
           nodeId: sourceBrowserNodeId,
           url: content.url,
           title: content.title,
-          mode: "desktop",
+          mode: sessionState.viewportMode,
           text: markdown.slice(0, 6000),
         }).catch(() => undefined);
       }
@@ -564,14 +795,12 @@ async function loomBrowserCollect(ctx: RunContext, call: ToolCall) {
         : [];
       const maxImages =
         typeof call.args.max_images === "number"
-          ? Math.max(0, Math.min(8, Math.round(call.args.max_images)))
-          : explicitUrls.length > 0
-            ? explicitUrls.length
-            : 0;
+          ? Math.max(0, Math.min(12, Math.round(call.args.max_images)))
+          : explicitUrls.length;
 
       const urlsToSave =
         explicitUrls.length > 0
-          ? explicitUrls.slice(0, 8)
+          ? explicitUrls.slice(0, 12)
           : maxImages > 0
             ? content.images.slice(0, maxImages).map((img) => img.src)
             : [];
@@ -621,7 +850,7 @@ async function loomBrowserCollect(ctx: RunContext, call: ToolCall) {
     }
 
     return call.finish({
-      error: `Unsupported collect mode '${mode}'. Use screenshot, text, or images.`,
+      error: `Unsupported collect mode '${mode}'. Use screenshot, text, images, or design_tokens.`,
     });
   } catch (error) {
     return call.finish({ error: error instanceof Error ? error.message : String(error) });
@@ -701,6 +930,14 @@ async function loomUserChrome(ctx: RunContext, call: ToolCall) {
           title: result.title,
           truncated: result.truncated,
           snapshot: result.snapshot,
+          ...(result.designSnapshot
+            ? {
+                section_count: result.designSnapshot.sections.length,
+                ...(result.designSnapshot.designTokens
+                  ? { design_tokens: result.designSnapshot.designTokens }
+                  : {}),
+              }
+            : {}),
         };
         if (result.screenshot && ctx.computer.acceptsImages) {
           return call.finish({
@@ -732,8 +969,23 @@ async function loomUserChrome(ctx: RunContext, call: ToolCall) {
       case "screenshot": {
         const annotate = call.args.annotate === true;
         const fullPage = call.args.full_page === true;
+        const target =
+          typeof call.args.target === "string" && call.args.target.trim()
+            ? call.args.target.trim()
+            : undefined;
+        const padding =
+          typeof call.args.padding === "number" && Number.isFinite(call.args.padding)
+            ? Math.max(0, Math.min(80, Math.round(call.args.padding)))
+            : undefined;
         const saveToCanvas = call.args.save_to_canvas === true;
-        const result = await chrome.screenshot({ ...conn, annotate, fullPage });
+        const result = await chrome.screenshot({
+          ...conn,
+          annotate,
+          fullPage,
+          ...(target ? { target } : {}),
+          ...(padding !== undefined ? { padding } : {}),
+        });
+        const dims = imageSizeOfBytes(result.bytes);
         let savedPath: string | undefined;
         let cardId: string | undefined;
         let projectId: string | undefined;
@@ -747,8 +999,9 @@ async function loomUserChrome(ctx: RunContext, call: ToolCall) {
             const locale = await resolveRunLocale(ctx);
             const title =
               (typeof call.args.title === "string" && call.args.title.trim()) ||
-              result.title ||
-              pickLoomText(locale, "Chrome 截图", "Chrome Screenshot");
+              (target
+                ? `${result.title || pickLoomText(locale, "浏览器区块", "Browser Section")} (${target})`
+                : result.title || pickLoomText(locale, "Chrome 截图", "Chrome Screenshot"));
             const relPath = `inputs/collected/${Date.now()}-${slugTitle(title, "chrome-shot")}.png`;
             const saved = await canvasStore.writeFile({
               agentId: scoped.key,
@@ -756,7 +1009,6 @@ async function loomUserChrome(ctx: RunContext, call: ToolCall) {
               base64: result.bytes.toString("base64"),
             });
             savedPath = saved.path;
-            const dims = imageSizeOfBytes(result.bytes);
             const card = await upsertNodeOnCanvas(canvasStore, scoped.key, {
               projectId,
               title: title.slice(0, 48),
@@ -771,6 +1023,8 @@ async function loomUserChrome(ctx: RunContext, call: ToolCall) {
           ok: true,
           url: result.url,
           title: result.title,
+          ...(target ? { target } : {}),
+          ...(dims ? { width: dims.width, height: dims.height } : {}),
           bytes: result.bytes.byteLength,
           ...(savedPath ? { path: savedPath } : {}),
           ...(cardId ? { card_id: cardId, project_id: projectId } : {}),
@@ -790,6 +1044,63 @@ async function loomUserChrome(ctx: RunContext, call: ToolCall) {
         }
         return call.finish(payload);
       }
+      case "design_tokens": {
+        const locale = await resolveRunLocale(ctx);
+        const isZh = locale.toLowerCase().startsWith("zh");
+        const { extracted, designSnapshot } = await chrome.extractDesign({ ...conn, isZh });
+        const colors = extracted.designSpecs.colors;
+        const fonts = extracted.designSpecs.fonts;
+        const layoutSummary = extracted.designSpecs.layoutSummary;
+        const designTokens = designSnapshot.designTokens;
+        const sections = designSnapshot.sections;
+        const title =
+          (typeof call.args.title === "string" && call.args.title.trim()) ||
+          pickLoomText(
+            locale,
+            `${(extracted.title || "网页").slice(0, 24)} · 设计规范`,
+            `${(extracted.title || "Webpage").slice(0, 24)} · Design Tokens`,
+          );
+        const saveToCanvas = call.args.save_to_canvas !== false;
+        let cardId: string | undefined;
+        let projectId: string | undefined;
+        if (saveToCanvas && ctx.deps.dataDir) {
+          const scoped = scopedKeyForRun(ctx);
+          if (scoped) {
+            const { canvasStore } = getLoomServices(ctx.deps.dataDir);
+            const requestedProjectId =
+              typeof call.args.project_id === "string" ? call.args.project_id : undefined;
+            projectId = await resolveTargetProjectId(canvasStore, scoped.key, requestedProjectId);
+            const markdown = formatDesignTokensMarkdown({
+              locale,
+              title,
+              url: extracted.url,
+              layoutSummary,
+              colors,
+              fonts,
+              ...(designTokens ? { designTokens } : {}),
+              sections,
+            });
+            const card = await upsertNodeOnCanvas(canvasStore, scoped.key, {
+              projectId,
+              title: title.slice(0, 48),
+              kind: "text",
+              content: markdown,
+            });
+            cardId = card.nodeId;
+          }
+        }
+        return call.finish({
+          ok: true,
+          url: extracted.url,
+          title,
+          layout_summary: layoutSummary,
+          colors,
+          fonts,
+          ...(designTokens ? { design_tokens: designTokens } : {}),
+          sections,
+          ...(cardId ? { card_id: cardId, project_id: projectId } : {}),
+        });
+      }
       case "eval": {
         const expression = typeof call.args.expression === "string" ? call.args.expression : "";
         const result = await chrome.evalJs(expression, conn);
@@ -797,7 +1108,7 @@ async function loomUserChrome(ctx: RunContext, call: ToolCall) {
       }
       default:
         return call.finish({
-          error: `Unsupported loom_user_chrome action '${action || "(empty)"}'. Use status, tabs, switch_tab, close_tab, open, snapshot, act, text, screenshot, or eval.`,
+          error: `Unsupported loom_user_chrome action '${action || "(empty)"}'. Use status, tabs, switch_tab, close_tab, open, snapshot, act, text, screenshot, design_tokens, or eval.`,
         });
     }
   } catch (error) {

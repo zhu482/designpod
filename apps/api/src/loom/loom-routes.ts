@@ -156,6 +156,7 @@ import {
 } from "./loom-notification-channels.js";
 import { createOfficialSkillsMirror } from "./loom-official-skills-mirror.js";
 import { getPdfInfo, renderPdfPage } from "./loom-pdf-renderer.js";
+import { mountLoomPreflightRoutes } from "./loom-preflight-routes.js";
 import {
   collectWorkspaceStorageSnapshot,
   formatWorkspacePersonalityPrompt,
@@ -6111,6 +6112,14 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     requireActor,
     findCanvasReferences: findDesignSystemCanvasReferences,
     ...(deps.runPersonalAssetPrompt ? { runPersonalAssetPrompt: deps.runPersonalAssetPrompt } : {}),
+  });
+
+  mountLoomPreflightRoutes(app, {
+    engineDataRoot,
+    canvasStore,
+    requireActor,
+    prisma: deps.prisma,
+    events: deps.events,
   });
 
   const getCanvasDesignSystemsForBot = async (spaceId: string, botId: string) => {

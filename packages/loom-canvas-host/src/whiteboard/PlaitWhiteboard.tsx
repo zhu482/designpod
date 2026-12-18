@@ -566,27 +566,42 @@ export function PlaitWhiteboard(props: PlaitWhiteboardProps) {
         const previewPngPath = reasoningPreviewPngPath(latest.filePath);
         const aiContextPath = reasoningAiContextPath(latest.filePath);
 
+        const isEmpty = activeChildren.length === 0;
         let previewUpdated = false;
+        let previewCleared = false;
         let outPreviewPath = knownPreviewPathRef.current;
         let outPreviewVersion = knownPreviewVersionRef.current;
 
-        if (captureImage) {
-          if (activeChildren.length > 0) {
-            const captured = await capturePng(activeChildren);
-            if (captured) {
-              await latest.onWriteBase64File(previewPngPath, captured.base64);
-              previewUpdated = true;
-              outPreviewPath = previewPngPath;
-              outPreviewVersion = REASONING_PREVIEW_VERSION;
-              knownPreviewPathRef.current = previewPngPath;
-              knownPreviewVersionRef.current = REASONING_PREVIEW_VERSION;
-            }
+        if (isEmpty) {
+          outPreviewPath = undefined;
+          outPreviewVersion = REASONING_PREVIEW_VERSION;
+          knownPreviewPathRef.current = undefined;
+          knownPreviewVersionRef.current = REASONING_PREVIEW_VERSION;
+          previewCleared = true;
+        } else if (captureImage) {
+          const captured = await capturePng(activeChildren);
+          if (captured) {
+            await latest.onWriteBase64File(previewPngPath, captured.base64);
+            previewUpdated = true;
+            outPreviewPath = previewPngPath;
+            outPreviewVersion = REASONING_PREVIEW_VERSION;
+            knownPreviewPathRef.current = previewPngPath;
+            knownPreviewVersionRef.current = REASONING_PREVIEW_VERSION;
           } else {
             outPreviewPath = undefined;
             outPreviewVersion = REASONING_PREVIEW_VERSION;
             knownPreviewPathRef.current = undefined;
             knownPreviewVersionRef.current = REASONING_PREVIEW_VERSION;
+            previewCleared = true;
           }
+        } else {
+          // Dirty unmount save cannot capture a fresh DOM PNG; drop any stale PNG pointer so
+          // canvas and chat previews immediately render a fresh vector SVG from saved children.
+          outPreviewPath = undefined;
+          outPreviewVersion = REASONING_PREVIEW_VERSION;
+          knownPreviewPathRef.current = undefined;
+          knownPreviewVersionRef.current = REASONING_PREVIEW_VERSION;
+          previewCleared = true;
         }
 
         await latest.onWriteTextFile(aiContextPath, `${extracted.markdown}\n`);
@@ -610,8 +625,10 @@ export function PlaitWhiteboard(props: PlaitWhiteboardProps) {
         dispatchReasoningSaved({
           agentId: latest.agentId,
           path: latest.filePath,
-          previewPngPath: outPreviewPath ?? previewPngPath,
+          previewPngPath: outPreviewPath ?? "",
           previewUpdated,
+          previewCleared,
+          isEmpty,
           aiContextPath,
           updatedAt,
           stats,
