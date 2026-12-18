@@ -33,7 +33,6 @@ html, body {
 section[data-loom-slide]:first-of-type {
   opacity: 1 !important;
   visibility: visible !important;
-  transform: none !important;
   width: 1280px !important;
   height: 720px !important;
 }

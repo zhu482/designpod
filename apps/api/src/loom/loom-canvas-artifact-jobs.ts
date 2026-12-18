@@ -85,6 +85,8 @@ export interface LoomCanvasArtifactJobRecord {
   readonly id: string;
   readonly ownerKey: string;
   readonly agentId: string;
+  readonly projectId?: string;
+  readonly cardId?: string;
   readonly format: LoomCanvasArtifactFormat;
   readonly outputPath: string;
   readonly userPrompt?: string;
@@ -429,6 +431,12 @@ function loadJobsFromDisk(filePath: string): Map<string, LoomCanvasArtifactJobRe
         id: entry.id,
         ownerKey: entry.ownerKey,
         agentId: typeof entry.agentId === "string" ? entry.agentId : "default",
+        ...(typeof entry.projectId === "string" && entry.projectId.trim()
+          ? { projectId: entry.projectId.trim() }
+          : {}),
+        ...(typeof entry.cardId === "string" && entry.cardId.trim()
+          ? { cardId: entry.cardId.trim() }
+          : {}),
         format,
         outputPath: entry.outputPath,
         ...(typeof entry.userPrompt === "string" && entry.userPrompt.trim()
@@ -505,6 +513,336 @@ export function listRecentCanvasArtifactPrompts(
     return out.sort((a, b) => b.createdAt - a.createdAt).slice(0, Math.max(1, limit));
   } catch {
     return [];
+  }
+}
+
+type CanvasStateSnapshot = Awaited<ReturnType<LoomCanvasStore["getCanvasState"]>>;
+
+function isStaleRunningGenStatus(status: unknown): boolean {
+  return status === "running" || status === "generating";
+}
+
+function resolveGenerationStartedMs(gen: Record<string, unknown>): number {
+  for (const key of ["startedAt", "updatedAt", "createdAt"]) {
+    const raw = gen[key];
+    if (typeof raw === "number" && Number.isFinite(raw)) return raw;
+    if (typeof raw === "string") {
+      const parsed = Date.parse(raw);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+  }
+  return 0;
+}
+
+/**
+ * Patches matching `running`/`generating` canvas artifact nodes to a terminal state
+ * (`succeeded` or `failed`) with bounded optimistic-concurrency retries so concurrent
+ * user drags/edits during background generation never leave a card permanently stuck.
+ */
+async function patchCanvasArtifactNodeTerminalState(input: {
+  readonly canvasStore: LoomCanvasStore;
+  readonly compositeKey: string;
+  readonly projectId: string;
+  readonly outputPath: string;
+  readonly cardId?: string | undefined;
+  readonly status: "succeeded" | "failed";
+  readonly error?: string | undefined;
+  readonly versionSnapshot?: LoomCanvasRecord | undefined;
+  readonly versionId?: string | undefined;
+  readonly maxAttempts?: number | undefined;
+}): Promise<{ readonly mutated: boolean; readonly revision?: number }> {
+  const attempts = Math.max(1, input.maxAttempts ?? 3);
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    const snap = await input.canvasStore.getCanvasState(input.compositeKey, input.projectId);
+    const state = snap.state ?? {};
+    const basicNodes = Array.isArray(state.workbenchBasicNodes)
+      ? state.workbenchBasicNodes
+      : [];
+    let mutated = false;
+    const nextBasicNodes = basicNodes.map((node) => {
+      if (!isPlainObject(node)) return node;
+      const nodeId = typeof node.id === "string" ? node.id.trim() : "";
+      const nodePath =
+        typeof node.projectFilePath === "string" ? node.projectFilePath.trim() : "";
+      const gen = isPlainObject(node.generation) ? node.generation : null;
+      const genPreviewPath =
+        typeof gen?.previewPath === "string" ? gen.previewPath.trim() : "";
+      const matchesTarget =
+        (input.cardId && nodeId === input.cardId) ||
+        nodePath === input.outputPath ||
+        genPreviewPath === input.outputPath;
+      if (!matchesTarget || !gen || !isStaleRunningGenStatus(gen.status)) {
+        return node;
+      }
+      mutated = true;
+      if (input.status === "succeeded") {
+        const prevArtifact = isPlainObject(node.artifact) ? node.artifact : {};
+        const prevHistory = Array.isArray(node.resultHistory)
+          ? node.resultHistory.filter((item) => isPlainObject(item))
+          : [];
+        const nextHistory = input.versionSnapshot
+          ? [
+              ...prevHistory.filter((item) => item.id !== input.versionId),
+              input.versionSnapshot,
+            ].slice(-20)
+          : prevHistory;
+        return {
+          ...node,
+          projectFilePath: input.outputPath,
+          artifact: {
+            ...prevArtifact,
+            status: "ready",
+          },
+          ...(input.versionSnapshot
+            ? { resultHistory: nextHistory, activeVersionId: input.versionId }
+            : {}),
+          generation: {
+            ...gen,
+            status: "succeeded",
+            updatedAt: Date.now(),
+          },
+        };
+      }
+      return {
+        ...node,
+        generation: {
+          ...gen,
+          status: "failed",
+          ...(input.error ? { error: input.error } : {}),
+          updatedAt: Date.now(),
+        },
+      };
+    });
+
+    if (!mutated) {
+      return { mutated: false, revision: snap.revision };
+    }
+    try {
+      const patched = await input.canvasStore.patchCanvasState({
+        agentId: input.compositeKey,
+        projectId: input.projectId,
+        changes: {
+          workbenchBasicNodes: nextBasicNodes as LoomCanvasRecord["workbenchBasicNodes"],
+        },
+        base: state,
+        expectedRevision: snap.revision,
+      });
+      return { mutated: true, revision: patched.revision };
+    } catch (error) {
+      const isConflict =
+        error instanceof Error &&
+        (error.name === "RevisionConflictError" || /revision/i.test(error.message));
+      if (!isConflict || attempt + 1 >= attempts) {
+        return { mutated: false };
+      }
+    }
+  }
+  return { mutated: false };
+}
+
+/**
+ * Authoritative server-side reconciliation invoked when loading canvas state (`GET /canvas/state`).
+ * Fast-path O(N) scan (0 disk I/O) when no node is in `running`/`generating`.
+ * When a node IS stuck in `running`/`generating` after a reload, disconnect, or server restart,
+ * reconciles it against the persisted job ledger (`loom-canvas-artifact-jobs.json`) for both
+ * webpages and presentations without ever interfering with genuinely active jobs.
+ */
+export async function reconcileStaleCanvasArtifactNodes(input: {
+  readonly engineDataRoot: string;
+  readonly canvasStore: LoomCanvasStore;
+  readonly compositeKey: string;
+  readonly spaceId: string;
+  readonly agentId: string;
+  readonly projectId?: string | undefined;
+  readonly snapshot: CanvasStateSnapshot;
+}): Promise<CanvasStateSnapshot> {
+  const state = input.snapshot.state ?? {};
+  const basicNodes = Array.isArray(state.workbenchBasicNodes)
+    ? state.workbenchBasicNodes
+    : [];
+  const hasRunningNode = basicNodes.some(
+    (node) =>
+      isPlainObject(node) &&
+      isPlainObject(node.generation) &&
+      isStaleRunningGenStatus(node.generation.status),
+  );
+  if (!hasRunningNode) {
+    return input.snapshot;
+  }
+
+  const storePath = join(input.engineDataRoot, "loom-canvas-artifact-jobs.json");
+  if (!existsSync(storePath)) {
+    return input.snapshot;
+  }
+
+  const cleanSpace = sanitizeSegment(input.spaceId);
+  const cleanAgent = sanitizeSegment(input.agentId);
+  if (!cleanSpace || !cleanAgent) {
+    return input.snapshot;
+  }
+
+  let parsedJobs: unknown;
+  try {
+    parsedJobs = JSON.parse(readFileSync(storePath, "utf8"));
+  } catch {
+    return input.snapshot;
+  }
+  if (!Array.isArray(parsedJobs) || parsedJobs.length === 0) {
+    return input.snapshot;
+  }
+
+  const targetProjectId = input.projectId || "default";
+  const spacePrefix = `${cleanSpace}::`;
+  const relevantJobs: LoomCanvasArtifactJobRecord[] = [];
+  for (const raw of parsedJobs) {
+    if (
+      !isPlainObject(raw) ||
+      typeof raw.id !== "string" ||
+      typeof raw.ownerKey !== "string" ||
+      typeof raw.outputPath !== "string"
+    ) {
+      continue;
+    }
+    if (!raw.ownerKey.startsWith(spacePrefix)) continue;
+    if (raw.agentId !== cleanAgent) continue;
+    if (
+      typeof raw.projectId === "string" &&
+      raw.projectId.trim() &&
+      raw.projectId.trim() !== targetProjectId
+    ) {
+      continue;
+    }
+    const status =
+      raw.status === "succeeded" || raw.status === "failed" || raw.status === "running"
+        ? raw.status
+        : "failed";
+    const phase: LoomCanvasArtifactJobPhase =
+      raw.phase === "awaiting_confirmation" ||
+      raw.phase === "planning" ||
+      raw.phase === "generating" ||
+      raw.phase === "saving" ||
+      raw.phase === "done" ||
+      raw.phase === "failed"
+        ? raw.phase
+        : status === "succeeded"
+          ? "done"
+          : "failed";
+    relevantJobs.push({
+      id: raw.id,
+      ownerKey: raw.ownerKey,
+      agentId: raw.agentId,
+      ...(typeof raw.projectId === "string" && raw.projectId.trim()
+        ? { projectId: raw.projectId.trim() }
+        : {}),
+      ...(typeof raw.cardId === "string" && raw.cardId.trim()
+        ? { cardId: raw.cardId.trim() }
+        : {}),
+      format: raw.format === "presentation" ? "presentation" : "html",
+      outputPath: raw.outputPath,
+      status,
+      phase,
+      ...(typeof raw.error === "string" ? { error: raw.error } : {}),
+      createdAt: typeof raw.createdAt === "string" ? raw.createdAt : "",
+      updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : "",
+    });
+  }
+  if (relevantJobs.length === 0) {
+    return input.snapshot;
+  }
+
+  // Sort newest first so the latest attempt for any card/outputPath wins deterministically.
+  relevantJobs.sort((a, b) => {
+    const bt = Date.parse(b.updatedAt || b.createdAt || "") || 0;
+    const at = Date.parse(a.updatedAt || a.createdAt || "") || 0;
+    return bt - at;
+  });
+
+  let mutated = false;
+  const nextBasicNodes = basicNodes.map((node) => {
+    if (!isPlainObject(node) || !isPlainObject(node.generation)) return node;
+    const gen = node.generation;
+    if (!isStaleRunningGenStatus(gen.status)) return node;
+
+    const nodeId = typeof node.id === "string" ? node.id.trim() : "";
+    const genPreviewPath =
+      typeof gen.previewPath === "string" ? gen.previewPath.trim() : "";
+    const nodeFilePath =
+      typeof node.projectFilePath === "string" ? node.projectFilePath.trim() : "";
+    const nodeStartedMs = resolveGenerationStartedMs(gen);
+
+    const matchedJob = relevantJobs.find((job) => {
+      const pathMatched =
+        (genPreviewPath !== "" && job.outputPath === genPreviewPath) ||
+        (genPreviewPath === "" && nodeFilePath !== "" && job.outputPath === nodeFilePath);
+      if (pathMatched) return true;
+      if (nodeId && job.cardId === nodeId) {
+        const jobCreatedMs = Date.parse(job.createdAt || job.updatedAt || "") || 0;
+        // Guard against an older settled job overwriting a newly started regeneration.
+        if (nodeStartedMs > 0 && jobCreatedMs > 0 && jobCreatedMs < nodeStartedMs - 5_000) {
+          return false;
+        }
+        return true;
+      }
+      return false;
+    });
+
+    if (!matchedJob) return node;
+    if (matchedJob.status === "running") return node;
+    if (matchedJob.phase === "awaiting_confirmation") return node;
+
+    mutated = true;
+    if (matchedJob.status === "succeeded") {
+      const prevArtifact = isPlainObject(node.artifact) ? node.artifact : {};
+      return {
+        ...node,
+        projectFilePath: matchedJob.outputPath,
+        artifact: {
+          ...prevArtifact,
+          status: "ready",
+        },
+        generation: {
+          ...gen,
+          status: "succeeded",
+          updatedAt: Date.now(),
+        },
+      };
+    }
+
+    return {
+      ...node,
+      generation: {
+        ...gen,
+        status: "failed",
+        ...(matchedJob.error ? { error: matchedJob.error } : {}),
+        updatedAt: Date.now(),
+      },
+    };
+  });
+
+  if (!mutated) {
+    return input.snapshot;
+  }
+
+  try {
+    const patched = await input.canvasStore.patchCanvasState({
+      agentId: input.compositeKey,
+      projectId: targetProjectId,
+      changes: {
+        workbenchBasicNodes: nextBasicNodes as LoomCanvasRecord["workbenchBasicNodes"],
+      },
+      base: state,
+      expectedRevision: input.snapshot.revision,
+    });
+    return patched;
+  } catch {
+    // Even if a concurrent write raced the persist, return the reconciled view for this read.
+    return {
+      ...input.snapshot,
+      state: {
+        ...state,
+        workbenchBasicNodes: nextBasicNodes as LoomCanvasRecord["workbenchBasicNodes"],
+      },
+    };
   }
 }
 
@@ -693,6 +1031,8 @@ export function mountLoomCanvasArtifactJobRoutes(
       id: jobId,
       ownerKey,
       agentId: cleanAgent,
+      ...(requestedProjectId ? { projectId: requestedProjectId } : {}),
+      ...(requestedCardId ? { cardId: requestedCardId } : {}),
       format,
       outputPath,
       ...(cleanedUserPrompt ? { userPrompt: cleanedUserPrompt } : {}),
@@ -725,6 +1065,8 @@ export function mountLoomCanvasArtifactJobRoutes(
 
     void (async () => {
       let receivedStreamFrame = false;
+      let settledProjectId = requestedProjectId || "default";
+      let settledCardId = requestedCardId || outputPath;
       const timer1 = setTimeout(() => {
         if (receivedStreamFrame || !liveState.streamingStarted) return;
         updateProgress(
@@ -775,6 +1117,17 @@ export function mountLoomCanvasArtifactJobRoutes(
           }
         }
         const effectiveCardId = requestedCardId || outputPath;
+        settledProjectId = resolvedProjectId || "default";
+        settledCardId = effectiveCardId;
+        const jobWithMeta = jobs.get(jobId);
+        if (jobWithMeta && (!jobWithMeta.projectId || !jobWithMeta.cardId)) {
+          jobs.set(jobId, {
+            ...jobWithMeta,
+            projectId: settledProjectId,
+            cardId: settledCardId,
+          });
+          persistJobsToDisk(storePath, jobs);
+        }
         const effectiveTitle =
           requestedTitle ||
           (format === "presentation"
@@ -1603,8 +1956,8 @@ export function mountLoomCanvasArtifactJobRoutes(
 
         const slopWarnings = format === "html" ? auditAiSlopSignals(html) : [];
 
-        // Best-effort sync of matching generating cards in canvas-state.json so closing/refreshing
-        // the browser tab while generation is in flight never leaves the card stuck in "generating".
+        // Authoritative sync of matching generating cards in canvas-state.json with optimistic-concurrency
+        // retry so concurrent canvas drags/edits or tab reloads never leave a card stuck in "running".
         try {
           const targetProjectId = resolvedProjectId || "default";
           const stamped = await stampTargetLastGeneratedInputsHash({
@@ -1613,73 +1966,26 @@ export function mountLoomCanvasArtifactJobRoutes(
             projectId: targetProjectId,
             targetCardId: effectiveCardId,
           }).catch(() => null);
-          const snap = await canvasStore.getCanvasState(compositeKey, targetProjectId);
-          const state = snap.state ?? {};
-          const basicNodes = Array.isArray(state.workbenchBasicNodes)
-            ? state.workbenchBasicNodes
-            : [];
-          let mutated = false;
-          const nextBasicNodes = basicNodes.map((node) => {
-            if (!isPlainObject(node)) return node;
-            const nodeId = typeof node.id === "string" ? node.id.trim() : "";
-            const nodePath =
-              typeof node.projectFilePath === "string" ? node.projectFilePath.trim() : "";
-            const gen = isPlainObject(node.generation) ? node.generation : null;
-            const genPreviewPath =
-              typeof gen?.previewPath === "string" ? gen.previewPath.trim() : "";
-            const matchesTarget =
-              (effectiveCardId && nodeId === effectiveCardId) ||
-              nodePath === outputPath ||
-              genPreviewPath === outputPath;
-            if (matchesTarget && (gen?.status === "generating" || gen?.status === "running")) {
-              mutated = true;
-              const prevArtifact = isPlainObject(node.artifact) ? node.artifact : {};
-              const prevHistory = Array.isArray(node.resultHistory)
-                ? node.resultHistory.filter((item) => isPlainObject(item))
-                : [];
-              const nextHistory = v1VersionSnapshot
-                ? [
-                    ...prevHistory.filter((item) => item.id !== v1VersionId),
-                    v1VersionSnapshot,
-                  ].slice(-20)
-                : prevHistory;
-              return {
-                ...node,
-                projectFilePath: outputPath,
-                artifact: {
-                  ...prevArtifact,
-                  status: "ready",
-                },
-                ...(v1VersionSnapshot
-                  ? { resultHistory: nextHistory, activeVersionId: v1VersionId }
-                  : {}),
-                generation: {
-                  ...gen,
-                  status: "succeeded",
-                  updatedAt: Date.now(),
-                },
-              };
-            }
-            return node;
+          const syncResult = await patchCanvasArtifactNodeTerminalState({
+            canvasStore,
+            compositeKey,
+            projectId: targetProjectId,
+            outputPath,
+            cardId: effectiveCardId,
+            status: "succeeded",
+            versionSnapshot: v1VersionSnapshot,
+            versionId: v1VersionId,
+            maxAttempts: 3,
           });
-          if (mutated) {
-            const patched = await canvasStore.patchCanvasState({
-              agentId: compositeKey,
-              projectId: targetProjectId,
-              changes: {
-                workbenchBasicNodes: nextBasicNodes as LoomCanvasRecord["workbenchBasicNodes"],
-              },
-              base: state,
-              expectedRevision: snap.revision,
-            });
-            liveState.canvasSyncRevision = patched.revision;
+          if (syncResult.mutated && syncResult.revision !== undefined) {
+            liveState.canvasSyncRevision = syncResult.revision;
             liveState.revision += 1;
           } else if (stamped?.mutated) {
             liveState.canvasSyncRevision = stamped.revision;
             liveState.revision += 1;
           }
         } catch {
-          // Non-fatal: frontend polling also reconciles on next load.
+          // Non-fatal: GET /canvas/state also reconciles stale running nodes against the job ledger.
         }
 
         const shouldRunAsyncPolish = Boolean(
@@ -1911,23 +2217,42 @@ export function mountLoomCanvasArtifactJobRoutes(
         liveState.polishPhase = "clear";
         liveState.revision += 1;
         scheduleLiveStreamCleanup(jobId);
+        const failureMessage =
+          error instanceof Error
+            ? error.message
+            : pickLoomText(
+                locale,
+                "后台生成失败，请重试",
+                "Background generation failed; please retry",
+              );
         const current = jobs.get(jobId);
         if (current) {
           jobs.set(jobId, {
             ...current,
             status: "failed",
             phase: "failed",
-            error:
-              error instanceof Error
-                ? error.message
-                : pickLoomText(
-                    locale,
-                    "后台生成失败，请重试",
-                    "Background generation failed; please retry",
-                  ),
+            error: failureMessage,
             updatedAt: new Date().toISOString(),
           });
           persistJobsToDisk(storePath, jobs);
+        }
+        try {
+          const failSync = await patchCanvasArtifactNodeTerminalState({
+            canvasStore,
+            compositeKey,
+            projectId: settledProjectId,
+            outputPath,
+            cardId: settledCardId,
+            status: "failed",
+            error: failureMessage,
+            maxAttempts: 3,
+          });
+          if (failSync.mutated && failSync.revision !== undefined) {
+            liveState.canvasSyncRevision = failSync.revision;
+            liveState.revision += 1;
+          }
+        } catch {
+          // Non-fatal: GET /canvas/state also reconciles stale running nodes against the job ledger.
         }
       } finally {
         clearTimeout(timer1);

@@ -141,7 +141,10 @@ import { createPluginMarketplaceMirror } from "../integrations/plugin-marketplac
 import { mountLoomAppCliRoutes } from "./loom-app-cli-routes.js";
 import { mountLoomBotHabitsRoutes } from "./loom-bot-habits-routes.js";
 import { mountLoomBrowserRoutes } from "./loom-browser-routes.js";
-import { listRecentCanvasArtifactPrompts } from "./loom-canvas-artifact-jobs.js";
+import {
+  listRecentCanvasArtifactPrompts,
+  reconcileStaleCanvasArtifactNodes,
+} from "./loom-canvas-artifact-jobs.js";
 import { LoomCanvasCollabHub } from "./loom-canvas-collab.js";
 import { executeCanvasTextGeneration } from "./loom-canvas-text-jobs.js";
 import { mountLoomDesignSystemRoutes } from "./loom-design-system-routes.js";
@@ -1583,11 +1586,21 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   app.get("/api/loom/agents/:agentId/canvas/state", async (c) => {
     const actor = await requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
-    const key = scopedAgentKey(actor, c.req.param("agentId"));
+    const agentId = c.req.param("agentId");
+    const key = scopedAgentKey(actor, agentId);
     if (!key) return c.json({ ok: false, error: "Invalid agentId" }, 400);
     try {
       const projectId = c.req.query("projectId") || undefined;
-      const snapshot = await canvasStore.getCanvasState(key, projectId);
+      const rawSnapshot = await canvasStore.getCanvasState(key, projectId);
+      const snapshot = await reconcileStaleCanvasArtifactNodes({
+        engineDataRoot,
+        canvasStore,
+        compositeKey: key,
+        spaceId: actor.spaceId,
+        agentId,
+        projectId,
+        snapshot: rawSnapshot,
+      });
       return c.json(snapshot);
     } catch (error) {
       return jsonError(c, error);

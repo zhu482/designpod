@@ -8,6 +8,7 @@ import {
   buildBackgroundArtifactPrompt,
   extractGeneratedHtml,
   mountLoomCanvasArtifactJobRoutes,
+  reconcileStaleCanvasArtifactNodes,
 } from "./loom-canvas-artifact-jobs.js";
 
 const ACTOR_A: Actor = {
@@ -846,5 +847,240 @@ describe("mountLoomCanvasArtifactJobRoutes", () => {
       expect(body.job.polishDetail).toContain("2");
     });
     expect(readFileSync(writtenFile, "utf8")).toContain("Polished v2");
+  });
+
+  it("reconciles stale running webpage and presentation cards from the job ledger while preserving active or newer runs", async () => {
+    const dataDir = makeDataDir();
+    const engineDataRoot = join(dataDir, "loom-engine");
+    mkdirSync(engineDataRoot, { recursive: true });
+    const compositeKey = `${ACTOR_A.spaceId}::chief`;
+    const workspaceDir = join(dataDir, "loom-workspaces", ACTOR_A.spaceId, "chief");
+    mkdirSync(workspaceDir, { recursive: true });
+
+    const { LoomCanvasStore } = await import("@designpod/studio-engine/canvas-store");
+    const canvasStore = new LoomCanvasStore((key) => (key === compositeKey ? workspaceDir : null));
+
+    const now = Date.now();
+    await canvasStore.patchCanvasState({
+      agentId: compositeKey,
+      projectId: "default",
+      base: {},
+      expectedRevision: 0,
+      changes: {
+        workbenchBasicNodes: [
+          {
+            id: "ppt-stuck-succeeded",
+            kind: "page",
+            artifactFormat: "presentation",
+            generation: {
+              requestId: "req-1",
+              status: "running",
+              previewPath: "outputs/presentations/canvas-ppt-aaa11111.html",
+              startedAt: now - 60_000,
+            },
+          },
+          {
+            id: "web-stuck-failed",
+            kind: "page",
+            artifactFormat: "html",
+            generation: {
+              requestId: "req-2",
+              status: "running",
+              previewPath: "outputs/pages/canvas-web-bbb22222.html",
+              startedAt: now - 50_000,
+            },
+          },
+          {
+            id: "ppt-live-running",
+            kind: "page",
+            artifactFormat: "presentation",
+            generation: {
+              requestId: "req-3",
+              status: "running",
+              previewPath: "outputs/presentations/canvas-ppt-ccc33333.html",
+              startedAt: now - 5_000,
+            },
+          },
+          {
+            id: "ppt-regenerating-new",
+            kind: "page",
+            artifactFormat: "presentation",
+            projectFilePath: "outputs/presentations/canvas-ppt-old.html",
+            generation: {
+              requestId: "req-4-new",
+              status: "running",
+              previewPath: "outputs/presentations/canvas-ppt-new.html",
+              startedAt: now,
+            },
+          },
+        ],
+      },
+    });
+
+    writeFileSync(
+      join(engineDataRoot, "loom-canvas-artifact-jobs.json"),
+      JSON.stringify([
+        {
+          id: "job-1",
+          ownerKey: `${ACTOR_A.spaceId}::${ACTOR_A.userId}::chief`,
+          agentId: "chief",
+          projectId: "default",
+          cardId: "ppt-stuck-succeeded",
+          format: "presentation",
+          outputPath: "outputs/presentations/canvas-ppt-aaa11111.html",
+          status: "succeeded",
+          phase: "done",
+          createdAt: new Date(now - 60_000).toISOString(),
+          updatedAt: new Date(now - 20_000).toISOString(),
+        },
+        {
+          id: "job-2",
+          ownerKey: `${ACTOR_A.spaceId}::${ACTOR_A.userId}::chief`,
+          agentId: "chief",
+          projectId: "default",
+          cardId: "web-stuck-failed",
+          format: "html",
+          outputPath: "outputs/pages/canvas-web-bbb22222.html",
+          status: "failed",
+          phase: "failed",
+          error: "后台服务已重启，请点击重新生成",
+          createdAt: new Date(now - 50_000).toISOString(),
+          updatedAt: new Date(now - 10_000).toISOString(),
+        },
+        {
+          id: "job-3",
+          ownerKey: `${ACTOR_A.spaceId}::${ACTOR_A.userId}::chief`,
+          agentId: "chief",
+          projectId: "default",
+          cardId: "ppt-live-running",
+          format: "presentation",
+          outputPath: "outputs/presentations/canvas-ppt-ccc33333.html",
+          status: "running",
+          phase: "generating",
+          createdAt: new Date(now - 5_000).toISOString(),
+          updatedAt: new Date(now - 1_000).toISOString(),
+        },
+        {
+          id: "job-4-old",
+          ownerKey: `${ACTOR_A.spaceId}::${ACTOR_A.userId}::chief`,
+          agentId: "chief",
+          projectId: "default",
+          cardId: "ppt-regenerating-new",
+          format: "presentation",
+          outputPath: "outputs/presentations/canvas-ppt-old.html",
+          status: "succeeded",
+          phase: "done",
+          createdAt: new Date(now - 120_000).toISOString(),
+          updatedAt: new Date(now - 90_000).toISOString(),
+        },
+      ]),
+      "utf8",
+    );
+
+    const rawSnap = await canvasStore.getCanvasState(compositeKey, "default");
+    const reconciled = await reconcileStaleCanvasArtifactNodes({
+      engineDataRoot,
+      canvasStore,
+      compositeKey,
+      spaceId: ACTOR_A.spaceId,
+      agentId: "chief",
+      projectId: "default",
+      snapshot: rawSnap,
+    });
+
+    const nodes = (reconciled.state.workbenchBasicNodes ?? []) as Array<Record<string, any>>;
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+
+    // 1. Stuck presentation card recovered to succeeded + ready + projectFilePath
+    expect(byId.get("ppt-stuck-succeeded")?.projectFilePath).toBe(
+      "outputs/presentations/canvas-ppt-aaa11111.html",
+    );
+    expect(byId.get("ppt-stuck-succeeded")?.artifact?.status).toBe("ready");
+    expect(byId.get("ppt-stuck-succeeded")?.generation?.status).toBe("succeeded");
+
+    // 2. Stuck webpage card recovered to failed with persisted error
+    expect(byId.get("web-stuck-failed")?.generation?.status).toBe("failed");
+    expect(byId.get("web-stuck-failed")?.generation?.error).toContain("重启");
+
+    // 3. Genuinely active in-flight job stays running
+    expect(byId.get("ppt-live-running")?.generation?.status).toBe("running");
+
+    // 4. Fresh regeneration on same card is NOT overwritten by an older settled job
+    expect(byId.get("ppt-regenerating-new")?.generation?.status).toBe("running");
+
+    // Verify reconciliation persisted to canvasStore
+    const persisted = await canvasStore.getCanvasState(compositeKey, "default");
+    const persistedNodes = (persisted.state.workbenchBasicNodes ?? []) as Array<
+      Record<string, any>
+    >;
+    expect(persistedNodes.find((n) => n.id === "ppt-stuck-succeeded")?.generation?.status).toBe(
+      "succeeded",
+    );
+  });
+
+  it("patches the canvas card to failed immediately when a background job throws", async () => {
+    const dataDir = makeDataDir();
+    const compositeKey = `${ACTOR_A.spaceId}::chief`;
+    const workspaceDir = join(dataDir, "loom-workspaces", ACTOR_A.spaceId, "chief");
+    mkdirSync(workspaceDir, { recursive: true });
+    const { LoomCanvasStore } = await import("@designpod/studio-engine/canvas-store");
+    const canvasStore = new LoomCanvasStore((key) => (key === compositeKey ? workspaceDir : null));
+
+    await canvasStore.patchCanvasState({
+      agentId: compositeKey,
+      projectId: "default",
+      base: {},
+      expectedRevision: 0,
+      changes: {
+        workbenchBasicNodes: [
+          {
+            id: "card-will-fail",
+            kind: "page",
+            artifactFormat: "html",
+            generation: {
+              requestId: "req-fail",
+              status: "running",
+              previewPath: "outputs/pages/will-fail.html",
+            },
+          },
+        ],
+      },
+    });
+
+    const app = new Hono();
+    mountLoomCanvasArtifactJobRoutes(app, {
+      dataDir,
+      canvasStore,
+      sessionActor: async () => ACTOR_A,
+      runPersonalAssetPrompt: async () => {
+        throw new Error("Upstream model quota exceeded");
+      },
+    });
+
+    const res = await app.request("/api/loom/agents/chief/canvas/generate-artifact/jobs", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        prompt: "生成一个品牌官网",
+        format: "html",
+        outputPath: "outputs/pages/will-fail.html",
+        projectId: "default",
+        cardId: "card-will-fail",
+      }),
+    });
+    expect(res.status).toBe(202);
+    const { job } = (await res.json()) as { job: { id: string } };
+
+    await vi.waitFor(async () => {
+      const snap = await canvasStore.getCanvasState(compositeKey, "default");
+      const nodes = (snap.state.workbenchBasicNodes ?? []) as Array<Record<string, any>>;
+      const card = nodes.find((n) => n.id === "card-will-fail");
+      expect(card?.generation?.status).toBe("failed");
+      expect(card?.generation?.error).toContain("Upstream model quota exceeded");
+    });
+
+    const poll = await app.request(`/api/loom/agents/chief/canvas/generate-artifact/jobs/${job.id}`);
+    const body = (await poll.json()) as { job: { status: string } };
+    expect(body.job.status).toBe("failed");
   });
 });

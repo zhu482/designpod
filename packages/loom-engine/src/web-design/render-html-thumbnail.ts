@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
+import { resolveAgentBrowserBin } from "../browser/agent-browser-service.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -81,11 +82,13 @@ async function runAgentBrowserCommand(
   options?: { quiet?: boolean; timeoutMs?: number },
 ): Promise<boolean> {
   try {
-    await execFileAsync("agent-browser", ["--session", sessionId, ...args], {
+    const env = { ...process.env, PATH: `/opt/homebrew/bin:${process.env.PATH ?? ""}` };
+    const browserBin = resolveAgentBrowserBin(env);
+    await execFileAsync(browserBin, ["--session", sessionId, ...args], {
       encoding: "utf8",
       timeout: options?.timeoutMs ?? 20_000,
       maxBuffer: 8 * 1024 * 1024,
-      env: { ...process.env, PATH: `/opt/homebrew/bin:${process.env.PATH ?? ""}` },
+      env,
     });
     return true;
   } catch (error) {

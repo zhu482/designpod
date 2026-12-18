@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { strToU8, zipSync } from "fflate";
 import { writeFileAtomicSync } from "./atomic-fs.js";
+import { resolveAgentBrowserBin } from "./browser/agent-browser-service.js";
 import {
   parseCsvTable,
   parsePresentationDeckSlides,
@@ -489,25 +490,26 @@ export async function exportHtmlOrMarkdownToPdf(
   writeFileSync(htmlPath, html, "utf8");
 
   try {
-    // 1. Try agent-browser pdf first
+    // 1. Try agent-browser pdf first (using the bundled or configured binary)
     const env = { ...process.env, PATH: `/opt/homebrew/bin:${process.env.PATH ?? ""}` };
+    const browserBin = resolveAgentBrowserBin(env);
     try {
-      await execFileAsync("agent-browser", ["--session", sessionId, "open", `file://${htmlPath}`], {
+      await execFileAsync(browserBin, ["--session", sessionId, "open", `file://${htmlPath}`], {
         encoding: "utf8",
         timeout: 18_000,
         env,
       });
-      await execFileAsync("agent-browser", ["--session", sessionId, "wait", "400"], {
+      await execFileAsync(browserBin, ["--session", sessionId, "wait", "400"], {
         encoding: "utf8",
         timeout: 10_000,
         env,
       });
-      await execFileAsync("agent-browser", ["--session", sessionId, "pdf", tempPdfPath], {
+      await execFileAsync(browserBin, ["--session", sessionId, "pdf", tempPdfPath], {
         encoding: "utf8",
         timeout: 20_000,
         env,
       });
-      await execFileAsync("agent-browser", ["--session", sessionId, "close"], {
+      await execFileAsync(browserBin, ["--session", sessionId, "close"], {
         encoding: "utf8",
         timeout: 5_000,
         env,
@@ -518,7 +520,7 @@ export async function exportHtmlOrMarkdownToPdf(
         return { ok: true, path: options.outputPath, bytes, engine: "agent-browser" };
       }
     } catch {
-      await execFileAsync("agent-browser", ["--session", sessionId, "close"], {
+      await execFileAsync(browserBin, ["--session", sessionId, "close"], {
         encoding: "utf8",
         timeout: 4_000,
         env,
