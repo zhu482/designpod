@@ -3,10 +3,9 @@ import {
   readLoomBotDisabledSkillsSync,
   writeLoomBotDisabledSkillsSync,
 } from "@designpod/studio-engine/lifecycle-cleanup";
-import {
-  createOfficialSkillsMirror,
-  type OfficialSkillCatalogItem,
-} from "@designpod/studio-engine/official-skills-mirror";
+import type { OfficialSkillCatalogItem } from "@designpod/studio-engine/official-skills-mirror";
+import { createOfficialSkillsMirror } from "@designpod/studio-engine/official-skills-mirror";
+import { prepareMarketplaceInstall } from "../../tools/marketplace-skill.js";
 import { listAgentSkillRecords, skillCreateFromTool } from "../../tools/skill-tools.js";
 import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
@@ -309,14 +308,13 @@ async function loomSkillMarketplace(ctx: RunContext, call: ToolCall) {
     const parsedOk = !("error" in parsed) ? parsed : null;
 
     const targetName = sanitizeInstalledSkillName(
-      customName || catalogItem?.slug || parsedOk?.name || resolvedSlug,
+      customName || resolvedSlug,
       resolvedSlug,
     );
     const targetDescription = sanitizeInstalledDescription(
       parsedOk?.description || catalogItem?.description || "",
       catalogItem?.title || resolvedSlug,
     );
-    const targetBody = parsedOk?.body?.trim() || markdownContent || targetDescription;
 
     if (call.args.confirm !== true) {
       return call.finish({
@@ -351,8 +349,7 @@ async function loomSkillMarketplace(ctx: RunContext, call: ToolCall) {
       return true;
     };
 
-    const existing = installedByLower.get(targetName.toLowerCase());
-    if (existing) {
+    const reuse = (existing: { name: string; id: string }) => {
       const assigned = enableOnBotIfNeeded(existing.name);
       return call.finish({
         ok: true,
@@ -362,13 +359,29 @@ async function loomSkillMarketplace(ctx: RunContext, call: ToolCall) {
         slug: resolvedSlug,
         ...(assigned ? { assignedToBot: botId } : {}),
       });
-    }
+    };
+    const installed = installedByLower.get(targetName.toLowerCase());
+    if (installed) return reuse(installed);
+    const install = await prepareMarketplaceInstall(
+      ctx.deps.prisma,
+      owner,
+      resolvedSlug,
+      ctx.deps.dataDir,
+      {
+        markdown: loadedMd?.content ?? "",
+        customName: customName ? targetName : undefined,
+      },
+    );
+    if (install.legacy) return reuse(install.legacy);
 
-    const created = await skillCreateFromTool(ctx.deps.prisma, owner, {
-      name: targetName,
-      description: targetDescription,
-      body: targetBody,
-    });
+    const created = await skillCreateFromTool(
+      ctx.deps.prisma,
+      owner,
+      {
+        content: install.document,
+      },
+      install.files,
+    );
 
     if ("error" in created && created.error) {
       return call.finish(created);

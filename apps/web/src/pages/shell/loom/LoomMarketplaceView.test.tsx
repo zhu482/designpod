@@ -564,18 +564,13 @@ describe("LoomMarketplaceView", () => {
       const addButton = skillCard.querySelector<HTMLButtonElement>(
         '[data-testid="skill-enable-btn"]',
       )!;
-      vi.stubGlobal(
-        "fetch",
-        async () =>
-          new Response("---\nname: upstream-name\ndescription: Visual design\n---\n\nKeep this body."),
-      );
       await act(async () => {
         addButton.click();
       });
       await act(flush);
 
       expect(api.agentSkills.create).toHaveBeenCalledWith({
-        content: expect.stringMatching(/name: hallmark\n[\s\S]*Keep this body/),
+        marketplaceSlug: "hallmark",
       });
 
       // AI skill creation routes straight to AI workbench (no edit modal)
@@ -588,6 +583,11 @@ describe("LoomMarketplaceView", () => {
       expect(view.onCreateSkillWithAi).toHaveBeenCalledTimes(1);
 
       // Card "去使用" triggers direct use without force-installing
+      vi.stubGlobal(
+        "fetch",
+        async () =>
+          new Response("---\nname: taxue-creative-style\ndescription: Style\n---\n\nBody"),
+      );
       const pitchCard = view.container.querySelector(
         '[data-testid="curated-skill-taxue-creative-style"]',
       )!;
@@ -701,7 +701,7 @@ describe("LoomMarketplaceView", () => {
       await act(flush);
 
       expect(api.agentSkills.create).toHaveBeenCalledWith({
-        content: expect.stringContaining("name: hallmark"),
+        marketplaceSlug: "hallmark",
       });
       expect(assignLoomSkillToBotsMock).toHaveBeenCalledWith({
         skillName: "hallmark",

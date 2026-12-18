@@ -1,8 +1,12 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { skillReadFromTool } from "@designpod/adapters";
 import type { Actor } from "@designpod/contracts";
 import { buildSkillMd, parseSkillMd } from "@designpod/core";
 import type { PrismaClient } from "@designpod/db";
 import { Prisma } from "@designpod/db";
+import { officialSkillFilesPath } from "@designpod/studio-engine/official-skills-mirror";
 import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { appHandler, handle } from "../router-test-support.js";
@@ -18,6 +22,7 @@ const actor: Actor = {
 function savedSkill(name: string, source = "user", files: Prisma.JsonValue = null) {
   return {
     id: "saved-1",
+    organizationId: null,
     spaceId: actor.spaceId,
     userId: actor.userId,
     name,
@@ -53,6 +58,11 @@ function setup(rows: SavedSkillRow[] = []) {
       return row[key as keyof typeof row] === value;
     });
   const agentSkill = {
+    create: vi.fn(async ({ data }: { data: SavedSkillRow }) => {
+      const row = { ...savedSkill(data.name), ...data };
+      rows.push(row);
+      return row;
+    }),
     findMany: vi.fn(async ({ where }: { where: Where }) =>
       rows.filter((row) => matches(row, where)).map((row) => ({ ...row })),
     ),
@@ -107,6 +117,43 @@ function setup(rows: SavedSkillRow[] = []) {
 
 const interrogates = <T extends { name: string }>(skills: T[]) =>
   skills.filter((skill) => skill.name.trim().toLowerCase() === "interrogate");
+
+it("installs by slug atomically and repairs an identical legacy install without renaming it", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "marketplace-skill-"));
+  try {
+    const cache = join(dir, "official-skills-cache");
+    mkdirSync(join(cache, "md"), { recursive: true });
+    const slug = "studio";
+    const legacy = savedSkill("author-name");
+    legacy.content = buildSkillMd({
+      name: legacy.name,
+      description: legacy.description,
+      body: "See references/layout.md",
+    });
+    writeFileSync(join(cache, "md", "studio.md"), legacy.content);
+    const db = setup();
+    const service = createAgentSkillsService(db.prisma, undefined, dir);
+    const install = () => service.create(actor, { marketplaceSlug: slug });
+    await expect(install()).rejects.toThrow("references/layout.md");
+    expect(db.agentSkill.create).not.toHaveBeenCalled();
+    const files = { "references/layout.md": "Use a grid." };
+    writeFileSync(join(cache, officialSkillFilesPath(slug, legacy.content)), JSON.stringify(files));
+    expect(await install()).toMatchObject({
+      name: slug,
+      content: expect.stringContaining("name: studio"),
+    });
+    expect(db.agentSkill.create).toHaveBeenCalledWith({ data: expect.objectContaining({ files }) });
+    const prior = setup([legacy]);
+    const result = await createAgentSkillsService(prior.prisma, undefined, dir).create(actor, {
+      marketplaceSlug: slug,
+    });
+    expect(result).toMatchObject({ id: legacy.id, name: "author-name" });
+    expect(legacy.files).toEqual(files);
+    expect(prior.agentSkill.create).not.toHaveBeenCalled();
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
+});
 
 describe("built-in skill precedence in the API", () => {
   it.each(["interrogate", " Interrogate "])(

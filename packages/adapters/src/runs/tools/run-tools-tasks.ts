@@ -283,6 +283,7 @@ export const taskTools: ToolHandlers = {
         file: args.file ? String(args.file) : undefined,
       },
       ctx.source.inlineSkills,
+      deps.dataDir,
     );
     if (
       result &&

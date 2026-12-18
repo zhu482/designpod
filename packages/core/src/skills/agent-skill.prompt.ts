@@ -38,7 +38,7 @@ export function formatInlineSkillPrompt(
   const { name, title, content, prompt } = skill;
   if (!content?.trim()) return prompt ?? "";
   return [
-    "Follow the attached skill directly without calling skill_read for it.",
+    "Use the attached instructions directly. For a referenced file call skill_read with the attached name and exact relative file path.",
     prompt,
     `${INLINE_START}${JSON.stringify({ name, title })}\n${content}${INLINE_END}`,
   ]
