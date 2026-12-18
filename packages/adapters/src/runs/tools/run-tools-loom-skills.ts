@@ -309,7 +309,7 @@ async function loomSkillMarketplace(ctx: RunContext, call: ToolCall) {
     const parsedOk = !("error" in parsed) ? parsed : null;
 
     const targetName = sanitizeInstalledSkillName(
-      customName || parsedOk?.name || catalogItem?.title || resolvedSlug,
+      customName || catalogItem?.slug || parsedOk?.name || resolvedSlug,
       resolvedSlug,
     );
     const targetDescription = sanitizeInstalledDescription(

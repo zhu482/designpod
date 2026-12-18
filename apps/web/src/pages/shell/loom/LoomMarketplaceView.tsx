@@ -10,6 +10,7 @@ import { BOT_COLOR_LIST, mcpServerConnection } from "@designpod/contracts";
 import type { connectedAppMarks } from "@designpod/core";
 import {
   CROODLES_TOP_COLORS,
+  buildSkillMd,
   catalogItemKey,
   connectionSharingOrganization,
   croodlesSpecFromIdentity,
@@ -19,6 +20,7 @@ import {
   installedPluginSelection,
   managedAppFor,
   organizationOfSpace,
+  parseSkillMd,
 } from "@designpod/core";
 import {
   BotAvatar,
@@ -1032,6 +1034,15 @@ export function LoomMarketplaceView({
     });
   }
 
+  async function installCuratedSkill(skill: LoomCuratedSkill) {
+    const content = await resolveCuratedSkillContent(skill);
+    const parsed = parseSkillMd(content);
+    // Assignment and installed-state checks both use the marketplace slug.
+    await rpc.agentSkills.create({
+      content: "error" in parsed ? content : buildSkillMd({ ...parsed, name: skill.slug }),
+    });
+  }
+
   async function handleInstallCuratedSkill(skill: LoomCuratedSkill) {
     const existing = userSkills.find((s) => s.name === skill.slug);
     const enabled = isSkillEnabled(skill.slug);
@@ -1074,8 +1085,7 @@ export function LoomMarketplaceView({
     setInstallingSkillId(skill.id);
     setSkillActionError(null);
     try {
-      const content = await resolveCuratedSkillContent(skill);
-      await rpc.agentSkills.create({ content });
+      await installCuratedSkill(skill);
       await queryClient.invalidateQueries({ queryKey: queries.agentSkills.key() });
     } catch (err) {
       setSkillActionError(errorText(err, t`Could not install skill`));
@@ -1099,8 +1109,7 @@ export function LoomMarketplaceView({
     }
     try {
       if (dialog.mode === "install" && !dialog.alreadyExists) {
-        const content = await resolveCuratedSkillContent(dialog.skill);
-        await rpc.agentSkills.create({ content });
+        await installCuratedSkill(dialog.skill);
         await queryClient.invalidateQueries({ queryKey: queries.agentSkills.key() });
       }
       const nextDisabledByBot = await assignLoomSkillToBots({

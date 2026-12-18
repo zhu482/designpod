@@ -564,13 +564,18 @@ describe("LoomMarketplaceView", () => {
       const addButton = skillCard.querySelector<HTMLButtonElement>(
         '[data-testid="skill-enable-btn"]',
       )!;
+      vi.stubGlobal(
+        "fetch",
+        async () =>
+          new Response("---\nname: upstream-name\ndescription: Visual design\n---\n\nKeep this body."),
+      );
       await act(async () => {
         addButton.click();
       });
       await act(flush);
 
       expect(api.agentSkills.create).toHaveBeenCalledWith({
-        content: expect.stringContaining("name: hallmark"),
+        content: expect.stringMatching(/name: hallmark\n[\s\S]*Keep this body/),
       });
 
       // AI skill creation routes straight to AI workbench (no edit modal)

@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { SkillRecord, SkillSource } from "@designpod/core";
+import type { InlineSkill, SkillRecord, SkillSource } from "@designpod/core";
 import {
   buildSkillMd,
   ClientError,
@@ -318,6 +318,7 @@ export async function skillReadFromTool(
   prisma: PrismaClient,
   owner: SkillOwner,
   input: { name?: string; skillId?: string; file?: string },
+  inlineSkills: readonly InlineSkill[] = [],
 ): Promise<Record<string, unknown>> {
   const keys = await prisma.agentSkill.findMany({
     ...visibleSkillQuery(owner),
@@ -329,7 +330,26 @@ export async function skillReadFromTool(
     keys,
   );
   const key = matchSkill(catalog, input);
-  if (!key) return { error: "Skill not found." };
+  if (!key) {
+    const name = input.name?.trim().toLowerCase();
+    if (name && !input.skillId && !input.file) {
+      for (const skill of inlineSkills) {
+        const parsed = parseSkillMd(skill.content);
+        if ("error" in parsed || !parsed.body.trim()) continue;
+        const aliases = [skill.name, skill.title, parsed.name];
+        if (aliases.some((alias) => alias.trim().toLowerCase() === name)) {
+          return {
+            name: skill.name,
+            description: parsed.description,
+            content: skill.content,
+            source: "inline",
+            readOnly: true,
+          };
+        }
+      }
+    }
+    return { error: "Skill not found." };
+  }
 
   const builtin = "readOnly" in key ? key : undefined;
   const row = builtin

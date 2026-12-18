@@ -6,7 +6,7 @@ import {
 import type { CanvasCardRef } from "@designpod/chat-ui/web";
 import type { Bot, MessageAuthor } from "@designpod/contracts";
 import { DEFAULT_NEW_BOT_AVATAR_SET } from "@designpod/contracts";
-import { chatWoke, liveActivityLine } from "@designpod/core";
+import { chatWoke, formatInlineSkillPrompt, liveActivityLine } from "@designpod/core";
 import { bestEffort } from "@designpod/logging/best-effort";
 import { BotAvatar, Button, toast } from "@designpod/ui-web";
 import { useIsMobile } from "@designpod/ui-web/hooks/use-mobile";
@@ -1764,15 +1764,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                               id: `skill-use:${payload.name}`,
                               kind: "canvas",
                               label: t`Skill · ${payload.title.slice(0, 20)}`,
-                              hiddenContext: [
-                                t`Follow the specification of skill "${payload.title}"${payload.categoryLabel ? ` (${payload.categoryLabel}${payload.spec ? ` · ${payload.spec}` : ""})` : ""} for this task:`,
-                                payload.prompt ? t`Reference direction: ${payload.prompt}` : "",
-                                payload.content
-                                  ? `\n${t`Skill specification reference:`}\n${payload.content}`
-                                  : "",
-                              ]
-                                .filter(Boolean)
-                                .join("\n"),
+                              hiddenContext: formatInlineSkillPrompt(payload),
                               ...(payload.prompt ? { suggestedInput: payload.prompt } : {}),
                             });
                           }
@@ -2263,13 +2255,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                           id: `skill-use:${payload.name}`,
                           kind: "canvas",
                           label: t`Skill · ${payload.title.slice(0, 20)}`,
-                          hiddenContext: [
-                            `请按技能「${payload.title}」${payload.categoryLabel ? `（${payload.categoryLabel}${payload.spec ? ` · ${payload.spec}` : ""}）` : ""}的规范执行本次任务：`,
-                            payload.prompt ? `参考方向：${payload.prompt}` : "",
-                            payload.content ? `\n技能规范参考：\n${payload.content}` : "",
-                          ]
-                            .filter(Boolean)
-                            .join("\n"),
+                          hiddenContext: formatInlineSkillPrompt(payload),
                           ...(payload.prompt ? { suggestedInput: payload.prompt } : {}),
                         });
                       }

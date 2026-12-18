@@ -20,7 +20,7 @@ import type {
   ToolStepCall,
   ToolStepCategory,
 } from "@designpod/contracts";
-import type { ToolStepOutcome } from "@designpod/core";
+import type { InlineSkill, ToolStepOutcome } from "@designpod/core";
 import { createStreamingRedactor, toolResultTaintsRun } from "@designpod/core";
 import {
   isToolEffectIdempotencyKey,
@@ -319,6 +319,7 @@ export interface RunComputerContext {
 }
 
 export interface RunSource {
+  inlineSkills?: InlineSkill[];
   ownerStartedRun: boolean;
   meetingChat: boolean;
   messagingChannelRun: boolean;
