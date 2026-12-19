@@ -1,7 +1,12 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readLoomBotDisabledSkillsSync } from "@designpod/studio-engine/lifecycle-cleanup";
+import { buildSkillMd } from "@designpod/core";
+import {
+  readLoomBotDisabledSkillsSync,
+  writeLoomBotDisabledSkillsSync,
+} from "@designpod/studio-engine/lifecycle-cleanup";
+import { officialSkillFilesPath } from "@designpod/studio-engine/official-skills-mirror";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runOneShotModelPrompt } from "../../models/model-oneshot.js";
 import { DESIGNPOD_TOOL_NAMES, loomTools } from "../../tools/builtin-loom.tool-definition.js";
@@ -17,6 +22,7 @@ import type { ToolCall } from "./run-tool-gate.js";
 import { selectBuiltinToolsForRun } from "./run-tool-selection.js";
 import { loomToolHandlers } from "./run-tools-loom.js";
 import { getLoomServices } from "./run-tools-loom-shared.js";
+import { taskTools } from "./run-tools-tasks.js";
 
 vi.mock("../../models/model-oneshot.js", () => ({
   runOneShotModelPrompt: vi.fn(async (inputOrModel: unknown, maybeInput?: { prompt?: string }) => {
@@ -116,6 +122,7 @@ function makeMockPrisma(
             name: String(data.name ?? ""),
             description: String(data.description ?? ""),
             content: String(data.content ?? ""),
+            files: data.files,
             source: String(data.source ?? "user"),
             organizationId: null,
             allSpaces: false,
@@ -176,6 +183,68 @@ async function runTool(
 }
 
 describe("Module 5: skills isolation, unified loom_skills & bilingual triggers", () => {
+  it("rejects a temporary skill by its canonical disabled name even when read by title", async () => {
+    const dataDir = makeDataDir();
+    const ctx = fakeContext(dataDir);
+    const skill = {
+      name: "studio",
+      title: "Photo studio",
+      content: buildSkillMd({ name: "vendor", description: "Photos", body: "Light" }),
+    };
+    ctx.source = { ...ctx.source, inlineSkills: [skill] };
+    writeLoomBotDisabledSkillsSync(dataDir, ctx.run.spaceId, ctx.bot.id, [skill.name]);
+    const call = { name: "skill_read", args: { name: skill.title } } as unknown as ToolCall;
+    const result = await taskTools.skill_read!(ctx, call);
+    expect(result).toMatchObject({
+      ok: false,
+      error: 'Skill "studio" is disabled for this assistant.',
+    });
+  });
+
+  it("reads only local references temporarily and installs the same validated documents", async () => {
+    const dataDir = makeDataDir();
+    const db = makeMockPrisma();
+    const ctx = fakeContext(dataDir, { prisma: db.client });
+    const dir = join(dataDir, "loom-engine", "official-skills-cache");
+    mkdirSync(join(dir, "md"), { recursive: true });
+    const skill = {
+      name: "poster",
+      title: "海报",
+      content: buildSkillMd({
+        name: "vendor",
+        description: "Poster",
+        body: "Load references/layout.md and see other/references/external.md.",
+      }),
+    };
+    writeFileSync(
+      join(dir, "index.json"),
+      JSON.stringify({ items: [{ slug: skill.name, title: skill.title, public: true }] }),
+    );
+    writeFileSync(join(dir, "md", "poster.md"), skill.content);
+    const install = () =>
+      runTool("loom_skills", ctx, { action: "install", slug: skill.name, confirm: true });
+    await expect(install()).rejects.toThrow("references/layout.md");
+    expect(db.rows).toHaveLength(0);
+    const file = "references/layout.md";
+    const files = { [file]: "Use a grid." };
+    writeFileSync(
+      join(dir, officialSkillFilesPath(skill.name, skill.content)),
+      JSON.stringify({ ...files, "unexpected.md": "ignored" }),
+    );
+    ctx.source = { ...ctx.source, inlineSkills: [skill] };
+    ctx.state = { ...ctx.state, reply: {} as RunContext["state"]["reply"] };
+    const read = (name: string) =>
+      taskTools.skill_read!(ctx, { args: { name, file } } as unknown as ToolCall);
+    expect(await read(skill.title)).toMatchObject({ content: files[file], source: "inline" });
+    expect(db.rows).toHaveLength(0);
+    expect(await install()).toMatchObject({ name: skill.name, installed: true });
+    expect(db.rows[0]?.files).toEqual(files);
+    ctx.source = { ...ctx.source, inlineSkills: [] };
+    expect(await read(skill.name)).toMatchObject({ content: files[file] });
+    expect(await install()).toMatchObject({ alreadyInstalled: true });
+    expect(db.rows).toHaveLength(1);
+  });
+
   it("registers loom_skills as Tier-2 deferred tool discoverable via find_tool", async () => {
     expect(DESIGNPOD_TOOL_NAMES).toContain("loom_skills");
     expect(CORE_BUILTIN_TOOL_NAMES.has("loom_skills")).toBe(false);
@@ -329,7 +398,7 @@ describe("Module 5: skills isolation, unified loom_skills & bilingual triggers",
     });
     expect(confirmedInstall.ok).toBe(true);
     expect(confirmedInstall.installed).toBe(true);
-    expect(confirmedInstall.name).toBe("杂志级主视觉海报引擎");
+    expect(confirmedInstall.name).toBe("editorial-poster");
     expect(mockPrisma.rows).toHaveLength(2);
 
     const postSearch = await runTool("loom_skills", ctx, { action: "search", query: "海报" });
@@ -337,7 +406,7 @@ describe("Module 5: skills isolation, unified loom_skills & bilingual triggers",
 
     const postBotList = await runTool("loom_skills", ctx, { action: "list" });
     expect((postBotList.skills as Array<{ name: string }>).map((s) => s.name)).toContain(
-      "杂志级主视觉海报引擎",
+      "editorial-poster",
     );
   });
 

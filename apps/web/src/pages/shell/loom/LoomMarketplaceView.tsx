@@ -1001,34 +1001,37 @@ export function LoomMarketplaceView({
 
   async function resolveCuratedSkillContent(skill: LoomCuratedSkill): Promise<string> {
     if (!skill.contentUrl || typeof fetch !== "function") return skill.content;
+    const resp = await fetch(skill.contentUrl, { cache: "no-store", credentials: "include" });
+    const text = resp.ok ? await resp.text() : "";
+    if (!text.trim()) throw new Error(t`Could not load skill`);
+    return text;
+  }
+
+  async function handleUseCuratedSkill(skill: LoomCuratedSkill, prompt?: string) {
+    if (!onUseSkill) return;
+    setSkillActionError(null);
+    // A disabled installation must not be sent as a temporary attachment.
+    const installed = userSkills.some((entry) => entry.name === skill.slug);
     try {
-      const resp = await fetch(skill.contentUrl, {
-        cache: "no-store",
-        credentials: "include",
+      const content = installed ? undefined : await resolveCuratedSkillContent(skill);
+      onUseSkill({
+        name: skill.slug,
+        title: skill.title,
+        description: skill.description,
+        content,
+        categoryLabel: skill.categoryLabel,
+        spec: skill.spec,
+        installed,
+        prompt,
       });
-      if (!resp.ok) return skill.content;
-      const text = await resp.text();
-      return text.trim().length > 0 ? text : skill.content;
-    } catch {
-      return skill.content;
+    } catch (err) {
+      setSkillActionError(errorText(err, t`Could not load skill`));
     }
   }
 
-  async function handleUseCuratedSkill(
-    skill: LoomCuratedSkill,
-    options?: { installed?: boolean; prompt?: string },
-  ) {
-    if (!onUseSkill) return;
-    const content = await resolveCuratedSkillContent(skill);
-    onUseSkill({
-      name: skill.slug,
-      title: skill.title,
-      description: skill.description,
-      content,
-      categoryLabel: skill.categoryLabel,
-      spec: skill.spec,
-      installed: options?.installed ?? isSkillEnabled(skill.slug),
-      prompt: options?.prompt,
+  function installCuratedSkill(skill: LoomCuratedSkill) {
+    return rpc.agentSkills.create({
+      marketplaceSlug: skill.slug,
     });
   }
 
@@ -1074,8 +1077,7 @@ export function LoomMarketplaceView({
     setInstallingSkillId(skill.id);
     setSkillActionError(null);
     try {
-      const content = await resolveCuratedSkillContent(skill);
-      await rpc.agentSkills.create({ content });
+      await installCuratedSkill(skill);
       await queryClient.invalidateQueries({ queryKey: queries.agentSkills.key() });
     } catch (err) {
       setSkillActionError(errorText(err, t`Could not install skill`));
@@ -1093,14 +1095,13 @@ export function LoomMarketplaceView({
     }
     setSavingSkillAssign(true);
     setSkillActionError(null);
-    const skillName = dialog.mode === "install" ? dialog.skill.slug : dialog.skillName;
+    let skillName = dialog.mode === "install" ? dialog.skill.slug : dialog.skillName;
     if (dialog.mode === "install") {
       setInstallingSkillId(dialog.skill.id);
     }
     try {
       if (dialog.mode === "install" && !dialog.alreadyExists) {
-        const content = await resolveCuratedSkillContent(dialog.skill);
-        await rpc.agentSkills.create({ content });
+        skillName = (await installCuratedSkill(dialog.skill)).name;
         await queryClient.invalidateQueries({ queryKey: queries.agentSkills.key() });
       }
       const nextDisabledByBot = await assignLoomSkillToBots({
@@ -2525,9 +2526,7 @@ export function LoomMarketplaceView({
                                     <button
                                       type="button"
                                       data-testid="skill-use-btn"
-                                      onClick={() =>
-                                        void handleUseCuratedSkill(skill, { installed: enabled })
-                                      }
+                                      onClick={() => void handleUseCuratedSkill(skill)}
                                       className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-label font-medium whitespace-nowrap text-primary-foreground shadow-2xs transition-opacity duration-120 hover:opacity-90 dark:shadow-none"
                                     >
                                       <span>{t`Use`}</span>
@@ -2787,9 +2786,7 @@ export function LoomMarketplaceView({
                                 <button
                                   type="button"
                                   data-testid="skill-use-btn"
-                                  onClick={() =>
-                                    void handleUseCuratedSkill(skill, { installed: true })
-                                  }
+                                  onClick={() => void handleUseCuratedSkill(skill)}
                                   className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-label font-medium whitespace-nowrap text-primary-foreground shadow-2xs transition-opacity duration-120 hover:opacity-90 dark:shadow-none"
                                 >
                                   <span>{t`Use`}</span>
@@ -2899,13 +2896,7 @@ export function LoomMarketplaceView({
         onClose={() => setPreviewSkill(null)}
         onToggleEnable={(skill) => void handleInstallCuratedSkill(skill)}
         onTryOnCanvas={
-          onUseSkill
-            ? ({ skill, prompt }) =>
-                void handleUseCuratedSkill(skill, {
-                  installed: isSkillEnabled(skill.slug),
-                  prompt,
-                })
-            : undefined
+          onUseSkill ? ({ skill, prompt }) => void handleUseCuratedSkill(skill, prompt) : undefined
         }
       />
 

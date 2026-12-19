@@ -169,6 +169,7 @@ export async function loadTurnContext(
     .map((message) => ({
       id: message.id,
       role: message.role,
+      authorUserId: message.authorUserId,
       runId: message.runId,
       createdAt: message.createdAt,
       blocks: storedMessageBlocks(message),

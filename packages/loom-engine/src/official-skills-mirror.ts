@@ -3,6 +3,9 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { resolveOfficialSkillsMirrorBase } from "./cloud-mirror.js";
 import { isLoomZhLocale } from "./locale-utils.js";
+import { officialSkillFilesPath, officialSkillReferences } from "./official-skill-files.js";
+
+export { officialSkillFilesPath };
 
 export interface OfficialSkillPreset {
   readonly label: string;
@@ -59,6 +62,7 @@ export interface OfficialSkillsCatalogSnapshot {
 export interface OfficialSkillsMirror {
   loadCatalog(options?: { forceRefresh?: boolean }): Promise<OfficialSkillsCatalogSnapshot | null>;
   loadPreview(filename: string): Promise<{ body: Buffer; contentType: string } | null>;
+  loadReferences(slug: string, markdown: string): Promise<Record<string, string>>;
   loadMarkdown(slug: string): Promise<{ content: string; source: "cloud" | "cache" } | null>;
 }
 
@@ -440,8 +444,26 @@ export function createOfficialSkillsMirror(
   ): Promise<{ content: string; source: "cloud" | "cache" } | null> {
     const cleanSlug = slug.replace(/\.md$/i, "").trim();
     if (!SAFE_SLUG.test(cleanSlug)) return null;
-    const rel = `md/${cleanSlug}.md`;
+    return loadText(`md/${cleanSlug}.md`);
+  }
 
+  async function loadReferences(slug: string, markdown: string): Promise<Record<string, string>> {
+    const paths = officialSkillReferences(markdown);
+    if (!paths.length) return {};
+    if (!SAFE_SLUG.test(slug)) throw new Error("Invalid official skill slug.");
+    const bundle = await loadText(officialSkillFilesPath(slug, markdown));
+    const files = bundle ? JSON.parse(bundle.content) : null;
+    return Object.fromEntries(
+      paths.map((path) => {
+        const text = files?.[path];
+        if (typeof text !== "string" || !text.trim())
+          throw new Error(`Missing skill reference: ${path}`);
+        return [path, text];
+      }),
+    );
+  }
+
+  async function loadText(rel: string): ReturnType<OfficialSkillsMirror["loadMarkdown"]> {
     if (!isDisabledInTest() && !isRemoteBackedOff()) {
       const mirrorBase = resolveOfficialSkillsMirrorBase(env);
       if (mirrorBase) {
@@ -483,5 +505,6 @@ export function createOfficialSkillsMirror(
     loadCatalog,
     loadPreview,
     loadMarkdown,
+    loadReferences,
   };
 }

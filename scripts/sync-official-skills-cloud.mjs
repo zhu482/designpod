@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 /**
  * Syncs Loom Official Visual Skills (`index.json`, compressed preview images,
  * and on-demand `SKILL.md` files) to the shared Cloudflare R2 mirror
@@ -9,12 +12,17 @@
  * `data/loom-engine/official-skills/` so skills can be updated and re-synced
  * anytime without bloating the git repository or desktop bundle.
  *
+ * Keep each referenced text file at md/<slug>/references/<path>, next to md/<slug>.md.
+ * The published companion JSON is keyed by the main document's hash. Missing references
+ * stop staging before the remote sync, so a partial release cannot replace the good copy.
+ *
  * Usage:
  *   node scripts/sync-official-skills-cloud.mjs [--dry-run] [--target remote:bucket/dir|host:/dir] [--source-dir path]
  */
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
+import {
+  officialSkillFilesPath,
+  officialSkillReferences,
+} from "../packages/loom-engine/src/official-skill-files.ts";
 import { defaultMirrorTarget, syncDirectoryToCloud } from "./cloud/r2-mirror-sync.mjs";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "..");
@@ -142,7 +150,7 @@ async function main() {
 
     const normalizedItems = rawItems.map((item) => {
       const slug = String(item.slug || item.id || "").trim();
-      if (!slug) {
+      if (!/^[a-zA-Z0-9._-]{1,128}$/.test(slug)) {
         throw new Error(`Skill entry missing slug/id: ${JSON.stringify(item).slice(0, 120)}`);
       }
 
@@ -190,6 +198,28 @@ async function main() {
           const stageMdDest = path.join(stageMdDir, mdFilename);
           fs.copyFileSync(authorMdDest, stageMdDest);
           mdBytes += fs.statSync(stageMdDest).size;
+          const markdown = fs.readFileSync(authorMdDest, "utf8");
+          const paths = officialSkillReferences(markdown);
+          if (paths.length) {
+            const files = {};
+            for (const relative of paths) {
+              const file = path.join(authorMdDir, slug, relative);
+              if (
+                !fs.existsSync(file) ||
+                fs.realpathSync(file) !== path.join(fs.realpathSync(authorMdDir), slug, relative) ||
+                !fs.statSync(file).isFile()
+              ) {
+                missing.push(`${slug}/${relative}`);
+                continue;
+              }
+              files[relative] = fs.readFileSync(file, "utf8");
+              if (!files[relative].trim()) missing.push(`${slug}/${relative}`);
+            }
+            fs.writeFileSync(
+              path.join(stageDir, officialSkillFilesPath(slug, markdown)),
+              JSON.stringify(files),
+            );
+          }
           copiedMds.add(mdFilename);
         }
       }

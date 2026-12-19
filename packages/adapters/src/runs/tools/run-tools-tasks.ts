@@ -282,6 +282,8 @@ export const taskTools: ToolHandlers = {
         skillId: args.skillId ? String(args.skillId) : undefined,
         file: args.file ? String(args.file) : undefined,
       },
+      ctx.source.inlineSkills,
+      deps.dataDir,
     );
     if (
       result &&

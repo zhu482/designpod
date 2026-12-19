@@ -6,6 +6,7 @@ import {
   expandSkillReferencesInPrompt,
   formatSkillRunPrompt,
   formatSkillsCatalogInstruction,
+  inlineSkillsInText,
   promptInvokesSkill,
   redactSecrets,
   renderBotDirectory,
@@ -72,6 +73,21 @@ import {
   buildUnconnectedAppHint,
   loadConnectedCuratedApps,
 } from "./unconnected-app-hint.js";
+
+/** Only the owner's messages still visible to this turn may supply temporary documents. */
+export function inlineSkillsForTurn(
+  userId: string,
+  turn: Pick<TurnContext, "historyMessages" | "history" | "currentTurnMessage">,
+) {
+  const visible = new Set(turn.history.map((message) => message.id));
+  return turn.historyMessages.flatMap((message) => {
+    if (message.role !== "user" || message.authorUserId !== userId) return [];
+    if (message.id !== turn.currentTurnMessage?.id && !visible.has(message.id)) return [];
+    return message.blocks.flatMap((block) =>
+      block.kind === "text" ? inlineSkillsInText(block.text) : [],
+    );
+  });
+}
 
 export async function createRunContext(
   services: RunExecutorServices,
@@ -224,6 +240,10 @@ export async function createRunContext(
     secrets: runSecrets,
     source: {
       ownerStartedRun,
+      inlineSkills:
+        ownerStartedRun && !nonOwnerChatRun && (run.trigger === "user" || run.trigger === "follow_up")
+          ? inlineSkillsForTurn(run.userId, parts.turnContext)
+          : [],
       meetingChat: parts.meetingChat,
       messagingChannelRun: nonOwnerChatRun,
       channelId,
