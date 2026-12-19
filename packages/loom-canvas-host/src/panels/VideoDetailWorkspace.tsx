@@ -42,7 +42,6 @@ import {
   PlaybackClock,
   PreviewStage,
   parseSavedVideoProject,
-  parseSrtOrVtt,
   probeMediaMetadata,
   pushVideoHistory,
   reconcileProjectWithManifest,
@@ -58,9 +57,14 @@ import {
 } from "../video";
 import { useVideoStudioShortcuts } from "../video/use-video-shortcuts";
 import { ExportVideoModal, ShortcutsVideoModal } from "../video/VideoModals";
+import {
+  parseTimelineManifestContent,
+  uploadStudioMediaFiles,
+  useRafPanelResize,
+} from "../video/video-workspace-helpers";
 import type { LoomWorkspaceFileSyncPort } from "../workspace/live-focus-sync";
 import type { LoomPanelMountHandle, LoomPanelToastAdapter } from "./shared";
-import { arrayBufferToBase64Chunked, createReactPanelMount } from "./shared";
+import { createReactPanelMount } from "./shared";
 
 export { buildIncrementalVideoExportPath };
 
@@ -87,6 +91,13 @@ export interface LoomVideoWorkspacePort extends LoomWorkspaceFileSyncPort {
     agentId: string;
     serverId?: string | undefined;
     jobId: string;
+  }): Promise<LoomVideoExportJobStatus>;
+  subscribeVideoExportJob?(input: {
+    agentId: string;
+    serverId?: string | undefined;
+    jobId: string;
+    signal?: AbortSignal | undefined;
+    onUpdate: (status: LoomVideoExportJobStatus) => void;
   }): Promise<LoomVideoExportJobStatus>;
   cancelVideoExportJob?(input: {
     agentId: string;
@@ -170,9 +181,15 @@ export function LoomVideoDetailWorkspace(props: LoomVideoDetailWorkspaceProps) {
   propsRef.current = props;
   const sourceNodeIdRef = React.useRef<string | undefined>(undefined);
   const timelineTitleRef = React.useRef<string | null>(null);
-  const lastSavedJsonRef = React.useRef<string>("");
+  const lastSavedJsonByPathRef = React.useRef<Map<string, string>>(new Map());
   const saveTimerRef = React.useRef<number | null>(null);
-  const pendingSaveProjectRef = React.useRef<LoomVideoProject | null>(null);
+  const pendingSaveRef = React.useRef<{
+    agentId: string;
+    serverId?: string | undefined;
+    filePath: string;
+    project: LoomVideoProject;
+    videoPort: LoomVideoWorkspacePort;
+  } | null>(null);
   const exportAbortRef = React.useRef<AbortController | null>(null);
   const studioRootRef = React.useRef<HTMLDivElement | null>(null);
 
@@ -215,13 +232,12 @@ export function LoomVideoDetailWorkspace(props: LoomVideoDetailWorkspaceProps) {
     setLoading(true);
     sourceNodeIdRef.current = undefined;
     timelineTitleRef.current = null;
-    lastSavedJsonRef.current = "";
 
     const loadAll = async () => {
       const latest = propsRef.current;
       const projectId = videoProjectIdForPath(latest.agentId, latest.filePath);
       const displayTitle =
-        latest.fileName.replace(/(\.timeline\.json|\.[^.]+)$/i, "") ||
+        latest.fileName.replace(/(\.(?:timeline|clip)\.json|\.[^.]+)$/i, "") ||
         videoDisplayName(latest.filePath, latest.locale);
       const savedPath = videoProjectJsonPath(latest.filePath);
 
@@ -241,7 +257,7 @@ export function LoomVideoDetailWorkspace(props: LoomVideoDetailWorkspaceProps) {
             ...(latest.serverId !== undefined ? { serverId: latest.serverId } : {}),
           });
           savedProject = parseSavedVideoProject(read.content);
-          if (savedProject) lastSavedJsonRef.current = read.content;
+          if (savedProject) lastSavedJsonByPathRef.current.set(savedPath, read.content);
         }
       } catch {
         // Start fresh if saved project file is unreadable.
@@ -250,6 +266,7 @@ export function LoomVideoDetailWorkspace(props: LoomVideoDetailWorkspaceProps) {
       if (cancelled) return;
 
       let nextProject: LoomVideoProject;
+      let autoOpenExport = false;
       if (isTimelineManifestPath(latest.filePath)) {
         let manifest: LoomTimelineManifest | null = null;
         try {
@@ -258,9 +275,10 @@ export function LoomVideoDetailWorkspace(props: LoomVideoDetailWorkspaceProps) {
             path: latest.filePath,
             ...(latest.serverId !== undefined ? { serverId: latest.serverId } : {}),
           });
-          manifest = JSON.parse(read.content) as LoomTimelineManifest;
-          if (manifest.title) timelineTitleRef.current = manifest.title;
-          if (manifest.nodeId) sourceNodeIdRef.current = manifest.nodeId;
+          manifest = parseTimelineManifestContent(read.content, displayTitle);
+          if (manifest?.title) timelineTitleRef.current = manifest.title;
+          if (manifest?.nodeId) sourceNodeIdRef.current = manifest.nodeId;
+          if (manifest?.autoAction === "export") autoOpenExport = true;
         } catch {
           manifest = null;
         }
@@ -289,26 +307,34 @@ export function LoomVideoDetailWorkspace(props: LoomVideoDetailWorkspaceProps) {
       setSelectedClipId(nextProject.clips[0]?.id ?? null);
       clock.seek(0);
       setLoading(false);
+      if (autoOpenExport) {
+        setShowExportModal(true);
+      }
     };
 
     void loadAll();
 
     return () => {
       cancelled = true;
+      exportAbortRef.current?.abort();
+      exportAbortRef.current = null;
       if (saveTimerRef.current !== null) {
         window.clearTimeout(saveTimerRef.current);
         saveTimerRef.current = null;
       }
-      if (pendingSaveProjectRef.current && !propsRef.current.readOnly) {
-        const json = JSON.stringify(pendingSaveProjectRef.current);
-        pendingSaveProjectRef.current = null;
-        if (json !== lastSavedJsonRef.current) {
-          void propsRef.current.videoPort.writeFile({
-            agentId: propsRef.current.agentId,
-            ...(propsRef.current.serverId !== undefined
-              ? { serverId: propsRef.current.serverId }
-              : {}),
-            path: videoProjectJsonPath(propsRef.current.filePath),
+      // Flush using the target captured when the edit was queued — never propsRef.current,
+      // which already points to the newly selected file during a tab switch.
+      const pending = pendingSaveRef.current;
+      if (pending) {
+        pendingSaveRef.current = null;
+        const targetPath = videoProjectJsonPath(pending.filePath);
+        const json = JSON.stringify(pending.project);
+        if (json !== lastSavedJsonByPathRef.current.get(targetPath)) {
+          lastSavedJsonByPathRef.current.set(targetPath, json);
+          void pending.videoPort.writeFile({
+            agentId: pending.agentId,
+            ...(pending.serverId !== undefined ? { serverId: pending.serverId } : {}),
+            path: targetPath,
             text: json,
           });
         }
@@ -318,22 +344,29 @@ export function LoomVideoDetailWorkspace(props: LoomVideoDetailWorkspaceProps) {
 
   // Debounced autosave — defers JSON.stringify off the interactive hot path.
   const persistProject = React.useCallback((nextProject: LoomVideoProject) => {
-    if (propsRef.current.readOnly) return;
-    pendingSaveProjectRef.current = nextProject;
+    const target = propsRef.current;
+    if (target.readOnly) return;
+    pendingSaveRef.current = {
+      agentId: target.agentId,
+      serverId: target.serverId,
+      filePath: target.filePath,
+      project: nextProject,
+      videoPort: target.videoPort,
+    };
     if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
     saveTimerRef.current = window.setTimeout(() => {
       saveTimerRef.current = null;
-      const latest = propsRef.current;
-      const toSave = pendingSaveProjectRef.current;
-      if (!toSave || latest.readOnly) return;
-      pendingSaveProjectRef.current = null;
-      const json = JSON.stringify(toSave);
-      if (json === lastSavedJsonRef.current) return;
-      lastSavedJsonRef.current = json;
-      void latest.videoPort.writeFile({
-        agentId: latest.agentId,
-        ...(latest.serverId !== undefined ? { serverId: latest.serverId } : {}),
-        path: videoProjectJsonPath(latest.filePath),
+      const toSave = pendingSaveRef.current;
+      if (!toSave) return;
+      pendingSaveRef.current = null;
+      const targetPath = videoProjectJsonPath(toSave.filePath);
+      const json = JSON.stringify(toSave.project);
+      if (json === lastSavedJsonByPathRef.current.get(targetPath)) return;
+      lastSavedJsonByPathRef.current.set(targetPath, json);
+      void toSave.videoPort.writeFile({
+        agentId: toSave.agentId,
+        ...(toSave.serverId !== undefined ? { serverId: toSave.serverId } : {}),
+        path: targetPath,
         text: json,
       });
     }, 500);
@@ -341,29 +374,41 @@ export function LoomVideoDetailWorkspace(props: LoomVideoDetailWorkspaceProps) {
 
   const updateProject = React.useCallback(
     (updater: (prev: LoomVideoProject) => LoomVideoProject, coalesceKey?: string) => {
+      let nextToPersist: LoomVideoProject | null = null;
       setHistory((prev) => {
         const nextPresent = updater(prev.present);
         if (nextPresent === prev.present) return prev;
-        persistProject(nextPresent);
+        nextToPersist = nextPresent;
         return pushVideoHistory(prev, nextPresent, coalesceKey);
+      });
+      queueMicrotask(() => {
+        if (nextToPersist) persistProject(nextToPersist);
       });
     },
     [persistProject],
   );
 
   const handleUndo = React.useCallback(() => {
+    let nextToPersist: LoomVideoProject | null = null;
     setHistory((prev) => {
       const next = undoVideoHistory(prev);
-      if (next !== prev) persistProject(next.present);
+      if (next !== prev) nextToPersist = next.present;
       return next;
+    });
+    queueMicrotask(() => {
+      if (nextToPersist) persistProject(nextToPersist);
     });
   }, [persistProject]);
 
   const handleRedo = React.useCallback(() => {
+    let nextToPersist: LoomVideoProject | null = null;
     setHistory((prev) => {
       const next = redoVideoHistory(prev);
-      if (next !== prev) persistProject(next.present);
+      if (next !== prev) nextToPersist = next.present;
       return next;
+    });
+    queueMicrotask(() => {
+      if (nextToPersist) persistProject(nextToPersist);
     });
   }, [persistProject]);
 
@@ -412,8 +457,17 @@ export function LoomVideoDetailWorkspace(props: LoomVideoDetailWorkspaceProps) {
       startSec?: number,
       opts?: { overlayIfOccupied?: boolean; overlayPos?: { x: number; y: number } },
     ) => {
-      const url = buildLoomFileUrl(propsRef.current.agentId, item.path, propsRef.current.serverId);
+      const capturedAgentId = propsRef.current.agentId;
+      const capturedFilePath = propsRef.current.filePath;
+      const url = buildLoomFileUrl(capturedAgentId, item.path, propsRef.current.serverId);
       const meta = await probeMediaMetadata(url, item.kind);
+      // Guard against tab switch while probing metadata so we never mutate the newly active project.
+      if (
+        propsRef.current.agentId !== capturedAgentId ||
+        propsRef.current.filePath !== capturedFilePath
+      ) {
+        return undefined;
+      }
       const res = addClipToProject(projectRef.current, {
         trackId,
         kind: item.kind,
@@ -457,50 +511,17 @@ export function LoomVideoDetailWorkspace(props: LoomVideoDetailWorkspaceProps) {
       target?: { trackId?: string; startSec?: number; overlayIfOccupied?: boolean },
     ) => {
       const latest = propsRef.current;
-      if (latest.readOnly) return;
-      let nextStart = target?.startSec;
-      let uploadedAnyMedia = false;
-      for (const file of Array.from(files)) {
-        if (/\.(srt|vtt)$/i.test(file.name)) {
-          const text = await file.text();
-          const cues = parseSrtOrVtt(text);
-          if (cues.length > 0) {
-            updateProject((prev) => importCaptionsToProject(prev, cues));
-          }
-          continue;
-        }
-        const buffer = await file.arrayBuffer();
-        const base64 = arrayBufferToBase64Chunked(buffer);
-        const safeName = file.name.replace(/[^A-Za-z0-9._\u4e00-\u9fff-]+/g, "-");
-        const targetPath = `assets/video-media/${Date.now()}-${safeName}`;
-        await latest.videoPort.writeBase64File({
-          agentId: latest.agentId,
-          ...(latest.serverId !== undefined ? { serverId: latest.serverId } : {}),
-          path: targetPath,
-          base64,
-        });
-        const mime = file.type || inferMimeForPath(file.name);
-        const kind: LoomProjectMediaItem["kind"] = mime.startsWith("audio/")
-          ? "audio"
-          : mime.startsWith("image/")
-            ? "image"
-            : "video";
-        uploadedAnyMedia = true;
-        const endSec = await insertMediaClip(
-          { path: targetPath, name: file.name, kind, mimeType: mime },
-          target?.trackId,
-          nextStart,
-          target?.overlayIfOccupied
-            ? { overlayIfOccupied: true, overlayPos: { x: 0, y: 0 } }
-            : undefined,
-        );
-        if (nextStart !== undefined && !target?.overlayIfOccupied) {
-          nextStart = endSec;
-        }
-      }
-      if (uploadedAnyMedia) {
-        await refreshMedia();
-      }
+      await uploadStudioMediaFiles({
+        files,
+        agentId: latest.agentId,
+        serverId: latest.serverId,
+        readOnly: latest.readOnly,
+        videoPort: latest.videoPort,
+        target,
+        updateProject,
+        insertMediaClip,
+        refreshMedia,
+      });
     },
     [insertMediaClip, refreshMedia, updateProject],
   );
@@ -593,8 +614,12 @@ export function LoomVideoDetailWorkspace(props: LoomVideoDetailWorkspaceProps) {
         window.setTimeout(() => setExportState((prev) => ({ ...prev, done: false })), 2500);
       } catch (err) {
         exportAbortRef.current = null;
+        const isAbort =
+          controller.signal.aborted ||
+          (err instanceof DOMException && err.name === "AbortError") ||
+          (err instanceof Error && err.name === "AbortError");
         const msg = err instanceof Error ? err.message : String(err);
-        if (msg === "Export cancelled") {
+        if (isAbort || msg === "Export cancelled") {
           setExportState({ busy: false, progress: 0, done: false, error: null, jobId: null });
           return;
         }
@@ -620,34 +645,7 @@ export function LoomVideoDetailWorkspace(props: LoomVideoDetailWorkspaceProps) {
     setExportState({ busy: false, progress: 0, done: false, error: null, jobId: null });
   }, [exportState.jobId]);
 
-  const beginRafResize = (
-    ev: React.PointerEvent<HTMLDivElement>,
-    onDrag: (moveEv: PointerEvent) => void,
-  ) => {
-    ev.preventDefault();
-    let latestEv: PointerEvent | null = null;
-    let rafId: number | null = null;
-    const flush = () => {
-      rafId = null;
-      if (latestEv) onDrag(latestEv);
-    };
-    const onMove = (m: PointerEvent) => {
-      latestEv = m;
-      if (rafId === null) rafId = window.requestAnimationFrame(flush);
-    };
-    const onUp = () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
-      if (rafId !== null) {
-        window.cancelAnimationFrame(rafId);
-        flush();
-      }
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onUp);
-  };
+  const beginRafResize = useRafPanelResize();
 
   const startResizeLeft = (ev: React.PointerEvent<HTMLDivElement>) => {
     const startX = ev.clientX;

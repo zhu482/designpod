@@ -1,7 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { join, resolve } from "node:path";
-import { LoomWorkflowRunner } from "@designpod/studio-engine/workflows/workflow-runner";
-import { LoomWorkflowStore } from "@designpod/studio-engine/workflows/workflow-store";
 import type { JobPublisher } from "@designpod/adapter-kit";
 import {
   appendRoutineActivity,
@@ -28,9 +26,12 @@ import {
   runAsTenant,
   THREAD_LOCK_TRANSACTION_OPTIONS,
 } from "@designpod/db";
+import type { LoomLocale } from "@designpod/studio-engine";
+import { pickLoomText, resolveRequestLocale } from "@designpod/studio-engine";
+import { LoomWorkflowRunner } from "@designpod/studio-engine/workflows/workflow-runner";
+import { LoomWorkflowStore } from "@designpod/studio-engine/workflows/workflow-store";
 import type { Hono } from "hono";
 import * as z from "zod";
-import { type LoomLocale, pickLoomText, resolveRequestLocale } from "@designpod/studio-engine";
 import { formatWebhookPrompt } from "../webhooks/webhook.js";
 import { deliverWebhookEvent } from "../webhooks/webhook-inbound.js";
 
@@ -578,11 +579,7 @@ export function mountRoutineExtrasRoutes(app: Hono, deps: MountRoutineExtrasRout
       "VERSION:2.0",
       "PRODID:-//DesignPod//Routines Calendar//CN",
       "CALSCALE:GREGORIAN",
-      pickLoomText(
-        locale,
-        "X-WR-CALNAME:DesignPod 自动化日程",
-        "X-WR-CALNAME:DesignPod Routines",
-      ),
+      pickLoomText(locale, "X-WR-CALNAME:DesignPod 自动化日程", "X-WR-CALNAME:DesignPod Routines"),
       ...eventsLines,
       "END:VCALENDAR",
       "",
@@ -635,16 +632,20 @@ export function mountRoutineExtrasRoutes(app: Hono, deps: MountRoutineExtrasRout
     const engineDataRoot = resolve(resolveSharedLoomDataDir(deps.dataDir), "loom-engine");
     const store = new LoomWorkflowStore(
       join(engineDataRoot, "workflows", sanitizeSegment(body.spaceId)),
+      { recoverOnOpen: false },
     );
     const workflow = store.get(body.workflowId);
     if (!workflow) {
+      store.close();
       return c.json({ ok: false, error: "Workflow not found" }, 404);
     }
     const runner = new LoomWorkflowRunner({
       store,
       runLlmPrompt: async (prompt, imagePaths) => {
         if (!deps.runLlmPrompt) {
-          throw new Error(pickLoomText(locale, "未配置模型执行器", "Model runner is not configured"));
+          throw new Error(
+            pickLoomText(locale, "未配置模型执行器", "Model runner is not configured"),
+          );
         }
         return deps.runLlmPrompt(
           { userId: body.userId!, spaceId: body.spaceId! },
@@ -653,8 +654,15 @@ export function mountRoutineExtrasRoutes(app: Hono, deps: MountRoutineExtrasRout
         );
       },
     });
-    const wfRun = runner.startRun(workflow.id, {
-      ...(combinedInput ? { triggerInput: combinedInput } : {}),
+    const wfRun = runner.startRun(
+      workflow.id,
+      {
+        ...(combinedInput ? { triggerInput: combinedInput } : {}),
+      },
+      locale,
+    );
+    void runner.waitForIdle(wfRun.id).finally(() => {
+      store.close();
     });
     return c.json({ ok: true, runId: wfRun.id });
   });

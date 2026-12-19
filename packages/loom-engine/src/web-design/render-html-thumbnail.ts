@@ -213,6 +213,8 @@ export interface PrepareThumbnailHtmlOptions {
   readonly absPath: string;
   /** Root directory of the agent workspace for rewriting `/api/loom/files/agent/...` URLs. */
   readonly workspaceDir: string;
+  /** When true, normalizes presentation decks to match Detail View's 1280x720 single-slide stage. */
+  readonly isPresentation?: boolean | undefined;
 }
 
 const EXTERNAL_CSS_IMPORT_RE =
@@ -319,6 +321,46 @@ export function prepareThumbnailHtml(html: string, options: PrepareThumbnailHtml
   });
 
   const { html: withSafeImports, importLinks } = convertExternalStyleImports(nonBlockingStyles);
+  const presentationSingleSlideCss = options.isPresentation
+    ? `<style data-loom-presentation-thumb-unify="1">
+html, body {
+  width: 1280px !important;
+  height: 720px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+.loom-deck-viewport, .loom-deck-stage {
+  width: 1280px !important;
+  height: 720px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  transform: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  overflow: hidden !important;
+  position: relative !important;
+}
+.loom-slide:first-of-type, section[data-loom-slide]:first-of-type {
+  position: relative !important;
+  inset: auto !important;
+  width: 1280px !important;
+  height: 720px !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  transform: none !important;
+  transition: none !important;
+}
+.loom-slide [data-loom-anim] {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+.loom-hud, [data-loom-hud], .loom-deck-controls, .loom-deck-nav, .loom-slide-hud, [data-loom-deck-controls] {
+  display: none !important;
+}
+</style>`
+    : "";
   const injectedHead = [
     !/<base\b/i.test(withSafeImports)
       ? `<base href="${pathToFileURL(baseDir).href.replace(/\/?$/, "/")}" />`
@@ -329,9 +371,15 @@ export function prepareThumbnailHtml(html: string, options: PrepareThumbnailHtml
   ]
     .filter(Boolean)
     .join("");
-  return /<head\b[^>]*>/i.test(withSafeImports)
+  let output = /<head\b[^>]*>/i.test(withSafeImports)
     ? withSafeImports.replace(/<head\b[^>]*>/i, (m) => `${m}${injectedHead}`)
     : `${injectedHead}${withSafeImports}`;
+  if (presentationSingleSlideCss) {
+    output = /<\/head>/i.test(output)
+      ? output.replace(/<\/head>/i, `${presentationSingleSlideCss}\n</head>`)
+      : `${output}${presentationSingleSlideCss}`;
+  }
+  return output;
 }
 
 function buildThumbnailSettleScript(fullPage: boolean): string {
@@ -593,6 +641,7 @@ export async function renderHtmlThumbnailsToBuffers(
   const preparedHtml = prepareThumbnailHtml(html, {
     absPath: options.absPath,
     workspaceDir: options.workspaceDir,
+    isPresentation,
   });
 
   const run = (args: string[], quiet = false): Promise<boolean> =>

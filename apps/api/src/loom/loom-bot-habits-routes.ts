@@ -10,6 +10,10 @@ import type {
   LoomHabitToolboxActionInput,
   LoomHabitVisualBoardUpsertInput,
 } from "@designpod/canvas-contracts/habits";
+import {
+  personalAssetThumbnailCacheKey,
+  personalAssetThumbnailFileName,
+} from "@designpod/canvas-contracts/library";
 import type { Actor } from "@designpod/contracts";
 import type { PrismaClient } from "@designpod/db";
 import { personalOrOrganizationItemIn, runAsTenant } from "@designpod/db";
@@ -267,13 +271,15 @@ export function mountLoomBotHabitsRoutes(
     const assets =
       existingThumbs.size > 0
         ? rawAssets.map((asset) => {
-            const safeId = sanitizeBotId(asset.id);
-            const rev = Math.max(
-              0,
-              Math.floor(Number.isFinite(asset.revision) ? asset.revision : 0),
+            const contentFile = personalAssetThumbnailFileName(
+              asset.id,
+              personalAssetThumbnailCacheKey(asset),
             );
-            const fileName = safeId ? `${safeId}-r${rev}.jpg` : null;
-            if (!fileName || !existingThumbs.has(fileName)) return asset;
+            const legacyFile = personalAssetThumbnailFileName(asset.id, asset.revision);
+            const fileName =
+              (contentFile && existingThumbs.has(contentFile) ? contentFile : null) ??
+              (legacyFile && existingThumbs.has(legacyFile) ? legacyFile : null);
+            if (!fileName) return asset;
             return {
               ...asset,
               thumbnailUrl: `/api/loom/spaces/${encodeURIComponent(actor.spaceId)}/personal-assets/${encodeURIComponent(asset.id)}/thumbnail/${encodeURIComponent(fileName)}`,

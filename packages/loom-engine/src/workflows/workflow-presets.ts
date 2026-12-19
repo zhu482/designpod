@@ -9,8 +9,10 @@ import { isLoomZhLocale } from "../locale-utils.js";
 function buildZhPresetWorkflows(): LoomWorkflowCreateInput[] {
   return [
     {
+      presetId: "preset-key-visual-poster",
       name: "新品主视觉海报",
-      description: "从新品主题与参考素材出发，经 AI 创意策划、人工拍板，最终生成主视觉海报落入画布并发送完成提醒。",
+      description:
+        "从新品主题与参考素材出发，经 AI 创意策划、人工拍板，最终生成主视觉海报落入画布并发送完成提醒。",
       icon: "hub",
       nodes: [
         {
@@ -43,7 +45,8 @@ function buildZhPresetWorkflows(): LoomWorkflowCreateInput[] {
           position: { x: 512, y: 240 },
           config: {
             system: "你是一位资深品牌视觉总监，擅长提炼产品气质并输出清晰可拍摄的主视觉创意方向。",
-            prompt: "基于以下新品需求与参考素材，输出 3 套差异化的主视觉创意方向（包含构图景别、光线色调与核心氛围词）：\n\n{{input}}",
+            prompt:
+              "基于以下新品需求与参考素材，输出 3 套差异化的主视觉创意方向（包含构图景别、光线色调与核心氛围词）：\n\n{{input}}",
           },
         },
         {
@@ -54,7 +57,8 @@ function buildZhPresetWorkflows(): LoomWorkflowCreateInput[] {
           position: { x: 980, y: 180 },
           config: {
             mode: "ai",
-            questionPrompt: "请根据上述创意方向，生成 2 个精炼的单选拍板问题（1. 主视觉方向选哪套；2. 光线氛围倾向），每题提供 2-3 个简短选项。",
+            questionPrompt:
+              "请根据上述创意方向，生成 2 个精炼的单选拍板问题（1. 主视觉方向选哪套；2. 光线氛围倾向），每题提供 2-3 个简短选项。",
             questions: [
               {
                 id: "q-direction",
@@ -71,12 +75,12 @@ function buildZhPresetWorkflows(): LoomWorkflowCreateInput[] {
         },
         {
           id: "node-media",
-          kind: "media",
+          kind: "artifact",
           title: "画布产物 · 生图",
           subtitle: "主视觉生成",
           position: { x: 1476, y: 80 },
           config: {
-            surface: "image",
+            kind: "image",
             aspect: "1:1",
             prompt: "哑光月岩白极光随行咖啡杯与浅胡桃木盖，{{input}}",
           },
@@ -88,7 +92,7 @@ function buildZhPresetWorkflows(): LoomWorkflowCreateInput[] {
           subtitle: "完成提醒",
           position: { x: 1476, y: 520 },
           config: {
-            channel: "workspace",
+            target: "workspace",
             message: "「新品主视觉海报」工作流已执行完成，产出已同步至画布。",
           },
         },
@@ -102,6 +106,7 @@ function buildZhPresetWorkflows(): LoomWorkflowCreateInput[] {
       ],
     },
     {
+      presetId: "preset-short-video-script",
       name: "短视频脚本策划",
       description: "输入产品卖点自动拆解 3 段式短视频脚本，条件分流确认后直接落盘写入画布文档。",
       icon: "film",
@@ -124,7 +129,8 @@ function buildZhPresetWorkflows(): LoomWorkflowCreateInput[] {
           subtitle: "脚本编写",
           position: { x: 512, y: 210 },
           config: {
-            prompt: "围绕主题撰写一份结构紧凑的 30 秒短视频分镜脚本（含前 3 秒黄金钩子、景别画面、口播文案与字幕节奏）：\n\n{{input}}",
+            prompt:
+              "围绕主题撰写一份结构紧凑的 30 秒短视频分镜脚本（含前 3 秒黄金钩子、景别画面、口播文案与字幕节奏）：\n\n{{input}}",
           },
         },
         {
@@ -155,7 +161,7 @@ function buildZhPresetWorkflows(): LoomWorkflowCreateInput[] {
           subtitle: "补全提示",
           position: { x: 1412, y: 520 },
           config: {
-            channel: "workspace",
+            target: "workspace",
             message: "脚本尚缺少结构要素，请补充卖点后重新运行。",
           },
         },
@@ -173,6 +179,7 @@ function buildZhPresetWorkflows(): LoomWorkflowCreateInput[] {
 function buildEnPresetWorkflows(): LoomWorkflowCreateInput[] {
   return [
     {
+      presetId: "preset-key-visual-poster",
       name: "Product Key Visual Poster",
       description:
         "Start from a product brief and reference assets, run AI creative direction and human approval, then generate the key visual poster onto the canvas and send a completion notice.",
@@ -244,12 +251,12 @@ function buildEnPresetWorkflows(): LoomWorkflowCreateInput[] {
         },
         {
           id: "node-media",
-          kind: "media",
+          kind: "artifact",
           title: "Canvas Output · Image",
           subtitle: "Key Visual Gen",
           position: { x: 1476, y: 80 },
           config: {
-            surface: "image",
+            kind: "image",
             aspect: "1:1",
             prompt:
               "Matte moonstone white Aurora travel coffee tumbler with light walnut lid, {{input}}",
@@ -262,7 +269,7 @@ function buildEnPresetWorkflows(): LoomWorkflowCreateInput[] {
           subtitle: "Completion Notice",
           position: { x: 1476, y: 520 },
           config: {
-            channel: "workspace",
+            target: "workspace",
             message:
               '"Product Key Visual Poster" workflow completed and outputs are synced to the canvas.',
           },
@@ -277,6 +284,7 @@ function buildEnPresetWorkflows(): LoomWorkflowCreateInput[] {
       ],
     },
     {
+      presetId: "preset-short-video-script",
       name: "Short-Video Script Planner",
       description:
         "Turn product highlights into a 3-part short-video script, validate completeness via conditional branching, and save directly to a canvas document.",
@@ -333,7 +341,7 @@ function buildEnPresetWorkflows(): LoomWorkflowCreateInput[] {
           subtitle: "Completion Prompt",
           position: { x: 1412, y: 520 },
           config: {
-            channel: "workspace",
+            target: "workspace",
             message:
               "The script is missing key structural elements. Add more product highlights and run again.",
           },
@@ -355,9 +363,46 @@ function buildEnPresetWorkflows(): LoomWorkflowCreateInput[] {
   ];
 }
 
+interface IndexedPresetEntry {
+  readonly presetId: string;
+  readonly zhPreset: LoomWorkflowCreateInput;
+  readonly enPreset: LoomWorkflowCreateInput;
+  readonly zhNodeMap: ReadonlyMap<string, LoomWorkflowNode>;
+  readonly enNodeMap: ReadonlyMap<string, LoomWorkflowNode>;
+  readonly zhEdgeMap: ReadonlyMap<string, LoomWorkflowEdge>;
+  readonly enEdgeMap: ReadonlyMap<string, LoomWorkflowEdge>;
+}
+
+const ZH_PRESETS = buildZhPresetWorkflows();
+const EN_PRESETS = buildEnPresetWorkflows();
+
+const INDEXED_PRESETS: readonly IndexedPresetEntry[] = ZH_PRESETS.map((zhPreset, idx) => {
+  const enPreset = EN_PRESETS[idx]!;
+  return {
+    presetId: zhPreset.presetId ?? `preset-${idx + 1}`,
+    zhPreset,
+    enPreset,
+    zhNodeMap: new Map((zhPreset.nodes ?? []).map((n) => [n.id, n])),
+    enNodeMap: new Map((enPreset.nodes ?? []).map((n) => [n.id, n])),
+    zhEdgeMap: new Map((zhPreset.edges ?? []).map((e) => [e.id, e])),
+    enEdgeMap: new Map((enPreset.edges ?? []).map((e) => [e.id, e])),
+  };
+});
+
+const PRESET_BY_ID = new Map(INDEXED_PRESETS.map((entry) => [entry.presetId, entry]));
+
 /** Built-in Loom workflow starter templates seeded on first workspace launch. */
 export function createDefaultPresetWorkflows(locale?: string | null): LoomWorkflowCreateInput[] {
-  return isLoomZhLocale(locale) ? buildZhPresetWorkflows() : buildEnPresetWorkflows();
+  const source = isLoomZhLocale(locale) ? ZH_PRESETS : EN_PRESETS;
+  return source.map((preset) => ({
+    ...preset,
+    nodes: (preset.nodes ?? []).map((n) => ({
+      ...n,
+      position: { ...n.position },
+      config: { ...n.config },
+    })),
+    edges: (preset.edges ?? []).map((e) => ({ ...e })),
+  }));
 }
 
 const PRESET_LOCALIZABLE_CONFIG_KEYS = [
@@ -442,8 +487,7 @@ function localizePresetNode(
       const enQ = enQMap.get(q.id);
       const targetQ = targetQMap.get(q.id);
       if (!zhQ || !enQ || !targetQ) return q;
-      const nextTitle =
-        q.title === zhQ.title || q.title === enQ.title ? targetQ.title : q.title;
+      const nextTitle = q.title === zhQ.title || q.title === enQ.title ? targetQ.title : q.title;
       const nextOptions =
         arrayEqualsString(q.options, zhQ.options) || arrayEqualsString(q.options, enQ.options)
           ? targetQ.options
@@ -495,65 +539,65 @@ export function localizePresetWorkflow<T extends LoomWorkflowCreateInput | LoomW
   wf: T,
   locale?: string | null,
 ): T {
-  const zhPresets = buildZhPresetWorkflows();
-  const enPresets = buildEnPresetWorkflows();
-  const targetPresets = isLoomZhLocale(locale) ? zhPresets : enPresets;
+  const useZh = isLoomZhLocale(locale);
+  const wfNodes = wf.nodes ?? [];
 
-  for (let i = 0; i < zhPresets.length; i += 1) {
-    const zhPreset = zhPresets[i]!;
-    const enPreset = enPresets[i]!;
-    const targetPreset = targetPresets[i]!;
+  let matched: IndexedPresetEntry | undefined = wf.presetId
+    ? PRESET_BY_ID.get(wf.presetId)
+    : undefined;
 
-    const zhNodeMap = new Map((zhPreset.nodes ?? []).map((n) => [n.id, n]));
-    const enNodeMap = new Map((enPreset.nodes ?? []).map((n) => [n.id, n]));
-    const targetNodeMap = new Map((targetPreset.nodes ?? []).map((n) => [n.id, n]));
-
-    const wfNodes = wf.nodes ?? [];
-    const canonicalNodeHits = wfNodes.filter((n) => zhNodeMap.has(n.id)).length;
-    const matchesPreset =
-      wf.name === zhPreset.name ||
-      wf.name === enPreset.name ||
-      wf.description === zhPreset.description ||
-      wf.description === enPreset.description ||
-      canonicalNodeHits >= 2;
-
-    if (!matchesPreset) continue;
-
-    const nextName =
-      wf.name === zhPreset.name || wf.name === enPreset.name ? targetPreset.name : wf.name;
-    const nextDescription =
-      wf.description === zhPreset.description || wf.description === enPreset.description
-        ? (targetPreset.description ?? "")
-        : wf.description;
-
-    const nextNodes = wfNodes.map((node) => {
-      const zhNode = zhNodeMap.get(node.id);
-      const enNode = enNodeMap.get(node.id);
-      const targetNode = targetNodeMap.get(node.id);
-      if (!zhNode || !enNode || !targetNode) return node;
-      return localizePresetNode(node, zhNode, enNode, targetNode);
-    });
-
-    const zhEdgeMap = new Map((zhPreset.edges ?? []).map((e) => [e.id, e]));
-    const enEdgeMap = new Map((enPreset.edges ?? []).map((e) => [e.id, e]));
-    const targetEdgeMap = new Map((targetPreset.edges ?? []).map((e) => [e.id, e]));
-
-    const nextEdges = (wf.edges ?? []).map((edge) => {
-      const zhEdge = zhEdgeMap.get(edge.id);
-      const enEdge = enEdgeMap.get(edge.id);
-      const targetEdge = targetEdgeMap.get(edge.id);
-      if (!zhEdge || !enEdge || !targetEdge) return edge;
-      return localizePresetEdge(edge, zhEdge, enEdge, targetEdge);
-    });
-
-    return {
-      ...wf,
-      name: nextName,
-      description: nextDescription,
-      ...(wf.nodes !== undefined ? { nodes: nextNodes } : {}),
-      ...(wf.edges !== undefined ? { edges: nextEdges } : {}),
-    };
+  if (!matched) {
+    for (const entry of INDEXED_PRESETS) {
+      const canonicalNodeHits = wfNodes.filter((n) => entry.zhNodeMap.has(n.id)).length;
+      if (
+        wf.name === entry.zhPreset.name ||
+        wf.name === entry.enPreset.name ||
+        wf.description === entry.zhPreset.description ||
+        wf.description === entry.enPreset.description ||
+        canonicalNodeHits >= 2
+      ) {
+        matched = entry;
+        break;
+      }
+    }
   }
 
-  return wf;
+  if (!matched) return wf;
+
+  const { zhPreset, enPreset, zhNodeMap, enNodeMap, zhEdgeMap, enEdgeMap } = matched;
+  const targetPreset = useZh ? zhPreset : enPreset;
+  const targetNodeMap = useZh ? zhNodeMap : enNodeMap;
+  const targetEdgeMap = useZh ? zhEdgeMap : enEdgeMap;
+
+  const nextName =
+    wf.name === zhPreset.name || wf.name === enPreset.name ? targetPreset.name : wf.name;
+  const nextDescription =
+    wf.description === zhPreset.description || wf.description === enPreset.description
+      ? (targetPreset.description ?? "")
+      : wf.description;
+
+  const nextNodes = wfNodes.map((node) => {
+    const zhNode = zhNodeMap.get(node.id);
+    const enNode = enNodeMap.get(node.id);
+    const targetNode = targetNodeMap.get(node.id);
+    if (!zhNode || !enNode || !targetNode) return node;
+    return localizePresetNode(node, zhNode, enNode, targetNode);
+  });
+
+  const nextEdges = (wf.edges ?? []).map((edge) => {
+    const zhEdge = zhEdgeMap.get(edge.id);
+    const enEdge = enEdgeMap.get(edge.id);
+    const targetEdge = targetEdgeMap.get(edge.id);
+    if (!zhEdge || !enEdge || !targetEdge) return edge;
+    return localizePresetEdge(edge, zhEdge, enEdge, targetEdge);
+  });
+
+  return {
+    ...wf,
+    ...(wf.presetId ? {} : { presetId: matched.presetId }),
+    name: nextName,
+    description: nextDescription,
+    ...(wf.nodes !== undefined ? { nodes: nextNodes } : {}),
+    ...(wf.edges !== undefined ? { edges: nextEdges } : {}),
+  };
 }

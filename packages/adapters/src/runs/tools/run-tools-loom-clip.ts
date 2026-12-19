@@ -1,16 +1,22 @@
-import { pickLoomText } from "@designpod/studio-engine";
-import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, statSync } from "node:fs";
-import { basename, dirname } from "node:path";
-import { promisify } from "node:util";
+import { basename } from "node:path";
 import type { LoomCanvasRecord, LoomJsonValue } from "@designpod/canvas-contracts/ipc";
-import {
-  type ClipTimelineDoc,
-  type EditClipTimelineInput,
-  editClipTimeline,
+import { pickLoomText } from "@designpod/studio-engine";
+import type {
+  ClipTimelineDoc,
+  EditClipTimelineInput,
 } from "@designpod/studio-engine/surgical-edits";
-import { resolveFfmpegBinary } from "@designpod/studio-engine/web-design";
+import { editClipTimeline } from "@designpod/studio-engine/surgical-edits";
+import type {
+  StartVideoExportInput,
+  VideoExportClipInput,
+  VideoExportJobSnapshot,
+  VideoExportTrackInput,
+} from "@designpod/studio-engine/video-export";
+import {
+  FfmpegUnavailableError,
+  LoomVideoExportManager,
+} from "@designpod/studio-engine/video-export";
 import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import {
@@ -23,10 +29,197 @@ import {
   upsertNodeOnCanvas,
 } from "./run-tools-loom-shared.js";
 
-const execFileAsync = promisify(execFile);
-
 function optString(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+function optNumber(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+function readClipAddOrUpdateFields(source: Record<string, unknown>) {
+  return {
+    kind:
+      source.kind === "audio" || source.kind === "image" || source.kind === "video"
+        ? (source.kind as "video" | "image" | "audio")
+        : undefined,
+    name: optString(source.name),
+    path: optString(source.path),
+    mimeType: optString(source.mime_type) ?? optString(source.mimeType),
+    start: optNumber(source.start),
+    sourceIn: optNumber(source.source_in) ?? optNumber(source.sourceIn),
+    duration: optNumber(source.duration),
+    track: optNumber(source.track),
+    volume: optNumber(source.volume),
+    muted: typeof source.muted === "boolean" ? source.muted : undefined,
+    fit:
+      source.fit === "contain" || source.fit === "cover"
+        ? (source.fit as "contain" | "cover")
+        : undefined,
+    fadeIn: optNumber(source.fade_in) ?? optNumber(source.fadeIn),
+    fadeOut: optNumber(source.fade_out) ?? optNumber(source.fadeOut),
+    playbackRate: optNumber(source.playback_rate) ?? optNumber(source.playbackRate),
+    loop: typeof source.loop === "boolean" ? source.loop : undefined,
+  };
+}
+
+const sharedExportManagers = new WeakMap<object, LoomVideoExportManager>();
+
+function getSharedVideoExportManager(
+  canvasStore: ConstructorParameters<typeof LoomVideoExportManager>[0]["canvasStore"],
+): LoomVideoExportManager {
+  let mgr = sharedExportManagers.get(canvasStore as object);
+  if (!mgr) {
+    mgr = new LoomVideoExportManager({ canvasStore });
+    sharedExportManagers.set(canvasStore as object, mgr);
+  }
+  return mgr;
+}
+
+function computeClipExportKey(timeline: ClipTimelineDoc): string {
+  const { playhead: _p, selectedClipId: _c, ...composition } = timeline;
+  return JSON.stringify(composition);
+}
+
+function buildVideoExportSpecFromClipTimeline(
+  timeline: ClipTimelineDoc,
+  outputPath: string,
+): StartVideoExportInput {
+  const visualClips = timeline.clips.filter((c) => c.kind === "video" || c.kind === "image");
+  if (visualClips.length === 0) {
+    throw new Error("Clip timeline must contain at least one video or image clip before export.");
+  }
+
+  const width = timeline.width && timeline.width > 0 ? Math.round(timeline.width) : 1280;
+  const height = timeline.height && timeline.height > 0 ? Math.round(timeline.height) : 720;
+  const format: "mp4" | "webm" = timeline.exportFormat === "webm" ? "webm" : "mp4";
+
+  const visualTrackIndices = [
+    ...new Set(
+      visualClips.map((c) => (typeof c.track === "number" ? Math.max(0, Math.trunc(c.track)) : 0)),
+    ),
+  ].sort((a, b) => b - a);
+  const audioClips = timeline.clips.filter((c) => c.kind === "audio");
+  const audioTrackIndices = [
+    ...new Set(
+      audioClips.map((c) => (typeof c.track === "number" ? Math.max(0, Math.trunc(c.track)) : 0)),
+    ),
+  ].sort((a, b) => a - b);
+
+  type TrackStateFlags = { visible?: boolean; hidden?: boolean; muted?: boolean; solo?: boolean };
+  const trackStateMap = new Map<string, TrackStateFlags>();
+  if (Array.isArray(timeline.trackStates)) {
+    for (const rawEntry of timeline.trackStates) {
+      if (!rawEntry || typeof rawEntry !== "object") continue;
+      const entry = rawEntry as Record<string, unknown>;
+      const kind = entry.kind === "audio" ? "a" : "v";
+      const idx =
+        typeof entry.index === "number" && Number.isFinite(entry.index)
+          ? Math.max(0, Math.trunc(entry.index))
+          : 0;
+      trackStateMap.set(`${kind}-${idx}`, {
+        ...(typeof entry.visible === "boolean" ? { visible: entry.visible } : {}),
+        ...(typeof entry.hidden === "boolean" ? { hidden: entry.hidden } : {}),
+        ...(typeof entry.muted === "boolean" ? { muted: entry.muted } : {}),
+        ...(typeof entry.solo === "boolean" ? { solo: entry.solo } : {}),
+      });
+    }
+  } else if (timeline.trackStates && typeof timeline.trackStates === "object") {
+    for (const [key, value] of Object.entries(
+      timeline.trackStates as Record<string, TrackStateFlags>,
+    )) {
+      if (value && typeof value === "object") {
+        trackStateMap.set(key, value);
+      }
+    }
+  }
+
+  const tracks: VideoExportTrackInput[] = [
+    ...visualTrackIndices.map((idx) => {
+      const state = trackStateMap.get(`v-${idx}`) ?? trackStateMap.get(`video-${idx}`);
+      return {
+        id: `v-${idx}`,
+        kind: "video" as const,
+        hidden: state?.visible === false || state?.hidden === true,
+        muted: state?.muted === true,
+        solo: state?.solo === true,
+      };
+    }),
+    ...audioTrackIndices.map((idx) => {
+      const state = trackStateMap.get(`a-${idx}`) ?? trackStateMap.get(`audio-${idx}`);
+      return {
+        id: `a-${idx}`,
+        kind: "audio" as const,
+        hidden: false,
+        muted: state?.muted === true,
+        solo: state?.solo === true,
+      };
+    }),
+  ];
+
+  const exportClips: VideoExportClipInput[] = timeline.clips.map((c) => {
+    const idx = typeof c.track === "number" ? Math.max(0, Math.trunc(c.track)) : 0;
+    const raw = c as unknown as Record<string, unknown>;
+    const rawTransform =
+      raw.transform && typeof raw.transform === "object"
+        ? (raw.transform as VideoExportClipInput["transform"])
+        : undefined;
+    const rawCrop =
+      raw.crop && typeof raw.crop === "object"
+        ? (raw.crop as VideoExportClipInput["crop"])
+        : undefined;
+    const rawColor =
+      raw.color && typeof raw.color === "object"
+        ? (raw.color as VideoExportClipInput["color"])
+        : undefined;
+    return {
+      id: c.id,
+      trackId: c.kind === "audio" ? `a-${idx}` : `v-${idx}`,
+      kind: c.kind,
+      path: c.path,
+      start: c.start,
+      sourceIn: c.sourceIn,
+      duration: c.duration,
+      ...(typeof c.playbackRate === "number" ? { playbackRate: c.playbackRate } : {}),
+      ...(typeof c.volume === "number" ? { volume: c.volume } : {}),
+      ...(typeof c.muted === "boolean" ? { muted: c.muted } : {}),
+      ...(typeof c.fadeIn === "number" ? { fadeIn: c.fadeIn } : {}),
+      ...(typeof c.fadeOut === "number" ? { fadeOut: c.fadeOut } : {}),
+      ...(typeof c.loop === "boolean" ? { loop: c.loop } : {}),
+      transform: {
+        ...rawTransform,
+        fit: rawTransform?.fit ?? c.fit ?? "contain",
+      },
+      ...(rawCrop ? { crop: rawCrop } : {}),
+      ...(rawColor ? { color: rawColor } : {}),
+      ...(typeof raw.filterPreset === "string" ? { filterPreset: raw.filterPreset } : {}),
+      ...(typeof raw.transitionIn === "string" ? { transitionIn: raw.transitionIn } : {}),
+      ...(typeof raw.transitionInDuration === "number"
+        ? { transitionInDuration: raw.transitionInDuration }
+        : {}),
+      ...(typeof raw.transitionOut === "string" ? { transitionOut: raw.transitionOut } : {}),
+      ...(typeof raw.transitionOutDuration === "number"
+        ? { transitionOutDuration: raw.transitionOutDuration }
+        : {}),
+    };
+  });
+
+  return {
+    outputPath,
+    options: {
+      format,
+      quality: "high",
+      fps: 30,
+      width,
+      height,
+      includeAudio: true,
+    },
+    project: {
+      settings: { width, height, fps: 30, backgroundColor: "#000000" },
+      tracks,
+      clips: exportClips,
+    },
+  };
 }
 
 function findClipCardNode(
@@ -50,96 +243,6 @@ function slugifyTitle(raw: string): string {
       .replace(/^-+|-+$/g, "")
       .slice(0, 40) || `clip-${randomUUID().slice(0, 6)}`
   );
-}
-
-async function renderClipTimelineVideo(options: {
-  ffmpegBin: string;
-  timeline: ClipTimelineDoc;
-  outputPath: string;
-  resolvePath: (relPath: string) => Promise<string>;
-  signal?: AbortSignal | undefined;
-}): Promise<{ bytes: number; durationSec: number }> {
-  const visualClips = options.timeline.clips
-    .filter((c) => c.kind === "video" || c.kind === "image")
-    .sort((a, b) => a.start - b.start);
-  const audioClips = options.timeline.clips
-    .filter((c) => c.kind === "audio" && !c.muted)
-    .sort((a, b) => a.start - b.start);
-
-  if (visualClips.length === 0) {
-    throw new Error("Clip timeline must contain at least one video or image clip before export.");
-  }
-
-  const width =
-    options.timeline.width && options.timeline.width > 0 ? options.timeline.width : 1280;
-  const height =
-    options.timeline.height && options.timeline.height > 0 ? options.timeline.height : 720;
-
-  const args: string[] = ["-y"];
-  const filterSteps: string[] = [];
-  let inputIdx = 0;
-  const concatVisualLabels: string[] = [];
-
-  for (const clip of visualClips) {
-    const absPath = await options.resolvePath(clip.path);
-    if (!existsSync(absPath)) {
-      throw new Error(`Missing media asset for clip '${clip.name}': ${clip.path}`);
-    }
-    if (clip.kind === "image") {
-      args.push("-loop", "1", "-t", String(clip.duration), "-i", absPath);
-    } else {
-      args.push("-ss", String(clip.sourceIn), "-t", String(clip.duration), "-i", absPath);
-    }
-    const label = `v${inputIdx}`;
-    filterSteps.push(
-      `[${inputIdx}:v]scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p[${label}]`,
-    );
-    concatVisualLabels.push(`[${label}]`);
-    inputIdx += 1;
-  }
-
-  filterSteps.push(`${concatVisualLabels.join("")}concat=n=${visualClips.length}:v=1:a=0[vout]`);
-
-  const firstAudio = audioClips[0];
-  let hasAudioOutput = false;
-  if (firstAudio) {
-    const absAudio = await options.resolvePath(firstAudio.path);
-    if (existsSync(absAudio)) {
-      args.push("-ss", String(firstAudio.sourceIn), "-i", absAudio);
-      const totalVisualDur = visualClips.reduce((acc, c) => acc + c.duration, 0);
-      const vol = typeof firstAudio.volume === "number" ? firstAudio.volume : 1;
-      filterSteps.push(
-        `[${inputIdx}:a]atrim=0:${totalVisualDur},asetpts=PTS-STARTPTS,volume=${vol}[aout]`,
-      );
-      hasAudioOutput = true;
-    }
-  }
-
-  mkdirSync(dirname(options.outputPath), { recursive: true });
-  args.push(
-    "-filter_complex",
-    filterSteps.join(";"),
-    "-map",
-    "[vout]",
-    ...(hasAudioOutput ? ["-map", "[aout]", "-c:a", "aac", "-shortest"] : []),
-    "-c:v",
-    "libx264",
-    "-preset",
-    "veryfast",
-    "-movflags",
-    "+faststart",
-    options.outputPath,
-  );
-
-  await execFileAsync(options.ffmpegBin, args, {
-    encoding: "utf8",
-    timeout: 120_000,
-    maxBuffer: 16 * 1024 * 1024,
-    ...(options.signal ? { signal: options.signal } : {}),
-  });
-  const stat = statSync(options.outputPath);
-  const durationSec = Number(visualClips.reduce((acc, c) => acc + c.duration, 0).toFixed(2));
-  return { bytes: stat.size, durationSec };
 }
 
 async function loomEditClip(ctx: RunContext, call: ToolCall) {
@@ -180,21 +283,11 @@ async function loomEditClip(ctx: RunContext, call: ToolCall) {
         for (const rawItem of call.args.clips) {
           if (!rawItem || typeof rawItem !== "object") continue;
           const item = rawItem as Record<string, unknown>;
+          const fields = readClipAddOrUpdateFields(item);
           const res = editClipTimeline(doc, {
             action: "add_clip",
-            kind:
-              item.kind === "audio" || item.kind === "image"
-                ? (item.kind as "audio" | "image")
-                : "video",
-            name: optString(item.name),
-            path: optString(item.path),
-            duration: typeof item.duration === "number" ? item.duration : undefined,
-            start: typeof item.start === "number" ? item.start : undefined,
-            sourceIn: typeof item.sourceIn === "number" ? item.sourceIn : undefined,
-            track: typeof item.track === "number" ? item.track : undefined,
-            volume: typeof item.volume === "number" ? item.volume : undefined,
-            muted: typeof item.muted === "boolean" ? item.muted : undefined,
-            fit: item.fit === "contain" || item.fit === "cover" ? item.fit : undefined,
+            ...fields,
+            kind: fields.kind ?? "video",
           });
           doc = res.timeline;
         }
@@ -250,11 +343,15 @@ async function loomEditClip(ctx: RunContext, call: ToolCall) {
       return call.finish({ error: `Clip card '${cardId}' not found on project '${projectId}'.` });
     }
 
+    const legacyJsonPath =
+      typeof node.projectFilePath === "string" && /\.json$/i.test(node.projectFilePath.trim())
+        ? node.projectFilePath.trim()
+        : undefined;
     const filePath =
       optString(call.args.file_path) ||
-      (typeof node.projectFilePath === "string" && node.projectFilePath.trim()
-        ? node.projectFilePath.trim()
-        : `outputs/clips/${cardId}.clip.json`);
+      (typeof node.timelineFilePath === "string" && node.timelineFilePath.trim()
+        ? node.timelineFilePath.trim()
+        : legacyJsonPath || `outputs/clips/${cardId}.clip.json`);
 
     let currentTimeline: unknown = node.clipTimeline;
     if (!currentTimeline && filePath) {
@@ -268,27 +365,45 @@ async function loomEditClip(ctx: RunContext, call: ToolCall) {
 
     if (action === "export_video") {
       const normalized = editClipTimeline(currentTimeline, { action: "set_settings" }).timeline;
-      const ffmpegBin = await resolveFfmpegBinary();
-      if (!ffmpegBin) {
-        return call.finish({
-          error: pickLoomText(
-            locale,
-            "未检测到 ffmpeg，无法在后台渲染导出剪辑成片；请在「剪辑详情编辑器」中直接导出，或安装 ffmpeg 后重试。",
-            "ffmpeg was not found, so the video timeline cannot be rendered in the background. Export directly in the Clip Editor or install ffmpeg and retry.",
-          ),
-        });
-      }
-      const ext = normalized.exportFormat ?? "mp4";
+      const ext = normalized.exportFormat === "webm" ? "webm" : "mp4";
       const outPath =
         optString(call.args.output_path) ||
         `outputs/videos/${slugifyTitle(String(node.title || basename(filePath, ".clip.json")))}-export.${ext}`;
-      const absOut = await canvasStore.resolveSafeFilePath(scoped.key, outPath);
-      const rendered = await renderClipTimelineVideo({
-        ffmpegBin,
-        timeline: normalized,
-        outputPath: absOut,
-        resolvePath: (rel) => canvasStore.resolveSafeFilePath(scoped.key, rel),
-        signal: ctx.context?.signal,
+      const exportSpec = buildVideoExportSpecFromClipTimeline(normalized, outPath);
+      const exportManager = getSharedVideoExportManager(canvasStore);
+      let finished: VideoExportJobSnapshot | null = null;
+      try {
+        const started = await exportManager.startJob(scoped.key, exportSpec);
+        finished = await exportManager.waitForJob(scoped.key, started.jobId, {
+          signal: ctx.context?.signal,
+          timeoutMs: 120_000,
+        });
+      } catch (err) {
+        if (err instanceof FfmpegUnavailableError) {
+          return call.finish({
+            error: pickLoomText(
+              locale,
+              "未检测到 ffmpeg，无法在后台渲染导出剪辑成片；请在「剪辑详情编辑器」中直接导出，或安装 ffmpeg 后重试。",
+              "ffmpeg was not found, so the video timeline cannot be rendered in the background. Export directly in the Clip Editor or install ffmpeg and retry.",
+            ),
+          });
+        }
+        throw err;
+      }
+      if (finished?.status !== "complete") {
+        return call.finish({
+          error:
+            finished?.error ||
+            pickLoomText(locale, "视频时间轴导出失败", "Video timeline export failed"),
+        });
+      }
+
+      const appliedExport = await applyCanvasOpOnProject(canvasStore, scoped.key, projectId, {
+        type: "update-clip",
+        id: cardId,
+        timelineFilePath: filePath,
+        exportedFile: outPath,
+        clipExportKey: computeClipExportKey(normalized),
       });
 
       let canvasCard: { nodeId: string; projectId: string } | undefined;
@@ -311,13 +426,20 @@ async function loomEditClip(ctx: RunContext, call: ToolCall) {
         await notifyLoomCanvasUpdated(ctx, {
           projectId: placed.projectId,
           revision: placed.revision,
-          nodeIds: [placed.nodeId],
+          nodeIds: [cardId, placed.nodeId],
           phase: "creating",
           kind: "video",
           title: exportTitle,
           ...(placed.delta ? { delta: placed.delta } : {}),
         });
         canvasCard = { nodeId: placed.nodeId, projectId: placed.projectId };
+      } else {
+        await notifyLoomCanvasUpdated(ctx, {
+          projectId: appliedExport.projectId,
+          revision: appliedExport.revision,
+          nodeIds: [cardId],
+          phase: "updated",
+        });
       }
 
       return call.finish({
@@ -326,9 +448,12 @@ async function loomEditClip(ctx: RunContext, call: ToolCall) {
         projectId,
         cardId,
         outputPath: outPath,
-        bytes: rendered.bytes,
-        durationSec: rendered.durationSec,
-        downloadUrl: `/api/loom/files/agent/${scoped.agentId}/${outPath}`,
+        bytes: finished.size ?? 0,
+        durationSec: Number((finished.duration ?? 0).toFixed(2)),
+        downloadUrl: `/api/loom/files/agent/${encodeURIComponent(scoped.agentId)}/${outPath
+          .split("/")
+          .map((seg) => encodeURIComponent(seg))
+          .join("/")}`,
         ...(canvasCard ? { canvasCard } : {}),
       });
     }
@@ -345,43 +470,26 @@ async function loomEditClip(ctx: RunContext, call: ToolCall) {
       return call.finish({ error: `Unsupported loom_clip action: '${action}'.` });
     }
 
+    const clipFields = readClipAddOrUpdateFields(call.args);
     const editInput: EditClipTimelineInput = {
       action,
-      clipId: optString(call.args.clip_id),
-      kind:
-        call.args.kind === "audio" || call.args.kind === "image" || call.args.kind === "video"
-          ? call.args.kind
-          : undefined,
-      name: optString(call.args.name),
-      path: optString(call.args.path),
-      mimeType: optString(call.args.mime_type),
-      start: typeof call.args.start === "number" ? call.args.start : undefined,
-      sourceIn: typeof call.args.source_in === "number" ? call.args.source_in : undefined,
-      duration: typeof call.args.duration === "number" ? call.args.duration : undefined,
-      track: typeof call.args.track === "number" ? call.args.track : undefined,
-      volume: typeof call.args.volume === "number" ? call.args.volume : undefined,
-      muted: typeof call.args.muted === "boolean" ? call.args.muted : undefined,
-      fit: call.args.fit === "contain" || call.args.fit === "cover" ? call.args.fit : undefined,
-      fadeIn: typeof call.args.fade_in === "number" ? call.args.fade_in : undefined,
-      fadeOut: typeof call.args.fade_out === "number" ? call.args.fade_out : undefined,
-      playbackRate:
-        typeof call.args.playback_rate === "number" ? call.args.playback_rate : undefined,
-      loop: typeof call.args.loop === "boolean" ? call.args.loop : undefined,
+      clipId: optString(call.args.clip_id) ?? optString(call.args.clipId),
+      ...clipFields,
       clipIds: Array.isArray(call.args.clip_ids)
         ? call.args.clip_ids.filter((v): v is string => typeof v === "string")
         : undefined,
       markerId: optString(call.args.marker_id),
-      time: typeof call.args.time === "number" ? call.args.time : undefined,
+      time: optNumber(call.args.time),
       label: optString(call.args.label),
-      width: typeof call.args.width === "number" ? call.args.width : undefined,
-      height: typeof call.args.height === "number" ? call.args.height : undefined,
+      width: optNumber(call.args.width),
+      height: optNumber(call.args.height),
       exportFormat:
         call.args.export_format === "mp4" ||
         call.args.export_format === "webm" ||
         call.args.export_format === "mov"
           ? call.args.export_format
           : undefined,
-      playhead: typeof call.args.playhead === "number" ? call.args.playhead : undefined,
+      playhead: optNumber(call.args.playhead),
     };
 
     const edited = editClipTimeline(currentTimeline, editInput);

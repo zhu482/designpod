@@ -120,13 +120,276 @@ export function extractPreservedImageUrlsFromHtml(html: string): string[] {
   return [...seen].slice(0, 24);
 }
 
-const MAX_SURGICAL_SOURCE_CHARS = 64_000;
+const MAX_SURGICAL_SOURCE_CHARS = 140_000;
+
+const GLOBAL_DECK_EDIT_RE =
+  /(?:所有页|全部页|每一页|每页都|整套|整份\s*ppt|全部幻灯片|全局配色|统一字体|全篇风格|all slides|every slide|entire deck|whole presentation)/i;
+
+/**
+ * Extracts a compact `:root { ... }` custom-property summary from `<head>` so sliced single-slide
+ * or single-section surgical patches keep 100% consistent design tokens without passing the whole file.
+ */
+export function extractRootCssVarsSummary(html: string): string {
+  const blocks: string[] = [];
+  for (const m of html.matchAll(/:root\s*\{([^}]{1,3500})\}/gi)) {
+    const body = (m[1] ?? "").trim();
+    if (body) blocks.push(`:root {\n${body}\n}`);
+  }
+  return blocks.join("\n").slice(0, 3_500);
+}
+
+function extractAnchorSnippetsFromPrompt(prompt: string, targetSelector?: string): string[] {
+  const anchors: string[] = [];
+  const push = (raw: string | undefined) => {
+    const cleaned = raw?.replace(/\s+/g, " ").trim();
+    if (!cleaned || cleaned.length < 3 || cleaned.length > 260) return;
+    if (!anchors.includes(cleaned)) anchors.push(cleaned);
+  };
+
+  if (targetSelector?.trim()) {
+    for (const idMatch of targetSelector.matchAll(/#([a-zA-Z][\w-]{2,})/g)) {
+      push(`id="${idMatch[1]}"`);
+      push(`id='${idMatch[1]}'`);
+    }
+    for (const loomIdMatch of targetSelector.matchAll(/data-loom-id=["']([^"']+)["']/gi)) {
+      push(`data-loom-id="${loomIdMatch[1]}"`);
+    }
+    for (const clsMatch of targetSelector.matchAll(/\.([a-zA-Z][\w-]{2,})/g)) {
+      push(clsMatch[1]);
+    }
+  }
+
+  for (const attrMatch of prompt.matchAll(/data-loom-id\s*=\s*["']([^"']+)["']/gi)) {
+    push(`data-loom-id="${attrMatch[1]}"`);
+  }
+  // Support Canvas BasicCanvasNode (`[元素 1] <tag> (selector)`) & Detail Workspace (`DOM 路径：...`)
+  for (const selMatch of prompt.matchAll(
+    /(?:\[(?:元素|Element)\s*\d+\]\s*<[a-z0-9-]+>\s*\(([^)\n]{2,200})\)|(?:DOM\s*路径|DOM\s*path)\s*[：:]\s*([^\n）)]{2,200}))/gi,
+  )) {
+    const rawSel = (selMatch[1] ?? selMatch[2] ?? "").trim();
+    if (!rawSel || rawSel === "root") continue;
+    for (const idMatch of rawSel.matchAll(/#([a-zA-Z][\w-]{2,})/g)) {
+      push(`id="${idMatch[1]}"`);
+      push(`id='${idMatch[1]}'`);
+    }
+    for (const clsMatch of rawSel.matchAll(/\.([a-zA-Z][\w-]{2,})/g)) {
+      push(clsMatch[1]);
+    }
+  }
+  for (const htmlBlock of prompt.matchAll(/```(?:html)?\s*\r?\n([\s\S]{8,600}?)\r?\n```/gi)) {
+    const inner = htmlBlock[1]?.trim();
+    if (inner) {
+      push(inner.slice(0, 180));
+      const textOnly = inner.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+      if (textOnly.length >= 4) push(textOnly.slice(0, 120));
+    }
+  }
+  // Support unfenced `HTML：\n<...>` emitted by BasicCanvasNode element anchors
+  for (const rawHtml of prompt.matchAll(/HTML\s*[：:]\s*\r?\n(<[^\n]{6,260}>)/gi)) {
+    const inner = rawHtml[1]?.trim();
+    if (inner) {
+      push(inner.slice(0, 180));
+      const textOnly = inner.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+      if (textOnly.length >= 4) push(textOnly.slice(0, 120));
+    }
+  }
+  for (const textLine of prompt.matchAll(
+    /^(?:文本|元素文本|区块文本|Text|Element text|Block text)\s*[：:]\s*(.{4,140})$/gim,
+  )) {
+    push(textLine[1]);
+  }
+  for (const quoted of prompt.matchAll(/[「"『]([^」"』]{3,80})[」"』]/g)) {
+    push(quoted[1]);
+  }
+  return anchors.slice(0, 16);
+}
+
+/**
+ * Resolves a single target 1-based slide number for surgical PPT edits so untouched slides stay
+ * physically isolated and byte-for-byte locked. Returns `null` for multi-slide or deck-wide edits.
+ */
+export function resolveTargetPresentationSlideNumber(
+  fullHtml: string,
+  prompt: string,
+  targetSelector?: string,
+): number | null {
+  if (!fullHtml || GLOBAL_DECK_EDIT_RE.test(prompt)) return null;
+
+  // Locate top-level slide sections (matching `data-loom-slide` or `.loom-slide`).
+  const slideRegex = /<section\b([^>]*)>([\s\S]*?)<\/section>/gi;
+  const slides: Array<{ readonly num: number; readonly raw: string }> = [];
+  let seq = 0;
+  for (const m of fullHtml.matchAll(slideRegex)) {
+    const attrs = m[1] ?? "";
+    if (!/data-loom-slide|loom-slide|data-slide/i.test(attrs)) continue;
+    seq += 1;
+    const explicitNum =
+      /\bdata-loom-slide\s*=\s*["']?(\d+)["']?/i.exec(attrs)?.[1] ??
+      /\bdata-slide\s*=\s*["']?(\d+)["']?/i.exec(attrs)?.[1];
+    const num = explicitNum ? Number(explicitNum) : seq;
+    slides.push({ num: Number.isFinite(num) && num >= 1 ? num : seq, raw: m[0] });
+  }
+  if (slides.length < 2) return null;
+
+  const totalSlides = slides.length;
+  const validNums = new Set(slides.map((s) => s.num));
+  const mentioned = new Set<number>();
+  const combinedHint = `${targetSelector ?? ""}\n${prompt}`;
+
+  for (const m of combinedHint.matchAll(/data-(?:loom-)?slide\s*=\s*["']?(\d+)["']?/gi)) {
+    const n = Number(m[1]);
+    if (validNums.has(n)) mentioned.add(n);
+  }
+  for (const m of prompt.matchAll(/第\s*(\d{1,2})(?:\s*\/\s*\d{1,2})?\s*(?:页|张|屏|张幻灯片)/g)) {
+    const n = Number(m[1]);
+    if (validNums.has(n)) mentioned.add(n);
+  }
+  for (const m of prompt.matchAll(/\bslide\s*#?\s*(\d{1,2})(?:\s*\/\s*\d{1,2})?\b/gi)) {
+    const n = Number(m[1]);
+    if (validNums.has(n)) mentioned.add(n);
+  }
+  if (mentioned.size === 0) {
+    if (/(?:封面|第一页|第1页|首页|cover\s+slide)/i.test(prompt) && validNums.has(1)) {
+      mentioned.add(1);
+    }
+    if (/(?:最后一页|尾页|末页|ending\s+slide|closing\s+slide)/i.test(prompt)) {
+      const last = slides[totalSlides - 1]?.num;
+      if (last) mentioned.add(last);
+    }
+  }
+
+  if (mentioned.size === 1) {
+    return [...mentioned][0] ?? null;
+  }
+  if (mentioned.size > 1) {
+    return null;
+  }
+
+  // Fallback: match selected outerHTML / quoted text anchor uniquely to a single slide.
+  const anchors = extractAnchorSnippetsFromPrompt(prompt, targetSelector);
+  for (const anchor of anchors) {
+    const hits = slides.filter((s) => s.raw.includes(anchor));
+    if (hits.length === 1) {
+      return hits[0]!.num;
+    }
+  }
+  return null;
+}
+
+export interface WebpageTargetSlice {
+  readonly slice: string;
+  readonly sliceStart: number;
+  readonly sliceEnd: number;
+  readonly headCssSummary: string;
+  readonly label: string;
+}
+
+/**
+ * Locates the smallest top-level semantic block (`<header>`, `<nav>`, `<section>`, `<article>`,
+ * `<footer>`) inside a webpage matching `targetSelector` or selected HTML/text anchors in `prompt`.
+ * Lets surgical patching edit ONLY that 4–24 KB slice while locking the rest of the page byte-for-byte.
+ */
+export function extractWebpageTargetSlice(
+  fullHtml: string,
+  prompt: string,
+  targetSelector?: string,
+): WebpageTargetSlice | null {
+  if (!fullHtml || fullHtml.length < 1_500) return null;
+  if (/(?:整页|全站|全部区块|所有区块|全局配色|统一字体|entire page|whole page|all sections)/i.test(prompt)) {
+    return null;
+  }
+
+  const anchors = extractAnchorSnippetsFromPrompt(prompt, targetSelector);
+  if (anchors.length === 0) return null;
+
+  const bodyStart = fullHtml.search(/<body\b[^>]*>/i);
+  if (bodyStart < 0) return null;
+  const searchArea = fullHtml.slice(bodyStart);
+
+  // Collect balanced `<section>`, `<header>`, `<nav>`, `<footer>`, `<article>` blocks.
+  const blockTagNames = ["section", "header", "footer", "nav", "article"] as const;
+  const candidates: Array<{ readonly tag: string; readonly start: number; readonly end: number; readonly raw: string }> = [];
+
+  for (const tag of blockTagNames) {
+    const openRe = new RegExp(`<${tag}(?=[\\s>])[^>]*>`, "gi");
+    const closeRe = new RegExp(`<\\/${tag}\\s*>`, "gi");
+    const events: Array<{ pos: number; end: number; kind: "open" | "close" }> = [];
+    for (const m of searchArea.matchAll(openRe)) {
+      if (m.index !== undefined) {
+        events.push({ pos: m.index, end: m.index + m[0].length, kind: "open" });
+      }
+    }
+    for (const m of searchArea.matchAll(closeRe)) {
+      if (m.index !== undefined) {
+        events.push({ pos: m.index, end: m.index + m[0].length, kind: "close" });
+      }
+    }
+    events.sort((a, b) => a.pos - b.pos);
+    let depth = 0;
+    let blockStart = -1;
+    for (const ev of events) {
+      if (ev.kind === "open") {
+        if (depth === 0) blockStart = ev.pos;
+        depth += 1;
+      } else if (depth > 0) {
+        depth -= 1;
+        if (depth === 0 && blockStart >= 0) {
+          const absStart = bodyStart + blockStart;
+          const absEnd = bodyStart + ev.end;
+          const raw = fullHtml.slice(absStart, absEnd);
+          if (raw.length >= 40 && raw.length < fullHtml.length * 0.78) {
+            candidates.push({ tag, start: absStart, end: absEnd, raw });
+          }
+          blockStart = -1;
+        }
+      }
+    }
+  }
+
+  if (candidates.length === 0) return null;
+
+  for (const anchor of anchors) {
+    const hits = candidates.filter((c) => c.raw.includes(anchor));
+    if (hits.length === 1) {
+      const hit = hits[0]!;
+      return {
+        slice: hit.raw,
+        sliceStart: hit.start,
+        sliceEnd: hit.end,
+        headCssSummary: extractRootCssVarsSummary(fullHtml),
+        label: `<${hit.tag}>`,
+      };
+    }
+    if (hits.length > 1) {
+      // Pick the innermost (smallest) block if they are strictly nested inside one parent.
+      const sorted = [...hits].sort((a, b) => a.raw.length - b.raw.length);
+      const smallest = sorted[0]!;
+      const allContainSmallest = sorted.every(
+        (other) => other.start <= smallest.start && other.end >= smallest.end,
+      );
+      if (allContainSmallest) {
+        return {
+          slice: smallest.raw,
+          sliceStart: smallest.start,
+          sliceEnd: smallest.end,
+          headCssSummary: extractRootCssVarsSummary(fullHtml),
+          label: `<${smallest.tag}>`,
+        };
+      }
+    }
+  }
+
+  return null;
+}
 
 export function buildSurgicalPatchPrompt(input: {
   readonly format: "webpage" | "presentation" | "document";
   readonly existingContent: string;
   readonly prompt: string;
   readonly targetSelector?: string | undefined;
+  readonly scopedSliceNote?: string | undefined;
+  readonly headCssSummary?: string | undefined;
+  readonly retryFailureReason?: string | undefined;
   readonly designBriefText?: string | undefined;
   readonly projectConstitutionBlock?: string | undefined;
   readonly designSystemMarkdown?: string | undefined;
@@ -158,6 +421,17 @@ export function buildSurgicalPatchPrompt(input: {
   }
   if (input.targetSelector?.trim()) {
     lines.push(`[目标元素/区域选择器]\n${input.targetSelector.trim()}`);
+  }
+  if (input.scopedSliceNote?.trim()) {
+    lines.push(`[精准切片隔离范围]\n${input.scopedSliceNote.trim()}`);
+  }
+  if (input.headCssSummary?.trim()) {
+    lines.push(`[共享设计变量摘要（只读参考，严禁覆盖全局主题）]\n\`\`\`css\n${input.headCssSummary.trim()}\n\`\`\``);
+  }
+  if (input.retryFailureReason?.trim()) {
+    lines.push(
+      `[上一次补丁未命中原因 — 请严格逐字复制下方源码中的 3-6 行上下文作为 <<<SEARCH 块]\n${input.retryFailureReason.trim()}`,
+    );
   }
   if (input.projectConstitutionBlock?.trim()) {
     lines.push(input.projectConstitutionBlock.trim());
@@ -191,7 +465,9 @@ export function buildSurgicalPatchPrompt(input: {
     input.existingContent.length > MAX_SURGICAL_SOURCE_CHARS
       ? `${input.existingContent.slice(0, MAX_SURGICAL_SOURCE_CHARS)}\n<!-- truncated -->`
       : input.existingContent;
-  lines.push(`[当前完整源文件]\n\`\`\`${fenceLang}\n${source}\n\`\`\``);
+  lines.push(
+    `[${input.scopedSliceNote ? "目标切片源码（仅允许在此范围内做最小修改）" : "当前完整源文件"}]\n\`\`\`${fenceLang}\n${source}\n\`\`\``,
+  );
   lines.push("请严格按 <<<SEARCH / === / >>>REPLACE 格式输出最小精准补丁，禁止重写未涉及的区块。");
   return lines.join("\n\n");
 }

@@ -50,6 +50,7 @@ import { Composer } from "./composer";
 import { CanvasCardKindIcon } from "./composer-context-strip";
 import { ComposerModelPicker } from "./composer-model-picker";
 import { ComposerQueueTray } from "./composer-queue-tray";
+import { ComposerTelemetryPopover } from "./composer-telemetry-popover";
 import {
   buildLoomMentionContextBlock,
   DESIGNPOD_SLASH_COMMANDS,
@@ -692,11 +693,11 @@ export function ChatComposerArea({
           : canvasDetailScope.kind === "document"
             ? [
                 `[Active Document Detail: "${canvasDetailScope.fileName}" (path: ${canvasDetailScope.filePath})]`,
-                "The user is currently viewing/editing this document inside the Document Detail editor. If the user asks to revise, polish, expand, reorganize, or summarize this document, read the latest file content first, update the file in place (the open editor live-reloads automatically), and reply concisely with what changed.",
+                `The user is currently viewing/editing this document inside the Document Detail editor. Read the latest file content with \`loom_canvas_query(action="read_file", path="${canvasDetailScope.filePath}")\` first if needed. For any targeted edit, revision, polish, or addition, prefer \`loom_doc(action="patch", file_path="${canvasDetailScope.filePath}", find=..., replace=...|patches=[...]|append_text=...)\` so untouched paragraphs stay 100% verbatim and the open editor highlights clean inline diff hunks automatically; only rewrite the whole file if the user explicitly asks to rewrite or translate the entire document. Reply concisely with what changed.`,
                 ...(canvasDetailScope.selections.length > 0
                   ? [
                       "",
-                      "Focused excerpt(s) referenced by the user (prioritize these snippet(s) when responding or editing):",
+                      'Focused excerpt(s) referenced by the user (pass the relevant snippet as `selected_excerpt` or `find` in `loom_doc(action="patch")` so only this portion is edited):',
                       ...canvasDetailScope.selections.map(
                         (sel, idx) => `${idx + 1}. ${sel.label}:\n"""\n${sel.text}\n"""`,
                       ),
@@ -878,6 +879,13 @@ export function ChatComposerArea({
         embedded={embedded}
         enterToSend={enterToSend}
         sendColors={sendColors}
+        telemetrySlot={
+          inGroup && groupId ? (
+            <ComposerTelemetryPopover target={{ groupId }} disabled={recordingSkill} />
+          ) : active ? (
+            <ComposerTelemetryPopover target={{ botId: active.id }} disabled={recordingSkill} />
+          ) : undefined
+        }
         modelPicker={
           modelPicker && active && !inGroup ? (
             <ComposerModelPicker

@@ -2,7 +2,7 @@ import type { SecretStore } from "@designpod/adapter-kit";
 import type { LoomMediaProviderId } from "@designpod/canvas-contracts/ipc";
 import { canonicalPiProviderId } from "@designpod/contracts";
 import type { PrismaClient } from "@designpod/db";
-import { runAsSystem } from "@designpod/db";
+import { currentDbContext, runAsSystem } from "@designpod/db";
 import type { ExternalMediaProviderCredential } from "@designpod/studio-engine/media/config-store";
 import { readDisabledCredentialIdsFromDisk } from "@designpod/studio-engine/workspace-settings-reader";
 import { parseModelSecret } from "../models/model-secret.js";
@@ -53,25 +53,26 @@ function inferMediaProviderFromBaseUrl(baseUrl?: string): LoomMediaProviderId | 
   } catch {
     return undefined;
   }
-  if (host === "api.openai.com" || host.endsWith(".openai.com")) return "openai";
-  if (host === "openrouter.ai" || host.endsWith(".openrouter.ai")) return "openrouter";
-  if (host.includes("volces.com") || host.includes("volcengine.com")) return "volcengine";
-  if (host.includes("dashscope.aliyuncs.com") || host.includes("dashscope-intl.aliyuncs.com")) {
+  const matchesDomain = (domain: string): boolean => host === domain || host.endsWith(`.${domain}`);
+  if (matchesDomain("openai.com")) return "openai";
+  if (matchesDomain("openrouter.ai")) return "openrouter";
+  if (matchesDomain("volces.com") || matchesDomain("volcengine.com")) return "volcengine";
+  if (matchesDomain("dashscope.aliyuncs.com") || matchesDomain("dashscope-intl.aliyuncs.com")) {
     return "dashscope";
   }
-  if (host.includes("siliconflow.cn") || host.includes("siliconflow.com")) return "siliconflow";
-  if (host === "api.x.ai" || host.endsWith(".x.ai")) return "grok";
-  if (host.includes("minimax.io") || host.includes("minimaxi.com")) return "minimax";
-  if (host.includes("generativelanguage.googleapis.com")) return "nanobanana";
-  if (host.endsWith("fal.run") || host.endsWith("fal.ai")) return "fal";
-  if (host.endsWith("replicate.com")) return "replicate";
-  if (host.endsWith("bfl.ai") || host.endsWith("bfl.ml")) return "bfl";
-  if (host.endsWith("ideogram.ai")) return "ideogram";
-  if (host.endsWith("recraft.ai")) return "recraft";
-  if (host.endsWith("runwayml.com")) return "runway";
-  if (host.endsWith("lumalabs.ai")) return "luma";
-  if (host.endsWith("vidu.cn") || host.endsWith("vidu.com")) return "vidu";
-  if (host.endsWith("elevenlabs.io")) return "elevenlabs";
+  if (matchesDomain("siliconflow.cn") || matchesDomain("siliconflow.com")) return "siliconflow";
+  if (matchesDomain("x.ai")) return "grok";
+  if (matchesDomain("minimax.io") || matchesDomain("minimaxi.com")) return "minimax";
+  if (matchesDomain("generativelanguage.googleapis.com")) return "nanobanana";
+  if (matchesDomain("fal.run") || matchesDomain("fal.ai")) return "fal";
+  if (matchesDomain("replicate.com")) return "replicate";
+  if (matchesDomain("bfl.ai") || matchesDomain("bfl.ml")) return "bfl";
+  if (matchesDomain("ideogram.ai")) return "ideogram";
+  if (matchesDomain("recraft.ai")) return "recraft";
+  if (matchesDomain("runwayml.com")) return "runway";
+  if (matchesDomain("lumalabs.ai")) return "luma";
+  if (matchesDomain("vidu.cn") || matchesDomain("vidu.com")) return "vidu";
+  if (matchesDomain("elevenlabs.io")) return "elevenlabs";
   return undefined;
 }
 
@@ -82,12 +83,15 @@ export async function resolveInheritedMediaCredentials(
   userId?: string,
 ): Promise<Partial<Record<LoomMediaProviderId, ExternalMediaProviderCredential>>> {
   if (!prisma || !secretStore) return {};
+  const ctx = currentDbContext();
+  const effectiveUserId = userId?.trim() || (ctx?.kind === "tenant" ? ctx.userId : undefined);
+  if (!effectiveUserId) return {};
   const disabledIds = readDisabledCredentialIdsFromDisk(dataDir);
   let rows: Array<{ id: string; userId: string; provider: string; secretId: string }>;
   try {
     rows = await runAsSystem("resolve inherited media credentials from user model keys", () =>
       prisma.userModelCredential.findMany({
-        ...(userId ? { where: { userId } } : {}),
+        where: { userId: effectiveUserId },
         select: { id: true, userId: true, provider: true, secretId: true },
         orderBy: [{ updatedAt: "desc" }],
       }),

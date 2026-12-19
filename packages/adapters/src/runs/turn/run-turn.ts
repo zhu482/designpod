@@ -202,15 +202,18 @@ export async function consumeRunEvents(
         if (ended) return true;
       } else if (event.type === "subagent") {
         await publishSubagent(ctx, event);
-      } else if (event.type === "usage" && !event.accounted) {
-        await recordUsage(deps.prisma, event, {
-          spaceId: run.spaceId,
-          botId: bot.id,
-          userId: run.userId,
-          runId,
-          parentRunId: runId,
-          operationId: runId,
-        });
+      } else if (event.type === "usage") {
+        if (!event.accounted) {
+          await recordUsage(deps.prisma, event, {
+            spaceId: run.spaceId,
+            botId: bot.id,
+            userId: run.userId,
+            runId,
+            parentRunId: runId,
+            operationId: runId,
+          });
+        }
+        await publishUsageTelemetry(ctx, event);
       } else if (event.type === "done") {
         recordExplicitNoResponse(reply, event.text ?? "");
         if (!reply.assembled && event.text) {
@@ -515,5 +518,42 @@ async function publishSubagent(ctx: RunContext, event: RuntimeEvent<"subagent">)
       ],
       subagentMarksUnread(run.trigger, event.status, repliesToRequest),
     );
+  }
+}
+
+async function publishUsageTelemetry(ctx: RunContext, event: RuntimeEvent<"usage">): Promise<void> {
+  if (ctx.scripted || isBackgroundRunTrigger(ctx.run.trigger) || !event.telemetry) return;
+  const { deps, run, runId, bot } = ctx;
+  const telemetry = event.telemetry;
+  try {
+    await deps.events.append({
+      spaceId: run.spaceId,
+      threadId: run.threadId,
+      botId: bot.id,
+      runId,
+      type: "usage.recorded",
+      lease: { owner: ctx.workerId, fence: ctx.fence },
+      payload: {
+        provider: event.provider,
+        model: event.model,
+        contextWindow: telemetry.contextWindow ?? null,
+        inputTokens: event.inputTokens,
+        outputTokens: event.outputTokens,
+        cacheReadTokens: event.cacheReadTokens ?? null,
+        cacheWriteTokens: event.cacheWriteTokens ?? null,
+        reasoningTokens: event.reasoningTokens ?? null,
+        totalTokens: event.totalTokens ?? null,
+        costUsd: event.costUsd ?? null,
+        ttftMs: telemetry.ttftMs ?? null,
+        modelDurationMs: telemetry.modelDurationMs ?? null,
+        toolDurationMs: telemetry.toolDurationMs ?? 0,
+        tokensPerSec: telemetry.tokensPerSec ?? null,
+        streaming: telemetry.streaming ?? true,
+        breakdown: telemetry.breakdown ?? null,
+      },
+    });
+  } catch (error) {
+    if (error instanceof RunHistoryWriteError) return;
+    await bestEffort("publish usage telemetry", Promise.reject(error));
   }
 }

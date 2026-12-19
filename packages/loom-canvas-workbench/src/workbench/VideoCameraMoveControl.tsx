@@ -1,20 +1,20 @@
-'use client';
+"use client";
 
-import React from 'react';
-import { Button } from '@designpod/canvas-components';
-import { requireCanvasPopoverRenderer, useCanvasUiHost } from '../platform/ui-host';
-import { Icon } from '../ui/Icon';
-import { CanvasSelectionItem } from './CanvasSelectionItem';
-import { CanvasSegmentedControl } from './CanvasSegmentedControl';
-import { cr } from '../locales/canvas-remainder';
+import { Button } from "@designpod/canvas-components";
+import React from "react";
+import { cr } from "../locales/canvas-remainder";
+import { requireCanvasPopoverRenderer, useCanvasUiHost } from "../platform/ui-host";
+import { Icon } from "../ui/Icon";
+import { CanvasSegmentedControl } from "./CanvasSegmentedControl";
+import { CanvasSelectionItem } from "./CanvasSelectionItem";
+import type { VideoCameraMove } from "./video-camera-move";
 import {
   DEFAULT_VIDEO_CAMERA_MOVE,
-  VIDEO_CAMERA_MOVES,
-  VIDEO_CAMERA_SHOTS,
-  VIDEO_CAMERA_SPEEDS,
-  type VideoCameraMove,
   videoCameraMoveSummary,
-} from './video-camera-move';
+  videoCameraMoves,
+  videoCameraShots,
+  videoCameraSpeeds,
+} from "./video-camera-move";
 
 function Segmented<T extends string>({
   label,
@@ -66,13 +66,15 @@ export function VideoCameraMoveControl({
   return renderPopover({
     open,
     onOpenChange: setPopoverOpen,
-    contentClassName: 'video-node-camera-popover',
+    contentClassName: "video-node-camera-popover",
     ariaLabel,
-    role: 'dialog',
-    side: 'top',
+    role: "dialog",
+    side: "top",
     portalContainer,
     wrapDomainMenu: false,
-    trigger: renderTrigger ? renderTrigger({ open, summary }) : (
+    trigger: renderTrigger ? (
+      renderTrigger({ open, summary })
+    ) : (
       <Button
         type="button"
         variant="ghost"
@@ -88,19 +90,19 @@ export function VideoCameraMoveControl({
       </Button>
     ),
     children: (
-      <div className="video-node-camera-panel" onPointerDown={event => event.stopPropagation()}>
+      <div className="video-node-camera-panel" onPointerDown={(event) => event.stopPropagation()}>
         <div className="video-node-camera-heading">
           <strong>{cr().cameraMove}</strong>
           <span>{cr().asVideoConstraint}</span>
         </div>
         <div className="video-node-camera-move-grid" role="group" aria-label={cr().moveType}>
-          {VIDEO_CAMERA_MOVES.map(option => (
+          {videoCameraMoves().map((option) => (
             <CanvasSelectionItem
               key={option.id}
               selected={draft.move === option.id}
               className="video-node-camera-move-button"
               title={option.description}
-              onClick={() => setDraft(current => ({ ...current, move: option.id }))}
+              onClick={() => setDraft((current) => ({ ...current, move: option.id }))}
             >
               <Icon name={option.icon} size={18} className="video-node-camera-move-icon" />
               <span>{option.label}</span>
@@ -110,17 +112,19 @@ export function VideoCameraMoveControl({
         <Segmented
           label={cr().speed}
           value={draft.speed}
-          options={VIDEO_CAMERA_SPEEDS}
-          onChange={speed => setDraft(current => ({ ...current, speed }))}
+          options={videoCameraSpeeds()}
+          onChange={(speed) => setDraft((current) => ({ ...current, speed }))}
         />
         <Segmented
           label={cr().shotSize}
           value={draft.shot}
-          options={VIDEO_CAMERA_SHOTS}
-          onChange={shot => setDraft(current => ({ ...current, shot }))}
+          options={videoCameraShots()}
+          onChange={(shot) => setDraft((current) => ({ ...current, shot }))}
         />
         <div className="video-node-camera-footer">
-          <span>{videoCameraMoveSummary(draft)}，{footerHint}</span>
+          <span>
+            {videoCameraMoveSummary(draft)} · {footerHint}
+          </span>
           <Button
             type="button"
             variant="primary"

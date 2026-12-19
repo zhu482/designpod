@@ -36,12 +36,12 @@ import { useNavigate } from "react-router-dom";
 import { MediaLightbox } from "../../../components/MediaLightbox";
 import { ArtifactFileCard } from "../../../components/messages/ArtifactFileCard";
 import { LoomCanvasCardInlinePreview } from "../../../components/messages/LoomCanvasCardInlinePreview";
-import { OpenUiBlockCard } from "../../../components/messages/OpenUiBlockCard";
 import { composerEnterToSendPreference } from "../../../lib/composer/composer-enter-to-send-pref";
 import { parseUserMessageDisplay } from "../../../lib/loom/chat-message-display";
 import {
   LoomCanvasNavigationProvider,
   useOpenCanvasCard,
+  useSendToCanvas,
 } from "../../../lib/loom/loom-canvas-navigation";
 import { createPageSession } from "../../../lib/pages/pages";
 import { useArtifactImage } from "../../../lib/pages/use-artifact-image";
@@ -98,14 +98,19 @@ function matchesDockShortcut(event: KeyboardEvent, shortcut: string): boolean {
 }
 
 function messageVisibleInDock(message: ThreadMessage): boolean {
-  if (message.id.startsWith("progress:")) return false;
+  if (message.id.startsWith("progress:")) {
+    return message.blocks.some(
+      (block) =>
+        (block.kind === "progress" && !block.activity && Boolean(block.text.trim())) ||
+        (block.kind === "text" && Boolean(block.text.trim())),
+    );
+  }
   return message.blocks.some(
     (block) =>
       block.kind === "text" ||
       block.kind === "image" ||
       block.kind === "file" ||
       block.kind === "ask" ||
-      block.kind === "openui" ||
       block.kind === "card" ||
       block.kind === "steps" ||
       block.kind === "progress",
@@ -170,6 +175,7 @@ function DockMessageBubble({
 }) {
   const { t } = useLingui();
   const contextOpenCanvasCard = useOpenCanvasCard();
+  const sendToCanvas = useSendToCanvas();
   const handleOpenCanvasCard = useCallback(
     (ref: CanvasCardRef) => {
       if (contextOpenCanvasCard) {
@@ -244,8 +250,11 @@ function DockMessageBubble({
               return (
                 <div key={idx} className="prose prose-sm max-w-none dark:prose-invert">
                   <ChatMarkdown
-                    streaming={message.id.startsWith("streaming:")}
+                    streaming={
+                      message.id.startsWith("streaming:") || message.id.startsWith("progress:")
+                    }
                     onOpenCanvasCard={handleOpenCanvasCard}
+                    onSendToCanvas={sendToCanvas}
                     renderCanvasCard={(cardRef: CanvasCardRef, label: ReactNode) => (
                       <LoomCanvasCardInlinePreview
                         cardRef={cardRef}
@@ -344,29 +353,68 @@ function DockMessageBubble({
               );
             }
             if (block.kind === "progress" && block.text.trim()) {
+              if (block.activity) {
+                return (
+                  <p key={idx} className="text-caption text-muted-foreground">
+                    {block.text}
+                  </p>
+                );
+              }
               return (
-                <p key={idx} className="text-caption text-muted-foreground">
-                  {block.text}
-                </p>
-              );
-            }
-            if (block.kind === "openui") {
-              return (
-                <div key={idx} className="w-full min-w-0">
-                  <OpenUiBlockCard block={block} messageId={message.id} compact />
+                <div key={idx} className="prose prose-sm max-w-none dark:prose-invert">
+                  <ChatMarkdown
+                    streaming={true}
+                    onOpenCanvasCard={handleOpenCanvasCard}
+                    onSendToCanvas={sendToCanvas}
+                    renderCanvasCard={(cardRef: CanvasCardRef, label: ReactNode) => (
+                      <LoomCanvasCardInlinePreview
+                        cardRef={cardRef}
+                        label={label}
+                        agentIdOverride={botId}
+                      />
+                    )}
+                  >
+                    {block.text}
+                  </ChatMarkdown>
                 </div>
               );
             }
             if (block.kind === "ask") {
+              const isAnswered = block.status === "answered";
               return (
                 <div
                   key={idx}
-                  className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-body-sm text-foreground"
+                  className={
+                    isAnswered
+                      ? "rounded-xl border border-border/60 bg-background/60 px-3 py-2 text-body-sm text-muted-foreground"
+                      : "rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-body-sm text-foreground"
+                  }
                 >
-                  <div className="text-caption font-medium text-amber-700 dark:text-amber-300">
-                    {t`Needs your confirmation`}
+                  <div
+                    className={
+                      isAnswered
+                        ? "text-caption font-medium text-muted-foreground"
+                        : "text-caption font-medium text-amber-700 dark:text-amber-300"
+                    }
+                  >
+                    {isAnswered
+                      ? block.expired
+                        ? t`Expired`
+                        : t`Answered`
+                      : t`Needs your confirmation`}
                   </div>
                   <div className="mt-0.5">{block.text}</div>
+                  {!isAnswered ? (
+                    <div className="mt-2">
+                      <button
+                        type="button"
+                        onClick={() => onOpenInMain(botId)}
+                        className="inline-flex items-center rounded-full border border-border/80 bg-card px-2.5 py-1 text-caption font-medium text-foreground transition-colors hover:bg-secondary"
+                      >
+                        {t`Open in main window`}
+                      </button>
+                    </div>
+                  ) : null}
                 </div>
               );
             }
@@ -409,6 +457,7 @@ export function LoomDockChatPopover({
   onZoomImage: (img: LightboxImage) => void;
 }) {
   const { t } = useLingui();
+  const parentSendToCanvas = useSendToCanvas();
   const spaceRpc = useSpaceRpc();
   const queries = useSpaceQueries();
   const queryClient = useQueryClient();
@@ -677,7 +726,11 @@ export function LoomDockChatPopover({
   );
 
   return (
-    <LoomCanvasNavigationProvider agentId={botId} onOpenCanvasCard={() => onOpenInMain(botId)}>
+    <LoomCanvasNavigationProvider
+      agentId={botId}
+      onOpenCanvasCard={() => onOpenInMain(botId)}
+      onSendToCanvas={parentSendToCanvas}
+    >
       <RemoteImagesContext.Provider value={true}>
         <FileDropZoneContext.Provider value={panelEl}>
           <section

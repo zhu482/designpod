@@ -471,4 +471,27 @@ describe("deck-codec stage & slide style preservation", () => {
     const saved = serializePresentationDeck(deck, "zh-CN");
     expect(saved).toContain("animateMetric");
   });
+
+  it("strips .loom-hud controls and injects <base href> for unified canvas/detail single-slide rendering", () => {
+    const HUD_DECK = `<!DOCTYPE html><html><head><title>Linear 拆解</title></head><body>
+      <main class="loom-deck-stage">
+        <section class="loom-slide is-active" data-loom-slide="1">
+          <div data-loom-slide-root="1"><h1>Linear 拆解</h1><nav class="loom-hud">1 / 8</nav></div>
+        </section>
+      </main>
+    </body></html>`;
+
+    const deck = parsePresentationDeck(HUD_DECK, "Linear 拆解", "zh-CN");
+    const single = buildSingleSlideDocument(deck, deck.slides[0]!, {
+      mode: "edit",
+      baseHref: "http://localhost:3000/api/loom/files/agent/bot-1/outputs/presentations/demo.html",
+    });
+    expect(single).toContain(
+      '<base href="http://localhost:3000/api/loom/files/agent/bot-1/outputs/presentations/demo.html" />',
+    );
+    expect(single).toContain(".loom-hud,");
+    expect(single).toContain("[data-loom-anim]");
+    const doc = new DOMParser().parseFromString(single, "text/html");
+    expect(doc.querySelector(".loom-hud")).toBeNull();
+  });
 });

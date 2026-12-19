@@ -443,6 +443,18 @@ export function useThreadSync({
           undefined,
         );
         if (event.type === "thread.cleared") resetHistory();
+        if (
+          event.type === "usage.recorded" ||
+          event.type === "thread.cleared" ||
+          isRunTerminalEvent(event)
+        ) {
+          void bestEffort(
+            "invalidate thread telemetry",
+            queryClient.invalidateQueries({
+              queryKey: queries.threads.telemetry.queryKey({ input: { botId: active.id } }),
+            }),
+          );
+        }
         if (event.type === "bot.archived") {
           void refreshBots(true).catch(() => undefined);
         } else if (
@@ -595,6 +607,18 @@ export function useThreadSync({
           emitLoomCanvasEvent(
             "loom:canvas-refresh-now",
             event.payload.loomCanvas as Record<string, unknown>,
+          );
+        }
+        if (
+          event.type === "usage.recorded" ||
+          event.type === "thread.cleared" ||
+          isRunTerminalEvent(event)
+        ) {
+          void bestEffort(
+            "invalidate group telemetry",
+            queryClient.invalidateQueries({
+              queryKey: queries.threads.telemetry.queryKey({ input: { groupId } }),
+            }),
           );
         }
         if (isRunTerminalEvent(event)) refreshRoutineHistory(event.runId);

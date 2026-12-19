@@ -165,8 +165,9 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
     description: "Deck loop: outline first, per-slide QA（演示文稿/PPT/幻灯片制作与导出）",
     body: `Create presentation decks on DesignPod's fixed 1280×720 stage that read from the back row, survive printing, and export cleanly to PowerPoint. Deep handbooks live in \`skills/dp-slides-design/references/\`; load them on demand via \`skill_read({ name: "DesignPod Slides", file: "references/<file>" })\`.
 
-1. Stage 0 · Occasion gate (先问场合，不问术语):
-   - Ask only when ≥2 of occasion / audience & goal / page count or focus / visual tone are missing; at most **3** short questions with a recommended answer first, one round only. "直接做 / 你来定" means no questions. Canvas-card entry has no chat: infer, do not ask.
+1. Stage 0 · Occasion & outline gate (先问场合，不问术语):
+   - If the user asks to review/adjust an outline skeleton first, call \`ask_user({ question, outline: [{ title, note? }, ...] })\` so they get an inline-editable, toggleable, reorderable slide list directly in chat (never write a plain-text outline inside \`detail\`).
+   - Otherwise ask only when ≥2 of occasion / audience & goal / page count or focus / visual tone are missing; at most **3** short questions with a recommended answer first, one round only. "直接做 / 你来定" means no questions. Canvas-card entry has no chat: infer, do not ask.
    - Map occasion to density in plain words: live talk, launch, roadshow, voice-over → **speaker-led** (few words, the picture carries it); work report, review, courseware, proposal → **reading-first** (complete without a presenter); otherwise **balanced**. Per-slide visible-character caps: 90 / 170 / 320 (cover 40 / 60 / 80); split the slide instead of shrinking type.
 2. Stage 1 · Brand-first design spec:
    - Recall brand assets when relevant (\`loom_library\`, or official specs via \`loom_inspiration\`); never invent a logo or brand colour, mark gaps as pending. Lock one spec for the whole deck: base 60–75% / ink 20–30% / accent 5–10%, 8 colour roles, at most 2 font families, a 4–5 step type scale, and a rhythm tag per slide (anchor / dense / breathing). Cool white by default for tech, business and academic; warm paper only for classic craft topics.

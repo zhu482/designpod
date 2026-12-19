@@ -773,29 +773,26 @@ export class NativeStackController extends StackLifecycle {
       migrationStamp !== null && !options.forceMigrate
         ? (await readPrivateFile(this.dir(MIGRATION_STAMP_FILE), 256))?.trim()
         : null;
-    const needsMigrate = migrationStamp === null || options.forceMigrate || savedStamp !== migrationStamp;
+    const needsMigrate =
+      migrationStamp === null || options.forceMigrate || savedStamp !== migrationStamp;
 
     // `web` only serves static assets and proxies `/api`; boot it in parallel with migrations.
     web.start();
     if (needsMigrate) {
       let migrated: { code: number | null };
       try {
-        migrated = await this.deps.run(
-          this.deps.nodeBinary,
-          [entry("migrate")],
-          {
-            cwd: server.dir,
-            env: {
-              ...this.nodeEnv(),
-              DATABASE_URL: databaseUrl,
-              DATABASE_MIGRATION_URL: migrationUrl,
-              DESIGNPOD_DB_PACKAGE_DIR: path.join(server.dir, "packages", "db"),
-            },
-            timeoutMs: MIGRATE_TIMEOUT_MS,
-            signal,
-            onLine: (line) => this.push({ type: "output", line }),
+        migrated = await this.deps.run(this.deps.nodeBinary, [entry("migrate")], {
+          cwd: server.dir,
+          env: {
+            ...this.nodeEnv(),
+            DATABASE_URL: databaseUrl,
+            DATABASE_MIGRATION_URL: migrationUrl,
+            DESIGNPOD_DB_PACKAGE_DIR: path.join(server.dir, "packages", "db"),
           },
-        );
+          timeoutMs: MIGRATE_TIMEOUT_MS,
+          signal,
+          onLine: (line) => this.push({ type: "output", line }),
+        });
       } catch (error) {
         await web.stop();
         this.services = this.services.filter((service) => service !== web);

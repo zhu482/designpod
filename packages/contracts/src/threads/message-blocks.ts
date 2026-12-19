@@ -148,6 +148,14 @@ export const AskAssetPickerSchema = z.object({
 });
 export type AskAssetPicker = z.infer<typeof AskAssetPickerSchema>;
 
+export const AskOutlineItemSchema = z.object({
+  id: z.string().min(1).max(32),
+  title: z.string().min(1).max(160),
+  note: z.string().max(240).optional(),
+  enabled: z.boolean().optional(),
+});
+export type AskOutlineItem = z.infer<typeof AskOutlineItemSchema>;
+
 export const ToolStepCategory = z.enum([
   "skill",
   "mcp",
@@ -219,6 +227,7 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     actions: z.array(AskActionSchema).optional(),
     allowMultiple: z.boolean().optional(),
     assetPicker: AskAssetPickerSchema.optional(),
+    outline: z.array(AskOutlineItemSchema).max(20).optional(),
     allowCustomInput: z.boolean().optional(),
   }),
   z.object({
@@ -228,19 +237,6 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     options: z.array(z.object({ id: z.string(), letter: z.string(), label: z.string() })),
     /** Set once the user picks an option; renders the picker as answered. */
     answerId: z.string().optional(),
-  }),
-  z.object({
-    kind: z.literal("openui"),
-    /** Streaming-first OpenUI line-oriented declarative UI source. */
-    source: z.string().max(32_000),
-    /** Server-verified hydration data (thumbnails, designSystemId, asset paths, dispatch context). */
-    data: z.record(z.string(), z.unknown()).optional(),
-    /** Interactive lifecycle state once the user confirms or skips the card. */
-    status: z.enum(["pending", "submitted", "dismissed"]).optional(),
-    /** Compact plain-language summary for replay, quoting, and mobile fallback. */
-    summary: z.string().max(1_000).optional(),
-    /** Canvas card ID created when a direct-dispatch confirmation starts generation. */
-    resultCardId: z.string().max(128).optional(),
   }),
   z.object({
     /** Inline app authorization card: logo, name, one-line
@@ -459,6 +455,32 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     publicKey: z.string().max(64),
     /** The person's values sealed to `publicKey`, held only until the waiting call takes them. */
     sealedValues: z.string().max(100_000).optional(),
+  }),
+  z.object({
+    /**
+     * A workflow paused on a human approval gate, rendered as a live interactive card in chat
+     * backed by the workflow run's durable state (stays synced with Workflow & Canvas views).
+     */
+    kind: z.literal("workflow_approval"),
+    workflowId: z.string().min(1).max(160),
+    workflowName: z.string().max(200),
+    runId: z.string().min(1).max(160),
+    nodeId: z.string().min(1).max(160),
+    nodeTitle: z.string().max(200),
+    confirmType: z.string().max(80).optional(),
+    allowRegenerate: z.boolean().optional(),
+    questions: z
+      .array(
+        z.object({
+          id: z.string().min(1).max(120),
+          title: z.string().max(500),
+          type: z.enum(["single", "multiple", "text"]).optional(),
+          options: z.array(z.string().max(300)).max(24),
+          allowOther: z.boolean().optional(),
+          required: z.boolean().optional(),
+        }),
+      )
+      .max(12),
   }),
   z.object({
     /** A page the bot saved. Title and version are as sent; read the page for its latest. */

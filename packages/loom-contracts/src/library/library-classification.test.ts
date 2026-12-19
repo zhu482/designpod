@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   classifyLibraryModality,
   classifyLibrarySubkind,
-  formatLibraryModalityLabel,
   DESIGNPOD_LIBRARY_MODALITY_FILTERS,
+  formatLibraryModalityLabel,
+  inferPersonalAssetKind,
+  isUnorganizedPersonalAsset,
   matchesPersonalAssetBotId,
   resolvePersonalAssetBotId,
 } from "./library-classification.js";
@@ -38,6 +40,7 @@ describe("library-classification", () => {
 
   it("matches both raw and space-scoped projectIds to bot ids", () => {
     expect(matchesPersonalAssetBotId("bot_123", "bot_123")).toBe(true);
+    expect(matchesPersonalAssetBotId("sp_abc::bot_123", "bot_123")).toBe(true);
     expect(matchesPersonalAssetBotId("sp_abc__bot_123", "bot_123")).toBe(true);
     expect(matchesPersonalAssetBotId("sp_abc:bot_123", "bot_123")).toBe(true);
     expect(matchesPersonalAssetBotId("sp_abc/bot_123", "bot_123")).toBe(true);
@@ -45,5 +48,21 @@ describe("library-classification", () => {
 
     expect(resolvePersonalAssetBotId("sp_abc__bot_2", ["bot_1", "bot_2"])).toBe("bot_2");
     expect(resolvePersonalAssetBotId(undefined, ["bot_1"])).toBeNull();
+  });
+
+  it("infers canonical storage kind and flags only ownerless tagless assets as unorganized", () => {
+    expect(inferPersonalAssetKind("hero.png", "image/png")).toBe("image");
+    expect(inferPersonalAssetKind("cut.timeline.json", "application/json")).toBe("video");
+    expect(inferPersonalAssetKind("story.storyboard.json", "application/json")).toBe("script");
+    expect(inferPersonalAssetKind("q4-deck.ppt.html", "text/html")).toBe("slides");
+    expect(inferPersonalAssetKind("landing.html", "text/html")).toBe("webpage");
+    expect(inferPersonalAssetKind("notes.md", "text/markdown")).toBe("text");
+    expect(inferPersonalAssetKind("archive.bin", "application/octet-stream")).toBe("file");
+
+    expect(isUnorganizedPersonalAsset({ tags: [], aiTags: [] })).toBe(true);
+    expect(isUnorganizedPersonalAsset({ botId: "bot-1", tags: [] })).toBe(false);
+    expect(isUnorganizedPersonalAsset({ projectId: "space::bot-1", tags: [] })).toBe(false);
+    expect(isUnorganizedPersonalAsset({ tags: ["brand"] })).toBe(false);
+    expect(isUnorganizedPersonalAsset({ tags: [], aiTags: ["极简"] })).toBe(false);
   });
 });

@@ -157,7 +157,7 @@ interface PersistedAppCliState {
 export type ExecFileRunner = (
   file: string,
   args: readonly string[],
-  options: { timeout?: number; env?: NodeJS.ProcessEnv },
+  options: { timeout?: number; env?: NodeJS.ProcessEnv; cwd?: string },
 ) => Promise<{ stdout: string; stderr: string }>;
 
 export type SpawnRunner = (
@@ -1425,7 +1425,7 @@ export class LoomAppCliManager {
   async runCommand(
     appId: AppCliId,
     rawArgs: readonly string[],
-    options: { timeoutMs?: number; allowWrite?: boolean } = {},
+    options: { timeoutMs?: number; allowWrite?: boolean; cwd?: string } = {},
   ): Promise<AppCliCommandResult> {
     if (!isExecutableBrowserCliId(appId)) {
       return {
@@ -1515,6 +1515,7 @@ export class LoomAppCliManager {
       const res = await this.execFile(binaryPath, args, {
         timeout,
         env: this.envWithManagedBins(),
+        ...(options.cwd ? { cwd: options.cwd } : {}),
       });
       const out = clampOutput(res.stdout ?? "");
       const err = clampOutput(res.stderr ?? "");

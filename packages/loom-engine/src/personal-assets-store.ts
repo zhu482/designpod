@@ -24,6 +24,10 @@ import type {
   LoomPersonalAssetSpace,
   LoomPersonalAssetVersion,
 } from "@designpod/canvas-contracts/ipc";
+import {
+  hasPersonalAssetSummaryMetadata,
+  inferPersonalAssetKind,
+} from "@designpod/canvas-contracts/library";
 import { matchesLoomBotId } from "./atomic-fs.js";
 import type { LoomCanvasStore } from "./canvas-store.js";
 import { pickLoomText } from "./locale-utils.js";
@@ -104,29 +108,7 @@ function extForMime(mime: string): string {
   return "";
 }
 
-export function inferPersonalAssetKind(filename: string, mime: string): LoomPersonalAssetKind {
-  const lower = filename.toLowerCase();
-  const m = mime.toLowerCase();
-  if (m.startsWith("image/") || /\.(png|jpe?g|webp|gif|avif|svg)$/i.test(lower)) return "image";
-  if (
-    m.startsWith("video/") ||
-    /\.(mp4|webm|mov|m4v)$/i.test(lower) ||
-    /\.(timeline|video-edit)\.json$/i.test(lower)
-  ) {
-    return "video";
-  }
-  if (m.startsWith("audio/") || /\.(mp3|wav|m4a|ogg|flac|aac)$/i.test(lower)) return "audio";
-  if (
-    /\.(pptx?|key|odp|ppt\.html)$/i.test(lower) ||
-    (/\.html?$/i.test(lower) && /(ppt|deck|slide|presentation)/i.test(lower))
-  ) {
-    return "slides";
-  }
-  if (/\.html?$/i.test(lower) || m === "text/html") return "webpage";
-  if (/\.storyboard\.json$/i.test(lower)) return "script";
-  if (/\.(txt|md|markdown)$/i.test(lower) || m.startsWith("text/")) return "text";
-  return "file";
-}
+export { inferPersonalAssetKind };
 
 function extractImageDimensions(
   bytes: Buffer,
@@ -215,7 +197,16 @@ export class LoomPersonalAssetStore {
       PRAGMA busy_timeout = 5000;
       CREATE TABLE IF NOT EXISTS personal_assets (
         id TEXT PRIMARY KEY,
-        body TEXT NOT NULL
+        body TEXT NOT NULL,
+        deleted_at INTEGER,
+        created_at INTEGER,
+        updated_at INTEGER,
+        latest_hash TEXT,
+        attachment_id TEXT,
+        project_id TEXT,
+        node_id TEXT,
+        source_filename TEXT,
+        has_meta INTEGER NOT NULL DEFAULT 0
       );
       CREATE TABLE IF NOT EXISTS personal_asset_spaces (
         id TEXT PRIMARY KEY,
@@ -258,8 +249,139 @@ export class LoomPersonalAssetStore {
       CREATE INDEX IF NOT EXISTS idx_pa_analysis_jobs_created
         ON personal_asset_analysis_jobs(created_at DESC);
     `);
+    this.#ensureAssetIndexColumns();
     this.#ensureAnalysisJobColumns();
     this.#ensureDefaultSpace();
+  }
+
+  #assetIndexParams(asset: LoomPersonalAsset): {
+    body: string;
+    deletedAt: number | null;
+    createdAt: number;
+    updatedAt: number;
+    latestHash: string | null;
+    attachmentId: string | null;
+    projectId: string | null;
+    nodeId: string | null;
+    sourceFilename: string | null;
+    hasMeta: number;
+  } {
+    const latestHash = asset.versions.at(-1)?.hash?.trim() || null;
+    const attachmentId = asset.source?.attachmentId?.trim() || null;
+    const projectId = asset.source?.projectId?.trim() || null;
+    const nodeId = asset.source?.nodeId?.trim() || null;
+    const sourceFilename = asset.source?.filename?.trim() || null;
+    const hasMeta = hasPersonalAssetSummaryMetadata(asset) ? 1 : 0;
+    return {
+      body: JSON.stringify(asset),
+      deletedAt: asset.deletedAt ?? null,
+      createdAt: asset.createdAt || 0,
+      updatedAt: asset.updatedAt || asset.createdAt || 0,
+      latestHash,
+      attachmentId,
+      projectId,
+      nodeId,
+      sourceFilename,
+      hasMeta,
+    };
+  }
+
+  #writeAssetRow(asset: LoomPersonalAsset, mode: "insert" | "update"): void {
+    const p = this.#assetIndexParams(asset);
+    if (mode === "insert") {
+      this.#db
+        .prepare(
+          `INSERT INTO personal_assets (
+            id, body, deleted_at, created_at, updated_at,
+            latest_hash, attachment_id, project_id, node_id, source_filename, has_meta
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          asset.id,
+          p.body,
+          p.deletedAt,
+          p.createdAt,
+          p.updatedAt,
+          p.latestHash,
+          p.attachmentId,
+          p.projectId,
+          p.nodeId,
+          p.sourceFilename,
+          p.hasMeta,
+        );
+      return;
+    }
+    this.#db
+      .prepare(
+        `UPDATE personal_assets
+         SET body = ?, deleted_at = ?, created_at = ?, updated_at = ?,
+             latest_hash = ?, attachment_id = ?, project_id = ?, node_id = ?,
+             source_filename = ?, has_meta = ?
+         WHERE id = ?`,
+      )
+      .run(
+        p.body,
+        p.deletedAt,
+        p.createdAt,
+        p.updatedAt,
+        p.latestHash,
+        p.attachmentId,
+        p.projectId,
+        p.nodeId,
+        p.sourceFilename,
+        p.hasMeta,
+        asset.id,
+      );
+  }
+
+  #ensureAssetIndexColumns(): void {
+    const cols = new Set(
+      (
+        this.#db.prepare("PRAGMA table_info(personal_assets)").all() as Array<{ name: string }>
+      ).map((c) => c.name),
+    );
+    const additions: Array<[string, string]> = [
+      ["deleted_at", "INTEGER"],
+      ["created_at", "INTEGER"],
+      ["updated_at", "INTEGER"],
+      ["latest_hash", "TEXT"],
+      ["attachment_id", "TEXT"],
+      ["project_id", "TEXT"],
+      ["node_id", "TEXT"],
+      ["source_filename", "TEXT"],
+      ["has_meta", "INTEGER NOT NULL DEFAULT 0"],
+    ];
+    for (const [col, def] of additions) {
+      if (!cols.has(col)) {
+        this.#db.exec(`ALTER TABLE personal_assets ADD COLUMN ${col} ${def}`);
+      }
+    }
+    this.#db.exec(`
+      CREATE INDEX IF NOT EXISTS idx_pa_live_updated
+        ON personal_assets(deleted_at, updated_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_pa_hash_meta
+        ON personal_assets(latest_hash, deleted_at, has_meta);
+      CREATE INDEX IF NOT EXISTS idx_pa_attachment
+        ON personal_assets(attachment_id, deleted_at);
+      CREATE INDEX IF NOT EXISTS idx_pa_source_node
+        ON personal_assets(node_id, deleted_at);
+      CREATE INDEX IF NOT EXISTS idx_pa_source_file
+        ON personal_assets(source_filename, deleted_at);
+    `);
+
+    const unindexed = this.#db
+      .prepare("SELECT id, body FROM personal_assets WHERE updated_at IS NULL")
+      .all() as Array<{ id: string; body: string }>;
+    if (unindexed.length > 0) {
+      for (const row of unindexed) {
+        try {
+          const parsed = JSON.parse(row.body) as LoomPersonalAsset;
+          this.#writeAssetRow(parsed, "update");
+        } catch {
+          // Skip corrupted legacy row.
+        }
+      }
+    }
   }
 
   #ensureAnalysisJobColumns(): void {
@@ -365,9 +487,7 @@ export class LoomPersonalAssetStore {
           updatedAt: Date.now(),
           revision: asset.revision + 1,
         };
-        this.#db
-          .prepare("UPDATE personal_assets SET body = ? WHERE id = ?")
-          .run(JSON.stringify(updated), asset.id);
+        this.#writeAssetRow(updated, "update");
       }
     }
     this.#db.prepare("DELETE FROM personal_asset_spaces WHERE id = ?").run(id);
@@ -385,7 +505,9 @@ export class LoomPersonalAssetStore {
   }
 
   list(): LoomPersonalAsset[] {
-    const rows = this.#db.prepare("SELECT body FROM personal_assets").all() as Array<{
+    const rows = this.#db
+      .prepare("SELECT body FROM personal_assets WHERE deleted_at IS NULL ORDER BY updated_at DESC")
+      .all() as Array<{
       body: string;
     }>;
     const assets: LoomPersonalAsset[] = [];
@@ -397,7 +519,7 @@ export class LoomPersonalAssetStore {
         // skip corrupted row
       }
     }
-    return assets.sort((a, b) => b.updatedAt - a.updatedAt);
+    return assets;
   }
 
   read(id: string, locale?: string | null): LoomPersonalAsset {
@@ -413,10 +535,16 @@ export class LoomPersonalAssetStore {
   findByAttachmentId(attachmentId: string): LoomPersonalAsset | null {
     const clean = attachmentId.trim();
     if (!clean) return null;
-    for (const asset of this.list()) {
-      if (asset.source.attachmentId === clean) return asset;
+    const row = this.#db
+      .prepare("SELECT body FROM personal_assets WHERE attachment_id = ? AND deleted_at IS NULL LIMIT 1")
+      .get(clean) as { body: string } | undefined;
+    if (!row) return null;
+    try {
+      const parsed = JSON.parse(row.body) as LoomPersonalAsset;
+      return parsed.deletedAt ? null : parsed;
+    } catch {
+      return null;
     }
-    return null;
   }
 
   findByCanvasSource(
@@ -427,24 +555,41 @@ export class LoomPersonalAssetStore {
     if (!cleanProjectId) return null;
     const cleanNodeId = opts.nodeId?.trim();
     const cleanFilename = opts.filename?.trim();
-    const assets = this.list();
     if (cleanNodeId) {
-      for (const asset of assets) {
-        if (
-          matchesLoomBotId(asset.source.projectId, cleanProjectId) &&
-          asset.source.nodeId === cleanNodeId
-        ) {
-          return asset;
+      const rows = this.#db
+        .prepare("SELECT body FROM personal_assets WHERE node_id = ? AND deleted_at IS NULL")
+        .all(cleanNodeId) as Array<{ body: string }>;
+      for (const row of rows) {
+        try {
+          const asset = JSON.parse(row.body) as LoomPersonalAsset;
+          if (
+            !asset.deletedAt &&
+            matchesLoomBotId(asset.source.projectId, cleanProjectId) &&
+            asset.source.nodeId === cleanNodeId
+          ) {
+            return asset;
+          }
+        } catch {
+          // skip corrupted row
         }
       }
     }
     if (cleanFilename) {
-      for (const asset of assets) {
-        if (
-          matchesLoomBotId(asset.source.projectId, cleanProjectId) &&
-          asset.source.filename === cleanFilename
-        ) {
-          return asset;
+      const rows = this.#db
+        .prepare("SELECT body FROM personal_assets WHERE source_filename = ? AND deleted_at IS NULL")
+        .all(cleanFilename) as Array<{ body: string }>;
+      for (const row of rows) {
+        try {
+          const asset = JSON.parse(row.body) as LoomPersonalAsset;
+          if (
+            !asset.deletedAt &&
+            matchesLoomBotId(asset.source.projectId, cleanProjectId) &&
+            asset.source.filename === cleanFilename
+          ) {
+            return asset;
+          }
+        } catch {
+          // skip corrupted row
         }
       }
     }
@@ -493,9 +638,7 @@ export class LoomPersonalAssetStore {
           updatedAt: Date.now(),
           revision: existing.revision + 1,
         };
-        this.#db
-          .prepare("UPDATE personal_assets SET body = ? WHERE id = ?")
-          .run(JSON.stringify(patched), existing.id);
+        this.#writeAssetRow(patched, "update");
         this.#emitChanged();
         return { asset: patched, contentChanged: false };
       }
@@ -598,9 +741,7 @@ export class LoomPersonalAssetStore {
       revision: 1,
     };
 
-    this.#db
-      .prepare("INSERT INTO personal_assets (id, body) VALUES (?, ?)")
-      .run(id, JSON.stringify(asset));
+    this.#writeAssetRow(asset, "insert");
     this.#emitChanged();
     return asset;
   }
@@ -648,9 +789,7 @@ export class LoomPersonalAssetStore {
       updatedAt: Date.now(),
       revision: current.revision + 1,
     };
-    this.#db
-      .prepare("UPDATE personal_assets SET body = ? WHERE id = ?")
-      .run(JSON.stringify(updated), id);
+    this.#writeAssetRow(updated, "update");
     this.#emitChanged();
     return updated;
   }
@@ -725,9 +864,7 @@ export class LoomPersonalAssetStore {
       updatedAt: now,
       revision: current.revision + 1,
     };
-    this.#db
-      .prepare("UPDATE personal_assets SET body = ? WHERE id = ?")
-      .run(JSON.stringify(updated), id);
+    this.#writeAssetRow(updated, "update");
     this.#purgeOrphanBlobs();
     this.#emitChanged();
     return updated;
@@ -787,18 +924,30 @@ export class LoomPersonalAssetStore {
   findAnalyzedByHash(hash: string, excludeAssetId?: string): LoomPersonalAsset | null {
     const cleanHash = hash.trim();
     if (!cleanHash) return null;
-    for (const asset of this.list()) {
-      if (asset.deletedAt) continue;
-      if (excludeAssetId && asset.id === excludeAssetId) continue;
-      const latest = asset.versions.at(-1);
-      if (!latest || latest.hash !== cleanHash) continue;
-      const hasMeta =
-        Boolean(asset.description?.trim()) ||
-        Boolean(asset.aiTags && asset.aiTags.length > 0) ||
-        Boolean(asset.taxonomy);
-      if (hasMeta) return asset;
+    const row = (
+      excludeAssetId
+        ? this.#db
+            .prepare(
+              `SELECT body FROM personal_assets
+               WHERE latest_hash = ? AND deleted_at IS NULL AND has_meta = 1 AND id != ?
+               ORDER BY updated_at DESC LIMIT 1`,
+            )
+            .get(cleanHash, excludeAssetId)
+        : this.#db
+            .prepare(
+              `SELECT body FROM personal_assets
+               WHERE latest_hash = ? AND deleted_at IS NULL AND has_meta = 1
+               ORDER BY updated_at DESC LIMIT 1`,
+            )
+            .get(cleanHash)
+    ) as { body: string } | undefined;
+    if (!row) return null;
+    try {
+      const parsed = JSON.parse(row.body) as LoomPersonalAsset;
+      return parsed.deletedAt ? null : parsed;
+    } catch {
+      return null;
     }
-    return null;
   }
 
   /** Persists locally extracted dominant palette colors onto the active image version (0 token). */
@@ -835,9 +984,7 @@ export class LoomPersonalAssetStore {
       updatedAt: Date.now(),
       revision: current.revision + 1,
     };
-    this.#db
-      .prepare("UPDATE personal_assets SET body = ? WHERE id = ?")
-      .run(JSON.stringify(updated), assetId);
+    this.#writeAssetRow(updated, "update");
     this.#emitChanged();
     return updated;
   }
@@ -902,9 +1049,7 @@ export class LoomPersonalAssetStore {
       updatedAt: Date.now(),
       revision: current.revision + 1,
     };
-    this.#db
-      .prepare("UPDATE personal_assets SET body = ? WHERE id = ?")
-      .run(JSON.stringify(updated), assetId);
+    this.#writeAssetRow(updated, "update");
     this.#emitChanged();
     return updated;
   }
@@ -937,9 +1082,7 @@ export class LoomPersonalAssetStore {
       updatedAt: now,
       revision: current.revision + 1,
     };
-    this.#db
-      .prepare("UPDATE personal_assets SET body = ? WHERE id = ?")
-      .run(JSON.stringify(updated), assetId);
+    this.#writeAssetRow(updated, "update");
     this.#emitChanged();
     return updated;
   }
@@ -1001,6 +1144,15 @@ export class LoomPersonalAssetStore {
           )
           .get() as { cnt: number } | undefined);
     return Number(row?.cnt) || 0;
+  }
+
+  hasUnfinishedAnalysisJobs(): boolean {
+    const row = this.#db
+      .prepare(
+        "SELECT 1 AS hit FROM personal_asset_analysis_jobs WHERE status IN ('queued', 'running') LIMIT 1",
+      )
+      .get() as { hit: number } | undefined;
+    return Boolean(row?.hit);
   }
 
   claimNextAnalysisJob(): {
@@ -1287,9 +1439,7 @@ export class LoomPersonalAssetStore {
             updatedAt: Date.now(),
             revision: existing.revision + 1,
           };
-          this.#db
-            .prepare("UPDATE personal_assets SET body = ? WHERE id = ?")
-            .run(JSON.stringify(patched), existing.id);
+          this.#writeAssetRow(patched, "update");
           this.#emitChanged();
           return { asset: patched, contentChanged: false };
         }

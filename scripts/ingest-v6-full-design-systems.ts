@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url";
 
 const requireFromAdapters = createRequire(resolve("packages/adapters/package.json"));
 const sharp = requireFromAdapters("sharp") as typeof import("sharp");
+
 import type {
   AssetTaxonomy,
   DesignSystemAsset,
@@ -49,15 +50,39 @@ interface ParsedActBlock {
 }
 
 const SECTION_ROLE_ZH_MAP: ReadonlyArray<readonly [RegExp, string, readonly string[]]> = [
-  [/hero|portal|opening|masthead|cover|stage|billboard|opener/i, "首屏英雄区", ["首屏", "Hero", "英雄区", "开篇视觉"]],
-  [/footer|colophon|directory|closing|finale|signoff|cta-footer/i, "页脚收束区", ["页脚", "Footer", "底部导航", "收束"]],
+  [
+    /hero|portal|opening|masthead|cover|stage|billboard|opener/i,
+    "首屏英雄区",
+    ["首屏", "Hero", "英雄区", "开篇视觉"],
+  ],
+  [
+    /footer|colophon|directory|closing|finale|signoff|cta-footer/i,
+    "页脚收束区",
+    ["页脚", "Footer", "底部导航", "收束"],
+  ],
   [/pricing|plan|tier|billing/i, "价格方案区", ["价格表", "Pricing", "套餐定价", "方案对比"]],
   [/faq|accordion|question/i, "问答折叠区", ["FAQ", "常见问题", "手风琴折叠"]],
-  [/gallery|carousel|staircase|showcase|portfolio|work|project|archive|case|film|reel|exhibition|lookbook/i, "作品画廊展陈", ["画廊", "作品集", "案例展陈", "视觉轮播"]],
-  [/bento|grid|matrix|index|catalog|ledger|table|spec|feature|capabilit|metric|telemetry|architecture/i, "结构化功能矩阵", ["功能矩阵", "卡片网格", "Bento", "特性展示"]],
-  [/manifesto|statement|editorial|essay|story|narrative|chapter|about|philosophy|monograph|quote|testimonial|proof|logo|laurel|trust|client/i, "社论宣言与背书", ["品牌宣言", "社论排版", "客户背书", "信任带"]],
+  [
+    /gallery|carousel|staircase|showcase|portfolio|work|project|archive|case|film|reel|exhibition|lookbook/i,
+    "作品画廊展陈",
+    ["画廊", "作品集", "案例展陈", "视觉轮播"],
+  ],
+  [
+    /bento|grid|matrix|index|catalog|ledger|table|spec|feature|capabilit|metric|telemetry|architecture/i,
+    "结构化功能矩阵",
+    ["功能矩阵", "卡片网格", "Bento", "特性展示"],
+  ],
+  [
+    /manifesto|statement|editorial|essay|story|narrative|chapter|about|philosophy|monograph|quote|testimonial|proof|logo|laurel|trust|client/i,
+    "社论宣言与背书",
+    ["品牌宣言", "社论排版", "客户背书", "信任带"],
+  ],
   [/marquee|ticker|strip|banner|ribbon/i, "动态跑马灯条带", ["跑马灯", "Marquee", "动态条带"]],
-  [/contact|cta|waitlist|newsletter|subscribe|form|demo|book/i, "转化行动区", ["CTA", "预约转化", "联系表单"]],
+  [
+    /contact|cta|waitlist|newsletter|subscribe|form|demo|book/i,
+    "转化行动区",
+    ["CTA", "预约转化", "联系表单"],
+  ],
 ];
 
 function inferSectionRoleZh(role: string): { labelZh: string; extraTags: string[] } {
@@ -84,6 +109,24 @@ function yamlQuote(val: string): string {
   return `"${clean.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
+function readSiteLiveUrl(sid: string): string | undefined {
+  const donePath = join(SITES_DIR, sid, "done.json");
+  if (!existsSync(donePath)) return undefined;
+  try {
+    const parsed = JSON.parse(readFileSync(donePath, "utf8")) as {
+      readonly url?: unknown;
+      readonly final_url?: unknown;
+    };
+    const primary = typeof parsed.url === "string" ? parsed.url.trim() : "";
+    if (/^https?:\/\/[^/\s]+/i.test(primary)) return primary;
+    const fallback = typeof parsed.final_url === "string" ? parsed.final_url.trim() : "";
+    if (/^https?:\/\/[^/\s]+/i.test(fallback)) return fallback;
+  } catch {
+    // ignore malformed done.json
+  }
+  return undefined;
+}
+
 function extractYamlField(yamlBlk: string, key: string): string {
   const blockRe = new RegExp(`^${key}:\\s*(?:>|\\|)?\\s*\\n((?:[ \\t]+[^\\n]+\\n?)+)`, "m");
   const bm = blockRe.exec(yamlBlk);
@@ -101,7 +144,12 @@ function extractYamlList(yamlBlk: string, key: string): string[] {
   if (!m) return [];
   return m[1]!
     .split("\n")
-    .map((line) => line.replace(/^[ \t]*-\s*/, "").trim().replace(/^["']|["']$/g, ""))
+    .map((line) =>
+      line
+        .replace(/^[ \t]*-\s*/, "")
+        .trim()
+        .replace(/^["']|["']$/g, ""),
+    )
     .filter(Boolean);
 }
 
@@ -158,27 +206,44 @@ function inferTaxonomy(params: {
       ? "dark"
       : "light";
 
-  const colorHue: AssetTaxonomy["colorHue"] = /warm|alabaster|cream|sand|terracotta|espresso|ochre|amber|gold|paper|ivory|暖|米白|纸白/.test(
-    corpus,
-  )
-    ? "warm"
-    : /blue|cobalt|cyan|indigo|ice|slate|steel|arctic|冷|蓝/.test(corpus)
-      ? "cool"
-      : /vivid|chromatic|neon|acid|emerald|coral|vermilion|bauhaus|原色|撞色/.test(corpus)
-        ? "vibrant"
-        : "neutral";
+  const colorHue: AssetTaxonomy["colorHue"] =
+    /warm|alabaster|cream|sand|terracotta|espresso|ochre|amber|gold|paper|ivory|暖|米白|纸白/.test(
+      corpus,
+    )
+      ? "warm"
+      : /blue|cobalt|cyan|indigo|ice|slate|steel|arctic|冷|蓝/.test(corpus)
+        ? "cool"
+        : /vivid|chromatic|neon|acid|emerald|coral|vermilion|bauhaus|原色|撞色/.test(corpus)
+          ? "vibrant"
+          : "neutral";
 
   const domains: string[] = [];
-  if (/saas|software|cloud|api|dev|developer|ai|model|robotics|infra|analytics|telemetry|tech|科技|开发/.test(corpus)) {
+  if (
+    /saas|software|cloud|api|dev|developer|ai|model|robotics|infra|analytics|telemetry|tech|科技|开发/.test(
+      corpus,
+    )
+  ) {
     domains.push("dev-tech");
   }
-  if (/studio|agency|design|creative|architect|portfolio|folio|monograph|gallery|museum|curatorial|设计|建筑|画廊|工作室/.test(corpus)) {
+  if (
+    /studio|agency|design|creative|architect|portfolio|folio|monograph|gallery|museum|curatorial|设计|建筑|画廊|工作室/.test(
+      corpus,
+    )
+  ) {
     domains.push("creative-studio");
   }
-  if (/luxury|fashion|maison|atelier|hospitality|hotel|botanical|perfume|ceramic|coffee|food|wine|dtc|retail|高奢|品牌|咖啡|器物|零售/.test(corpus)) {
+  if (
+    /luxury|fashion|maison|atelier|hospitality|hotel|botanical|perfume|ceramic|coffee|food|wine|dtc|retail|高奢|品牌|咖啡|器物|零售/.test(
+      corpus,
+    )
+  ) {
     domains.push("brand-commerce");
   }
-  if (/editorial|publish|magazine|journal|culture|art|book|music|film|社论|杂志|出版|文化/.test(corpus)) {
+  if (
+    /editorial|publish|magazine|journal|culture|art|book|music|film|社论|杂志|出版|文化/.test(
+      corpus,
+    )
+  ) {
     domains.push("editorial-media");
   }
   if (/fintech|finance|venture|capital|advisory|legal|law|enterprise|金融|咨询|企业/.test(corpus)) {
@@ -187,11 +252,13 @@ function inferTaxonomy(params: {
   if (domains.length === 0) domains.push("brand-commerce");
 
   const styles: string[] = [];
-  if (/editorial|serif|monograph|magazine|literary|社论|杂志/.test(corpus)) styles.push("editorial");
+  if (/editorial|serif|monograph|magazine|literary|社论|杂志/.test(corpus))
+    styles.push("editorial");
   if (/minimal|void|quiet|swiss|clean|sparse|极简|留白|瑞士/.test(corpus)) styles.push("minimal");
   if (/brutal|raw|industrial|archive|粗野|工业/.test(corpus)) styles.push("brutalist");
   if (/luxury|atelier|maison|gallery|高奢|奢华/.test(corpus)) styles.push("luxury");
-  if (/precision|hardware|instrument|technical|grid|hairline|精密|科技/.test(corpus)) styles.push("precision");
+  if (/precision|hardware|instrument|technical|grid|hairline|精密|科技/.test(corpus))
+    styles.push("precision");
   if (/kinetic|webgl|3d|motion|interactive|动效|互动/.test(corpus)) styles.push("kinetic");
   if (styles.length === 0) styles.push("editorial");
 
@@ -254,13 +321,9 @@ function parseActsFromV6Markdown(markdown: string): {
   const sec3Start = body.search(/^##\s+3\.\s+ELASTICITY/im);
 
   const section1 =
-    sec1Start >= 0 && sec2Start > sec1Start
-      ? body.slice(sec1Start, sec2Start).trim()
-      : "";
+    sec1Start >= 0 && sec2Start > sec1Start ? body.slice(sec1Start, sec2Start).trim() : "";
   const sec2Body =
-    sec2Start >= 0
-      ? body.slice(sec2Start, sec3Start > sec2Start ? sec3Start : body.length)
-      : "";
+    sec2Start >= 0 ? body.slice(sec2Start, sec3Start > sec2Start ? sec3Start : body.length) : "";
 
   const actHeaderRe = /^###\s+Act\s+(\d+)\s*\[(.+)\]\s*$/gm;
   const matches = [...sec2Body.matchAll(actHeaderRe)];
@@ -268,7 +331,8 @@ function parseActsFromV6Markdown(markdown: string): {
   for (let i = 0; i < matches.length; i += 1) {
     const m = matches[i]!;
     const startIdx = m.index ?? 0;
-    const endIdx = i + 1 < matches.length ? (matches[i + 1]!.index ?? sec2Body.length) : sec2Body.length;
+    const endIdx =
+      i + 1 < matches.length ? (matches[i + 1]!.index ?? sec2Body.length) : sec2Body.length;
     const rawMeta = m[2] ?? "";
     const roleMatch = /role:\s*([^|\]]+)/i.exec(rawMeta);
     const spanMatch = /span:\s*([0-9.]+)\s*vh/i.exec(rawMeta);
@@ -303,6 +367,7 @@ function buildSectionMarkdown(params: {
   readonly parentMoodTags: readonly string[];
   readonly roleZh: string;
   readonly roleExtraTags: readonly string[];
+  readonly liveUrl?: string;
 }): string {
   const secTemplateId = `${params.parentTemplateId}-ACT${params.act.index}`;
   const archetype = extractYamlField(params.parentYaml, "archetype") || "editorial-section";
@@ -314,11 +379,7 @@ function buildSectionMarkdown(params: {
   const motionFeel = extractYamlField(params.parentYaml, "motion_feel") || "editorial-glide";
 
   const mergedTags = Array.from(
-    new Set([
-      ...params.roleExtraTags,
-      params.act.role,
-      ...params.parentMoodTags.slice(0, 10),
-    ]),
+    new Set([...params.roleExtraTags, params.act.role, ...params.parentMoodTags.slice(0, 10)]),
   );
 
   // Extract concise 1-sentence Act Summary from act.body if available
@@ -334,6 +395,7 @@ function buildSectionMarkdown(params: {
     'granularity: "section"',
     `template_id: ${secTemplateId}`,
     `parent_template_id: ${params.parentTemplateId}`,
+    ...(params.liveUrl ? [`liveUrl: ${yamlQuote(params.liveUrl)}`] : []),
     `archetype: ${archetype}`,
     `act_role: ${params.act.role}`,
     `palette_polarity: ${polarity}`,
@@ -384,6 +446,38 @@ async function ensureFrameWebp(
   return `/api/loom/design-systems/media/${outName}`;
 }
 
+async function ensureFullpageMedia(sid: string, dryRun: boolean): Promise<string | null> {
+  const srcPath = join(SITES_DIR, sid, "fullpage.jpg");
+  if (!existsSync(srcPath)) return null;
+  const webpName = `v6-${sid}-fullpage.webp`;
+  const jpgName = `v6-${sid}-fullpage.jpg`;
+  const webpDest = join(SHARED_MEDIA_DIR, webpName);
+  const jpgDest = join(SHARED_MEDIA_DIR, jpgName);
+  if (existsSync(webpDest)) return `/api/loom/design-systems/media/${webpName}`;
+  if (existsSync(jpgDest)) return `/api/loom/design-systems/media/${jpgName}`;
+  const img = sharp(srcPath, { limitInputPixels: false });
+  const meta = await img.metadata();
+  const targetW = Math.min(1280, meta.width || 1280);
+  const estH = meta.width && meta.height ? Math.round((meta.height * targetW) / meta.width) : 0;
+  // WebP hard-caps dimensions at 16,383px; fall back to mozjpeg for ultra-tall fullpage captures.
+  if (estH > 15_000) {
+    if (!dryRun) {
+      await sharp(srcPath, { limitInputPixels: false })
+        .resize({ width: targetW, withoutEnlargement: true })
+        .jpeg({ quality: 82, mozjpeg: true })
+        .toFile(jpgDest);
+    }
+    return `/api/loom/design-systems/media/${jpgName}`;
+  }
+  if (!dryRun) {
+    await sharp(srcPath, { limitInputPixels: false })
+      .resize({ width: targetW, withoutEnlargement: true })
+      .webp({ quality: 82 })
+      .toFile(webpDest);
+  }
+  return `/api/loom/design-systems/media/${webpName}`;
+}
+
 async function main(): Promise<void> {
   const dryRun = process.argv.includes("--dry-run");
   const startedAt = Date.now();
@@ -396,12 +490,17 @@ async function main(): Promise<void> {
   }
   if (!dryRun) mkdirSync(SHARED_MEDIA_DIR, { recursive: true });
 
-  const mdFiles = readdirSync(GOLD_DIR).filter((f) => f.endsWith(".md")).sort();
+  const mdFiles = readdirSync(GOLD_DIR)
+    .filter((f) => f.endsWith(".md"))
+    .sort();
   const now = new Date().toISOString();
 
   const newAssets: DesignSystemAsset[] = [];
   let sitesBuilt = 0;
   let sectionsBuilt = 0;
+  let sitesWithLiveUrl = 0;
+  let sitesWithFullpage = 0;
+  let sectionsWithLiveUrl = 0;
   let skippedThinActs = 0;
   let webpFramesReferenced = 0;
   const seenFrameKeys = new Set<string>();
@@ -410,6 +509,7 @@ async function main(): Promise<void> {
 
   for (const file of mdFiles) {
     const sid = basename(file, ".md");
+    const liveUrl = readSiteLiveUrl(sid);
     const rawMd = readFileSync(join(GOLD_DIR, file), "utf8");
     const { yamlBlock, section1, acts } = parseActsFromV6Markdown(rawMd);
     const templateId = extractYamlField(yamlBlock, "template_id") || `TPL-${sid.toUpperCase()}`;
@@ -431,8 +531,13 @@ async function main(): Promise<void> {
     if (fmM) {
       let fm = fmM[1]!;
       if (!/^schema\s*:/m.test(fm)) fm = `schema: "loom.design-system/v6"\n${fm}`;
-      if (!/^depth\s*:/m.test(fm)) fm = fm.replace(/^(schema_version\s*:.*)$/m, '$1\ndepth: "full"');
-      if (!/^granularity\s*:/m.test(fm)) fm = fm.replace(/^(depth\s*:.*)$/m, '$1\ngranularity: "site"');
+      if (!/^depth\s*:/m.test(fm))
+        fm = fm.replace(/^(schema_version\s*:.*)$/m, '$1\ndepth: "full"');
+      if (!/^granularity\s*:/m.test(fm))
+        fm = fm.replace(/^(depth\s*:.*)$/m, '$1\ngranularity: "site"');
+      if (liveUrl && !/^liveUrl\s*:/m.test(fm)) {
+        fm = fm.replace(/^(granularity\s*:.*)$/m, `$1\nliveUrl: ${yamlQuote(liveUrl)}`);
+      }
       siteMd = `---\n${fm}\n---${siteMd.slice(fmM[0].length)}`;
     }
 
@@ -444,7 +549,9 @@ async function main(): Promise<void> {
     // Convert key HQ frames to WebP in shared-media
     const hqDir = join(SITES_DIR, sid, "hq_frames");
     const availFrames = existsSync(hqDir)
-      ? readdirSync(hqDir).filter((f) => /^f_\d+\.jpg$/.test(f)).sort()
+      ? readdirSync(hqDir)
+          .filter((f) => /^f_\d+\.jpg$/.test(f))
+          .sort()
       : [];
     const pickSiteFrames =
       availFrames.length >= 4
@@ -467,6 +574,16 @@ async function main(): Promise<void> {
         }
       }
     }
+    const fullpageUrl = await ensureFullpageMedia(sid, dryRun);
+    if (fullpageUrl) sitesWithFullpage += 1;
+    const sitePreviewFrames = [
+      ...(siteFrameUrls[0] ? [{ url: siteFrameUrls[0], label: "首屏封面" }] : []),
+      ...(fullpageUrl ? [{ url: fullpageUrl, label: "全站完整长图（可滚动）" }] : []),
+      ...siteFrameUrls.slice(1).map((url, idx) => ({
+        url,
+        label: `滚动关键帧 ${idx + 2}`,
+      })),
+    ];
 
     const siteDisplayName = `${titleCaseSlug(templateId)} · v6`;
     const siteId = `v6-site-${sid}`;
@@ -476,6 +593,7 @@ async function main(): Promise<void> {
       description: zhSummary,
       descriptionEn: enSummary || zhSummary,
       source: "curated-v6-full",
+      ...(liveUrl ? { liveUrl } : {}),
       modality: "web",
       density: siteDensity,
       confidence: "high",
@@ -498,14 +616,7 @@ async function main(): Promise<void> {
       ],
       ...(siteFrameUrls[0] ? { coverImageUrl: siteFrameUrls[0] } : {}),
       ...(siteFrameUrls.length > 0 ? { previewImages: siteFrameUrls } : {}),
-      ...(siteFrameUrls.length > 0
-        ? {
-            previewFrames: siteFrameUrls.map((url, idx) => ({
-              url,
-              label: idx === 0 ? "首屏封面" : `滚动关键帧 ${idx + 1}`,
-            })),
-          }
-        : {}),
+      ...(sitePreviewFrames.length > 0 ? { previewFrames: sitePreviewFrames } : {}),
       schemaVersion: "6.0",
       depth: "full",
       granularity: "site",
@@ -533,6 +644,7 @@ async function main(): Promise<void> {
     });
     newAssets.push({ ...provisionalSiteAsset, taxonomy: siteTaxonomy });
     sitesBuilt += 1;
+    if (liveUrl) sitesWithLiveUrl += 1;
 
     // Extract substantive single-section full capsules
     for (const act of acts) {
@@ -551,6 +663,7 @@ async function main(): Promise<void> {
         parentMoodTags: moodTags,
         roleZh: labelZh,
         roleExtraTags: extraTags,
+        ...(liveUrl ? { liveUrl } : {}),
       });
       const { parsed: secParsed, audit: secAudit } = auditDesignSystemMarkdown(secMd);
       if (secAudit.gates.allPassed) secAuditPassed += 1;
@@ -559,7 +672,7 @@ async function main(): Promise<void> {
       const kfFile =
         act.previewKf && availFrames.includes(act.previewKf)
           ? act.previewKf
-          : availFrames[0] ?? null;
+          : (availFrames[0] ?? null);
       let kfUrl: string | null = null;
       if (kfFile) {
         kfUrl = await ensureFrameWebp(sid, kfFile, dryRun);
@@ -571,10 +684,9 @@ async function main(): Promise<void> {
 
       const secId = `v6-sec-${sid}-act${act.index}`;
       const secZhDesc = `${labelZh}（${titleCaseSlug(act.role)}）· ${zhSummary}`;
-      const secTags = Array.from(new Set([...extraTags, ...zhTags, act.role, ...enTags.slice(0, 4)])).slice(
-        0,
-        14,
-      );
+      const secTags = Array.from(
+        new Set([...extraTags, ...zhTags, act.role, ...enTags.slice(0, 4)]),
+      ).slice(0, 14);
       const secTaxonomy = inferTaxonomy({
         isDark: Boolean(siteSummaryCheck.previewTheme?.isDark),
         polarityText: polarity,
@@ -595,6 +707,7 @@ async function main(): Promise<void> {
         description: secZhDesc.slice(0, 240),
         descriptionEn: `${titleCaseSlug(act.role)} section from ${titleCaseSlug(templateId)}`,
         source: `curated-v6-section:${siteId}`,
+        ...(liveUrl ? { liveUrl } : {}),
         modality: "web",
         density: siteDensity,
         confidence: "high",
@@ -630,6 +743,7 @@ async function main(): Promise<void> {
         updatedAt: now,
       });
       sectionsBuilt += 1;
+      if (liveUrl) sectionsWithLiveUrl += 1;
     }
   }
 
@@ -682,8 +796,11 @@ async function main(): Promise<void> {
         elapsedMs: Date.now() - startedAt,
         mdFilesFound: mdFiles.length,
         sitesBuilt,
+        sitesWithLiveUrl,
+        sitesWithFullpage,
         siteAuditPassed,
         sectionsBuilt,
+        sectionsWithLiveUrl,
         secAuditPassed,
         skippedThinActs,
         webpFramesReferenced,

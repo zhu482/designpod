@@ -148,7 +148,11 @@ export function computeDesignSystemPriorityBoost(input: {
 }
 
 interface PrebuiltL2SearchEntry {
-  readonly fields: readonly { readonly text: string; readonly weight: number; readonly preLowered: true }[];
+  readonly fields: readonly {
+    readonly text: string;
+    readonly weight: number;
+    readonly preLowered: true;
+  }[];
   readonly isDark: boolean;
   readonly styleKey: string;
   readonly groupKey: string;
@@ -183,7 +187,11 @@ function getPrebuiltL2SearchEntry(item: DesignSystemAssetSummary): PrebuiltL2Sea
     },
     { text: `${item.displayFont} ${item.bodyFont} ${item.liveUrl ?? ""}`, weight: 3 },
   ];
-  const fields: Array<{ readonly text: string; readonly weight: number; readonly preLowered: true }> = [];
+  const fields: Array<{
+    readonly text: string;
+    readonly weight: number;
+    readonly preLowered: true;
+  }> = [];
   for (const rf of rawFields) {
     const clean = rf.text.trim();
     if (clean.length > 0) {
@@ -365,4 +373,164 @@ export function searchDesignSystemCatalog(
     matched: fineRes.items.length,
     items: ranked,
   };
+}
+
+export interface SimilarDesignSystemsInput {
+  readonly seedId: string;
+  readonly limit?: number | undefined;
+  /** Optional future vector similarity scores (`id -> normalized [0, 1]`). */
+  readonly vectorScores?: ReadonlyMap<string, number> | undefined;
+}
+
+function normalizedSet(values: readonly string[] | undefined): Set<string> {
+  const out = new Set<string>();
+  if (!values) return out;
+  for (const raw of values) {
+    const clean = raw.trim().toLowerCase();
+    if (clean) out.add(clean);
+  }
+  return out;
+}
+
+function countOverlap(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
+  let count = 0;
+  for (const v of a) {
+    if (b.has(v)) count += 1;
+  }
+  return count;
+}
+
+function extractSeedHost(url: string | undefined): string {
+  if (!url) return "";
+  try {
+    return new URL(url).hostname.replace(/^www\./i, "").toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Finds visually and structurally similar design systems for a given seed asset
+ * using structured 8-dim taxonomy, polarity, palette hue, typography, tags, and
+ * an optional plug-in `vectorScores` slot for future aesthetic embeddings.
+ */
+export function findSimilarDesignSystems(
+  assets: readonly DesignSystemAssetSummary[],
+  input: SimilarDesignSystemsInput,
+): readonly DesignSystemAssetSummary[] {
+  const limit = Math.max(1, Math.min(24, input.limit ?? 12));
+  const seed = assets.find((a) => a.id === input.seedId);
+  if (!seed) return [];
+
+  const seedGranularity = resolveSummaryGranularity(seed);
+  const seedDark = isItemDarkTone(seed);
+  const seedTone = seed.taxonomy?.tone ?? (seedDark ? "dark" : "light");
+  const seedHue = seed.taxonomy?.colorHue ?? classifyDesignSystemHue(seed);
+  const seedStyles = normalizedSet([
+    ...(seed.taxonomy?.style ?? []),
+    ...(seed.facets?.style ?? []),
+  ]);
+  const seedDomains = normalizedSet([
+    ...(seed.taxonomy?.domain ?? []),
+    ...(seed.facets?.domain ?? []),
+  ]);
+  const seedTags = normalizedSet([...seed.tags, ...(seed.tagsEn ?? [])]);
+  const seedFontStyle = seed.taxonomy?.fontStyle ?? "";
+  const seedDisplayFont = (seed.displayFont || "").trim().toLowerCase();
+  const seedLayout = seed.taxonomy?.layout ?? "";
+  const seedCraft = seed.taxonomy?.surfaceCraft ?? "";
+  const seedArchetype = (seed.materialArchetype || "").trim().toLowerCase();
+  const seedHost = extractSeedHost(seed.liveUrl);
+
+  const sameGranularityPool = assets.filter(
+    (item) => item.id !== seed.id && resolveSummaryGranularity(item) === seedGranularity,
+  );
+  const candidates =
+    sameGranularityPool.length >= 2
+      ? sameGranularityPool
+      : assets.filter((item) => item.id !== seed.id);
+
+  const scored: Array<{ readonly item: DesignSystemAssetSummary; readonly score: number }> = [];
+
+  for (const item of candidates) {
+    const itemDark = isItemDarkTone(item);
+    const itemTone = item.taxonomy?.tone ?? (itemDark ? "dark" : "light");
+    const itemHue = item.taxonomy?.colorHue ?? classifyDesignSystemHue(item);
+    const itemStyles = normalizedSet([
+      ...(item.taxonomy?.style ?? []),
+      ...(item.facets?.style ?? []),
+    ]);
+    const itemDomains = normalizedSet([
+      ...(item.taxonomy?.domain ?? []),
+      ...(item.facets?.domain ?? []),
+    ]);
+    const itemTags = normalizedSet([...item.tags, ...(item.tagsEn ?? [])]);
+
+    let score = 0;
+
+    // 1. Polarity / tone alignment (strongest first-impression axis)
+    if (itemTone === seedTone) score += 14;
+    else if (itemDark === seedDark) score += 8;
+    else score -= 6;
+
+    // 2. Style & aesthetic overlap
+    const styleHits = countOverlap(seedStyles, itemStyles);
+    score += Math.min(22, styleHits * 10);
+
+    // 3. Color hue alignment
+    if (seedHue && itemHue === seedHue) score += 8;
+
+    // 4. Domain / industry alignment
+    const domainHits = countOverlap(seedDomains, itemDomains);
+    score += Math.min(14, domainHits * 7);
+
+    // 5. Typography, surface craft, layout, density & archetype
+    if (seedFontStyle && item.taxonomy?.fontStyle === seedFontStyle) score += 5;
+    if (seedDisplayFont && (item.displayFont || "").trim().toLowerCase() === seedDisplayFont) {
+      score += 4;
+    }
+    if (seedCraft && item.taxonomy?.surfaceCraft === seedCraft) score += 5;
+    if (seedLayout && item.taxonomy?.layout === seedLayout) score += 4;
+    if (item.density === seed.density) score += 2.5;
+    if (seedArchetype && (item.materialArchetype || "").trim().toLowerCase() === seedArchetype) {
+      score += 4;
+    }
+
+    // 6. Tag overlap
+    const tagHits = countOverlap(seedTags, itemTags);
+    score += Math.min(12, tagHits * 3);
+
+    // 7. Quality & visual readiness preference
+    if (resolveSummaryDepth(item) === "full") score += 4;
+    if (item.coverImageUrl) score += 3;
+
+    // 8. Avoid recommending the exact same site when browsing sibling sections
+    const itemHost = extractSeedHost(item.liveUrl);
+    if (seedHost && itemHost && itemHost === seedHost) {
+      score -= 10;
+    }
+
+    // 9. Future aesthetic vector plug-in slot
+    const vectorScore = input.vectorScores?.get(item.id);
+    if (typeof vectorScore === "number" && Number.isFinite(vectorScore)) {
+      score += Math.max(0, Math.min(1, vectorScore)) * 24;
+    }
+
+    scored.push({ item, score });
+  }
+
+  scored.sort((a, b) => b.score - a.score || a.item.id.localeCompare(b.item.id));
+
+  // Deduplicate by live host so the similar grid shows visually diverse sites
+  const seenHosts = new Set<string>();
+  const picked: DesignSystemAssetSummary[] = [];
+  for (const entry of scored) {
+    const host = extractSeedHost(entry.item.liveUrl);
+    if (host && seenHosts.has(host) && scored.length > limit * 2) continue;
+    if (host) seenHosts.add(host);
+    picked.push(entry.item);
+    if (picked.length >= limit) break;
+  }
+
+  return picked;
 }

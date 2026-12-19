@@ -1,6 +1,12 @@
+import type {
+  LoomWorkflowNode,
+  LoomWorkflowStepRun,
+} from "@designpod/canvas-contracts/workflow-graph";
 import { Handle, Position, useUpdateNodeInternals } from "@designpod/canvas-workbench";
-import type { LoomWorkflowNode, LoomWorkflowStepRun } from "@designpod/canvas-contracts/workflow-graph";
 import type { ConnectedModelChoice } from "@designpod/core";
+import type { MessageDescriptor } from "@lingui/core";
+import { t as coreT, msg } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import {
   CircleAlert as AlertCircle,
   Check,
@@ -15,9 +21,6 @@ import {
   LockOpen as Unlock,
   X,
 } from "lucide-react";
-import type { MessageDescriptor } from "@lingui/core";
-import { msg, t as coreT } from "@lingui/core/macro";
-import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ModelMarkIcon } from "../../../components/models/ModelMarkIcon";
@@ -64,7 +67,7 @@ export function normalizeConditionRoutes(raw: unknown): ConditionRouteItem[] {
           ? item.id.trim()
           : (fallback?.id ?? `route-${idx + 1}`);
       const label =
-        typeof item.label === "string" && item.label.trim().length > 0
+        typeof item.label === "string"
           ? item.label
           : (fallback?.label ?? coreT`Condition ${idx + 1}`);
       const condition = typeof item.condition === "string" ? item.condition : "";
@@ -195,7 +198,10 @@ export function LoomWorkflowConditionCard({
       seq += 1;
       nextId = `route-${seq}`;
     }
-    updateRoutes([...routes, { id: nextId, label: t`Condition ${routes.length + 1}`, condition: "" }]);
+    updateRoutes([
+      ...routes,
+      { id: nextId, label: t`Condition ${routes.length + 1}`, condition: "" },
+    ]);
   };
 
   const handleRemoveRoute = (idx: number) => {

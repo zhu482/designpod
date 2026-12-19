@@ -3,14 +3,10 @@ import path from "node:path";
 import type { BrowserViewportMode } from "@designpod/adapters/browser-protocol";
 import {
   assertSafeBrowserHttpUrl,
-  BROWSER_DESKTOP_CHROME_USER_AGENT,
-  BROWSER_MOBILE_USER_AGENT,
-  BROWSER_TABLET_USER_AGENT,
   BROWSER_VIEWPORT_PRESETS,
   buildExtractPageScript,
   normalizeBrowserUrl,
   normalizeBrowserViewportMode,
-  sanitizeBrowserSessionId,
   stripBrowserSessionSpacePrefix,
 } from "@designpod/adapters/browser-protocol";
 import type {
@@ -19,6 +15,7 @@ import type {
   OdbDesktopBrowserCollectEvent,
   OdbDesktopBrowserExtractResult,
   OdbDesktopBrowserFetchedImage,
+  OdbDesktopBrowserFrameEvent,
   OdbDesktopBrowserState,
 } from "@designpod/contracts";
 import { bestEffort } from "@designpod/logging";
@@ -29,6 +26,18 @@ import { desktopLocale } from "../i18n.js";
 import { handleIpc } from "../ipc/ipc.js";
 import type { EmbeddedBrowserBridgeHandle } from "./embedded-browser-bridge.js";
 import { startEmbeddedBrowserBridge } from "./embedded-browser-bridge.js";
+import {
+  AiControlWatchdog,
+  dispatchEmbeddedBrowserInput,
+  EmbeddedBrowserFramePump,
+  EmbeddedBrowserOffscreenHost,
+  runCdpSerializedWithTimeout,
+  sanitizeEmbeddedSessionId as sanitizeSessionId,
+  syncAiCursorOverlay,
+  userAgentForViewportMode,
+  validEmbeddedBounds as validBounds,
+  withAiCursorHidden,
+} from "./embedded-browser-cdp.js";
 import type { EmbeddedGridMode } from "./embedded-browser-grid.js";
 import { gridOverlayScript, normalizeGridMode } from "./embedded-browser-grid.js";
 import { fetchImageViaWebContents } from "./embedded-browser-media.js";
@@ -43,12 +52,6 @@ function dl(en: string, zh: string): string {
 }
 
 type EmbeddedViewportMode = BrowserViewportMode;
-
-function userAgentForViewportMode(mode: EmbeddedViewportMode): string {
-  if (mode === "mobile") return BROWSER_MOBILE_USER_AGENT;
-  if (mode === "tablet") return BROWSER_TABLET_USER_AGENT;
-  return BROWSER_DESKTOP_CHROME_USER_AGENT;
-}
 
 interface EmbeddedBrowserEntry {
   readonly sessionId: string;
@@ -69,30 +72,8 @@ interface EmbeddedBrowserEntry {
   cdpChain: Promise<unknown>;
 }
 
-function sanitizeSessionId(raw: unknown): string {
-  if (typeof raw !== "string" || !raw.trim()) return "";
-  return sanitizeBrowserSessionId(raw, "");
-}
-
 function assertSafeHttpUrl(url: string): string {
   return assertSafeBrowserHttpUrl(url, desktopLocale());
-}
-
-function validBounds(bounds: unknown): bounds is OdbDesktopBrowserBounds {
-  if (!bounds || typeof bounds !== "object") return false;
-  const b = bounds as Record<string, unknown>;
-  return (
-    typeof b.x === "number" &&
-    typeof b.y === "number" &&
-    typeof b.width === "number" &&
-    typeof b.height === "number" &&
-    Number.isFinite(b.x) &&
-    Number.isFinite(b.y) &&
-    Number.isFinite(b.width) &&
-    Number.isFinite(b.height) &&
-    b.width >= 20 &&
-    b.height >= 20
-  );
 }
 
 function snapshotOf(entry: EmbeddedBrowserEntry): OdbDesktopBrowserState {
@@ -142,6 +123,8 @@ async function fetchImageViaSession(
 export function startEmbeddedBrowser(userDataDir?: string): void {
   const entries = new Map<string, EmbeddedBrowserEntry>();
   const trackedOwners = new WeakSet<BrowserWindow>();
+  const offscreenHost = new EmbeddedBrowserOffscreenHost();
+  const aiWatchdog = new AiControlWatchdog();
   const preloadFile = collectorPreloadPath();
   let bridgeHandle: EmbeddedBrowserBridgeHandle | null = null;
 
@@ -149,6 +132,16 @@ export function startEmbeddedBrowser(userDataDir?: string): void {
     if (entry.owner.isDestroyed() || entry.owner.webContents.isDestroyed()) return;
     entry.owner.webContents.send("desktop.browser.state", snapshotOf(entry));
   };
+
+  const pushFrame = (
+    entry: { readonly owner: BrowserWindow },
+    frame: OdbDesktopBrowserFrameEvent,
+  ) => {
+    if (entry.owner.isDestroyed() || entry.owner.webContents.isDestroyed()) return;
+    entry.owner.webContents.send("desktop.browser.frame", frame);
+  };
+
+  const framePump = new EmbeddedBrowserFramePump(pushFrame);
 
   const pushCollect = (entry: EmbeddedBrowserEntry, payload: OdbDesktopBrowserCollectEvent) => {
     if (entry.owner.isDestroyed() || entry.owner.webContents.isDestroyed()) return;
@@ -181,57 +174,29 @@ export function startEmbeddedBrowser(userDataDir?: string): void {
     });
   };
 
-  const syncAiCursorOverlay = (entry: EmbeddedBrowserEntry, forceHide = false) => {
-    const wc = entry.view.webContents;
-    if (wc.isDestroyed()) return;
-    const active =
-      !forceHide &&
-      entry.attached &&
-      entry.visible &&
-      entry.controlMode === "ai" &&
-      Boolean(entry.aiActivity?.active && entry.aiActivity.cursor);
-    wc.send(
-      "__loom_browser_ai_cursor__",
-      active && entry.aiActivity?.cursor
-        ? { active: true, cursor: entry.aiActivity.cursor, label: entry.aiActivity.label }
-        : { active: false },
-    );
-  };
-
-  const withAiCursorHidden = async <T>(
-    entry: EmbeddedBrowserEntry,
-    task: () => Promise<T>,
-  ): Promise<T> => {
-    const hidden =
-      entry.attached && entry.controlMode === "ai" && Boolean(entry.aiActivity?.cursor);
-    if (hidden) syncAiCursorOverlay(entry, true);
-    try {
-      return await task();
-    } finally {
-      if (hidden) syncAiCursorOverlay(entry);
-    }
-  };
-
-  const hideEntry = (entry: EmbeddedBrowserEntry) => {
+  const hideEntry = (entry: EmbeddedBrowserEntry, parkOffscreen = true) => {
     syncAiCursorOverlay(entry, true);
     if (!entry.owner.isDestroyed() && entry.attached) {
       try {
         entry.owner.contentView.removeChildView(entry.view);
-      } catch {
-        // Ignore if already removed
-      }
+      } catch {}
     }
     try {
-      entry.view.setVisible(false);
-      if (!entry.view.webContents.isDestroyed()) {
-        entry.view.webContents.setAudioMuted(true);
+      if (!entry.view.webContents.isDestroyed()) entry.view.webContents.setAudioMuted(true);
+      if (parkOffscreen) {
+        offscreenHost.park(entry.view);
+      } else {
+        offscreenHost.unpark(entry.view);
+        entry.view.setVisible(false);
       }
-    } catch {
-      // Ignore if view was already torn down
-    }
+    } catch {}
     entry.attached = false;
     entry.visible = false;
     entry.lastBounds = null;
+    if (parkOffscreen && entry.url) {
+      void framePump.captureNow(entry, { forceEmit: true });
+      framePump.syncLiveStream(entry);
+    }
   };
 
   const hideEntriesForOwner = (owner: BrowserWindow) => {
@@ -243,21 +208,19 @@ export function startEmbeddedBrowser(userDataDir?: string): void {
   };
 
   const destroyEntry = (sessionId: string) => {
+    aiWatchdog.clear(sessionId);
+    framePump.clear(sessionId);
     const entry = entries.get(sessionId);
     if (!entry) return;
     entries.delete(sessionId);
-    hideEntry(entry);
+    hideEntry(entry, false);
     try {
       const wc = entry.view.webContents;
       if (!wc.isDestroyed()) {
-        if (wc.debugger.isAttached()) {
-          wc.debugger.detach();
-        }
+        if (wc.debugger.isAttached()) wc.debugger.detach();
         wc.close({ waitForBeforeUnload: false });
       }
-    } catch {
-      // Ignore cleanup errors
-    }
+    } catch {}
   };
 
   const bindOwnerLifecycle = (owner: BrowserWindow) => {
@@ -330,6 +293,8 @@ export function startEmbeddedBrowser(userDataDir?: string): void {
     const initialPreset = BROWSER_VIEWPORT_PRESETS[initialViewportMode];
     view.setBounds({ x: 0, y: 0, width: initialPreset.width, height: initialPreset.height });
     view.webContents.setUserAgent(userAgentForViewportMode(initialViewportMode));
+    view.webContents.setAudioMuted(true);
+    offscreenHost.park(view);
 
     const entry: EmbeddedBrowserEntry = {
       sessionId,
@@ -392,6 +357,10 @@ export function startEmbeddedBrowser(userDataDir?: string): void {
         }
       }
       pushState(entry);
+      if (entry.url) {
+        void framePump.captureNow(entry);
+        framePump.scheduleSettleCapture(entry, 400);
+      }
     });
 
     wc.on("did-finish-load", () => {
@@ -405,6 +374,10 @@ export function startEmbeddedBrowser(userDataDir?: string): void {
         wc.send("__loom_browser_inspector_mode__", { enabled: true });
       }
       syncAiCursorOverlay(entry);
+      if (entry.url) {
+        void framePump.captureNow(entry);
+        framePump.scheduleSettleCapture(entry, 450);
+      }
     });
 
     wc.on("did-navigate", (_evt, url) => {
@@ -423,6 +396,7 @@ export function startEmbeddedBrowser(userDataDir?: string): void {
       if (!isMainFrame || url === "about:blank") return;
       entry.url = url;
       pushState(entry);
+      void framePump.captureNow(entry);
     });
 
     wc.on("page-title-updated", (_evt, title) => {
@@ -474,30 +448,18 @@ export function startEmbeddedBrowser(userDataDir?: string): void {
     if (desktop.mainWindow && !desktop.mainWindow.isDestroyed()) {
       return desktop.mainWindow;
     }
-    return BrowserWindow.getAllWindows().find((win) => !win.isDestroyed()) ?? null;
+    return (
+      BrowserWindow.getAllWindows().find(
+        (win) => !win.isDestroyed() && !offscreenHost.isHostWindow(win),
+      ) ?? null
+    );
   };
 
   const runCdpSerialized = <T>(
     entry: EmbeddedBrowserEntry,
     task: (wc: WebContents) => Promise<T>,
-  ): Promise<T> => {
-    const run = async (): Promise<T> => {
-      const wc = entry.view.webContents;
-      if (wc.isDestroyed()) {
-        throw new Error("Embedded browser session is destroyed");
-      }
-      if (!wc.debugger.isAttached()) {
-        wc.debugger.attach("1.3");
-      }
-      return task(wc);
-    };
-    const queued = entry.cdpChain.then(run, run);
-    entry.cdpChain = queued.then(
-      () => undefined,
-      () => undefined,
-    );
-    return queued;
-  };
+    timeoutMs?: number,
+  ): Promise<T> => runCdpSerializedWithTimeout(entry, task, timeoutMs);
 
   app.on("before-quit", () => {
     if (bridgeHandle) {
@@ -507,11 +469,17 @@ export function startEmbeddedBrowser(userDataDir?: string): void {
     for (const id of Array.from(entries.keys())) {
       destroyEntry(id);
     }
+    aiWatchdog.clearAll();
+    framePump.clearAll();
+    offscreenHost.destroy();
   });
 
   handleIpc("desktop.browser.getState", (_event, rawSessionId) => {
     const existing = resolveEntryForSession(String(rawSessionId ?? ""));
     if (!existing) return null;
+    if (existing.url && !existing.attached) {
+      framePump.replayAndRefresh(existing);
+    }
     return snapshotOf(existing);
   });
 
@@ -529,6 +497,8 @@ export function startEmbeddedBrowser(userDataDir?: string): void {
             updatedAt: Date.now(),
           }
         : null;
+    aiWatchdog.clear(existing.sessionId);
+    framePump.syncLiveStream(existing);
     syncAiCursorOverlay(existing);
     pushState(existing);
     return snapshotOf(existing);
@@ -567,6 +537,8 @@ export function startEmbeddedBrowser(userDataDir?: string): void {
 
     const justAttached = !entry.attached;
     if (justAttached) {
+      framePump.stopLiveStream(entry.sessionId);
+      offscreenHost.unpark(entry.view);
       entry.owner.contentView.addChildView(entry.view);
       entry.attached = true;
     }
@@ -766,11 +738,14 @@ export function startEmbeddedBrowser(userDataDir?: string): void {
     return withAiCursorHidden(entry, async () => {
       if (fullPage || !entry.attached) {
         try {
-          const res = await runCdpSerialized(entry, (targetWc) =>
-            targetWc.debugger.sendCommand("Page.captureScreenshot", {
-              format: "png",
-              ...(fullPage ? { captureBeyondViewport: true } : {}),
-            }),
+          const res = await runCdpSerialized(
+            entry,
+            (targetWc) =>
+              targetWc.debugger.sendCommand("Page.captureScreenshot", {
+                format: "png",
+                ...(fullPage ? { captureBeyondViewport: true } : {}),
+              }),
+            fullPage ? 12_000 : 5_000,
           );
           const data = (res as { data?: unknown })?.data;
           if (typeof data === "string" && data.length > 0) {
@@ -903,6 +878,11 @@ export function startEmbeddedBrowser(userDataDir?: string): void {
     }
   });
 
+  handleIpc("desktop.browser.input", (_event, rawSessionId, rawInputEvent) => {
+    const entry = resolveEntryForSession(String(rawSessionId ?? ""));
+    return entry ? dispatchEmbeddedBrowserInput(entry, rawInputEvent, framePump) : false;
+  });
+
   handleIpc("desktop.browser.close", (_event, rawSessionId) => {
     const sessionId = sanitizeSessionId(rawSessionId);
     if (!sessionId) return false;
@@ -971,8 +951,27 @@ export function startEmbeddedBrowser(userDataDir?: string): void {
         setAiStatus: (input) => {
           const entry = resolveEntryForSession(input.sessionId);
           if (!entry) return null;
+          const prevMode = entry.controlMode;
           entry.controlMode = input.controlMode;
           entry.aiActivity = input.aiActivity;
+          if (input.controlMode === "ai") {
+            aiWatchdog.arm(entry.sessionId, () => {
+              if (entry.controlMode !== "ai") return;
+              entry.controlMode = "idle";
+              entry.aiActivity = null;
+              framePump.syncLiveStream(entry);
+              syncAiCursorOverlay(entry);
+              pushState(entry);
+            });
+            framePump.syncLiveStream(entry);
+            void framePump.captureNow(entry);
+          } else {
+            aiWatchdog.clear(entry.sessionId);
+            framePump.syncLiveStream(entry);
+            if (prevMode === "ai") {
+              void framePump.captureNow(entry, { forceEmit: true });
+            }
+          }
           syncAiCursorOverlay(entry);
           pushState(entry);
           return snapshotOf(entry);

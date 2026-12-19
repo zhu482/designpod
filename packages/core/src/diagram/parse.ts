@@ -87,13 +87,33 @@ function tryParseJson(raw: string): unknown {
 
 function normalizeNodeKind(raw: string | undefined): DiagramNodeKind {
   const key = (raw ?? "").toLowerCase();
-  if (key === "focus" || key === "primary" || key === "key" || key === "milestone" || key === "core") {
+  if (
+    key === "focus" ||
+    key === "primary" ||
+    key === "key" ||
+    key === "milestone" ||
+    key === "core"
+  ) {
     return "focus";
   }
-  if (key === "decision" || key === "diamond" || key === "branch" || key === "condition" || key === "gate") {
+  if (
+    key === "decision" ||
+    key === "diamond" ||
+    key === "branch" ||
+    key === "condition" ||
+    key === "gate"
+  ) {
     return "decision";
   }
-  if (key === "muted" || key === "secondary" || key === "auxiliary" || key === "dashed" || key === "loop" || key === "supply" || key === "fallback") {
+  if (
+    key === "muted" ||
+    key === "secondary" ||
+    key === "auxiliary" ||
+    key === "dashed" ||
+    key === "loop" ||
+    key === "supply" ||
+    key === "fallback"
+  ) {
     return "muted";
   }
   return "default";
@@ -101,7 +121,14 @@ function normalizeNodeKind(raw: string | undefined): DiagramNodeKind {
 
 function normalizeGroupVariant(raw: string | undefined): DiagramGroupVariant {
   const key = (raw ?? "").toLowerCase();
-  if (key === "supply" || key === "auxiliary" || key === "dashed" || key === "top" || key === "support" || key === "infra") {
+  if (
+    key === "supply" ||
+    key === "auxiliary" ||
+    key === "dashed" ||
+    key === "top" ||
+    key === "support" ||
+    key === "infra"
+  ) {
     return "supply";
   }
   return "stage";
@@ -124,24 +151,40 @@ function normalizeEdgeRole(raw: string | undefined): DiagramEdgeRole {
 
 function normalizeEdgeEmphasis(raw: string | undefined): DiagramEdgeEmphasis {
   const key = (raw ?? "").toLowerCase();
-  if (key === "spine" || key === "primary" || key === "strong" || key === "focus" || key === "main") {
+  if (
+    key === "spine" ||
+    key === "primary" ||
+    key === "strong" ||
+    key === "focus" ||
+    key === "main"
+  ) {
     return "spine";
   }
   return "normal";
 }
 
-function normalizeTreeNode(raw: unknown, counter: { next: number }): DiagramTreeNodeSpec | null {
+function normalizeTreeNode(
+  raw: unknown,
+  counter: { next: number },
+  seenIds: Set<string>,
+): DiagramTreeNodeSpec | null {
   if (typeof raw === "string") {
     const title = raw.trim();
     if (!title) return null;
-    return { id: `t${++counter.next}`, title, children: [] };
+    let id = `t${++counter.next}`;
+    while (seenIds.has(id)) id = `t${++counter.next}`;
+    seenIds.add(id);
+    return { id, title, children: [] };
   }
   const obj = asRecord(raw);
   if (!obj) return null;
   const title = readString(obj, "title", "label", "topic", "name");
   if (!title) return null;
   const subtitle = readString(obj, "subtitle", "desc", "note", "detail");
-  const id = readString(obj, "id") ?? `t${++counter.next}`;
+  const rawId = readString(obj, "id");
+  let id = rawId && !seenIds.has(rawId) ? rawId : `t${++counter.next}`;
+  while (seenIds.has(id)) id = `t${++counter.next}`;
+  seenIds.add(id);
   const kindRaw = readString(obj, "kind", "variant", "type");
   const rawChildren = Array.isArray(obj.children)
     ? obj.children
@@ -150,7 +193,7 @@ function normalizeTreeNode(raw: unknown, counter: { next: number }): DiagramTree
       : [];
   const children: DiagramTreeNodeSpec[] = [];
   for (const child of rawChildren) {
-    const normalized = normalizeTreeNode(child, counter);
+    const normalized = normalizeTreeNode(child, counter, seenIds);
     if (normalized) children.push(normalized);
   }
   return {
@@ -169,7 +212,9 @@ export function normalizeDiagramSpec(parsed: unknown): DiagramSpec | null {
   const rootObj = asRecord(parsed);
   if (!rootObj) return null;
 
-  const rawType = (readString(rootObj, "type", "diagramType", "diagram_type", "kind") ?? "").toLowerCase();
+  const rawType = (
+    readString(rootObj, "type", "diagramType", "diagram_type", "kind") ?? ""
+  ).toLowerCase();
   const rawDir = (readString(rootObj, "direction", "dir") ?? "LR").toUpperCase();
   const direction: DiagramDirection = rawDir === "TD" || rawDir === "TB" ? "TD" : "LR";
   const title = readString(rootObj, "title", "name");
@@ -177,8 +222,13 @@ export function normalizeDiagramSpec(parsed: unknown): DiagramSpec | null {
   // Tree / mindmap branch
   const rawTreeRoot = rootObj.root ?? rootObj.mindmap ?? rootObj.tree;
   if (rawTreeRoot || rawType === "tree" || rawType === "mindmap" || rawType === "mind") {
+    const rootSource =
+      rawTreeRoot ??
+      (Array.isArray(rootObj.children) || Array.isArray(rootObj.items) ? rootObj : null);
+    if (!rootSource) return null;
     const counter = { next: 0 };
-    const treeRoot = normalizeTreeNode(rawTreeRoot ?? rootObj, counter);
+    const seenIds = new Set<string>();
+    const treeRoot = normalizeTreeNode(rootSource, counter, seenIds);
     if (!treeRoot) return null;
     return {
       type: "tree",
@@ -221,7 +271,8 @@ export function normalizeDiagramSpec(parsed: unknown): DiagramSpec | null {
     const group = readString(n, "group", "stage", "cluster");
     const kind = normalizeNodeKind(readString(n, "kind", "variant", "shape", "type"));
     const laneRaw = readString(n, "lane");
-    const lane = laneRaw === "sub" || laneRaw === "secondary" || laneRaw === "bottom" ? "sub" : undefined;
+    const lane =
+      laneRaw === "sub" || laneRaw === "secondary" || laneRaw === "bottom" ? "sub" : undefined;
     nodes.push({
       id,
       title: nTitle,

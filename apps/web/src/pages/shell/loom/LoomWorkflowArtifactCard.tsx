@@ -1,6 +1,13 @@
-import { Handle, Position } from "@designpod/canvas-workbench";
 import type { LoomMediaModelsResult } from "@designpod/canvas-contracts/ipc";
-import type { LoomWorkflowNode, LoomWorkflowStepRun } from "@designpod/canvas-contracts/workflow-graph";
+import type {
+  LoomWorkflowNode,
+  LoomWorkflowStepRun,
+} from "@designpod/canvas-contracts/workflow-graph";
+import { scopeLoomHttpUrl } from "@designpod/canvas-host/loom-file-url";
+import { Handle, Position } from "@designpod/canvas-workbench";
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import {
   AlignLeft,
   AtSign,
@@ -26,11 +33,9 @@ import {
   Type,
   LockOpen as Unlock,
 } from "lucide-react";
-import type { MessageDescriptor } from "@lingui/core";
-import { msg } from "@lingui/core/macro";
-import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
+import { selectedSpaceId } from "../../../lib/query/rpc";
 
 type ArtifactModality = "image" | "video" | "document" | "whiteboard" | "webpage" | "slides";
 
@@ -253,8 +258,16 @@ export function LoomWorkflowArtifactCard({
   const deliverToCanvas = node.config.deliverToCanvas !== false;
 
   const promptText =
-    (typeof node.config.prompt === "string" && node.config.prompt) ||
-    (typeof node.config.requirements === "string" ? node.config.requirements : "");
+    typeof node.config.prompt === "string" && node.config.prompt.trim().length > 0
+      ? node.config.prompt
+      : typeof node.config.requirements === "string"
+        ? node.config.requirements
+        : typeof node.config.prompt === "string"
+          ? node.config.prompt
+          : "";
+  const scopedOutputImageUrl = stepRun?.outputImageUrl
+    ? scopeLoomHttpUrl(stepRun.outputImageUrl, selectedSpaceId())
+    : undefined;
 
   const imageModelSpecs = mediaModels?.image ?? [];
   const videoModelSpecs = mediaModels?.video ?? [];
@@ -308,8 +321,7 @@ export function LoomWorkflowArtifactCard({
         }));
 
   const activeModelList = modality === "video" ? videoModelSpecs : imageModelSpecs;
-  const defaultModelLabel =
-    modality === "video" ? t`Default video model` : t`Default image model`;
+  const defaultModelLabel = modality === "video" ? t`Default video model` : t`Default image model`;
   const activeModelLabel =
     activeModelList.find((m) => m.id === modelId)?.label || modelId || defaultModelLabel;
 
@@ -592,15 +604,32 @@ export function LoomWorkflowArtifactCard({
                       type="button"
                       role="menuitem"
                       onClick={() => {
-                        onUpdateNode({
-                          config: {
-                            ...node.config,
-                            kind: spec.id,
-                            ...(spec.id === "image" || spec.id === "video"
-                              ? { surface: spec.id }
-                              : {}),
-                          },
-                        });
+                        const nextCfg: Record<string, unknown> = {
+                          ...node.config,
+                          kind: spec.id,
+                        };
+                        if (spec.id !== modality) {
+                          delete nextCfg.model;
+                          if (spec.id === "image") {
+                            nextCfg.surface = "image";
+                            nextCfg.aspect = "1:1";
+                            nextCfg.resolution = "1K";
+                            delete nextCfg.length;
+                          } else if (spec.id === "video") {
+                            nextCfg.surface = "video";
+                            nextCfg.aspect = "16:9";
+                            nextCfg.resolution = "720p";
+                            nextCfg.length = 5;
+                            delete nextCfg.background;
+                          } else {
+                            delete nextCfg.surface;
+                            delete nextCfg.aspect;
+                            delete nextCfg.resolution;
+                            delete nextCfg.length;
+                            delete nextCfg.background;
+                          }
+                        }
+                        onUpdateNode({ config: nextCfg });
                         setOpenMenu(null);
                       }}
                       className={`flex w-full items-center justify-between rounded-[10px] px-2.5 py-1.5 text-left text-body-sm text-foreground transition-colors ${
@@ -801,15 +830,14 @@ export function LoomWorkflowArtifactCard({
             disabled={lockedView}
             aria-label={t`Output generation prompt`}
             value={promptText}
-            onChange={(e) =>
-              onUpdateNode({
-                config: {
-                  ...node.config,
-                  prompt: e.target.value,
-                  requirements: e.target.value,
-                },
-              })
-            }
+            onChange={(e) => {
+              const nextCfg: Record<string, unknown> = {
+                ...node.config,
+                prompt: e.target.value,
+              };
+              delete nextCfg.requirements;
+              onUpdateNode({ config: nextCfg });
+            }}
             placeholder={i18n._(currentSpec.placeholder)}
             className="w-full resize-none bg-transparent text-body-sm leading-[1.6] text-foreground placeholder:text-faint-foreground focus:outline-none disabled:cursor-not-allowed disabled:opacity-75"
           />
@@ -819,13 +847,12 @@ export function LoomWorkflowArtifactCard({
               disabled={lockedView}
               onClick={() => {
                 const next = `${promptText}${promptText && !promptText.endsWith(" ") ? " " : ""}{{input}} `;
-                onUpdateNode({
-                  config: {
-                    ...node.config,
-                    prompt: next,
-                    requirements: next,
-                  },
-                });
+                const nextCfg: Record<string, unknown> = {
+                  ...node.config,
+                  prompt: next,
+                };
+                delete nextCfg.requirements;
+                onUpdateNode({ config: nextCfg });
                 setTimeout(() => promptRef.current?.focus(), 0);
               }}
               className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-label font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-60"
@@ -840,19 +867,33 @@ export function LoomWorkflowArtifactCard({
         </div>
 
         {/* Result Preview / Error */}
-        {stepRun?.outputImageUrl ? (
-          <div
-            onMouseDown={stopCanvasInteraction}
-            onClick={() => onPreviewImage?.(stepRun.outputImageUrl!, node.title)}
-            title={t`Click to preview`}
-            className="nodrag cursor-pointer overflow-hidden rounded-[14px] border border-border bg-background"
-          >
-            <img
-              src={stepRun.outputImageUrl}
-              alt={node.title}
-              className="h-44 w-full object-cover"
-            />
-          </div>
+        {scopedOutputImageUrl ? (
+          modality === "video" || /\.(mp4|webm|mov)(\?|$)/i.test(scopedOutputImageUrl) ? (
+            <div
+              onMouseDown={stopCanvasInteraction}
+              className="nodrag overflow-hidden rounded-[14px] border border-border bg-background"
+            >
+              <video
+                src={scopedOutputImageUrl}
+                controls
+                playsInline
+                className="h-44 w-full object-cover"
+              />
+            </div>
+          ) : (
+            <div
+              onMouseDown={stopCanvasInteraction}
+              onClick={() => onPreviewImage?.(scopedOutputImageUrl, node.title)}
+              title={t`Click to preview`}
+              className="nodrag cursor-pointer overflow-hidden rounded-[14px] border border-border bg-background"
+            >
+              <img
+                src={scopedOutputImageUrl}
+                alt={node.title}
+                className="h-44 w-full object-cover"
+              />
+            </div>
+          )
         ) : stepRun?.outputText ? (
           <div className="rounded-[12px] bg-success/10 px-3 py-2 text-label text-success line-clamp-2">
             {stepRun.outputText}

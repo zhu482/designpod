@@ -3,6 +3,8 @@ import type {
   LoomPersonalAsset,
   LoomPersonalAssetPatchInput,
 } from "@designpod/canvas-contracts/ipc";
+import { isPersonalAssetPendingAutoSummary } from "@designpod/canvas-contracts/library";
+import { bestEffort } from "@designpod/logging";
 import { pickLoomText } from "@designpod/studio-engine";
 import type { SearchableLibraryAssetKind } from "@designpod/studio-engine/agent-tools/library-assets";
 import {
@@ -14,6 +16,10 @@ import { readConfirmedLoomBotTasteProfile } from "@designpod/studio-engine/bot-h
 import { LoomPersonalAssetAnalysisService } from "@designpod/studio-engine/personal-asset-analysis";
 import type { MultiToolImageInput } from "../../media/tool-result-image.js";
 import { multiImageToolResult } from "../../media/tool-result-image.js";
+import {
+  composeVisualContactSheet,
+  extractDominantColors,
+} from "../../media/visual-contact-sheet.js";
 import { runOneShotModelPrompt } from "../../models/model-oneshot.js";
 import type { RunContext } from "../assembly/run-context.js";
 import {
@@ -31,6 +37,15 @@ import { collectPersonalLibraryLineage } from "./loom-design/library-lineage.js"
 import { loadPersonalAssetPreview } from "./loom-design/visual-tool-results.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import { getLoomServices, resolveRunLocale, scopedKeyForRun } from "./run-tools-loom-shared.js";
+
+function notifyPersonalAssetsSpaceChanged(ctx: RunContext): void {
+  const publish = ctx.deps.events?.publishSpaceChange;
+  if (!publish) return;
+  void bestEffort(
+    "publish personal assets change from tool",
+    publish(ctx.run.spaceId, "personalAssets"),
+  );
+}
 
 function cleanOptionalString(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
@@ -383,6 +398,13 @@ async function loomLibrary(ctx: RunContext, call: ToolCall) {
               ...(spaceId !== undefined ? { spaceId } : {}),
             })
           : saved;
+      if (store.getSettings().autoAnalyzeOnSave && isPersonalAssetPendingAutoSummary(finalAsset)) {
+        const latestVerId = finalAsset.versions.at(-1)?.id ?? "no-version";
+        store.enqueueAnalysisJob(finalAsset.id, latestVerId, "metadata", {
+          overwriteExisting: false,
+        });
+      }
+      notifyPersonalAssetsSpaceChanged(ctx);
       return call.finish({
         ok: true,
         action,
@@ -420,6 +442,7 @@ async function loomLibrary(ctx: RunContext, call: ToolCall) {
         ...(spaceId ? { spaceId } : {}),
         ...(description ? { description } : {}),
       });
+      notifyPersonalAssetsSpaceChanged(ctx);
       return call.finish({
         ok: true,
         action,
@@ -471,6 +494,7 @@ async function loomLibrary(ctx: RunContext, call: ToolCall) {
         ...(nextParentId !== undefined ? { parentId: nextParentId } : {}),
         ...(nextSpaceId !== undefined ? { spaceId: nextSpaceId } : {}),
       });
+      notifyPersonalAssetsSpaceChanged(ctx);
       return call.finish({
         ok: true,
         action,
@@ -524,6 +548,7 @@ async function loomLibrary(ctx: RunContext, call: ToolCall) {
         });
       }
       const updated = store.patch(assetId, patch);
+      notifyPersonalAssetsSpaceChanged(ctx);
       return call.finish({
         ok: true,
         action,
@@ -548,6 +573,7 @@ async function loomLibrary(ctx: RunContext, call: ToolCall) {
       if (!assetId) return call.finish({ error: "asset_id is required for delete_asset." });
       store.read(assetId);
       const removedIds = store.remove([assetId]);
+      notifyPersonalAssetsSpaceChanged(ctx);
       return call.finish({
         ok: true,
         action,
@@ -575,16 +601,22 @@ async function loomLibrary(ctx: RunContext, call: ToolCall) {
       const analysisKind = call.args.analysis_kind === "prompt" ? "prompt" : "metadata";
       const analyzer = new LoomPersonalAssetAnalysisService({
         store,
+        composeContactSheet: composeVisualContactSheet,
+        extractPalette: extractDominantColors,
         runPrompt: (prompt, imagePaths) =>
-          runOneShotModelPrompt(ctx.runModel!, {
-            prompt,
-            imagePaths,
-            scope: {
-              userId: ctx.run.userId,
-              spaceId: ctx.run.spaceId,
-              botId: ctx.bot.id,
+          runOneShotModelPrompt(
+            { ...ctx.runModel!, thinkingLevel: "off" },
+            {
+              prompt,
+              imagePaths,
+              runtime: ctx.deps.runtime,
+              scope: {
+                userId: ctx.run.userId,
+                spaceId: ctx.run.spaceId,
+                botId: ctx.bot.id,
+              },
             },
-          }),
+          ),
       });
 
       const latestVer = asset.versions.at(-1);
@@ -602,6 +634,13 @@ async function loomLibrary(ctx: RunContext, call: ToolCall) {
           };
         } catch {
           // Proceed with metadata-only context if blob is absent
+        }
+      }
+
+      if (analysisKind === "metadata" && latestVer && payload.bytes && asset.kind === "image") {
+        const palette = await extractDominantColors(payload.bytes).catch(() => null);
+        if (palette && palette.colors.length > 0) {
+          store.updateImageColors(asset.id, latestVer.id, palette.colors);
         }
       }
 
@@ -623,7 +662,9 @@ async function loomLibrary(ctx: RunContext, call: ToolCall) {
         if ("promptText" in analyzed && analyzed.promptText) {
           updated = store.applyAnalysisPrompt(asset.id, latestVer.id, analyzed.promptText);
         } else if ("metadata" in analyzed && analyzed.metadata) {
-          updated = store.applyAnalysisMetadata(asset.id, latestVer.id, analyzed.metadata);
+          updated = store.applyAnalysisMetadata(asset.id, latestVer.id, analyzed.metadata, {
+            overwriteExisting: true,
+          });
         }
       } else if ("metadata" in analyzed && analyzed.metadata) {
         updated = store.patch(asset.id, {
@@ -633,6 +674,7 @@ async function loomLibrary(ctx: RunContext, call: ToolCall) {
         });
       }
 
+      notifyPersonalAssetsSpaceChanged(ctx);
       const finalAsset = updated ?? store.read(asset.id);
       return call.finish({
         ok: true,
@@ -675,6 +717,7 @@ async function loomLibrary(ctx: RunContext, call: ToolCall) {
         ...(spaceId ? { id: spaceId } : {}),
         name,
       });
+      notifyPersonalAssetsSpaceChanged(ctx);
       return call.finish({ ok: true, action, spaces });
     }
 

@@ -244,4 +244,39 @@ describe("editClipTimeline", () => {
     });
     expect(removed.clipCount).toBe(1);
   });
+
+  it("preserves frontend visual, trackStates, and sourceDuration metadata across editClipTimeline mutations", () => {
+    const richDoc = {
+      version: 1,
+      playhead: 0.5,
+      trackStates: { "v-0": { visible: true, muted: false } },
+      clips: [
+        {
+          id: "c-rich",
+          kind: "video",
+          name: "Shot 1",
+          path: "outputs/videos/s1.mp4",
+          mimeType: "video/mp4",
+          start: 0,
+          sourceIn: 0,
+          duration: 4,
+          sourceDuration: 12,
+          sourceNodeId: "node-1",
+          visual: { opacity: 0.85, rotation: 15 },
+        },
+      ],
+    };
+
+    const edited = editClipTimeline(richDoc, {
+      action: "update_clip",
+      clipId: "c-rich",
+      volume: 0.7,
+    });
+    expect(edited.timeline.trackStates).toEqual({ "v-0": { visible: true, muted: false } });
+    const clip = edited.timeline.clips[0] as unknown as Record<string, unknown>;
+    expect(clip.volume).toBe(0.7);
+    expect(clip.sourceDuration).toBe(12);
+    expect(clip.sourceNodeId).toBe("node-1");
+    expect(clip.visual).toEqual({ opacity: 0.85, rotation: 15 });
+  });
 });

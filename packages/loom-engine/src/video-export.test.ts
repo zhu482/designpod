@@ -6,7 +6,11 @@ import { promisify } from "node:util";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LoomCanvasStore, LoomPathForbiddenError } from "./canvas-store";
 import type { StartVideoExportInput } from "./video-export";
-import { buildFfmpegExportArgs, LoomVideoExportManager } from "./video-export";
+import {
+  buildFfmpegExportArgs,
+  LoomVideoExportManager,
+  VideoExportValidationError,
+} from "./video-export";
 import { resolveFfmpegBinary } from "./web-design/video-hydrator";
 
 const execFileAsync = promisify(execFile);
@@ -219,4 +223,310 @@ describe("video-export", () => {
     const outStat = await stat(path.join(wsRoot, "outputs/videos/final-edit.mp4"));
     expect(outStat.size).toBeGreaterThan(500);
   }, 15_000);
+
+  it("rejects out-of-range export dimensions and non-PNG text overlays", async () => {
+    const wsRoot = await mkdtemp(path.join(os.tmpdir(), "loom-vexp-validate-"));
+    tempDirs.push(wsRoot);
+    const store = new LoomCanvasStore(() => wsRoot);
+    const manager = new LoomVideoExportManager({ canvasStore: store });
+
+    await expect(
+      manager.startJob("agent-1", {
+        outputPath: "outputs/videos/bad.mp4",
+        options: {
+          format: "mp4",
+          quality: "medium",
+          fps: 30,
+          width: 99999,
+          height: 1080,
+          includeAudio: false,
+        },
+        project: {
+          settings: { width: 1920, height: 1080, fps: 30 },
+          tracks: [{ id: "t-vid", kind: "video" }],
+          clips: [],
+        },
+      }),
+    ).rejects.toBeInstanceOf(VideoExportValidationError);
+
+    await expect(
+      manager.startJob("agent-1", {
+        outputPath: "outputs/videos/bad-overlay.mp4",
+        options: {
+          format: "mp4",
+          quality: "medium",
+          fps: 30,
+          width: 1280,
+          height: 720,
+          includeAudio: false,
+        },
+        textOverlays: { txt1: Buffer.from("not-a-png").toString("base64") },
+        project: {
+          settings: { width: 1280, height: 720, fps: 30 },
+          tracks: [{ id: "t-text", kind: "text" }],
+          clips: [
+            {
+              id: "txt1",
+              trackId: "t-text",
+              kind: "text",
+              path: "",
+              start: 0,
+              sourceIn: 0,
+              duration: 2,
+            },
+          ],
+        },
+      }),
+    ).rejects.toBeInstanceOf(VideoExportValidationError);
+  });
+
+  it("resets PTS before fade, excludes hidden video track audio, applies temperature colorbalance, and uses adelay=:all=1", () => {
+    const { args } = buildFfmpegExportArgs({
+      spec: {
+        outputPath: "outputs/videos/wysiwyg.mp4",
+        options: {
+          format: "mp4",
+          quality: "high",
+          fps: 30,
+          width: 1280,
+          height: 720,
+          includeAudio: true,
+        },
+        project: {
+          settings: { width: 1280, height: 720, fps: 30, backgroundColor: "#000000" },
+          tracks: [
+            { id: "t-vid-visible", kind: "video", hidden: false, muted: false },
+            { id: "t-vid-hidden", kind: "video", hidden: true, muted: false },
+            { id: "t-aud", kind: "audio", hidden: false, muted: false },
+          ],
+          clips: [
+            {
+              id: "v-vis",
+              trackId: "t-vid-visible",
+              kind: "video",
+              path: "vis.mp4",
+              start: 1,
+              sourceIn: 2,
+              duration: 4,
+              color: { temperature: 40 },
+              transitionIn: "fade",
+              transitionInDuration: 0.5,
+            },
+            {
+              id: "v-hid",
+              trackId: "t-vid-hidden",
+              kind: "video",
+              path: "hid.mp4",
+              start: 0,
+              sourceIn: 0,
+              duration: 4,
+            },
+            {
+              id: "a-bgm",
+              trackId: "t-aud",
+              kind: "audio",
+              path: "bgm.mp3",
+              start: 1.5,
+              sourceIn: 0,
+              duration: 3,
+            },
+          ],
+        },
+      },
+      resolvedPaths: new Map([
+        ["vis.mp4", "/tmp/ws/vis.mp4"],
+        ["hid.mp4", "/tmp/ws/hid.mp4"],
+        ["bgm.mp3", "/tmp/ws/bgm.mp3"],
+      ]),
+      hasAudioByPath: new Map([
+        ["/tmp/ws/vis.mp4", true],
+        ["/tmp/ws/hid.mp4", true],
+      ]),
+      textPngPaths: new Map(),
+      outputAbsPath: "/tmp/ws/outputs/videos/wysiwyg.mp4",
+    });
+
+    const fc = args[args.indexOf("-filter_complex") + 1]!;
+    // setpts=PTS-STARTPTS must appear BEFORE fade=t=in
+    const resetIdx = fc.indexOf("setpts=PTS-STARTPTS");
+    const fadeIdx = fc.indexOf("fade=t=in:st=0:d=0.500:alpha=1");
+    expect(resetIdx).toBeGreaterThan(-1);
+    expect(fadeIdx).toBeGreaterThan(resetIdx);
+    // colorbalance applied for temperature
+    expect(fc).toContain("colorbalance=rs=");
+    // adelay uses :all=1 instead of stereo-only delay|delay
+    expect(fc).toContain("adelay=1500:all=1");
+    expect(fc).not.toContain("adelay=1500|1500");
+    // hidden video track audio must not be included as input
+    expect(args).not.toContain("/tmp/ws/hid.mp4");
+  });
+
+  it("streams initial and terminal job snapshots via subscribeJob without polling", async () => {
+    const ffmpegBin = await resolveFfmpegBinary();
+    if (!ffmpegBin) return;
+
+    const wsRoot = await mkdtemp(path.join(os.tmpdir(), "loom-vexp-sub-"));
+    tempDirs.push(wsRoot);
+    const inputMp4 = path.join(wsRoot, "clip.mp4");
+    await execFileAsync(ffmpegBin, [
+      "-y",
+      "-f",
+      "lavfi",
+      "-i",
+      "color=c=red:s=160x90:d=0.6",
+      "-c:v",
+      "libx264",
+      "-pix_fmt",
+      "yuv420p",
+      inputMp4,
+    ]);
+
+    const store = new LoomCanvasStore(() => wsRoot);
+    const manager = new LoomVideoExportManager({ canvasStore: store });
+    const started = await manager.startJob("agent-sub", {
+      outputPath: "outputs/videos/streamed.mp4",
+      options: {
+        format: "mp4",
+        quality: "low",
+        fps: 24,
+        width: 160,
+        height: 90,
+        includeAudio: false,
+      },
+      project: {
+        settings: { width: 160, height: 90, fps: 24, backgroundColor: "#000000" },
+        tracks: [{ id: "t-v", kind: "video" }],
+        clips: [
+          {
+            id: "c1",
+            trackId: "t-v",
+            kind: "video",
+            path: "clip.mp4",
+            start: 0,
+            sourceIn: 0,
+            duration: 0.5,
+          },
+        ],
+      },
+    });
+
+    const snapshots: string[] = [];
+    const unsub = manager.subscribeJob("agent-sub", started.jobId, (snap) => {
+      snapshots.push(snap.status);
+    });
+    expect(unsub).not.toBeNull();
+    const done = await manager.waitForJob("agent-sub", started.jobId, { timeoutMs: 10_000 });
+    unsub?.();
+    expect(done?.status).toBe("complete");
+    expect(snapshots.at(-1)).toBe("complete");
+  }, 15_000);
+
+  it("skips detached audio clips from silent video files, omits audio for PNG export, and crops before flip", () => {
+    const { args } = buildFfmpegExportArgs({
+      spec: {
+        outputPath: "outputs/videos/silent-detached.mp4",
+        options: {
+          format: "mp4",
+          quality: "medium",
+          fps: 30,
+          width: 1280,
+          height: 720,
+          includeAudio: true,
+        },
+        project: {
+          settings: { width: 1280, height: 720, fps: 30, backgroundColor: "#000000" },
+          tracks: [
+            { id: "v-1", kind: "video" },
+            { id: "a-1", kind: "audio" },
+          ],
+          clips: [
+            {
+              id: "c-v",
+              trackId: "v-1",
+              kind: "video",
+              path: "silent.mp4",
+              start: 0,
+              sourceIn: 0,
+              duration: 2,
+              muted: true,
+              transform: { flipH: true },
+              crop: { left: 10, right: 0, top: 0, bottom: 0 },
+            },
+            {
+              id: "c-a",
+              trackId: "a-1",
+              kind: "audio",
+              path: "silent.mp4",
+              start: 0,
+              sourceIn: 0,
+              duration: 2,
+            },
+          ],
+        },
+      },
+      resolvedPaths: new Map([["silent.mp4", "/tmp/ws/silent.mp4"]]),
+      hasAudioByPath: new Map([["/tmp/ws/silent.mp4", false]]),
+      textPngPaths: new Map(),
+      outputAbsPath: "/tmp/ws/outputs/videos/silent-detached.mp4",
+    });
+
+    const fc = args[args.indexOf("-filter_complex") + 1]!;
+    expect(fc).not.toContain(":a]");
+    expect(args).not.toContain("[aout]");
+    expect(fc.indexOf("crop=")).toBeGreaterThan(-1);
+    expect(fc.indexOf("hflip")).toBeGreaterThan(fc.indexOf("crop="));
+
+    const pngExport = buildFfmpegExportArgs({
+      spec: {
+        outputPath: "outputs/images/frame.png",
+        options: {
+          format: "png",
+          quality: "high",
+          fps: 30,
+          width: 1280,
+          height: 720,
+          includeAudio: true,
+          stillTime: 0.5,
+        },
+        project: {
+          settings: { width: 1280, height: 720, fps: 30, backgroundColor: "#000000" },
+          tracks: [
+            { id: "v-1", kind: "video" },
+            { id: "a-1", kind: "audio" },
+          ],
+          clips: [
+            {
+              id: "c-v",
+              trackId: "v-1",
+              kind: "video",
+              path: "v.mp4",
+              start: 0,
+              sourceIn: 0,
+              duration: 2,
+            },
+            {
+              id: "c-a",
+              trackId: "a-1",
+              kind: "audio",
+              path: "bgm.mp3",
+              start: 0,
+              sourceIn: 0,
+              duration: 2,
+            },
+          ],
+        },
+      },
+      resolvedPaths: new Map([
+        ["v.mp4", "/tmp/ws/v.mp4"],
+        ["bgm.mp3", "/tmp/ws/bgm.mp3"],
+      ]),
+      hasAudioByPath: new Map([
+        ["/tmp/ws/v.mp4", true],
+        ["/tmp/ws/bgm.mp3", true],
+      ]),
+      textPngPaths: new Map(),
+      outputAbsPath: "/tmp/ws/outputs/images/frame.png",
+    });
+    expect(pngExport.args).not.toContain("/tmp/ws/bgm.mp3");
+  });
 });

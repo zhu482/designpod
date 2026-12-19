@@ -1,10 +1,9 @@
-import { useLingui } from "@lingui/react/macro";
-import { emitLoomCanvasEvent, onLoomCanvasEvent } from "@designpod/canvas-workbench/events";
 import type {
   DesignSystemAsset,
   DesignSystemAssetSummary,
   DesignSystemCaptureMode,
 } from "@designpod/canvas-contracts/design-system";
+import { emitLoomCanvasEvent, onLoomCanvasEvent } from "@designpod/canvas-workbench/events";
 import {
   Button,
   FailureStateCard,
@@ -14,8 +13,8 @@ import {
   Spinner,
   toast,
 } from "@designpod/ui-web";
+import { useLingui } from "@lingui/react/macro";
 import {
-  ArrowLeft,
   BookmarkCheck,
   BookmarkPlus,
   Compass,
@@ -32,22 +31,14 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import {
-  memo,
-  startTransition,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useConfirm } from "../../components/ConfirmDialog";
-import type { MiniSpecimenPalette } from "../../components/design-system/DesignSystemVisualizerCard";
 import {
-  DesignSystemMiniScreen,
-  DesignSystemVisualizerCard,
-} from "../../components/design-system/DesignSystemVisualizerCard";
+  DesignSystemDetailModal,
+  resolveDesignSystemPrimaryVisualUrl,
+} from "../../components/design-system/DesignSystemDetailModal";
+import type { MiniSpecimenPalette } from "../../components/design-system/DesignSystemVisualizerCard";
+import { DesignSystemMiniScreen } from "../../components/design-system/DesignSystemVisualizerCard";
 import type { DesignSystemFilterState } from "../../components/design-system/design-system-filters";
 import {
   EMPTY_DESIGN_SYSTEM_FILTERS,
@@ -250,9 +241,7 @@ const DesignSystemGalleryCard = memo(function DesignSystemGalleryCard({
             <GalleryCardIconButton
               disabled={isAdopting}
               title={
-                isAdopted
-                  ? t`Saved to Library (click to save another copy)`
-                  : t`Save to my Library`
+                isAdopted ? t`Saved to Library (click to save another copy)` : t`Save to my Library`
               }
               ariaLabel={t`Save ${item.name} to Library`}
               onClick={() => onAdoptToLibrary(item)}
@@ -414,11 +403,13 @@ export function LoomDesignAssetsView({
   const [visibleCount, setVisibleCount] = useState(GALLERY_PAGE_SIZE);
   const rootContainerRef = useRef<HTMLDivElement>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
-  const savedScrollTopRef = useRef<number | null>(null);
-  const prevSelectedIdRef = useRef<string | null>(null);
   const detailRequestSeqRef = useRef(0);
+  const detailCacheRef = useRef<Map<string, DesignSystemAsset>>(new Map());
+  const assetsRef = useRef<readonly DesignSystemAssetSummary[]>([]);
+  assetsRef.current = assets;
   const filterInitRef = useRef(false);
 
+  const [selectedSummary, setSelectedSummary] = useState<DesignSystemAssetSummary | null>(null);
   const [selectedAsset, setSelectedAsset] = useState<DesignSystemAsset | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [adoptingId, setAdoptingId] = useState<string | null>(null);
@@ -593,18 +584,36 @@ export function LoomDesignAssetsView({
     [loadList, t],
   );
 
+  const closeDetail = useCallback(() => {
+    detailRequestSeqRef.current += 1;
+    setSelectedSummary(null);
+    setSelectedAsset(null);
+    setLoadingDetail(false);
+  }, []);
+
   const openDetail = useCallback(
-    async (id: string) => {
-      if (!selectedAssetRef.current) {
-        const scroller = findScrollContainer(rootContainerRef.current);
-        savedScrollTopRef.current = scroller ? scroller.scrollTop : window.scrollY;
-      }
+    async (id: string, summaryOverride?: DesignSystemAssetSummary) => {
       const seq = ++detailRequestSeqRef.current;
+      const summary = summaryOverride ?? assetsRef.current.find((a) => a.id === id) ?? null;
+      if (summary) {
+        setSelectedSummary(summary);
+      }
+      const cached = detailCacheRef.current.get(id);
+      if (cached) {
+        setSelectedAsset(cached);
+        setLoadingDetail(false);
+        return;
+      }
       setLoadingDetail(true);
       setError(null);
       try {
         const res = await loomDesignSystemsApi.get(id);
         if (seq !== detailRequestSeqRef.current) return;
+        if (detailCacheRef.current.size > 60) {
+          const oldest = detailCacheRef.current.keys().next().value;
+          if (oldest) detailCacheRef.current.delete(oldest);
+        }
+        detailCacheRef.current.set(id, res.asset);
         setSelectedAsset(res.asset);
       } catch (err) {
         if (seq !== detailRequestSeqRef.current) return;
@@ -652,64 +661,37 @@ export function LoomDesignAssetsView({
       filterInitRef.current = true;
       return;
     }
-    savedScrollTopRef.current = null;
+    setSelectedSummary((prev) => (prev ? null : prev));
     setSelectedAsset((prev) => (prev ? null : prev));
     const scroller = findScrollContainer(rootContainerRef.current);
     if (scroller) scroller.scrollTop = 0;
   }, [scope, sourceFilter, mergedFilters, effectiveTagFilter, effectiveQuery]);
 
-  useLayoutEffect(() => {
-    const prevId = prevSelectedIdRef.current;
-    const nextId = selectedAsset?.id ?? null;
-    prevSelectedIdRef.current = nextId;
+  const activeModalId = selectedSummary?.id ?? selectedAsset?.id ?? null;
+  const selectedFilteredIndex = useMemo(() => {
+    if (!activeModalId) return -1;
+    return filtered.findIndex((item) => item.id === activeModalId);
+  }, [activeModalId, filtered]);
 
-    const scroller = findScrollContainer(rootContainerRef.current);
+  const prevDetailItem = useMemo(() => {
+    if (filtered.length <= 1 || selectedFilteredIndex < 0) return null;
+    const prevIdx = selectedFilteredIndex > 0 ? selectedFilteredIndex - 1 : filtered.length - 1;
+    return filtered[prevIdx] ?? null;
+  }, [filtered, selectedFilteredIndex]);
 
-    if (!prevId && nextId) {
-      if (scroller) {
-        scroller.scrollTop = 0;
-      } else {
-        window.scrollTo({ top: 0, behavior: "auto" });
-      }
-      return undefined;
-    }
+  const nextDetailItem = useMemo(() => {
+    if (filtered.length <= 1 || selectedFilteredIndex < 0) return null;
+    const nextIdx = selectedFilteredIndex < filtered.length - 1 ? selectedFilteredIndex + 1 : 0;
+    return filtered[nextIdx] ?? null;
+  }, [filtered, selectedFilteredIndex]);
 
-    if (prevId && !nextId && savedScrollTopRef.current !== null) {
-      const targetTop = savedScrollTopRef.current;
-      savedScrollTopRef.current = null;
-      const applyScroll = () => {
-        const currentScroller = findScrollContainer(rootContainerRef.current);
-        if (currentScroller) {
-          currentScroller.scrollTop = targetTop;
-        } else {
-          window.scrollTo({ top: targetTop, behavior: "auto" });
-        }
-      };
-      applyScroll();
-      const rafId = window.requestAnimationFrame(applyScroll);
-      return () => window.cancelAnimationFrame(rafId);
-    }
-    return undefined;
-  }, [selectedAsset]);
+  const handlePrevDetail = useCallback(() => {
+    if (prevDetailItem) void openDetail(prevDetailItem.id, prevDetailItem);
+  }, [openDetail, prevDetailItem]);
 
-  useEffect(() => {
-    if (!selectedAsset || showCreateModal) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
-      ) {
-        return;
-      }
-      if (document.querySelector('[role="dialog"]')) return;
-      e.preventDefault();
-      setSelectedAsset(null);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selectedAsset, showCreateModal]);
+  const handleNextDetail = useCallback(() => {
+    if (nextDetailItem) void openDetail(nextDetailItem.id, nextDetailItem);
+  }, [nextDetailItem, openDetail]);
 
   const visibleItems = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount]);
   const hasMore = visibleCount < filtered.length;
@@ -718,7 +700,7 @@ export function LoomDesignAssetsView({
   filteredLengthRef.current = filtered.length;
 
   useEffect(() => {
-    if (!hasMore || loading || loadingDetail || selectedAsset) return;
+    if (!hasMore || loading || loadingDetail || activeModalId) return;
     const node = loadMoreRef.current;
     if (!node) return;
 
@@ -791,25 +773,22 @@ export function LoomDesignAssetsView({
   const handleDelete = useCallback(
     async (item: { id: string; name: string; isPreset: boolean }) => {
       if (deletingIdRef.current) return;
-      const allowPresetDelete = scope === "market";
-      if (item.isPreset && !allowPresetDelete) {
+      if (item.isPreset || scope === "market") {
         setError(t`Official featured presets are protected and cannot be deleted directly.`);
         return;
       }
       const ok = await confirm({
         title: t`Delete design system "${item.name}"?`,
-        description: item.isPreset
-          ? t`This will remove the featured preset from the market and add it to the server sync deletion list. This cannot be undone.`
-          : t`This will permanently remove the design system and its version history. This cannot be undone.`,
+        description: t`This will permanently remove the design system and its version history. This cannot be undone.`,
         confirmLabel: t`Delete`,
       });
       if (!ok) return;
       setDeletingId(item.id);
       setError(null);
       try {
-        await loomDesignSystemsApi.remove(item.id, item.isPreset && allowPresetDelete);
-        if (selectedAssetRef.current?.id === item.id) setSelectedAsset(null);
-        // Update list in-place to preserve exact scroll position during rapid manual curation!
+        await loomDesignSystemsApi.remove(item.id, false);
+        if (selectedAssetRef.current?.id === item.id) closeDetail();
+        detailCacheRef.current.delete(item.id);
         setAssets((prev) => {
           const next = prev.filter((a) => a.id !== item.id);
           if (!isTestMode) {
@@ -820,13 +799,9 @@ export function LoomDesignAssetsView({
         });
         emitLoomCanvasEvent("loom:design-systems-updated", {
           assetId: item.id,
-          action: item.isPreset ? "market-delete" : "delete",
+          action: "delete",
         });
-        toast.success(
-          item.isPreset
-            ? t`Deleted "${item.name}" (added to server sync deletion list)`
-            : t`Deleted design system "${item.name}"`,
-        );
+        toast.success(t`Deleted design system "${item.name}"`);
       } catch (err) {
         setError(err instanceof Error ? err.message : t`Failed to delete design system`);
       } finally {
@@ -860,19 +835,6 @@ export function LoomDesignAssetsView({
     },
     [handleDelete],
   );
-
-  async function handleRollback(versionId: string) {
-    if (!selectedAsset) return;
-    setError(null);
-    try {
-      const res = await loomDesignSystemsApi.rollback(selectedAsset.id, versionId);
-      setSelectedAsset(res.asset);
-      await loadList(false, true);
-      toast.success(t`Rolled back to version ${versionId}`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t`Failed to roll back version`);
-    }
-  }
 
   function resetCreateModal() {
     setCreateName("");
@@ -936,7 +898,6 @@ export function LoomDesignAssetsView({
       cachedDesignSystemsList = null;
       emitLoomCanvasEvent("loom:design-systems-updated", { assetId: created.id });
       await loadList(false, true);
-      savedScrollTopRef.current = 0;
       setSelectedAsset(created);
       if (wasDeepRequested && extractedDepth !== "full") {
         toast.warning(
@@ -956,7 +917,6 @@ export function LoomDesignAssetsView({
     }
   }
 
-  // Keep gallery grid mounted (hidden) while Detail View is active so returning restores exact scroll & cached images instantly
   return (
     <div
       ref={rootContainerRef}
@@ -966,84 +926,56 @@ export function LoomDesignAssetsView({
           : "rk-scroll flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-5"
       }
     >
-      {/* Detail View (Refero Editorial Detail Layout) */}
-      {selectedAsset ? (
-        <div className="flex flex-col">
-          <div className="mx-auto mb-3 flex w-full max-w-[1160px] items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={() => setSelectedAsset(null)}
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-body-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <ArrowLeft className="size-3.5" />
-              <span>
-                {scope === "market"
-                  ? t`Back to design system market`
-                  : scope === "library"
-                    ? t`Back to my design systems`
-                    : t`Back to all design systems`}
-              </span>
-            </button>
+      {/* Unified Detail Modal (matches Visual Gallery & Web Inspiration modals) */}
+      <DesignSystemDetailModal
+        summary={selectedSummary}
+        asset={selectedAsset}
+        showSaveToLibrary={Boolean((selectedSummary ?? selectedAsset)?.isPreset)}
+        isAdopted={Boolean(
+          (selectedSummary ?? selectedAsset) &&
+            adoptedNameSet.has((selectedSummary ?? selectedAsset)!.name.trim().toLowerCase()),
+        )}
+        isAdopting={Boolean(activeModalId && adoptingId === activeModalId)}
+        prevVisualUrl={
+          prevDetailItem ? resolveDesignSystemPrimaryVisualUrl(prevDetailItem) : undefined
+        }
+        nextVisualUrl={
+          nextDetailItem ? resolveDesignSystemPrimaryVisualUrl(nextDetailItem) : undefined
+        }
+        onClose={closeDetail}
+        onPrev={prevDetailItem ? handlePrevDetail : undefined}
+        onNext={nextDetailItem ? handleNextDetail : undefined}
+        onSelectSimilar={(id, sim) => void openDetail(id, sim)}
+        onSelectTag={(tag) => {
+          closeDetail();
+          if (onSelectTag) {
+            onSelectTag(tag);
+          } else {
+            setQuery(tag);
+          }
+        }}
+        onSaveToLibrary={
+          (selectedSummary ?? selectedAsset)?.isPreset
+            ? () => void handleAdoptToLibrary((selectedSummary ?? selectedAsset)!)
+            : undefined
+        }
+        onUseInChat={
+          (selectedSummary ?? selectedAsset) && onUseInChat
+            ? () => onUseInChat((selectedSummary ?? selectedAsset)!)
+            : undefined
+        }
+        onExport={activeModalId ? () => void handleExport(activeModalId) : undefined}
+        onDelete={
+          (selectedSummary ?? selectedAsset) &&
+          scope !== "market" &&
+          !(selectedSummary ?? selectedAsset)!.isPreset
+            ? () => void handleDelete((selectedSummary ?? selectedAsset)!)
+            : undefined
+        }
+      />
 
-            {selectedAsset.isPreset ? (
-              <button
-                type="button"
-                disabled={adoptingId === selectedAsset.id}
-                onClick={() => void handleAdoptToLibrary(selectedAsset)}
-                className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-4 text-body-sm font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 disabled:opacity-60"
-              >
-                {adoptingId === selectedAsset.id ? (
-                  <LoaderCircle className="size-3.5 animate-spin" />
-                ) : adoptedNameSet.has(selectedAsset.name.trim().toLowerCase()) ? (
-                  <BookmarkCheck className="size-3.5" />
-                ) : (
-                  <BookmarkPlus className="size-3.5" />
-                )}
-                <span>
-                  {adoptingId === selectedAsset.id
-                    ? t`Saving…`
-                    : adoptedNameSet.has(selectedAsset.name.trim().toLowerCase())
-                      ? t`Save another copy to Library`
-                      : t`Save to Library`}
-                </span>
-              </button>
-            ) : null}
-          </div>
-
-          {error ? (
-            <FailureStateCard
-              variant="bar"
-              className="mx-auto mb-4 w-full max-w-[1160px]"
-              error={error}
-              reason={humanizeUiError(error)}
-              onDismiss={() => setError(null)}
-            />
-          ) : null}
-
-          <DesignSystemVisualizerCard
-            asset={selectedAsset}
-            allowDeletePreset={scope === "market"}
-            onUseInChat={onUseInChat ? () => onUseInChat(selectedAsset) : undefined}
-            onSelectTag={(tag) => {
-              setSelectedAsset(null);
-              if (onSelectTag) {
-                onSelectTag(tag);
-              } else {
-                setQuery(tag);
-              }
-            }}
-            onRollbackVersion={handleRollback}
-            onExport={() => void handleExport(selectedAsset.id)}
-            onDelete={() => void handleDelete(selectedAsset)}
-          />
-        </div>
-      ) : null}
-
-      {/* Refero-Style Gallery Grid View (stays mounted while detail is open to preserve scroll position) */}
-      <div
-        className={selectedAsset ? "hidden" : "flex min-h-0 flex-1 flex-col"}
-        aria-hidden={selectedAsset ? true : undefined}
-      >
+      {/* Gallery Grid View (stays visible behind modal so scroll position never shifts) */}
+      <div className="flex min-h-0 flex-1 flex-col">
         {/* Clean Top Controls Bar */}
         {!hideToolbar ? (
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3">

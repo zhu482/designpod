@@ -1,8 +1,8 @@
+import { taxonomyToSearchTerms } from "@designpod/canvas-contracts/asset-taxonomy";
 import type {
   LoomPersonalAsset,
   LoomPersonalAssetAnalysisKind,
   LoomPersonalAssetAnalysisState,
-  LoomPersonalAssetKind,
 } from "@designpod/canvas-contracts/ipc";
 import type {
   LibraryGraphLineageData,
@@ -12,163 +12,54 @@ import {
   classifyLibraryModality,
   classifyLibrarySubkind,
   DESIGNPOD_LIBRARY_MODALITY_FILTERS,
+  inferPersonalAssetKind,
+  isPersonalAssetPendingAutoSummary,
+  isUnorganizedPersonalAsset,
+  matchesPersonalAssetSearch,
   resolvePersonalAssetBotId as resolvePersonalAssetBotIdFromIds,
 } from "@designpod/canvas-contracts/library";
-import { StaticHtmlThumb } from "@designpod/canvas-host/workspace";
 import { onLoomCanvasEvent } from "@designpod/canvas-workbench/events";
 import type { Bot } from "@designpod/contracts";
-import { BotAvatar, Checkbox, humanizeUiError, ListSearchInput, toast } from "@designpod/ui-web";
-import type { MessageDescriptor } from "@lingui/core";
-import { t as coreT, msg } from "@lingui/core/macro";
+import { humanizeUiError, toast } from "@designpod/ui-web";
+import { t as coreT } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import {
-  AudioLines,
-  Check,
   CheckSquare,
-  Clock,
-  Film,
-  Globe,
-  Inbox,
   LayoutGrid,
   List,
   LoaderCircle,
   MessageSquare,
-  Monitor,
-  Ellipsis as MoreHorizontal,
-  Package,
-  Pause,
-  Play,
   PlusSquare,
-  Scissors,
-  Search,
-  Sparkles,
-  Star,
   Trash2,
   Upload,
   Waypoints,
-  Workflow,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useConfirm } from "../../../components/ConfirmDialog";
 import { loomDesignSystemsApi, loomPersonalAssetsApi } from "../../../lib/loom/loom-api-client";
+import { subscribePersonalAssetsChanged } from "../../../lib/query/space-changes";
+import { useEventListener } from "../../../lib/use-event-listener";
 import { LoomDesignAssetsView } from "../../space/LoomDesignAssetsView";
 import { ShellTopBarSlot } from "../shell-topbar-context";
-import type { LibraryItem, LibraryModality } from "./LoomLibraryDetailModal";
-import { formatLibraryBytes, LoomLibraryDetailModal } from "./LoomLibraryDetailModal";
+import type { LibraryItem } from "./LoomLibraryDetailModal";
+import { LoomLibraryDetailModal } from "./LoomLibraryDetailModal";
 import { LoomLibraryGraphView } from "./LoomLibraryGraphView";
+import { LibraryAssetCard } from "./library/LibraryAssetCard";
+import type { LibraryListGroup } from "./library/LibraryListView";
+import { LibraryListView } from "./library/LibraryListView";
+import { LibrarySidebar } from "./library/LibrarySidebar";
+import { LoomLibrarySummaryPopover } from "./library/LoomLibrarySummaryPopover";
+import type { CollectionFilter, LibraryViewMode } from "./library/library-helpers";
+import {
+  extFromName,
+  formatDateBucketLabel,
+  LIBRARY_PAGE_SIZE,
+  MODALITY_FILTER_LABELS,
+} from "./library/library-helpers";
 
-type LibraryViewMode = "masonry" | "list" | "graph";
-type CollectionFilter = "all" | "recent" | "starred" | "unarchived";
-
-function inferUploadKind(file: File): LoomPersonalAssetKind {
-  const lower = file.name.toLowerCase();
-  if (file.type.startsWith("image/")) return "image";
-  if (file.type.startsWith("video/") || /\.(timeline|video-edit)\.json$/i.test(lower))
-    return "video";
-  if (file.type.startsWith("audio/")) return "audio";
-  if (/\.storyboard\.json$/i.test(lower)) return "script";
-  if (
-    /\.(pptx?|key|odp|ppt\.html)$/i.test(lower) ||
-    (/\.html?$/i.test(lower) && /(ppt|deck|slide|presentation)/i.test(lower))
-  ) {
-    return "slides";
-  }
-  if (file.type === "text/html" || /\.html?$/i.test(lower)) return "webpage";
-  if (
-    file.type.startsWith("text/") ||
-    /\.(md|txt|json|csv|tsv|log|ts|tsx|js|py|css)$/i.test(lower)
-  ) {
-    return "text";
-  }
-  return "file";
-}
-
-function fileToBase64(file: File): Promise<string> {
-  return file.arrayBuffer().then((buffer) => {
-    const bytes = new Uint8Array(buffer);
-    let binary = "";
-    const chunk = 0x8000;
-    for (let i = 0; i < bytes.length; i += chunk) {
-      binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-    }
-    return btoa(binary);
-  });
-}
-
-function extFromName(name: string, mime: string): string {
-  const m = /\.([a-zA-Z0-9]{1,8})$/.exec(name.trim());
-  if (m?.[1]) return m[1].toUpperCase();
-  if (mime.includes("png")) return "PNG";
-  if (mime.includes("jpeg") || mime.includes("jpg")) return "JPG";
-  if (mime.includes("webp")) return "WEBP";
-  if (mime.includes("pdf")) return "PDF";
-  if (mime.includes("markdown")) return "MD";
-  if (mime.includes("csv") || mime.includes("spreadsheet")) return "XLSX";
-  if (mime.includes("mpeg") || mime.includes("mp3")) return "MP3";
-  if (mime.includes("wav")) return "WAV";
-  if (mime.includes("mp4")) return "MP4";
-  return "FILE";
-}
-
-function formatDateBucketLabel(ms: number): string {
-  const d = new Date(ms);
-  const now = new Date();
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const diffDays = Math.round((todayStart - dayStart) / 86_400_000);
-  if (diffDays === 0) return coreT`Today`;
-  if (diffDays === 1) return coreT`Yesterday`;
-  if (d.getFullYear() === now.getFullYear()) {
-    return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-  }
-  return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
-}
-
-function formatTimeHHmm(ms: number): string {
-  const d = new Date(ms);
-  const hh = String(d.getHours()).padStart(2, "0");
-  const mm = String(d.getMinutes()).padStart(2, "0");
-  return `${hh}:${mm}`;
-}
-
-function getFileExtBadge(item: LibraryItem): string {
-  if (item.extLabel && item.extLabel !== "FILE") return item.extLabel;
-  switch (item.modality) {
-    case "doc":
-      return coreT`Text`;
-    case "audio":
-      return coreT`Audio`;
-    case "table":
-      return coreT`Table`;
-    case "code":
-      return coreT`Code`;
-    case "video":
-      return item.subkind === "clip" ? coreT`Clip` : coreT`Video`;
-    case "webpage":
-      return coreT`Web`;
-    case "presentation":
-      return "PPT";
-    case "whiteboard":
-      return coreT`Board`;
-    default:
-      return coreT`File`;
-  }
-}
-
-const MODALITY_FILTER_LABELS: Partial<Record<LibraryModalityFilter, MessageDescriptor>> = {
-  all: msg`All`,
-  image: msg`Images`,
-  video: msg`Videos`,
-  webpage: msg`Webpages`,
-  presentation: msg`Slides`,
-  whiteboard: msg`Whiteboards`,
-  doc: msg`Docs`,
-  audio: msg`Audio`,
-  table: msg`Tables`,
-  code: msg`Code`,
-  "design-systems": msg`Design Specs`,
-};
+type LibraryModalityFilter = LoomLibraryModalityFilter;
+const MODALITY_FILTERS = DESIGNPOD_LIBRARY_MODALITY_FILTERS;
 
 function resolvePersonalAssetBotId(asset: LoomPersonalAsset, bots: readonly Bot[]): string | null {
   return resolvePersonalAssetBotIdFromIds(
@@ -176,10 +67,6 @@ function resolvePersonalAssetBotId(asset: LoomPersonalAsset, bots: readonly Bot[
     bots.map((b) => b.id),
   );
 }
-
-type LibraryModalityFilter = LoomLibraryModalityFilter;
-
-const MODALITY_FILTERS = DESIGNPOD_LIBRARY_MODALITY_FILTERS;
 
 export function LoomLibraryView({
   active = true,
@@ -207,6 +94,7 @@ export function LoomLibraryView({
   const [modalityFilter, setModalityFilter] = useState<LibraryModalityFilter>("all");
   const [designSystemCount, setDesignSystemCount] = useState<number>(0);
   const [searchQuery, setSearchQuery] = useState("");
+  const [renderLimit, setRenderLimit] = useState<number>(LIBRARY_PAGE_SIZE);
 
   const [personalAssets, setPersonalAssets] = useState<readonly LoomPersonalAsset[]>([]);
   const [analysisStates, setAnalysisStates] = useState<
@@ -226,6 +114,7 @@ export function LoomLibraryView({
   const [playingAudioKey, setPlayingAudioKey] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const uploadInputRef = useRef<HTMLInputElement>(null);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
 
   const showToast = useCallback((msgText: string) => {
     if (/fail|error|unable|timeout|失败|错误|异常|未能|超时|无法/i.test(msgText)) {
@@ -279,52 +168,83 @@ export function LoomLibraryView({
     wasActiveRef.current = active;
   }, [active, loadPersonalAssets]);
 
-  useEffect(() => {
-    const onChanged = () => {
+  useEventListener(
+    typeof window !== "undefined" ? (window as EventTarget) : null,
+    "loom:personal-assets-changed",
+    () => {
       void loadPersonalAssets(true);
-    };
-    window.addEventListener("loom:personal-assets-changed", onChanged);
-    return () => window.removeEventListener("loom:personal-assets-changed", onChanged);
-  }, [loadPersonalAssets]);
+    },
+  );
+
+  useEventListener(active && typeof window !== "undefined" ? window : null, "focus", () => {
+    void loadPersonalAssets(true);
+  });
 
   useEffect(() => {
-    if (!active) return;
-    const onFocus = () => {
+    if (!active) return undefined;
+    return subscribePersonalAssetsChanged(() => {
       void loadPersonalAssets(true);
-    };
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
+    });
   }, [active, loadPersonalAssets]);
 
-  const activeAnalysisCount = useMemo(
-    () =>
-      Object.values(analysisStates).filter(
-        (s) =>
-          s.metadataStatus === "queued" ||
-          s.metadataStatus === "running" ||
-          s.promptStatus === "queued" ||
-          s.promptStatus === "running",
-      ).length,
-    [analysisStates],
-  );
-
-  const unanalyzedPersonalCount = useMemo(
-    () =>
-      personalAssets.filter(
-        (a) =>
-          !a.description?.trim() && a.tags.length === 0 && (!a.aiTags || a.aiTags.length === 0),
-      ).length,
-    [personalAssets],
-  );
+  useEffect(() => {
+    let mounted = true;
+    const refreshPersonalDesignSystemCount = () => {
+      void loomDesignSystemsApi
+        .list()
+        .then((res) => {
+          if (mounted) {
+            setDesignSystemCount(res.assets.filter((a) => !a.isPreset).length);
+          }
+        })
+        .catch(() => {});
+    };
+    refreshPersonalDesignSystemCount();
+    const unsubscribe = onLoomCanvasEvent(
+      "loom:design-systems-updated",
+      refreshPersonalDesignSystemCount,
+    );
+    return () => {
+      mounted = false;
+      unsubscribe();
+    };
+  }, []);
 
   useEffect(() => {
-    if (!active || activeAnalysisCount <= 0) return undefined;
-    const timer = window.setInterval(() => {
-      if (typeof document !== "undefined" && document.hidden) return;
-      void loadPersonalAssets(true);
-    }, 2500);
-    return () => window.clearInterval(timer);
-  }, [active, activeAnalysisCount, loadPersonalAssets]);
+    return () => {
+      audioRef.current?.pause();
+    };
+  }, []);
+
+  const analysisSummary = useMemo(() => {
+    let activeCount = 0;
+    let pendingCount = 0;
+    let failedCount = 0;
+    let latestError: string | undefined;
+    let latestErrorAt = -1;
+
+    for (const asset of personalAssets) {
+      const state = analysisStates[asset.id];
+      const metadataActive =
+        state?.metadataStatus === "queued" || state?.metadataStatus === "running";
+      const promptActive = state?.promptStatus === "queued" || state?.promptStatus === "running";
+      if (metadataActive || promptActive) {
+        activeCount += 1;
+      } else if (isPersonalAssetPendingAutoSummary(asset)) {
+        pendingCount += 1;
+      }
+      if (state?.metadataStatus === "failed") {
+        failedCount += 1;
+        const ts = state.updatedAt ?? 0;
+        if (state.metadataError && ts >= latestErrorAt) {
+          latestError = state.metadataError;
+          latestErrorAt = ts;
+        }
+      }
+    }
+
+    return { activeCount, pendingCount, failedCount, latestError };
+  }, [analysisStates, personalAssets]);
 
   const botsById = useMemo(() => new Map(bots.map((b) => [b.id, b])), [bots]);
 
@@ -359,7 +279,7 @@ export function LoomLibraryView({
         modality,
         ...(subkind ? { subkind } : {}),
         sizeBytes: latest?.size ?? 0,
-        createdAtMs: asset.updatedAt || asset.createdAt,
+        createdAtMs: asset.createdAt || asset.updatedAt,
         botId: resolvePersonalAssetBotId(asset, bots),
         spaceId: asset.spaceId ?? null,
         tags: mergedTags,
@@ -379,11 +299,7 @@ export function LoomLibraryView({
     [activeItemKey, allItems],
   );
 
-  const isStarred = useCallback(
-    (item: LibraryItem) =>
-      Boolean(item.personalAsset?.favorite) || (item.rating !== null && item.rating >= 4),
-    [],
-  );
+  const isStarred = useCallback((item: LibraryItem) => Boolean(item.personalAsset?.favorite), []);
 
   const toggleStar = useCallback(
     (item: LibraryItem) => {
@@ -415,41 +331,38 @@ export function LoomLibraryView({
     return allItems.filter((item) => {
       if (collection === "recent" && now - item.createdAtMs > sevenDaysMs) return false;
       if (collection === "starred" && !isStarred(item)) return false;
-      if (collection === "unarchived" && item.spaceId) return false;
+      if (
+        collection === "unorganized" &&
+        !isUnorganizedPersonalAsset({
+          botId: item.botId,
+          projectId: item.personalAsset?.source?.projectId,
+          tags: item.personalAsset?.tags,
+          aiTags: item.personalAsset?.aiTags,
+        })
+      ) {
+        return false;
+      }
       if (selectedBotId && item.botId !== selectedBotId) return false;
       if (q) {
-        const hit =
-          item.name.toLowerCase().includes(q) ||
-          item.description.toLowerCase().includes(q) ||
-          item.tags.some((t) => t.toLowerCase().includes(q));
+        const asset = item.personalAsset;
+        const hit = matchesPersonalAssetSearch(
+          {
+            name: item.name,
+            description: item.description,
+            tags: item.tags,
+            aiTags: asset?.aiTags,
+            style: item.style ?? asset?.style,
+            usage: item.usage ?? asset?.usage,
+            ocrText: asset?.ocrText,
+            extraTerms: asset?.taxonomy ? taxonomyToSearchTerms(asset.taxonomy) : undefined,
+          },
+          q,
+        );
         if (!hit) return false;
       }
       return true;
     });
   }, [allItems, collection, isStarred, searchQuery, selectedBotId]);
-
-  useEffect(() => {
-    let mounted = true;
-    const refreshPersonalDesignSystemCount = () => {
-      void loomDesignSystemsApi
-        .list()
-        .then((res) => {
-          if (mounted) {
-            setDesignSystemCount(res.assets.filter((a) => !a.isPreset).length);
-          }
-        })
-        .catch(() => {});
-    };
-    refreshPersonalDesignSystemCount();
-    const unsubscribe = onLoomCanvasEvent(
-      "loom:design-systems-updated",
-      refreshPersonalDesignSystemCount,
-    );
-    return () => {
-      mounted = false;
-      unsubscribe();
-    };
-  }, []);
 
   const modalityCounts = useMemo(() => {
     const counts: Record<LibraryModalityFilter, number> = {
@@ -474,17 +387,44 @@ export function LoomLibraryView({
     return collectionFiltered.filter((item) => item.modality === modalityFilter);
   }, [collectionFiltered, modalityFilter]);
 
+  useEffect(() => {
+    setRenderLimit(LIBRARY_PAGE_SIZE);
+  }, [collection, selectedBotId, modalityFilter, searchQuery, viewMode]);
+
+  const renderedItems = useMemo(
+    () => visibleItems.slice(0, renderLimit),
+    [renderLimit, visibleItems],
+  );
+  const remainingCount = visibleItems.length - renderedItems.length;
+  const hasMoreItems = remainingCount > 0;
+
+  useEffect(() => {
+    if (!hasMoreItems || viewMode === "graph" || modalityFilter === "design-systems") return;
+    const sentinel = loadMoreRef.current;
+    if (!sentinel || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setRenderLimit((prev) => prev + LIBRARY_PAGE_SIZE);
+        }
+      },
+      { rootMargin: "320px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMoreItems, modalityFilter, viewMode]);
+
   const masonryColumns = useMemo(() => {
     const cols: [LibraryItem[], LibraryItem[], LibraryItem[], LibraryItem[]] = [[], [], [], []];
-    visibleItems.forEach((item, idx) => {
+    renderedItems.forEach((item, idx) => {
       cols[idx % 4]!.push(item);
     });
     return cols;
-  }, [visibleItems]);
+  }, [renderedItems]);
 
-  const groupedListItems = useMemo(() => {
+  const groupedListItems = useMemo<LibraryListGroup[]>(() => {
     const groups: Array<{ label: string; items: LibraryItem[] }> = [];
-    for (const item of visibleItems) {
+    for (const item of renderedItems) {
       const label = formatDateBucketLabel(item.createdAtMs);
       const last = groups[groups.length - 1];
       if (last && last.label === label) {
@@ -494,34 +434,41 @@ export function LoomLibraryView({
       }
     }
     return groups;
-  }, [visibleItems]);
+  }, [renderedItems]);
 
   const stats = useMemo(() => {
     const now = Date.now();
     const sevenDaysMs = 7 * 86_400_000;
     let recent = 0;
-    let unarchived = 0;
+    let starred = 0;
+    let unorganized = 0;
     const byBot = new Map<string, number>();
     for (const item of allItems) {
       if (now - item.createdAtMs <= sevenDaysMs) recent += 1;
-      if (!item.spaceId) unarchived += 1;
+      if (isStarred(item)) starred += 1;
+      if (
+        isUnorganizedPersonalAsset({
+          botId: item.botId,
+          projectId: item.personalAsset?.source?.projectId,
+          tags: item.personalAsset?.tags,
+          aiTags: item.personalAsset?.aiTags,
+        })
+      ) {
+        unorganized += 1;
+      }
       if (item.botId) byBot.set(item.botId, (byBot.get(item.botId) ?? 0) + 1);
     }
-    return { total: allItems.length, recent, unarchived, byBot };
-  }, [allItems]);
+    return { total: allItems.length, recent, starred, unorganized, byBot };
+  }, [allItems, isStarred]);
 
   const handleUpload = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     setUploading(true);
     try {
       for (const file of Array.from(files)) {
-        const base64 = await fileToBase64(file);
-        await loomPersonalAssetsApi.create({
+        await loomPersonalAssetsApi.uploadFile(file, {
           name: file.name,
-          kind: inferUploadKind(file),
-          filename: file.name,
-          mime: file.type || "application/octet-stream",
-          base64,
+          kind: inferPersonalAssetKind(file.name, file.type || ""),
           skipAutoAnalyze: !autoAnalyzeOnSave,
         });
       }
@@ -550,14 +497,16 @@ export function LoomLibraryView({
     }
   };
 
-  const handleAnalyzePending = async () => {
+  const handleAnalyzePending = async (mode: "pending" | "failed" = "pending") => {
     try {
-      const res = await loomPersonalAssetsApi.analyzePending();
+      const res = await loomPersonalAssetsApi.analyzePending({ mode });
       await loadPersonalAssets(true);
       showToast(
         res.queued > 0
           ? t`Queued ${res.queued} asset(s) for AI analysis`
-          : t`All assets are already analyzed`,
+          : mode === "failed"
+            ? t`No failed summaries to retry`
+            : t`All assets are already analyzed`,
       );
     } catch (err) {
       showToast(err instanceof Error ? err.message : t`Failed to start AI analysis`);
@@ -605,514 +554,43 @@ export function LoomLibraryView({
     showToast(t`Deleted ${targets.length} asset(s)`);
   };
 
-  const toggleSelectKey = (key: string) => {
+  const toggleSelectKey = useCallback((key: string) => {
     setSelectedKeys((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
       else next.add(key);
       return next;
     });
-  };
-
-  const handleToggleAudio = (item: LibraryItem) => {
-    if (!item.previewUrl) {
-      setActiveItem(item);
-      return;
-    }
-    if (playingAudioKey === item.key) {
-      audioRef.current?.pause();
-      setPlayingAudioKey(null);
-      return;
-    }
-    if (audioRef.current) audioRef.current.pause();
-    const audio = new Audio(item.previewUrl);
-    audioRef.current = audio;
-    audio.onended = () => setPlayingAudioKey(null);
-    void audio.play().catch(() => setPlayingAudioKey(null));
-    setPlayingAudioKey(item.key);
-  };
-
-  useEffect(() => {
-    return () => {
-      audioRef.current?.pause();
-    };
   }, []);
 
-  const renderCard = (item: LibraryItem) => {
-    const isChecked = selectedKeys.has(item.key);
-    const cardSelectOverlay = batchMode ? (
-      <button
-        type="button"
-        aria-label={t`Select ${item.name}`}
-        onClick={(e) => {
-          e.stopPropagation();
-          toggleSelectKey(item.key);
-        }}
-        className={`absolute left-2.5 top-2.5 z-20 flex size-6 items-center justify-center rounded-full border shadow-xs transition-colors ${
-          isChecked
-            ? "border-primary bg-primary text-primary-foreground"
-            : "border-white/80 bg-card/90 text-muted-foreground"
-        }`}
-      >
-        {isChecked ? <Check className="size-3.5" /> : null}
-      </button>
-    ) : null;
+  const handleActivateItem = useCallback(
+    (item: LibraryItem) => {
+      if (batchMode) toggleSelectKey(item.key);
+      else setActiveItem(item);
+    },
+    [batchMode, setActiveItem, toggleSelectKey],
+  );
 
-    if (item.modality === "image") {
-      return (
-        <article
-          key={item.key}
-          onClick={() => (batchMode ? toggleSelectKey(item.key) : setActiveItem(item))}
-          className={`group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-card shadow-[0_8px_24px_rgba(20,21,24,0.05)] transition-shadow hover:shadow-[0_12px_32px_rgba(20,21,24,0.09)] ${
-            isChecked
-              ? "border-primary ring-2 ring-primary/20"
-              : "border-white/80 dark:border-border"
-          }`}
-        >
-          {cardSelectOverlay}
-          <div className="relative overflow-hidden bg-muted/40">
-            {item.previewUrl ? (
-              <img
-                src={item.previewUrl}
-                alt={item.name}
-                loading="lazy"
-                className="block max-h-72 w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
-              />
-            ) : (
-              <div className="flex h-44 w-full items-center justify-center bg-gradient-to-br from-muted via-card to-[#F0B699]/20 p-4 text-center text-body-sm font-medium text-foreground/80">
-                {item.name}
-              </div>
-            )}
-            <button
-              type="button"
-              aria-label={t`More actions`}
-              onClick={(e) => {
-                e.stopPropagation();
-                setActiveItem(item);
-              }}
-              className="absolute right-2.5 top-2.5 flex size-7 items-center justify-center rounded-full bg-card/90 text-foreground opacity-0 shadow-xs transition-opacity group-hover:opacity-100"
-            >
-              <MoreHorizontal className="size-4" />
-            </button>
-            <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center opacity-0 transition-opacity group-hover:opacity-100">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onUseInChat([item]);
-                }}
-                className="pointer-events-auto rounded-full bg-primary/90 px-4 py-1 text-label font-medium text-primary-foreground shadow-[0_4px_12px_rgba(20,21,24,0.22)] hover:bg-primary"
-              >
-                {t`Use`}
-              </button>
-            </div>
-          </div>
-          <div className="flex items-center justify-between gap-2 px-3 py-2">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <span className="shrink-0 rounded-sm bg-[#C7BEDB]/35 px-1.5 py-0.5 font-mono text-caption font-medium text-foreground">
-                {item.extLabel}
-              </span>
-              <span className="truncate text-body-sm text-foreground">{item.name}</span>
-            </div>
-            <span className="shrink-0 font-mono text-caption tabular-nums text-muted-foreground">
-              {formatLibraryBytes(item.sizeBytes)}
-            </span>
-          </div>
-        </article>
-      );
-    }
-
-    if (item.modality === "video") {
-      const isClip = item.subkind === "clip";
-      const isStoryboard = item.subkind === "storyboard";
-      return (
-        <article
-          key={item.key}
-          onClick={() => (batchMode ? toggleSelectKey(item.key) : setActiveItem(item))}
-          className={`group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-card shadow-[0_8px_24px_rgba(20,21,24,0.05)] transition-shadow hover:shadow-[0_12px_32px_rgba(20,21,24,0.09)] ${
-            isChecked
-              ? "border-primary ring-2 ring-primary/20"
-              : "border-white/80 dark:border-border"
-          }`}
-        >
-          {cardSelectOverlay}
-          <div className="relative flex h-36 w-full items-center justify-center overflow-hidden bg-foreground/[0.05] dark:bg-muted/60">
-            {!isClip && !isStoryboard && item.previewUrl ? (
-              <video
-                src={item.previewUrl}
-                muted
-                preload="none"
-                className="block h-full w-full object-cover"
-              />
-            ) : (
-              <div className="flex flex-col items-center gap-2 px-4 text-center">
-                <div className="flex size-10 items-center justify-center rounded-2xl bg-card/90 text-foreground shadow-xs ring-1 ring-border/50">
-                  {isClip ? <Scissors className="size-4" /> : <Film className="size-4" />}
-                </div>
-                <span className="line-clamp-2 text-label font-medium text-foreground/85">
-                  {item.name}
-                </span>
-              </div>
-            )}
-            <span className="pointer-events-none absolute right-2.5 top-2.5 rounded-full bg-[#141518]/75 px-2 py-0.5 text-caption font-medium text-white backdrop-blur-xs">
-              {isClip ? t`Edit Project` : isStoryboard ? t`Storyboard` : t`Video`}
-            </span>
-          </div>
-          <div className="flex items-center justify-between gap-2 border-t border-border/40 px-3 py-2">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <span className="shrink-0 rounded-sm bg-[#F0B699]/35 px-1.5 py-0.5 font-mono text-caption font-medium text-foreground">
-                {getFileExtBadge(item)}
-              </span>
-              <span className="truncate text-body-sm text-foreground">{item.name}</span>
-            </div>
-            <span className="shrink-0 font-mono text-caption tabular-nums text-muted-foreground">
-              {formatLibraryBytes(item.sizeBytes)}
-            </span>
-          </div>
-        </article>
-      );
-    }
-
-    if (item.modality === "webpage" || item.modality === "presentation") {
-      const isPpt = item.modality === "presentation";
-      const revision = item.personalAsset?.revision ?? 1;
-      const fallbackCover = (
-        <div className="flex h-full w-full flex-col justify-between bg-gradient-to-br from-muted via-card to-[#E8EBF4]/70 p-3.5 dark:from-muted/60 dark:to-muted/20">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1 rounded-full bg-card/90 px-2 py-0.5 text-caption font-medium text-foreground shadow-2xs ring-1 ring-border/50">
-              {isPpt ? (
-                <Monitor className="size-3 text-muted-foreground" />
-              ) : (
-                <Globe className="size-3 text-muted-foreground" />
-              )}
-              <span>{isPpt ? t`Presentation` : t`Webpage`}</span>
-            </span>
-            {item.projectTitle ? (
-              <span className="max-w-[110px] truncate text-caption text-muted-foreground">
-                {item.projectTitle}
-              </span>
-            ) : null}
-          </div>
-          <div className="flex flex-col gap-1">
-            <p className="line-clamp-2 text-body font-semibold leading-snug text-foreground">
-              {item.name}
-            </p>
-            {item.description ? (
-              <p className="line-clamp-1 text-caption text-muted-foreground">{item.description}</p>
-            ) : null}
-          </div>
-        </div>
-      );
-      return (
-        <article
-          key={item.key}
-          onClick={() => (batchMode ? toggleSelectKey(item.key) : setActiveItem(item))}
-          className={`group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-card shadow-[0_8px_24px_rgba(20,21,24,0.05)] transition-shadow hover:shadow-[0_12px_32px_rgba(20,21,24,0.09)] ${
-            isChecked
-              ? "border-primary ring-2 ring-primary/20"
-              : "border-white/80 dark:border-border"
-          }`}
-        >
-          {cardSelectOverlay}
-          <div className="relative h-36 w-full overflow-hidden bg-muted/40">
-            <StaticHtmlThumb
-              cacheKey={`pa:${item.id}@r${revision}`}
-              sourceUrl={item.previewUrl ?? null}
-              cachedThumbnailUrl={item.personalAsset?.thumbnailUrl ?? null}
-              isPresentation={isPpt}
-              onPersist={(dataUrl) =>
-                loomPersonalAssetsApi
-                  .saveThumbnail({ assetId: item.id, revision, dataUrl })
-                  .then((res) => (res?.thumbnailUrl ? { thumbnailUrl: res.thumbnailUrl } : null))
-                  .catch(() => null)
-              }
-              className={`block h-full w-full [&_img]:h-full [&_img]:w-full [&_img]:object-cover ${
-                isPpt ? "[&_img]:object-center" : "[&_img]:object-top"
-              }`}
-              fallback={fallbackCover}
-            />
-            <span className="pointer-events-none absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-card/90 px-2 py-0.5 text-caption font-medium text-foreground shadow-2xs ring-1 ring-border/50 backdrop-blur-xs">
-              {isPpt ? (
-                <Monitor className="size-3 text-muted-foreground" />
-              ) : (
-                <Globe className="size-3 text-muted-foreground" />
-              )}
-              <span>{isPpt ? t`Presentation` : t`Webpage`}</span>
-            </span>
-          </div>
-          <div className="flex items-center justify-between gap-2 border-t border-border/40 px-3 py-2">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <span className="shrink-0 rounded-sm bg-[#C7BEDB]/35 px-1.5 py-0.5 font-mono text-caption font-medium text-foreground">
-                {getFileExtBadge(item)}
-              </span>
-              <span className="truncate text-body-sm text-foreground">{item.name}</span>
-            </div>
-            <span className="shrink-0 font-mono text-caption tabular-nums text-muted-foreground">
-              {formatLibraryBytes(item.sizeBytes)}
-            </span>
-          </div>
-        </article>
-      );
-    }
-
-    if (item.modality === "whiteboard") {
-      return (
-        <article
-          key={item.key}
-          onClick={() => (batchMode ? toggleSelectKey(item.key) : setActiveItem(item))}
-          className={`group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-card shadow-[0_8px_24px_rgba(20,21,24,0.05)] transition-shadow hover:shadow-[0_12px_32px_rgba(20,21,24,0.09)] ${
-            isChecked
-              ? "border-primary ring-2 ring-primary/20"
-              : "border-white/80 dark:border-border"
-          }`}
-        >
-          {cardSelectOverlay}
-          <div
-            className="relative flex h-32 w-full flex-col justify-between overflow-hidden p-3.5"
-            style={{
-              backgroundImage: "radial-gradient(rgba(20,21,24,0.12) 1px, transparent 1px)",
-              backgroundSize: "14px 14px",
-            }}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full bg-card/95 px-2 py-0.5 text-caption font-medium text-foreground shadow-2xs ring-1 ring-border/50">
-                <Workflow className="size-3 text-muted-foreground" />
-                <span>{t`Whiteboard`}</span>
-              </span>
-              {item.projectTitle ? (
-                <span className="max-w-[110px] truncate text-caption text-muted-foreground">
-                  {item.projectTitle}
-                </span>
-              ) : null}
-            </div>
-            <p className="line-clamp-2 text-body font-semibold leading-snug text-foreground">
-              {item.name}
-            </p>
-          </div>
-          <div className="flex items-center justify-between gap-2 border-t border-border/40 px-3 py-2">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <span className="shrink-0 rounded-sm bg-[#C7BEDB]/30 px-1.5 py-0.5 font-mono text-caption font-medium text-foreground">
-                {t`Board`}
-              </span>
-              <span className="truncate text-body-sm text-foreground">{item.name}</span>
-            </div>
-            <span className="shrink-0 font-mono text-caption tabular-nums text-muted-foreground">
-              {formatLibraryBytes(item.sizeBytes)}
-            </span>
-          </div>
-        </article>
-      );
-    }
-
-    if (item.modality === "audio") {
-      const playing = playingAudioKey === item.key;
-      return (
-        <article
-          key={item.key}
-          onClick={() => (batchMode ? toggleSelectKey(item.key) : setActiveItem(item))}
-          className={`group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-card shadow-[0_8px_24px_rgba(20,21,24,0.05)] ${
-            isChecked
-              ? "border-primary ring-2 ring-primary/20"
-              : "border-white/80 dark:border-border"
-          }`}
-        >
-          {cardSelectOverlay}
-          <div className="m-2 flex flex-col gap-2 rounded-lg bg-muted/60 p-3">
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                aria-label={playing ? t`Pause audio` : t`Play audio`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleToggleAudio(item);
-                }}
-                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-card text-foreground shadow-xs"
-              >
-                {playing ? <Pause className="size-4" /> : <Play className="size-4" />}
-              </button>
-              <svg className="h-8 flex-1" viewBox="0 0 180 32" fill="none" aria-hidden="true">
-                {[12, 8, 5, 10, 4, 9, 6, 11, 3, 9, 13, 7, 10, 5, 11, 8].map((y, idx) => (
-                  <rect
-                    key={idx}
-                    x={4 + idx * 8}
-                    y={y}
-                    width="3"
-                    height={32 - y * 2}
-                    rx="1.5"
-                    fill={idx === 1 || idx === 2 || idx === 4 ? "currentColor" : "#8E929B"}
-                    className="text-foreground"
-                  />
-                ))}
-              </svg>
-            </div>
-          </div>
-          <div className="flex items-center justify-between gap-2 px-3 py-2">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <span className="shrink-0 rounded-sm bg-[#F0B699]/35 px-1.5 py-0.5 font-mono text-caption font-medium text-foreground">
-                {item.extLabel}
-              </span>
-              <span className="truncate text-body-sm text-foreground">{item.name}</span>
-            </div>
-            <span className="shrink-0 font-mono text-caption tabular-nums text-muted-foreground">
-              {formatLibraryBytes(item.sizeBytes)}
-            </span>
-          </div>
-        </article>
-      );
-    }
-
-    if (item.modality === "table") {
-      return (
-        <article
-          key={item.key}
-          onClick={() => (batchMode ? toggleSelectKey(item.key) : setActiveItem(item))}
-          className={`group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-card shadow-[0_8px_24px_rgba(20,21,24,0.05)] ${
-            isChecked
-              ? "border-primary ring-2 ring-primary/20"
-              : "border-white/80 dark:border-border"
-          }`}
-        >
-          {cardSelectOverlay}
-          <div className="p-2.5">
-            <p className="mb-1.5 truncate text-caption font-medium text-muted-foreground">
-              {item.description || t`Data Table`}
-            </p>
-            <div className="overflow-hidden rounded-lg border border-border/60 text-caption">
-              <div className="grid grid-cols-2 bg-success/10 px-2.5 py-1 font-medium text-foreground">
-                <span>{t`Field`}</span>
-                <span>{t`Value`}</span>
-              </div>
-              <div className="grid grid-cols-2 border-t border-border/40 px-2.5 py-1 text-muted-foreground">
-                <span className="truncate">{item.name.replace(/\.[^.]+$/, "")}</span>
-                <span className="text-foreground">{t`Ready`}</span>
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center justify-between gap-2 border-t border-border/40 px-3 py-2">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <span className="shrink-0 rounded-sm bg-success/15 px-1.5 py-0.5 font-mono text-caption font-medium text-[#242424] dark:text-foreground">
-                {item.extLabel}
-              </span>
-              <span className="truncate text-body-sm text-foreground">{item.name}</span>
-            </div>
-            <span className="shrink-0 font-mono text-caption tabular-nums text-muted-foreground">
-              {formatLibraryBytes(item.sizeBytes)}
-            </span>
-          </div>
-        </article>
-      );
-    }
-
-    if (item.modality === "code") {
-      return (
-        <article
-          key={item.key}
-          onClick={() => (batchMode ? toggleSelectKey(item.key) : setActiveItem(item))}
-          className={`group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-card shadow-[0_8px_24px_rgba(20,21,24,0.05)] ${
-            isChecked
-              ? "border-primary ring-2 ring-primary/20"
-              : "border-white/80 dark:border-border"
-          }`}
-        >
-          {cardSelectOverlay}
-          <div className="m-2 rounded-lg bg-muted/60 p-2.5 font-mono text-caption leading-relaxed text-foreground">
-            <p className="truncate">
-              <span className="mr-1.5 text-muted-foreground">1</span>
-              {item.name}
-            </p>
-            <p className="truncate text-muted-foreground">
-              <span className="mr-1.5">2</span>
-              {item.description || item.mimeType}
-            </p>
-          </div>
-          <div className="flex items-center justify-between gap-2 border-t border-border/40 px-3 py-2">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 font-mono text-caption font-medium text-foreground">
-                {item.extLabel}
-              </span>
-              <span className="truncate text-body-sm text-foreground">{item.name}</span>
-            </div>
-            <span className="shrink-0 font-mono text-caption tabular-nums text-muted-foreground">
-              {formatLibraryBytes(item.sizeBytes)}
-            </span>
-          </div>
-        </article>
-      );
-    }
-
-    if (item.mimeType === "application/pdf") {
-      return (
-        <article
-          key={item.key}
-          onClick={() => (batchMode ? toggleSelectKey(item.key) : setActiveItem(item))}
-          className={`group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-card shadow-[0_8px_24px_rgba(20,21,24,0.05)] ${
-            isChecked
-              ? "border-primary ring-2 ring-primary/20"
-              : "border-white/80 dark:border-border"
-          }`}
-        >
-          {cardSelectOverlay}
-          <div className="m-2 flex flex-col gap-2 rounded-lg bg-muted/50 p-3">
-            <div className="flex items-center justify-between">
-              <span className="rounded-sm bg-destructive/15 px-1.5 py-0.5 font-mono text-caption font-medium text-destructive">
-                PDF
-              </span>
-              <span className="text-caption text-muted-foreground">
-                {formatLibraryBytes(item.sizeBytes)}
-              </span>
-            </div>
-            <p className="truncate text-body-sm font-semibold text-foreground">
-              {item.name.replace(/\.pdf$/i, "")}
-            </p>
-            <div className="flex flex-col gap-1.5">
-              <span className="h-1.5 w-3/4 rounded-full bg-border" />
-              <span className="h-1.5 w-1/2 rounded-full bg-border" />
-            </div>
-          </div>
-          <div className="flex items-center justify-between gap-2 border-t border-border/40 px-3 py-2">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <span className="shrink-0 rounded-sm bg-destructive/15 px-1.5 py-0.5 font-mono text-caption font-medium text-destructive">
-                PDF
-              </span>
-              <span className="truncate text-body-sm text-foreground">{item.name}</span>
-            </div>
-          </div>
-        </article>
-      );
-    }
-
-    // Doc fallback card
-    return (
-      <article
-        key={item.key}
-        onClick={() => (batchMode ? toggleSelectKey(item.key) : setActiveItem(item))}
-        className={`group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-card shadow-[0_8px_24px_rgba(20,21,24,0.05)] transition-shadow hover:shadow-[0_12px_32px_rgba(20,21,24,0.08)] ${
-          isChecked ? "border-primary ring-2 ring-primary/20" : "border-white/80 dark:border-border"
-        }`}
-      >
-        {cardSelectOverlay}
-        <div className="flex flex-col gap-1.5 p-3.5">
-          <h3 className="truncate text-body font-semibold text-foreground">{item.name}</h3>
-          {item.description ? (
-            <p className="line-clamp-3 text-body-sm leading-relaxed text-muted-foreground">
-              {item.description}
-            </p>
-          ) : null}
-        </div>
-        <div className="flex items-center justify-between gap-2 border-t border-border/40 px-3 py-2">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <span className="shrink-0 rounded-sm bg-[#C7BEDB]/35 px-1.5 py-0.5 font-mono text-caption font-medium text-foreground">
-              {item.extLabel}
-            </span>
-            <span className="truncate text-body-sm text-foreground">{item.name}</span>
-          </div>
-          <span className="shrink-0 font-mono text-caption tabular-nums text-muted-foreground">
-            {formatLibraryBytes(item.sizeBytes)}
-          </span>
-        </div>
-      </article>
-    );
-  };
+  const handleToggleAudio = useCallback(
+    (item: LibraryItem) => {
+      if (!item.previewUrl) {
+        setActiveItem(item);
+        return;
+      }
+      if (playingAudioKey === item.key) {
+        audioRef.current?.pause();
+        setPlayingAudioKey(null);
+        return;
+      }
+      if (audioRef.current) audioRef.current.pause();
+      const audio = new Audio(item.previewUrl);
+      audioRef.current = audio;
+      audio.onended = () => setPlayingAudioKey(null);
+      void audio.play().catch(() => setPlayingAudioKey(null));
+      setPlayingAudioKey(item.key);
+    },
+    [playingAudioKey, setActiveItem],
+  );
 
   const selectedItems = useMemo(
     () => allItems.filter((item) => selectedKeys.has(item.key)),
@@ -1120,7 +598,8 @@ export function LoomLibraryView({
   );
 
   return (
-    <div
+    <section
+      aria-label={t`Asset Library`}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
@@ -1128,19 +607,23 @@ export function LoomLibraryView({
           void handleUpload(e.dataTransfer.files);
         }
       }}
-      className="relative z-10 flex min-h-0 min-w-0 flex-1 overflow-hidden bg-transparent"
+      className="relative flex min-h-0 flex-1 overflow-hidden bg-background text-foreground"
     >
-      {/* Unified 48px Titlebar Slot (5.html #topbar-library) */}
       <ShellTopBarSlot owner="library">
-        {/* Left: Title + View Mode Segmented Switcher */}
-        <div className="app-no-drag flex min-w-0 items-center gap-3">
-          <span className="shrink-0 text-body leading-[20px] font-semibold tracking-[-0.14px] text-foreground whitespace-nowrap">
-            {t`Library`}
-          </span>
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <h1 className="truncate text-heading3 font-semibold tracking-tight text-foreground">
+              {t`Asset Library`}
+            </h1>
+            <span className="shrink-0 font-mono text-label tabular-nums text-muted-foreground">
+              {modalityFilter === "design-systems" ? designSystemCount : visibleItems.length}
+            </span>
+          </div>
+
           <div
             role="tablist"
-            aria-label={t`Library view switcher`}
-            className="flex h-8 items-center gap-0.5 rounded-full bg-secondary/90 p-0.5"
+            aria-label={t`Library view mode`}
+            className="app-no-drag inline-flex items-center rounded-full bg-secondary/75 p-0.5"
           >
             {(
               [
@@ -1150,16 +633,16 @@ export function LoomLibraryView({
               ] as const
             ).map((tab) => {
               const Icon = tab.icon;
-              const active = viewMode === tab.id;
+              const activeTab = viewMode === tab.id;
               return (
                 <button
                   key={tab.id}
                   type="button"
                   role="tab"
-                  aria-selected={active}
+                  aria-selected={activeTab}
                   onClick={() => setViewMode(tab.id)}
                   className={`inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-label font-medium transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                    active
+                    activeTab
                       ? "bg-card text-foreground shadow-xs"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
@@ -1172,32 +655,17 @@ export function LoomLibraryView({
           </div>
         </div>
 
-        {/* Right Global Actions */}
         <div className="app-no-drag flex shrink-0 items-center gap-2">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={autoAnalyzeOnSave}
-            onClick={() => void handleToggleAutoAnalyze()}
-            className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-secondary/80 px-3 text-label font-medium text-foreground transition-colors duration-120 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {activeAnalysisCount > 0 ? (
-              <LoaderCircle className="size-3.5 animate-spin text-primary" />
-            ) : (
-              <Sparkles className="size-3.5 text-foreground/80" />
-            )}
-            <span>
-              {activeAnalysisCount > 0
-                ? t`AI Summarizing (${activeAnalysisCount})`
-                : t`AI Auto-Summary`}
-            </span>
-            <span
-              aria-hidden="true"
-              className={`size-1.5 rounded-full transition-colors ${
-                autoAnalyzeOnSave ? "bg-success" : "bg-muted-foreground/35"
-              }`}
-            />
-          </button>
+          <LoomLibrarySummaryPopover
+            autoAnalyzeOnSave={autoAnalyzeOnSave}
+            activeCount={analysisSummary.activeCount}
+            pendingCount={analysisSummary.pendingCount}
+            failedCount={analysisSummary.failedCount}
+            latestError={analysisSummary.latestError}
+            onToggleAutoAnalyze={handleToggleAutoAnalyze}
+            onAnalyzePending={() => handleAnalyzePending("pending")}
+            onRetryFailed={() => handleAnalyzePending("failed")}
+          />
 
           <button
             type="button"
@@ -1241,121 +709,31 @@ export function LoomLibraryView({
         </div>
       </ShellTopBarSlot>
 
-      {/* Left Library Sidebar (5.html: w-56 bg-card/65 backdrop-blur-md border-e border-border/50 p-3) */}
-      <aside className="relative flex w-56 shrink-0 flex-col justify-between border-e border-border/50 bg-card/65 p-3 backdrop-blur-md">
-        <div className="loom-no-scrollbar flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto">
-          {/* Search Pill */}
-          <form role="search" onSubmit={(e) => e.preventDefault()}>
-            <ListSearchInput
-              query={searchQuery}
-              setQuery={setSearchQuery}
-              label={t`Search assets or tags`}
-              placeholder={t`Search name, tags...`}
-              shape="pill"
-              size="sm"
-              surface="card"
-            />
-          </form>
+      <LibrarySidebar
+        searchQuery={searchQuery}
+        onSearchQueryChange={setSearchQuery}
+        collection={collection}
+        selectedBotId={selectedBotId}
+        bots={bots}
+        stats={stats}
+        onSelectCollection={(next) => {
+          if (modalityFilter === "design-systems") setModalityFilter("all");
+          setCollection(next);
+          setSelectedBotId(null);
+        }}
+        onSelectBot={(botId) => {
+          if (modalityFilter === "design-systems") setModalityFilter("all");
+          setSelectedBotId(botId);
+          setCollection("all");
+        }}
+      />
 
-          {/* Primary Collections */}
-          <div className="flex flex-col gap-1">
-            {[
-              { id: "all" as const, label: t`All Assets`, icon: Package, count: stats.total },
-              { id: "recent" as const, label: t`Recent`, icon: Clock, count: stats.recent },
-              { id: "starred" as const, label: t`Starred`, icon: Star, count: undefined },
-              {
-                id: "unarchived" as const,
-                label: t`Unarchived`,
-                icon: Inbox,
-                count: stats.unarchived,
-              },
-            ].map((entry) => {
-              const Icon = entry.icon;
-              const active = collection === entry.id && !selectedBotId;
-              return (
-                <button
-                  key={entry.id}
-                  type="button"
-                  onClick={() => {
-                    if (modalityFilter === "design-systems") setModalityFilter("all");
-                    setCollection(entry.id);
-                    setSelectedBotId(null);
-                  }}
-                  className={`flex w-full items-center justify-between rounded-xl px-3 py-1.5 transition-colors ${
-                    active
-                      ? "border border-border/60 bg-card font-medium text-foreground shadow-xs"
-                      : "border border-transparent text-muted-foreground hover:bg-card/60 hover:text-foreground"
-                  }`}
-                >
-                  <span className="inline-flex items-center gap-2 text-label">
-                    <Icon className="size-3.5" />
-                    <span>{entry.label}</span>
-                  </span>
-                  {entry.count !== undefined ? (
-                    <span className="font-mono text-label tabular-nums">{entry.count}</span>
-                  ) : null}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Bots */}
-          <div className="flex flex-col gap-1.5 pt-1">
-            <div className="flex items-center justify-between px-2">
-              <span className="text-label font-medium text-muted-foreground">{t`Assistants`}</span>
-            </div>
-
-            <div className="flex flex-col gap-1">
-              {bots.map((bot) => {
-                const count = stats.byBot.get(bot.id) ?? 0;
-                const active = selectedBotId === bot.id;
-                return (
-                  <button
-                    key={bot.id}
-                    type="button"
-                    onClick={() => {
-                      if (modalityFilter === "design-systems") setModalityFilter("all");
-                      setSelectedBotId(active ? null : bot.id);
-                      setCollection("all");
-                    }}
-                    className={`flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 transition-colors ${
-                      active ? "bg-card shadow-xs" : "hover:bg-card/60"
-                    }`}
-                  >
-                    <span className="inline-flex min-w-0 items-center gap-2">
-                      <BotAvatar
-                        avatarSet={bot.avatarSet}
-                        color={bot.color}
-                        identity={bot.id}
-                        size={20}
-                        status={bot.status}
-                      />
-                      <span className="truncate text-body-sm text-foreground">{bot.name}</span>
-                    </span>
-                    {count > 0 ? (
-                      <span className="font-mono text-label tabular-nums text-muted-foreground">
-                        {count}
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      </aside>
-
-      {/* Main Multi-Modal Asset Library Area */}
       <div className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col">
-        {/* Body */}
         {viewMode === "graph" ? (
           <LoomLibraryGraphView
             items={visibleItems}
             botsById={botsById}
             lineage={graphLineage}
-            unanalyzedCount={unanalyzedPersonalCount}
-            analyzingCount={activeAnalysisCount}
-            onAnalyzePending={() => void handleAnalyzePending()}
             onSelectItem={(item) => setActiveItem(item)}
             onUseInChat={(item) => onUseInChat([item])}
             onAddToCanvas={async (item) => {
@@ -1365,7 +743,6 @@ export function LoomLibraryView({
           />
         ) : (
           <main className="rk-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-            {/* Modality Filter Strip */}
             <div className="flex items-center justify-between gap-3">
               <div
                 role="tablist"
@@ -1373,7 +750,7 @@ export function LoomLibraryView({
                 className="flex flex-wrap items-center gap-1.5"
               >
                 {MODALITY_FILTERS.map((mod) => {
-                  const active = modalityFilter === mod.id;
+                  const activeTab = modalityFilter === mod.id;
                   const count = modalityCounts[mod.id];
                   const modDescriptor = MODALITY_FILTER_LABELS[mod.id];
                   const modLabel = modDescriptor ? i18n._(modDescriptor) : mod.label;
@@ -1382,12 +759,12 @@ export function LoomLibraryView({
                       key={mod.id}
                       type="button"
                       role="tab"
-                      aria-selected={active}
+                      aria-selected={activeTab}
                       onClick={() => setModalityFilter(mod.id)}
                       className={`whitespace-nowrap rounded-full px-3 py-1 text-label font-medium tabular-nums transition-colors ${
-                        active
-                          ? "bg-primary text-primary-foreground shadow-[0_2px_8px_rgba(20,21,24,0.12)]"
-                          : "border border-white/80 bg-card/90 text-muted-foreground hover:text-foreground dark:border-border"
+                        activeTab
+                          ? "bg-primary text-primary-foreground shadow-xs"
+                          : "border border-border/70 bg-card/90 text-muted-foreground hover:text-foreground"
                       }`}
                     >
                       {modLabel} {count}
@@ -1435,7 +812,7 @@ export function LoomLibraryView({
                     <button
                       type="button"
                       onClick={() => uploadInputRef.current?.click()}
-                      className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-primary px-5 py-2 text-body-sm font-medium text-primary-foreground shadow-[0_4px_14px_rgba(20,21,24,0.16)] transition-colors hover:bg-primary/90"
+                      className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-primary px-5 py-2 text-body-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
                     >
                       <Upload className="size-4" />
                       <span>{t`Upload`}</span>
@@ -1449,7 +826,7 @@ export function LoomLibraryView({
                           setSelectedBotId(null);
                           setModalityFilter("all");
                         }}
-                        className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-border/60 bg-card/90 px-5 py-2 text-body-sm font-medium text-foreground shadow-[0_2px_8px_rgba(20,21,24,0.04)] transition-colors hover:bg-card"
+                        className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-border/60 bg-card/90 px-5 py-2 text-body-sm font-medium text-foreground shadow-2xs transition-colors hover:bg-card"
                       >
                         <span>{t`Reset Filters`}</span>
                       </button>
@@ -1457,186 +834,62 @@ export function LoomLibraryView({
                   </div>
                 </section>
               </div>
-            ) : viewMode === "list" ? (
-              <div className="flex flex-col gap-5 pb-4">
-                {groupedListItems.map((group) => (
-                  <section key={group.label} className="flex flex-col gap-2">
-                    <div className="flex items-center justify-between px-1">
-                      <h2 className="text-label font-medium text-muted-foreground">
-                        {group.label}
-                      </h2>
-                      <span className="font-mono text-label text-muted-foreground tabular-nums">
-                        {t`${group.items.length} items`}
-                      </span>
-                    </div>
-
-                    <div className="divide-y divide-border/40 overflow-hidden rounded-[24px] border border-white/90 bg-card shadow-[0_8px_24px_rgba(20,21,24,0.04)] dark:border-border">
-                      {group.items.map((item) => {
-                        const bot = item.botId ? botsById.get(item.botId) : undefined;
-                        const checked = selectedKeys.has(item.key);
-                        const starred = isStarred(item);
-                        const primaryTag = item.tags[0];
-                        const extBadge = getFileExtBadge(item);
-                        return (
-                          <article
-                            key={item.key}
-                            onClick={() =>
-                              batchMode ? toggleSelectKey(item.key) : setActiveItem(item)
-                            }
-                            className="group flex cursor-pointer items-center justify-between gap-4 px-4 py-3 transition-colors duration-150 hover:bg-muted/45"
-                          >
-                            <div className="flex min-w-0 flex-1 items-center gap-3">
-                              {batchMode ? (
-                                <Checkbox
-                                  aria-label={t`Select ${item.name}`}
-                                  checked={checked}
-                                  onCheckedChange={() => toggleSelectKey(item.key)}
-                                  onClick={(e) => e.stopPropagation()}
-                                />
-                              ) : null}
-
-                              {item.modality === "image" && item.previewUrl ? (
-                                <img
-                                  src={item.previewUrl}
-                                  alt={item.name}
-                                  loading="lazy"
-                                  decoding="async"
-                                  className="size-10 shrink-0 rounded-[12px] object-cover ring-1 ring-border/40"
-                                />
-                              ) : item.modality === "webpage" ? (
-                                <div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] border border-[#C7BEDB]/40 bg-[#C7BEDB]/25 text-foreground">
-                                  <Globe className="size-[18px]" />
-                                </div>
-                              ) : item.modality === "presentation" ? (
-                                <div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] border border-[#C7BEDB]/40 bg-[#C7BEDB]/25 text-foreground">
-                                  <Monitor className="size-[18px]" />
-                                </div>
-                              ) : item.modality === "whiteboard" ? (
-                                <div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] border border-[#C7BEDB]/40 bg-muted text-foreground">
-                                  <Workflow className="size-[18px]" />
-                                </div>
-                              ) : item.modality === "video" ? (
-                                <div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-[#F0B699]/25 text-foreground">
-                                  {item.subkind === "clip" ? (
-                                    <Scissors className="size-[18px]" />
-                                  ) : (
-                                    <Film className="size-[18px]" />
-                                  )}
-                                </div>
-                              ) : item.modality === "doc" ? (
-                                <div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] border border-[#C7BEDB]/40 bg-[#C7BEDB]/25 text-label font-medium text-foreground">
-                                  {extBadge === "FILE" ? t`TEXT` : extBadge}
-                                </div>
-                              ) : item.modality === "audio" ? (
-                                <div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-muted text-foreground">
-                                  <AudioLines className="size-[18px]" />
-                                </div>
-                              ) : (
-                                <div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-muted font-mono text-caption font-medium text-foreground">
-                                  {extBadge}
-                                </div>
-                              )}
-
-                              <div className="flex min-w-0 flex-col gap-0.5">
-                                <div className="flex min-w-0 items-center gap-2">
-                                  <span className="truncate text-body font-semibold leading-5 tracking-[-0.14px] text-foreground">
-                                    {item.name}
-                                  </span>
-                                  {primaryTag ? (
-                                    <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-caption font-medium text-muted-foreground dark:bg-muted">
-                                      #{primaryTag}
-                                    </span>
-                                  ) : item.modality === "image" || item.modality === "doc" ? (
-                                    <span className="shrink-0 rounded-[6px] bg-[#C7BEDB]/35 px-1.5 py-0.5 font-mono text-caption text-foreground">
-                                      {extBadge}
-                                    </span>
-                                  ) : null}
-                                </div>
-                                <p className="truncate text-label leading-[18px] text-muted-foreground tabular-nums">
-                                  {formatLibraryBytes(item.sizeBytes)}
-                                  {item.description ? ` · ${item.description}` : ""}
-                                </p>
-                              </div>
-                            </div>
-
-                            <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
-                              {bot ? (
-                                <span className="hidden items-center gap-1.5 rounded-full bg-muted/70 px-2.5 py-0.5 text-label font-medium text-muted-foreground sm:inline-flex">
-                                  <BotAvatar
-                                    avatarSet={bot.avatarSet}
-                                    color={bot.color}
-                                    identity={bot.id}
-                                    size={14}
-                                    status={bot.status}
-                                  />
-                                  <span>{bot.name}</span>
-                                </span>
-                              ) : null}
-
-                              <span className="w-11 text-right font-mono text-label text-muted-foreground tabular-nums">
-                                {formatTimeHHmm(item.createdAtMs)}
-                              </span>
-
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onUseInChat([item]);
-                                }}
-                                className="rounded-full bg-primary px-3 py-1 text-label font-medium text-primary-foreground opacity-0 transition-opacity duration-150 hover:bg-primary/90 group-hover:opacity-100"
-                              >
-                                {t`Use`}
-                              </button>
-
-                              <button
-                                type="button"
-                                aria-label={starred ? t`Unstar` : t`Star`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  toggleStar(item);
-                                }}
-                                className={`flex size-8 items-center justify-center rounded-full transition-all duration-150 hover:bg-muted ${
-                                  starred
-                                    ? "text-warning opacity-100"
-                                    : "text-muted-foreground opacity-0 group-hover:opacity-100"
-                                }`}
-                              >
-                                <Star className="size-4" fill={starred ? "currentColor" : "none"} />
-                              </button>
-
-                              <button
-                                type="button"
-                                aria-label={t`More actions`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setActiveItem(item);
-                                }}
-                                className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                              >
-                                <MoreHorizontal className="size-4" />
-                              </button>
-                            </div>
-                          </article>
-                        );
-                      })}
-                    </div>
-                  </section>
-                ))}
-              </div>
             ) : (
-              <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="flex flex-col gap-3">{masonryColumns[0].map(renderCard)}</div>
-                <div className="flex flex-col gap-3">{masonryColumns[1].map(renderCard)}</div>
-                <div className="flex flex-col gap-3">{masonryColumns[2].map(renderCard)}</div>
-                <div className="flex flex-col gap-3">{masonryColumns[3].map(renderCard)}</div>
-              </div>
+              <>
+                {viewMode === "list" ? (
+                  <LibraryListView
+                    groups={groupedListItems}
+                    botsById={botsById}
+                    batchMode={batchMode}
+                    selectedKeys={selectedKeys}
+                    isStarred={isStarred}
+                    onActivate={handleActivateItem}
+                    onToggleSelect={toggleSelectKey}
+                    onOpenDetail={(item) => setActiveItem(item)}
+                    onUseInChat={(item) => onUseInChat([item])}
+                    onToggleStar={toggleStar}
+                  />
+                ) : (
+                  <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    {masonryColumns.map((col, colIdx) => (
+                      <div key={colIdx} className="flex flex-col gap-3">
+                        {col.map((item) => (
+                          <LibraryAssetCard
+                            key={item.key}
+                            item={item}
+                            batchMode={batchMode}
+                            isChecked={selectedKeys.has(item.key)}
+                            playingAudio={playingAudioKey === item.key}
+                            onActivate={handleActivateItem}
+                            onToggleSelect={toggleSelectKey}
+                            onOpenDetail={(target) => setActiveItem(target)}
+                            onUseInChat={(target) => onUseInChat([target])}
+                            onToggleAudio={handleToggleAudio}
+                          />
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {hasMoreItems ? (
+                  <div ref={loadMoreRef} className="flex justify-center py-4">
+                    <button
+                      type="button"
+                      onClick={() => setRenderLimit((prev) => prev + LIBRARY_PAGE_SIZE)}
+                      className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-card px-4 py-1.5 text-label font-medium text-foreground shadow-2xs transition-colors hover:bg-muted"
+                    >
+                      <span>{t`Load more (${remainingCount})`}</span>
+                    </button>
+                  </div>
+                ) : null}
+              </>
             )}
           </main>
         )}
 
-        {/* Batch Action Bar */}
         {batchMode && selectedItems.length > 0 ? (
-          <div className="pointer-events-auto fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/80 bg-card/95 px-4 py-2 shadow-[0_12px_36px_rgba(20,21,24,0.16)] backdrop-blur-md dark:border-border">
+          <div className="pointer-events-auto fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-border bg-card/95 px-4 py-2 shadow-lg backdrop-blur-md">
             <span className="px-2 text-label font-medium text-foreground tabular-nums">
               {t`${selectedItems.length} selected`}
             </span>
@@ -1684,7 +937,6 @@ export function LoomLibraryView({
         ) : null}
       </div>
 
-      {/* Detail Modal */}
       <LoomLibraryDetailModal
         item={activeItem}
         botsById={botsById}
@@ -1732,12 +984,8 @@ export function LoomLibraryView({
           showToast(t`Asset details saved`);
         }}
         onAnalyzeAsset={handleAnalyzeAsset}
-        onSavedArtifact={() => {
-          void loadPersonalAssets(true);
-          showToast(t`Saved to personal library`);
-        }}
       />
       {confirmDialog}
-    </div>
+    </section>
   );
 }

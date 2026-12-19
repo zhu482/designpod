@@ -243,7 +243,9 @@ function summarizeClipTimeline(node: RawRecord): string {
     .filter(Boolean)
     .join(" / ");
   const durationPart = maxEnd > 0 ? `${Math.round(maxEnd * 10) / 10}s` : "";
-  const exportHint = str(node.projectFilePath) ? "已导出" : "未导出";
+  const exportedPath = str(node.projectFilePath);
+  const exportHint =
+    exportedPath && /\.(mp4|webm|mov|mkv)$/i.test(exportedPath) ? "已导出" : "未导出";
   return [
     `${clips.length}个片段${durationPart ? `(${durationPart})` : ""}`,
     exportHint,

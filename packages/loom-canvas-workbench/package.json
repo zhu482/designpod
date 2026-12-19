@@ -20,8 +20,6 @@
   "dependencies": {
     "@designpod/canvas-components": "workspace:*",
     "@designpod/canvas-contracts": "workspace:*",
-    "@designpod/workbench-core": "workspace:*",
-    "@designpod/workbench-ui": "workspace:*",
     "idiomorph": "0.8.0",
     "lucide-react": "0.468.0",
     "micromark": "4.0.2",

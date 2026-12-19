@@ -58,6 +58,8 @@ export interface LoomWorkflowEdge {
 
 export interface LoomWorkflowDefinition {
   readonly id: string;
+  readonly presetId?: string | undefined;
+  readonly revision?: number | undefined;
   readonly name: string;
   readonly description: string;
   readonly icon?: string | undefined;
@@ -74,6 +76,7 @@ export interface LoomWorkflowStepRun {
   readonly finishedAt?: number | undefined;
   readonly outputText?: string | undefined;
   readonly outputAssetIds?: readonly string[] | undefined;
+  readonly outputImagePaths?: readonly string[] | undefined;
   readonly outputImageUrl?: string | undefined;
   readonly outputPath?: string | undefined;
   readonly outputCanvasCardId?: string | undefined;
@@ -84,13 +87,31 @@ export interface LoomWorkflowStepRun {
   readonly error?: string | undefined;
 }
 
+export type LoomWorkflowRunOriginKind = "chat" | "routine" | "webhook" | "manual";
+
+export interface LoomWorkflowRunOrigin {
+  readonly kind: LoomWorkflowRunOriginKind;
+  readonly threadId?: string | undefined;
+  readonly botId?: string | undefined;
+  readonly chatRunId?: string | undefined;
+  readonly routineId?: string | undefined;
+  readonly routineRunId?: string | undefined;
+}
+
 export interface LoomWorkflowRun {
   readonly id: string;
+  readonly runNumber?: number | undefined;
+  readonly revision?: number | undefined;
   readonly workflowId: string;
   readonly status: LoomWorkflowRunStatus;
   readonly triggerInput?: string | undefined;
+  readonly triggerAssetIds?: readonly string[] | undefined;
+  readonly triggerImagePaths?: readonly string[] | undefined;
+  readonly triggerCanvasCardIds?: readonly string[] | undefined;
+  readonly origin?: LoomWorkflowRunOrigin | undefined;
   readonly agentId?: string | undefined;
   readonly projectId?: string | undefined;
+  readonly locale?: string | undefined;
   readonly skipCanvasDelivery?: boolean | undefined;
   readonly waitingNodeId?: string | null | undefined;
   readonly stepRuns: Readonly<Record<string, LoomWorkflowStepRun>>;
@@ -106,6 +127,7 @@ export interface LoomWorkflowSummary {
 }
 
 export interface LoomWorkflowCreateInput {
+  readonly presetId?: string | undefined;
   readonly name: string;
   readonly description?: string | undefined;
   readonly icon?: string | undefined;
@@ -114,6 +136,7 @@ export interface LoomWorkflowCreateInput {
 }
 
 export interface LoomWorkflowUpdateInput {
+  readonly expectedRevision?: number | undefined;
   readonly name?: string | undefined;
   readonly description?: string | undefined;
   readonly icon?: string | undefined;
@@ -123,6 +146,10 @@ export interface LoomWorkflowUpdateInput {
 
 export interface LoomWorkflowRunStartInput {
   readonly triggerInput?: string | undefined;
+  readonly triggerAssetIds?: readonly string[] | undefined;
+  readonly triggerImagePaths?: readonly string[] | undefined;
+  readonly triggerCanvasCardIds?: readonly string[] | undefined;
+  readonly origin?: LoomWorkflowRunOrigin | undefined;
   readonly agentId?: string | undefined;
   readonly projectId?: string | undefined;
   readonly fromNodeId?: string | undefined;
@@ -146,7 +173,8 @@ export const DESIGNPOD_NOTIFICATION_CHANNEL_PROVIDERS = [
   "webhook",
 ] as const;
 
-export type LoomNotificationChannelProvider = (typeof DESIGNPOD_NOTIFICATION_CHANNEL_PROVIDERS)[number];
+export type LoomNotificationChannelProvider =
+  (typeof DESIGNPOD_NOTIFICATION_CHANNEL_PROVIDERS)[number];
 
 export interface LoomNotificationChannel {
   readonly id: string;

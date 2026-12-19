@@ -40,6 +40,7 @@ export function createReactPanelMount<TProps extends object>(
 }
 
 export interface LoomPanelToastAdapter {
+  info?: (message: string) => void;
   success?: (message: string) => void;
   error?: (message: string) => void;
 }

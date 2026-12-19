@@ -124,7 +124,7 @@ export const conversationTools: ConnectorTool[] = [
   {
     name: "ask_user",
     description:
-      "Ask the user an interactive question card and wait for their reply. Supports plain text choices OR rich multimodal option objects (`{ label, description?, imageUrl?, canvasCardId?, colors? }`), multi-select (`allowMultiple`), inline custom notes (`allowCustomInput`), and an interactive asset picker (`assetPicker: { enabled: true, sources?: ['canvas','library','upload'], kinds?, maxItems?, label? }`) so the user can pick canvas cards, personal library assets, or upload reference files/SVGs. Put any draft/detail in `detail`.",
+      "Ask the user an interactive question card and wait for their reply. Supports plain text choices OR rich multimodal option objects (`{ label, description?, imageUrl?, canvasCardId?, colors? }`), an interactive editable/reorderable outline skeleton (`outline: string[] | { title, note?, enabled? }[]` — ALWAYS use this instead of plain text bullets whenever asking the user to review/adjust a PPT slide outline or webpage section structure before generating), multi-select (`allowMultiple`), inline custom notes (`allowCustomInput`), and an interactive asset picker (`assetPicker: { enabled: true, sources?: ['canvas','library','upload'], kinds?, maxItems?, label? }`) so the user can pick canvas cards, personal library assets, or upload reference files/SVGs. Put any extra draft/context in `detail`.",
     inputSchema: {
       type: "object",
       properties: {
@@ -157,6 +157,27 @@ export const conversationTools: ConnectorTool[] = [
         },
         allowMultiple: { type: "boolean" },
         allowCustomInput: { type: "boolean" },
+        outline: {
+          type: "array",
+          maxItems: 20,
+          description:
+            "Ordered slide/section outline items rendered as an interactive inline-editable, toggleable, reorderable list in the card. Prefer this over writing bulleted outlines inside `detail`.",
+          items: {
+            oneOf: [
+              { type: "string", minLength: 1, maxLength: 160 },
+              {
+                type: "object",
+                properties: {
+                  title: { type: "string", minLength: 1, maxLength: 160 },
+                  note: { type: "string", maxLength: 240 },
+                  enabled: { type: "boolean" },
+                },
+                required: ["title"],
+                additionalProperties: false,
+              },
+            ],
+          },
+        },
         assetPicker: {
           type: "object",
           properties: {

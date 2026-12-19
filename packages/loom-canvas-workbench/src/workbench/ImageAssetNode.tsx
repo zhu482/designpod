@@ -5,8 +5,9 @@ import {
   resolveImageEditVisualModel,
 } from './visual-model-routing';
 import { useCanvasImageModels } from '../platform/media-catalog';
-import { Crop, Download, FileText, Link2, MessageSquarePlus, Pencil, RefreshCw, RotateCw, SlidersHorizontal, Sparkles, Wand2 } from 'lucide-react';
+import { Crop, FileText, Link2, MessageSquarePlus, Pencil, RefreshCw, RotateCw, SlidersHorizontal, Sparkles, Wand2 } from 'lucide-react';
 import { CanvasCardMoreMenu } from './CanvasCardMoreMenu';
+import { CanvasExportButton } from './CanvasExportButton';
 import { CanvasSaveAssetButton } from './CanvasSaveAssetButton';
 import { ian } from '../locales/image-asset-node';
 import { cr } from '../locales/canvas-remainder';
@@ -678,6 +679,12 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
                 <Sparkles size={15} strokeWidth={1.75} aria-hidden="true" />
               </Button>
               <CanvasSaveAssetButton nodeId={image.id} />
+              <CanvasExportButton
+                testId="image-card-export-btn"
+                tooltip={ian().downloadImage}
+                ariaLabel={ian().downloadImage}
+                onDownload={() => onDownload(image.id)}
+              />
               <span className="image-capsule-divider" aria-hidden="true" />
               <CanvasCardMoreMenu
                 extraItems={[
@@ -687,12 +694,6 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
                     icon: <RotateCw size={14} strokeWidth={1.75} aria-hidden="true" />,
                     disabled: Boolean(cropSaving),
                     onSelect: () => { setInitialRotateDrag(null); setRotating(true); },
-                  },
-                  {
-                    id: 'download-image',
-                    label: ian().downloadImage,
-                    icon: <Download size={14} strokeWidth={1.75} aria-hidden="true" />,
-                    onSelect: () => onDownload(image.id),
                   },
                 ]}
                 onDuplicate={!grouped ? () => onDuplicate(image.id) : undefined}

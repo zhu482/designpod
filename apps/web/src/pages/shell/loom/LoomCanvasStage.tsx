@@ -1,5 +1,9 @@
 import type { CanvasTableData } from "@designpod/canvas-contracts";
-import { isBinarySpreadsheetFile, isSpreadsheetFile } from "@designpod/canvas-contracts";
+import {
+  extractLeadingMarkdownHeading,
+  isBinarySpreadsheetFile,
+  isSpreadsheetFile,
+} from "@designpod/canvas-contracts";
 import type {
   LoomPersonalAsset,
   LoomPersonalAssetAnalysisKind,
@@ -37,6 +41,9 @@ import type {
 } from "@designpod/canvas-host/workspace";
 import {
   createUniqueWorkspaceArtifactFile,
+  emitDocumentSavedEvent,
+  isSelfDocumentSyncOrigin,
+  markDocumentSelfWritten,
   pollPendingArtifactTasks,
   publishLoomLiveFocusWith,
   readPersistedPendingArtifacts,
@@ -112,6 +119,7 @@ import {
   createOdbLoomPorts,
   loomCanvasAiApi,
   loomDesignSystemsApi,
+  loomExternalDocApi,
   loomFigmaApi,
   loomPersonalAssetsApi,
 } from "../../../lib/loom/loom-api-client";
@@ -222,6 +230,7 @@ interface OpenFileTab {
   readonly kind: OpenFileTabKind;
   readonly content: string;
   readonly mimeType: string;
+  readonly syncOrigin?: "self" | "external";
   readonly tableData?: CanvasTableData;
   readonly browserSessionId?: string;
   readonly browserNodeId?: string;
@@ -339,12 +348,8 @@ function friendlyTabName(filePath: string, content: string, kind: OpenFileTabKin
     if (jsonTitle) return jsonTitle;
   }
   if (kind === "document" && content.trim()) {
-    const leadingH1 = /^#{1,2}\s+([^\n]+)/m.exec(content.trim())?.[1]?.trim();
-    if (
-      leadingH1 &&
-      !INTERNAL_CARD_STEM_RE.test(leadingH1) &&
-      !TAB_GENERIC_TITLES.has(leadingH1.toLowerCase())
-    ) {
+    const leadingH1 = extractLeadingMarkdownHeading(content, 2);
+    if (leadingH1 && !TAB_GENERIC_TITLES.has(leadingH1.toLowerCase())) {
       return leadingH1.slice(0, 32);
     }
   }
@@ -1140,7 +1145,6 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
     displayTitle: string;
   } | null>(null);
   const detailFlushSaveRef = useRef<(() => Promise<void>) | null>(null);
-  const rawSaveTimerRef = useRef<number | null>(null);
   const [rawModeByPath, setRawModeByPath] = useState<Record<string, boolean>>({});
   const [docImagePreview, setDocImagePreview] = useState<{
     src: string;
@@ -1342,7 +1346,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
       modality,
       ...(subkind ? { subkind } : {}),
       sizeBytes: latest?.size ?? 0,
-      createdAtMs: inspectedAsset.updatedAt || inspectedAsset.createdAt,
+      createdAtMs: inspectedAsset.createdAt || inspectedAsset.updatedAt,
       botId: resolvePersonalAssetBotId(
         inspectedAsset.source?.projectId,
         bots.map((b) => b.id),
@@ -1409,6 +1413,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
 
   const toastAdapter = useMemo(
     () => ({
+      info: (message: string) => toast.info(message),
       success: (message: string) => toast.success(message),
       error: (message: string) => toast.error(humanizeUiError(message)),
     }),
@@ -1604,10 +1609,72 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
         writePersistedPendingTextJobs(targetAgentId, targetProjectId, remaining);
       };
 
+      const cardId = entry.binding.nodeId;
+      let initialDeliveredContent: string | undefined;
       void loomCanvasAiApi
-        .pollGenerateTextJob(targetAgentId, entry.jobId)
-        .then(({ content }) => {
+        .streamGenerateTextJob(targetAgentId, entry.jobId, {
+          onPartial: (partialContent) => {
+            if (!cardId || entry.binding.outputKind === "storyboard") return;
+            emitLoomCanvasEvent("loom:canvas-refresh-now", {
+              phase: "streaming",
+              nodeIds: [cardId],
+              streamPatch: {
+                cardId,
+                text: partialContent,
+              },
+            });
+          },
+          onQaRepaired: ({ content: repairedContent, outputPath: qaOutputPath }) => {
+            if (entry.binding.outputKind === "storyboard") return;
+            const resolvedPath = qaOutputPath ?? entry.binding.outputPath;
+            if (cardId) {
+              emitLoomCanvasEvent("loom:canvas-refresh-now", {
+                phase: "updated",
+                nodeIds: [cardId],
+              });
+            }
+            if (resolvedPath) {
+              emitDocumentSavedEvent({
+                agentId: targetAgentId,
+                path: resolvedPath,
+                markdown: repairedContent,
+                origin: "external",
+              });
+            }
+            setTextGenerationResults((prev) => [
+              ...prev,
+              {
+                binding: entry.binding,
+                assistantMessageId: `bg-qa:${entry.binding.requestId}`,
+                status: "succeeded",
+                content: repairedContent,
+                ...(resolvedPath ? { outputPath: resolvedPath } : {}),
+                isQaPolish: true,
+                ...(initialDeliveredContent ? { previousContent: initialDeliveredContent } : {}),
+              },
+            ]);
+            onProjectsMutatedRef.current?.();
+          },
+        })
+        .then(({ content, outputPath }) => {
+          initialDeliveredContent = content;
           clearPersisted();
+          const resolvedOutputPath = outputPath ?? entry.binding.outputPath;
+          if (cardId && entry.binding.outputKind !== "storyboard") {
+            emitLoomCanvasEvent("loom:canvas-refresh-now", {
+              phase: "updated",
+              nodeIds: [cardId],
+            });
+          }
+          if (resolvedOutputPath && entry.binding.outputKind !== "storyboard") {
+            // Broadcast as external update so any open detail editor highlights minimal AI diff hunks.
+            emitDocumentSavedEvent({
+              agentId: targetAgentId,
+              path: resolvedOutputPath,
+              markdown: content,
+              origin: "external",
+            });
+          }
           setTextGenerationResults((prev) => [
             ...prev,
             {
@@ -1615,12 +1682,19 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
               assistantMessageId: `bg:${entry.binding.requestId}`,
               status: "succeeded",
               content,
+              ...(resolvedOutputPath ? { outputPath: resolvedOutputPath } : {}),
             },
           ]);
           onProjectsMutatedRef.current?.();
         })
         .catch((err) => {
           clearPersisted();
+          if (cardId && entry.binding.outputKind !== "storyboard") {
+            emitLoomCanvasEvent("loom:canvas-refresh-now", {
+              phase: "failed",
+              nodeIds: [cardId],
+            });
+          }
           const message =
             err instanceof Error ? err.message : t`Background generation failed. Please retry.`;
           setTextGenerationResults((prev) => [
@@ -1982,6 +2056,23 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
       const filePath = resource.path;
       const existing = openTabs.find((tab) => tab.path === filePath);
       if (existing) {
+        if (existing.kind === "document" && !/\.pdf$/i.test(filePath)) {
+          try {
+            const read = await backend.readTextFile(agentId, filePath);
+            if (read.content !== existing.content) {
+              const nextName = friendlyTabName(filePath, read.content, existing.kind);
+              setOpenTabs((prev) =>
+                prev.map((tab) =>
+                  tab.path === filePath
+                    ? { ...tab, content: read.content, name: nextName, syncOrigin: "self" }
+                    : tab,
+                ),
+              );
+            }
+          } catch {
+            // Keep existing cached content if disk read fails transiently.
+          }
+        }
         setActiveTabPath(filePath);
         return;
       }
@@ -2259,6 +2350,11 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
       const artifactBinding = display?.canvasArtifactGeneration;
       let finalPrompt = text;
       const imageFiles: File[] = [];
+      const structuredTextAttachments: Array<{
+        name: string;
+        content: string;
+        role: "design-spec" | "upstream";
+      }> = [];
       if (attachments?.length) {
         const inlineTextSections: string[] = [];
         for (const file of attachments) {
@@ -2276,6 +2372,11 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
             );
             if (readable) {
               const isDesignSpec = /-DESIGN\.md$/i.test(file.name);
+              structuredTextAttachments.push({
+                name: file.name,
+                content: readable,
+                role: isDesignSpec ? "design-spec" : "upstream",
+              });
               inlineTextSections.push(
                 isDesignSpec
                   ? t`[Linked design spec DESIGN.md (strictly follow its color, typography, radius, and surface tokens): ${file.name}]\n${readable}`
@@ -2291,7 +2392,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
             imageFiles.push(file);
           }
         }
-        if (inlineTextSections.length > 0) {
+        if (inlineTextSections.length > 0 && !textBinding?.instruction) {
           finalPrompt = `${finalPrompt}\n\n${inlineTextSections.join("\n\n")}`;
         }
       }
@@ -2303,6 +2404,16 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
           activeLocale,
           agentId,
           prompt: finalPrompt,
+          ...(textBinding.instruction ? { instruction: textBinding.instruction } : {}),
+          ...(textBinding.currentText !== undefined
+            ? { currentText: textBinding.currentText }
+            : {}),
+          ...(textBinding.length ? { length: textBinding.length } : {}),
+          ...(structuredTextAttachments.length > 0
+            ? { attachments: structuredTextAttachments }
+            : {}),
+          ...(textBinding.nodeId ? { cardId: textBinding.nodeId } : {}),
+          ...(textBinding.outputPath ? { outputPath: textBinding.outputPath } : {}),
           outputKind: textBinding.outputKind,
           ...(projectId ? { projectId } : {}),
           ...(encodedImages.length > 0 ? { images: encodedImages } : {}),
@@ -2374,6 +2485,9 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
             format: artifactBinding.format,
             outputPath: targetOutputPath,
             ...(artifactBinding.sourcePath ? { sourcePath: artifactBinding.sourcePath } : {}),
+            ...(artifactBinding.targetSelector
+              ? { targetSelector: artifactBinding.targetSelector }
+              : {}),
             ...(display?.designSystemId ? { designSystemId: display.designSystemId } : {}),
             ...(projectId ? { projectId } : {}),
             ...(artifactBinding.nodeId ? { cardId: artifactBinding.nodeId } : {}),
@@ -2534,7 +2648,6 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
 
   const canvasProps: LoomCanvasHostProps = useMemo(
     () => ({
-      activeLocale,
       agentId,
       projectId,
       projectName: projectTitle || t`Main Canvas`,
@@ -2776,15 +2889,22 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
   useEffect(() => {
     const pendingWrites = new Map<string, ReturnType<typeof setTimeout>>();
     const onDocumentSaved = (event: Event) => {
-      const detail = (event as CustomEvent<{ path?: string; markdown?: string }>).detail;
+      const detail = (
+        event as CustomEvent<{
+          path?: string;
+          markdown?: string;
+          origin?: "detail" | "raw" | "card" | "external";
+        }>
+      ).detail;
       if (!detail?.path || typeof detail.markdown !== "string") return;
       const savedPath = detail.path;
       const savedMarkdown = detail.markdown;
+      const nextSyncOrigin = isSelfDocumentSyncOrigin(detail.origin) ? "self" : "external";
       setOpenTabs((prev) =>
         prev.map((tab) => {
           if (tab.path !== savedPath) return tab;
           const nextName = friendlyTabName(tab.path, savedMarkdown, tab.kind);
-          return { ...tab, content: savedMarkdown, name: nextName };
+          return { ...tab, content: savedMarkdown, name: nextName, syncOrigin: nextSyncOrigin };
         }),
       );
     };
@@ -2793,17 +2913,28 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
       if (!detail?.path || typeof detail.text !== "string") return;
       const targetPath = detail.path;
       const nextText = detail.text;
+      markDocumentSelfWritten(agentId, targetPath);
       const existingTimer = pendingWrites.get(targetPath);
       if (existingTimer) clearTimeout(existingTimer);
       pendingWrites.set(
         targetPath,
         setTimeout(() => {
           pendingWrites.delete(targetPath);
+          markDocumentSelfWritten(agentId, targetPath);
           void backend.writeFile({ agentId, path: targetPath, text: nextText }).catch(() => {
             // Non-fatal: canvas state still preserves the inline text
           });
           setOpenTabs((prev) =>
-            prev.map((tab) => (tab.path === targetPath ? { ...tab, content: nextText } : tab)),
+            prev.map((tab) =>
+              tab.path === targetPath
+                ? {
+                    ...tab,
+                    content: nextText,
+                    name: friendlyTabName(tab.path, nextText, tab.kind),
+                    syncOrigin: "self",
+                  }
+                : tab,
+            ),
           );
         }, 600),
       );
@@ -3357,10 +3488,10 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                     filePath={tab.path}
                     fileName={tab.name}
                     initialMarkdown={tab.content}
+                    isActive={isActive && isTabActive}
+                    syncOrigin={tab.syncOrigin}
                     locale={activeLocale}
                     allowExternalOpen={false}
-                    rawMode={Boolean(rawModeByPath[tab.path])}
-                    onRawModeChange={(raw) => handleTabRawModeChange(tab.path, raw)}
                     fileSyncPort={ports.fileSyncPort}
                     onOpenExternally={() =>
                       window.open(
@@ -3377,49 +3508,15 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                     listWorkspaceDocs={handleListWorkspaceDocs}
                     onCreateLinkedDoc={handleCreateLinkedDoc}
                     onOpenLinkedDoc={handleOpenLinkedDoc}
+                    onPublishToExternal={(input) =>
+                      loomExternalDocApi.publishDoc(agentId, {
+                        app: input.app,
+                        filePath: input.filePath,
+                        title: input.title,
+                      })
+                    }
                     toast={toastAdapter}
                   />
-                  {rawModeByPath[tab.path] ? (
-                    <div className="rk-scroll flex flex-1 flex-col overflow-hidden bg-card px-8 pt-8 pb-44">
-                      <div className="mx-auto flex min-h-0 w-full max-w-[780px] flex-1 flex-col">
-                        <div className="mb-3 flex shrink-0 items-center justify-between border-b border-border pb-2.5 text-label font-medium text-muted-foreground">
-                          <span>{t`Markdown source (editable)`}</span>
-                          <span className="tabular-nums">
-                            {t`${tab.content ? tab.content.split(/\r?\n/).length : 0} lines · ${tab.content.length} chars`}
-                          </span>
-                        </div>
-                        <textarea
-                          data-testid="loom-doc-raw-markdown"
-                          aria-label={t`Markdown source`}
-                          value={tab.content}
-                          onChange={(e) => {
-                            const nextContent = e.target.value;
-                            const targetPath = tab.path;
-                            setOpenTabs((prev) =>
-                              prev.map((item) =>
-                                item.path === targetPath ? { ...item, content: nextContent } : item,
-                              ),
-                            );
-                            if (rawSaveTimerRef.current !== null) {
-                              window.clearTimeout(rawSaveTimerRef.current);
-                            }
-                            rawSaveTimerRef.current = window.setTimeout(() => {
-                              rawSaveTimerRef.current = null;
-                              void ports.fileSyncPort
-                                .writeFile({
-                                  agentId,
-                                  path: targetPath,
-                                  text: nextContent,
-                                })
-                                .then(() => handleEditorSaved())
-                                .catch(() => {});
-                            }, 280);
-                          }}
-                          className="rk-scroll min-h-[420px] w-full flex-1 resize-none border-0 bg-transparent p-0 font-mono text-body-sm leading-[1.7] text-foreground outline-none"
-                        />
-                      </div>
-                    </div>
-                  ) : null}
                 </Suspense>
               </LoomStageErrorBoundary>
             </div>
@@ -3643,12 +3740,14 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                       className="max-h-full max-w-full rounded-2xl border border-border object-contain shadow-sm"
                     />
                   </div>
-                ) : (
+                ) : !rawModeByPath[activeTab.path] ? (
                   <pre className="rk-scroll flex-1 overflow-auto p-4 font-mono text-xs text-foreground">
                     {activeTab.content}
                   </pre>
-                )}
-                {rawModeByPath[activeTab.path] && activeTab.kind === "video" ? (
+                ) : null}
+                {rawModeByPath[activeTab.path] &&
+                activeTab.kind === "video" &&
+                !isTimelineManifestPath(activeTab.path) ? (
                   <div className="flex flex-1 items-center justify-center overflow-auto bg-black/95 p-6">
                     <video
                       controls

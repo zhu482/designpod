@@ -1,4 +1,8 @@
-import type { DesignSystemAsset, DesignSystemAssetSummary } from "@designpod/canvas-contracts/design-system";
+import type { PersonalAssetTaxonomy } from "@designpod/canvas-contracts/asset-taxonomy";
+import type {
+  DesignSystemAsset,
+  DesignSystemAssetSummary,
+} from "@designpod/canvas-contracts/design-system";
 import type {
   LoomInspirationFetchImageInput,
   LoomInspirationImageDataResult,
@@ -96,6 +100,8 @@ export interface LoomPersonalAssetItem {
   readonly usage?: string | undefined;
   readonly tags: readonly string[];
   readonly aiTags?: readonly string[] | undefined;
+  readonly ocrText?: string | undefined;
+  readonly taxonomy?: PersonalAssetTaxonomy | undefined;
   readonly favorite: boolean;
   readonly rating?: number | undefined;
   readonly source: {
@@ -195,7 +201,8 @@ export interface LoomCanvasBackend {
   } | null>;
   readonly savePersonalAssetThumbnail?: (input: {
     assetId: string;
-    revision: number;
+    cacheKey?: string | undefined;
+    revision?: number | undefined;
     dataUrl: string;
   }) => Promise<{ thumbnailUrl: string } | null>;
   readonly openExternalUrl: (url: string) => Promise<void>;
@@ -209,6 +216,7 @@ export interface LoomCanvasBackend {
     taskIds?: readonly string[];
     includeDone?: boolean;
   }) => Promise<{ tasks: readonly object[] }>;
+  readonly cancelMediaTask?: (input: { agentId: string; taskId: string }) => Promise<object>;
   readonly listPersonalAssets?: () => Promise<{
     assets: readonly LoomPersonalAssetItem[];
     spaces: readonly LoomPersonalAssetSpaceItem[];
@@ -255,6 +263,14 @@ export interface LoomCanvasBackend {
     filename?: string | undefined;
     mime?: string | undefined;
     source?: { url?: string; projectId?: string; filename?: string } | undefined;
+  }) => Promise<LoomPersonalAssetItem>;
+  readonly uploadPersonalAssetFile?: (input: {
+    file: File;
+    name?: string | undefined;
+    kind?: LoomPersonalAssetKind | undefined;
+    spaceId?: string | undefined;
+    projectId?: string | undefined;
+    skipAutoAnalyze?: boolean | undefined;
   }) => Promise<LoomPersonalAssetItem>;
   readonly updatePersonalAsset?: (input: {
     id: string;
@@ -393,6 +409,10 @@ export interface LoomTextGenerationBinding {
   requestId: string;
   nodeId: string;
   outputKind?: "storyboard" | "text";
+  instruction?: string;
+  currentText?: string;
+  length?: "auto" | "short" | "medium" | "long";
+  outputPath?: string;
 }
 
 export interface LoomArtifactGenerationBinding {
@@ -426,6 +446,9 @@ export interface LoomCanvasTextGenerationResult {
   assistantMessageId: string;
   status: "succeeded" | "failed" | "canceled";
   content?: string;
+  outputPath?: string;
+  isQaPolish?: boolean;
+  previousContent?: string;
   error?: string;
 }
 
@@ -462,12 +485,6 @@ export type LoomArtifactResource =
       kind: "live-artifact";
       artifactId: string;
     };
-
-export interface LoomTextDocumentChange {
-  path: string;
-  content: string;
-  revision: number;
-}
 
 export interface LoomCanvasWorkflowGraphNode {
   id: string;
@@ -607,7 +624,6 @@ export interface LoomCanvasHostProps {
   onRevealFile?: (relativePath?: string) => Promise<boolean> | boolean;
   onFilesMutated?: () => void;
   onOpenInspiration?: () => void;
-  textDocumentChange?: LoomTextDocumentChange | null;
   textGenerationResults?: LoomCanvasTextGenerationResult[];
   artifactGenerationResults?: LoomCanvasArtifactGenerationResult[];
   artifactGenerationProgress?: LoomCanvasArtifactGenerationResult[];

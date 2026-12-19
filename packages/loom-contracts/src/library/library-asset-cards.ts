@@ -98,17 +98,28 @@ export function classifyLibraryAsset(
   const ext = fileExtension(file.name);
   const mime = file.mimeType.toLocaleLowerCase();
 
-  if (file.kind === "image" || file.previewKind === "image" || mime.startsWith("image/") || IMAGE_EXTENSIONS.has(ext)) {
+  if (
+    file.kind === "image" ||
+    file.previewKind === "image" ||
+    mime.startsWith("image/") ||
+    IMAGE_EXTENSIONS.has(ext)
+  ) {
     return "images";
   }
-  if (mime.startsWith("video/") || VIDEO_EXTENSIONS.has(ext)) return "videos";
+  if (
+    mime.startsWith("video/") ||
+    VIDEO_EXTENSIONS.has(ext) ||
+    /\.(?:timeline|video-edit|storyboard)\.json$/i.test(file.name)
+  ) {
+    return "videos";
+  }
   if (mime.startsWith("audio/") || AUDIO_EXTENSIONS.has(ext)) return "audio";
-  if (PRESENTATION_EXTENSIONS.has(ext)) return "presentations";
+  if (PRESENTATION_EXTENSIONS.has(ext) || /\.ppt\.html$/i.test(file.name)) return "presentations";
   if (WEB_EXTENSIONS.has(ext) || mime === "text/html") {
     return DECK_NAME_RE.test(file.name) ? "presentations" : "web";
   }
   if (SPREADSHEET_EXTENSIONS.has(ext) || mime === SPREADSHEET_MIME) return "spreadsheets";
-  if (/\.(?:reasoning|sketch|storyboard)\.json$/i.test(file.name)) return "documents";
+  if (/\.(?:reasoning|sketch)\.json$/i.test(file.name)) return "documents";
   if (CODE_EXTENSIONS.has(ext) || mime === "application/json") return "code";
   if (DOCUMENT_EXTENSIONS.has(ext) || file.previewKind === "pdf") return "documents";
   if (mime.startsWith("text/")) return "documents";
@@ -164,7 +175,9 @@ export function libraryAssetFilterLabel(
   }
 }
 
-export function isPdfAsset(file: Pick<LoomStoredFileRow, "name" | "mimeType" | "previewKind">): boolean {
+export function isPdfAsset(
+  file: Pick<LoomStoredFileRow, "name" | "mimeType" | "previewKind">,
+): boolean {
   return (
     file.previewKind === "pdf" ||
     file.mimeType.toLocaleLowerCase() === "application/pdf" ||
@@ -341,12 +354,21 @@ function defaultCodeLanguageFromName(name: string): string {
   return ext || "plain";
 }
 
-export interface ParseCodePreviewOptions<TCodeTokenType extends string = string, TLanguage extends string = string> {
+export interface ParseCodePreviewOptions<
+  TCodeTokenType extends string = string,
+  TLanguage extends string = string,
+> {
   resolveLanguage?: (name: string) => TLanguage;
-  highlightLines?: (code: string, language: TLanguage) => Promise<readonly LoomCodeLine<TCodeTokenType>[] | undefined>;
+  highlightLines?: (
+    code: string,
+    language: TLanguage,
+  ) => Promise<readonly LoomCodeLine<TCodeTokenType>[] | undefined>;
 }
 
-export async function parseCodePreviewWith<TCodeTokenType extends string = string, TLanguage extends string = string>(
+export async function parseCodePreviewWith<
+  TCodeTokenType extends string = string,
+  TLanguage extends string = string,
+>(
   name: string,
   text: string,
   options?: ParseCodePreviewOptions<TCodeTokenType, TLanguage>,
@@ -357,9 +379,13 @@ export async function parseCodePreviewWith<TCodeTokenType extends string = strin
     .filter((line) => line.trim().length > 0);
   if (trimmedLines.length === 0) return null;
 
-  const snippetLines = trimmedLines.slice(0, MAX_CODE_LINES).map((line) => truncateText(line, MAX_LINE_CHARS));
+  const snippetLines = trimmedLines
+    .slice(0, MAX_CODE_LINES)
+    .map((line) => truncateText(line, MAX_LINE_CHARS));
   const snippet = snippetLines.join("\n");
-  const lang = options?.resolveLanguage ? options.resolveLanguage(name) : (defaultCodeLanguageFromName(name) as TLanguage);
+  const lang = options?.resolveLanguage
+    ? options.resolveLanguage(name)
+    : (defaultCodeLanguageFromName(name) as TLanguage);
   const highlighted = options?.highlightLines
     ? await options.highlightLines(snippet, lang).catch(() => undefined)
     : undefined;
@@ -370,7 +396,7 @@ export async function parseCodePreviewWith<TCodeTokenType extends string = strin
 
   return {
     kind: "code",
-    language: lang === "plain" ? (fileExtension(name).toUpperCase() || null) : lang.toUpperCase(),
+    language: lang === "plain" ? fileExtension(name).toUpperCase() || null : lang.toUpperCase(),
     lines,
     rawLines: snippetLines,
     totalLines: allLines.length,
@@ -458,12 +484,16 @@ export function parseDelimitedPreview(
     .map((line) => line.trim())
     .filter((line) => line.length > 0);
   if (allLines.length === 0) return null;
-  const parsed = allLines.slice(0, MAX_TABLE_ROWS).map((line) => splitDelimitedRow(line, delimiter));
+  const parsed = allLines
+    .slice(0, MAX_TABLE_ROWS)
+    .map((line) => splitDelimitedRow(line, delimiter));
   const totalCols = Math.max(...parsed.map((r) => r.length));
   return buildTablePreview(parsed, undefined, allLines.length, totalCols);
 }
 
-export function extractPdfPreview(bytes: Uint8Array): Extract<LoomLibraryCardPreview, { kind: "pdf" }> {
+export function extractPdfPreview(
+  bytes: Uint8Array,
+): Extract<LoomLibraryCardPreview, { kind: "pdf" }> {
   const head = new TextDecoder("latin1").decode(bytes.subarray(0, Math.min(bytes.length, 65536)));
   const tailStart = Math.max(0, bytes.length - 65536);
   const tail = tailStart > 0 ? new TextDecoder("latin1").decode(bytes.subarray(tailStart)) : head;
@@ -535,7 +565,10 @@ function parseReasoningCardProsePreview(
 ): Extract<LoomLibraryCardPreview, { kind: "prose" }> | null {
   try {
     const parsed = JSON.parse(raw) as Record<string, unknown>;
-    const title = typeof parsed.title === "string" && parsed.title.trim() ? parsed.title.trim() : fileStemName(name);
+    const title =
+      typeof parsed.title === "string" && parsed.title.trim()
+        ? parsed.title.trim()
+        : fileStemName(name);
     const md = typeof parsed.aiContextMarkdown === "string" ? parsed.aiContextMarkdown : "";
     const lines = md
       .split(/\r?\n/)
@@ -559,13 +592,13 @@ function parseStoryboardCardProsePreview(
   try {
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     if (!Array.isArray(parsed.shots)) return null;
-    const shots = parsed.shots.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object");
-    const lines = shots
-      .slice(0, MAX_PROSE_LINES)
-      .map((shot, idx) => {
-        const desc = typeof shot.description === "string" ? shot.description.trim() : "";
-        return truncateText(`${idx + 1}. ${desc || "镜头描述待补充"}`, MAX_LINE_CHARS);
-      });
+    const shots = parsed.shots.filter(
+      (item): item is Record<string, unknown> => Boolean(item) && typeof item === "object",
+    );
+    const lines = shots.slice(0, MAX_PROSE_LINES).map((shot, idx) => {
+      const desc = typeof shot.description === "string" ? shot.description.trim() : "";
+      return truncateText(`${idx + 1}. ${desc || "镜头描述待补充"}`, MAX_LINE_CHARS);
+    });
     if (lines.length === 0) {
       lines.push("分镜脚本（暂无镜头）");
     }
@@ -597,7 +630,12 @@ export async function loadLibraryCardPreviewWith<
 ): Promise<LoomLibraryCardPreview<TCodeTokenType> | null> {
   if (file.status !== "available" || !file.previewUrl) return null;
   const category = classifyLibraryAsset(file);
-  if (category === "images" || category === "videos" || category === "audio" || category === "other") {
+  if (
+    category === "images" ||
+    category === "videos" ||
+    category === "audio" ||
+    category === "other"
+  ) {
     return null;
   }
 
@@ -627,7 +665,10 @@ export async function loadLibraryCardPreviewWith<
     }
 
     if (category === "spreadsheets") {
-      if ((ext === "xlsx" || file.mimeType.toLocaleLowerCase() === SPREADSHEET_MIME) && adapters?.parseWorkbook) {
+      if (
+        (ext === "xlsx" || file.mimeType.toLocaleLowerCase() === SPREADSHEET_MIME) &&
+        adapters?.parseWorkbook
+      ) {
         if (file.size > MAX_SPREADSHEET_BYTES) return null;
         const res = await fetchImpl(file.previewUrl);
         if (!res.ok) return null;
@@ -664,7 +705,8 @@ export async function loadLibraryCardPreviewWith<
     }
 
     if (category === "documents") {
-      if (!["md", "markdown", "txt", "rtf"].includes(ext) && !file.mimeType.startsWith("text/")) return null;
+      if (!["md", "markdown", "txt", "rtf"].includes(ext) && !file.mimeType.startsWith("text/"))
+        return null;
       if (file.size > MAX_TEXT_PREVIEW_BYTES) return null;
       const res = await fetchImpl(file.previewUrl);
       if (!res.ok) return null;

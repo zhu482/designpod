@@ -99,6 +99,7 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
     for (const coreName of [
       "loom_webpage",
       "loom_slides",
+      "loom_doc",
       "loom_media",
       "loom_canvas",
       "loom_canvas_query",
@@ -112,12 +113,7 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
     }
 
     // Demoted low-frequency specialty App/ops tools live in Tier-2 deferred
-    for (const tier2Name of [
-      "loom_doc",
-      "loom_storyboard",
-      "loom_clip",
-      "loom_skills",
-    ]) {
+    for (const tier2Name of ["loom_storyboard", "loom_clip", "loom_skills"]) {
       expect(deferredNames.has(tier2Name), `${tier2Name} should be Tier-2 deferred`).toBe(true);
     }
   });
@@ -199,7 +195,10 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
     expect(capturedRequests[0]!.prompt).toContain("#111318");
 
     // Final canvas state: target webpage card upgraded in-place, generation cleared, real title, file exists on disk
-    const readRes = await runTool("loom_canvas_query", ctx, { action: "overview", include_raw_state: true });
+    const readRes = await runTool("loom_canvas_query", ctx, {
+      action: "overview",
+      include_raw_state: true,
+    });
     const nodes = (readRes.state as { workbenchBasicNodes: Array<Record<string, unknown>> })
       .workbenchBasicNodes;
     const targetNode = nodes.find((n) => n.id === res.nodeId);
@@ -217,7 +216,13 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
 
     // Updated SSE event carried incremental delta with phase='updated' for the target webpage card
     const updatedTargetEvent = events
-      .map((e) => e.payload.loomCanvas as { phase?: string; delta?: { basicNodes?: Array<Record<string, unknown>> } })
+      .map(
+        (e) =>
+          e.payload.loomCanvas as {
+            phase?: string;
+            delta?: { basicNodes?: Array<Record<string, unknown>> };
+          },
+      )
       .find((c) => c?.phase === "updated" && c.delta?.basicNodes?.some((n) => n.id === res.nodeId));
     expect(updatedTargetEvent).toBeTruthy();
   });
@@ -289,7 +294,10 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
     expect(prompts[1]).toContain("转化翻倍");
 
     // Still ONLY 1 card on canvas (zero duplicates!)
-    const readRes = await runTool("loom_canvas_query", ctx, { action: "overview", include_raw_state: true });
+    const readRes = await runTool("loom_canvas_query", ctx, {
+      action: "overview",
+      include_raw_state: true,
+    });
     const nodes = (readRes.state as { workbenchBasicNodes: Array<Record<string, unknown>> })
       .workbenchBasicNodes;
     expect(nodes).toHaveLength(1);
@@ -322,7 +330,10 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
     expect(res.pending).toBe(true);
     await waitForBackgroundArtifactJobs();
 
-    const readRes = await runTool("loom_canvas_query", ctx, { action: "overview", include_raw_state: true });
+    const readRes = await runTool("loom_canvas_query", ctx, {
+      action: "overview",
+      include_raw_state: true,
+    });
     const nodes = (readRes.state as { workbenchBasicNodes: Array<Record<string, unknown>> })
       .workbenchBasicNodes;
     const targetNode = nodes.find((n) => n.id === res.nodeId);
@@ -383,20 +394,26 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
     expect(dispatchElapsedMs).toBeLessThan(800);
 
     // Immediately after dispatch, all 3 cards exist on canvas in pure generating state!
-    const midRead = await runTool("loom_canvas_query", ctx, { action: "overview", include_raw_state: true });
+    const midRead = await runTool("loom_canvas_query", ctx, {
+      action: "overview",
+      include_raw_state: true,
+    });
     const midNodes = (midRead.state as { workbenchBasicNodes: Array<Record<string, unknown>> })
       .workbenchBasicNodes;
     const midTargets = [webRes.nodeId, pptRes.nodeId, docRes.nodeId].map((id) =>
       midNodes.find((n) => n.id === id),
     );
     expect(midTargets.every(Boolean)).toBe(true);
-    expect(midTargets.every((n) => (n?.generation as { status?: string })?.status === "running")).toBe(
-      true,
-    );
+    expect(
+      midTargets.every((n) => (n?.generation as { status?: string })?.status === "running"),
+    ).toBe(true);
 
     // After background jobs complete, all 3 flip cleanly to done with full story body & real titles!
     await waitForBackgroundArtifactJobs();
-    const endRead = await runTool("loom_canvas_query", ctx, { action: "overview", include_raw_state: true });
+    const endRead = await runTool("loom_canvas_query", ctx, {
+      action: "overview",
+      include_raw_state: true,
+    });
     const endNodes = (endRead.state as { workbenchBasicNodes: Array<Record<string, unknown>> })
       .workbenchBasicNodes;
     const endTargets = [webRes.nodeId, pptRes.nodeId, docRes.nodeId].map((id) =>
@@ -449,7 +466,10 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
       expect(cardId).toBeTruthy();
 
       // Immediately after dispatch, image card is on canvas in generating state
-      const midRead = await runTool("loom_canvas_query", ctx, { action: "overview", include_raw_state: true });
+      const midRead = await runTool("loom_canvas_query", ctx, {
+        action: "overview",
+        include_raw_state: true,
+      });
       const midImages = (midRead.state as { workbenchImages: Array<Record<string, unknown>> })
         .workbenchImages;
       expect(midImages).toHaveLength(1);
@@ -465,7 +485,10 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
       });
       await new Promise((r) => setTimeout(r, 80));
 
-      const endRead = await runTool("loom_canvas_query", ctx, { action: "overview", include_raw_state: true });
+      const endRead = await runTool("loom_canvas_query", ctx, {
+        action: "overview",
+        include_raw_state: true,
+      });
       const endImages = (endRead.state as { workbenchImages: Array<Record<string, unknown>> })
         .workbenchImages;
       expect(endImages).toHaveLength(1);
@@ -481,7 +504,8 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
 
   it("Scenario 4c-2: loom_media exposes poster schema params and stops Chief expansion from bypassing short user poster prompts", async () => {
     const mediaToolDef = loomTools.find((t) => t.name === "loom_media");
-    const props = (mediaToolDef?.inputSchema as { properties?: Record<string, unknown> })?.properties;
+    const props = (mediaToolDef?.inputSchema as { properties?: Record<string, unknown> })
+      ?.properties;
     expect(props).toHaveProperty("poster_mode");
     expect(props).toHaveProperty("poster_track");
     expect(props).toHaveProperty("edit_mode");
@@ -630,13 +654,19 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
       ).toBe(true);
 
       // Card flipped cleanly to done, final HTML has BOTH real spliced image URLs + hydrated SVG icon!
-      const canvas = await runTool("loom_canvas_query", ctx, { action: "overview", include_raw_state: true });
+      const canvas = await runTool("loom_canvas_query", ctx, {
+        action: "overview",
+        include_raw_state: true,
+      });
       const node = (
         canvas.state as { workbenchBasicNodes: Array<Record<string, unknown>> }
       ).workbenchBasicNodes.find((n) => n.id === res.nodeId);
       expect(node?.generation).toBeUndefined();
       expect(node?.title).toBe("威尔士柯基简史");
-      const savedHtml = await runTool("loom_canvas_query", ctx, { action: "read_file", path: String(res.filePath) });
+      const savedHtml = await runTool("loom_canvas_query", ctx, {
+        action: "read_file",
+        path: String(res.filePath),
+      });
       const htmlStr = String(savedHtml.content);
       expect(htmlStr).toContain("/api/loom/files/agent/bot-p0/outputs/images/img-task-1.png");
       expect(htmlStr).toContain("/api/loom/files/agent/bot-p0/outputs/images/img-task-2.png");
@@ -696,7 +726,10 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
       const filePath = String(res.filePath);
 
       // Initially saved without the timed-out image, waiting on late-backfill watcher.
-      const beforeBackfill = await runTool("loom_canvas_query", ctx, { action: "read_file", path: filePath });
+      const beforeBackfill = await runTool("loom_canvas_query", ctx, {
+        action: "read_file",
+        path: filePath,
+      });
       expect(String(beforeBackfill.content)).toContain('data-loom-img-slot="hero"');
       expect(String(beforeBackfill.content)).not.toContain("late-corgi-hero.png");
 
@@ -716,7 +749,10 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
       // Wait briefly for the async file patch & notification chain to flush.
       await new Promise((r) => setTimeout(r, 80));
 
-      const afterBackfill = await runTool("loom_canvas_query", ctx, { action: "read_file", path: filePath });
+      const afterBackfill = await runTool("loom_canvas_query", ctx, {
+        action: "read_file",
+        path: filePath,
+      });
       expect(String(afterBackfill.content)).toContain(
         "/api/loom/files/agent/bot-p0/outputs/images/late-corgi-hero.png",
       );
@@ -766,7 +802,10 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
     });
     expect(patched.ok).toBe(true);
 
-    const readFile = await runTool("loom_canvas_query", ctx, { action: "read_file", path: "outputs/pages/demo.html" });
+    const readFile = await runTool("loom_canvas_query", ctx, {
+      action: "read_file",
+      path: "outputs/pages/demo.html",
+    });
     expect(String(readFile.content)).toContain("全新极速首页");
 
     // Create storyboard directly via loom_storyboard
@@ -788,7 +827,10 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
     });
     expect(story.ok).toBe(true);
 
-    const canvas = await runTool("loom_canvas_query", ctx, { action: "overview", include_raw_state: true });
+    const canvas = await runTool("loom_canvas_query", ctx, {
+      action: "overview",
+      include_raw_state: true,
+    });
     const nodes = (canvas.state as { workbenchBasicNodes: Array<Record<string, unknown>> })
       .workbenchBasicNodes;
     expect(nodes.find((n) => n.kind === "storyboard")?.title).toBe("咖啡广告 15 秒分镜");

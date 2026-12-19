@@ -450,6 +450,7 @@ interface InternalSession {
   lastFrame: LoomBrowserStreamMessage | null;
   lastRefs: Record<string, { name?: string; role?: string }>;
   cursorSeq: number;
+  activeNativeAiOps: number;
   lastControlSignature: string;
   lastControlStatKey: string;
   autoRecovering: boolean;
@@ -469,6 +470,7 @@ export class LoomAgentBrowserService {
   readonly #dataRoot: string;
   readonly #profilesRoot: string;
   readonly #sessions = new Map<string, InternalSession>();
+  readonly #activeAiSessions = new Set<string>();
   #policyResolver: ((spaceId: string) => LoomBrowserProfilePolicy) | null = null;
   #bridgeCache: { at: number; descriptor: DesktopBridgeDescriptor | null } | null = null;
   #probeCache: {
@@ -597,12 +599,29 @@ export class LoomAgentBrowserService {
     };
   }
 
+  async #releaseNativeAiImmediate(
+    session: InternalSession,
+    target: ElectronNativeTarget,
+  ): Promise<void> {
+    if (session.aiIdleTimer) {
+      clearTimeout(session.aiIdleTimer);
+      session.aiIdleTimer = null;
+    }
+    this.#activeAiSessions.delete(session.sessionId);
+    await target
+      .getState()
+      .then((st) => (st?.controlMode === "ai" ? target.setAiStatus("idle", null) : null))
+      .catch(() => undefined);
+  }
+
   #scheduleNativeAiIdle(session: InternalSession, target: ElectronNativeTarget): void {
     if (session.aiIdleTimer) {
       clearTimeout(session.aiIdleTimer);
     }
     session.aiIdleTimer = setTimeout(() => {
       session.aiIdleTimer = null;
+      if (session.activeNativeAiOps > 0) return;
+      this.#activeAiSessions.delete(session.sessionId);
       void target
         .getState()
         .then((st) => {
@@ -612,7 +631,83 @@ export class LoomAgentBrowserService {
           return null;
         })
         .catch(() => undefined);
-    }, 2_500);
+    }, 1_500);
+  }
+
+  async #withNativeAiScope<T>(
+    session: InternalSession,
+    target: ElectronNativeTarget,
+    options: {
+      readonly isAi: boolean;
+      readonly requireOpenPage?: boolean;
+      readonly initialActivity?: (
+        nativeState: Awaited<ReturnType<ElectronNativeTarget["getState"]>>,
+      ) => Omit<LoomBrowserAiActivity, "updatedAt"> | null;
+    },
+    work: (nativeState: Awaited<ReturnType<ElectronNativeTarget["getState"]>>) => Promise<T>,
+  ): Promise<T> {
+    const nativeState = options.isAi
+      ? await this.#assertNativeAiMayControl(target, session)
+      : await target.getState();
+    if (options.requireOpenPage && !nativeState?.url) {
+      throw new Error(
+        pickLoomText(
+          session.locale,
+          "当前浏览器还没有打开任何网页",
+          "No webpage is currently open in the browser",
+        ),
+      );
+    }
+    if (!options.isAi) {
+      return work(nativeState);
+    }
+    if (session.aiIdleTimer) {
+      clearTimeout(session.aiIdleTimer);
+      session.aiIdleTimer = null;
+    }
+    session.activeNativeAiOps += 1;
+    this.#activeAiSessions.add(session.sessionId);
+    const initial = options.initialActivity?.(nativeState);
+    if (initial) {
+      await target
+        .setAiStatus("ai", {
+          ...initial,
+          updatedAt: Date.now(),
+        })
+        .catch(() => undefined);
+    }
+    let failed = false;
+    try {
+      return await work(nativeState);
+    } catch (err) {
+      failed = true;
+      throw err;
+    } finally {
+      session.activeNativeAiOps = Math.max(0, session.activeNativeAiOps - 1);
+      if (session.activeNativeAiOps === 0) {
+        if (failed) {
+          await this.#releaseNativeAiImmediate(session, target);
+        } else {
+          this.#scheduleNativeAiIdle(session, target);
+        }
+      }
+    }
+  }
+
+  async releaseNativeAiControl(sessionIds?: readonly string[]): Promise<void> {
+    const targets = sessionIds
+      ? sessionIds.map((id) => sanitizeBrowserSessionId(id))
+      : Array.from(this.#activeAiSessions);
+    await Promise.allSettled(
+      targets.map(async (sessionId) => {
+        const session = this.#sessions.get(sessionId);
+        if (!session) return;
+        const nativeTarget = this.#resolveNativeTarget(session);
+        if (nativeTarget) {
+          await this.#releaseNativeAiImmediate(session, nativeTarget);
+        }
+      }),
+    );
   }
 
   async #assertNativeAiMayControl(
@@ -803,6 +898,7 @@ export class LoomAgentBrowserService {
       lastFrame: null,
       lastRefs: {},
       cursorSeq: 0,
+      activeNativeAiOps: 0,
       lastControlSignature: "",
       lastControlStatKey: "",
       autoRecovering: false,
@@ -1592,46 +1688,51 @@ export class LoomAgentBrowserService {
           const safeUrl = (
             await assertOutboundHttpUrl(assertSafeHttpUrl(normalized, session.locale))
           ).toString();
-          if (isAi) {
-            const vw = session.state.viewportWidth || 1280;
-            const vh = session.state.viewportHeight || 800;
-            await nativeTarget
-              .setAiStatus("ai", {
-                active: true,
-                actionKind: "open",
-                label: pickLoomText(session.locale, "AI 正在打开网页…", "AI is opening webpage…"),
-                updatedAt: Date.now(),
-                cursor: this.#buildNativeCursor(session, vw * 0.5, vh * 0.16, "move"),
-              })
-              .catch(() => undefined);
-          }
-          const loaded = await nativeTarget.navigate(safeUrl, {
-            ...(input.mode ? { mode: normalizeBrowserViewportMode(input.mode) } : {}),
-          });
-          const nativeState = await nativeTarget.getState();
-          const synced = this.#syncStateFromNative(
+          return this.#withNativeAiScope(
             session,
-            nativeState ?? { url: loaded.url, title: loaded.title },
+            nativeTarget,
+            {
+              isAi,
+              initialActivity: () => {
+                const vw = session.state.viewportWidth || 1280;
+                const vh = session.state.viewportHeight || 800;
+                return {
+                  active: true,
+                  actionKind: "open",
+                  label: pickLoomText(session.locale, "AI 正在打开网页…", "AI is opening webpage…"),
+                  cursor: this.#buildNativeCursor(session, vw * 0.5, vh * 0.16, "move"),
+                };
+              },
+            },
+            async () => {
+              const loaded = await nativeTarget.navigate(safeUrl, {
+                ...(input.mode ? { mode: normalizeBrowserViewportMode(input.mode) } : {}),
+              });
+              const nativeState = await nativeTarget.getState();
+              const synced = this.#syncStateFromNative(
+                session,
+                nativeState ?? { url: loaded.url, title: loaded.title },
+              );
+              if (isAi) {
+                const vw = synced.viewportWidth || 1280;
+                const vh = synced.viewportHeight || 800;
+                await nativeTarget
+                  .setAiStatus("ai", {
+                    active: true,
+                    actionKind: "open",
+                    label: pickLoomText(
+                      session.locale,
+                      "页面已打开，AI 正在查看…",
+                      "Page loaded, AI is inspecting…",
+                    ),
+                    updatedAt: Date.now(),
+                    cursor: this.#buildNativeCursor(session, vw * 0.5, vh * 0.26, "scan"),
+                  })
+                  .catch(() => undefined);
+              }
+              return synced;
+            },
           );
-          if (isAi) {
-            const vw = synced.viewportWidth || 1280;
-            const vh = synced.viewportHeight || 800;
-            await nativeTarget
-              .setAiStatus("ai", {
-                active: true,
-                actionKind: "open",
-                label: pickLoomText(
-                  session.locale,
-                  "页面已打开，AI 正在查看…",
-                  "Page loaded, AI is inspecting…",
-                ),
-                updatedAt: Date.now(),
-                cursor: this.#buildNativeCursor(session, vw * 0.5, vh * 0.26, "scan"),
-              })
-              .catch(() => undefined);
-            this.#scheduleNativeAiIdle(session, nativeTarget);
-          }
-          return synced;
         }
         if (input.action === "back") await nativeTarget.back();
         else if (input.action === "forward") await nativeTarget.forward();
@@ -1934,51 +2035,45 @@ export class LoomAgentBrowserService {
     return this.#enqueue(session, async () => {
       const nativeTarget = this.#resolveNativeTarget(session);
       if (nativeTarget) {
-        const nativeState = isAi
-          ? await this.#assertNativeAiMayControl(nativeTarget, session)
-          : await nativeTarget.getState();
-        if (!nativeState?.url) {
-          throw new Error(
-            pickLoomText(
-              session.locale,
-              "当前浏览器还没有打开任何网页",
-              "No webpage is currently open in the browser",
-            ),
-          );
-        }
-        if (isAi) {
-          const vw = nativeState.viewportWidth || session.state.viewportWidth || 1280;
-          const vh = nativeState.viewportHeight || session.state.viewportHeight || 800;
-          await nativeTarget
-            .setAiStatus("ai", {
-              active: true,
-              actionKind: "collect",
-              label: options?.target
-                ? pickLoomText(
-                    session.locale,
-                    `正在截取区块 ${options.target}…`,
-                    `Capturing section ${options.target}…`,
-                  )
-                : pickLoomText(session.locale, "正在截取页面画面…", "Capturing page screenshot…"),
-              updatedAt: Date.now(),
-              cursor: this.#buildNativeCursor(session, vw * 0.54, vh * 0.34, "scan"),
-            })
-            .catch(() => undefined);
-        }
-        const shot = await nativeTarget.capture({
-          ...(options?.fullPage !== undefined ? { fullPage: options.fullPage } : {}),
-          ...(options?.target ? { target: options.target } : {}),
-          ...(options?.padding !== undefined ? { padding: options.padding } : {}),
-          ...(options?.clip ? { clip: options.clip } : {}),
-          format: "png",
-        });
-        if (isAi) this.#scheduleNativeAiIdle(session, nativeTarget);
-        return {
-          bytes: Buffer.from(shot.base64, "base64"),
-          mime: "image/png",
-          url: shot.url || nativeState.url,
-          title: shot.title || nativeState.title || nativeState.url,
-        };
+        return this.#withNativeAiScope(
+          session,
+          nativeTarget,
+          {
+            isAi,
+            requireOpenPage: true,
+            initialActivity: (nativeState) => {
+              const vw = nativeState?.viewportWidth || session.state.viewportWidth || 1280;
+              const vh = nativeState?.viewportHeight || session.state.viewportHeight || 800;
+              return {
+                active: true,
+                actionKind: "collect",
+                label: options?.target
+                  ? pickLoomText(
+                      session.locale,
+                      `正在截取区块 ${options.target}…`,
+                      `Capturing section ${options.target}…`,
+                    )
+                  : pickLoomText(session.locale, "正在截取页面画面…", "Capturing page screenshot…"),
+                cursor: this.#buildNativeCursor(session, vw * 0.54, vh * 0.34, "scan"),
+              };
+            },
+          },
+          async (nativeState) => {
+            const shot = await nativeTarget.capture({
+              ...(options?.fullPage !== undefined ? { fullPage: options.fullPage } : {}),
+              ...(options?.target ? { target: options.target } : {}),
+              ...(options?.padding !== undefined ? { padding: options.padding } : {}),
+              ...(options?.clip ? { clip: options.clip } : {}),
+              format: "png",
+            });
+            return {
+              bytes: Buffer.from(shot.base64, "base64"),
+              mime: "image/png" as const,
+              url: shot.url || nativeState?.url || "",
+              title: shot.title || nativeState?.title || nativeState?.url || "",
+            };
+          },
+        );
       }
 
       if (isAi) {
@@ -2046,53 +2141,51 @@ export class LoomAgentBrowserService {
     return this.#enqueue(session, async () => {
       const nativeTarget = this.#resolveNativeTarget(session);
       if (nativeTarget) {
-        const nativeState = isAi
-          ? await this.#assertNativeAiMayControl(nativeTarget, session)
-          : await nativeTarget.getState();
-        if (!nativeState?.url) {
-          throw new Error(
-            pickLoomText(
-              session.locale,
-              "当前浏览器还没有打开任何网页",
-              "No webpage is currently open in the browser",
-            ),
-          );
-        }
-        if (isAi) {
-          const vw = nativeState.viewportWidth || session.state.viewportWidth || 1280;
-          const vh = nativeState.viewportHeight || session.state.viewportHeight || 800;
-          await nativeTarget
-            .setAiStatus("ai", {
-              active: true,
-              actionKind: "collect",
-              label: pickLoomText(session.locale, "正在采集页面内容…", "Collecting page content…"),
-              updatedAt: Date.now(),
-              cursor: this.#buildNativeCursor(session, vw * 0.52, vh * 0.42, "scan"),
-            })
-            .catch(() => undefined);
-        }
-        const extracted = await nativeTarget.extractPage({
-          isZh: resolveLoomLocale(session.locale) === "zh-CN",
-        });
-        if (isAi) this.#scheduleNativeAiIdle(session, nativeTarget);
-        this.#syncStateFromNative(session, {
-          url: extracted.url || nativeState.url,
-          title: extracted.title || nativeState.title,
-        });
-        return {
-          url: extracted.url,
-          title: extracted.title,
-          description: extracted.description,
-          text: extracted.text,
-          images: extracted.images.map((img) => ({ ...img })),
-          designSpecs: {
-            colors: extracted.designSpecs.colors.map((c) => ({ ...c })),
-            fonts: extracted.designSpecs.fonts.map((f) => ({ ...f })),
-            layoutSummary: extracted.designSpecs.layoutSummary,
-            viewportWidth: extracted.designSpecs.viewportWidth,
-            viewportHeight: extracted.designSpecs.viewportHeight,
+        return this.#withNativeAiScope(
+          session,
+          nativeTarget,
+          {
+            isAi,
+            requireOpenPage: true,
+            initialActivity: (nativeState) => {
+              const vw = nativeState?.viewportWidth || session.state.viewportWidth || 1280;
+              const vh = nativeState?.viewportHeight || session.state.viewportHeight || 800;
+              return {
+                active: true,
+                actionKind: "collect",
+                label: pickLoomText(
+                  session.locale,
+                  "正在采集页面内容…",
+                  "Collecting page content…",
+                ),
+                cursor: this.#buildNativeCursor(session, vw * 0.52, vh * 0.42, "scan"),
+              };
+            },
           },
-        };
+          async (nativeState) => {
+            const extracted = await nativeTarget.extractPage({
+              isZh: resolveLoomLocale(session.locale) === "zh-CN",
+            });
+            this.#syncStateFromNative(session, {
+              url: extracted.url || nativeState?.url || "",
+              title: extracted.title || nativeState?.title || "",
+            });
+            return {
+              url: extracted.url,
+              title: extracted.title,
+              description: extracted.description,
+              text: extracted.text,
+              images: extracted.images.map((img) => ({ ...img })),
+              designSpecs: {
+                colors: extracted.designSpecs.colors.map((c) => ({ ...c })),
+                fonts: extracted.designSpecs.fonts.map((f) => ({ ...f })),
+                layoutSummary: extracted.designSpecs.layoutSummary,
+                viewportWidth: extracted.designSpecs.viewportWidth,
+                viewportHeight: extracted.designSpecs.viewportHeight,
+              },
+            };
+          },
+        );
       }
 
       if (isAi) {
@@ -2298,47 +2391,45 @@ export class LoomAgentBrowserService {
     return this.#enqueue(session, async () => {
       const nativeTarget = this.#resolveNativeTarget(session);
       if (nativeTarget) {
-        const nativeState = isAi
-          ? await this.#assertNativeAiMayControl(nativeTarget, session)
-          : await nativeTarget.getState();
-        if (!nativeState?.url) {
-          throw new Error(
-            pickLoomText(
-              session.locale,
-              "当前浏览器还没有打开任何网页",
-              "No webpage is currently open in the browser",
-            ),
-          );
-        }
-        if (isAi) {
-          const vw = nativeState.viewportWidth || session.state.viewportWidth || 1280;
-          const vh = nativeState.viewportHeight || session.state.viewportHeight || 800;
-          await nativeTarget
-            .setAiStatus("ai", {
-              active: true,
-              actionKind: "snapshot",
-              label: pickLoomText(session.locale, "正在识别页面元素…", "Inspecting page elements…"),
-              updatedAt: Date.now(),
-              cursor: this.#buildNativeCursor(session, vw * 0.44, vh * 0.28, "scan"),
-            })
-            .catch(() => undefined);
-        }
-        const snap = await nativeTarget.snapshot({ maxElements: 120 });
-        const formatted = formatDesignSnapshotForLlm(snap);
-        session.lastRefs = formatted.refs;
-        this.#syncStateFromNative(session, {
-          url: snap.url || nativeState.url,
-          title: snap.title || nativeState.title,
-        });
-        if (isAi) this.#scheduleNativeAiIdle(session, nativeTarget);
-        return {
-          sessionId: session.sessionId,
-          url: snap.url || nativeState.url,
-          title: snap.title || nativeState.title,
-          snapshot: formatted.text,
-          refs: formatted.refs,
-          designSnapshot: snap,
-        };
+        return this.#withNativeAiScope(
+          session,
+          nativeTarget,
+          {
+            isAi,
+            requireOpenPage: true,
+            initialActivity: (nativeState) => {
+              const vw = nativeState?.viewportWidth || session.state.viewportWidth || 1280;
+              const vh = nativeState?.viewportHeight || session.state.viewportHeight || 800;
+              return {
+                active: true,
+                actionKind: "snapshot",
+                label: pickLoomText(
+                  session.locale,
+                  "正在识别页面元素…",
+                  "Inspecting page elements…",
+                ),
+                cursor: this.#buildNativeCursor(session, vw * 0.44, vh * 0.28, "scan"),
+              };
+            },
+          },
+          async (nativeState) => {
+            const snap = await nativeTarget.snapshot({ maxElements: 120 });
+            const formatted = formatDesignSnapshotForLlm(snap);
+            session.lastRefs = formatted.refs;
+            this.#syncStateFromNative(session, {
+              url: snap.url || nativeState?.url || "",
+              title: snap.title || nativeState?.title || "",
+            });
+            return {
+              sessionId: session.sessionId,
+              url: snap.url || nativeState?.url || "",
+              title: snap.title || nativeState?.title || "",
+              snapshot: formatted.text,
+              refs: formatted.refs,
+              designSnapshot: snap,
+            };
+          },
+        );
       }
 
       if (isAi) {
@@ -2461,26 +2552,22 @@ export class LoomAgentBrowserService {
     return this.#enqueue(session, async () => {
       const nativeTarget = this.#resolveNativeTarget(session);
       if (nativeTarget) {
-        const nativeState = await this.#assertNativeAiMayControl(nativeTarget, session);
-        if (!nativeState?.url) {
-          throw new Error(
-            pickLoomText(
-              session.locale,
-              "当前浏览器还没有打开任何网页",
-              "No webpage is currently open in the browser",
-            ),
-          );
-        }
         const step = toBatchStep(action);
-        const result = await nativeTarget.act([step], {
-          onStepVisual: this.#createNativeStepVisualHandler(session, nativeTarget),
-          stepPacingMs: this.#nativeStepPacingMs(),
-        });
-        this.#scheduleNativeAiIdle(session, nativeTarget);
-        const afterState = await nativeTarget.getState();
-        return this.#syncStateFromNative(
+        return this.#withNativeAiScope(
           session,
-          afterState ?? { url: result.url, title: result.title },
+          nativeTarget,
+          { isAi: true, requireOpenPage: true },
+          async () => {
+            const result = await nativeTarget.act([step], {
+              onStepVisual: this.#createNativeStepVisualHandler(session, nativeTarget),
+              stepPacingMs: this.#nativeStepPacingMs(),
+            });
+            const afterState = await nativeTarget.getState();
+            return this.#syncStateFromNative(
+              session,
+              afterState ?? { url: result.url, title: result.title },
+            );
+          },
         );
       }
 
@@ -2657,56 +2744,52 @@ export class LoomAgentBrowserService {
 
     const nativeTarget = this.#resolveNativeTarget(session);
     if (nativeTarget) {
-      return this.#enqueue(session, async () => {
-        const nativeState = await this.#assertNativeAiMayControl(nativeTarget, session);
-        if (!nativeState?.url) {
-          throw new Error(
-            pickLoomText(
-              session.locale,
-              "当前浏览器还没有打开任何网页",
-              "No webpage is currently open in the browser",
-            ),
-          );
-        }
-        const batchSteps = clampedActions.map(toBatchStep);
-        const result = await nativeTarget.act(batchSteps, {
-          includeSnapshot: Boolean(options?.includeSnapshot),
-          returnErrorReport: true,
-          onStepVisual: this.#createNativeStepVisualHandler(session, nativeTarget),
-          stepPacingMs: this.#nativeStepPacingMs(),
-        });
-        this.#scheduleNativeAiIdle(session, nativeTarget);
-        const afterState = await nativeTarget.getState();
-        const synced = this.#syncStateFromNative(
+      return this.#enqueue(session, () =>
+        this.#withNativeAiScope(
           session,
-          afterState ?? { url: result.url, title: result.title },
-        );
+          nativeTarget,
+          { isAi: true, requireOpenPage: true },
+          async () => {
+            const batchSteps = clampedActions.map(toBatchStep);
+            const result = await nativeTarget.act(batchSteps, {
+              includeSnapshot: Boolean(options?.includeSnapshot),
+              returnErrorReport: true,
+              onStepVisual: this.#createNativeStepVisualHandler(session, nativeTarget),
+              stepPacingMs: this.#nativeStepPacingMs(),
+            });
+            const afterState = await nativeTarget.getState();
+            const synced = this.#syncStateFromNative(
+              session,
+              afterState ?? { url: result.url, title: result.title },
+            );
 
-        let snapshotResult: LoomBrowserSnapshotResult | undefined;
-        if (result.snapshot) {
-          const formatted = formatDesignSnapshotForLlm(result.snapshot);
-          session.lastRefs = formatted.refs;
-          snapshotResult = {
-            sessionId: session.sessionId,
-            url: result.snapshot.url || synced.url,
-            title: result.snapshot.title || synced.title,
-            snapshot: formatted.text,
-            refs: formatted.refs,
-            designSnapshot: result.snapshot,
-          };
-        }
+            let snapshotResult: LoomBrowserSnapshotResult | undefined;
+            if (result.snapshot) {
+              const formatted = formatDesignSnapshotForLlm(result.snapshot);
+              session.lastRefs = formatted.refs;
+              snapshotResult = {
+                sessionId: session.sessionId,
+                url: result.snapshot.url || synced.url,
+                title: result.snapshot.title || synced.title,
+                snapshot: formatted.text,
+                refs: formatted.refs,
+                designSnapshot: result.snapshot,
+              };
+            }
 
-        return {
-          state: synced,
-          completed: result.completed,
-          total: clampedActions.length,
-          ...(result.failedStepIndex !== undefined
-            ? { failedStepIndex: result.failedStepIndex }
-            : {}),
-          ...(result.error ? { error: result.error } : {}),
-          ...(snapshotResult ? { snapshot: snapshotResult } : {}),
-        };
-      });
+            return {
+              state: synced,
+              completed: result.completed,
+              total: clampedActions.length,
+              ...(result.failedStepIndex !== undefined
+                ? { failedStepIndex: result.failedStepIndex }
+                : {}),
+              ...(result.error ? { error: result.error } : {}),
+              ...(snapshotResult ? { snapshot: snapshotResult } : {}),
+            };
+          },
+        ),
+      );
     }
 
     // Headless fallback: execute sequentially with partial-failure reporting
@@ -2825,4 +2908,14 @@ export function getSharedLoomBrowserService(dataRoot: string): LoomAgentBrowserS
     sharedBrowserServices.set(key, service);
   }
   return service;
+}
+
+export async function releaseActiveLoomBrowserAiControl(
+  sessionIds?: readonly string[],
+): Promise<void> {
+  await Promise.allSettled(
+    Array.from(sharedBrowserServices.values()).map((service) =>
+      service.releaseNativeAiControl(sessionIds),
+    ),
+  );
 }

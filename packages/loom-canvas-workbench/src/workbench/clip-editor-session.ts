@@ -1,5 +1,6 @@
-import type { CanvasHostContext } from '../platform/api-base';
-import { clipTrack, type CanvasClipTimeline } from './clip-timeline';
+import type { CanvasHostContext } from "../platform/api-base";
+import type { CanvasClipTimeline } from "./clip-timeline";
+import { clipTrack } from "./clip-timeline";
 
 /** Selection and scrubbing do not change the rendered composition. */
 export function clipCompositionKey(timeline: CanvasClipTimeline): string {
@@ -8,7 +9,12 @@ export function clipCompositionKey(timeline: CanvasClipTimeline): string {
 }
 
 export function clipSessionKey(context: CanvasHostContext, nodeId: string): string {
-  return JSON.stringify([context.workspaceContext?.workspaceId, context.workspaceContext?.workspaceMemberId, context.projectId, nodeId]);
+  return JSON.stringify([
+    context.workspaceContext?.workspaceId,
+    context.workspaceContext?.workspaceMemberId,
+    context.projectId,
+    nodeId,
+  ]);
 }
 
 type ClipHistory = { past: CanvasClipTimeline[]; future: CanvasClipTimeline[]; current: string };
@@ -34,7 +40,7 @@ function preventTrackOverlaps(timeline: CanvasClipTimeline): CanvasClipTimeline 
   if (adjustedStarts.size === 0) return timeline;
   return {
     ...timeline,
-    clips: timeline.clips.map(clip => {
+    clips: timeline.clips.map((clip) => {
       const start = adjustedStarts.get(clip.id);
       return start === undefined ? clip : { ...clip, start };
     }),
@@ -42,13 +48,28 @@ function preventTrackOverlaps(timeline: CanvasClipTimeline): CanvasClipTimeline 
 }
 
 /** Metadata hydration is not a user edit and must not consume an undo step. */
-export function hydrateClipDuration(history: ClipHistory, timeline: CanvasClipTimeline, path: string, duration: number): CanvasClipTimeline {
-  const hydrate = (snapshot: CanvasClipTimeline): CanvasClipTimeline => preventTrackOverlaps({
-    ...snapshot,
-    clips: snapshot.clips.map(clip => clip.path === path && !clip.sourceDuration
-      ? { ...clip, sourceDuration: duration, duration: Math.min(clip.duration, Math.max(0, duration - clip.sourceIn) / (clip.playbackRate || 1)) }
-      : clip),
-  });
+export function hydrateClipDuration(
+  history: ClipHistory,
+  timeline: CanvasClipTimeline,
+  path: string,
+  duration: number,
+): CanvasClipTimeline {
+  const hydrate = (snapshot: CanvasClipTimeline): CanvasClipTimeline =>
+    preventTrackOverlaps({
+      ...snapshot,
+      clips: snapshot.clips.map((clip) =>
+        clip.path === path && !clip.sourceDuration
+          ? {
+              ...clip,
+              sourceDuration: duration,
+              duration: Math.min(
+                clip.duration,
+                Math.max(0, duration - clip.sourceIn) / (clip.playbackRate || 1),
+              ),
+            }
+          : clip,
+      ),
+    });
   history.past = history.past.map(hydrate);
   history.future = history.future.map(hydrate);
   const next = hydrate(timeline);

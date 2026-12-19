@@ -1,6 +1,6 @@
 import type { Routine, TaughtSkill, ThreadMessage, ThreadSnapshot } from "@designpod/contracts";
 import { withLiveStreamingProgress } from "@designpod/core";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export type PinnedAround = {
   botId?: string;
@@ -27,33 +27,36 @@ export function useThreadState(streamResponses: boolean) {
   const messageScroll = useRef<HTMLDivElement>(null);
   const pinnedAroundRef = useRef<PinnedAround | null>(null);
 
-  function commitSnapshot(next: ThreadSnapshot | null) {
+  const commitSnapshot = useCallback((next: ThreadSnapshot | null) => {
     snapshotRef.current = next;
     setSnapshot(withLiveStreamingProgress(next, streamResponsesRef.current));
-  }
+  }, []);
 
   useEffect(() => {
     setSnapshot(withLiveStreamingProgress(snapshotRef.current, streamResponses));
   }, [streamResponses]);
 
-  function updateSnapshot(update: (prev: ThreadSnapshot | null) => ThreadSnapshot | null) {
-    commitSnapshot(update(snapshotRef.current));
-  }
+  const updateSnapshot = useCallback(
+    (update: (prev: ThreadSnapshot | null) => ThreadSnapshot | null) => {
+      commitSnapshot(update(snapshotRef.current));
+    },
+    [commitSnapshot],
+  );
 
   /** Drops expanded or pinned history, and any page still loading for it. */
-  function resetHistory() {
+  const resetHistory = useCallback(() => {
     expandedHistoryThread.current = null;
     pinnedAroundRef.current = null;
     historyEpoch.current += 1;
-  }
+  }, []);
 
   /** Empties the open chat after its history was cleared. */
-  function clearOpenThread() {
+  const clearOpenThread = useCallback(() => {
     resetHistory();
     updateSnapshot((current) =>
       current ? { ...current, messages: [], olderCursor: null, run: null } : current,
     );
-  }
+  }, [resetHistory, updateSnapshot]);
 
   return {
     snapshot,

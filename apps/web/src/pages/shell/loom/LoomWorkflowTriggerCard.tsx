@@ -1,6 +1,12 @@
+import type {
+  LoomWorkflowNode,
+  LoomWorkflowStepRun,
+} from "@designpod/canvas-contracts/workflow-graph";
 import { Handle, Position } from "@designpod/canvas-workbench";
-import type { LoomWorkflowNode, LoomWorkflowStepRun } from "@designpod/canvas-contracts/workflow-graph";
 import { toast } from "@designpod/ui-web";
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import {
   CalendarClock,
   Check,
@@ -15,9 +21,6 @@ import {
   Webhook,
   Zap,
 } from "lucide-react";
-import type { MessageDescriptor } from "@lingui/core";
-import { msg } from "@lingui/core/macro";
-import { useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
 
 type TriggerModeId = "chat" | "schedule" | "manual" | "webhook";
@@ -82,7 +85,12 @@ const MONTH_DAYS: ReadonlyArray<{ value: string; label: MessageDescriptor }> = [
   { value: "25 日", label: msg`25th` },
 ];
 
-function buildCronFromSchedule(freq: string, subfreq: string, time: string): string {
+function buildCronFromSchedule(
+  freq: string,
+  subfreq: string,
+  time: string,
+  scheduleDate?: string,
+): string {
   const [hourRaw, minRaw] = time.split(":");
   const hour = Number.parseInt(hourRaw || "9", 10);
   const minute = Number.parseInt(minRaw || "0", 10);
@@ -90,6 +98,18 @@ function buildCronFromSchedule(freq: string, subfreq: string, time: string): str
   const m = Number.isFinite(minute) ? minute : 0;
 
   if (freq === "每小时") return `${m} * * * *`;
+  if (freq === "一次") {
+    const match = scheduleDate?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (match) {
+      const month = Number.parseInt(match[2]!, 10);
+      const day = Number.parseInt(match[3]!, 10);
+      if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+        return `${m} ${h} ${day} ${month} *`;
+      }
+    }
+    const now = new Date();
+    return `${m} ${h} ${now.getDate()} ${now.getMonth() + 1} *`;
+  }
   if (freq === "每周") {
     const idx = WEEKDAYS.findIndex((item) => item.value === subfreq);
     const dow = idx >= 0 ? (idx + 1) % 7 : 1;
@@ -100,18 +120,28 @@ function buildCronFromSchedule(freq: string, subfreq: string, time: string): str
     const dom = Number.isFinite(dayNum) && dayNum >= 1 && dayNum <= 31 ? dayNum : 1;
     return `${m} ${h} ${dom} * *`;
   }
+  if (freq === "每年") {
+    const match = subfreq.match(/^(\d{1,2})[-/月](\d{1,2})/);
+    const month = match ? Number.parseInt(match[1]!, 10) : 1;
+    const day = match ? Number.parseInt(match[2]!, 10) : 1;
+    const safeMonth = Number.isFinite(month) && month >= 1 && month <= 12 ? month : 1;
+    const safeDay = Number.isFinite(day) && day >= 1 && day <= 31 ? day : 1;
+    return `${m} ${h} ${safeDay} ${safeMonth} *`;
+  }
   return `${m} ${h} * * *`;
 }
 
 function formatNextRunPreview(freq: string, time: string, locale: string): string {
-  if (freq === "每小时") {
+  if (freq === "每小时" || freq === "hourly") {
     const next = new Date(Date.now() + 60 * 60 * 1000);
     const datePart = next.toLocaleDateString(locale, { month: "short", day: "numeric" });
     return `${datePart} ${String(next.getHours()).padStart(2, "0")}:00`;
   }
   const [hourRaw, minRaw] = time.split(":");
-  const targetH = Number.parseInt(hourRaw || "9", 10) || 9;
-  const targetM = Number.parseInt(minRaw || "0", 10) || 0;
+  const parsedH = Number.parseInt(hourRaw ?? "9", 10);
+  const parsedM = Number.parseInt(minRaw ?? "0", 10);
+  const targetH = Number.isFinite(parsedH) && parsedH >= 0 && parsedH <= 23 ? parsedH : 9;
+  const targetM = Number.isFinite(parsedM) && parsedM >= 0 && parsedM <= 59 ? parsedM : 0;
   const now = new Date();
   const next = new Date(now.getFullYear(), now.getMonth(), now.getDate(), targetH, targetM, 0);
   if (next.getTime() <= now.getTime()) {
@@ -161,12 +191,18 @@ export function LoomWorkflowTriggerCard({
   const [freqDropdownOpen, setFreqDropdownOpen] = useState(false);
   const [copiedWebhook, setCopiedWebhook] = useState(false);
   const [justTriggered, setJustTriggered] = useState(false);
+  const [webhookSecretDraft, setWebhookSecretDraft] = useState("");
 
   useEffect(() => {
     setTitleDraft(node.title);
   }, [node.title]);
 
   useEffect(() => {
+    setWebhookSecretDraft("");
+  }, [node.id]);
+
+  useEffect(() => {
+    if (!modeDropdownOpen && !freqDropdownOpen) return;
     const onDocPointerDown = (event: MouseEvent) => {
       const target = event.target;
       if (!(target instanceof Node)) return;
@@ -176,7 +212,7 @@ export function LoomWorkflowTriggerCard({
     };
     document.addEventListener("mousedown", onDocPointerDown);
     return () => document.removeEventListener("mousedown", onDocPointerDown);
-  }, []);
+  }, [modeDropdownOpen, freqDropdownOpen]);
 
   const asStr = (key: string, fallback = "") =>
     typeof node.config[key] === "string" ? (node.config[key] as string) : fallback;
@@ -191,9 +227,16 @@ export function LoomWorkflowTriggerCard({
   const includeCanvasContext = node.config.includeCanvasContext === true;
   const scheduleFreq = asStr("scheduleFreq", "每天");
   const scheduleTime = asStr("scheduleTime", "09:00");
+  const scheduleDate = asStr("scheduleDate", new Date().toISOString().slice(0, 10));
   const scheduleSubfreq = asStr(
     "scheduleSubfreq",
-    scheduleFreq === "每周" ? "周一" : scheduleFreq === "每月" ? "1 日" : scheduleFreq,
+    scheduleFreq === "每周"
+      ? "周一"
+      : scheduleFreq === "每月"
+        ? "1 日"
+        : scheduleFreq === "每年"
+          ? "01-01"
+          : scheduleFreq,
   );
 
   const stopCanvasInteraction = (e: React.SyntheticEvent) => {
@@ -210,16 +253,27 @@ export function LoomWorkflowTriggerCard({
     }
   };
 
-  const updateSchedule = (nextFreq: string, nextSubfreq: string, nextTime: string) => {
-    onUpdateNode({
-      config: {
-        ...node.config,
-        scheduleFreq: nextFreq,
-        scheduleSubfreq: nextSubfreq,
-        scheduleTime: nextTime,
-        cron: buildCronFromSchedule(nextFreq, nextSubfreq, nextTime),
-      },
-    });
+  const updateSchedule = (
+    nextFreq: string,
+    nextSubfreq: string,
+    nextTime: string,
+    nextDate = scheduleDate,
+  ) => {
+    const nextConfig: Record<string, unknown> = {
+      ...node.config,
+      scheduleFreq: nextFreq,
+      scheduleSubfreq: nextSubfreq,
+      scheduleTime: nextTime,
+      ...(nextFreq === "一次" ? { scheduleDate: nextDate } : {}),
+    };
+    if (nextFreq === "自定义") {
+      if (typeof node.config.cron !== "string" || !node.config.cron.trim()) {
+        nextConfig.cron = buildCronFromSchedule("每天", "每天", nextTime);
+      }
+    } else {
+      nextConfig.cron = buildCronFromSchedule(nextFreq, nextSubfreq, nextTime, nextDate);
+    }
+    onUpdateNode({ config: nextConfig });
   };
 
   const handleCycleSubfreq = () => {
@@ -252,9 +306,7 @@ export function LoomWorkflowTriggerCard({
   };
 
   const subtitleLabel =
-    node.subtitle && node.subtitle !== "表单入口"
-      ? node.subtitle
-      : t`Canvas · Form Card (Entry)`;
+    node.subtitle && node.subtitle !== "表单入口" ? node.subtitle : t`Canvas · Form Card (Entry)`;
 
   const cardRingClass = selected
     ? "border-foreground ring-[3px] ring-foreground/10 shadow-[0_14px_34px_rgba(20,21,24,0.10)]"
@@ -477,7 +529,30 @@ export function LoomWorkflowTriggerCard({
                   {scheduleTime}
                 </button>
 
-                  {scheduleFreq === "自定义" && (
+                {scheduleFreq === "一次" && (
+                  <input
+                    type="date"
+                    aria-label={t`Run date`}
+                    value={scheduleDate}
+                    onChange={(e) =>
+                      updateSchedule("一次", scheduleSubfreq, scheduleTime, e.target.value)
+                    }
+                    className="mt-1 w-full rounded-[10px] border border-input bg-card px-2.5 py-1 font-mono text-label text-foreground focus:border-ring focus:ring-3 focus:ring-ring/30 focus:outline-none"
+                  />
+                )}
+
+                {scheduleFreq === "每年" && (
+                  <input
+                    type="text"
+                    aria-label={t`Month and day (MM-DD)`}
+                    value={scheduleSubfreq}
+                    onChange={(e) => updateSchedule("每年", e.target.value, scheduleTime)}
+                    placeholder="MM-DD (e.g. 01-01)"
+                    className="mt-1 w-full rounded-[10px] border border-input bg-card px-2.5 py-1 font-mono text-label text-foreground focus:border-ring focus:ring-3 focus:ring-ring/30 focus:outline-none"
+                  />
+                )}
+
+                {scheduleFreq === "自定义" && (
                   <input
                     type="text"
                     value={asStr("cron", "0 9 * * *")}
@@ -507,7 +582,9 @@ export function LoomWorkflowTriggerCard({
                                 ? "周一"
                                 : opt.value === "每月"
                                   ? "1 日"
-                                  : opt.value;
+                                  : opt.value === "每年"
+                                    ? "01-01"
+                                    : opt.value;
                             updateSchedule(opt.value, nextSub, scheduleTime);
                             setFreqDropdownOpen(false);
                           }}
@@ -637,7 +714,9 @@ export function LoomWorkflowTriggerCard({
                 </div>
                 <div className="flex items-center justify-between gap-2 rounded-[10px] border border-border bg-card px-2.5 py-1.5">
                   <span className="truncate font-mono text-label leading-[18px] text-foreground">
-                    {`/api/loom/workflows/${workflowId || "..."}/webhook`}
+                    {asStr("webhookId")
+                      ? `/api/loom/webhook/workflows/${asStr("webhookId")}`
+                      : `/api/loom/workflows/${workflowId || "..."}/webhook`}
                   </span>
                   <button
                     type="button"
@@ -648,7 +727,10 @@ export function LoomWorkflowTriggerCard({
                         typeof window !== "undefined"
                           ? window.location.origin
                           : "http://127.0.0.1:5203";
-                      const url = `${origin}/api/loom/workflows/${workflowId || "wf"}/webhook`;
+                      const webhookPath = asStr("webhookId")
+                        ? `/api/loom/webhook/workflows/${asStr("webhookId")}`
+                        : `/api/loom/workflows/${workflowId || "wf"}/webhook`;
+                      const url = `${origin}${webhookPath}`;
                       void navigator.clipboard.writeText(url);
                       setCopiedWebhook(true);
                       toast.success(t`Webhook URL copied`);
@@ -664,19 +746,79 @@ export function LoomWorkflowTriggerCard({
                   </button>
                 </div>
               </div>
-              <div className="flex items-center justify-between gap-3 px-3 py-3">
-                <span className="shrink-0 text-label leading-[18px] text-muted-foreground">
-                  {t`Auth secret`}
-                </span>
-                <input
-                  type="text"
-                  value={asStr("webhookSecret")}
-                  placeholder={t`HMAC-SHA256 / secret`}
-                  onChange={(e) =>
-                    onUpdateNode({ config: { ...node.config, webhookSecret: e.target.value } })
-                  }
-                  className="min-w-0 flex-1 border-0 bg-transparent p-0 text-right font-mono text-label leading-[18px] text-foreground placeholder:text-faint-foreground focus:outline-none"
-                />
+              <div className="flex flex-col gap-2 px-3 py-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="shrink-0 text-label leading-[18px] text-muted-foreground">
+                    {t`Auth secret`}
+                  </span>
+                  {node.config.hasWebhookSecret === true && (
+                    <span className="rounded-full bg-success/15 px-2 py-0.5 text-label font-medium text-success">
+                      {t`Configured`}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="password"
+                    value={webhookSecretDraft}
+                    placeholder={
+                      node.config.hasWebhookSecret === true
+                        ? t`Enter new secret to rotate`
+                        : t`Bearer / HMAC-SHA256 secret`
+                    }
+                    onChange={(e) => setWebhookSecretDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && webhookSecretDraft.trim()) {
+                        const nextConfig: Record<string, unknown> = {
+                          ...node.config,
+                          webhookSecret: webhookSecretDraft.trim(),
+                        };
+                        delete nextConfig.clearWebhookSecret;
+                        onUpdateNode({ config: nextConfig });
+                        setWebhookSecretDraft("");
+                        toast.success(t`Webhook secret updated`);
+                      }
+                    }}
+                    className="min-w-0 flex-1 rounded-[8px] border border-input bg-card px-2 py-1 font-mono text-label leading-[18px] text-foreground placeholder:text-faint-foreground focus:border-ring focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={!webhookSecretDraft.trim()}
+                    onClick={() => {
+                      const trimmed = webhookSecretDraft.trim();
+                      if (!trimmed) return;
+                      const nextConfig: Record<string, unknown> = {
+                        ...node.config,
+                        webhookSecret: trimmed,
+                      };
+                      delete nextConfig.clearWebhookSecret;
+                      onUpdateNode({ config: nextConfig });
+                      setWebhookSecretDraft("");
+                      toast.success(t`Webhook secret updated`);
+                    }}
+                    className="shrink-0 rounded-[8px] bg-primary px-2.5 py-1 text-label font-medium text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-40"
+                  >
+                    {node.config.hasWebhookSecret === true ? t`Rotate` : t`Save`}
+                  </button>
+                  {node.config.hasWebhookSecret === true && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextConfig: Record<string, unknown> = {
+                          ...node.config,
+                          clearWebhookSecret: true,
+                        };
+                        delete nextConfig.webhookSecret;
+                        onUpdateNode({ config: nextConfig });
+                        setWebhookSecretDraft("");
+                        toast.info(t`Webhook secret cleared`);
+                      }}
+                      className="shrink-0 rounded-[8px] border border-border bg-card px-2 py-1 text-label text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive"
+                    >
+                      {t`Clear`}
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           )}
@@ -701,7 +843,11 @@ export function LoomWorkflowTriggerCard({
           className="nodrag flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-primary py-3 text-body-sm font-medium leading-[18px] text-primary-foreground shadow-sm transition-colors duration-120 hover:bg-primary-hover disabled:opacity-60"
         >
           <span>
-            {isRunningWorkflow ? t`Triggering...` : justTriggered ? t`Workflow triggered` : t`Run Now`}
+            {isRunningWorkflow
+              ? t`Triggering...`
+              : justTriggered
+                ? t`Workflow triggered`
+                : t`Run Now`}
           </span>
           {isRunningWorkflow ? (
             <LoaderCircle className="size-3.5 animate-spin" />

@@ -1,26 +1,26 @@
 import path from "node:path";
+import type { LoomMediaProviderId, LoomMediaTestResult } from "@designpod/canvas-contracts/ipc";
 import {
   getBaseCustomMediaProviderId,
   isCustomMediaProviderId,
-  type LoomMediaProviderId,
-  type LoomMediaTestResult,
 } from "@designpod/canvas-contracts/ipc";
 import type { DynamicRecord } from "../fs-utils.js";
 import { pickLoomText } from "../locale-utils.js";
-import type { ResolvedProviderCredentials } from "./config-store.js";
+import type {
+  ApiImageRenderRequest,
+  ApiImageRenderResult,
+  ApiMusicRenderRequest,
+  ApiVideoRenderRequest,
+  FetchLike,
+  ReferenceImageInput,
+} from "./api-providers-extended.js";
 import {
-  type ApiImageRenderRequest,
-  type ApiImageRenderResult,
-  type ApiMusicRenderRequest,
-  type ApiVideoRenderRequest,
   asDynamicRecordField,
   asRecordList,
-  type FetchLike,
   fetchWithRetry,
   IMAGE_REQUEST_TIMEOUT_MS,
   normalizeSiliconFlowBaseUrl,
   parseJsonResponse,
-  type ReferenceImageInput,
   renderApiMusic,
   renderBflImage,
   renderCustomVideo,
@@ -54,7 +54,16 @@ import {
   truncate,
   VIDEO_REQUEST_TIMEOUT_MS,
 } from "./api-providers-extended.js";
+import type { ResolvedProviderCredentials } from "./config-store.js";
+import {
+  assertSafeMediaDownloadUrl,
+  headersForSameOrigin,
+  readBoundedResponseBytes,
+  safeFetchMedia,
+} from "./media-url-guard.js";
 import { findLoomMediaProvider, resolveImageDimensions } from "./models.js";
+
+export { assertSafeMediaDownloadUrl } from "./media-url-guard.js";
 
 export type {
   ApiImageRenderRequest,
@@ -167,74 +176,6 @@ function volcengineSizeFor(modelId: string, aspect?: string, resolution?: string
   return "1024x1024";
 }
 
-const CLOUD_METADATA_HOSTS = new Set([
-  "169.254.169.254",
-  "metadata.google.internal",
-  "metadata.goog",
-  "100.100.100.200",
-]);
-
-function isBlockedMediaDownloadHost(rawHostname: string): boolean {
-  const host = rawHostname
-    .trim()
-    .toLowerCase()
-    .replace(/^\[|\]$/g, "")
-    .replace(/\.$/, "")
-    .replace(/^::ffff:/, "");
-  if (!host) return true;
-  if (
-    host === "localhost" ||
-    host.endsWith(".localhost") ||
-    host === "0.0.0.0" ||
-    host === "::1" ||
-    host === "::" ||
-    CLOUD_METADATA_HOSTS.has(host)
-  ) {
-    return true;
-  }
-  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
-  if (ipv4) {
-    const a = Number(ipv4[1]);
-    const b = Number(ipv4[2]);
-    if (a === 127 || a === 10 || a === 0) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
-    return false;
-  }
-  // IPv6 link-local (fe80::/10) and unique local (fc00::/7).
-  if (host.includes(":")) {
-    if (/^fe[89ab][0-9a-f]?:/i.test(host) || /^f[cd][0-9a-f]{0,2}:/i.test(host)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/**
- * Guards server-side downloads of provider-returned media URLs against SSRF into
- * loopback, link-local, private LAN, or cloud metadata endpoints.
- */
-export function assertSafeMediaDownloadUrl(rawUrl: string): URL {
-  let parsed: URL;
-  try {
-    parsed = new URL(rawUrl);
-  } catch {
-    throw new Error("Media download URL is invalid.");
-  }
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new Error(`Blocked media download protocol: ${parsed.protocol}`);
-  }
-  if (parsed.username || parsed.password) {
-    throw new Error("Blocked media download URL containing embedded credentials.");
-  }
-  if (isBlockedMediaDownloadHost(parsed.hostname)) {
-    throw new Error(`Blocked media download to non-public host: ${parsed.hostname}`);
-  }
-  return parsed;
-}
-
 async function extractOpenAIImageBytes(
   data: DynamicRecord,
   tag: string,
@@ -255,8 +196,7 @@ async function extractOpenAIImageBytes(
     return Buffer.from(raw, "base64");
   }
   if (typeof entry.url === "string" && entry.url) {
-    const safeUrl = assertSafeMediaDownloadUrl(entry.url);
-    const imgResp = await fetchImpl(safeUrl.toString(), {
+    const imgResp = await safeFetchMedia(fetchImpl, entry.url, {
       signal: AbortSignal.timeout(IMAGE_REQUEST_TIMEOUT_MS),
     });
     if (!imgResp.ok) {
@@ -268,7 +208,7 @@ async function extractOpenAIImageBytes(
         ),
       );
     }
-    return Buffer.from(await imgResp.arrayBuffer());
+    return readBoundedResponseBytes(imgResp, `${tag}-image-download`);
   }
   throw new Error(
     pickLoomText(
@@ -358,7 +298,13 @@ async function renderOpenAIImage(req: ApiImageRenderRequest): Promise<ApiImageRe
     requestBody = form;
   }
 
-  const resp = await fetchWithRetry(fetchImpl, url, { method: "POST", headers, body: requestBody }, 3, req.locale);
+  const resp = await fetchWithRetry(
+    fetchImpl,
+    url,
+    { method: "POST", headers, body: requestBody },
+    3,
+    req.locale,
+  );
   const data = await parseJsonResponse(resp, isAzure ? "azure-openai" : "openai", req.locale);
   const bytes = await extractOpenAIImageBytes(data, "openai", fetchImpl, req.locale);
   return {
@@ -642,11 +588,9 @@ async function renderOpenRouterImage(req: ApiImageRenderRequest): Promise<ApiIma
     );
   }
   const fetchImpl = req.fetchImpl ?? fetch;
-  const baseUrl = normalizeMediaBaseUrl(
-    req.credentials.baseUrl,
-    "https://openrouter.ai/api/v1",
-    [/\/chat\/completions$/i],
-  );
+  const baseUrl = normalizeMediaBaseUrl(req.credentials.baseUrl, "https://openrouter.ai/api/v1", [
+    /\/chat\/completions$/i,
+  ]);
   const resolved = resolveProviderWireModel(
     req.model.id,
     req.credentials.model,
@@ -717,8 +661,7 @@ async function renderOpenRouterImage(req: ApiImageRenderRequest): Promise<ApiIma
   if (b64Match?.[1]) {
     bytes = Buffer.from(b64Match[1], "base64");
   } else if (dataUrl.startsWith("http")) {
-    const safeUrl = assertSafeMediaDownloadUrl(dataUrl);
-    const imgResp = await fetchImpl(safeUrl.toString(), {
+    const imgResp = await safeFetchMedia(fetchImpl, dataUrl, {
       signal: AbortSignal.timeout(IMAGE_REQUEST_TIMEOUT_MS),
     });
     if (!imgResp.ok) {
@@ -730,7 +673,7 @@ async function renderOpenRouterImage(req: ApiImageRenderRequest): Promise<ApiIma
         ),
       );
     }
-    bytes = Buffer.from(await imgResp.arrayBuffer());
+    bytes = await readBoundedResponseBytes(imgResp, "openrouter-image-download");
   } else {
     bytes = Buffer.from(dataUrl, "base64");
   }
@@ -754,11 +697,9 @@ async function renderGrokApiImage(req: ApiImageRenderRequest): Promise<ApiImageR
     );
   }
   const fetchImpl = req.fetchImpl ?? fetch;
-  const baseUrl = normalizeMediaBaseUrl(
-    req.credentials.baseUrl,
-    "https://api.x.ai/v1",
-    [/\/images\/(?:generations|edits)$/i],
-  );
+  const baseUrl = normalizeMediaBaseUrl(req.credentials.baseUrl, "https://api.x.ai/v1", [
+    /\/images\/(?:generations|edits)$/i,
+  ]);
   const aspectRatio = nanoBananaAspectFor(req.aspect);
   const body = {
     model: resolveProviderWireModel(req.model.id, req.credentials.model, "grok-imagine-image"),
@@ -802,11 +743,10 @@ async function renderMiniMaxImage(req: ApiImageRenderRequest): Promise<ApiImageR
     );
   }
   const fetchImpl = req.fetchImpl ?? fetch;
-  const baseUrl = normalizeMediaBaseUrl(
-    req.credentials.baseUrl,
-    "https://api.minimax.io",
-    [/\/v1\/image_generation$/i, /\/v1$/i],
-  );
+  const baseUrl = normalizeMediaBaseUrl(req.credentials.baseUrl, "https://api.minimax.io", [
+    /\/v1\/image_generation$/i,
+    /\/v1$/i,
+  ]);
   const catalogWire = req.model.id === "minimax-image-01" ? "image-01" : req.model.id;
   const wireModel = resolveProviderWireModel(catalogWire, req.credentials.model, "image-01");
   const allowedAspects = new Set(["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9"]);
@@ -1045,7 +985,11 @@ async function renderVolcengineVideo(req: ApiVideoRenderRequest): Promise<ApiIma
         authorization: `Bearer ${apiKey}`,
         "content-type": "application/json",
       },
-      body: JSON.stringify({ model: wireModel, content }),
+      body: JSON.stringify({
+        model: wireModel,
+        content,
+        ...(typeof req.generateAudio === "boolean" ? { generate_audio: req.generateAudio } : {}),
+      }),
       signal: AbortSignal.timeout(VIDEO_REQUEST_TIMEOUT_MS),
     },
     3,
@@ -1062,6 +1006,7 @@ async function renderVolcengineVideo(req: ApiVideoRenderRequest): Promise<ApiIma
       ),
     );
   }
+  req.onProviderTaskId?.(taskId);
 
   const mode = isOmni
     ? "omni"
@@ -1085,7 +1030,13 @@ async function renderVolcengineVideo(req: ApiVideoRenderRequest): Promise<ApiIma
   let lastStatus = "";
 
   while (Date.now() - startedAt < maxMs) {
+    if (req.signal?.aborted) {
+      throw new Error(pickLoomText(req.locale, "视频生成已取消", "Video generation cancelled"));
+    }
     await sleep(pollIntervalMs);
+    if (req.signal?.aborted) {
+      throw new Error(pickLoomText(req.locale, "视频生成已取消", "Video generation cancelled"));
+    }
     const pollResp = await fetchWithRetry(
       fetchImpl,
       `${baseUrl}/contents/generations/tasks/${encodeURIComponent(taskId)}`,
@@ -1135,9 +1086,11 @@ async function renderVolcengineVideo(req: ApiVideoRenderRequest): Promise<ApiIma
     );
   }
 
-  const safeVideoUrl = assertSafeMediaDownloadUrl(videoUrl);
-  const dlResp = await fetchImpl(safeVideoUrl.toString(), {
-    signal: AbortSignal.timeout(VIDEO_REQUEST_TIMEOUT_MS),
+  const dlSignal = req.signal
+    ? AbortSignal.any([req.signal, AbortSignal.timeout(VIDEO_REQUEST_TIMEOUT_MS)])
+    : AbortSignal.timeout(VIDEO_REQUEST_TIMEOUT_MS);
+  const dlResp = await safeFetchMedia(fetchImpl, videoUrl, {
+    signal: dlSignal,
   });
   if (!dlResp.ok) {
     throw new Error(
@@ -1148,7 +1101,7 @@ async function renderVolcengineVideo(req: ApiVideoRenderRequest): Promise<ApiIma
       ),
     );
   }
-  const bytes = Buffer.from(await dlResp.arrayBuffer());
+  const bytes = await readBoundedResponseBytes(dlResp, "volcengine-video-download");
   if (bytes.length === 0) {
     throw new Error(
       pickLoomText(
@@ -1178,11 +1131,9 @@ async function renderOpenRouterVideo(req: ApiVideoRenderRequest): Promise<ApiIma
     );
   }
   const fetchImpl = req.fetchImpl ?? fetch;
-  const baseUrl = normalizeMediaBaseUrl(
-    req.credentials.baseUrl,
-    "https://openrouter.ai/api/v1",
-    [/\/videos$/i],
-  );
+  const baseUrl = normalizeMediaBaseUrl(req.credentials.baseUrl, "https://openrouter.ai/api/v1", [
+    /\/videos$/i,
+  ]);
 
   const resolved = resolveCatalogVideoWireModel(req, /(seedance|veo|wan|kling|sora|video)/i);
   const afterPrefix = resolved.startsWith("openrouter/")
@@ -1207,6 +1158,7 @@ async function renderOpenRouterVideo(req: ApiVideoRenderRequest): Promise<ApiIma
     aspect_ratio: string;
     resolution: string;
     duration: number;
+    generate_audio?: boolean;
     frame_images?: Array<{
       type: "image_url";
       image_url: { url: string };
@@ -1221,6 +1173,7 @@ async function renderOpenRouterVideo(req: ApiVideoRenderRequest): Promise<ApiIma
     aspect_ratio: aspectRatio,
     resolution,
     duration: durationSec,
+    ...(typeof req.generateAudio === "boolean" ? { generate_audio: req.generateAudio } : {}),
   };
   const extraMedia = req.referenceMedia ?? [];
   const allImages = resolveVideoFrameSources(req, 9);
@@ -1278,6 +1231,7 @@ async function renderOpenRouterVideo(req: ApiVideoRenderRequest): Promise<ApiIma
       ),
     );
   }
+  req.onProviderTaskId?.(jobId);
 
   req.onProgress?.(
     pickLoomText(
@@ -1293,18 +1247,27 @@ async function renderOpenRouterVideo(req: ApiVideoRenderRequest): Promise<ApiIma
   let lastStatus = typeof submitData.status === "string" ? submitData.status : "pending";
   let videoUrls: string[] = [];
 
+  const safePollingUrl = assertSafeMediaDownloadUrl(pollingUrl);
+  const pollHeaders = headersForSameOrigin(safePollingUrl.toString(), baseUrl, {
+    authorization: `Bearer ${apiKey}`,
+    "HTTP-Referer": "https://github.com/zhu482/designpod",
+    "X-Title": "DesignPod",
+  });
+
   while (Date.now() - startedAt < maxMs) {
+    if (req.signal?.aborted) {
+      throw new Error(pickLoomText(req.locale, "视频生成已取消", "Video generation cancelled"));
+    }
     await sleep(pollIntervalMs);
+    if (req.signal?.aborted) {
+      throw new Error(pickLoomText(req.locale, "视频生成已取消", "Video generation cancelled"));
+    }
     const pollResp = await fetchWithRetry(
       fetchImpl,
-      pollingUrl,
+      safePollingUrl.toString(),
       {
         method: "GET",
-        headers: {
-          authorization: `Bearer ${apiKey}`,
-          "HTTP-Referer": "https://github.com/zhu482/designpod",
-          "X-Title": "DesignPod",
-        },
+        ...(pollHeaders ? { headers: pollHeaders } : {}),
         signal: AbortSignal.timeout(VIDEO_REQUEST_TIMEOUT_MS),
       },
       3,
@@ -1358,14 +1321,13 @@ async function renderOpenRouterVideo(req: ApiVideoRenderRequest): Promise<ApiIma
     );
   }
 
-  const parsedUrl = assertSafeMediaDownloadUrl(contentUrl);
-  const dlHeaders: Record<string, string> = {};
-  if (parsedUrl.hostname === "openrouter.ai" || parsedUrl.hostname.endsWith(".openrouter.ai")) {
-    dlHeaders.authorization = `Bearer ${apiKey}`;
-  }
-  const dlResp = await fetchImpl(parsedUrl.toString(), {
-    headers: dlHeaders,
-    signal: AbortSignal.timeout(VIDEO_REQUEST_TIMEOUT_MS),
+  const dlSignal = req.signal
+    ? AbortSignal.any([req.signal, AbortSignal.timeout(VIDEO_REQUEST_TIMEOUT_MS)])
+    : AbortSignal.timeout(VIDEO_REQUEST_TIMEOUT_MS);
+  const dlResp = await safeFetchMedia(fetchImpl, contentUrl, {
+    headers: { authorization: `Bearer ${apiKey}` },
+    trustedCredentialOrigin: baseUrl,
+    signal: dlSignal,
   });
   if (!dlResp.ok) {
     throw new Error(
@@ -1376,10 +1338,14 @@ async function renderOpenRouterVideo(req: ApiVideoRenderRequest): Promise<ApiIma
       ),
     );
   }
-  const bytes = Buffer.from(await dlResp.arrayBuffer());
+  const bytes = await readBoundedResponseBytes(dlResp, "openrouter-video-download");
   if (bytes.length === 0) {
     throw new Error(
-      pickLoomText(req.locale, "OpenRouter 返回了空视频文件", "OpenRouter returned an empty video file"),
+      pickLoomText(
+        req.locale,
+        "OpenRouter 返回了空视频文件",
+        "OpenRouter returned an empty video file",
+      ),
     );
   }
 
@@ -1402,11 +1368,9 @@ async function renderGrokApiVideo(req: ApiVideoRenderRequest): Promise<ApiImageR
     );
   }
   const fetchImpl = req.fetchImpl ?? fetch;
-  const baseUrl = normalizeMediaBaseUrl(
-    req.credentials.baseUrl,
-    "https://api.x.ai/v1",
-    [/\/videos\/generations$/i],
-  );
+  const baseUrl = normalizeMediaBaseUrl(req.credentials.baseUrl, "https://api.x.ai/v1", [
+    /\/videos\/generations$/i,
+  ]);
 
   const wireModel = resolveCatalogVideoWireModel(req, /video/i) || "grok-imagine-video";
   const durationSec = Math.min(Math.max(Math.round(req.length || 5), 1), 15);
@@ -1460,6 +1424,7 @@ async function renderGrokApiVideo(req: ApiVideoRenderRequest): Promise<ApiImageR
         : "";
 
   if (!videoUrl && requestId) {
+    req.onProviderTaskId?.(requestId);
     req.onProgress?.(
       pickLoomText(
         req.locale,
@@ -1472,7 +1437,13 @@ async function renderGrokApiVideo(req: ApiVideoRenderRequest): Promise<ApiImageR
     const pollIntervalMs = req.pollIntervalMs ?? DEFAULT_VIDEO_POLL_INTERVAL_MS;
 
     while (Date.now() - startedAt < maxMs) {
+      if (req.signal?.aborted) {
+        throw new Error(pickLoomText(req.locale, "视频生成已取消", "Video generation cancelled"));
+      }
       await sleep(pollIntervalMs);
+      if (req.signal?.aborted) {
+        throw new Error(pickLoomText(req.locale, "视频生成已取消", "Video generation cancelled"));
+      }
       const pollResp = await fetchWithRetry(
         fetchImpl,
         `${baseUrl}/videos/${encodeURIComponent(requestId)}`,
@@ -1528,9 +1499,11 @@ async function renderGrokApiVideo(req: ApiVideoRenderRequest): Promise<ApiImageR
     );
   }
 
-  const safeVideoUrl = assertSafeMediaDownloadUrl(videoUrl);
-  const dlResp = await fetchImpl(safeVideoUrl.toString(), {
-    signal: AbortSignal.timeout(VIDEO_REQUEST_TIMEOUT_MS),
+  const dlSignal = req.signal
+    ? AbortSignal.any([req.signal, AbortSignal.timeout(VIDEO_REQUEST_TIMEOUT_MS)])
+    : AbortSignal.timeout(VIDEO_REQUEST_TIMEOUT_MS);
+  const dlResp = await safeFetchMedia(fetchImpl, videoUrl, {
+    signal: dlSignal,
   });
   if (!dlResp.ok) {
     throw new Error(
@@ -1541,10 +1514,14 @@ async function renderGrokApiVideo(req: ApiVideoRenderRequest): Promise<ApiImageR
       ),
     );
   }
-  const bytes = Buffer.from(await dlResp.arrayBuffer());
+  const bytes = await readBoundedResponseBytes(dlResp, "grok-video-download");
   if (bytes.length === 0) {
     throw new Error(
-      pickLoomText(req.locale, "xAI Grok 返回了空视频文件", "xAI Grok returned an empty video file"),
+      pickLoomText(
+        req.locale,
+        "xAI Grok 返回了空视频文件",
+        "xAI Grok returned an empty video file",
+      ),
     );
   }
 
@@ -1711,9 +1688,10 @@ export async function testApiProviderConnection(
       if (detectAzureEndpoint(baseUrl) && apiKey) headers["api-key"] = apiKey;
     }
 
-    const resp = await fetchImpl(url, {
+    const resp = await safeFetchMedia(fetchImpl, url, {
       method: "GET",
       headers,
+      trustedCredentialOrigin: url,
       signal: AbortSignal.timeout(TEST_REQUEST_TIMEOUT_MS),
     });
     const latencyMs = Date.now() - startedAt;
@@ -1758,13 +1736,13 @@ export async function testApiProviderConnection(
         latencyMs,
       };
     }
-    const text = truncate(await resp.text().catch(() => ""), 140);
+    const statusText = truncate(resp.statusText?.trim() || "", 80);
     return {
       ok: false,
       message: pickLoomText(
         locale,
-        `接口返回 ${resp.status}${text ? `: ${text}` : ""}`,
-        `Endpoint returned ${resp.status}${text ? `: ${text}` : ""}`,
+        `接口返回 ${resp.status}${statusText ? ` (${statusText})` : ""}`,
+        `Endpoint returned ${resp.status}${statusText ? ` (${statusText})` : ""}`,
       ),
       latencyMs,
     };

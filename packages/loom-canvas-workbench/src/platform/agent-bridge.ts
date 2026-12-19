@@ -1,7 +1,10 @@
-'use client';
+"use client";
 
-import type { CanvasArtifactGenerationBinding, CanvasTextGenerationBinding } from '@designpod/canvas-contracts';
-import { cr } from '../locales/canvas-remainder';
+import type {
+  CanvasArtifactGenerationBinding,
+  CanvasTextGenerationBinding,
+} from "@designpod/canvas-contracts";
+import { cr } from "../locales/canvas-remainder";
 
 /**
  * 画布 → 宿主对话的任务提交桥。
@@ -13,7 +16,7 @@ import { cr } from '../locales/canvas-remainder';
  */
 
 export type AgentTaskDisplay = {
-  kind: 'instruction-card';
+  kind: "instruction-card";
   title: string;
   summary?: string;
   /** Short user-facing operation; the full text remains execution-only. */
@@ -29,16 +32,16 @@ export type AgentTaskDisplay = {
   taskContext?: {
     targetLabel?: string;
     baseVersionSource?: string;
-    baseVersionKind?: 'target-snapshot' | 'submission-input';
+    baseVersionKind?: "target-snapshot" | "submission-input";
   };
   workflowBinding?: {
     workflowRunId: string;
     businessKey: string;
-    role: 'creative-initial' | 'workflow-stage';
+    role: "creative-initial" | "workflow-stage";
   };
   runArchive?: {
     instanceId: string;
-    stage: 'creative' | 'topic' | 'product' | 'article' | 'evaluation';
+    stage: "creative" | "topic" | "product" | "article" | "evaluation";
     trigger: string;
     sourceRevision?: number;
     commitResult?: boolean;
@@ -59,7 +62,7 @@ export type AgentTaskDisplay = {
     stepRunId: string;
     nodeTitle: string;
     expectsCandidates: boolean;
-    outputFormat?: 'json' | 'markdown';
+    outputFormat?: "json" | "markdown";
   };
 };
 
@@ -67,17 +70,23 @@ export type CanvasTextGenerationResult = {
   runId?: string;
   binding: CanvasTextGenerationBinding;
   assistantMessageId: string;
-  status: 'succeeded' | 'failed' | 'canceled';
+  status: "succeeded" | "failed" | "canceled";
   content?: string;
+  /** Project-relative markdown file path written by the backend job. */
+  outputPath?: string;
+  /** Set when a non-blocking post-delivery QA pass produces a cleaner revision. */
+  isQaPolish?: boolean;
+  /** Initial delivered text before QA polish, used to avoid overwriting manual user edits. */
+  previousContent?: string;
   error?: string;
 };
 
 export type CanvasArtifactGenerationResult = {
   binding: CanvasArtifactGenerationBinding;
   assistantMessageId: string;
-  status: 'running' | 'awaiting_confirmation' | 'succeeded' | 'failed' | 'canceled';
+  status: "running" | "awaiting_confirmation" | "succeeded" | "failed" | "canceled";
   /** Current backend job phase, used to show lightweight plan-pause affordance during planning. */
-  phase?: 'planning' | 'awaiting_confirmation' | 'generating' | 'saving' | 'done' | 'failed';
+  phase?: "planning" | "awaiting_confirmation" | "generating" | "saving" | "done" | "failed";
   /** Successful writes to the stable preview file. Drives iframe refresh only. */
   previewRevision?: number;
   /** Short factual status from the live agent event stream. */
@@ -102,7 +111,7 @@ export type HostChatAttachmentStager = (files: File[]) => Promise<void>;
  * ChatMessage 类型。
  */
 export type HostConversationMessage = {
-  role: 'user' | 'assistant' | string;
+  role: "user" | "assistant" | string;
   text: string;
 };
 

@@ -42,6 +42,54 @@ export const DESIGNPOD_LIBRARY_MODALITY_FILTERS: ReadonlyArray<{
   { id: "design-systems", label: "设计规范" },
 ];
 
+/**
+ * Canonical storage kind inference for uploaded or imported personal assets.
+ * Shared across web upload, workspace save, and local store ingestion so every
+ * entrypoint produces identical kinds.
+ */
+export function inferPersonalAssetKind(filename: string, mime: string): LoomPersonalAssetKind {
+  const lower = (filename || "").toLowerCase();
+  const m = (mime || "").toLowerCase();
+  if (m.startsWith("image/") || /\.(png|jpe?g|webp|gif|avif|svg)$/i.test(lower)) return "image";
+  if (
+    m.startsWith("video/") ||
+    /\.(mp4|webm|mov|m4v|mkv)$/i.test(lower) ||
+    /\.(timeline|video-edit)\.json$/i.test(lower)
+  ) {
+    return "video";
+  }
+  if (m.startsWith("audio/") || /\.(mp3|wav|m4a|ogg|flac|aac)$/i.test(lower)) return "audio";
+  if (/\.storyboard\.json$/i.test(lower)) return "script";
+  if (
+    /\.(pptx?|key|odp|ppt\.html)$/i.test(lower) ||
+    (/\.html?$/i.test(lower) && /(ppt|deck|slide|presentation)/i.test(lower))
+  ) {
+    return "slides";
+  }
+  if (/\.html?$/i.test(lower) || m === "text/html") return "webpage";
+  if (
+    m.startsWith("text/") ||
+    /\.(txt|md|markdown|csv|tsv|log|json|yaml|yml|ts|tsx|js|jsx|py|css|sql|sh|go|rs)$/i.test(lower)
+  ) {
+    return "text";
+  }
+  return "file";
+}
+
+/**
+ * Whether an asset is unorganized: neither linked to an assistant nor labeled with any tags.
+ */
+export function isUnorganizedPersonalAsset(input: {
+  readonly botId?: string | null | undefined;
+  readonly projectId?: string | null | undefined;
+  readonly tags?: readonly string[] | undefined;
+  readonly aiTags?: readonly string[] | undefined;
+}): boolean {
+  const hasOwner = Boolean(input.botId?.trim() || input.projectId?.trim());
+  const hasTags = Boolean((input.tags?.length ?? 0) > 0 || (input.aiTags?.length ?? 0) > 0);
+  return !hasOwner && !hasTags;
+}
+
 export function classifyLibraryModality(
   name: string,
   mime: string,
@@ -69,7 +117,7 @@ export function classifyLibraryModality(
     kind === "script" ||
     lowerMime.startsWith("video/") ||
     /\.(mp4|mov|webm|m4v|mkv)$/i.test(lower) ||
-    /\.(timeline|video-edit|storyboard)\.json$/i.test(lower)
+    /\.(timeline|clip|video-edit|storyboard)\.json$/i.test(lower)
   ) {
     return "video";
   }
@@ -111,7 +159,7 @@ export function classifyLibrarySubkind(
   kind?: LoomPersonalAssetKind,
 ): "clip" | "storyboard" | undefined {
   const lower = (name || "").toLowerCase();
-  if (/\.(timeline|video-edit)\.json$/i.test(lower)) return "clip";
+  if (/\.(timeline|clip|video-edit)\.json$/i.test(lower)) return "clip";
   if (/\.storyboard\.json$/i.test(lower) || kind === "script") return "storyboard";
   return undefined;
 }
@@ -129,7 +177,7 @@ export function formatLibraryModalityLabel(
 
 /**
  * Matches a personal asset's `source.projectId` (which may be scoped as
- * `spaceId__botId`, `spaceId:botId`, or `spaceId/botId`) against a bot id.
+ * `spaceId::botId`, `spaceId__botId`, `spaceId:botId`, or `spaceId/botId`) against a bot id.
  */
 export function matchesPersonalAssetBotId(
   projectId: string | null | undefined,
@@ -140,6 +188,7 @@ export function matchesPersonalAssetBotId(
   if (!raw || !cleanBotId) return false;
   return (
     raw === cleanBotId ||
+    raw.endsWith(`::${cleanBotId}`) ||
     raw.endsWith(`:${cleanBotId}`) ||
     raw.endsWith(`/${cleanBotId}`) ||
     raw.endsWith(`__${cleanBotId}`)

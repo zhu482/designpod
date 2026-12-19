@@ -1,7 +1,9 @@
 import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { promisify } from "node:util";
+import { normalizeStoryboardAspectRatio } from "@designpod/canvas-contracts";
 import type {
   LoomCanvasRecord,
   LoomJsonValue,
@@ -260,11 +262,14 @@ function buildQueuedCanvasSpatialOp(args: Record<string, unknown>): LoomCanvasRe
     }
 
     case "resize": {
-      const hasWidth = typeof args.width === "number" && Number.isFinite(args.width) && args.width > 0;
+      const hasWidth =
+        typeof args.width === "number" && Number.isFinite(args.width) && args.width > 0;
       const hasHeight =
         typeof args.height === "number" && Number.isFinite(args.height) && args.height > 0;
       if (!cardId || (!hasWidth && !hasHeight)) {
-        throw new Error("card_id and positive width and/or height are required for action='resize'.");
+        throw new Error(
+          "card_id and positive width and/or height are required for action='resize'.",
+        );
       }
       return {
         type: "resize",
@@ -416,10 +421,20 @@ function buildQueuedCanvasSpatialOp(args: Record<string, unknown>): LoomCanvasRe
       const tone = optString(args.tone);
       const connectionsVisible =
         typeof args.connections_visible === "boolean" ? args.connections_visible : undefined;
-      if (background !== undefined && background !== "dots" && background !== "grid" && background !== "none") {
+      if (
+        background !== undefined &&
+        background !== "dots" &&
+        background !== "grid" &&
+        background !== "none"
+      ) {
         throw new Error("background must be one of dots, grid, none.");
       }
-      if (tone !== undefined && tone !== "default" && tone !== "warm-gray" && tone !== "cool-gray") {
+      if (
+        tone !== undefined &&
+        tone !== "default" &&
+        tone !== "warm-gray" &&
+        tone !== "cool-gray"
+      ) {
         throw new Error("tone must be one of default, warm-gray, cool-gray.");
       }
       if (background === undefined && tone === undefined && connectionsVisible === undefined) {
@@ -785,7 +800,10 @@ async function loomStoryboard(ctx: RunContext, call: ToolCall) {
         id: pre.cardId,
       }).catch(() => undefined);
     }
-    return call.finish({ error: "action is required (create | update | bind_assets | generate_shots)." });
+    return call.finish({
+      error:
+        "action is required (create | update | bind_assets | generate_shots | generate_videos).",
+    });
   }
   const requestedProjectId = optString(call.args.project_id) ?? pre?.projectId;
   if (action !== "create" && pre && !pre.existedBefore) {
@@ -835,9 +853,11 @@ async function loomStoryboard(ctx: RunContext, call: ToolCall) {
               assetId,
             });
             assetRec.imagePath = file.path;
+            assetRec.referencePath = file.path;
           }
         } else if (rawImagePath) {
           assetRec.imagePath = rawImagePath;
+          assetRec.referencePath = rawImagePath;
         }
         delete assetRec.image_path;
         if (typeof assetRec.name !== "string" || !assetRec.name.trim()) continue;
@@ -900,54 +920,154 @@ async function loomStoryboard(ctx: RunContext, call: ToolCall) {
       const targetIndices: number[] = requestedIndices
         ? requestedIndices.map((n) => Math.trunc(n)).filter((i) => i >= 0 && i < shots.length)
         : shots
-            .map((shot, idx) =>
-              typeof shot?.imagePath !== "string" || !shot.imagePath.trim() ? idx : -1,
-            )
+            .map((shot, idx) => {
+              const hasImage =
+                (typeof shot?.selectedImagePath === "string" &&
+                  shot.selectedImagePath.trim().length > 0) ||
+                (typeof shot?.imageNodeId === "string" && shot.imageNodeId.trim().length > 0) ||
+                (typeof shot?.imagePath === "string" && shot.imagePath.trim().length > 0);
+              return !hasImage ? idx : -1;
+            })
             .filter((idx) => idx >= 0);
       const limitedIndices = [...new Set(targetIndices)].slice(0, 6);
       if (limitedIndices.length === 0) {
         return call.finish({ error: "No target storyboard shots selected or needing images." });
       }
 
-      const boundAssets = Array.isArray(storyboard.assets)
+      const globalStoryboardAssets = Array.isArray(snap.state?.workbenchStoryboardAssets)
+        ? (snap.state.workbenchStoryboardAssets as Array<Record<string, unknown>>)
+        : [];
+      const localStoryboardAssets = Array.isArray(storyboard.assets)
         ? (storyboard.assets as Array<Record<string, unknown>>)
         : [];
-      const assetSummary = boundAssets
-        .map((a) =>
-          typeof a.name === "string"
-            ? `${a.name}${typeof a.appearance === "string" && a.appearance ? `(${a.appearance})` : ""}`
-            : "",
-        )
+      const assetById = new Map<string, Record<string, unknown>>();
+      for (const a of [...localStoryboardAssets, ...globalStoryboardAssets]) {
+        if (a && typeof a === "object" && typeof a.id === "string" && a.id) {
+          assetById.set(a.id, a);
+        }
+      }
+      const extractAssetRefImage = (
+        asset: Record<string, unknown>,
+        preferredVariantId?: string,
+      ): string => {
+        const variants = Array.isArray(asset.variants)
+          ? (asset.variants as Array<Record<string, unknown>>)
+          : [];
+        const activeId =
+          preferredVariantId ||
+          (typeof asset.activeVariantId === "string" ? asset.activeVariantId : undefined);
+        const variant = variants.find((v) => v?.id === activeId) ?? variants[0];
+        if (variant && typeof variant.referencePath === "string" && variant.referencePath.trim()) {
+          return variant.referencePath.trim();
+        }
+        if (variant && typeof variant.imagePath === "string" && variant.imagePath.trim()) {
+          return variant.imagePath.trim();
+        }
+        if (typeof asset.referencePath === "string" && asset.referencePath.trim()) {
+          return asset.referencePath.trim();
+        }
+        return typeof asset.imagePath === "string" ? asset.imagePath.trim() : "";
+      };
+      const formatAssetDescriptor = (asset: Record<string, unknown>): string => {
+        if (typeof asset.name !== "string" || !asset.name.trim()) return "";
+        const detail =
+          (typeof asset.description === "string" && asset.description.trim()) ||
+          (typeof asset.appearance === "string" && asset.appearance.trim()) ||
+          "";
+        return detail ? `${asset.name.trim()}(${detail})` : asset.name.trim();
+      };
+      const mergedLocalAssets = localStoryboardAssets.map((a) =>
+        typeof a.id === "string" && assetById.has(a.id) ? assetById.get(a.id)! : a,
+      );
+      const fallbackAssetSummary = mergedLocalAssets
+        .map(formatAssetDescriptor)
         .filter(Boolean)
         .join(", ");
-      const assetRefImages = boundAssets
-        .map((a) => (typeof a.imagePath === "string" ? a.imagePath.trim() : ""))
+      const fallbackAssetRefImages = mergedLocalAssets
+        .map((a) => extractAssetRefImage(a))
         .filter(Boolean);
       const explicitRefs = stringList(call.args.reference_images) ?? [];
-      const refImages = [...new Set([...assetRefImages, ...explicitRefs])].slice(0, 6);
       const visualStyle =
         typeof storyboard.visualStyle === "string" ? storyboard.visualStyle.trim() : "";
-      const aspectRatio =
-        parsePresentationAspectRatio(storyboard.aspectRatio) ??
-        parsePresentationAspectRatio(call.args.aspect_ratio) ??
-        "16:9";
+      const aspectRatio = normalizeStoryboardAspectRatio(
+        storyboard.aspectRatio ?? call.args.aspect_ratio,
+        "16:9",
+      );
       const waitForCompletion = call.args.wait !== false;
 
       const launched = await Promise.allSettled(
         limitedIndices.map(async (shotIndex) => {
           const shot = shots[shotIndex] ?? {};
+          const linkedRefs: Array<{ assetId: string; variantId?: string }> = [];
+          if (Array.isArray(shot.characters)) {
+            for (const item of shot.characters) {
+              if (
+                item &&
+                typeof item === "object" &&
+                typeof (item as Record<string, unknown>).assetId === "string"
+              ) {
+                const rec = item as Record<string, unknown>;
+                linkedRefs.push({
+                  assetId: String(rec.assetId),
+                  ...(typeof rec.variantId === "string" ? { variantId: rec.variantId } : {}),
+                });
+              }
+            }
+          }
+          if (
+            shot.scene &&
+            typeof shot.scene === "object" &&
+            typeof (shot.scene as Record<string, unknown>).assetId === "string"
+          ) {
+            const rec = shot.scene as Record<string, unknown>;
+            linkedRefs.push({
+              assetId: String(rec.assetId),
+              ...(typeof rec.variantId === "string" ? { variantId: rec.variantId } : {}),
+            });
+          }
+          const linkedAssets = linkedRefs
+            .map((ref) => ({ asset: assetById.get(ref.assetId), variantId: ref.variantId }))
+            .filter(
+              (entry): entry is { asset: Record<string, unknown>; variantId: string | undefined } =>
+                entry.asset !== undefined,
+            );
+          const shotAssetSummary =
+            linkedAssets.length > 0
+              ? linkedAssets
+                  .map((entry) => formatAssetDescriptor(entry.asset))
+                  .filter(Boolean)
+                  .join(", ")
+              : fallbackAssetSummary;
+          const shotAssetRefImages =
+            linkedAssets.length > 0
+              ? linkedAssets
+                  .map((entry) => extractAssetRefImage(entry.asset, entry.variantId))
+                  .filter(Boolean)
+              : fallbackAssetRefImages;
+          const refImages = [...new Set([...shotAssetRefImages, ...explicitRefs])].slice(0, 6);
+
+          const mainBody =
+            (typeof shot.finalPrompt === "string" && shot.finalPrompt.trim()) ||
+            (typeof shot.prompt === "string" && shot.prompt.trim()) ||
+            (typeof shot.description === "string" && shot.description.trim()) ||
+            (typeof shot.dialogue === "string" && shot.dialogue.trim()) ||
+            `Scene shot ${shotIndex + 1}`;
+          const framing = (typeof shot.shotSize === "string" && shot.shotSize.trim()) || "";
+          const cameraMove =
+            (typeof shot.cameraMovement === "string" && shot.cameraMovement.trim()) ||
+            (typeof shot.camera === "string" && shot.camera.trim()) ||
+            "";
+          const lighting = typeof shot.lighting === "string" ? shot.lighting.trim() : "";
           const shotPrompt = [
             visualStyle ? `Visual style: ${visualStyle}.` : "",
-            assetSummary ? `Consistent cast/props: ${assetSummary}.` : "",
-            typeof shot.title === "string" && shot.title ? `Shot: ${shot.title}.` : "",
-            typeof shot.prompt === "string" && shot.prompt
-              ? shot.prompt
-              : typeof shot.description === "string" && shot.description
-                ? shot.description
-                : typeof shot.dialogue === "string" && shot.dialogue
-                  ? shot.dialogue
-                  : `Scene shot ${shotIndex + 1}`,
-            typeof shot.camera === "string" && shot.camera ? `Camera: ${shot.camera}.` : "",
+            shotAssetSummary ? `Consistent cast/scene: ${shotAssetSummary}.` : "",
+            typeof shot.title === "string" && shot.title.trim()
+              ? `Shot: ${shot.title.trim()}.`
+              : "",
+            mainBody,
+            framing ? `Shot size: ${framing}.` : "",
+            cameraMove ? `Camera movement: ${cameraMove}.` : "",
+            lighting ? `Lighting: ${lighting}.` : "",
           ]
             .filter(Boolean)
             .join(" ");
@@ -964,6 +1084,7 @@ async function loomStoryboard(ctx: RunContext, call: ToolCall) {
             return {
               shotIndex,
               shotId: optString(shot.id),
+              prompt: shotPrompt,
               taskId: task.taskId,
               status: task.status,
             };
@@ -972,6 +1093,7 @@ async function loomStoryboard(ctx: RunContext, call: ToolCall) {
           return {
             shotIndex,
             shotId: optString(shot.id),
+            prompt: shotPrompt,
             taskId: task.taskId,
             status: done.status,
             filePath: done.file?.name,
@@ -1001,6 +1123,24 @@ async function loomStoryboard(ctx: RunContext, call: ToolCall) {
           const prevImages = Array.isArray(shot.images)
             ? shot.images.filter((p): p is string => typeof p === "string" && p.trim().length > 0)
             : [];
+          const prevHistoryIds = Array.isArray(shot.imageNodeHistoryIds)
+            ? shot.imageNodeHistoryIds.filter(
+                (entry): entry is string => typeof entry === "string" && entry.trim().length > 0,
+              )
+            : [];
+          const prevImageNodeId =
+            typeof shot.imageNodeId === "string" && shot.imageNodeId.trim()
+              ? shot.imageNodeId.trim()
+              : undefined;
+          const imageNodeId = `sb-shot-img-${randomUUID().slice(0, 8)}`;
+          const imageId = `img-${randomUUID().slice(0, 8)}`;
+          const nextHistoryIds = [
+            ...new Set([
+              ...prevHistoryIds,
+              ...(prevImageNodeId ? [prevImageNodeId] : []),
+              imageNodeId,
+            ]),
+          ];
           const applied = await applyCanvasOpOnProject(canvasStore, scoped.key, targetProjectId, {
             type: "update-storyboard",
             id: cardId,
@@ -1008,13 +1148,34 @@ async function loomStoryboard(ctx: RunContext, call: ToolCall) {
             shotIndex: shotIndex + 1,
             ...(val.shotId ? { shotId: val.shotId } : {}),
             shot: {
+              imageNodeId,
+              imageNodeHistoryIds: nextHistoryIds,
+              selectedImagePath: val.filePath,
               imagePath: val.filePath,
               images: [...new Set([...prevImages, val.filePath])],
+            } as LoomJsonValue,
+            workbenchImage: {
+              id: imageId,
+              sourceInstanceId: imageNodeId,
+              name: `Shot ${shotIndex + 1}`,
+              path: val.filePath,
+              prompt: val.prompt,
+              status: "ready",
+              ratio: aspectRatio,
+              x: 0,
+              y: 0,
+              chatSyncZone: "creation",
             } as LoomJsonValue,
           });
           latestRevision = applied.revision;
           updatedAny = true;
-          results.push({ shotIndex, ok: true, filePath: val.filePath, taskId: val.taskId });
+          results.push({
+            shotIndex,
+            ok: true,
+            filePath: val.filePath,
+            imageNodeId,
+            taskId: val.taskId,
+          });
         } else {
           results.push({
             shotIndex,
@@ -1031,6 +1192,265 @@ async function loomStoryboard(ctx: RunContext, call: ToolCall) {
           projectId: targetProjectId,
           revision: latestRevision,
           nodeIds: [cardId],
+          phase: "updated",
+        });
+      }
+      return call.finish({
+        ok: true,
+        action,
+        projectId: targetProjectId,
+        cardId,
+        shotCount: limitedIndices.length,
+        succeededCount: results.filter((r) => r.ok && typeof r.filePath === "string").length,
+        results,
+        revision: latestRevision,
+      });
+    }
+
+    if (action === "generate_videos") {
+      const cardId = optString(call.args.card_id);
+      if (!cardId) {
+        return call.finish({ error: "card_id is required for action='generate_videos'." });
+      }
+      const services = getLoomServices(ctx.deps.dataDir);
+      await services.mediaReady;
+      const targetProjectId = await resolveTargetProjectId(
+        canvasStore,
+        scoped.key,
+        requestedProjectId,
+      );
+      const snap = await canvasStore.getCanvasState(scoped.key, targetProjectId);
+      const basicNodes = Array.isArray(snap.state?.workbenchBasicNodes)
+        ? (snap.state.workbenchBasicNodes as Array<Record<string, unknown>>)
+        : [];
+      const imageNodes = Array.isArray(snap.state?.workbenchImages)
+        ? (snap.state.workbenchImages as Array<Record<string, unknown>>)
+        : [];
+      const sbNode = basicNodes.find((n) => n && n.id === cardId && n.kind === "storyboard");
+      const storyboard =
+        sbNode && typeof sbNode.storyboard === "object" && sbNode.storyboard
+          ? (sbNode.storyboard as Record<string, unknown>)
+          : null;
+      const shots = Array.isArray(storyboard?.shots)
+        ? (storyboard.shots as Array<Record<string, unknown>>)
+        : [];
+      if (!sbNode || !storyboard || shots.length === 0) {
+        return call.finish({
+          error: `Storyboard card '${cardId}' not found or has no shots to generate videos for.`,
+        });
+      }
+
+      const resolveShotKeyframePath = (shot: Record<string, unknown>): string => {
+        if (typeof shot.selectedImagePath === "string" && shot.selectedImagePath.trim()) {
+          return shot.selectedImagePath.trim();
+        }
+        if (typeof shot.imagePath === "string" && shot.imagePath.trim()) {
+          return shot.imagePath.trim();
+        }
+        if (typeof shot.imageNodeId === "string" && shot.imageNodeId.trim()) {
+          const matched = imageNodes.find(
+            (img) => img.sourceInstanceId === shot.imageNodeId || img.id === shot.imageNodeId,
+          );
+          if (matched && typeof matched.path === "string" && matched.path.trim()) {
+            return matched.path.trim();
+          }
+        }
+        return "";
+      };
+
+      const requestedIndices = Array.isArray(call.args.shot_indices)
+        ? call.args.shot_indices.filter((n): n is number => typeof n === "number")
+        : [];
+      const targetIndices = requestedIndices.length
+        ? requestedIndices.map((n) => Math.trunc(n)).filter((i) => i >= 0 && i < shots.length)
+        : shots
+            .map((shot, idx) => {
+              const hasVideo =
+                typeof shot?.videoNodeId === "string" && shot.videoNodeId.trim().length > 0;
+              return !hasVideo ? idx : -1;
+            })
+            .filter((idx) => idx >= 0);
+      const limitedIndices = [...new Set(targetIndices)].slice(0, 4);
+      if (limitedIndices.length === 0) {
+        return call.finish({ error: "No target storyboard shots selected or needing videos." });
+      }
+
+      const visualStyle =
+        typeof storyboard.visualStyle === "string" ? storyboard.visualStyle.trim() : "";
+      const aspectRatio = normalizeStoryboardAspectRatio(
+        storyboard.aspectRatio ?? call.args.aspect_ratio,
+        "16:9",
+      );
+      const waitForCompletion = call.args.wait !== false;
+      const requestedLength =
+        typeof call.args.length === "number" && Number.isFinite(call.args.length)
+          ? Math.max(1, Math.min(20, Math.round(call.args.length)))
+          : undefined;
+      const requestedResolution = optString(call.args.resolution);
+      const generateAudio =
+        typeof call.args.generate_audio === "boolean" ? call.args.generate_audio : undefined;
+
+      const launched = await Promise.allSettled(
+        limitedIndices.map(async (shotIndex) => {
+          const shot = shots[shotIndex] ?? {};
+          const firstFrame = resolveShotKeyframePath(shot);
+          const tailFrameObj =
+            shot.tailFrame && typeof shot.tailFrame === "object"
+              ? (shot.tailFrame as Record<string, unknown>)
+              : null;
+          const tailFrame = tailFrameObj ? resolveShotKeyframePath(tailFrameObj) : "";
+          const framePaths = [firstFrame, tailFrame].filter(Boolean);
+          const videoMode: "t2v" | "i2v" | "firstlast" =
+            framePaths.length >= 2 ? "firstlast" : framePaths.length === 1 ? "i2v" : "t2v";
+
+          const mainBody =
+            (typeof shot.finalPrompt === "string" && shot.finalPrompt.trim()) ||
+            (typeof shot.prompt === "string" && shot.prompt.trim()) ||
+            (typeof shot.description === "string" && shot.description.trim()) ||
+            `Shot ${shotIndex + 1}`;
+          const shotSize = typeof shot.shotSize === "string" ? shot.shotSize.trim() : "";
+          const cameraMove =
+            (typeof shot.cameraMovement === "string" && shot.cameraMovement.trim()) ||
+            (typeof shot.camera === "string" && shot.camera.trim()) ||
+            "";
+          const lighting = typeof shot.lighting === "string" ? shot.lighting.trim() : "";
+          const sound = typeof shot.sound === "string" ? shot.sound.trim() : "";
+          const dialogue = typeof shot.dialogue === "string" ? shot.dialogue.trim() : "";
+          const videoPrompt = [
+            visualStyle ? `Visual style: ${visualStyle}.` : "",
+            typeof shot.title === "string" && shot.title.trim()
+              ? `Shot: ${shot.title.trim()}.`
+              : "",
+            mainBody,
+            shotSize ? `Shot size: ${shotSize}.` : "",
+            cameraMove ? `Camera movement: ${cameraMove}.` : "",
+            lighting ? `Lighting: ${lighting}.` : "",
+            sound ? `Sound: ${sound}.` : "",
+            dialogue ? `Dialogue: ${dialogue}.` : "",
+          ]
+            .filter(Boolean)
+            .join(" ");
+
+          const shotLength =
+            requestedLength ??
+            (typeof shot.durationSec === "number" && Number.isFinite(shot.durationSec)
+              ? Math.max(2, Math.min(15, Math.round(shot.durationSec)))
+              : 5);
+
+          const task = await services.mediaService.generate({
+            agentId: scoped.key,
+            surface: "video",
+            videoMode,
+            prompt: videoPrompt,
+            aspect: aspectRatio,
+            length: shotLength,
+            ...(requestedResolution ? { resolution: requestedResolution } : {}),
+            ...(generateAudio !== undefined ? { generateAudio } : {}),
+            ...(optString(call.args.model_id) ? { model: optString(call.args.model_id) } : {}),
+            ...(framePaths.length > 0 ? { images: framePaths } : {}),
+            projectId: targetProjectId,
+          });
+          if (!waitForCompletion) {
+            return {
+              shotIndex,
+              shotId: optString(shot.id),
+              shotTitle:
+                typeof shot.title === "string" && shot.title.trim()
+                  ? shot.title.trim()
+                  : `Shot ${shotIndex + 1}`,
+              prompt: videoPrompt,
+              videoMode,
+              taskId: task.taskId,
+              status: task.status,
+            };
+          }
+          const done = await services.mediaService.waitForTask(task.taskId, 480_000);
+          return {
+            shotIndex,
+            shotId: optString(shot.id),
+            shotTitle:
+              typeof shot.title === "string" && shot.title.trim()
+                ? shot.title.trim()
+                : `Shot ${shotIndex + 1}`,
+            prompt: videoPrompt,
+            videoMode,
+            taskId: task.taskId,
+            status: done.status,
+            filePath: done.file?.name,
+            error: done.error,
+          };
+        }),
+      );
+
+      const results: Array<Record<string, unknown>> = [];
+      let latestRevision = snap.revision;
+      const updatedNodeIds: string[] = [];
+      for (let i = 0; i < launched.length; i++) {
+        const outcome = launched[i]!;
+        const shotIndex = limitedIndices[i]!;
+        if (outcome.status === "rejected") {
+          results.push({
+            shotIndex,
+            ok: false,
+            error:
+              outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason),
+          });
+          continue;
+        }
+        const val = outcome.value;
+        if (val.status === "done" && val.filePath) {
+          const placed = await upsertNodeOnCanvas(canvasStore, scoped.key, {
+            projectId: targetProjectId,
+            title: val.shotTitle,
+            kind: "video",
+            filePath: val.filePath,
+            prompt: val.prompt,
+            aspectRatio,
+            upstreamNodeId: cardId,
+            status: "done",
+            phase: "creating",
+          });
+          const applied = await applyCanvasOpOnProject(canvasStore, scoped.key, targetProjectId, {
+            type: "update-storyboard",
+            id: cardId,
+            action: "update",
+            shotIndex: shotIndex + 1,
+            ...(val.shotId ? { shotId: val.shotId } : {}),
+            shot: {
+              videoNodeId: placed.nodeId,
+            } as LoomJsonValue,
+          });
+          latestRevision = applied.revision;
+          updatedNodeIds.push(placed.nodeId);
+          results.push({
+            shotIndex,
+            ok: true,
+            videoMode: val.videoMode,
+            filePath: val.filePath,
+            videoNodeId: placed.nodeId,
+            taskId: val.taskId,
+          });
+        } else {
+          results.push({
+            shotIndex,
+            ok:
+              !val.error &&
+              val.status !== "failed" &&
+              val.status !== "interrupted" &&
+              val.status !== "cancelled",
+            status: val.status,
+            videoMode: val.videoMode,
+            taskId: val.taskId,
+            ...(val.error ? { error: val.error } : {}),
+          });
+        }
+      }
+
+      if (updatedNodeIds.length > 0) {
+        await notifyLoomCanvasUpdated(ctx, {
+          projectId: targetProjectId,
+          revision: latestRevision,
+          nodeIds: [cardId, ...updatedNodeIds],
           phase: "updated",
         });
       }
@@ -1150,9 +1570,7 @@ export async function loomMediaEditImage(ctx: RunContext, call: ToolCall) {
         prompt,
         images: [currentPath],
         ...(editMode === "cutout" ? { operation: "cutout" as const } : {}),
-        ...(optString(call.args.aspect_ratio)
-          ? { aspect: optString(call.args.aspect_ratio) }
-          : {}),
+        ...(optString(call.args.aspect_ratio) ? { aspect: optString(call.args.aspect_ratio) } : {}),
         ...(optString(call.args.model_id) ? { model: optString(call.args.model_id) } : {}),
         projectId: targetProjectId,
       });

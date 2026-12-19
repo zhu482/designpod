@@ -309,4 +309,111 @@ describe("LoomVideoDetailWorkspace", () => {
     expect(container.querySelector(".loom-vs-tl-drop-ghost")).toBeNull();
     expect(container.querySelectorAll(".loom-vs-clip.kind-text").length).toBe(1);
   });
+
+  it("flushes pending autosave to the original file path when switching projects and honors manifest autoAction='export'", async () => {
+    vi.useFakeTimers();
+    const writes: Array<{ path: string; text: string }> = [];
+    const port: LoomVideoWorkspacePort = {
+      statFile: vi.fn(async () => ({ exists: false, size: 0, mtimeMs: 0 })),
+      readTextFile: vi.fn(async ({ path }) => {
+        if (path.endsWith(".timeline.json")) {
+          return {
+            content: JSON.stringify({
+              kind: "loom-timeline-manifest",
+              version: 1,
+              nodeId: "node-b",
+              title: "Project B",
+              width: 1280,
+              height: 720,
+              autoAction: "export",
+              clips: [
+                {
+                  id: "clip-b",
+                  kind: "image",
+                  name: "B",
+                  path: "b.png",
+                  mimeType: "image/png",
+                  start: 0,
+                  sourceIn: 0,
+                  duration: 3,
+                },
+              ],
+            }),
+            size: 100,
+          };
+        }
+        return { content: "", size: 0 };
+      }),
+      writeFile: vi.fn(async (input) => {
+        writes.push({ path: input.path, text: input.text });
+        return {
+          path: input.path,
+          size: input.text.length,
+          mtimeMs: 1,
+          mimeType: "application/json",
+        };
+      }),
+      writeBase64File: vi.fn(async () => ({})),
+      listFiles: vi.fn(async () => ({ files: [] })),
+    };
+
+    await act(async () => {
+      root.render(
+        <LoomVideoDetailWorkspace
+          agentId="agent-1"
+          projectId="proj-1"
+          filePath="outputs/videos/project-a.mp4"
+          fileName="project-a.mp4"
+          locale="zh-CN"
+          theme="light"
+          videoPort={port}
+          onOpenExternally={vi.fn()}
+          onBackToCanvas={vi.fn()}
+        />,
+      );
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2600);
+    });
+
+    // Queue an edit on project-a (debounced 500ms) and immediately switch to project-b.
+    const textTabBtn = Array.from(container.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("文字"),
+    );
+    await act(async () => {
+      textTabBtn!.click();
+    });
+    const presetCard = container.querySelector(".loom-vs-text-preset-card") as HTMLButtonElement;
+    await act(async () => {
+      presetCard.click();
+    });
+
+    await act(async () => {
+      root.render(
+        <LoomVideoDetailWorkspace
+          agentId="agent-1"
+          projectId="proj-1"
+          filePath=".loom/video-edits/timeline-node-b.timeline.json"
+          fileName="timeline-node-b.timeline.json"
+          locale="zh-CN"
+          theme="light"
+          videoPort={port}
+          onOpenExternally={vi.fn()}
+          onBackToCanvas={vi.fn()}
+        />,
+      );
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    vi.useRealTimers();
+
+    // The flushed edit from project-a must target project-a's edit JSON, never project-b's.
+    expect(writes.length).toBeGreaterThanOrEqual(1);
+    expect(writes[0]!.path).toContain("project-a");
+    expect(writes[0]!.path).not.toContain("node-b");
+
+    // autoAction: "export" on project-b should open the export modal automatically.
+    expect(container.querySelector(".loom-vs-modal")).not.toBeNull();
+  });
 });

@@ -31,6 +31,35 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
+function wrapTextLinesToWidth(
+  ctx: CanvasRenderingContext2D,
+  paragraphs: readonly string[],
+  maxLineWidth: number,
+  extraCharSpacing: number,
+): string[] {
+  const out: string[] = [];
+  for (const para of paragraphs) {
+    if (!para) {
+      out.push("");
+      continue;
+    }
+    let current = "";
+    for (const ch of para) {
+      const candidate = current + ch;
+      const measured =
+        ctx.measureText(candidate).width + Math.max(0, candidate.length - 1) * extraCharSpacing;
+      if (current && measured > maxLineWidth) {
+        out.push(current);
+        current = ch;
+      } else {
+        current = candidate;
+      }
+    }
+    if (current) out.push(current);
+  }
+  return out;
+}
+
 function drawTextLayer(
   ctx: CanvasRenderingContext2D,
   clip: LoomVideoClip,
@@ -42,28 +71,46 @@ function drawTextLayer(
     offsetYPercent: number;
     scaleMult: number;
   },
+  designWidth?: number,
 ): void {
   const ts = clip.textStyle ?? DEFAULT_TEXT_STYLE;
-  const lines = (ts.text || "").split("\n");
-  if (lines.length === 0 || lines.every((l) => !l.trim())) return;
+  const rawParagraphs = (ts.text || "").split("\n");
+  if (rawParagraphs.length === 0 || rawParagraphs.every((l) => !l.trim())) return;
 
   const opacity = visualOverride ? visualOverride.opacity : clip.transform.opacity;
   if (opacity <= 0.005) return;
 
+  const sizeScale = designWidth && designWidth > 0 ? canvasWidth / designWidth : 1;
+  const fontSize = ts.fontSize * sizeScale;
+  const letterSpacing = ts.letterSpacing * sizeScale;
+  const strokeWidth = ts.strokeWidth * sizeScale;
+  const padX = ts.backgroundPaddingX * sizeScale;
+  const padY = ts.backgroundPaddingY * sizeScale;
+  const bgRadius = ts.backgroundRadius * sizeScale;
+
   const fontStylePrefix = ts.italic ? "italic " : "";
-  const font = `${fontStylePrefix}${ts.fontWeight} ${ts.fontSize}px ${ts.fontFamily}`;
+  const font = `${fontStylePrefix}${ts.fontWeight} ${fontSize}px ${ts.fontFamily}`;
 
   ctx.save();
   ctx.globalAlpha = opacity;
   ctx.font = font;
   ctx.textBaseline = "middle";
   ctx.textAlign = ts.align;
+  const ctxWithSpacing = ctx as CanvasRenderingContext2D & { letterSpacing?: string };
+  const supportsLetterSpacing = "letterSpacing" in ctxWithSpacing;
+  if (supportsLetterSpacing && letterSpacing !== 0) {
+    ctxWithSpacing.letterSpacing = `${letterSpacing}px`;
+  }
 
-  const lineHeightPx = ts.fontSize * ts.lineHeight;
+  const extraCharSpacing = supportsLetterSpacing ? 0 : letterSpacing;
+  const maxWrapWidth = Math.max(40, canvasWidth * 0.92 - padX * 2);
+  const lines = wrapTextLinesToWidth(ctx, rawParagraphs, maxWrapWidth, extraCharSpacing);
+
+  const lineHeightPx = fontSize * ts.lineHeight;
   let maxWidth = 0;
   for (const line of lines) {
     const metrics = ctx.measureText(line);
-    const extraSpacing = Math.max(0, line.length - 1) * ts.letterSpacing;
+    const extraSpacing = Math.max(0, line.length - 1) * extraCharSpacing;
     maxWidth = Math.max(maxWidth, metrics.width + extraSpacing);
   }
   const totalTextHeight = lines.length * lineHeightPx;
@@ -83,21 +130,21 @@ function drawTextLayer(
   ctx.scale(scale * (clip.transform.flipH ? -1 : 1), scale * (clip.transform.flipV ? -1 : 1));
 
   if (ts.backgroundOpacity > 0.01) {
-    const boxW = maxWidth + ts.backgroundPaddingX * 2;
-    const boxH = totalTextHeight + ts.backgroundPaddingY * 2;
+    const boxW = maxWidth + padX * 2;
+    const boxH = totalTextHeight + padY * 2;
     ctx.save();
     ctx.globalAlpha = opacity * ts.backgroundOpacity;
     ctx.fillStyle = ts.backgroundColor;
-    drawRoundedRect(ctx, -boxW / 2, -boxH / 2, boxW, boxH, ts.backgroundRadius);
+    drawRoundedRect(ctx, -boxW / 2, -boxH / 2, boxW, boxH, bgRadius);
     ctx.fill();
     ctx.restore();
   }
 
   if (ts.shadowEnabled) {
     ctx.shadowColor = "rgba(0, 0, 0, 0.58)";
-    ctx.shadowBlur = Math.max(4, ts.fontSize * 0.14);
+    ctx.shadowBlur = Math.max(4, fontSize * 0.14);
     ctx.shadowOffsetX = 0;
-    ctx.shadowOffsetY = Math.max(2, ts.fontSize * 0.06);
+    ctx.shadowOffsetY = Math.max(2, fontSize * 0.06);
   }
 
   const anchorX = ts.align === "left" ? -maxWidth / 2 : ts.align === "right" ? maxWidth / 2 : 0;
@@ -105,9 +152,9 @@ function drawTextLayer(
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i]!;
     const y = -totalTextHeight / 2 + (i + 0.5) * lineHeightPx;
-    if (ts.strokeWidth > 0) {
+    if (strokeWidth > 0) {
       ctx.lineJoin = "round";
-      ctx.lineWidth = ts.strokeWidth * 2;
+      ctx.lineWidth = strokeWidth * 2;
       ctx.strokeStyle = ts.strokeColor;
       ctx.strokeText(line, anchorX, y);
     }
@@ -119,13 +166,14 @@ function drawTextLayer(
 }
 
 /**
- * Renders a text clip onto a transparent canvas of the project dimensions and returns base64 PNG.
+ * Renders a text clip onto a transparent canvas of the export dimensions and returns base64 PNG.
  * Used so FFmpeg composites WYSIWYG CJK/styled text identically without relying on libfreetype.
  */
 export function renderTextClipToPngBase64(
   clip: LoomVideoClip,
   canvasWidth: number,
   canvasHeight: number,
+  designWidth?: number,
 ): string | null {
   if (clip.kind !== "text") return null;
   if (typeof document === "undefined") return null;
@@ -135,12 +183,19 @@ export function renderTextClipToPngBase64(
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
   // Render at full intrinsic opacity/scale; FFmpeg applies clip transitions if needed.
-  drawTextLayer(ctx, clip, canvas.width, canvas.height, {
-    opacity: clip.transform.opacity,
-    offsetXPercent: 0,
-    offsetYPercent: 0,
-    scaleMult: 1,
-  });
+  drawTextLayer(
+    ctx,
+    clip,
+    canvas.width,
+    canvas.height,
+    {
+      opacity: clip.transform.opacity,
+      offsetXPercent: 0,
+      offsetYPercent: 0,
+      scaleMult: 1,
+    },
+    designWidth,
+  );
   const dataUrl = canvas.toDataURL("image/png");
   const comma = dataUrl.indexOf(",");
   return comma >= 0 ? dataUrl.slice(comma + 1) : null;
@@ -174,10 +229,14 @@ function drawVisualMediaLayer(
 
   const scaleFit =
     clip.transform.fit === "cover"
-      ? Math.max(canvasWidth / cropW, canvasHeight / cropH)
-      : Math.min(canvasWidth / cropW, canvasHeight / cropH);
+      ? Math.max(canvasWidth / sourceW, canvasHeight / sourceH)
+      : Math.min(canvasWidth / sourceW, canvasHeight / sourceH);
+  const fullDrawW = sourceW * scaleFit;
+  const fullDrawH = sourceH * scaleFit;
   const drawW = cropW * scaleFit;
   const drawH = cropH * scaleFit;
+  const drawX = -fullDrawW / 2 + cropL * scaleFit;
+  const drawY = -fullDrawH / 2 + cropT * scaleFit;
 
   const cx = canvasWidth / 2 + ((clip.transform.x + vs.offsetXPercent) / 100) * canvasWidth;
   const cy = canvasHeight / 2 + ((clip.transform.y + vs.offsetYPercent) / 100) * canvasHeight;
@@ -199,11 +258,11 @@ function drawVisualMediaLayer(
   ctx.scale(scale * (clip.transform.flipH ? -1 : 1), scale * (clip.transform.flipV ? -1 : 1));
 
   if (clip.transform.borderRadius > 0) {
-    drawRoundedRect(ctx, -drawW / 2, -drawH / 2, drawW, drawH, clip.transform.borderRadius);
+    drawRoundedRect(ctx, drawX, drawY, drawW, drawH, clip.transform.borderRadius);
     ctx.clip();
   }
 
-  ctx.drawImage(media, cropL, cropT, cropW, cropH, -drawW / 2, -drawH / 2, drawW, drawH);
+  ctx.drawImage(media, cropL, cropT, cropW, cropH, drawX, drawY, drawW, drawH);
 
   if (clip.color.vignette > 1) {
     ctx.filter = "none";
@@ -218,7 +277,7 @@ function drawVisualMediaLayer(
     grad.addColorStop(0, "rgba(0,0,0,0)");
     grad.addColorStop(1, `rgba(0,0,0,${(clip.color.vignette / 100) * 0.8})`);
     ctx.fillStyle = grad;
-    ctx.fillRect(-drawW / 2, -drawH / 2, drawW, drawH);
+    ctx.fillRect(drawX, drawY, drawW, drawH);
   }
   ctx.restore();
 }
@@ -394,7 +453,7 @@ export async function exportProjectClientFallback(
       } else {
         const el = mediaMap.get(clip.id);
         if (el instanceof HTMLVideoElement) {
-          el.volume = computeClipAudioGainAtTime(clip, t);
+          el.volume = Math.max(0, Math.min(1, computeClipAudioGainAtTime(clip, t)));
           await seekVideoElement(el, computeClipSourceTime(clip, t));
           drawVisualMediaLayer(ctx, clip, el, width, height, t);
         } else if (el instanceof HTMLImageElement) {

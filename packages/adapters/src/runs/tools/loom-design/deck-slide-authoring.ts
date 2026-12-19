@@ -209,6 +209,108 @@ export function extractSingleSlideParts(
 }
 
 /**
+ * Strips top-level CSS rule blocks from shared `<style>` tags (non-`data-loom-slide-css`)
+ * whose selector matches any selector redefined by `newSlideCss` for `slideNumber`.
+ * Prevents cascade collisions where a replaced slide switches e.g. `.s1-center-stage` from
+ * `position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%)` to
+ * `position: relative; display: flex` and inherits leftover `top/left/transform` from `<head>`.
+ */
+function extractRedefinedSlideSelectors(newSlideCss: string, slideNumber: number): ReadonlySet<string> {
+  const selectors = new Set<string>();
+  const slidePrefixRe = new RegExp(
+    `(?:^|[\\s>+~,(])(\\.s${slideNumber}-[a-zA-Z0-9_-]+|#s${slideNumber}-[a-zA-Z0-9_-]+|\\.slide-${slideNumber}(?![a-zA-Z0-9_-])|#slide-${slideNumber}(?![a-zA-Z0-9_-])|\\[data-(?:loom-)?slide\\s*=\\s*["']?${slideNumber}["']?\\])`,
+    "g",
+  );
+  for (const m of newSlideCss.matchAll(slidePrefixRe)) {
+    const token = m[1]?.trim();
+    if (token) selectors.add(token);
+  }
+  return selectors;
+}
+
+function stripConflictingRulesFromCssBlock(
+  cssBody: string,
+  conflictingTokens: ReadonlySet<string>,
+): string {
+  if (conflictingTokens.size === 0) return cssBody;
+  let out = "";
+  let i = 0;
+  const len = cssBody.length;
+  while (i < len) {
+    // Preserve comments verbatim.
+    if (cssBody[i] === "/" && cssBody[i + 1] === "*") {
+      const end = cssBody.indexOf("*/", i + 2);
+      if (end < 0) {
+        out += cssBody.slice(i);
+        break;
+      }
+      out += cssBody.slice(i, end + 2);
+      i = end + 2;
+      continue;
+    }
+    const braceStart = cssBody.indexOf("{", i);
+    if (braceStart < 0) {
+      out += cssBody.slice(i);
+      break;
+    }
+    const prelude = cssBody.slice(i, braceStart);
+    // Find matching closing brace accounting for nested blocks (@media / @keyframes).
+    let depth = 1;
+    let j = braceStart + 1;
+    while (j < len && depth > 0) {
+      const ch = cssBody[j];
+      if (ch === "/" && cssBody[j + 1] === "*") {
+        const end = cssBody.indexOf("*/", j + 2);
+        j = end < 0 ? len : end + 2;
+        continue;
+      }
+      if (ch === "{") depth += 1;
+      else if (ch === "}") depth -= 1;
+      j += 1;
+    }
+    const fullRule = cssBody.slice(i, j);
+    const trimmedPrelude = prelude.trim();
+    const isAtRule = trimmedPrelude.startsWith("@");
+    if (!isAtRule) {
+      let matchesConflicting = false;
+      for (const token of conflictingTokens) {
+        const idx = trimmedPrelude.indexOf(token);
+        if (idx >= 0) {
+          const after = trimmedPrelude[idx + token.length];
+          if (!after || !/[a-zA-Z0-9_-]/.test(after)) {
+            matchesConflicting = true;
+            break;
+          }
+        }
+      }
+      if (matchesConflicting) {
+        i = j;
+        continue;
+      }
+    }
+    out += fullRule;
+    i = j;
+  }
+  return out;
+}
+
+function stripConflictingSlideRulesFromSharedStyles(
+  html: string,
+  slideNumber: number,
+  newSlideCss: string,
+): string {
+  const conflictingTokens = extractRedefinedSlideSelectors(newSlideCss, slideNumber);
+  if (conflictingTokens.size === 0) return html;
+  return html.replace(/<style\b([^>]*)>([\s\S]*?)<\/style>/gi, (full, attrs: string, body: string) => {
+    if (/data-loom-(?:slide-css|runtime|webfont-bundle|deck-motion)/i.test(attrs)) {
+      return full;
+    }
+    const cleaned = stripConflictingRulesFromCssBlock(body, conflictingTokens);
+    return cleaned === body ? full : `<style${attrs}>${cleaned}</style>`;
+  });
+}
+
+/**
  * Atomically replaces ONE slide's `<section>` and scoped `<style data-loom-slide-css="N">` inside
  * a full deck HTML document, leaving every other slide byte-for-byte untouched.
  */
@@ -242,13 +344,22 @@ export function replaceSingleSlideInDeckHtml(
     if (css) newCssBlocks.push(css);
   }
   if (newCssBlocks.length > 0) {
-    const styleTag = `<style data-loom-slide-css="${slideNumber}">\n${newCssBlocks.join("\n\n")}\n</style>`;
-    const existingCssRe = new RegExp(
+    const joinedNewCss = newCssBlocks.join("\n\n");
+    nextHtml = stripConflictingSlideRulesFromSharedStyles(nextHtml, slideNumber, joinedNewCss);
+    const styleTag = `<style data-loom-slide-css="${slideNumber}">\n${joinedNewCss}\n</style>`;
+    const existingCssGlobalRe = new RegExp(
       `<style\\b[^>]*data-loom-slide-css\\s*=\\s*["']?${slideNumber}["']?[^>]*>[\\s\\S]*?<\\/style>`,
-      "i",
+      "gi",
     );
-    if (existingCssRe.test(nextHtml)) {
-      nextHtml = nextHtml.replace(existingCssRe, styleTag);
+    if (existingCssGlobalRe.test(nextHtml)) {
+      let replacedFirst = false;
+      nextHtml = nextHtml.replace(existingCssGlobalRe, () => {
+        if (!replacedFirst) {
+          replacedFirst = true;
+          return styleTag;
+        }
+        return "";
+      });
     } else if (/<\/head>/i.test(nextHtml)) {
       nextHtml = nextHtml.replace(/<\/head>/i, `${styleTag}\n</head>`);
     }

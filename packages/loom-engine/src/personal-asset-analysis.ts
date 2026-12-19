@@ -24,6 +24,10 @@ import type {
   LoomPersonalAssetKind,
   LoomPersonalAssetPreviewAnalyzeResult,
 } from "@designpod/canvas-contracts/ipc";
+import {
+  AUTO_SUMMARIZABLE_ASSET_KINDS,
+  isAutoSummarizableAssetKind,
+} from "@designpod/canvas-contracts/library";
 import { pickLoomText } from "./locale-utils.js";
 import type { LoomPersonalAssetStore } from "./personal-assets-store.js";
 
@@ -32,15 +36,12 @@ const MAX_TEXT_SNIPPET_CHARS = 12_000;
 const MAX_BATCH_VISUAL_SLOTS = 4;
 const DEFAULT_BATCH_WINDOW_MS = 1_500;
 
-/** Deliverable kinds eligible for automatic background visual summary. */
-export const AUTO_SUMMARIZABLE_ASSET_KINDS = new Set<LoomPersonalAssetKind>([
-  "image",
-  "webpage",
-  "slides",
-]);
+export { AUTO_SUMMARIZABLE_ASSET_KINDS, isAutoSummarizableAssetKind };
 
-export function isAutoSummarizableAssetKind(kind: LoomPersonalAssetKind): boolean {
-  return AUTO_SUMMARIZABLE_ASSET_KINDS.has(kind);
+function isFatalModelConfigError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const code = (error as { code?: unknown }).code;
+  return code === "vision_unsupported" || code === "model_not_configured";
 }
 
 const SUPPORTED_VISION_MIMES = new Set([
@@ -972,8 +973,18 @@ export class LoomPersonalAssetAnalysisService {
         } else {
           for (const entry of visualEntries) fallbackJobs.push(entry.job);
         }
-      } catch {
-        for (const entry of visualEntries) fallbackJobs.push(entry.job);
+      } catch (error) {
+        if (isFatalModelConfigError(error)) {
+          const message =
+            error instanceof Error && error.message
+              ? error.message
+              : pickLoomText(this.#locale, "AI 分析失败", "AI analysis failed");
+          for (const entry of visualEntries) {
+            this.#store.failAnalysisJob(entry.job.id, message);
+          }
+        } else {
+          for (const entry of visualEntries) fallbackJobs.push(entry.job);
+        }
       } finally {
         if (tempDir) {
           await rm(tempDir, { recursive: true, force: true }).catch(() => {});

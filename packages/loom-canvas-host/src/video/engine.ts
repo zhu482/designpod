@@ -34,7 +34,7 @@ export function getProjectDuration(project: LoomVideoProject): number {
 export function isTrackAudible(project: LoomVideoProject, trackId: string): boolean {
   const track = project.tracks.find((t) => t.id === trackId);
   if (!track || track.muted) return false;
-  const anySolo = project.tracks.some((t) => t.solo);
+  const anySolo = project.tracks.some((t) => (t.kind === "audio" || t.kind === "video") && t.solo);
   if (anySolo && !track.solo) return false;
   return true;
 }
@@ -558,7 +558,7 @@ export function trimClipEdge(
   if (edge === "start") {
     const maxStart = clip.start + clip.duration - minDur;
     let minStart = 0;
-    if ((clip.kind === "video" || clip.kind === "audio") && !clip.loop && clip.sourceIn > 0) {
+    if ((clip.kind === "video" || clip.kind === "audio") && !clip.loop) {
       minStart = Math.max(0, clip.start - clip.sourceIn / rate);
     }
     const nextStart = clampNumber(roundTime(targetTime), minStart, maxStart);
@@ -724,9 +724,11 @@ export function detachAudioFromClip(
 export function crossfadeWithPrevious(project: LoomVideoProject, clipId: string): LoomVideoProject {
   const clip = project.clips.find((c) => c.id === clipId);
   if (!clip || clip.kind === "audio") return project;
+  const track = project.tracks.find((t) => t.id === clip.trackId);
+  if (track?.locked) return project;
   const prev = project.clips
     .filter((c) => c.trackId === clip.trackId && c.id !== clip.id && c.start < clip.start)
-    .sort((a, b) => b.start - a.start)[0];
+    .sort((a, b) => b.start + b.duration - (a.start + a.duration))[0];
   if (!prev) return project;
   const overlap = roundTime(
     Math.min(clip.transitionInDuration || 0.5, clip.duration / 2, prev.duration / 2, 1.5),
@@ -743,6 +745,44 @@ export function crossfadeWithPrevious(project: LoomVideoProject, clipId: string)
           start: Math.max(0, roundTime(prev.start + prev.duration - overlap)),
           transitionIn: "dissolve",
           transitionInDuration: overlap,
+        };
+      }
+      return c;
+    }),
+  };
+}
+
+export function clearCrossfadeWithPrevious(
+  project: LoomVideoProject,
+  clipId: string,
+): LoomVideoProject {
+  const clip = project.clips.find((c) => c.id === clipId);
+  if (!clip || clip.kind === "audio") return project;
+  const track = project.tracks.find((t) => t.id === clip.trackId);
+  if (track?.locked) return project;
+  const prev = project.clips
+    .filter((c) => c.trackId === clip.trackId && c.id !== clip.id && c.start < clip.start)
+    .sort((a, b) => b.start + b.duration - (a.start + a.duration))[0];
+  const prevEnd = prev ? roundTime(prev.start + prev.duration) : clip.start;
+  const shiftDelta = prev && clip.start < prevEnd ? roundTime(prevEnd - clip.start) : 0;
+  return {
+    ...project,
+    clips: project.clips.map((c) => {
+      if (prev && c.id === prev.id) {
+        return { ...c, transitionOut: "none", transitionOutDuration: 0 };
+      }
+      if (c.id === clip.id) {
+        return {
+          ...c,
+          start: shiftDelta > 0 ? prevEnd : c.start,
+          transitionIn: "none",
+          transitionInDuration: 0,
+        };
+      }
+      if (shiftDelta > 0 && c.trackId === clip.trackId && c.start > clip.start) {
+        return {
+          ...c,
+          start: roundTime(c.start + shiftDelta),
         };
       }
       return c;

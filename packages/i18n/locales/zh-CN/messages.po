@@ -24218,3 +24218,379 @@ msgstr "主题标签（选填）"
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
 msgid "e.g., Ratio & framing, visual texture, layout density"
 msgstr "例如：画幅比例、视觉质感、版式密度"
+
+#: apps/web/src/pages/shell/loom/library/LibrarySidebar.tsx
+msgid "Unorganized"
+msgstr "未整理"
+
+#: apps/web/src/pages/shell/loom/LoomLibraryView.tsx
+msgid "Load more ({remainingCount})"
+msgstr "加载更多（剩余 {remainingCount} 项）"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Preset"
+msgstr "官方"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Viewport"
+msgstr "端型"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Target viewport"
+msgstr "目标端型"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Tone"
+msgstr "明暗"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Color tone"
+msgstr "明暗模式"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Matched brand assets"
+msgstr "已自动匹配品牌素材"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Add note"
+msgstr "补充说明"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Generate with direction"
+msgstr "按此方向生成"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Starting generation…"
+msgstr "正在启动生成…"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Direction locked and generating"
+msgstr "已锁定方向并开始生成"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Preflight skipped"
+msgstr "已取消前置确认"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Skipped preflight"
+msgstr "已跳过前置确认"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Interactive design card"
+msgstr "交互式设计卡片"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Optional adjustment (for example: emphasize pricing or keep hero minimal)"
+msgstr "可选补充（例如：首屏突出定价，或保持极简留白）"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Pacing"
+msgstr "节奏"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Deck pacing"
+msgstr "演示节奏"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Keynote"
+msgstr "路演精简"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Reading"
+msgstr "阅读详尽"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Slide count"
+msgstr "页数"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "slides"
+msgstr "页"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Aspect"
+msgstr "画幅"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Aspect ratio"
+msgstr "画幅比例"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Count"
+msgstr "张数"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Image count"
+msgstr "生图张数"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "imgs"
+msgstr "张"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Edit titles or reorder before generating"
+msgstr "支持行内改标题、开关页面与上下调序"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Generate from outline"
+msgstr "按骨架生成全套"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Outline locked and generating"
+msgstr "已锁定大纲并开始生成"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "{0} pages locked"
+msgstr "已锁定 {0} 页"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Toggle page {0}"
+msgstr "开关第 {0} 页"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Page {0} title"
+msgstr "第 {0} 页标题"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Move page {0} up"
+msgstr "上移第 {0} 页"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Move page {0} down"
+msgstr "下移第 {0} 页"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "App UI"
+msgstr "应用界面"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "{pptSlides} slides"
+msgstr "{pptSlides} 页"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "{imageCount} imgs"
+msgstr "{imageCount} 张"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "{0} brand assets"
+msgstr "{0} 项品牌素材"
+
+#: apps/web/src/components/messages/AskCard.tsx
+msgid "Editable outline"
+msgstr "可编辑大纲骨架"
+
+#: apps/web/src/components/messages/AskCard.tsx
+msgid "Add page"
+msgstr "添加一页"
+
+#: apps/web/src/components/messages/AskCard.tsx
+msgid "New section"
+msgstr "新增页面"
+
+#: apps/web/src/components/messages/AskCard.tsx
+msgid "Confirm outline"
+msgstr "确认大纲并继续"
+
+#: apps/web/src/components/messages/ask-multimodal.ts
+msgid ""
+"Confirmed outline:\n"
+"{outlineLines}"
+msgstr ""
+"已确认大纲：\n"
+"{outlineLines}"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Context window and session stats"
+msgstr "上下文窗口与会话统计"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Context window"
+msgstr "上下文窗口"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Session stats"
+msgstr "会话统计"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Used {usedPct}%"
+msgstr "已使用 {usedPct}%"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Context window usage"
+msgstr "上下文窗口占用"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Messages"
+msgstr "消息"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "System prompt"
+msgstr "系统提示"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "System tools"
+msgstr "系统工具"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Rules & memory"
+msgstr "规则与记忆"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Subagents"
+msgstr "子智能体"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "MCP tools"
+msgstr "MCP 工具"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Remaining"
+msgstr "剩余空间"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Cached context"
+msgstr "缓存复用上下文"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "New input this step"
+msgstr "本步新增输入"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "No context usage recorded yet"
+msgstr "暂无上下文使用记录"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "No session stats recorded yet"
+msgstr "暂无会话统计记录"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Turns / Steps"
+msgstr "轮次 / 步数"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Active model"
+msgstr "实际模型"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Total tokens"
+msgstr "累计 Token"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "API est. cost"
+msgstr "API 参考费用"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Average speed"
+msgstr "平均速度"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Peak speed"
+msgstr "峰值速度"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Latest speed"
+msgstr "最近速度"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Recent throughput & cache"
+msgstr "近期吞吐与缓存"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Last {stepCount} avg {avgLabel}"
+msgstr "近 {stepCount} 次 均值 {avgLabel}"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Recent throughput and cache hit chart"
+msgstr "近期吞吐与缓存命中率走势图"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Speed (tok/s)"
+msgstr "速度 (tok/s)"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Cache hit (%)"
+msgstr "缓存命中率 (%)"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Streaming"
+msgstr "流式"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Batch"
+msgstr "非流式"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Cache hit"
+msgstr "缓存命中"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "More stats"
+msgstr "更多统计"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Model time"
+msgstr "模型用时"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Tool time"
+msgstr "工具用时"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "First token latency"
+msgstr "首 Token 延迟"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "m"
+msgstr "分"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "s"
+msgstr "秒"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "ms"
+msgstr "毫秒"
+
+#: apps/web/src/pages/shell/composer/composer.tsx
+msgid "Share an idea with {activeName}, type @ to reference or / for commands"
+msgstr "和 {activeName} 聊聊你的想法，@ 提及素材，/ 唤出指令"
+
+#: apps/web/src/pages/shell/composer/composer.tsx
+msgid "Share an idea, type @ to reference or / for commands"
+msgstr "聊聊你的想法，@ 提及素材，/ 唤出指令"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Used"
+msgstr "已使用"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Current step input"
+msgstr "本轮输入构成"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "{reusePct}% cached"
+msgstr "{reusePct}% 复用"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Current model"
+msgstr "当前模型"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Est. cost"
+msgstr "参考费用"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Avg {avgLabel}"
+msgstr "均值 {avgLabel}"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Speed"
+msgstr "速度"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Cache hit rate"
+msgstr "缓存命中率"
+
+#: apps/web/src/components/messages/AskOutlineEditor.tsx
+msgid "Empty titles are skipped"
+msgstr "空标题将被跳过"

@@ -248,4 +248,47 @@ describe("LoomPersonalAssetAnalysisService (2x2 visual pipeline)", () => {
     expect(capturedPrompt).not.toContain("PK\u0003\u0004");
     expect(capturedPrompt).toContain("Q3 Review.pptx");
   });
+
+  it("fails the entire visual batch immediately on fatal model config errors instead of retrying each tile", async () => {
+    const store = createStore();
+    const a1 = store.create(
+      { name: "Shot A", kind: "image" },
+      { bytes: PNG_A, filename: "a.png", mime: "image/png" },
+    );
+    const a2 = store.create(
+      { name: "Shot B", kind: "image" },
+      { bytes: PNG_B, filename: "b.png", mime: "image/png" },
+    );
+
+    const runPrompt = vi.fn(async () => {
+      const err = new Error("当前默认模型不支持识图") as Error & { code: string };
+      err.code = "vision_unsupported";
+      throw err;
+    });
+    const composeContactSheet = vi.fn(async (tiles: ReadonlyArray<{ slot: number }>) => ({
+      bytes: PNG_B,
+      mime: "image/jpeg",
+      slots: tiles.map((t) => t.slot),
+    }));
+
+    const service = new LoomPersonalAssetAnalysisService({
+      store,
+      runPrompt,
+      composeContactSheet,
+      batchWindowMs: 0,
+    });
+
+    store.enqueueAnalysisJob(a1.id, a1.versions[0]!.id, "metadata");
+    store.enqueueAnalysisJob(a2.id, a2.versions[0]!.id, "metadata");
+    service.start();
+
+    await vi.waitFor(() => {
+      expect(store.getAnalysisState(a1.id).metadataStatus).toBe("failed");
+      expect(store.getAnalysisState(a2.id).metadataStatus).toBe("failed");
+    });
+
+    expect(runPrompt).toHaveBeenCalledTimes(1);
+    expect(store.getAnalysisState(a1.id).metadataError).toContain("不支持识图");
+    expect(store.getAnalysisState(a2.id).metadataError).toContain("不支持识图");
+  });
 });

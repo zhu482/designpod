@@ -9,6 +9,11 @@ import { notifyCanvasToast } from "../platform/canvas-toast";
 import type { BasicCanvasNodeData } from "./BasicCanvasNode";
 import { CanvasSendToChatButton } from "./BasicCanvasNode";
 import { CanvasCardMoreMenu } from "./CanvasCardMoreMenu";
+import {
+  CanvasExportButton,
+  sanitizeExportFileName,
+  triggerTextDownload,
+} from "./CanvasExportButton";
 import { CanvasOutputNode } from "./CanvasOutputNode";
 import { CanvasSaveAssetButton } from "./CanvasSaveAssetButton";
 import { excludedCanvasDownstreamKinds } from "./canvas-node-catalog";
@@ -606,6 +611,19 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
           <span className="basic-output-primary-divider" aria-hidden="true" />
           <CanvasSendToChatButton node={item} />
           <CanvasSaveAssetButton nodeId={item.id} />
+          {markdown ? (
+            <CanvasExportButton
+              testId="design-system-card-export-btn"
+              tooltip={isZh ? "下载 DESIGN.md" : "Download DESIGN.md"}
+              onDownload={() => {
+                triggerTextDownload(
+                  markdown,
+                  `${sanitizeExportFileName(title, "design-system")}-DESIGN.md`,
+                  "text/markdown;charset=utf-8",
+                );
+              }}
+            />
+          ) : null}
           <span className="basic-output-primary-divider" aria-hidden="true" />
           <CanvasCardMoreMenu
             extraItems={[

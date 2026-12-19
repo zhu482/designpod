@@ -145,6 +145,7 @@ export const ipcChannels = {
   "desktop.browser.extract": appPage<Desktop["browser"]["extract"]>(null),
   "desktop.browser.fetchImage": appPage<Desktop["browser"]["fetchImage"]>(null),
   "desktop.browser.getState": appPage<NonNullable<Desktop["browser"]["getState"]>>(null),
+  "desktop.browser.input": appPage<NonNullable<Desktop["browser"]["sendInput"]>>(false),
   "desktop.browser.navigate": appPage<Desktop["browser"]["navigate"]>(null),
   "desktop.browser.setControlMode":
     appPage<NonNullable<Desktop["browser"]["setControlMode"]>>(null),

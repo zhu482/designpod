@@ -43,7 +43,6 @@ const UI_PACKAGE_ROOTS = [
   "apps/web/src",
   "packages/loom-canvas-workbench/src",
   "packages/loom-canvas-host/src",
-  "packages/loom-workbench-ui/src",
   "packages/chat-ui/src",
   "packages/ui-web/src",
 ] as const;

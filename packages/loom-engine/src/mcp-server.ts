@@ -111,6 +111,7 @@ export interface LoomMcpServer {
   listPrompts(): LoomMcpPromptDescriptor[];
   getPrompt(name: string, args?: Record<string, string>): LoomMcpPromptGetResult;
   handleJsonRpc(request: unknown): Promise<LoomMcpJsonRpcResponse | null>;
+  close(): void;
 }
 
 function createCipher(secretSeed: string): LoomMediaSecretCipher {
@@ -448,7 +449,9 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
   let workflowStore: LoomWorkflowStore | null = null;
   const getWorkflowStore = () => {
     if (!workflowStore) {
-      workflowStore = new LoomWorkflowStore(join(engineDataRoot, "workflows", defaultSpaceKey));
+      workflowStore = new LoomWorkflowStore(join(engineDataRoot, "workflows", defaultSpaceKey), {
+        recoverOnOpen: false,
+      });
     }
     return workflowStore;
   };
@@ -644,7 +647,8 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
         }
         case "loom_canvas": {
           const action = cleanStr(args.action);
-          if (!action) return errResult("action is required for loom_canvas (write_file | upsert_card).");
+          if (!action)
+            return errResult("action is required for loom_canvas (write_file | upsert_card).");
           if (action === "write_file") {
             const path = cleanStr(args.path) || cleanStr(args.file_path);
             if (!path) return errResult("path is required for loom_canvas(action='write_file').");
@@ -663,7 +667,8 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
           }
           if (action === "upsert_card") {
             const title = cleanStr(args.title);
-            if (!title) return errResult("title is required for loom_canvas(action='upsert_card').");
+            if (!title)
+              return errResult("title is required for loom_canvas(action='upsert_card').");
             const key = compositeKeyFor(args.agent_id);
             const list = await canvasStore.listProjects(key, locale);
             const projectId = cleanStr(args.project_id, list.activeProjectId);
@@ -948,7 +953,8 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
         }
         case "loom_media": {
           const action = cleanStr(args.action);
-          if (!action) return errResult("action is required for loom_media (list_models | list_tasks).");
+          if (!action)
+            return errResult("action is required for loom_media (list_models | list_tasks).");
           if (action === "list_models") {
             await ensureMediaReady();
             const [catalog, config] = await Promise.all([
@@ -1004,7 +1010,8 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
         }
         case "loom_workflow": {
           const action = cleanStr(args.action);
-          if (!action) return errResult("action is required for loom_workflow (list | get | match_intent).");
+          if (!action)
+            return errResult("action is required for loom_workflow (list | get | match_intent).");
           if (action === "list") {
             const workflows = getWorkflowStore()
               .list(locale)
@@ -1026,7 +1033,8 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
           }
           if (action === "match_intent") {
             const intent = cleanStr(args.intent);
-            if (!intent) return errResult("intent is required for loom_workflow(action='match_intent').");
+            if (!intent)
+              return errResult("intent is required for loom_workflow(action='match_intent').");
             const matches = matchWorkflowsByIntent(getWorkflowStore().list(locale), intent);
             return okResult({ ok: true, action: "match_intent", intent, matches });
           }
@@ -1409,8 +1417,8 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
       name: "loom-run-workflow",
       description: pickLoomText(
         locale,
-        "按自然语言意图匹配并启动对应的 Loom 自动化工作流。",
-        "Match a natural-language intent to a saved Loom workflow and run it.",
+        "按自然语言意图匹配并检视对应的 Loom 自动化工作流结构与触发参数。",
+        "Match a natural-language intent to a saved Loom workflow and inspect its graph and trigger parameters.",
       ),
       arguments: [
         {
@@ -1422,8 +1430,8 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
       build: (args) => ({
         description: pickLoomText(
           locale,
-          "意图匹配并执行 Loom 工作流",
-          "Match intent and execute Loom workflow",
+          "意图匹配并检视 Loom 工作流",
+          "Match intent and inspect Loom workflow",
         ),
         messages: [
           {
@@ -1432,8 +1440,8 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
               type: "text",
               text: pickLoomText(
                 locale,
-                `请先通过 loom_workflow(action="match_intent") 匹配与「${args.intent || ""}」最相符的已保存工作流，检查其节点结构后执行并返回产出路径。`,
-                `Use loom_workflow(action="match_intent") to find the saved workflow that best matches "${args.intent || ""}", inspect its node graph, execute it, and return the output paths.`,
+                `请先通过 loom_workflow(action="match_intent", intent="${args.intent || ""}") 匹配最相符的已保存工作流，再用 loom_workflow(action="get", workflow_id=...) 检视其节点结构与触发输入，总结需要准备的参数并说明如何启动执行（MCP 工具本身仅支持只读查询）。`,
+                `Use loom_workflow(action="match_intent", intent="${args.intent || ""}") to find the best matching saved workflow, then call loom_workflow(action="get", workflow_id=...) to inspect its node graph and trigger inputs, summarize the required parameters, and explain how to trigger execution (the MCP tool is read-only).`,
               ),
             },
           },
@@ -1866,6 +1874,33 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
     };
   }
 
+  const close = () => {
+    try {
+      workflowStore?.close();
+    } catch {
+      // Ignore close errors
+    }
+    workflowStore = null;
+    try {
+      (assetStore as { close?: () => void } | null)?.close?.();
+    } catch {
+      // Ignore close errors
+    }
+    assetStore = null;
+    try {
+      (designSystemStore as { close?: () => void } | null)?.close?.();
+    } catch {
+      // Ignore close errors
+    }
+    designSystemStore = null;
+    try {
+      (inspirationService as { close?: () => void } | null)?.close?.();
+    } catch {
+      // Ignore close errors
+    }
+    inspirationService = null;
+  };
+
   return {
     listTools: () => [...DESIGNPOD_MCP_TOOLS],
     callTool,
@@ -1874,6 +1909,7 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
     listPrompts,
     getPrompt,
     handleJsonRpc,
+    close,
   };
 }
 
@@ -1914,6 +1950,9 @@ export function startLoomMcpStdioServer(options: LoomMcpServerOptions): { close:
   });
 
   return {
-    close: () => rl.close(),
+    close: () => {
+      rl.close();
+      server.close();
+    },
   };
 }

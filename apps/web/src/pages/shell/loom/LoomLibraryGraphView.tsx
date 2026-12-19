@@ -1,6 +1,3 @@
-import type { MessageDescriptor } from "@lingui/core";
-import { msg, t as coreT } from "@lingui/core/macro";
-import { useLingui } from "@lingui/react/macro";
 import type { LoomPersonalAsset } from "@designpod/canvas-contracts/ipc";
 import type {
   KnowledgeGraphEdge,
@@ -11,16 +8,21 @@ import type {
   LoomStoredFileRow,
   ManualGraphLink,
 } from "@designpod/canvas-contracts/library";
-import { buildLibraryKnowledgeGraph, collectNeighborhood } from "@designpod/canvas-contracts/library";
+import {
+  buildLibraryKnowledgeGraph,
+  collectNeighborhood,
+} from "@designpod/canvas-contracts/library";
 import type { Bot } from "@designpod/contracts";
 import { BotAvatar, ListSearchInput } from "@designpod/ui-web";
+import type { MessageDescriptor } from "@lingui/core";
+import { t as coreT, msg } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import {
   Bot as BotIcon,
   Check,
   GitFork,
   Hash,
   Link as Link2,
-  LoaderCircle,
   Maximize2,
   MessageSquare,
   Minus,
@@ -28,7 +30,6 @@ import {
   PlusSquare,
   RotateCcw,
   Search,
-  Sparkles,
   Tag,
   Terminal,
   Trash2,
@@ -37,18 +38,17 @@ import {
 } from "lucide-react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { LibraryItem } from "./LoomLibraryDetailModal";
+import { formatLibraryBytes } from "./LoomLibraryDetailModal";
+import type { GraphNodePosition, GraphPhysicsState } from "./library-graph-physics";
 import {
   extractPinnedGraphPositions,
-  type GraphNodePosition,
-  type GraphPhysicsState,
   readSavedGraphPositions,
   saveGraphPositions,
   snapshotGraphPositions,
   stepGraphPhysics,
   syncGraphPhysicsState,
 } from "./library-graph-physics";
-import type { LibraryItem } from "./LoomLibraryDetailModal";
-import { formatLibraryBytes } from "./LoomLibraryDetailModal";
 
 const MANUAL_LINKS_STORAGE_KEY = "loom.library.graph.manualLinks.v1";
 const RELATION_PRESETS: readonly { value: string; label: MessageDescriptor }[] = [
@@ -137,9 +137,6 @@ export function LoomLibraryGraphView({
   items,
   botsById,
   lineage,
-  unanalyzedCount = 0,
-  analyzingCount = 0,
-  onAnalyzePending,
   onSelectItem,
   onUseInChat,
   onAddToCanvas,
@@ -147,9 +144,6 @@ export function LoomLibraryGraphView({
   items: readonly LibraryItem[];
   botsById: ReadonlyMap<string, Bot>;
   lineage?: LibraryGraphLineageData | undefined;
-  unanalyzedCount?: number | undefined;
-  analyzingCount?: number | undefined;
-  onAnalyzePending?: (() => void) | undefined;
   onSelectItem: (item: LibraryItem) => void;
   onUseInChat: (item: LibraryItem) => void;
   onAddToCanvas: (item: LibraryItem) => Promise<void>;
@@ -720,26 +714,6 @@ export function LoomLibraryGraphView({
                 : t`Link Assets`}
             </span>
           </button>
-
-          {(unanalyzedCount > 0 || analyzingCount > 0) && onAnalyzePending ? (
-            <button
-              type="button"
-              disabled={analyzingCount > 0}
-              onClick={onAnalyzePending}
-              className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-label font-medium text-foreground transition-colors hover:bg-[#C7BEDB]/35 disabled:opacity-65 dark:bg-muted"
-            >
-              {analyzingCount > 0 ? (
-                <LoaderCircle className="size-3.5 animate-spin text-primary" />
-              ) : (
-                <Sparkles className="size-3.5 text-primary" />
-              )}
-              <span>
-                {analyzingCount > 0
-                  ? t`AI indexing (${analyzingCount})`
-                  : t`AI index pending (${unanalyzedCount})`}
-              </span>
-            </button>
-          ) : null}
         </div>
 
         {/* Right Layer Toggles + Hop Depth */}
@@ -914,8 +888,10 @@ export function LoomLibraryGraphView({
             transform: `translate3d(${pos.x}px, ${pos.y}px, 0) translate(-50%, -50%)${isDragging ? " scale(1.06)" : ""}`,
           } as const;
           const dragHandlers = {
-            onPointerDown: (e: ReactPointerEvent<HTMLButtonElement>) => handleNodePointerDown(e, node),
-            onPointerMove: (e: ReactPointerEvent<HTMLButtonElement>) => handleNodePointerMove(e, node),
+            onPointerDown: (e: ReactPointerEvent<HTMLButtonElement>) =>
+              handleNodePointerDown(e, node),
+            onPointerMove: (e: ReactPointerEvent<HTMLButtonElement>) =>
+              handleNodePointerMove(e, node),
             onPointerUp: (e: ReactPointerEvent<HTMLButtonElement>) => finishNodeDrag(e, node),
             onPointerCancel: (e: ReactPointerEvent<HTMLButtonElement>) => finishNodeDrag(e, node),
           };

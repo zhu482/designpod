@@ -23,6 +23,7 @@ import {
 import {
   addTrack,
   clampNumber,
+  clearCrossfadeWithPrevious,
   crossfadeWithPrevious,
   deleteClips,
   deleteTrackIfAllowed,
@@ -153,6 +154,14 @@ export const TimelinePanel = React.memo(
       return out;
     }, [rulerDuration, tickStepSec]);
 
+    const activeDragCleanupRef = React.useRef<(() => void) | null>(null);
+    React.useEffect(() => {
+      return () => {
+        activeDragCleanupRef.current?.();
+        activeDragCleanupRef.current = null;
+      };
+    }, []);
+
     const handleStepFrame = React.useCallback(
       (delta: -1 | 1) => props.clock.stepFrame(delta),
       [props.clock],
@@ -181,6 +190,7 @@ export const TimelinePanel = React.memo(
           if (rafId === null) rafId = window.requestAnimationFrame(seekNow);
         };
         const onUp = () => {
+          activeDragCleanupRef.current = null;
           window.removeEventListener("pointermove", onMove);
           window.removeEventListener("pointerup", onUp);
           window.removeEventListener("pointercancel", onUp);
@@ -188,6 +198,13 @@ export const TimelinePanel = React.memo(
             window.cancelAnimationFrame(rafId);
             seekNow();
           }
+        };
+        activeDragCleanupRef.current?.();
+        activeDragCleanupRef.current = () => {
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp);
+          window.removeEventListener("pointercancel", onUp);
+          if (rafId !== null) window.cancelAnimationFrame(rafId);
         };
         window.addEventListener("pointermove", onMove);
         window.addEventListener("pointerup", onUp);
@@ -280,6 +297,7 @@ export const TimelinePanel = React.memo(
           clipEl.classList.remove("is-dragging");
           clipEl.style.transform = "";
         }
+        activeDragCleanupRef.current = null;
         setSnapLineVisible(null);
         const targetTrackId = tracks[targetLaneIdx]?.id ?? clip.trackId;
         if (moved && (nextStart !== baseStart || targetTrackId !== clip.trackId)) {
@@ -290,6 +308,17 @@ export const TimelinePanel = React.memo(
             });
             return res.project;
           });
+        }
+      };
+      activeDragCleanupRef.current?.();
+      activeDragCleanupRef.current = () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+        if (rafId !== null) window.cancelAnimationFrame(rafId);
+        if (clipEl) {
+          clipEl.classList.remove("is-dragging");
+          clipEl.style.transform = "";
         }
       };
       window.addEventListener("pointermove", onMove);
@@ -306,12 +335,14 @@ export const TimelinePanel = React.memo(
       ev.stopPropagation();
       ev.preventDefault();
       props.onSelectClip(clip.id);
+      const sourceTrack = props.project.tracks.find((t) => t.id === clip.trackId);
+      if (sourceTrack?.locked) return;
       const clipEl = clipElsRef.current.get(clip.id);
       const startX = ev.clientX;
       const px = pxPerSecRef.current;
       const initialEdgeTime = edge === "start" ? clip.start : clip.start + clip.duration;
       const rate = clampNumber(clip.playbackRate || 1, 0.25, 4);
-      const minDur = 0.2;
+      const minDur = 0.15;
       const clipEnd = clip.start + clip.duration;
       let finalEdgeTime = initialEdgeTime;
       let moved = false;
@@ -321,14 +352,17 @@ export const TimelinePanel = React.memo(
         rafId = null;
         if (!clipEl) return;
         if (edge === "start") {
-          const minAllowed = Math.max(0, clip.start - clip.sourceIn / rate);
+          const minAllowed =
+            (clip.kind === "video" || clip.kind === "audio") && !clip.loop
+              ? Math.max(0, clip.start - clip.sourceIn / rate)
+              : 0;
           const clampedStart = clampNumber(finalEdgeTime, minAllowed, clipEnd - minDur);
           const nextDur = clipEnd - clampedStart;
           clipEl.style.left = `${TIMELINE_LEFT_PAD + clampedStart * px}px`;
           clipEl.style.width = `${Math.max(18, nextDur * px)}px`;
         } else {
           const maxDur =
-            clip.sourceDuration && !clip.loop
+            (clip.kind === "video" || clip.kind === "audio") && clip.sourceDuration && !clip.loop
               ? (clip.sourceDuration - clip.sourceIn) / rate
               : Number.POSITIVE_INFINITY;
           const nextDur = clampNumber(finalEdgeTime - clip.start, minDur, maxDur);
@@ -342,6 +376,7 @@ export const TimelinePanel = React.memo(
         if (rafId === null) rafId = window.requestAnimationFrame(flushFrame);
       };
       const onUp = () => {
+        activeDragCleanupRef.current = null;
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", onUp);
         window.removeEventListener("pointercancel", onUp);
@@ -349,9 +384,20 @@ export const TimelinePanel = React.memo(
           window.cancelAnimationFrame(rafId);
           rafId = null;
         }
+        if (clipEl) {
+          clipEl.style.left = `${TIMELINE_LEFT_PAD + clip.start * px}px`;
+          clipEl.style.width = `${Math.max(18, clip.duration * px)}px`;
+        }
         if (moved && Math.abs(finalEdgeTime - initialEdgeTime) > 0.005) {
           props.onUpdateProject((prev) => trimClipEdge(prev, clip.id, edge, finalEdgeTime));
         }
+      };
+      activeDragCleanupRef.current?.();
+      activeDragCleanupRef.current = () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+        if (rafId !== null) window.cancelAnimationFrame(rafId);
       };
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onUp);
@@ -871,18 +917,26 @@ export const TimelinePanel = React.memo(
                       ? laneClips.slice(1).map((nextClip, idx) => {
                           const prevClip = laneClips[idx];
                           if (!prevClip) return null;
-                          if (
-                            Math.abs(nextClip.start - (prevClip.start + prevClip.duration)) > 0.15
-                          ) {
+                          const prevEnd = prevClip.start + prevClip.duration;
+                          const gap = nextClip.start - prevEnd;
+                          const hasTransition =
+                            nextClip.transitionIn === "dissolve" &&
+                            prevClip.transitionOut === "dissolve";
+                          const isAbutting = Math.abs(gap) <= 0.15;
+                          const isCrossfadeOverlap =
+                            hasTransition && gap < 0 && nextClip.start >= prevClip.start;
+                          if (!isAbutting && !isCrossfadeOverlap) {
                             return null;
                           }
-                          const hasTransition = nextClip.transitionIn !== "none";
+                          const seamTime = isCrossfadeOverlap
+                            ? (nextClip.start + prevEnd) / 2
+                            : nextClip.start;
                           return (
                             <button
                               key={`seam-${prevClip.id}-${nextClip.id}`}
                               type="button"
                               className={`loom-vs-tl-seam-btn${hasTransition ? " is-active" : ""}`}
-                              style={{ left: TIMELINE_LEFT_PAD + nextClip.start * pxPerSec }}
+                              style={{ left: TIMELINE_LEFT_PAD + seamTime * pxPerSec }}
                               title={
                                 hasTransition
                                   ? isZh
@@ -897,18 +951,7 @@ export const TimelinePanel = React.memo(
                                 ev.stopPropagation();
                                 props.onUpdateProject((prev) =>
                                   hasTransition
-                                    ? {
-                                        ...prev,
-                                        clips: prev.clips.map((c) =>
-                                          c.id === nextClip.id
-                                            ? {
-                                                ...c,
-                                                transitionIn: "none",
-                                                transitionInDuration: 0,
-                                              }
-                                            : c,
-                                        ),
-                                      }
+                                    ? clearCrossfadeWithPrevious(prev, nextClip.id)
                                     : crossfadeWithPrevious(prev, nextClip.id),
                                 );
                                 props.onSelectClip(nextClip.id);

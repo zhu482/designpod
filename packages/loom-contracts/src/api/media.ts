@@ -1,20 +1,13 @@
-export const MEDIA_EXECUTION_MODES = [
-  'enabled',
-  'disabled',
-] as const;
+export const MEDIA_EXECUTION_MODES = ["enabled", "disabled"] as const;
 
 export type MediaExecutionMode = (typeof MEDIA_EXECUTION_MODES)[number];
 
-export const MEDIA_SURFACES = [
-  'image',
-  'video',
-  'audio',
-] as const;
+export const MEDIA_SURFACES = ["image", "video", "audio"] as const;
 
 export type MediaSurface = (typeof MEDIA_SURFACES)[number];
 
 /** Optional image-specific operation for a source image. */
-export const MEDIA_IMAGE_OPERATIONS = ['cutout'] as const;
+export const MEDIA_IMAGE_OPERATIONS = ["cutout"] as const;
 export type MediaImageOperation = (typeof MEDIA_IMAGE_OPERATIONS)[number];
 
 /** Verified adapter behavior, not inferred from a chat agent or a model family name.
@@ -38,8 +31,8 @@ export interface MediaImageDiscovery {
     id: string;
     label: string;
     provider: string;
-    transport: 'api' | 'cli';
-    configuration: 'configured' | 'missing' | 'check-at-runtime' | 'unsupported';
+    transport: "api" | "cli";
+    configuration: "configured" | "missing" | "check-at-runtime" | "unsupported";
     configuredModel?: string;
     caps: string[];
     imageCapabilities?: MediaImageCapabilities;
@@ -47,7 +40,7 @@ export interface MediaImageDiscovery {
 }
 
 export interface MediaImageCapabilityDenial {
-  code: 'MEDIA_CAPABILITY_UNSUPPORTED';
+  code: "MEDIA_CAPABILITY_UNSUPPORTED";
   message: string;
   missingCapabilities: Array<keyof MediaImageCapabilities>;
 }
@@ -56,23 +49,27 @@ export function mediaImageOperationDenial(
   model: MediaImageCapabilityModel,
   operation: MediaImageOperation,
 ): MediaImageCapabilityDenial | null {
-  const required: Array<keyof MediaImageCapabilities> = operation === 'cutout'
-    ? ['imageEdit', 'transparentBackground']
-    : [];
-  const missingCapabilities = required.filter(capability => model.imageCapabilities?.[capability] !== true);
-  return missingCapabilities.length ? {
-    code: 'MEDIA_CAPABILITY_UNSUPPORTED',
-    message: `media model "${model.id}" does not support ${operation}: missing verified ${missingCapabilities.join(', ')} capability`,
-    missingCapabilities,
-  } : null;
+  const required: Array<keyof MediaImageCapabilities> =
+    operation === "cutout" ? ["imageEdit", "transparentBackground"] : [];
+  const missingCapabilities = required.filter(
+    (capability) => model.imageCapabilities?.[capability] !== true,
+  );
+  return missingCapabilities.length
+    ? {
+        code: "MEDIA_CAPABILITY_UNSUPPORTED",
+        message: `media model "${model.id}" does not support ${operation}: missing verified ${missingCapabilities.join(", ")} capability`,
+        missingCapabilities,
+      }
+    : null;
 }
 
 export const MEDIA_TASK_STATUSES = [
-  'queued',
-  'running',
-  'done',
-  'failed',
-  'interrupted',
+  "queued",
+  "running",
+  "done",
+  "failed",
+  "interrupted",
+  "cancelled",
 ] as const;
 
 export type MediaTaskStatus = (typeof MEDIA_TASK_STATUSES)[number];
@@ -129,7 +126,7 @@ export interface MediaTaskAcceptedResponse extends MediaTaskGenerationMetadata {
 /** Optional durable canvas delivery; omitting it preserves standalone media behavior. */
 export interface MediaCanvasDeliveryTarget {
   nodeId: string;
-  kind: 'image' | 'video';
+  kind: "image" | "video";
   basePath: string;
   /** Image replacement request identity or active video result identity. */
   baseVersion: string;
@@ -171,9 +168,9 @@ export interface MediaTaskResumeRequest {
 }
 
 export const MEDIA_POLICY_DENIAL_CODES = [
-  'MEDIA_EXECUTION_DISABLED',
-  'MEDIA_SURFACE_DENIED',
-  'MEDIA_MODEL_DENIED',
+  "MEDIA_EXECUTION_DISABLED",
+  "MEDIA_SURFACE_DENIED",
+  "MEDIA_MODEL_DENIED",
 ] as const;
 
 export type MediaPolicyDenialCode = (typeof MEDIA_POLICY_DENIAL_CODES)[number];
@@ -192,7 +189,7 @@ export interface MediaExecutionPolicy {
 }
 
 export const DEFAULT_MEDIA_EXECUTION_POLICY: MediaExecutionPolicy = {
-  mode: 'enabled',
+  mode: "enabled",
 };
 
 export interface MediaPolicyTarget {
@@ -209,10 +206,10 @@ export function mediaExecutionPolicyDenial(
   policy: MediaExecutionPolicy,
   target: MediaPolicyTarget,
 ): MediaPolicyDenial | null {
-  if (policy.mode === 'disabled') {
+  if (policy.mode === "disabled") {
     return {
-      code: 'MEDIA_EXECUTION_DISABLED',
-      message: 'media generation is disabled for this run',
+      code: "MEDIA_EXECUTION_DISABLED",
+      message: "media generation is disabled for this run",
     };
   }
   if (
@@ -221,7 +218,7 @@ export function mediaExecutionPolicyDenial(
     !policy.allowedSurfaces.includes(target.surface)
   ) {
     return {
-      code: 'MEDIA_SURFACE_DENIED',
+      code: "MEDIA_SURFACE_DENIED",
       message: `media surface "${target.surface}" is not allowed for this run`,
     };
   }
@@ -232,7 +229,7 @@ export function mediaExecutionPolicyDenial(
     !policy.allowedModels.includes(target.model)
   ) {
     return {
-      code: 'MEDIA_MODEL_DENIED',
+      code: "MEDIA_MODEL_DENIED",
       message: `media model "${target.model}" is not allowed for this run`,
     };
   }
@@ -248,5 +245,5 @@ export interface HyperFramesScaffoldRequest {
 /** Files created before the agent authors the composition HTML. */
 export interface HyperFramesScaffoldResponse {
   compositionDir: string;
-  files: ['hyperframes.json', 'meta.json', 'index.html'];
+  files: ["hyperframes.json", "meta.json", "index.html"];
 }

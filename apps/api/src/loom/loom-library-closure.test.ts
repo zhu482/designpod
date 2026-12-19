@@ -7,8 +7,10 @@ import type {
 } from "@designpod/canvas-contracts/ipc";
 import type { LibraryGraphLineageData } from "@designpod/canvas-contracts/library";
 import type { Actor } from "@designpod/contracts";
+import type { ThreadEvents } from "@designpod/db";
+import { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
 import { Hono } from "hono";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mountLoomRoutes } from "./loom-routes.js";
 
 async function waitForCondition<T>(
@@ -334,5 +336,154 @@ describe("Loom Personal Library Full Closure (/api/loom/personal-assets/*)", () 
     expect(hitRes.status).toBe(200);
     expect(hitRes.headers.get("content-type")).toBe("image/png");
     expect((await hitRes.arrayBuffer()).byteLength).toBeGreaterThan(0);
+  });
+
+  it("resumes stale running analysis jobs on list, publishes personalAssets space changes, retries failed jobs, and preserves thumbnails across summary revisions", async () => {
+    const isolatedDir = mkdtempSync(join(tmpdir(), "odb-loom-lib-resume-"));
+    try {
+      // Seed a personal asset with an unfinished job left in 'running' state before restart.
+      const seedStore = new LoomPersonalAssetStore(
+        join(isolatedDir, "loom-engine", "personal-assets", "space-resume"),
+      );
+      const seeded = seedStore.create(
+        { name: "deck.html", kind: "webpage" },
+        {
+          bytes: Buffer.from(
+            "<html><head><title>Deck</title></head><body><h1>Hero</h1></body></html>",
+          ),
+          filename: "deck.html",
+          mime: "text/html",
+        },
+      );
+      const versionId = seeded.versions[0]!.id;
+      seedStore.enqueueAnalysisJob(seeded.id, versionId, "metadata");
+      seedStore.claimAnalysisJobs(1);
+      expect(seedStore.getAnalysisState(seeded.id).metadataStatus).toBe("running");
+      seedStore.close();
+
+      let shouldFail = true;
+      const publishSpaceChange = vi.fn(async () => undefined);
+      const actor: Actor = {
+        userId: "user-resume",
+        spaceId: "space-resume",
+        email: "resume@example.com",
+        isDeploymentOwner: true,
+      };
+      const resumedApp = new Hono();
+      const mounted = mountLoomRoutes(resumedApp, {
+        dataDir: isolatedDir,
+        encryptionKey: "test-encryption-key-32-bytes-long",
+        sessionActor: async () => actor,
+        events: { publishSpaceChange } as unknown as ThreadEvents,
+        runPersonalAssetPrompt: async () => {
+          if (shouldFail) {
+            throw new Error("temporary provider failure");
+          }
+          return JSON.stringify({
+            description: "浅雾风格演示页面",
+            style: "浅雾极简",
+            usage: "产品介绍页参考",
+            aiTags: ["产品介绍", "极简"],
+          });
+        },
+      });
+
+      try {
+        // Persist a JPEG thumbnail before summary bumps revision.
+        const fakeJpeg = Buffer.from([
+          0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0xff, 0xd9,
+        ]);
+        const putThumb = await resumedApp.request(
+          `/api/loom/personal-assets/${seeded.id}/thumbnail`,
+          {
+            method: "PUT",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              dataUrl: `data:image/jpeg;base64,${fakeJpeg.toString("base64")}`,
+            }),
+          },
+        );
+        expect(putThumb.status).toBe(200);
+        const { thumbnailUrl: initialThumbUrl } = (await putThumb.json()) as {
+          thumbnailUrl: string;
+        };
+        expect(initialThumbUrl).toContain(`ver-${versionId}`);
+
+        // First GET wakes the lazy analyzer and drains the stale 'running' job (which fails once).
+        const firstList = await resumedApp.request("/api/loom/personal-assets");
+        expect(firstList.status).toBe(200);
+
+        await vi.waitFor(async () => {
+          const res = await resumedApp.request("/api/loom/personal-assets");
+          const data = (await res.json()) as LoomPersonalAssetListResult;
+          expect(data.analysisByAssetId?.[seeded.id]?.metadataStatus).toBe("failed");
+        });
+        expect(publishSpaceChange).toHaveBeenCalledWith("space-resume", "personalAssets");
+
+        // Retry only failed jobs and verify summary completes while keeping thumbnailUrl valid.
+        shouldFail = false;
+        const retryRes = await resumedApp.request("/api/loom/personal-assets/analyze-pending", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ mode: "failed" }),
+        });
+        expect(retryRes.status).toBe(200);
+        expect(((await retryRes.json()) as { queued: number }).queued).toBe(1);
+
+        let finalAsset: LoomPersonalAsset | undefined;
+        await vi.waitFor(async () => {
+          const res = await resumedApp.request("/api/loom/personal-assets");
+          const data = (await res.json()) as LoomPersonalAssetListResult;
+          expect(data.analysisByAssetId?.[seeded.id]?.metadataStatus).toBe("ready");
+          finalAsset = data.assets.find((a) => a.id === seeded.id);
+        });
+
+        expect(finalAsset?.revision).toBeGreaterThan(seeded.revision);
+        expect(finalAsset?.description).toBe("浅雾风格演示页面");
+        expect(finalAsset?.thumbnailUrl).toBe(initialThumbUrl);
+
+        const thumbFetch = await resumedApp.request(initialThumbUrl);
+        expect(thumbFetch.status).toBe(200);
+      } finally {
+        mounted.close();
+      }
+    } finally {
+      rmSync(isolatedDir, { recursive: true, force: true });
+    }
+  });
+
+  it("uploads binary files directly via multipart /api/loom/personal-assets/upload without base64 inflation", async () => {
+    const samplePng = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ajWkAAAAASUVORK5CYII=",
+      "base64",
+    );
+    const form = new FormData();
+    form.append("file", new File([samplePng], "direct-upload.png", { type: "image/png" }));
+    form.append("projectId", "bot-1");
+    form.append("tags", JSON.stringify(["直传", "海报"]));
+
+    const uploadRes = await app.request("/api/loom/personal-assets/upload", {
+      method: "POST",
+      body: form,
+    });
+    expect(uploadRes.status).toBe(201);
+    const uploaded = (await uploadRes.json()) as LoomPersonalAsset;
+    expect(uploaded.kind).toBe("image");
+    expect(uploaded.name).toBe("direct-upload.png");
+    expect(uploaded.tags).toEqual(["直传", "海报"]);
+    expect(uploaded.source.projectId).toBe("bot-1");
+
+    // Verify raw binary payload matches byte-for-byte.
+    const rawRes = await app.request(`/api/loom/files/personal-asset/${uploaded.id}`);
+    expect(rawRes.status).toBe(200);
+    const downloaded = Buffer.from(await rawRes.arrayBuffer());
+    expect(downloaded.equals(samplePng)).toBe(true);
+
+    // Verify auto-summary was triggered automatically on binary upload.
+    await vi.waitFor(async () => {
+      const res = await app.request("/api/loom/personal-assets");
+      const data = (await res.json()) as LoomPersonalAssetListResult;
+      expect(data.analysisByAssetId?.[uploaded.id]?.metadataStatus).toBe("ready");
+    });
   });
 });

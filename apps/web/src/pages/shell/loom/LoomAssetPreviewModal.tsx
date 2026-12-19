@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { IconTooltip } from "../../../components/IconTooltip";
 
-export type AssetPreviewStageMode = "image" | "framed" | "fullbleed";
+export type AssetPreviewStageMode = "image" | "framed" | "fullbleed" | "bare";
 
 const MIN_ZOOM = 50;
 const MAX_ZOOM = 300;
@@ -36,6 +36,8 @@ export interface LoomAssetPreviewModalProps {
   readonly actionDock?: "top" | "bottom" | undefined;
   readonly stageBadgeLeft?: string | undefined;
   readonly stageBadgeRight?: string | undefined;
+  readonly stageHeader?: ReactNode | undefined;
+  readonly hideNavArrows?: boolean | undefined;
   readonly stageMode?: AssetPreviewStageMode | undefined;
   readonly allowZoom?: boolean | undefined;
   readonly allowFullscreen?: boolean | undefined;
@@ -179,6 +181,8 @@ export function LoomAssetPreviewModal({
   actionDock = "top",
   stageBadgeLeft,
   stageBadgeRight,
+  stageHeader,
+  hideNavArrows = false,
   stageMode = "image",
   allowZoom,
   allowFullscreen = true,
@@ -321,12 +325,20 @@ export function LoomAssetPreviewModal({
         <div className="relative z-10 grid h-[min(700px,88vh)] w-full max-w-5xl grid-cols-1 overflow-hidden rounded-[16px] border border-border/80 bg-dialog shadow-[0_18px_40px_rgba(20,21,24,0.12),0_2px_6px_rgba(20,21,24,0.04)] lg:grid-cols-12 dark:shadow-[0_24px_64px_rgba(0,0,0,0.45)]">
           {/* LEFT: Gallery / Multi-Modality Stage (7 cols) */}
           <div
-            className={`relative flex min-h-0 flex-col items-center justify-between overflow-hidden bg-muted/70 lg:col-span-7 dark:bg-muted/35 ${
-              stageMode === "image" && !stageBadgeLeft && !stageBadgeRight ? "p-3" : "p-4 sm:p-5"
+            className={`group/stage relative flex min-h-0 flex-col items-center justify-between overflow-hidden bg-muted/70 lg:col-span-7 dark:bg-muted/35 ${
+              stageMode === "bare"
+                ? "p-3 sm:p-4"
+                : stageMode === "image" && !stageBadgeLeft && !stageBadgeRight
+                  ? "p-3"
+                  : "p-4 sm:p-5"
             }`}
           >
-            {/* Top Stage Metadata Pill */}
-            {stageBadgeLeft || stageBadgeRight ? (
+            {/* Top Stage Header or Metadata Pill */}
+            {stageHeader ? (
+              <div className="z-20 flex w-full shrink-0 items-center justify-between gap-2 pb-2.5">
+                {stageHeader}
+              </div>
+            ) : stageBadgeLeft || stageBadgeRight ? (
               <div className="z-10 flex w-full items-center justify-between gap-2">
                 <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-border/40 bg-card/90 px-3 py-1 shadow-[0_4px_12px_rgba(20,21,24,0.04)] backdrop-blur-md">
                   {stageBadgeLeft ? (
@@ -350,23 +362,32 @@ export function LoomAssetPreviewModal({
             <div
               onWheel={handleStageWheel}
               className={`relative flex min-h-0 w-full flex-1 items-center justify-center ${
-                stageMode === "image" && !stageBadgeLeft && !stageBadgeRight ? "" : "my-3"
+                stageMode === "bare" ||
+                (stageMode === "image" && !stageBadgeLeft && !stageBadgeRight)
+                  ? ""
+                  : "my-3"
               }`}
             >
-              {onPrev ? (
+              {onPrev && !hideNavArrows ? (
                 <IconTooltip label={resolvedPrevLabel}>
                   <button
                     type="button"
                     aria-label={resolvedPrevLabel}
                     onClick={onPrev}
-                    className="absolute start-0 z-20 flex size-9 items-center justify-center rounded-full border border-border/50 bg-card/90 text-foreground shadow-[0_4px_14px_rgba(20,21,24,0.08)] backdrop-blur-md transition-colors duration-150 hover:bg-card"
+                    className={`absolute start-0 z-20 flex size-9 items-center justify-center rounded-full border border-border/50 bg-card/90 text-foreground shadow-[0_4px_14px_rgba(20,21,24,0.08)] backdrop-blur-md transition-all duration-150 hover:bg-card ${
+                      stageMode === "bare"
+                        ? "start-2 opacity-0 focus-visible:opacity-100 group-hover/stage:opacity-100"
+                        : ""
+                    }`}
                   >
                     <ChevronLeft className="size-[18px]" />
                   </button>
                 </IconTooltip>
               ) : null}
 
-              {stageMode === "image" ? (
+              {stageMode === "bare" ? (
+                <div className="flex h-full w-full min-h-0 flex-col">{stageContent}</div>
+              ) : stageMode === "image" ? (
                 <div
                   onPointerDown={handlePointerDown}
                   onPointerMove={handlePointerMove}
@@ -401,13 +422,17 @@ export function LoomAssetPreviewModal({
                 </div>
               )}
 
-              {onNext ? (
+              {onNext && !hideNavArrows ? (
                 <IconTooltip label={resolvedNextLabel}>
                   <button
                     type="button"
                     aria-label={resolvedNextLabel}
                     onClick={onNext}
-                    className="absolute end-0 z-20 flex size-9 items-center justify-center rounded-full border border-border/50 bg-card/90 text-foreground shadow-[0_4px_14px_rgba(20,21,24,0.08)] backdrop-blur-md transition-colors duration-150 hover:bg-card"
+                    className={`absolute end-0 z-20 flex size-9 items-center justify-center rounded-full border border-border/50 bg-card/90 text-foreground shadow-[0_4px_14px_rgba(20,21,24,0.08)] backdrop-blur-md transition-all duration-150 hover:bg-card ${
+                      stageMode === "bare"
+                        ? "end-2 opacity-0 focus-visible:opacity-100 group-hover/stage:opacity-100"
+                        : ""
+                    }`}
                   >
                     <ChevronRight className="size-[18px]" />
                   </button>
@@ -472,7 +497,7 @@ export function LoomAssetPreviewModal({
                   </button>
                 ) : null}
               </div>
-            ) : (
+            ) : stageMode === "bare" ? null : (
               <div className="h-1" />
             )}
           </div>

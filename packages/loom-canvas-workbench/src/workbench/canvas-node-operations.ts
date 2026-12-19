@@ -11,16 +11,14 @@ import type { ImageAssetData } from "./ImageAssetNode";
 import type { ImageGroupData } from "./ImageGroupNode";
 import type { WorkbenchCardData } from "./model/canvas-domain";
 import type { OrganizationGroupData } from "./OrganizationGroupNode";
-import type { WorkflowRunGroupData } from "./WorkflowRunGroupNode";
 
-const GROUP_NODE_TYPES = new Set(["imageGroup", "organizationGroup", "workflowRunGroup"]);
+const GROUP_NODE_TYPES = new Set(["imageGroup", "organizationGroup"]);
 const USER_GROUP_NODE_TYPES = new Set(["imageGroup", "organizationGroup"]);
 const DELETABLE_NODE_TYPES = new Set([
   "workbenchCard",
   "basicCanvas",
   "imageAsset",
   "imageGroup",
-  "workflowRunGroup",
   "canvasForm",
   "workflowFlowFrame",
   "organizationGroup",
@@ -213,12 +211,7 @@ export function resolveCanvasNodeSummary(
 export function executeCanvasNodeDeletion(deletedNodes: readonly Node[]): number {
   const removedContainerIds = new Set(
     deletedNodes
-      .filter(
-        (node) =>
-          node.type === "workflowRunGroup" ||
-          node.type === "organizationGroup" ||
-          node.type === "imageGroup",
-      )
+      .filter((node) => node.type === "organizationGroup" || node.type === "imageGroup")
       .map((node) => node.id),
   );
   let deletedCount = 0;
@@ -251,11 +244,6 @@ export function executeCanvasNodeDeletion(deletedNodes: readonly Node[]): number
         } else {
           data.onUngroup(data.group.id);
         }
-        deletedCount += 1;
-        break;
-      }
-      case "workflowRunGroup": {
-        (node.data as WorkflowRunGroupData).onRemove();
         deletedCount += 1;
         break;
       }

@@ -1,7 +1,7 @@
+import type { DesignSystemAsset } from "@designpod/canvas-contracts/design-system";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import type { DesignSystemAsset } from "@designpod/canvas-contracts/design-system";
 import {
   Check,
   Copy,
@@ -22,7 +22,6 @@ import { MediaLightbox } from "../MediaLightbox";
 export interface DesignSystemVisualizerCardProps {
   readonly asset: DesignSystemAsset;
   readonly compact?: boolean;
-  readonly allowDeletePreset?: boolean;
   readonly onSelectTag?: (tag: string) => void;
   readonly onUseInChat?: () => void;
   readonly onRollbackVersion?: (versionId: string) => Promise<void> | void;
@@ -880,7 +879,6 @@ function CompositionWireframePreview({
 export function DesignSystemVisualizerCard({
   asset,
   compact = false,
-  allowDeletePreset = false,
   onSelectTag,
   onUseInChat,
   onExport,
@@ -1107,7 +1105,10 @@ export function DesignSystemVisualizerCard({
             {v3?.tagline || asset.description}
           </p>
           {displayTags.length > 0 ? (
-            <div className="mt-3.5 flex flex-wrap items-center gap-1.5" aria-label={t`Design system tags`}>
+            <div
+              className="mt-3.5 flex flex-wrap items-center gap-1.5"
+              aria-label={t`Design system tags`}
+            >
               {displayTags.map((tag) => (
                 <button
                   key={tag.label}
@@ -1241,24 +1242,13 @@ export function DesignSystemVisualizerCard({
             </button>
           ) : null}
 
-          {onDelete ? (
+          {onDelete && !asset.isPreset ? (
             <button
               type="button"
-              disabled={asset.isPreset && !allowDeletePreset}
-              title={
-                asset.isPreset && !allowDeletePreset
-                  ? t`Official presets are protected and cannot be deleted`
-                  : asset.isPreset
-                    ? t`Remove from market (added to server sync deletion list)`
-                    : t`Delete design system`
-              }
+              title={t`Delete design system`}
               aria-label={t`Delete design system`}
               onClick={() => void onDelete()}
-              className={`flex size-9 items-center justify-center rounded-full border border-border bg-card transition-colors ${
-                asset.isPreset && !allowDeletePreset
-                  ? "cursor-not-allowed text-muted-foreground/35"
-                  : "text-muted-foreground hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
-              }`}
+              className="flex size-9 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
             >
               <Trash2 className="size-4" />
             </button>
@@ -1382,9 +1372,7 @@ export function DesignSystemVisualizerCard({
               <>
                 <button
                   type="button"
-                  onClick={() =>
-                    setZoomedFrame({ url: coverSources.primary, label: t`Hero fold` })
-                  }
+                  onClick={() => setZoomedFrame({ url: coverSources.primary, label: t`Hero fold` })}
                   className="group relative aspect-[16/10] overflow-hidden rounded-[18px] border border-border/80 bg-muted/40 text-left shadow-[0_2px_12px_rgba(12,18,24,0.05)]"
                 >
                   <img

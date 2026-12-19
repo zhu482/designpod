@@ -436,6 +436,131 @@ async function loomCanvasQuery(ctx: RunContext, call: ToolCall) {
       if (matchedBasic) {
         const summary = summarizeBasicNode(matchedBasic, incoming, outgoing);
         const snap = asRecord(matchedBasic.designSystemSnapshot);
+        const storyboardRaw = asRecord(matchedBasic.storyboard);
+        const timelineFilePath = optStr(matchedBasic.timelineFilePath);
+        let clipTimelineRaw = asRecord(matchedBasic.clipTimeline);
+        if (!clipTimelineRaw && summary.kind === "clip") {
+          const fallbackTimelinePath =
+            timelineFilePath ??
+            (summary.filePath && /\.json$/i.test(summary.filePath) ? summary.filePath : undefined);
+          if (fallbackTimelinePath) {
+            try {
+              const file = await canvasStore.readTextFile(scoped.key, fallbackTimelinePath);
+              const parsed = JSON.parse(file.content) as unknown;
+              clipTimelineRaw = asRecord(parsed);
+            } catch {
+              // Fall back to empty when timeline file cannot be parsed.
+            }
+          }
+        }
+        const storyboardSummary = storyboardRaw
+          ? (() => {
+              const localAssets = asRecordArray(storyboardRaw.assets);
+              const localIds = new Set(
+                localAssets.map((a) => optStr(a.id)).filter((v): v is string => Boolean(v)),
+              );
+              const globalAssets = asRecordArray(state.workbenchStoryboardAssets).filter(
+                (a) =>
+                  optStr(a.ownerStoryboardId) === cardId ||
+                  (optStr(a.id) ? localIds.has(optStr(a.id)!) : false),
+              );
+              const mergedAssetMap = new Map<string, Record<string, unknown>>();
+              for (const asset of [...localAssets, ...globalAssets]) {
+                const id = optStr(asset.id);
+                if (id) mergedAssetMap.set(id, asset);
+              }
+              const extractAssetRef = (asset: Record<string, unknown>): string | undefined => {
+                const variants = asRecordArray(asset.variants);
+                const activeId = optStr(asset.activeVariantId);
+                const active = variants.find((v) => optStr(v.id) === activeId) ?? variants[0];
+                return (
+                  optStr(active?.referencePath) ??
+                  optStr(active?.imagePath) ??
+                  optStr(asset.referencePath) ??
+                  optStr(asset.imagePath)
+                );
+              };
+              return {
+                ...(optStr(storyboardRaw.aspectRatio)
+                  ? { aspectRatio: optStr(storyboardRaw.aspectRatio) }
+                  : {}),
+                ...(optStr(storyboardRaw.visualStyle)
+                  ? { visualStyle: optStr(storyboardRaw.visualStyle) }
+                  : {}),
+                assets: [...mergedAssetMap.values()].map((asset) => {
+                  const referencePath = extractAssetRef(asset);
+                  return {
+                    id: optStr(asset.id) ?? "",
+                    kind: optStr(asset.kind) ?? "character",
+                    name: optStr(asset.name) ?? "",
+                    ...(optStr(asset.description)
+                      ? { description: optStr(asset.description) }
+                      : {}),
+                    ...(optStr(asset.activeVariantId)
+                      ? { activeVariantId: optStr(asset.activeVariantId) }
+                      : {}),
+                    ...(referencePath ? { referencePath } : {}),
+                  };
+                }),
+                shots: asRecordArray(storyboardRaw.shots).map((shot, idx) => {
+                  const tailFrame = asRecord(shot.tailFrame);
+                  const tailPath =
+                    optStr(tailFrame?.selectedImagePath) ?? optStr(tailFrame?.imagePath);
+                  const tailNodeId = optStr(tailFrame?.imageNodeId);
+                  const chars = asRecordArray(shot.characters)
+                    .map((ref) => ({
+                      assetId: optStr(ref.assetId) ?? "",
+                      ...(optStr(ref.variantId) ? { variantId: optStr(ref.variantId) } : {}),
+                    }))
+                    .filter((ref) => ref.assetId.length > 0);
+                  const sceneRef = asRecord(shot.scene);
+                  const sceneAssetId = optStr(sceneRef?.assetId);
+                  return {
+                    index: idx + 1,
+                    shotIndex0: idx,
+                    id: optStr(shot.id) ?? `shot-${idx + 1}`,
+                    ...(optStr(shot.title) ? { title: optStr(shot.title) } : {}),
+                    ...(optStr(shot.description) ? { description: optStr(shot.description) } : {}),
+                    ...(optStr(shot.finalPrompt) ? { finalPrompt: optStr(shot.finalPrompt) } : {}),
+                    ...(optStr(shot.shotSize) ? { shotSize: optStr(shot.shotSize) } : {}),
+                    ...(optStr(shot.cameraMovement)
+                      ? { cameraMovement: optStr(shot.cameraMovement) }
+                      : {}),
+                    ...(optStr(shot.lighting) ? { lighting: optStr(shot.lighting) } : {}),
+                    ...(optStr(shot.dialogue) ? { dialogue: optStr(shot.dialogue) } : {}),
+                    ...(optStr(shot.sound) ? { sound: optStr(shot.sound) } : {}),
+                    ...(typeof shot.durationSec === "number"
+                      ? { durationSec: shot.durationSec }
+                      : {}),
+                    ...(chars.length > 0 ? { characters: chars } : {}),
+                    ...(sceneAssetId
+                      ? {
+                          scene: {
+                            assetId: sceneAssetId,
+                            ...(optStr(sceneRef?.variantId)
+                              ? { variantId: optStr(sceneRef?.variantId) }
+                              : {}),
+                          },
+                        }
+                      : {}),
+                    ...(optStr(shot.selectedImagePath)
+                      ? { selectedImagePath: optStr(shot.selectedImagePath) }
+                      : {}),
+                    ...(optStr(shot.imageNodeId) ? { imageNodeId: optStr(shot.imageNodeId) } : {}),
+                    ...(tailPath || tailNodeId
+                      ? {
+                          tailFrame: {
+                            ...(tailPath ? { selectedImagePath: tailPath } : {}),
+                            ...(tailNodeId ? { imageNodeId: tailNodeId } : {}),
+                          },
+                        }
+                      : {}),
+                    ...(optStr(shot.videoNodeId) ? { videoNodeId: optStr(shot.videoNodeId) } : {}),
+                  };
+                }),
+              };
+            })()
+          : undefined;
         let content: string | undefined;
         let truncated = false;
         let totalChars: number | undefined;
@@ -465,6 +590,9 @@ async function loomCanvasQuery(ctx: RunContext, call: ToolCall) {
           card: {
             ...summary,
             ...(snap ? { designSystemSnapshot: snap } : {}),
+            ...(storyboardSummary ? { storyboard: storyboardSummary } : {}),
+            ...(timelineFilePath ? { timelineFilePath } : {}),
+            ...(clipTimelineRaw ? { clipTimeline: clipTimelineRaw } : {}),
             ...(content !== undefined ? { content } : {}),
             ...(truncated ? { truncated: true, totalChars } : {}),
           },

@@ -1,19 +1,22 @@
-import { t } from "@lingui/core/macro";
-import { buildLoomFileUrl, type LoomCanvasJsonValue } from "@designpod/canvas-host/canvas";
-import { mutateCanvasStateWithRetry } from "./canvas-state-mutator";
+import type { CanvasTableData } from "@designpod/canvas-contracts";
 import {
   extractMarkdownFromBytes,
   isSpreadsheetFile,
   isWordDocumentFile,
   parseSpreadsheetBytes,
-  type CanvasTableData,
 } from "@designpod/canvas-contracts";
+import type { LoomCanvasJsonValue } from "@designpod/canvas-host/canvas";
+import { buildLoomFileUrl } from "@designpod/canvas-host/canvas";
+import { t } from "@lingui/core/macro";
+import { mutateCanvasStateWithRetry } from "./canvas-state-mutator";
+import type {
+  ExistingCanvasBasicNodeLike,
+  ExistingCanvasImageLike,
+} from "./chat-canvas-sync-layout";
 import {
   computeCreationZonePosition,
   computeMoodboardPosition,
   estimateImageDisplaySize,
-  type ExistingCanvasBasicNodeLike,
-  type ExistingCanvasImageLike,
 } from "./chat-canvas-sync-layout";
 import { createOdbLoomBackend, loomPersonalAssetsApi } from "./loom-api-client";
 
@@ -82,10 +85,15 @@ async function probeImageDimensionsFromBase64(
   }
 }
 
-function inferCanvasRatio(width: number, height: number): "1:1" | "2:3" | "3:2" | "3:4" | "4:3" | "4:5" | "5:4" | "9:16" | "16:9" | "21:9" {
+function inferCanvasRatio(
+  width: number,
+  height: number,
+): "1:1" | "2:3" | "3:2" | "3:4" | "4:3" | "4:5" | "5:4" | "9:16" | "16:9" | "21:9" {
   if (!width || !height) return "1:1";
   const r = width / height;
-  const candidates: Array<[number, "1:1" | "2:3" | "3:2" | "3:4" | "4:3" | "4:5" | "5:4" | "9:16" | "16:9" | "21:9"]> = [
+  const candidates: Array<
+    [number, "1:1" | "2:3" | "3:2" | "3:4" | "4:3" | "4:5" | "5:4" | "9:16" | "16:9" | "21:9"]
+  > = [
     [1, "1:1"],
     [2 / 3, "2:3"],
     [3 / 2, "3:2"],
@@ -148,9 +156,9 @@ export async function appendImageToCanvas(input: {
       const existingImages = asRecordArray<ExistingCanvasImageLike & Record<string, unknown>>(
         remoteState.workbenchImages,
       );
-      const existingBasicNodes = asRecordArray<ExistingCanvasBasicNodeLike & Record<string, unknown>>(
-        remoteState.workbenchBasicNodes,
-      );
+      const existingBasicNodes = asRecordArray<
+        ExistingCanvasBasicNodeLike & Record<string, unknown>
+      >(remoteState.workbenchBasicNodes);
 
       const promptCardWidth = 340;
       const pairGap = 24;
@@ -285,7 +293,8 @@ export async function appendLibraryItemsToCanvas(input: {
 
     if (item.sourceType === "personal") {
       try {
-        const used = await loomPersonalAssetsApi.useInWorkspace({
+        const importPersonalAsset = loomPersonalAssetsApi.useInWorkspace;
+        const used = await importPersonalAsset({
           assetId: item.id,
           agentId: input.agentId,
         });
@@ -306,7 +315,8 @@ export async function appendLibraryItemsToCanvas(input: {
         if (res.ok) {
           const buf = new Uint8Array(await res.arrayBuffer());
           const b64 = uint8ToBase64(buf);
-          const mime = res.headers.get("content-type")?.split(";")[0] || item.mimeType || "image/jpeg";
+          const mime =
+            res.headers.get("content-type")?.split(";")[0] || item.mimeType || "image/jpeg";
           natural = await probeImageDimensionsFromBase64(b64, mime);
           if (!relPath) {
             const ext = extensionFromMime(mime);
@@ -327,7 +337,11 @@ export async function appendLibraryItemsToCanvas(input: {
         if (res.ok) {
           const buf = new Uint8Array(await res.arrayBuffer());
           relPath = `assets/library-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.pdf`;
-          await backend.writeFile({ agentId: input.agentId, path: relPath, base64: uint8ToBase64(buf) });
+          await backend.writeFile({
+            agentId: input.agentId,
+            path: relPath,
+            base64: uint8ToBase64(buf),
+          });
         }
       } catch {
         // Ignore; fallback text card remains safe if download fails
@@ -341,7 +355,11 @@ export async function appendLibraryItemsToCanvas(input: {
             const rawExt = item.name.split(".").pop()?.toLowerCase();
             const ext = rawExt && /^(csv|tsv|xlsx|xlsm|xls)$/.test(rawExt) ? rawExt : "csv";
             relPath = `assets/library-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.${ext}`;
-            await backend.writeFile({ agentId: input.agentId, path: relPath, base64: uint8ToBase64(buf) });
+            await backend.writeFile({
+              agentId: input.agentId,
+              path: relPath,
+              base64: uint8ToBase64(buf),
+            });
           }
           tableData = (await parseSpreadsheetBytes(buf, item.name, item.mimeType)) ?? undefined;
         }
@@ -357,7 +375,11 @@ export async function appendLibraryItemsToCanvas(input: {
             const rawExt = item.name.split(".").pop()?.toLowerCase();
             const ext = rawExt && /^(docx|doc|rtf)$/.test(rawExt) ? rawExt : "docx";
             relPath = `assets/library-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.${ext}`;
-            await backend.writeFile({ agentId: input.agentId, path: relPath, base64: uint8ToBase64(buf) });
+            await backend.writeFile({
+              agentId: input.agentId,
+              path: relPath,
+              base64: uint8ToBase64(buf),
+            });
           }
           const docxMediaPrefix = `docx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
           let docxImgSeq = 0;
@@ -380,15 +402,17 @@ export async function appendLibraryItemsToCanvas(input: {
         // Ignore
       }
     } else if (
-      (item.modality === "doc" ||
+      (item.subkind === "storyboard" ||
+        item.subkind === "clip" ||
+        item.modality === "doc" ||
         item.modality === "code" ||
         item.modality === "webpage" ||
         item.modality === "presentation") &&
-      item.previewUrl &&
+      fetchSourceUrl &&
       item.mimeType !== "application/pdf"
     ) {
       try {
-        const res = await fetch(item.previewUrl, { credentials: "include" });
+        const res = await fetch(fetchSourceUrl, { credentials: "include" });
         if (res.ok) textBody = (await res.text()).slice(0, 120_000);
       } catch {
         // Ignore
@@ -410,156 +434,239 @@ export async function appendLibraryItemsToCanvas(input: {
         remoteState.workbenchBasicNodes,
       );
 
-    for (const entry of staged) {
-      const { item, relPath, natural, textBody, tableData, isTable, isWord } = entry;
-      const cardId = `lib-${crypto.randomUUID().slice(0, 8)}`;
+      for (const entry of staged) {
+        const { item, relPath, natural, textBody, tableData, isTable, isWord } = entry;
+        const cardId = `lib-${crypto.randomUUID().slice(0, 8)}`;
 
-      if (item.modality === "image" && relPath) {
-        const w = natural?.width ?? 1024;
-        const h = natural?.height ?? 1024;
-        const displaySize = estimateImageDisplaySize(w, h);
-        const pos = computeMoodboardPosition(nextImages, nextBasicNodes, displaySize);
-        nextImages.push({
-          id: cardId,
-          name: item.name,
-          path: relPath,
-          src: buildLoomFileUrl(input.agentId, relPath),
-          x: pos.x,
-          y: pos.y,
-          naturalWidth: w,
-          naturalHeight: h,
-          status: "ready",
-          chatSyncZone: "moodboard",
-        });
-      } else if (item.modality === "video" && relPath) {
-        const width = 384;
-        const height = 216;
-        const pos = computeMoodboardPosition(nextImages, nextBasicNodes, { width, height });
-        nextBasicNodes.push({
-          id: cardId,
-          kind: "video",
-          x: pos.x,
-          y: pos.y,
-          width,
-          height,
-          title: item.name,
-          projectFilePath: relPath,
-          sourceMime: item.mimeType || "video/mp4",
-          activeVideoResultId: cardId,
-          chatSyncZone: "moodboard",
-          videoResults: [
-            {
-              id: cardId,
-              path: relPath,
-              createdAt: Date.now(),
-              model: "library",
-              aspect: "16:9",
-              length: 5,
-              resolution: "720p",
-            },
-          ],
-        });
-      } else if (item.modality === "whiteboard" && relPath) {
-        const width = 480;
-        const height = 340;
-        const pos = computeMoodboardPosition(nextImages, nextBasicNodes, { width, height });
-        nextBasicNodes.push({
-          id: cardId,
-          kind: "sketch",
-          x: pos.x,
-          y: pos.y,
-          width,
-          height,
-          title: item.name,
-          projectFilePath: relPath,
-          chatSyncZone: "moodboard",
-        });
-      } else if (
-        (item.modality === "webpage" ||
-          item.modality === "presentation" ||
-          item.mimeType === "text/html") &&
-        (textBody || relPath)
-      ) {
-        const isPresentation = item.modality === "presentation";
-        const width = isPresentation ? 520 : 480;
-        const height = isPresentation ? 320 : 340;
-        const pos = computeMoodboardPosition(nextImages, nextBasicNodes, { width, height });
-        nextBasicNodes.push({
-          id: cardId,
-          kind: "page",
-          artifactFormat: isPresentation ? "presentation" : "html",
-          x: pos.x,
-          y: pos.y,
-          width,
-          height,
-          title: item.name,
-          ...(relPath ? { projectFilePath: relPath } : {}),
-          ...(textBody ? { text: textBody } : {}),
-          chatSyncZone: "moodboard",
-        });
-      } else if ((item.mimeType === "application/pdf" || /\.pdf$/i.test(item.name)) && relPath) {
-        const width = 420;
-        const height = 520;
-        const pos = computeMoodboardPosition(nextImages, nextBasicNodes, { width, height });
-        nextBasicNodes.push({
-          id: cardId,
-          kind: "text",
-          x: pos.x,
-          y: pos.y,
-          width,
-          height,
-          title: item.name.replace(/\.pdf$/i, "") || item.name,
-          projectFilePath: relPath,
-          sourceMime: "application/pdf",
-          text: "",
-          chatSyncZone: "moodboard",
-        });
-      } else if (isTable) {
-        const resolvedTable: CanvasTableData = tableData ?? {
-          columns: [t`Notice`],
-          rows: [
-            [
-              t`No displayable data could be extracted from this spreadsheet (it may be encrypted or empty). The original file is saved and can be downloaded or sent to AI for analysis.`,
+        if (item.modality === "image" && relPath) {
+          const w = natural?.width ?? 1024;
+          const h = natural?.height ?? 1024;
+          const displaySize = estimateImageDisplaySize(w, h);
+          const pos = computeMoodboardPosition(nextImages, nextBasicNodes, displaySize);
+          nextImages.push({
+            id: cardId,
+            name: item.name,
+            path: relPath,
+            src: buildLoomFileUrl(input.agentId, relPath),
+            x: pos.x,
+            y: pos.y,
+            naturalWidth: w,
+            naturalHeight: h,
+            status: "ready",
+            chatSyncZone: "moodboard",
+          });
+        } else if (item.subkind === "storyboard") {
+          const width = 980;
+          const height = 460;
+          const pos = computeMoodboardPosition(nextImages, nextBasicNodes, { width, height });
+          let parsedStoryboard: Record<string, unknown> | undefined;
+          if (textBody) {
+            try {
+              const parsed = JSON.parse(textBody) as unknown;
+              if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+                const rec = parsed as Record<string, unknown>;
+                parsedStoryboard =
+                  rec.storyboard && typeof rec.storyboard === "object"
+                    ? (rec.storyboard as Record<string, unknown>)
+                    : Array.isArray(rec.shots)
+                      ? rec
+                      : undefined;
+              }
+            } catch {
+              // Fall back to empty storyboard shell when JSON cannot be parsed.
+            }
+          }
+          nextBasicNodes.push({
+            id: cardId,
+            kind: "storyboard",
+            x: pos.x,
+            y: pos.y,
+            width,
+            height,
+            title: item.name.replace(/\.storyboard\.json$/i, "") || item.name,
+            ...(relPath ? { projectFilePath: relPath, sourceMime: "application/json" } : {}),
+            storyboardEntryMode: "edit",
+            ...(parsedStoryboard ? { storyboard: parsedStoryboard } : {}),
+            chatSyncZone: "moodboard",
+          });
+        } else if (item.subkind === "clip") {
+          const width = 560;
+          const height = 360;
+          const pos = computeMoodboardPosition(nextImages, nextBasicNodes, { width, height });
+          let parsedTimeline: Record<string, unknown> | undefined;
+          if (textBody) {
+            try {
+              const parsed = JSON.parse(textBody) as unknown;
+              if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+                const rec = parsed as Record<string, unknown>;
+                parsedTimeline =
+                  rec.clipTimeline && typeof rec.clipTimeline === "object"
+                    ? (rec.clipTimeline as Record<string, unknown>)
+                    : Array.isArray(rec.clips)
+                      ? rec
+                      : undefined;
+              }
+            } catch {
+              // Fall back to empty clip card when timeline JSON cannot be parsed.
+            }
+          }
+          nextBasicNodes.push({
+            id: cardId,
+            kind: "clip",
+            x: pos.x,
+            y: pos.y,
+            width,
+            height,
+            title: item.name.replace(/\.(?:timeline|clip|video-edit)\.json$/i, "") || item.name,
+            ...(relPath ? { timelineFilePath: relPath, sourceMime: "application/json" } : {}),
+            ...(parsedTimeline ? { clipTimeline: parsedTimeline } : {}),
+            chatSyncZone: "moodboard",
+          });
+        } else if (item.modality === "video" && relPath) {
+          const width = 384;
+          const height = 216;
+          const pos = computeMoodboardPosition(nextImages, nextBasicNodes, { width, height });
+          nextBasicNodes.push({
+            id: cardId,
+            kind: "video",
+            x: pos.x,
+            y: pos.y,
+            width,
+            height,
+            title: item.name,
+            projectFilePath: relPath,
+            sourceMime: item.mimeType || "video/mp4",
+            activeVideoResultId: cardId,
+            chatSyncZone: "moodboard",
+            videoResults: [
+              {
+                id: cardId,
+                path: relPath,
+                createdAt: Date.now(),
+                model: "library",
+                aspect: "16:9",
+                length: 5,
+                resolution: "720p",
+              },
             ],
-          ],
-        };
-        const wideTable =
-          resolvedTable.columns.length >= 4 || (resolvedTable.sheets?.length ?? 0) > 1;
-        const width = wideTable ? 520 : 460;
-        const height = wideTable ? 360 : 320;
-        const pos = computeMoodboardPosition(nextImages, nextBasicNodes, { width, height });
-        nextBasicNodes.push({
-          id: cardId,
-          kind: "table",
-          x: pos.x,
-          y: pos.y,
-          width,
-          height,
-          title: item.name.replace(/\.(?:xlsx|xlsm|xls|csv|tsv)$/i, "") || item.name,
-          ...(relPath ? { projectFilePath: relPath } : {}),
-          sourceMime: item.mimeType || "text/csv",
-          tableData: resolvedTable,
-          chatSyncZone: "moodboard",
-        });
-      } else {
-        const width = 420;
-        const height = isWord ? 520 : 360;
-        const pos = computeMoodboardPosition(nextImages, nextBasicNodes, { width, height });
-        nextBasicNodes.push({
-          id: cardId,
-          kind: "text",
-          x: pos.x,
-          y: pos.y,
-          width,
-          height,
-          title: isWord ? item.name.replace(/\.(?:docx|doc|rtf)$/i, "") || item.name : item.name,
-          ...(relPath ? { projectFilePath: relPath } : {}),
-          ...(isWord && item.mimeType ? { sourceMime: item.mimeType } : {}),
-          text: textBody || item.description || item.name,
-          chatSyncZone: "moodboard",
-        });
+          });
+        } else if (item.modality === "audio" && relPath) {
+          const width = 360;
+          const height = 140;
+          const pos = computeMoodboardPosition(nextImages, nextBasicNodes, { width, height });
+          nextBasicNodes.push({
+            id: cardId,
+            kind: "audio",
+            x: pos.x,
+            y: pos.y,
+            width,
+            height,
+            title: item.name,
+            projectFilePath: relPath,
+            sourceMime: item.mimeType || "audio/mpeg",
+            chatSyncZone: "moodboard",
+          });
+        } else if (item.modality === "whiteboard" && relPath) {
+          const width = 480;
+          const height = 340;
+          const pos = computeMoodboardPosition(nextImages, nextBasicNodes, { width, height });
+          nextBasicNodes.push({
+            id: cardId,
+            kind: "sketch",
+            x: pos.x,
+            y: pos.y,
+            width,
+            height,
+            title: item.name,
+            projectFilePath: relPath,
+            chatSyncZone: "moodboard",
+          });
+        } else if (
+          (item.modality === "webpage" ||
+            item.modality === "presentation" ||
+            item.mimeType === "text/html") &&
+          (textBody || relPath)
+        ) {
+          const isPresentation = item.modality === "presentation";
+          const width = isPresentation ? 520 : 480;
+          const height = isPresentation ? 320 : 340;
+          const pos = computeMoodboardPosition(nextImages, nextBasicNodes, { width, height });
+          nextBasicNodes.push({
+            id: cardId,
+            kind: "page",
+            artifactFormat: isPresentation ? "presentation" : "html",
+            x: pos.x,
+            y: pos.y,
+            width,
+            height,
+            title: item.name,
+            ...(relPath ? { projectFilePath: relPath } : {}),
+            ...(textBody ? { text: textBody } : {}),
+            chatSyncZone: "moodboard",
+          });
+        } else if ((item.mimeType === "application/pdf" || /\.pdf$/i.test(item.name)) && relPath) {
+          const width = 420;
+          const height = 520;
+          const pos = computeMoodboardPosition(nextImages, nextBasicNodes, { width, height });
+          nextBasicNodes.push({
+            id: cardId,
+            kind: "text",
+            x: pos.x,
+            y: pos.y,
+            width,
+            height,
+            title: item.name.replace(/\.pdf$/i, "") || item.name,
+            projectFilePath: relPath,
+            sourceMime: "application/pdf",
+            text: "",
+            chatSyncZone: "moodboard",
+          });
+        } else if (isTable) {
+          const resolvedTable: CanvasTableData = tableData ?? {
+            columns: [t`Notice`],
+            rows: [
+              [
+                t`No displayable data could be extracted from this spreadsheet (it may be encrypted or empty). The original file is saved and can be downloaded or sent to AI for analysis.`,
+              ],
+            ],
+          };
+          const wideTable =
+            resolvedTable.columns.length >= 4 || (resolvedTable.sheets?.length ?? 0) > 1;
+          const width = wideTable ? 520 : 460;
+          const height = wideTable ? 360 : 320;
+          const pos = computeMoodboardPosition(nextImages, nextBasicNodes, { width, height });
+          nextBasicNodes.push({
+            id: cardId,
+            kind: "table",
+            x: pos.x,
+            y: pos.y,
+            width,
+            height,
+            title: item.name.replace(/\.(?:xlsx|xlsm|xls|csv|tsv)$/i, "") || item.name,
+            ...(relPath ? { projectFilePath: relPath } : {}),
+            sourceMime: item.mimeType || "text/csv",
+            tableData: resolvedTable,
+            chatSyncZone: "moodboard",
+          });
+        } else {
+          const width = 420;
+          const height = isWord ? 520 : 360;
+          const pos = computeMoodboardPosition(nextImages, nextBasicNodes, { width, height });
+          nextBasicNodes.push({
+            id: cardId,
+            kind: "text",
+            x: pos.x,
+            y: pos.y,
+            width,
+            height,
+            title: isWord ? item.name.replace(/\.(?:docx|doc|rtf)$/i, "") || item.name : item.name,
+            ...(relPath ? { projectFilePath: relPath } : {}),
+            ...(isWord && item.mimeType ? { sourceMime: item.mimeType } : {}),
+            text: textBody || item.description || item.name,
+            chatSyncZone: "moodboard",
+          });
+        }
       }
-    }
 
       return {
         changes: {

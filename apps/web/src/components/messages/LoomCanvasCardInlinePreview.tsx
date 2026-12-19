@@ -213,10 +213,21 @@ export function resolveCanvasCardPreview(
         ? String(rawVersion)
         : undefined;
 
+    const storyboardRec = asRecord(matchedBasic.storyboard);
+    const resolvedStoryboardShots = Array.isArray(storyboardRec?.shots)
+      ? storyboardRec.shots
+      : Array.isArray(matchedBasic.storyboardShots)
+        ? matchedBasic.storyboardShots
+        : null;
+
     let snippet: string | undefined;
-    if (kind === "storyboard" && Array.isArray(matchedBasic.storyboardShots)) {
-      const shotCount = matchedBasic.storyboardShots.length;
+    if (kind === "storyboard" && resolvedStoryboardShots) {
+      const shotCount = resolvedStoryboardShots.length;
       snippet = coreT`${shotCount} shots`;
+    } else if (kind === "clip") {
+      const clipTimeline = asRecord(matchedBasic.clipTimeline);
+      const clipCount = Array.isArray(clipTimeline?.clips) ? clipTimeline.clips.length : 0;
+      snippet = clipCount > 0 ? coreT`${clipCount} clips` : coreT`Timeline`;
     } else if (kind === "table") {
       const tableData = asRecord(matchedBasic.tableData);
       const cols = Array.isArray(tableData?.columns) ? tableData.columns.length : 0;
@@ -242,11 +253,12 @@ export function resolveCanvasCardPreview(
     const rawTextBody = nonEmptyString(matchedBasic.text) ?? nonEmptyString(matchedBasic.content);
     const extractedTextImage = kind === "text" ? extractFirstEmbeddedImage(rawTextBody) : undefined;
     let storyboardFirstShotImage: string | undefined;
-    if (kind === "storyboard" && Array.isArray(matchedBasic.storyboardShots)) {
-      for (const rawShot of matchedBasic.storyboardShots) {
+    if (kind === "storyboard" && resolvedStoryboardShots) {
+      for (const rawShot of resolvedStoryboardShots) {
         const shot = asRecord(rawShot);
         if (!shot) continue;
         const direct =
+          nonEmptyString(shot.selectedImagePath) ??
           nonEmptyString(shot.imagePath) ??
           nonEmptyString(shot.imageUrl) ??
           nonEmptyString(shot.previewUrl) ??
@@ -256,9 +268,23 @@ export function resolveCanvasCardPreview(
           storyboardFirstShotImage = direct;
           break;
         }
-        const linkedImageId = nonEmptyString(shot.imageNodeId);
-        if (linkedImageId) {
-          const linked = images.find((img) => nonEmptyString(img.id) === linkedImageId);
+        const candidateIds = [
+          ...(nonEmptyString(shot.imageNodeId) ? [nonEmptyString(shot.imageNodeId)!] : []),
+          ...(Array.isArray(shot.imageNodeHistoryIds)
+            ? [...shot.imageNodeHistoryIds]
+                .reverse()
+                .map((id) => nonEmptyString(id))
+                .filter((id): id is string => Boolean(id))
+            : []),
+        ];
+        for (const candidateId of candidateIds) {
+          const linked = images.find(
+            (img) =>
+              img.status !== "generating" &&
+              img.status !== "failed" &&
+              (nonEmptyString(img.sourceInstanceId) === candidateId ||
+                nonEmptyString(img.id) === candidateId),
+          );
           const linkedPath =
             nonEmptyString(linked?.dataUrl) ??
             nonEmptyString(linked?.url) ??
@@ -268,6 +294,7 @@ export function resolveCanvasCardPreview(
             break;
           }
         }
+        if (storyboardFirstShotImage) break;
       }
     }
     const thumbnailCandidate =
@@ -282,7 +309,9 @@ export function resolveCanvasCardPreview(
       thumbnailUrl: resolveMediaUrl(agentId, thumbnailCandidate),
       cacheVersion,
       aspectRatio:
-        nonEmptyString(matchedBasic.videoAspect) ?? nonEmptyString(matchedBasic.aspectRatio),
+        nonEmptyString(matchedBasic.videoAspect) ??
+        nonEmptyString(storyboardRec?.aspectRatio) ??
+        nonEmptyString(matchedBasic.aspectRatio),
       statusText:
         nonEmptyString(matchedBasic.statusText) ?? taskProgress ?? nonEmptyString(gen?.detail),
       error:

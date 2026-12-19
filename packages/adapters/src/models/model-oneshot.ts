@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { basename, extname } from "node:path";
-import type { Context, ImageContent, TextContent } from "@earendil-works/pi-ai";
 import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import { normalizeRunError } from "@designpod/core";
+import type { Context, ImageContent, TextContent } from "@earendil-works/pi-ai";
 import { isLocalCliProvider } from "../cli-models/agent-clis.js";
 import { withChatCompletionsCompatibility } from "../runtime/chat-completions-compat.js";
 import { resolveRuntimeModel } from "../runtime/pi/pi-runtime-models.js";
@@ -13,6 +13,18 @@ import { withCloudflareAuth } from "./endpoints/cloudflare-ai-gateway.js";
 const DEFAULT_ONESHOT_IDLE_TIMEOUT_MS = 300_000;
 const DEFAULT_ONESHOT_MAX_TOKENS = 1200;
 const CLI_FAILURE_PREFIX = /^(?:I hit a problem:|Unknown model )/i;
+
+export type OneShotModelErrorCode = "model_not_configured" | "vision_unsupported";
+
+export class OneShotModelError extends Error {
+  readonly code: OneShotModelErrorCode;
+
+  constructor(code: OneShotModelErrorCode, message: string) {
+    super(message);
+    this.name = "OneShotModelError";
+    this.code = code;
+  }
+}
 
 export interface IdleWatchdog {
   readonly signal: AbortSignal;
@@ -152,7 +164,7 @@ export async function runOneShotModelPrompt(
   input: OneShotModelPromptInput,
 ): Promise<string> {
   if (config.provider === "scripted") {
-    throw new Error("请先在设置中连接可用默认模型。");
+    throw new OneShotModelError("model_not_configured", "请先在设置中连接可用默认模型。");
   }
 
   const idleTimeoutMs = input.timeoutMs ?? DEFAULT_ONESHOT_IDLE_TIMEOUT_MS;
@@ -168,11 +180,21 @@ export async function runOneShotModelPrompt(
 
     const { models, model, apiKey, credentials } = resolveRuntimeModel(config);
     if (!model || (!apiKey && !credentials)) {
-      throw new Error("请先在设置中连接可用模型后再使用 AI 自动总结。");
+      throw new OneShotModelError(
+        "model_not_configured",
+        "请先在设置中连接可用模型后再使用 AI 自动总结。",
+      );
     }
 
     const content: Array<TextContent | ImageContent> = [{ type: "text", text: input.prompt }];
-    if (input.imagePaths?.length && model.input.includes("image")) {
+    if (input.imagePaths?.length) {
+      if (!model.input.includes("image")) {
+        const label = model.name || model.id;
+        throw new OneShotModelError(
+          "vision_unsupported",
+          `当前默认模型（${label}）不支持识图，请在设置中切换到支持视觉的多模态模型。`,
+        );
+      }
       for (const imgPath of input.imagePaths) {
         const bytes = await readFile(imgPath);
         content.push({

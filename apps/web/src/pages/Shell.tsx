@@ -1253,30 +1253,56 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
       </>
     ) : null;
 
-  const workflowFloatingComposer = workflowsOpen ? (
-    <WorkflowFloatingChatDock
-      rpc={rpc}
-      queries={queries}
-      spaceId={shellSpaceId}
-      userId={userId}
-      bootstrapMe={bootstrapMe}
-      sourceBotId={active?.id}
-      workflowScope={workflowComposerScope}
-      streamReplies={chatPreferences.streamReplies}
-      enterToSend={enterToSend}
-      showToolActivity={showToolActivity}
-      composerModelPickerEnabled={chatPreferences.composerModelPicker}
-      dictationTranscribe={voiceStatus ? Boolean(voiceStatus.transcribe) : undefined}
-      mentionTargets={composerMentionTargets}
-      navigate={navigate}
-      openSettings={openSettings}
-      openChatSettings={openChatSettings}
-      setPanel={setPanel}
-      setModelFocusRequest={setModelFocusRequest}
-      onOpenBot={openBot}
-      onAddRoutine={addSkillRoutine}
-    />
-  ) : null;
+  const workflowFloatingComposer = useMemo(
+    () =>
+      workflowsOpen ? (
+        <WorkflowFloatingChatDock
+          rpc={rpc}
+          queries={queries}
+          spaceId={shellSpaceId}
+          userId={userId}
+          bootstrapMe={bootstrapMe}
+          sourceBotId={active?.id}
+          workflowScope={workflowComposerScope}
+          streamReplies={chatPreferences.streamReplies}
+          enterToSend={enterToSend}
+          showToolActivity={showToolActivity}
+          composerModelPickerEnabled={chatPreferences.composerModelPicker}
+          dictationTranscribe={voiceStatus ? Boolean(voiceStatus.transcribe) : undefined}
+          mentionTargets={composerMentionTargets}
+          navigate={navigate}
+          openSettings={openSettings}
+          openChatSettings={openChatSettings}
+          setPanel={setPanel}
+          setModelFocusRequest={setModelFocusRequest}
+          onOpenBot={openBot}
+          onAddRoutine={addSkillRoutine}
+        />
+      ) : null,
+    [
+      workflowsOpen,
+      rpc,
+      queries,
+      shellSpaceId,
+      userId,
+      bootstrapMe,
+      active?.id,
+      workflowComposerScope,
+      chatPreferences.streamReplies,
+      enterToSend,
+      showToolActivity,
+      chatPreferences.composerModelPicker,
+      voiceStatus,
+      composerMentionTargets,
+      navigate,
+      openSettings,
+      openChatSettings,
+      setPanel,
+      setModelFocusRequest,
+      openBot,
+      addSkillRoutine,
+    ],
+  );
 
   const workflowBots = useMemo(
     () =>
@@ -1289,6 +1315,23 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
       })),
     [bots],
   );
+  const handleConsumeInitialWorkflow = useCallback(() => {
+    setWorkflowsInitialId(null);
+  }, []);
+  const handleOpenWorkflowCanvasCard = useCallback(
+    (target: { projectId: string; cardId: string }) => {
+      setWorkflowsOpen(false);
+      void handleOpenCanvasCard(target);
+    },
+    [handleOpenCanvasCard],
+  );
+  const handleOpenWorkflowLibrary = useCallback(() => {
+    setWorkflowsOpen(false);
+    setLibraryOpen(true);
+  }, []);
+  const handleOpenWorkflowMessagingSettings = useCallback(() => {
+    openSettings("messaging");
+  }, [openSettings]);
 
   const [screenshotConfig, setScreenshotConfig] = useState<LoomScreenshotConfig>(() =>
     readLocalScreenshotConfig(),
@@ -2286,16 +2329,10 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                   projectId={loom.activeProjectId}
                   bots={workflowBots}
                   initialWorkflowId={workflowsInitialId}
-                  onConsumeInitialWorkflow={() => setWorkflowsInitialId(null)}
-                  onOpenCanvasCard={(target) => {
-                    setWorkflowsOpen(false);
-                    void handleOpenCanvasCard(target);
-                  }}
-                  onOpenLibrary={() => {
-                    setWorkflowsOpen(false);
-                    setLibraryOpen(true);
-                  }}
-                  onOpenMessagingSettings={() => openSettings("messaging")}
+                  onConsumeInitialWorkflow={handleConsumeInitialWorkflow}
+                  onOpenCanvasCard={handleOpenWorkflowCanvasCard}
+                  onOpenLibrary={handleOpenWorkflowLibrary}
+                  onOpenMessagingSettings={handleOpenWorkflowMessagingSettings}
                   floatingComposer={workflowFloatingComposer}
                   onWorkflowScopeChange={setWorkflowComposerScope}
                 />

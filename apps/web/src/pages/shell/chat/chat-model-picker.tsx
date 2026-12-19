@@ -1,4 +1,3 @@
-import { Trans, useLingui } from "@lingui/react/macro";
 import { useListSearch } from "@designpod/chat-ui/hooks";
 import type { ChatModelChoice, ModelMark } from "@designpod/core";
 import {
@@ -22,6 +21,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@designpod/ui-web";
+import { Trans, useLingui } from "@lingui/react/macro";
 import {
   Check as CheckIcon,
   ChevronDown as ChevronDownIcon,
@@ -230,8 +230,8 @@ export function ChatModelPicker({
           className={`${
             !compact
               ? "w-(--anchor-width) bg-popover"
-              : "w-[min(416px,calc(100vw-2rem))] flex-col rounded-[24px] border border-border/60 bg-card/95 backdrop-blur-md shadow-[0_24px_60px_rgba(20,21,24,0.12),0_4px_14px_rgba(20,21,24,0.04)] dark:bg-popover"
-          } max-h-(--available-height) gap-0 overflow-hidden p-0 opacity-100 animate-none! backdrop-filter-none`}
+              : "w-[min(416px,calc(100vw-2rem))] flex-col rounded-[24px] border border-border bg-popover shadow-[0_24px_60px_rgba(20,21,24,0.12),0_4px_14px_rgba(20,21,24,0.04)]"
+          } max-h-(--available-height) gap-0 overflow-hidden p-0 opacity-100 animate-none!`}
         >
           {compact ? (
             <div className="flex max-h-[min(480px,var(--available-height))] flex-col overflow-hidden">

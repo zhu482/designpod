@@ -13,17 +13,20 @@ import {
   signKlingJwt,
   testApiProviderConnection,
 } from "./api-providers.js";
-import { LoomMediaConfigStore, type LoomMediaSecretCipher } from "./config-store.js";
+import { downloadBinary } from "./api-providers-extended.js";
+import type { LoomMediaSecretCipher } from "./config-store.js";
+import { LoomMediaConfigStore } from "./config-store.js";
 import { LoomMediaService } from "./media-service.js";
+import { headersForSameOrigin, safeFetchMedia } from "./media-url-guard.js";
 import {
-  findLoomImageModel,
-  findLoomMediaProvider,
-  findLoomMusicModel,
-  findLoomVideoModel,
   DESIGNPOD_IMAGE_MODELS,
   DESIGNPOD_MEDIA_PROVIDERS,
   DESIGNPOD_MUSIC_MODELS,
   DESIGNPOD_VIDEO_MODELS,
+  findLoomImageModel,
+  findLoomMediaProvider,
+  findLoomMusicModel,
+  findLoomVideoModel,
 } from "./models.js";
 
 const testCipher: LoomMediaSecretCipher = {
@@ -142,7 +145,12 @@ describe("loom media catalog & providers", () => {
       (
         await testApiProviderConnection(
           "fal",
-          { provider: "fal", apiKey: "fal-secret", baseUrl: "https://queue.fal.run", source: "vault" },
+          {
+            provider: "fal",
+            apiKey: "fal-secret",
+            baseUrl: "https://queue.fal.run",
+            source: "vault",
+          },
           mockFetch,
         )
       ).ok,
@@ -237,7 +245,9 @@ describe("loom media catalog & providers", () => {
       mockFetch,
     );
     expect(klingOk.ok).toBe(true);
-    expect(calls.at(-1)?.url).toBe("https://api-beijing.klingai.com/v1/images/generations?pageNum=1&pageSize=1");
+    expect(calls.at(-1)?.url).toBe(
+      "https://api-beijing.klingai.com/v1/images/generations?pageNum=1&pageSize=1",
+    );
     expect(calls.at(-1)?.headers.authorization?.startsWith("Bearer ")).toBe(true);
   });
 
@@ -248,7 +258,12 @@ describe("loom media catalog & providers", () => {
 
     const falImageRes = await renderApiImage({
       model: findLoomImageModel("fal/flux-2-pro")!,
-      credentials: { provider: "fal", apiKey: "fal-k", baseUrl: "https://queue.fal.run", source: "vault" },
+      credentials: {
+        provider: "fal",
+        apiKey: "fal-k",
+        baseUrl: "https://queue.fal.run",
+        source: "vault",
+      },
       prompt: "studio lamp",
       referenceImages: [],
       fetchImpl: async (url) => {
@@ -264,7 +279,12 @@ describe("loom media catalog & providers", () => {
 
     const openaiVideoRes = await renderApiVideo({
       model: findLoomVideoModel("sora-2")!,
-      credentials: { provider: "openai", apiKey: "oa-k", baseUrl: "https://api.openai.com/v1", source: "vault" },
+      credentials: {
+        provider: "openai",
+        apiKey: "oa-k",
+        baseUrl: "https://api.openai.com/v1",
+        source: "vault",
+      },
       prompt: "city timelapse",
       pollIntervalMs: 0,
       fetchImpl: async (url, init) => {
@@ -283,7 +303,12 @@ describe("loom media catalog & providers", () => {
 
     const elevenMusicRes = await renderApiMusic({
       model: findLoomMusicModel("elevenlabs/music-v1")!,
-      credentials: { provider: "elevenlabs", apiKey: "el-k", baseUrl: "https://api.elevenlabs.io", source: "vault" },
+      credentials: {
+        provider: "elevenlabs",
+        apiKey: "el-k",
+        baseUrl: "https://api.elevenlabs.io",
+        source: "vault",
+      },
       prompt: "chill lofi beats",
       length: 30,
       fetchImpl: async (url) => {
@@ -296,7 +321,12 @@ describe("loom media catalog & providers", () => {
 
     const minimaxMusicRes = await renderApiMusic({
       model: findLoomMusicModel("minimax-music-2.0")!,
-      credentials: { provider: "minimax", apiKey: "mm-k", baseUrl: "https://api.minimax.io", source: "vault" },
+      credentials: {
+        provider: "minimax",
+        apiKey: "mm-k",
+        baseUrl: "https://api.minimax.io",
+        source: "vault",
+      },
       prompt: "acoustic sunset",
       fetchImpl: async () =>
         makeJsonResponse({
@@ -624,10 +654,75 @@ describe("loom media catalog & providers", () => {
     expect(requestedUrls.at(-1)).toBe("https://ark.example.com/api/v3/images/generations");
 
     expect(
-      normalizeMediaBaseUrl("https://api.minimax.io/v1/image_generation/", "https://api.minimax.io", [
-        /\/v1\/image_generation$/i,
-        /\/v1$/i,
-      ]),
+      normalizeMediaBaseUrl(
+        "https://api.minimax.io/v1/image_generation/",
+        "https://api.minimax.io",
+        [/\/v1\/image_generation$/i, /\/v1$/i],
+      ),
     ).toBe("https://api.minimax.io");
+  });
+
+  it("blocks SSRF in downloadBinary and strips auth headers on cross-origin downloads", async () => {
+    const seenHeaders: Array<Record<string, string> | undefined> = [];
+    const mockFetch: typeof fetch = async (_input, init) => {
+      seenHeaders.push(init?.headers as Record<string, string> | undefined);
+      return new Response(new Uint8Array([1, 2, 3, 4]), { status: 200 });
+    };
+
+    await expect(
+      downloadBinary(mockFetch, "http://169.254.169.254/latest/meta-data/", "test-dl"),
+    ).rejects.toThrow(/non-public host/i);
+
+    await downloadBinary(
+      mockFetch,
+      "https://cdn.other-host.example/video.mp4",
+      "test-dl",
+      { authorization: "Bearer secret-key", "x-goog-api-key": "goog-key", accept: "*/*" },
+      5_000,
+      "en",
+      "https://api.provider.example/v1",
+    );
+    expect(seenHeaders[0]).toEqual({ accept: "*/*" });
+
+    expect(
+      headersForSameOrigin(
+        "https://api.provider.example/v1/videos/1/content",
+        "https://api.provider.example/v1",
+        { authorization: "Bearer secret-key" },
+      ),
+    ).toEqual({ authorization: "Bearer secret-key" });
+  });
+
+  it("blocks IPv6-mapped/NAT64/6to4 SSRF, redirect hops to metadata, and fails closed on missing origin", async () => {
+    for (const bypass of [
+      "http://[::ffff:169.254.169.254]/latest/meta-data/",
+      "http://[::ffff:127.0.0.1]/",
+      "http://[::ffff:10.0.0.1]/",
+      "http://[64:ff9b::169.254.169.254]/",
+      "http://[2002:7f00:0001::]/",
+      "http://metadata.goog/",
+      "http://service.internal/",
+    ]) {
+      expect(() => assertSafeMediaDownloadUrl(bypass)).toThrow(/non-public host/i);
+    }
+
+    // Fail-closed when trustedBaseUrl is omitted, and strips x-key / xi-api-key
+    expect(
+      headersForSameOrigin("https://cdn.example.com/a.mp4", undefined, {
+        authorization: "Bearer secret",
+        "x-key": "bfl-secret",
+        "xi-api-key": "eleven-secret",
+        accept: "*/*",
+      }),
+    ).toEqual({ accept: "*/*" });
+
+    const redirectFetch: typeof fetch = async () =>
+      new Response(null, {
+        status: 302,
+        headers: { location: "http://169.254.169.254/latest/meta-data/" },
+      });
+    await expect(
+      safeFetchMedia(redirectFetch, "https://public.example.com/redirect"),
+    ).rejects.toThrow(/non-public host/i);
   });
 });

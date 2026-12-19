@@ -1,21 +1,42 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, extname, join, resolve } from "node:path";
-import type { LoomLocale } from "@designpod/studio-engine";
-import { pickLoomText, resolveRequestLocale } from "@designpod/studio-engine";
-import { readConfirmedLoomBotHabitsPrompt } from "@designpod/studio-engine/bot-habits";
-import {
-  DESIGNPOD_PROJECT_STAGE_LABELS,
-  normalizeProjectMeta,
-  projectMetaFilePath,
-} from "@designpod/studio-engine/project-meta";
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import type { AgentRuntime } from "@designpod/adapter-kit";
 import type { Actor } from "@designpod/contracts";
+import { recordArtifactVersion } from "@designpod/studio-engine/artifact-versions";
+import type { LoomCanvasStore } from "@designpod/studio-engine/canvas-store";
+import type { LoomLocale } from "@designpod/studio-engine/locale-utils";
+import { pickLoomText, resolveRequestLocale } from "@designpod/studio-engine/locale-utils";
+import type {
+  TextGenerationAttachment,
+  TextGenerationLength,
+  TextGenerationTrack,
+} from "@designpod/studio-engine/text-engine";
+import {
+  inspectTextDocumentQuality,
+  routeTextGenerationIntent,
+} from "@designpod/studio-engine/text-engine";
 import type { Hono } from "hono";
+import type {
+  CanvasTextFallbackRunner,
+  CanvasTextGenerationOutcome,
+  CanvasTextGenerationRequest,
+  CanvasTextResolveModel,
+} from "./loom-canvas-text-execution.js";
+import {
+  executeCanvasTextGeneration,
+  executeCanvasTextGenerationDetailed,
+  runCanvasTextLightQaRepair,
+} from "./loom-canvas-text-execution.js";
+
+export type { CanvasTextGenerationOutcome, CanvasTextGenerationRequest };
+export { executeCanvasTextGeneration, executeCanvasTextGenerationDetailed };
 
 const RESTART_ERROR_ZH = "后台服务已重启，请点击重新生成";
 const RESTART_ERROR_EN = "Background service restarted; please click to regenerate";
 
 export type LoomCanvasTextJobStatus = "running" | "succeeded" | "failed";
+export type LoomCanvasTextQaStatus = "passed" | "checking" | "repaired" | "issues";
 
 export interface LoomCanvasTextJobRecord {
   readonly id: string;
@@ -23,8 +44,14 @@ export interface LoomCanvasTextJobRecord {
   readonly agentId: string;
   readonly outputKind: "text" | "storyboard";
   readonly status: LoomCanvasTextJobStatus;
+  readonly track?: TextGenerationTrack;
+  readonly surgicalPatchCount?: number;
+  readonly outlineSectionCount?: number;
+  readonly qaStatus?: LoomCanvasTextQaStatus;
   readonly locale?: LoomLocale;
   readonly content?: string;
+  readonly outputPath?: string;
+  readonly versionId?: string;
   readonly error?: string;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -35,29 +62,42 @@ export interface LoomCanvasTextJobPublic {
   readonly agentId: string;
   readonly outputKind: "text" | "storyboard";
   readonly status: LoomCanvasTextJobStatus;
+  readonly track?: TextGenerationTrack;
+  readonly surgicalPatchCount?: number;
+  readonly outlineSectionCount?: number;
+  readonly qaStatus?: LoomCanvasTextQaStatus;
   readonly locale?: LoomLocale;
   readonly content?: string;
+  /** Ephemeral live streamed text while the job is running. */
+  readonly partialContent?: string;
+  /** Monotonic revision counter bumped on each live stream frame. */
+  readonly streamRevision?: number;
+  readonly outputPath?: string;
+  readonly versionId?: string;
   readonly error?: string;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
 
+interface LiveTextStreamState {
+  revision: number;
+  partialContent: string;
+  listeners: Set<(event: TextJobStreamFrame) => void>;
+}
+
+type TextJobStreamFrame =
+  | { readonly type: "delta"; readonly revision: number; readonly content: string }
+  | { readonly type: "done"; readonly job: LoomCanvasTextJobPublic }
+  | { readonly type: "qa-done"; readonly job: LoomCanvasTextJobPublic }
+  | { readonly type: "error"; readonly error: string; readonly job: LoomCanvasTextJobPublic };
+
 export interface MountLoomCanvasTextJobRoutesDeps {
   readonly dataDir: string;
   readonly sessionActor: (request: Request, spaceId?: string | null) => Promise<Actor | null>;
-  readonly runPersonalAssetPrompt?: (
-    scope: { userId: string; spaceId: string },
-    prompt: string,
-    imagePaths?: readonly string[],
-    options?: {
-      model?: string | undefined;
-      agentId?: string | undefined;
-      executionMode?: "model" | "agent" | undefined;
-      reasoning?: "low" | "medium" | "high" | undefined;
-      maxTokens?: number | undefined;
-      timeoutMs?: number | undefined;
-    },
-  ) => Promise<string>;
+  readonly canvasStore?: LoomCanvasStore;
+  readonly runtime?: AgentRuntime;
+  readonly resolveModel?: CanvasTextResolveModel;
+  readonly runPersonalAssetPrompt?: CanvasTextFallbackRunner;
 }
 
 const MAX_STORED_JOBS = 120;
@@ -75,9 +115,63 @@ function sanitizeSegment(raw: string): string | null {
   return trimmed.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 128) || null;
 }
 
+function sanitizeRelativeMarkdownPath(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const normalized = raw.trim().replace(/^\.\//u, "").replace(/^\/+/, "").replace(/\\/gu, "/");
+  if (
+    !normalized ||
+    normalized.includes("..") ||
+    normalized.includes("\0") ||
+    /^[a-z]:/i.test(normalized) ||
+    !/\.(?:md|markdown|txt)$/i.test(normalized)
+  ) {
+    return undefined;
+  }
+  return normalized;
+}
+
+function parseTextLength(raw: unknown): TextGenerationLength | undefined {
+  if (raw === "auto" || raw === "short" || raw === "medium" || raw === "long") {
+    return raw;
+  }
+  return undefined;
+}
+
+function parseForceTrack(raw: unknown): TextGenerationTrack | undefined {
+  if (raw === "fast" || raw === "surgical" || raw === "deep") {
+    return raw;
+  }
+  return undefined;
+}
+
+function parseQaStatus(raw: unknown): LoomCanvasTextQaStatus | undefined {
+  if (raw === "passed" || raw === "checking" || raw === "repaired" || raw === "issues") {
+    return raw;
+  }
+  return undefined;
+}
+
+function parseAttachments(raw: unknown): TextGenerationAttachment[] {
+  if (!Array.isArray(raw)) return [];
+  const result: TextGenerationAttachment[] = [];
+  for (const item of raw.slice(0, 12)) {
+    if (!isPlainObject(item)) continue;
+    const name = typeof item.name === "string" ? item.name.trim() : "";
+    const content = typeof item.content === "string" ? item.content : "";
+    if (!content.trim()) continue;
+    const role =
+      item.role === "design-spec" || item.role === "upstream" || item.role === "reference"
+        ? item.role
+        : undefined;
+    result.push({ name: name || "reference.md", content, ...(role ? { role } : {}) });
+  }
+  return result;
+}
+
 function toPublicJob(
   record: LoomCanvasTextJobRecord,
   requestLocale?: LoomLocale,
+  live?: LiveTextStreamState,
 ): LoomCanvasTextJobPublic {
   const effectiveLocale = requestLocale ?? record.locale;
   const error =
@@ -89,7 +183,20 @@ function toPublicJob(
     agentId: record.agentId,
     outputKind: record.outputKind,
     status: record.status,
+    ...(record.track !== undefined ? { track: record.track } : {}),
+    ...(record.surgicalPatchCount !== undefined
+      ? { surgicalPatchCount: record.surgicalPatchCount }
+      : {}),
+    ...(record.outlineSectionCount !== undefined
+      ? { outlineSectionCount: record.outlineSectionCount }
+      : {}),
+    ...(record.qaStatus !== undefined ? { qaStatus: record.qaStatus } : {}),
     ...(record.content !== undefined ? { content: record.content } : {}),
+    ...(record.status === "running" && live?.partialContent
+      ? { partialContent: live.partialContent, streamRevision: live.revision }
+      : {}),
+    ...(record.outputPath !== undefined ? { outputPath: record.outputPath } : {}),
+    ...(record.versionId !== undefined ? { versionId: record.versionId } : {}),
     ...(error !== undefined ? { error } : {}),
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
@@ -122,13 +229,26 @@ function loadJobsFromDisk(filePath: string): Map<string, LoomCanvasTextJobRecord
       // Any job still marked "running" on startup belonged to a terminated process.
       const normalizedStatus: LoomCanvasTextJobStatus = status === "running" ? "failed" : status;
       if (status === "running") recoveredAny = true;
+      const track = parseForceTrack(entry.track);
+      const rawQa = parseQaStatus(entry.qaStatus);
+      const qaStatus: LoomCanvasTextQaStatus | undefined = rawQa === "checking" ? "issues" : rawQa;
       jobs.set(entry.id, {
         id: entry.id,
         ownerKey: entry.ownerKey,
         agentId: typeof entry.agentId === "string" ? entry.agentId : "default",
         outputKind: entry.outputKind === "storyboard" ? "storyboard" : "text",
         status: normalizedStatus,
+        ...(track ? { track } : {}),
+        ...(typeof entry.surgicalPatchCount === "number"
+          ? { surgicalPatchCount: entry.surgicalPatchCount }
+          : {}),
+        ...(typeof entry.outlineSectionCount === "number"
+          ? { outlineSectionCount: entry.outlineSectionCount }
+          : {}),
+        ...(qaStatus ? { qaStatus } : {}),
         ...(typeof entry.content === "string" ? { content: entry.content } : {}),
+        ...(typeof entry.outputPath === "string" ? { outputPath: entry.outputPath } : {}),
+        ...(typeof entry.versionId === "string" ? { versionId: entry.versionId } : {}),
         ...(status === "running"
           ? { error: RESTART_ERROR_ZH }
           : typeof entry.error === "string"
@@ -187,148 +307,6 @@ function persistJobsToDisk(filePath: string, jobs: Map<string, LoomCanvasTextJob
   }
 }
 
-export interface CanvasTextGenerationRequest {
-  readonly engineDataRoot: string;
-  readonly actor: Actor;
-  readonly cleanAgent: string;
-  readonly prompt: string;
-  readonly outputKind: "text" | "storyboard";
-  readonly projectId?: string;
-  readonly rawImages: readonly unknown[];
-  readonly runPersonalAssetPrompt: NonNullable<
-    MountLoomCanvasTextJobRoutesDeps["runPersonalAssetPrompt"]
-  >;
-  readonly tempFolderId?: string;
-  readonly timeoutMs?: number;
-}
-
-/**
- * Single shared execution path for both async `/canvas/generate-text/jobs`
- * and legacy sync fallback `/canvas/generate-text`, eliminating duplicated
- * image decoding, timeout policy, and temp-file cleanup.
- */
-function buildTextJobContextPrefix(req: CanvasTextGenerationRequest): string {
-  const sections: string[] = [];
-  const dataDir = dirname(resolve(req.engineDataRoot));
-  try {
-    const habitsPrompt = readConfirmedLoomBotHabitsPrompt(
-      dataDir,
-      req.actor.spaceId,
-      req.cleanAgent,
-      { includeVisualBoards: false },
-    );
-    if (habitsPrompt.trim()) {
-      sections.push(habitsPrompt.trim());
-    }
-  } catch {
-    // Non-fatal: continue if habits store is absent.
-  }
-
-  try {
-    const spaceSeg = sanitizeSegment(req.actor.spaceId) ?? "default";
-    const workspaceRoot = join(dataDir, "loom-workspaces", spaceSeg, req.cleanAgent);
-    let projectId = req.projectId ? sanitizeSegment(req.projectId) || "default" : "default";
-    if (!req.projectId) {
-      const projectsIdx = join(workspaceRoot, ".loom", "projects.json");
-      if (existsSync(projectsIdx)) {
-        const idxParsed = JSON.parse(readFileSync(projectsIdx, "utf8")) as {
-          activeProjectId?: unknown;
-        };
-        if (typeof idxParsed?.activeProjectId === "string" && idxParsed.activeProjectId.trim()) {
-          projectId = idxParsed.activeProjectId.trim();
-        }
-      }
-    }
-    const metaPath = projectMetaFilePath(workspaceRoot, projectId);
-    if (existsSync(metaPath)) {
-      const raw = JSON.parse(readFileSync(metaPath, "utf8")) as unknown;
-      const meta = normalizeProjectMeta(raw, projectId);
-      const stageLabel = DESIGNPOD_PROJECT_STAGE_LABELS[meta.stage] ?? meta.stage;
-      const metaLines: string[] = [];
-      if (
-        meta.stage !== "brief" ||
-        meta.brief.goal ||
-        meta.brief.audience ||
-        meta.brief.styleNotes
-      ) {
-        metaLines.push(`阶段：${stageLabel}`);
-      }
-      if (meta.brief.goal) metaLines.push(`目标：${meta.brief.goal}`);
-      if (meta.brief.audience) metaLines.push(`受众：${meta.brief.audience}`);
-      if (meta.brief.styleNotes) metaLines.push(`风格：${meta.brief.styleNotes}`);
-      if (metaLines.length > 0) {
-        sections.push(`【当前项目上下文 (${projectId})】\n${metaLines.join("\n")}`);
-      }
-    }
-  } catch {
-    // Non-fatal: continue without project meta if absent or unreadable.
-  }
-
-  return sections.join("\n\n");
-}
-
-export async function executeCanvasTextGeneration(
-  req: CanvasTextGenerationRequest,
-): Promise<string> {
-  const isBotAgent = req.cleanAgent !== "default" && !req.cleanAgent.startsWith("group-");
-  const maxTokens = req.outputKind === "storyboard" ? 6000 : 4096;
-  const timeoutMs = req.timeoutMs;
-  let tmpDir: string | null = null;
-  const imagePaths: string[] = [];
-  const contextPrefix = buildTextJobContextPrefix(req);
-  const effectivePrompt = contextPrefix ? `${contextPrefix}\n\n${req.prompt}` : req.prompt;
-  try {
-    if (req.rawImages.length > 0) {
-      tmpDir = join(req.engineDataRoot, "tmp-canvas-gen", req.tempFolderId ?? randomUUID());
-      mkdirSync(tmpDir, { recursive: true });
-      for (let idx = 0; idx < req.rawImages.length; idx += 1) {
-        const entry = req.rawImages[idx];
-        if (!isPlainObject(entry) || typeof entry.base64 !== "string" || !entry.base64.trim()) {
-          continue;
-        }
-        const rawB64 = entry.base64.includes(",")
-          ? (entry.base64.split(",").at(-1) ?? "")
-          : entry.base64;
-        const bytes = Buffer.from(rawB64, "base64");
-        if (bytes.length === 0 || bytes.length > 6 * 1024 * 1024) continue;
-        const mime = typeof entry.mimeType === "string" ? entry.mimeType.toLowerCase() : "";
-        const nameExt = typeof entry.name === "string" ? extname(entry.name).toLowerCase() : "";
-        const ext =
-          mime.includes("jpeg") || mime.includes("jpg") || nameExt === ".jpg" || nameExt === ".jpeg"
-            ? ".jpg"
-            : mime.includes("webp") || nameExt === ".webp"
-              ? ".webp"
-              : mime.includes("gif") || nameExt === ".gif"
-                ? ".gif"
-                : ".png";
-        const imgPath = join(tmpDir, `img-${idx}${ext}`);
-        writeFileSync(imgPath, bytes);
-        imagePaths.push(imgPath);
-      }
-    }
-
-    return await req.runPersonalAssetPrompt(
-      { userId: req.actor.userId, spaceId: req.actor.spaceId },
-      effectivePrompt,
-      imagePaths.length > 0 ? imagePaths : undefined,
-      {
-        agentId: isBotAgent ? req.cleanAgent : undefined,
-        executionMode: isBotAgent ? "agent" : "model",
-        maxTokens,
-        ...(typeof timeoutMs === "number" ? { timeoutMs } : {}),
-      },
-    );
-  } finally {
-    if (tmpDir) {
-      try {
-        rmSync(tmpDir, { recursive: true, force: true });
-      } catch {
-        // Ignore temp file cleanup failure.
-      }
-    }
-  }
-}
-
 export function mountLoomCanvasTextJobRoutes(
   app: Hono,
   deps: MountLoomCanvasTextJobRoutesDeps,
@@ -337,9 +315,22 @@ export function mountLoomCanvasTextJobRoutes(
   mkdirSync(engineDataRoot, { recursive: true });
   const storePath = join(engineDataRoot, "loom-canvas-text-jobs.json");
   const jobs = loadJobsFromDisk(storePath);
+  const liveStreams = new Map<string, LiveTextStreamState>();
 
   const ownerKeyFor = (actor: Actor, cleanAgent: string): string =>
     `${actor.spaceId}::${actor.userId}::${cleanAgent}`;
+
+  const emitLiveFrame = (jobId: string, frame: TextJobStreamFrame) => {
+    const live = liveStreams.get(jobId);
+    if (!live) return;
+    for (const listener of live.listeners) {
+      try {
+        listener(frame);
+      } catch {
+        // Ignore disconnected stream listeners.
+      }
+    }
+  };
 
   app.post("/api/loom/agents/:agentId/canvas/generate-text/jobs", async (c) => {
     const actor = await deps.sessionActor(c.req.raw);
@@ -347,7 +338,8 @@ export function mountLoomCanvasTextJobRoutes(
     const locale = resolveRequestLocale(c.req.raw.headers);
     const cleanAgent = sanitizeSegment(c.req.param("agentId"));
     if (!cleanAgent) return c.json({ ok: false, error: "Invalid agentId" }, 400);
-    if (!deps.runPersonalAssetPrompt) {
+    const canStream = Boolean(deps.runtime && deps.resolveModel);
+    if (!canStream && !deps.runPersonalAssetPrompt) {
       return c.json(
         {
           error: pickLoomText(
@@ -361,16 +353,42 @@ export function mountLoomCanvasTextJobRoutes(
     }
 
     const body = await c.req.json().catch(() => null);
-    if (!isPlainObject(body) || typeof body.prompt !== "string" || !body.prompt.trim()) {
+    if (!isPlainObject(body)) {
+      return c.json({ error: "prompt is required" }, 400);
+    }
+    const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
+    const instruction = typeof body.instruction === "string" ? body.instruction.trim() : "";
+    if (!prompt && !instruction) {
       return c.json({ error: "prompt is required" }, 400);
     }
 
-    const prompt = body.prompt.trim();
     const outputKind = body.outputKind === "storyboard" ? "storyboard" : "text";
+    const currentText = typeof body.currentText === "string" ? body.currentText : undefined;
+    const selectedExcerpt =
+      typeof body.selectedExcerpt === "string" && body.selectedExcerpt.trim()
+        ? body.selectedExcerpt.trim()
+        : undefined;
+    const forceTrack = parseForceTrack(body.forceTrack);
+    const length = parseTextLength(body.length);
+    const attachments = parseAttachments(body.attachments);
+    const initialRoute = routeTextGenerationIntent({
+      outputKind,
+      instruction,
+      prompt,
+      currentText,
+      selectedExcerpt,
+      length,
+      forceTrack,
+    });
     const requestedProjectId =
       typeof body.projectId === "string" && body.projectId.trim()
         ? (sanitizeSegment(body.projectId) ?? undefined)
         : undefined;
+    const requestedCardId =
+      typeof body.cardId === "string" && body.cardId.trim()
+        ? (sanitizeSegment(body.cardId) ?? undefined)
+        : undefined;
+    const requestedOutputPath = sanitizeRelativeMarkdownPath(body.outputPath);
     const rawImages = Array.isArray(body.images) ? body.images.slice(0, 6) : [];
 
     const jobId = randomUUID();
@@ -382,55 +400,224 @@ export function mountLoomCanvasTextJobRoutes(
       agentId: cleanAgent,
       outputKind,
       status: "running",
+      track: initialRoute.track,
       locale,
+      ...(requestedOutputPath ? { outputPath: requestedOutputPath } : {}),
       createdAt: nowIso,
       updatedAt: nowIso,
     };
+    const liveState: LiveTextStreamState = {
+      revision: 0,
+      partialContent: "",
+      listeners: new Set(),
+    };
     jobs.set(jobId, initial);
+    liveStreams.set(jobId, liveState);
     persistJobsToDisk(storePath, jobs);
 
-    const runner = deps.runPersonalAssetPrompt;
+    const cleanSpace = sanitizeSegment(actor.spaceId) ?? "default";
+    const compositeKey = `${cleanSpace}::${cleanAgent}`;
+
     void (async () => {
+      let deferLiveStreamCleanup = false;
+      const baseExecReq: CanvasTextGenerationRequest = {
+        engineDataRoot,
+        actor,
+        cleanAgent,
+        locale,
+        prompt,
+        ...(instruction ? { instruction } : {}),
+        ...(currentText !== undefined ? { currentText } : {}),
+        ...(selectedExcerpt ? { selectedExcerpt } : {}),
+        ...(forceTrack ? { forceTrack } : {}),
+        ...(length ? { length } : {}),
+        ...(attachments.length > 0 ? { attachments } : {}),
+        outputKind,
+        ...(requestedProjectId ? { projectId: requestedProjectId } : {}),
+        rawImages,
+        runtime: deps.runtime,
+        resolveModel: deps.resolveModel,
+        runPersonalAssetPrompt: deps.runPersonalAssetPrompt,
+        tempFolderId: jobId,
+      };
       try {
-        const content = await executeCanvasTextGeneration({
-          engineDataRoot,
-          actor,
-          cleanAgent,
-          prompt,
-          outputKind,
-          ...(requestedProjectId ? { projectId: requestedProjectId } : {}),
-          rawImages,
-          runPersonalAssetPrompt: runner,
-          tempFolderId: jobId,
+        const outcome = await executeCanvasTextGenerationDetailed({
+          ...baseExecReq,
+          onPartialText: (accumulated) => {
+            liveState.revision += 1;
+            liveState.partialContent = accumulated;
+            emitLiveFrame(jobId, {
+              type: "delta",
+              revision: liveState.revision,
+              content: accumulated,
+            });
+          },
         });
+        const content = outcome.content;
+        const qaInspection =
+          outputKind === "text" && content.trim() ? inspectTextDocumentQuality(content) : null;
+        const qaNeedsAsyncRepair = Boolean(qaInspection?.needsRepair);
+
+        let persistedVersionId: string | undefined;
+        if (outputKind === "text" && content.trim() && deps.canvasStore && requestedOutputPath) {
+          try {
+            await deps.canvasStore.writeFile({
+              agentId: compositeKey,
+              path: requestedOutputPath,
+              text: content,
+            });
+            if (requestedCardId) {
+              const versionSource = outcome.surgicalApplied
+                ? "surgical-patch"
+                : currentText?.trim()
+                  ? "rewrite"
+                  : "initial";
+              const versionLabel = outcome.surgicalApplied
+                ? pickLoomText(
+                    locale,
+                    `局部精修 (${outcome.surgicalPatchCount} 处)`,
+                    `Surgical edit (${outcome.surgicalPatchCount})`,
+                  )
+                : currentText?.trim()
+                  ? pickLoomText(locale, "重新生成", "Regenerated")
+                  : pickLoomText(locale, "初始生成", "Initial");
+              const record = await recordArtifactVersion(deps.canvasStore, compositeKey, {
+                cardId: requestedCardId,
+                targetPath: requestedOutputPath,
+                content,
+                source: versionSource,
+                label: versionLabel,
+              });
+              persistedVersionId = record.id;
+            }
+          } catch {
+            // Non-blocking: file/version persistence failure never fails text delivery.
+          }
+        }
+
         const current = jobs.get(jobId);
         if (current) {
-          jobs.set(jobId, {
+          const initialQaStatus: LoomCanvasTextQaStatus | undefined =
+            outputKind === "text" ? (qaNeedsAsyncRepair ? "checking" : "passed") : undefined;
+          const settled: LoomCanvasTextJobRecord = {
             ...current,
             status: "succeeded",
+            track: outcome.track,
+            ...(outcome.surgicalApplied ? { surgicalPatchCount: outcome.surgicalPatchCount } : {}),
+            ...(outcome.outlineSectionCount !== undefined
+              ? { outlineSectionCount: outcome.outlineSectionCount }
+              : {}),
+            ...(initialQaStatus ? { qaStatus: initialQaStatus } : {}),
             content,
+            ...(persistedVersionId ? { versionId: persistedVersionId } : {}),
             updatedAt: new Date().toISOString(),
-          });
+          };
+          jobs.set(jobId, settled);
           persistJobsToDisk(storePath, jobs);
+          // Deliver immediately so user never waits for background QA.
+          emitLiveFrame(jobId, { type: "done", job: toPublicJob(settled, locale) });
+
+          if (qaNeedsAsyncRepair && qaInspection) {
+            deferLiveStreamCleanup = true;
+            void (async () => {
+              try {
+                const repaired = await runCanvasTextLightQaRepair(
+                  baseExecReq,
+                  content,
+                  qaInspection,
+                );
+                const latest = jobs.get(jobId);
+                if (!latest) return;
+                if (repaired) {
+                  let qaVersionId = latest.versionId;
+                  if (deps.canvasStore && requestedOutputPath) {
+                    try {
+                      await deps.canvasStore.writeFile({
+                        agentId: compositeKey,
+                        path: requestedOutputPath,
+                        text: repaired,
+                      });
+                      if (requestedCardId) {
+                        const qaRec = await recordArtifactVersion(deps.canvasStore, compositeKey, {
+                          cardId: requestedCardId,
+                          targetPath: requestedOutputPath,
+                          content: repaired,
+                          source: "auto-polish",
+                          label: pickLoomText(locale, "自动质检润色", "Auto QA polish"),
+                        });
+                        qaVersionId = qaRec.id;
+                      }
+                    } catch {
+                      // Non-blocking persistence failure.
+                    }
+                  }
+                  const updated: LoomCanvasTextJobRecord = {
+                    ...latest,
+                    content: repaired,
+                    qaStatus: "repaired",
+                    ...(qaVersionId ? { versionId: qaVersionId } : {}),
+                    updatedAt: new Date().toISOString(),
+                  };
+                  jobs.set(jobId, updated);
+                  persistJobsToDisk(storePath, jobs);
+                  emitLiveFrame(jobId, { type: "qa-done", job: toPublicJob(updated, locale) });
+                } else {
+                  const unchanged: LoomCanvasTextJobRecord = {
+                    ...latest,
+                    qaStatus: "issues",
+                    updatedAt: new Date().toISOString(),
+                  };
+                  jobs.set(jobId, unchanged);
+                  persistJobsToDisk(storePath, jobs);
+                  emitLiveFrame(jobId, { type: "qa-done", job: toPublicJob(unchanged, locale) });
+                }
+              } catch {
+                const latest = jobs.get(jobId);
+                if (latest) {
+                  const unchanged: LoomCanvasTextJobRecord = {
+                    ...latest,
+                    qaStatus: "issues",
+                    updatedAt: new Date().toISOString(),
+                  };
+                  jobs.set(jobId, unchanged);
+                  persistJobsToDisk(storePath, jobs);
+                  emitLiveFrame(jobId, { type: "qa-done", job: toPublicJob(unchanged, locale) });
+                }
+              } finally {
+                liveStreams.delete(jobId);
+              }
+            })();
+          }
         }
       } catch (error) {
+        const message =
+          error instanceof Error
+            ? error.message
+            : pickLoomText(locale, "生成失败", "Generation failed");
         const current = jobs.get(jobId);
         if (current) {
-          jobs.set(jobId, {
+          const failed: LoomCanvasTextJobRecord = {
             ...current,
             status: "failed",
-            error:
-              error instanceof Error
-                ? error.message
-                : pickLoomText(locale, "生成失败", "Generation failed"),
+            error: message,
             updatedAt: new Date().toISOString(),
-          });
+          };
+          jobs.set(jobId, failed);
           persistJobsToDisk(storePath, jobs);
+          emitLiveFrame(jobId, {
+            type: "error",
+            error: message,
+            job: toPublicJob(failed, locale),
+          });
+        }
+      } finally {
+        if (!deferLiveStreamCleanup) {
+          liveStreams.delete(jobId);
         }
       }
     })();
 
-    return c.json({ job: toPublicJob(initial, locale) }, 202);
+    return c.json({ job: toPublicJob(initial, locale, liveState) }, 202);
   });
 
   app.get("/api/loom/agents/:agentId/canvas/generate-text/jobs/:jobId", async (c) => {
@@ -444,6 +631,125 @@ export function mountLoomCanvasTextJobRoutes(
     if (!record || record.ownerKey !== ownerKeyFor(actor, cleanAgent)) {
       return c.json({ error: pickLoomText(locale, "任务不存在", "Job not found") }, 404);
     }
-    return c.json({ job: toPublicJob(record, locale) });
+    return c.json({ job: toPublicJob(record, locale, liveStreams.get(jobId)) });
+  });
+
+  app.get("/api/loom/agents/:agentId/canvas/generate-text/jobs/:jobId/stream", async (c) => {
+    const actor = await deps.sessionActor(c.req.raw);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const locale = resolveRequestLocale(c.req.raw.headers);
+    const cleanAgent = sanitizeSegment(c.req.param("agentId"));
+    if (!cleanAgent) return c.json({ ok: false, error: "Invalid agentId" }, 400);
+    const jobId = c.req.param("jobId");
+    const record = jobs.get(jobId);
+    if (!record || record.ownerKey !== ownerKeyFor(actor, cleanAgent)) {
+      return c.json({ error: pickLoomText(locale, "任务不存在", "Job not found") }, 404);
+    }
+
+    const encoder = new TextEncoder();
+    const formatSse = (frame: TextJobStreamFrame) =>
+      encoder.encode(`data: ${JSON.stringify(frame)}\n\n`);
+
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        let closed = false;
+        let unsubscribe: (() => void) | null = null;
+        const closeSafe = () => {
+          if (closed) return;
+          closed = true;
+          unsubscribe?.();
+          unsubscribe = null;
+          try {
+            controller.close();
+          } catch {
+            // Already closed.
+          }
+        };
+
+        const current = jobs.get(jobId);
+        if (!current) {
+          closeSafe();
+          return;
+        }
+        if (current.status === "succeeded") {
+          controller.enqueue(formatSse({ type: "done", job: toPublicJob(current, locale) }));
+          const liveQa = current.qaStatus === "checking" ? liveStreams.get(jobId) : undefined;
+          if (!liveQa) {
+            closeSafe();
+            return;
+          }
+          const qaListener = (frame: TextJobStreamFrame) => {
+            if (closed) return;
+            try {
+              controller.enqueue(formatSse(frame));
+            } catch {
+              closeSafe();
+              return;
+            }
+            if (frame.type === "qa-done" || frame.type === "error") {
+              closeSafe();
+            }
+          };
+          liveQa.listeners.add(qaListener);
+          unsubscribe = () => liveQa.listeners.delete(qaListener);
+          c.req.raw.signal.addEventListener("abort", closeSafe, { once: true });
+          return;
+        }
+        if (current.status === "failed") {
+          const pub = toPublicJob(current, locale);
+          controller.enqueue(
+            formatSse({ type: "error", error: pub.error || "Generation failed", job: pub }),
+          );
+          closeSafe();
+          return;
+        }
+
+        const live = liveStreams.get(jobId);
+        if (!live) {
+          closeSafe();
+          return;
+        }
+        if (live.partialContent) {
+          controller.enqueue(
+            formatSse({
+              type: "delta",
+              revision: live.revision,
+              content: live.partialContent,
+            }),
+          );
+        }
+
+        const listener = (frame: TextJobStreamFrame) => {
+          if (closed) return;
+          try {
+            controller.enqueue(formatSse(frame));
+          } catch {
+            closeSafe();
+            return;
+          }
+          if (
+            frame.type === "qa-done" ||
+            frame.type === "error" ||
+            (frame.type === "done" && frame.job.qaStatus !== "checking")
+          ) {
+            closeSafe();
+          }
+        };
+        live.listeners.add(listener);
+        unsubscribe = () => live.listeners.delete(listener);
+        c.req.raw.signal.addEventListener("abort", closeSafe, { once: true });
+      },
+      cancel() {
+        // Listener cleaned up via abort / closeSafe.
+      },
+    });
+
+    return new Response(stream, {
+      headers: {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        Connection: "keep-alive",
+      },
+    });
   });
 }

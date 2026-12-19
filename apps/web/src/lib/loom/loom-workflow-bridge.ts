@@ -24,6 +24,7 @@ import type {
 } from "@designpod/canvas-host/canvas";
 import { toast } from "@designpod/ui-web";
 import { t } from "@lingui/core/macro";
+import { subscribeLoomWorkflowsChanged } from "../query/space-changes";
 import { encodeLoomAgentFileUrl, loomWorkflowsApi } from "./loom-api-client";
 
 export const DESIGNPOD_WORKFLOWS_CHANGED_EVENT = "loom:workflows-changed";
@@ -81,10 +82,34 @@ function mapCanvasArtifactKindToLoom(
   return "document";
 }
 
+function serializeExtraConfig(cfg: Record<string, unknown>): string | undefined {
+  const keys = Object.keys(cfg);
+  if (keys.length === 0) return undefined;
+  try {
+    return JSON.stringify(cfg);
+  } catch {
+    return undefined;
+  }
+}
+
+function parseExtraConfig(raw: unknown): Record<string, unknown> {
+  if (typeof raw !== "string" || !raw.trim()) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
 function loomNodeToCanvasGraphNode(node: LoomWorkflowNode): LoomCanvasWorkflowGraphNode {
   const cfg = node.config ?? {};
   const at = { x: node.position?.x ?? 0, y: node.position?.y ?? 0 };
   const fields: Record<string, string | number | boolean> = {};
+  const extraJson = serializeExtraConfig(cfg);
+  if (extraJson) fields.rawConfigJson = extraJson;
 
   if (node.kind === "trigger") {
     fields.label = node.title;
@@ -108,6 +133,7 @@ function loomNodeToCanvasGraphNode(node: LoomWorkflowNode): LoomCanvasWorkflowGr
 
   if (node.kind === "media" || node.kind === "artifact") {
     const artifactKind = mapArtifactKindToCanvas(node);
+    if (node.kind === "media") fields.loomKind = "media";
     fields.artifactKind = artifactKind;
     fields.media = artifactKind === "video" ? "video" : "image";
     fields.artifactTitle = asString(cfg.title).trim() || node.title;
@@ -138,7 +164,13 @@ function loomNodeToCanvasGraphNode(node: LoomWorkflowNode): LoomCanvasWorkflowGr
     fields.formMode = formMode;
     fields.question = asString(cfg.questionPrompt) || node.subtitle || "";
     fields.selectTitle = asString(cfg.questionPrompt) || node.title;
-    fields.selectMode = confirmType === "approve" ? "none" : "single";
+    const allowedTypes = Array.isArray(cfg.allowedTypes) ? cfg.allowedTypes : [];
+    fields.selectMode =
+      confirmType === "approve"
+        ? "none"
+        : allowedTypes.includes("multiple") && !allowedTypes.includes("single")
+          ? "multiple"
+          : "single";
     fields.allowRegenerate = cfg.allowRegenerate === false ? "no" : "yes";
     fields.feedbackRequired = cfg.feedbackRequired === true ? "yes" : "no";
     if (Array.isArray(cfg.questions) && cfg.questions.length > 0) {
@@ -161,6 +193,33 @@ function loomNodeToCanvasGraphNode(node: LoomWorkflowNode): LoomCanvasWorkflowGr
     fields.title = node.title;
     fields.target = asString(cfg.target) || "notify";
     return { id: node.id, kind: "output", at, fields };
+  }
+
+  if (node.kind === "browser") {
+    fields.label = node.title;
+    fields.url = asString(cfg.url);
+    fields.action = asString(cfg.action) || "extract";
+    fields.instruction = asString(cfg.instruction);
+    return { id: node.id, kind: "browser", at, fields };
+  }
+
+  if (node.kind === "tool") {
+    fields.label = node.title;
+    fields.toolName = asString(cfg.toolName) || asString(cfg.tool);
+    return { id: node.id, kind: "tool", at, fields };
+  }
+
+  if (node.kind === "canvas_op") {
+    fields.label = node.title;
+    fields.operation = asString(cfg.operation) || asString(cfg.action);
+    return { id: node.id, kind: "canvas_op", at, fields };
+  }
+
+  if (node.kind === "subworkflow") {
+    fields.label = node.title;
+    fields.workflowId = asString(cfg.workflowId) || asString(cfg.targetWorkflowId);
+    fields.inputTemplate = asString(cfg.inputTemplate) || asString(cfg.triggerInput);
+    return { id: node.id, kind: "subworkflow", at, fields };
   }
 
   // note
@@ -227,6 +286,7 @@ export function canvasGraphToLoomWorkflowInput(
 ): LoomWorkflowCreateInput {
   const nodes: LoomWorkflowNode[] = graph.nodes.map((n) => {
     const f = n.fields ?? {};
+    const preserved = parseExtraConfig(f.rawConfigJson);
     const pos = { x: Math.round(n.at?.x ?? 0), y: Math.round(n.at?.y ?? 0) };
 
     if (n.kind === "trigger") {
@@ -237,9 +297,13 @@ export function canvasGraphToLoomWorkflowInput(
         subtitle: t`Canvas entry`,
         position: pos,
         config: {
+          ...preserved,
           triggerType: asString(f.trigger) || "manual",
           defaultInput: asString(f.defaultPrompt),
-          includeCanvasContext: true,
+          includeCanvasContext:
+            typeof preserved.includeCanvasContext === "boolean"
+              ? preserved.includeCanvasContext
+              : true,
         },
       };
     }
@@ -252,8 +316,9 @@ export function canvasGraphToLoomWorkflowInput(
         subtitle: t`Canvas asset`,
         position: pos,
         config: {
-          text: asString(f.text),
           assetIds: [],
+          ...preserved,
+          text: asString(f.text),
         },
       };
     }
@@ -276,11 +341,18 @@ export function canvasGraphToLoomWorkflowInput(
         subtitle: t`Decision gate`,
         position: pos,
         config: {
+          ...preserved,
           mode: f.formMode === "manual" ? "custom" : "ai",
-          confirmType: f.confirmMode === "select" ? "pick" : "questions",
+          confirmType:
+            f.confirmMode === "select"
+              ? f.selectMode === "none"
+                ? "approve"
+                : "pick"
+              : "questions",
           questionPrompt: asString(f.question) || asString(f.selectTitle),
           ...(parsedQuestions ? { questions: parsedQuestions } : {}),
           allowRegenerate: f.allowRegenerate !== "no",
+          feedbackRequired: f.feedbackRequired === "yes",
         },
       };
     }
@@ -293,6 +365,7 @@ export function canvasGraphToLoomWorkflowInput(
         subtitle: t`Smart branch`,
         position: pos,
         config: {
+          ...preserved,
           rule: asString(f.rule),
         },
       };
@@ -306,8 +379,9 @@ export function canvasGraphToLoomWorkflowInput(
         subtitle: t`Result delivery`,
         position: pos,
         config: {
+          ...preserved,
           target: asString(f.target) || "notify",
-          message: asString(f.title) || "",
+          message: asString(preserved.message) || asString(f.title) || "",
         },
       };
     }
@@ -317,22 +391,82 @@ export function canvasGraphToLoomWorkflowInput(
       const modality = mapCanvasArtifactKindToLoom(rawArtifact);
       const cardTitle =
         asString(f.artifactTitle).trim() || asString(f.label).trim() || t`Canvas artifact`;
+      const resolvedKind: LoomWorkflowNodeKind = f.loomKind === "media" ? "media" : "artifact";
       return {
         id: n.id,
-        kind: "artifact" satisfies LoomWorkflowNodeKind,
+        kind: resolvedKind,
         title: cardTitle,
         subtitle: t`Write to canvas`,
         position: pos,
         config: {
+          ...preserved,
           kind: modality,
           title: cardTitle,
           prompt: asString(f.prompt),
-          requirements: asString(f.prompt),
           ...(asString(f.aspect) ? { aspect: asString(f.aspect) } : {}),
           ...(asString(f.model) ? { model: asString(f.model) } : {}),
           ...(asString(f.resolution) ? { resolution: asString(f.resolution) } : {}),
           ...(typeof f.duration === "number" ? { length: f.duration } : {}),
           deliverToCanvas: f.autoToCanvas !== false,
+        },
+      };
+    }
+
+    if (n.kind === "browser") {
+      return {
+        id: n.id,
+        kind: "browser" satisfies LoomWorkflowNodeKind,
+        title: asString(f.label).trim() || t`Browser`,
+        subtitle: t`Web automation`,
+        position: pos,
+        config: {
+          ...preserved,
+          ...(asString(f.url) ? { url: asString(f.url) } : {}),
+          action: asString(f.action) || "extract",
+          ...(asString(f.instruction) ? { instruction: asString(f.instruction) } : {}),
+        },
+      };
+    }
+
+    if (n.kind === "tool") {
+      return {
+        id: n.id,
+        kind: "tool" satisfies LoomWorkflowNodeKind,
+        title: asString(f.label).trim() || t`Tool`,
+        subtitle: t`Tool call`,
+        position: pos,
+        config: {
+          ...preserved,
+          ...(asString(f.toolName) ? { toolName: asString(f.toolName) } : {}),
+        },
+      };
+    }
+
+    if (n.kind === "canvas_op") {
+      return {
+        id: n.id,
+        kind: "canvas_op" satisfies LoomWorkflowNodeKind,
+        title: asString(f.label).trim() || t`Canvas op`,
+        subtitle: t`Canvas operation`,
+        position: pos,
+        config: {
+          ...preserved,
+          ...(asString(f.operation) ? { operation: asString(f.operation) } : {}),
+        },
+      };
+    }
+
+    if (n.kind === "subworkflow") {
+      return {
+        id: n.id,
+        kind: "subworkflow" satisfies LoomWorkflowNodeKind,
+        title: asString(f.label).trim() || t`Subworkflow`,
+        subtitle: t`Nested flow`,
+        position: pos,
+        config: {
+          ...preserved,
+          ...(asString(f.workflowId) ? { workflowId: asString(f.workflowId) } : {}),
+          ...(asString(f.inputTemplate) ? { inputTemplate: asString(f.inputTemplate) } : {}),
         },
       };
     }
@@ -343,7 +477,7 @@ export function canvasGraphToLoomWorkflowInput(
         kind: "note" satisfies LoomWorkflowNodeKind,
         title: asString(f.text).trim().slice(0, 24) || t`Note`,
         position: pos,
-        config: { text: asString(f.text) },
+        config: { ...preserved, text: asString(f.text) },
       };
     }
 
@@ -356,6 +490,7 @@ export function canvasGraphToLoomWorkflowInput(
       subtitle: t`AI generation`,
       position: pos,
       config: {
+        ...preserved,
         prompt:
           asString(f.prompt) ||
           asString(f.task) ||
@@ -436,7 +571,7 @@ export function loomRunToCanvasRunDetail(
     run: {
       id: run.id,
       workflowId: run.workflowId,
-      number: 1,
+      number: run.runNumber ?? 1,
       status: mapRunStatus(run.status),
       error: run.error ?? null,
       startedAt: new Date(run.startedAt).toISOString(),
@@ -537,12 +672,53 @@ export function createLoomWorkflowBridge(options: {
     async decideStep({ stepId, approved, response }) {
       const parsed = parseEncodedStepId(stepId);
       if (!parsed) return;
+      const trimmed = response?.trim() ?? "";
+      interface StructuredApprovalPayload {
+        answers?: Record<string, string>;
+        multiAnswers?: Record<string, string[]>;
+        customNote?: string;
+        regenerate?: boolean;
+        skipped?: boolean;
+      }
+      let structured: StructuredApprovalPayload | null = null;
+      if (trimmed.startsWith("{")) {
+        try {
+          const obj: unknown = JSON.parse(trimmed);
+          if (obj && typeof obj === "object" && !Array.isArray(obj)) {
+            structured = obj as StructuredApprovalPayload;
+          }
+        } catch {
+          structured = null;
+        }
+      }
       if (!approved) {
+        if (structured?.regenerate) {
+          await loomWorkflowsApi.submitApproval(parsed.runId, parsed.nodeId, {
+            regenerate: true,
+            ...(structured.customNote ? { customNote: structured.customNote } : {}),
+          });
+          return;
+        }
         await loomWorkflowsApi.cancelRun(parsed.runId);
         return;
       }
+      if (
+        structured &&
+        (structured.answers ||
+          structured.multiAnswers ||
+          structured.customNote !== undefined ||
+          structured.skipped !== undefined)
+      ) {
+        await loomWorkflowsApi.submitApproval(parsed.runId, parsed.nodeId, {
+          ...(structured.answers ? { answers: structured.answers } : {}),
+          ...(structured.multiAnswers ? { multiAnswers: structured.multiAnswers } : {}),
+          ...(structured.customNote?.trim() ? { customNote: structured.customNote.trim() } : {}),
+          ...(structured.skipped !== undefined ? { skipped: structured.skipped } : {}),
+        });
+        return;
+      }
       await loomWorkflowsApi.submitApproval(parsed.runId, parsed.nodeId, {
-        ...(response?.trim() ? { customNote: response.trim() } : { skipped: false }),
+        ...(trimmed ? { customNote: trimmed } : { skipped: false }),
       });
     },
 
@@ -564,8 +740,15 @@ export function createLoomWorkflowBridge(options: {
         else workflowDefCache.clear();
         listener(wfId);
       };
+      const unsubscribeSpace = subscribeLoomWorkflowsChanged(() => {
+        workflowDefCache.clear();
+        listener(null);
+      });
       window.addEventListener(DESIGNPOD_WORKFLOWS_CHANGED_EVENT, handler);
-      return () => window.removeEventListener(DESIGNPOD_WORKFLOWS_CHANGED_EVENT, handler);
+      return () => {
+        window.removeEventListener(DESIGNPOD_WORKFLOWS_CHANGED_EVENT, handler);
+        unsubscribeSpace();
+      };
     },
 
     notifySavedAsWorkflow(workflowId, title) {

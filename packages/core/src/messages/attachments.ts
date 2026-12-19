@@ -304,7 +304,18 @@ function blockHistoryText(block: MessageBlock): string {
             (action, index) => `\n${askOptionLetter(index)}. ${action.label.replace(/\s+/g, " ")}`,
           )
       : [];
-    const question = `${block.text}${options.join("")}${detail}`;
+    const outline =
+      isQuestionAskBlock(block) && block.outline?.length
+        ? `\n<outline>\n${block.outline
+            .map((item, idx) => {
+              const title = item.title.replace(/\s+/g, " ").trim();
+              const note = item.note ? ` (${item.note.replace(/\s+/g, " ").trim()})` : "";
+              const suffix = item.enabled === false ? " [disabled]" : "";
+              return `${idx + 1}. ${title}${note}${suffix}`;
+            })
+            .join("\n")}\n</outline>`
+        : "";
+    const question = `${block.text}${outline}${options.join("")}${detail}`;
     if (block.status !== "answered" || !block.answer) return question;
     const choice = block.actions?.find((action) => action.id === block.answer);
     return `${question}\nAnswer: ${choice?.label ?? block.answer}`;
@@ -329,6 +340,9 @@ function blockHistoryText(block: MessageBlock): string {
       expired: "the user did not answer",
     }[block.status];
     return `[${block.question.source} asked the user a question during a tool call; ${outcome}]`;
+  }
+  if (block.kind === "workflow_approval") {
+    return `[Workflow "${block.workflowName}" paused for user approval at "${block.nodeTitle}" (run_id: ${block.runId}, node_id: ${block.nodeId})]`;
   }
   if ("text" in block && typeof block.text === "string") return block.text;
   return "";

@@ -28,7 +28,6 @@
     "@designpod/canvas-workbench": "workspace:*",
     "@designpod/canvas-components": "workspace:*",
     "@designpod/canvas-contracts": "workspace:*",
-    "@designpod/workbench-ui": "workspace:*",
     "@plait-board/markdown-to-drawnix": "0.0.8",
     "@plait-board/mermaid-to-drawnix": "0.0.8",
     "@plait-board/react-board": "0.4.0-2",

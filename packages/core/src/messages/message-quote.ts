@@ -182,8 +182,6 @@ function replyBlockText(block: MessageBlock): string {
       return block.text;
     case "choice":
       return block.question;
-    case "openui":
-      return block.summary ?? "Interactive design card";
     case "card":
       return block.lines.map((line) => `${line.k}: ${line.v}`).join(", ");
     case "steps":
@@ -208,6 +206,8 @@ function replyBlockText(block: MessageBlock): string {
       return block.server;
     case "tool_question":
       return block.question.source;
+    case "workflow_approval":
+      return block.nodeTitle || block.workflowName;
     case "feedback_receipt":
       return block.description;
     case "import_setup":

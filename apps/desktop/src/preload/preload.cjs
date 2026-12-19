@@ -74,12 +74,19 @@ contextBridge.exposeInMainWorld("odbDesktop", {
       ipcRenderer.invoke("desktop.browser.capture", sessionId, fullPage),
     fetchImage: (sessionId, imageUrl) =>
       ipcRenderer.invoke("desktop.browser.fetchImage", sessionId, imageUrl),
+    sendInput: (sessionId, event) => ipcRenderer.invoke("desktop.browser.input", sessionId, event),
     close: (sessionId) => ipcRenderer.invoke("desktop.browser.close", sessionId),
     onState: (listener) => {
       // The IpcRendererEvent stays in the preload: the renderer only sees the state snapshot.
       const handler = (_event, state) => listener(state);
       ipcRenderer.on("desktop.browser.state", handler);
       return () => ipcRenderer.off("desktop.browser.state", handler);
+    },
+    onFrame: (listener) => {
+      // The IpcRendererEvent stays in the preload: the renderer only sees the live frame payload.
+      const handler = (_event, frame) => listener(frame);
+      ipcRenderer.on("desktop.browser.frame", handler);
+      return () => ipcRenderer.off("desktop.browser.frame", handler);
     },
     onCollect: (listener) => {
       // The IpcRendererEvent stays in the preload: the renderer only sees the collect payload.

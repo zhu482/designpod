@@ -912,35 +912,39 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
   {
     id: "grok-cli-imagine-video",
     label: "Grok Imagine Video (Grok CLI)",
-    hint: "Grok CLI · 本机订阅免密钥文生视频 / 图生视频 / 多图全能参考",
+    hint: "Grok CLI · 本机订阅免密钥文生视频 / 图生视频",
     provider: "grok-cli",
     transport: "cli",
-    caps: ["t2v", "i2v", "omni", "audio"],
+    caps: ["t2v", "i2v", "audio"],
+    videoCapabilities: { resolutions: ["720p"], lengths: [5, 10, 15], audio: true },
     default: true,
   },
   {
     id: "dreamina-cli-video",
     label: "即梦 Seedance (Dreamina CLI)",
-    hint: "即梦 CLI · 本机账号免密钥文生视频 / 图生视频 / 首尾帧与全能参考",
+    hint: "即梦 CLI · 本机账号免密钥文生视频 / 图生视频 / 首尾帧",
     provider: "dreamina-cli",
     transport: "cli",
-    caps: ["t2v", "i2v", "firstlast", "omni", "audio"],
+    caps: ["t2v", "i2v", "firstlast", "audio"],
+    videoCapabilities: { resolutions: ["720p"], lengths: [5, 10], audio: true },
   },
   {
     id: "kling-cli-video",
     label: "可灵视频 (Kling CLI)",
-    hint: "可灵 CLI · 本机账号免密钥文生视频 / 图生视频 / 首尾帧与全能参考",
+    hint: "可灵 CLI · 本机账号免密钥文生视频 / 图生视频 / 首尾帧",
     provider: "kling-cli",
     transport: "cli",
-    caps: ["t2v", "i2v", "firstlast", "omni", "audio"],
+    caps: ["t2v", "i2v", "firstlast", "audio"],
+    videoCapabilities: { resolutions: ["720p"], lengths: [5, 10], audio: true },
   },
   {
     id: "pixverse-cli-video",
     label: "PixVerse 视频 (PixVerse CLI)",
-    hint: "PixVerse CLI · 本机订阅免密钥文生视频 / 图生视频 / 过渡帧与参考视频",
+    hint: "PixVerse CLI · 本机订阅免密钥文生视频 / 图生视频 / 过渡帧",
     provider: "pixverse-cli",
     transport: "cli",
-    caps: ["t2v", "i2v", "firstlast", "omni", "audio"],
+    caps: ["t2v", "i2v", "firstlast", "audio"],
+    videoCapabilities: { resolutions: ["720p"], lengths: [5, 8], audio: true },
   },
   {
     id: "minimax-cli-video",
@@ -948,7 +952,8 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
     hint: "MiniMax mmx CLI · 本机订阅免密钥 Hailuo / H3 文生、图生与首尾帧视频",
     provider: "minimax-cli",
     transport: "cli",
-    caps: ["t2v", "i2v", "firstlast", "omni"],
+    caps: ["t2v", "i2v", "firstlast"],
+    videoCapabilities: { resolutions: ["720p"], lengths: [6] },
   },
   {
     id: "ark-cli-video",
@@ -956,7 +961,8 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
     hint: "火山方舟 arkcli · 复用本地 profile 免密钥文生视频与首尾帧视频",
     provider: "ark-cli",
     transport: "cli",
-    caps: ["t2v", "i2v", "firstlast", "omni", "audio"],
+    caps: ["t2v", "i2v", "firstlast", "audio"],
+    videoCapabilities: { resolutions: ["720p"], lengths: [5, 10], audio: true },
   },
   {
     id: "doubao-seedance-2-0-260128",
@@ -965,6 +971,7 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
     provider: "volcengine",
     transport: "api",
     caps: ["t2v", "i2v", "firstlast", "omni", "audio"],
+    videoCapabilities: { resolutions: ["720p", "1080p"], lengths: [5, 8, 10], audio: true },
   },
   {
     id: "doubao-seedance-2-0-fast-260128",
@@ -973,6 +980,7 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
     provider: "volcengine",
     transport: "api",
     caps: ["t2v", "i2v", "firstlast", "omni", "audio"],
+    videoCapabilities: { resolutions: ["720p", "1080p"], lengths: [5, 8, 10], audio: true },
   },
   {
     id: "doubao-seedance-1-0-pro-250528",
@@ -981,6 +989,7 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
     provider: "volcengine",
     transport: "api",
     caps: ["t2v", "i2v", "firstlast"],
+    videoCapabilities: { resolutions: ["720p", "1080p"], lengths: [5, 10] },
   },
   {
     id: "doubao-seedance-1-0-lite-i2v-250428",
@@ -989,6 +998,7 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
     provider: "volcengine",
     transport: "api",
     caps: ["i2v", "firstlast"],
+    videoCapabilities: { resolutions: ["720p", "1080p"], lengths: [5, 10] },
   },
   {
     id: "doubao-seedance-1-0-lite-t2v-250428",
@@ -997,6 +1007,7 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
     provider: "volcengine",
     transport: "api",
     caps: ["t2v"],
+    videoCapabilities: { resolutions: ["720p", "1080p"], lengths: [5, 10] },
   },
   {
     id: "openrouter/bytedance/seedance-2.0:1080p",
@@ -1005,6 +1016,7 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
     provider: "openrouter",
     transport: "api",
     caps: ["t2v", "i2v", "firstlast", "omni", "audio"],
+    videoCapabilities: { resolutions: ["1080p"], lengths: [5, 8, 10], audio: true },
   },
   {
     id: "openrouter/bytedance/seedance-2.0",
@@ -1013,6 +1025,7 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
     provider: "openrouter",
     transport: "api",
     caps: ["t2v", "i2v", "firstlast", "omni", "audio"],
+    videoCapabilities: { resolutions: ["720p", "1080p"], lengths: [5, 8, 10], audio: true },
   },
   {
     id: "openrouter/bytedance/seedance-2.0:480p",
@@ -1021,6 +1034,7 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
     provider: "openrouter",
     transport: "api",
     caps: ["t2v", "i2v", "firstlast", "omni", "audio"],
+    videoCapabilities: { resolutions: ["480p"], lengths: [5, 8, 10], audio: true },
   },
   {
     id: "openrouter/google/veo-3.1",
@@ -1029,6 +1043,7 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
     provider: "openrouter",
     transport: "api",
     caps: ["t2v", "i2v", "firstlast", "omni", "audio"],
+    videoCapabilities: { resolutions: ["720p", "1080p"], lengths: [5, 8], audio: true },
   },
   {
     id: "openrouter/alibaba/wan-2.7",
@@ -1037,6 +1052,7 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
     provider: "openrouter",
     transport: "api",
     caps: ["t2v", "i2v", "firstlast"],
+    videoCapabilities: { resolutions: ["720p", "1080p"], lengths: [5, 10] },
   },
   {
     id: "openrouter/kwaivgi/kling-v3.0-pro",
@@ -1045,6 +1061,7 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
     provider: "openrouter",
     transport: "api",
     caps: ["t2v", "i2v", "firstlast", "omni", "audio"],
+    videoCapabilities: { resolutions: ["720p", "1080p"], lengths: [5, 10], audio: true },
   },
   {
     id: "grok-imagine-video",
@@ -1053,6 +1070,7 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
     provider: "grok",
     transport: "api",
     caps: ["t2v", "i2v", "audio"],
+    videoCapabilities: { resolutions: ["720p"], lengths: [5, 8, 10, 15], audio: true },
   },
   {
     id: "fal/veo3.1",
@@ -1105,10 +1123,16 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
   {
     id: "veo-3.1-generate-preview",
     label: "Veo 3.1 (Google Gemini)",
-    hint: "Google Gemini · 1080p 原生音频视频生成",
+    hint: "Google Gemini · 原生音频视频生成",
     provider: "nanobanana",
     transport: "api",
     caps: ["t2v", "i2v", "audio"],
+    videoCapabilities: {
+      resolutions: ["720p", "1080p"],
+      lengths: [4, 6, 8],
+      aspects: ["16:9", "9:16"],
+      audio: true,
+    },
   },
   {
     id: "veo-3.0-fast-generate-001",
@@ -1117,22 +1141,40 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
     provider: "nanobanana",
     transport: "api",
     caps: ["t2v", "i2v", "audio"],
+    videoCapabilities: {
+      resolutions: ["720p", "1080p"],
+      lengths: [4, 6, 8],
+      aspects: ["16:9", "9:16"],
+      audio: true,
+    },
   },
   {
     id: "sora-2",
     label: "Sora 2 (OpenAI)",
-    hint: "OpenAI · 物理一致性与叙事镜头视频生成",
+    hint: "OpenAI · 物理一致性与叙事镜头文生视频",
     provider: "openai",
     transport: "api",
-    caps: ["t2v", "i2v", "audio"],
+    caps: ["t2v", "audio"],
+    videoCapabilities: {
+      resolutions: ["720p"],
+      lengths: [4, 8],
+      aspects: ["16:9", "9:16"],
+      audio: true,
+    },
   },
   {
     id: "sora-2-pro",
     label: "Sora 2 Pro (OpenAI)",
-    hint: "OpenAI · 旗舰高分辨率 Sora 视频生成",
+    hint: "OpenAI · 旗舰高分辨率 Sora 文生视频",
     provider: "openai",
     transport: "api",
-    caps: ["t2v", "i2v", "audio"],
+    caps: ["t2v", "audio"],
+    videoCapabilities: {
+      resolutions: ["720p"],
+      lengths: [4, 8],
+      aspects: ["16:9", "9:16"],
+      audio: true,
+    },
   },
   {
     id: "minimax-hailuo-2.3",
@@ -1141,6 +1183,7 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
     provider: "minimax",
     transport: "api",
     caps: ["t2v", "i2v"],
+    videoCapabilities: { resolutions: ["720p", "1080p"], lengths: [6, 10] },
   },
   {
     id: "minimax-hailuo-02",
@@ -1149,6 +1192,7 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
     provider: "minimax",
     transport: "api",
     caps: ["t2v", "i2v", "firstlast"],
+    videoCapabilities: { resolutions: ["720p", "1080p"], lengths: [6, 10] },
   },
   {
     id: "kling-v2-6",
@@ -1157,6 +1201,7 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
     provider: "kling",
     transport: "api",
     caps: ["t2v", "i2v", "audio"],
+    videoCapabilities: { resolutions: ["720p", "1080p"], lengths: [5, 10], audio: true },
   },
   {
     id: "kling-v2-1-master",
@@ -1165,6 +1210,7 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
     provider: "kling",
     transport: "api",
     caps: ["t2v", "i2v", "firstlast"],
+    videoCapabilities: { resolutions: ["720p", "1080p"], lengths: [5, 10] },
   },
   {
     id: "kling-v1-6",
@@ -1173,6 +1219,7 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
     provider: "kling",
     transport: "api",
     caps: ["t2v", "i2v"],
+    videoCapabilities: { resolutions: ["720p", "1080p"], lengths: [5, 10] },
   },
   {
     id: "dashscope/wan2.6-t2v",
@@ -1181,6 +1228,7 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
     provider: "dashscope",
     transport: "api",
     caps: ["t2v", "audio"],
+    videoCapabilities: { resolutions: ["720p", "1080p"], lengths: [5, 10], audio: true },
   },
   {
     id: "dashscope/wan2.6-i2v",
@@ -1189,6 +1237,7 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
     provider: "dashscope",
     transport: "api",
     caps: ["i2v", "audio"],
+    videoCapabilities: { resolutions: ["720p", "1080p"], lengths: [5, 10], audio: true },
   },
   {
     id: "siliconflow/Wan-AI/Wan2.2-T2V-A14B",
@@ -1197,6 +1246,7 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
     provider: "siliconflow",
     transport: "api",
     caps: ["t2v", "i2v"],
+    videoCapabilities: { resolutions: ["720p"], lengths: [5] },
   },
   {
     id: "runway/gen4-turbo",
@@ -1205,6 +1255,7 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
     provider: "runway",
     transport: "api",
     caps: ["t2v", "i2v"],
+    videoCapabilities: { resolutions: ["720p"], lengths: [5, 10] },
   },
   {
     id: "runway/gen4-aleph",
@@ -1213,6 +1264,7 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
     provider: "runway",
     transport: "api",
     caps: ["t2v", "i2v"],
+    videoCapabilities: { resolutions: ["720p"], lengths: [5, 10] },
   },
   {
     id: "luma/ray-2",
@@ -1221,14 +1273,16 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
     provider: "luma",
     transport: "api",
     caps: ["t2v", "i2v", "firstlast"],
+    videoCapabilities: { resolutions: ["720p"], lengths: [5, 9] },
   },
   {
     id: "luma/ray-flash-2",
     label: "Luma Ray Flash 2",
-    hint: "Luma Dream Machine · 快速 720p/1080p 出片",
+    hint: "Luma Dream Machine · 快速出片",
     provider: "luma",
     transport: "api",
     caps: ["t2v", "i2v", "firstlast"],
+    videoCapabilities: { resolutions: ["720p"], lengths: [5, 9] },
   },
   {
     id: "vidu/q2-pro",
@@ -1237,6 +1291,7 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
     provider: "vidu",
     transport: "api",
     caps: ["t2v", "i2v", "firstlast"],
+    videoCapabilities: { resolutions: ["720p"], lengths: [4, 5, 6, 8] },
   },
   {
     id: "vidu/q2-turbo",
@@ -1245,6 +1300,7 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
     provider: "vidu",
     transport: "api",
     caps: ["t2v", "i2v", "firstlast"],
+    videoCapabilities: { resolutions: ["720p"], lengths: [4, 5, 6, 8] },
   },
   {
     id: "vidu/2.0",
@@ -1253,6 +1309,7 @@ export const DESIGNPOD_VIDEO_MODELS: readonly LoomMediaModelSpec[] = [
     provider: "vidu",
     transport: "api",
     caps: ["t2v", "i2v"],
+    videoCapabilities: { resolutions: ["720p"], lengths: [4, 5, 6, 8] },
   },
   {
     id: "custom-video",

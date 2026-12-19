@@ -28,6 +28,7 @@ import {
   threadSendWithRoutinesInput,
   threadTarget,
 } from "./thread-send.js";
+import { ThreadTelemetrySchema } from "./thread-telemetry.js";
 
 export const threadsRpc = {
   threads: {
@@ -38,6 +39,7 @@ export const threadsRpc = {
       }),
     ),
     get: oc.input(threadTarget).output(ThreadSnapshotSchema),
+    telemetry: oc.input(threadTarget).output(ThreadTelemetrySchema),
     messages: oc
       .input(
         threadTarget.safeExtend({

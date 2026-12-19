@@ -1,3 +1,20 @@
+import type {
+  AdapterContext,
+  AgentRunRequest,
+  AgentRuntime,
+  AgentRuntimeEvent,
+  AgentSteeringMessage,
+  AgentUsage,
+  ModelCallObserver,
+} from "@designpod/adapter-kit";
+import { ModelAccountError, ModelOutputError, TransientModelError } from "@designpod/adapter-kit";
+import {
+  MISSING_TOOL_FINAL_RESPONSE_ERROR,
+  MODEL_IMAGE_INPUT_ERROR,
+  MODEL_OUTPUT_CUT_ERROR,
+  modelFallbackFailure,
+} from "@designpod/core";
+import { getLogger } from "@designpod/logging";
 import type { AgentToolResult } from "@earendil-works/pi-agent-core";
 import { Agent } from "@earendil-works/pi-agent-core";
 import type {
@@ -9,27 +26,6 @@ import type {
   Model,
 } from "@earendil-works/pi-ai";
 import { validateToolArguments } from "@earendil-works/pi-ai";
-import type {
-  AdapterContext,
-  AgentRunRequest,
-  AgentRuntime,
-  AgentRuntimeEvent,
-  AgentSteeringMessage,
-  AgentUsage,
-  ModelCallObserver,
-} from "@designpod/adapter-kit";
-import {
-  ModelAccountError,
-  ModelOutputError,
-  TransientModelError,
-} from "@designpod/adapter-kit";
-import {
-  MISSING_TOOL_FINAL_RESPONSE_ERROR,
-  MODEL_IMAGE_INPUT_ERROR,
-  MODEL_OUTPUT_CUT_ERROR,
-  modelFallbackFailure,
-} from "@designpod/core";
-import { getLogger } from "@designpod/logging";
 import {
   isTerminatingReplyResult,
   terminatingReplyText,
@@ -64,6 +60,7 @@ import {
   unresolvedTurnCheckpointCalls,
   withoutSavedMeetingResult,
 } from "../../runs/turn/turn-checkpoint.js";
+import { computeContextBreakdown } from "../context/context-breakdown.js";
 import { neutralizeSpeakerLabels } from "../context/history-speakers.js";
 import type { RuntimeContextDecision } from "../context/runtime-context.js";
 import { createRuntimeContextPolicy } from "../context/runtime-context.js";
@@ -460,10 +457,52 @@ export class PiAgentRuntime implements AgentRuntime {
           sentContext = { context: prepared, sourceLength: ctx.messages.length };
           return withLeadingUser(prepared);
         };
+        const toolExecutionStartedAt = new Map<string, number>();
+        let pendingToolDurationMs = 0;
         const usageHooks = {
           prepareContext,
           imageTokens: estimatePiImageTokens,
           recordUsage: request.onUsage,
+          buildStepTelemetry: (
+            preparedContext: Context,
+            usedModel: Model<Api>,
+            usage: AgentUsage,
+            timing: {
+              ttftMs: number | null;
+              modelDurationMs: number;
+              tokensPerSec: number | null;
+              streaming: boolean;
+            },
+          ) => {
+            const drainedToolDurationMs = pendingToolDurationMs;
+            pendingToolDurationMs = 0;
+            const hasPromptCounts =
+              usage.inputTokens !== null ||
+              (usage.cacheReadTokens !== undefined && usage.cacheReadTokens !== null) ||
+              (usage.cacheWriteTokens !== undefined && usage.cacheWriteTokens !== null);
+            const actualPromptTokens = hasPromptCounts
+              ? (usage.inputTokens ?? 0) +
+                (usage.cacheReadTokens ?? 0) +
+                (usage.cacheWriteTokens ?? 0)
+              : null;
+            const breakdown = computeContextBreakdown({
+              systemPrompt: preparedContext.systemPrompt,
+              tools: preparedContext.tools,
+              messages: preparedContext.messages,
+              instructionSegments: request.instructionSegments,
+              imageTokens: estimatePiImageTokens,
+              actualPromptTokens,
+            });
+            return {
+              contextWindow: request.model.contextWindow ?? usedModel.contextWindow ?? null,
+              ttftMs: timing.ttftMs,
+              modelDurationMs: timing.modelDurationMs,
+              toolDurationMs: drainedToolDurationMs,
+              tokensPerSec: timing.tokensPerSec,
+              streaming: timing.streaming,
+              breakdown,
+            };
+          },
           onUsage: (usage: AgentUsage) => {
             contextPolicy.onUsage(usage);
             const decision = contextPolicy.getDecision();
@@ -892,6 +931,13 @@ export class PiAgentRuntime implements AgentRuntime {
         // it counts as the final reply, including when the completed message omits it.
         let streamedBeforePendingFinal = 0;
         agent.subscribe(async (event, turnSignal) => {
+          if (event.type === "tool_execution_end") {
+            const startedAt = toolExecutionStartedAt.get(event.toolCallId);
+            if (startedAt !== undefined) {
+              toolExecutionStartedAt.delete(event.toolCallId);
+              pendingToolDurationMs += Math.max(0, Date.now() - startedAt);
+            }
+          }
           if (event.type === "tool_execution_end" && isTerminatingReplyResult(event.result)) {
             terminatedReply = terminatingReplyText(event.result) ?? terminatedReply;
           }
@@ -931,6 +977,7 @@ export class PiAgentRuntime implements AgentRuntime {
             // Pi 1.6+ still emits start/end for trailing calls after abort so it can record
             // "Operation aborted"; skip activity and counting for calls that will not execute.
             if (turnSignal?.aborted || host.toolCallBudget.exceeded) return;
+            toolExecutionStartedAt.set(event.toolCallId, Date.now());
             toolCalls += 1;
             const step = describeToolActivity(event.toolName, event.args, (name) =>
               toolsByAgentName.get(name),
@@ -993,6 +1040,7 @@ export class PiAgentRuntime implements AgentRuntime {
                     host.agentNamespace ?? "main",
                     rawCallId,
                   ]);
+                  let emittedPreviewNow = false;
                   if (!emittedToolPreviews.has(executionId)) {
                     const preview = extractStreamableLoomCardPreview(
                       block.name,
@@ -1002,6 +1050,7 @@ export class PiAgentRuntime implements AgentRuntime {
                     if (preview) {
                       emittedToolPreviews.add(executionId);
                       lastToolPreviewDeltaAt.set(executionId, Date.now());
+                      emittedPreviewNow = true;
                       queue.push({
                         type: "tool_preview",
                         name: block.name,
@@ -1009,10 +1058,16 @@ export class PiAgentRuntime implements AgentRuntime {
                         executionId,
                       });
                     }
-                  } else {
+                  }
+                  if (
+                    !emittedPreviewNow &&
+                    (emittedToolPreviews.has(executionId) ||
+                      block.name === "loom_whiteboard" ||
+                      block.name === "use_tool")
+                  ) {
                     const now = Date.now();
                     const prevAt = lastToolPreviewDeltaAt.get(executionId) ?? 0;
-                    if (now - prevAt >= 320) {
+                    if (now - prevAt >= 260) {
                       const delta = extractStreamingLoomCardDelta(
                         block.name,
                         block.arguments as Record<string, unknown>,

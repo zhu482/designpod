@@ -9,23 +9,20 @@ import type {
   ProjectFileCanvasAddOptions,
   ProjectFileDragPayload,
   StoryboardAsset,
-  WorkflowCanvasRun,
-  WorkflowResultArtifact,
-  WorkflowResultInteractionResponse,
-  WorkflowResultSyncDetail,
+  VideoCameraMoveId,
+  VideoCameraShot,
 } from "@designpod/canvas-contracts";
 import {
   canvasArtifactProjection,
   dispatchLoomToast,
+  extractLeadingMarkdownHeading,
   humanizeErrorMessage,
   PROJECT_FILE_ADD_TO_CANVAS_EVENT,
   PROJECT_LAYOUT,
   parseProjectFileDragPayload,
   projectLayoutPath,
   STORYBOARD_ASSETS_STATE_KEY,
-  WORKFLOW_RESULT_SYNC_EVENT,
   withCanvasResultHistory,
-  workflowResultSupportsSurface,
 } from "@designpod/canvas-contracts";
 import {
   CREATION_ORIGIN_X,
@@ -39,7 +36,6 @@ import {
   placeBatchCardsInGrid,
   resolveCanvasCardDefaultSize,
 } from "@designpod/canvas-contracts/canvas-layout";
-import type { WorkflowEditorConfig } from "@designpod/workbench-core";
 import type { Node as FlowNode } from "@xyflow/react";
 import {
   BookOpen,
@@ -67,15 +63,12 @@ import {
   X,
 } from "lucide-react";
 import React from "react";
-// 回主页要用的路由与图标（画布顶栏的返回入口）
-import type { CanvasWorkflowPendingRequest } from "./CanvasWorkbenchSurface";
 import { IpHand, IpMinus, IpPlus, IpPointer, IpTidy } from "./icons/ip";
 import { localizeDaemonMessage } from "./locales/daemon-messages";
 import { canvasAddNodeChrome } from "./locales/node-catalog";
 import { workbenchShell } from "./locales/workbench-shell";
 import { workbenchShellExtra } from "./locales/workbench-shell-extra";
 import type {
-  AgentTaskDisplay,
   CanvasArtifactGenerationResult,
   CanvasTextGenerationResult,
 } from "./platform/agent-bridge";
@@ -86,12 +79,10 @@ import {
 } from "./platform/agent-bridge";
 import {
   getCanvasHostContext,
-  platformFetch,
   projectApiFetch,
   projectFetch,
   projectFileUrl,
 } from "./platform/api-base";
-import type { TextDocumentChange } from "./platform/artifact-bridge";
 import {
   useCanvasFlush,
   useCanvasHistory,
@@ -102,7 +93,6 @@ import { emitLoomCanvasEvent, onLoomCanvasEvent } from "./platform/canvas-event-
 import { uploadCanvasAttachment } from "./platform/canvas-file-upload";
 import { getCanvasActiveLocale, useCanvasLocale } from "./platform/canvas-locale";
 import { notifyCanvasToast } from "./platform/canvas-toast";
-import { ClipEditorHostContext } from "./platform/clip-editor-host";
 import {
   getCanvasMediaSnapshot,
   refreshCanvasMediaCatalog,
@@ -121,7 +111,6 @@ import { CanvasAddNodeMenu } from "./workbench/CanvasAddNodeMenu";
 import type { CanvasFormCardNode, CanvasFormWiredInput } from "./workbench/CanvasFormCard";
 import type { CanvasWorkflowFlowInstance } from "./workbench/CanvasWorkflowFlowFrame";
 import { CanvasWorkflowPicker, WorkflowDockIcon } from "./workbench/CanvasWorkflowPicker";
-import { ClipCanvasNode } from "./workbench/ClipCanvasNode";
 import type { CanvasArtifactLaunchRequest } from "./workbench/canvas-artifact";
 import { isCanvasArtifactFile, projectFileArtifactDescriptor } from "./workbench/canvas-artifact";
 import type { CanvasChildPlacementScene } from "./workbench/canvas-child-placement";
@@ -240,37 +229,22 @@ import type {
   VisualResolution,
 } from "./workbench/model/canvas-domain";
 import {
-  applyCanvasTextDocumentChange,
   canvasTextDocumentPath,
   canvasTextPatchWithCopyOnWrite,
   normalizeCanvasProjectFilePath,
   shareCanvasTextForDuplicate,
 } from "./workbench/model/canvas-text-files";
-import type {
-  ImageTask,
-  NativeMediaTask,
-  PendingWorkflowGeneration,
-} from "./workbench/model/workbench-model";
+import type { ImageTask, NativeMediaTask } from "./workbench/model/workbench-model";
 import {
   backendStyleId,
-  deliveryPendingHasMaterialized,
-  genericWorkflowAgentBinding,
   matchesNativeMediaTask,
   nativeMediaTaskAsImageTask,
   normalizeTaskDrafts,
   sameViewportValue,
-  workflowInitialPendingNodeId,
-  workflowPendingArtifactPosition,
-  workflowRegenerationPendingNodeId,
 } from "./workbench/model/workbench-model";
 import { recoverNativeImageOutput } from "./workbench/native-media-recovery";
 import type { CanvasPresentationGenerationLaunchRequest } from "./workbench/presentation-generation-launch";
 import { createPresentationGenerationTask } from "./workbench/presentation-generation-launch";
-import {
-  isPendingReportStoryboard,
-  prepareReportStoryboards,
-  submitReportStoryboards,
-} from "./workbench/report-storyboard-handoff";
 import { storyboardGroupId } from "./workbench/StoryboardAssetGroupNode";
 import { StoryboardRelationOverlay } from "./workbench/StoryboardRelationOverlay";
 import {
@@ -320,26 +294,6 @@ import {
   visualModelToNativeMediaModel,
 } from "./workbench/visual-model-routing";
 import { HTML_PAGE_CARD_SIZE } from "./workbench/visual-node-size";
-import { materializedWorkflowArtifactLineage } from "./workbench/workflow-artifact-lineage";
-import type { WorkflowResultPosition } from "./workbench/workflow-result-layout";
-import {
-  resolveWorkflowBranchPosition,
-  resolveWorkflowResultPositions,
-  WORKFLOW_RESULT_FALLBACK_ORIGIN,
-} from "./workbench/workflow-result-layout";
-import type { WorkflowRunGroupLayout } from "./workbench/workflow-run-group";
-import {
-  activeWorkflowGroups,
-  arrangeWorkflowMembers,
-  dismissedWorkflowNodeIds,
-  reconcileWorkflowGroups,
-  workflowGroupMoves,
-  workflowGroupRuns,
-  workflowNodeOwners,
-  workflowQuestionNodeId,
-  workflowRunConnections,
-  workflowRunGroupId,
-} from "./workbench/workflow-run-group";
 import { buildSpreadWorkflowFlow } from "./workbench/workflow-to-canvas";
 import type {
   CanvasBasicNode,
@@ -357,7 +311,6 @@ import type {
   InstanceKind,
   WorkbenchImage,
   WorkbenchPromptCard,
-  WorkflowStageInteraction,
 } from "./workbench/XyFlowCanvas";
 import {
   articleNodeId,
@@ -365,8 +318,6 @@ import {
   buildCardNode,
   buildImageGroupNode,
   buildImageNode,
-  buildWorkflowPendingNode,
-  buildWorkflowStageNode,
   createCanvasArtifactNode,
   creativeNodeId,
   evaluationNodeId,
@@ -381,17 +332,12 @@ import {
   TEXT_CARD_DEFAULT_HEIGHT,
   TEXT_CARD_DEFAULT_WIDTH,
   topicNodeId,
-  workflowResultItemHandleId,
-  workflowStageNodeId,
   XyFlowCanvas,
 } from "./workbench/XyFlowCanvas";
 
 // 团队知识库管理台。整页体量不小且不是主路径，懒加载，别拖慢画布首屏。
 
 type Viewport = CanvasViewport;
-
-const EMPTY_WORKFLOW_RUNS: WorkflowCanvasRun[] = [];
-const CANVAS_WORKFLOW_AGENT_TERMINAL_EVENT = "loom:canvas-workflow-agent-terminal";
 
 /**
  * A direct delivery is materialized by the daemon, so its loader has to use
@@ -577,7 +523,6 @@ function ToolIcon({
   return <MessageCircle {...p} />;
 }
 
-const EMPTY_WORKFLOW_ARTIFACTS: WorkflowResultArtifact[] = [];
 const INITIAL_CANVAS_VIEWPORT: Viewport = { x: 0, y: 0, scale: 1 };
 
 /** Camera saves must not rebuild FlowHome's business nodes and editors. */
@@ -657,10 +602,6 @@ function ProductionCanvasViewToolbar({
 }
 
 function FlowHome({
-  workflowRuns: allWorkflowRuns = EMPTY_WORKFLOW_RUNS,
-  workflowRunsError,
-  workflowArtifacts,
-  onWorkflowArtifactsRefresh,
   projectPath,
   defaultVisualModel,
   instances,
@@ -677,7 +618,6 @@ function FlowHome({
   setEdges,
   taskDrafts,
   setTaskDrafts,
-  workflowPendingRequest,
   nodeCreationRequest,
   onNodeCreationConsumed,
   artifactLaunchRequest,
@@ -686,15 +626,10 @@ function FlowHome({
   onImageGenerationLaunchConsumed,
   presentationGenerationLaunchRequest,
   onPresentationGenerationLaunchConsumed,
-  textDocumentChange,
   textGenerationResults,
   artifactGenerationResults,
   artifactGenerationProgress,
 }: {
-  workflowRuns?: WorkflowCanvasRun[];
-  workflowRunsError?: string;
-  workflowArtifacts: WorkflowResultArtifact[];
-  onWorkflowArtifactsRefresh?: () => Promise<void> | void;
   projectPath: string;
   defaultVisualModel: VisualModel;
   instances: CanvasInstance[];
@@ -711,7 +646,6 @@ function FlowHome({
   setEdges: React.Dispatch<React.SetStateAction<CanvasEdge[]>>;
   taskDrafts: TaskDrafts;
   setTaskDrafts: React.Dispatch<React.SetStateAction<TaskDrafts>>;
-  workflowPendingRequest?: CanvasWorkflowPendingRequest | null;
   nodeCreationRequest?: CanvasNodeCreationRequest | null;
   onNodeCreationConsumed?: (nonce: string, nodeId: string) => void;
   artifactLaunchRequest?: CanvasArtifactLaunchRequest | null;
@@ -720,7 +654,6 @@ function FlowHome({
   onImageGenerationLaunchConsumed?: (nonce: string) => void;
   presentationGenerationLaunchRequest?: CanvasPresentationGenerationLaunchRequest | null;
   onPresentationGenerationLaunchConsumed?: (nonce: string) => void;
-  textDocumentChange?: TextDocumentChange | null;
   textGenerationResults?: CanvasTextGenerationResult[];
   artifactGenerationResults?: CanvasArtifactGenerationResult[];
   artifactGenerationProgress?: CanvasArtifactGenerationResult[];
@@ -734,14 +667,6 @@ function FlowHome({
   const flushCanvas = useCanvasFlush();
   const submitMedia = useCanvasMediaSubmission();
   const getCanvasSnapshot = useCanvasSnapshot();
-  const [storedWorkflowGroups, setWorkflowGroups] = useCanvasState<
-    Record<string, WorkflowRunGroupLayout>
-  >("workbenchWorkflowRunGroups", {});
-  const workflowRuns = React.useMemo(() => workflowGroupRuns(allWorkflowRuns), [allWorkflowRuns]);
-  const workflowGroups = React.useMemo(
-    () => activeWorkflowGroups(storedWorkflowGroups, workflowRuns),
-    [storedWorkflowGroups, workflowRuns],
-  );
   const [organizationGroups, setOrganizationGroups] = useCanvasState<OrganizationGroup[]>(
     "workbenchOrganizationGroups",
     [],
@@ -770,18 +695,6 @@ function FlowHome({
     setImages,
     edges,
   });
-  const [dismissedWorkflowResults, setDismissedWorkflowResults] = useCanvasState<
-    Record<string, boolean>
-  >("dismissedWorkflowResults", {});
-  const removeWorkflowResult = React.useCallback(
-    (resultId: string) => {
-      history.run(() =>
-        setDismissedWorkflowResults((current) => ({ ...current, [resultId]: true })),
-      );
-    },
-    [history, setDismissedWorkflowResults],
-  );
-  const clipEditorHost = React.useContext(ClipEditorHostContext);
   const renderPopover = requireCanvasPopoverRenderer(uiHost);
   const [sendingId, setSendingId] = React.useState("");
   const imageSubmissionLocksRef = React.useRef(new Set<string>());
@@ -853,12 +766,19 @@ function FlowHome({
       const next = current.map((node) => {
         const source = node.storyboardVideoSource;
         if (!source) return node;
+        // Respect user overrides when the user explicitly supplied external URLs or swapped frames.
+        if (node.videoFirstFrameUrl || node.videoLastFrameUrl || node.videoFramesSwapped) {
+          return node;
+        }
         const shot = current
           .find((n) => n.id === source.storyboardId)
           ?.storyboard?.shots.find((s) => s.id === source.shotId);
-        const mode = shot?.tailFrame ? ("firstlast" as const) : ("i2v" as const);
-        const first = shot && selectedStoryboardShotImage(shot, images);
-        const last = shot?.tailFrame && selectedStoryboardShotImage(shot.tailFrame, images);
+        if (!shot) return node;
+        const first = selectedStoryboardShotImage(shot, images);
+        const last = shot.tailFrame
+          ? selectedStoryboardShotImage(shot.tailFrame, images)
+          : undefined;
+        const mode = last ? ("firstlast" as const) : ("i2v" as const);
         const frames = first
           ? [first, ...(last ? [last] : [])].map((image, index) => ({
               sourceNodeId: image.id,
@@ -878,8 +798,6 @@ function FlowHome({
           ...node,
           videoMode: mode,
           storyboardVideoFrames: frames,
-          videoFirstFrameUrl: undefined,
-          videoLastFrameUrl: undefined,
         };
       });
       return changed ? next : current;
@@ -976,15 +894,6 @@ function FlowHome({
   }, [legacyArtifactKey, setBasicNodes]);
 
   React.useEffect(() => {
-    if (!textDocumentChange) return;
-    setBasicNodes((nodes) => {
-      const next = applyCanvasTextDocumentChange(nodes, textDocumentChange);
-      if (next !== nodes) basicNodesRef.current = next;
-      return next;
-    });
-  }, [setBasicNodes, textDocumentChange]);
-
-  React.useEffect(() => {
     if (!textGenerationResults?.length) return;
     setBasicNodes((nodes) => applyCanvasTextGenerationResults(nodes, textGenerationResults));
   }, [setBasicNodes, textGenerationResults]);
@@ -1026,13 +935,6 @@ function FlowHome({
       }),
     );
   }, [artifactGenerationResults, setBasicNodes]);
-  const [workflowArtifactBusyId, setWorkflowArtifactBusyId] = React.useState("");
-  const [workflowStagePositions, setWorkflowStagePositions] = useCanvasState<
-    Record<string, WorkflowResultPosition>
-  >("workbenchWorkflowStagePositionsV2", {});
-  const [pendingWorkflowGenerations, setPendingWorkflowGenerations] = React.useState<
-    Record<string, PendingWorkflowGeneration>
-  >({});
   const [imageEditorSaving, setImageEditorSaving] = React.useState(false);
   const [canvasTool, setCanvasTool] = React.useState<CanvasInteractionMode>("pointer");
   React.useEffect(() => {
@@ -1077,12 +979,7 @@ function FlowHome({
                   ...(targetTitle ? { title: targetTitle } : {}),
                   projectFilePath: targetPath,
                   ...(basicKind === "sketch" ? { sketchPending: false } : {}),
-                  ...(basicKind === "text"
-                    ? {
-                        textEntryMode: "edit" as const,
-                        ...(targetText !== undefined ? { text: targetText } : {}),
-                      }
-                    : {}),
+                  ...(basicKind === "text" && targetText !== undefined ? { text: targetText } : {}),
                 }
               : node;
           setBasicNodes((current) => (Array.isArray(current) ? current : []).map(patchNode));
@@ -1235,7 +1132,6 @@ function FlowHome({
                 detail.title?.trim() ||
                 (getCanvasActiveLocale() === "en" ? "Webpage summary" : "网页摘要"),
               text: detail.text!,
-              textEntryMode: "edit",
             }
           : node;
       setBasicNodes((current) => (Array.isArray(current) ? current : []).map(patchNode));
@@ -1421,14 +1317,11 @@ function FlowHome({
   // Sync document detail-editor saves back onto any linked text card on the canvas in real time.
   React.useEffect(() => {
     return onLoomCanvasEvent("loom:document-saved", (detail) => {
+      if (detail?.origin === "card") return;
       const savedPath = normalizeCanvasProjectFilePath(detail?.path);
       if (!savedPath || typeof detail?.markdown !== "string") return;
       const markdown = detail.markdown;
-      const rawH1 = /^#\s+([^\n]+)/.exec(markdown.trim())?.[1]?.trim();
-      const leadingH1 =
-        rawH1 && !/^(canvas-)?basic-(text|sketch|page|storyboard|video)-[a-z0-9-]+$/i.test(rawH1)
-          ? rawH1
-          : undefined;
+      const leadingH1 = extractLeadingMarkdownHeading(markdown, 1);
       let changed = false;
       const updateNode = (node: CanvasBasicNode): CanvasBasicNode => {
         if (node.kind !== "text") return node;
@@ -1439,7 +1332,6 @@ function FlowHome({
           ...node,
           text: markdown,
           ...(leadingH1 ? { title: leadingH1 } : {}),
-          textEntryMode: "edit",
         };
       };
       const next = basicNodesRef.current.map(updateNode);
@@ -1568,7 +1460,6 @@ function FlowHome({
   const productPositionsRef = React.useRef<Record<string, { x: number; y: number }>>({});
   const articlePositionsRef = React.useRef<Record<string, { x: number; y: number }>>({});
   const evaluationPositionsRef = React.useRef<Record<string, { x: number; y: number }>>({});
-  const workflowStagePositionsRef = React.useRef<Record<string, WorkflowResultPosition>>({});
   // Legacy per-image toast timers removed; global toast owns dismissal.
   const finalizingImageTasksRef = React.useRef(new Set<string>());
   // 终态任务在 state 移除落盘前可能被下一次轮询再次看到。仅靠 finalizing 锁只能防并发，
@@ -1614,7 +1505,6 @@ function FlowHome({
   promptCardsRef.current = Array.isArray(promptCards) ? promptCards : [];
   imageGroupsRef.current = Array.isArray(imageGroups) ? imageGroups : [];
   edgesRef.current = Array.isArray(edges) ? edges : [];
-  workflowStagePositionsRef.current = workflowStagePositions || {};
 
   // A canvas edge is also a data dependency: every project-backed output on
   // the source side becomes an input attachment on the target side. Deriving
@@ -1809,39 +1699,6 @@ function FlowHome({
     if (imagesChanged) setImages(normalizedImages);
   }, [imageGroups, images, setImageGroups, setImages]);
 
-  const resolvedWorkflowArtifactPositions = React.useMemo(() => {
-    const savedByArtifactId = Object.fromEntries(
-      workflowArtifacts.flatMap((artifact) => {
-        const saved = workflowStagePositions[workflowStageNodeId(artifact.id)];
-        return saved ? [[artifact.id, saved] as const] : [];
-      }),
-    );
-    const rootPositions = Object.fromEntries(
-      instances.map((instance) => [instance.id, { x: instance.x, y: instance.y }]),
-    );
-    return resolveWorkflowResultPositions(workflowArtifacts, savedByArtifactId, rootPositions);
-  }, [instances, workflowArtifacts, workflowStagePositions]);
-
-  // Seed every generated position into canvas persistence once. Manual drags
-  // overwrite the same entry later, so refreshes restore the user's layout
-  // without triggering a viewport reset or a second auto-layout pass.
-  React.useEffect(() => {
-    if (workflowArtifacts.length === 0) return;
-    setWorkflowStagePositions((current) => {
-      let changed = false;
-      const next = { ...(current || {}) };
-      for (const artifact of workflowArtifacts) {
-        const nodeId = workflowStageNodeId(artifact.id);
-        if (next[nodeId]) continue;
-        const position = resolvedWorkflowArtifactPositions[artifact.id];
-        if (!position) continue;
-        next[nodeId] = position;
-        changed = true;
-      }
-      return changed ? next : current;
-    });
-  }, [resolvedWorkflowArtifactPositions, setWorkflowStagePositions, workflowArtifacts]);
-
   // 空格按住临时切抓手，V / H 切换指针与抓手；输入焦点内（如左侧聊天框、卡片编辑器）绝不拦截
   React.useEffect(() => {
     const isEditableTarget = (target: EventTarget | null) => {
@@ -1941,16 +1798,6 @@ function FlowHome({
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, []);
-
-  const refreshWorkflowArtifacts = useEffectEvent(async () => {
-    try {
-      await onWorkflowArtifactsRefresh?.();
-    } catch {
-      // The host keeps the last confirmed projection and its normal poll will
-      // retry. A refresh failure must not turn a successful interaction into
-      // a false operation failure.
-    }
-  });
 
   /**
    * Home image mode lands here instead of starting an Agent chat run.
@@ -2078,472 +1925,6 @@ function FlowHome({
     return () => window.clearTimeout(timer);
   }, [consumePresentationGenerationLaunch, presentationGenerationLaunchRequest, projectPath]);
 
-  React.useEffect(() => {
-    const pending = Object.values(pendingWorkflowGenerations).filter(
-      (item) => item.workflowRunId && !item.error,
-    );
-    if (!pending.length) return;
-    let disposed = false;
-    let loading = false;
-    const refresh = async () => {
-      if (loading) return;
-      loading = true;
-      try {
-        for (const runId of new Set(pending.map((item) => item.workflowRunId!))) {
-          const response = await platformFetch(
-            `/api/workflow-graph-runs/${encodeURIComponent(runId)}`,
-          );
-          if (!response.ok || disposed) continue;
-          const state = (await response.json()) as {
-            steps?: Array<{ id: string; status: string; error?: { message?: string } }>;
-            execution?: { error?: string };
-          };
-          if (disposed) return;
-          for (const item of pending.filter((candidate) => candidate.workflowRunId === runId)) {
-            const step = state.steps?.find((candidate) => candidate.id === item.stepRunId);
-            const error =
-              state.execution?.error ||
-              (step?.status === "failed"
-                ? step.error?.message || shell.workflow.stepFailed
-                : step?.status === "cancelled"
-                  ? shell.workflow.stopped
-                  : "");
-            if (error)
-              setPendingWorkflowGenerations((current) =>
-                current[item.stepRunId]
-                  ? { ...current, [item.stepRunId]: { ...current[item.stepRunId]!, error } }
-                  : current,
-              );
-          }
-        }
-        if (!disposed) await refreshWorkflowArtifacts();
-      } catch {
-        /* Read-only recovery: a disconnected view cannot fail a run. */
-      } finally {
-        loading = false;
-      }
-    };
-    void refresh();
-    const timer = window.setInterval(() => void refresh(), 2000);
-    return () => {
-      disposed = true;
-      window.clearInterval(timer);
-    };
-  }, [pendingWorkflowGenerations]);
-
-  React.useEffect(() => {
-    const receiveAgentTerminal = (event: Event) => {
-      const detail = (
-        event as CustomEvent<{
-          stepRunId?: string;
-          ok?: boolean;
-          artifactCanvasNodeId?: string;
-          message?: string;
-        }>
-      ).detail;
-      if (!detail?.stepRunId) return;
-      if (detail.ok) {
-        // The host has committed Agent output back to the graph runtime. Pull
-        // immediately instead of making the user wait for the 2s poll.
-        if (detail.artifactCanvasNodeId) {
-          setPendingWorkflowGenerations((current) => {
-            const pending = current[detail.stepRunId!];
-            return pending
-              ? {
-                  ...current,
-                  [detail.stepRunId!]: {
-                    ...pending,
-                    artifactCanvasNodeId: detail.artifactCanvasNodeId,
-                  },
-                }
-              : current;
-          });
-        }
-        void refreshWorkflowArtifacts();
-        return;
-      }
-      // Keep a visible failed card instead of silently deleting the loader.
-      // The user can retry from the source result while retaining evidence of
-      // why this branch did not materialize.
-      setPendingWorkflowGenerations((current) => {
-        if (!current[detail.stepRunId!]) return current;
-        return {
-          ...current,
-          [detail.stepRunId!]: {
-            ...current[detail.stepRunId!]!,
-            error: detail.message || shell.workflow.saveFailed,
-          },
-        };
-      });
-    };
-    window.addEventListener(CANVAS_WORKFLOW_AGENT_TERMINAL_EVENT, receiveAgentTerminal);
-    return () =>
-      window.removeEventListener(CANVAS_WORKFLOW_AGENT_TERMINAL_EVENT, receiveAgentTerminal);
-  }, []);
-
-  React.useEffect(() => {
-    const completedResults = Object.values(pendingWorkflowGenerations).flatMap((pending) => {
-      const artifact = workflowArtifacts.find(
-        (candidate) => candidate.sourceStepRunId === pending.stepRunId,
-      );
-      return artifact ? [{ pending, artifact }] : [];
-    });
-    const completedDeliveries = Object.values(pendingWorkflowGenerations).flatMap((pending) => {
-      const node = basicNodes.find(
-        (candidate) =>
-          (pending.artifactCanvasNodeId && candidate.id === pending.artifactCanvasNodeId) ||
-          candidate.source?.agentStepRunId === pending.stepRunId ||
-          (pending.baselineCanvasNodeIds?.includes(candidate.id) === false &&
-            candidate.source?.resultId === pending.sourceArtifactId),
-      );
-      return node ? [{ pending, node }] : [];
-    });
-    if (completedResults.length === 0 && completedDeliveries.length === 0) return;
-
-    // The final result replaces its loading card at the exact same location.
-    // This keeps both the selected-item edge and the user's viewport stable.
-    setWorkflowStagePositions((current) => {
-      const next = { ...(current || {}) };
-      for (const { pending, artifact } of completedResults) {
-        next[workflowStageNodeId(artifact.id)] = pending.position;
-      }
-      return next;
-    });
-    if (completedDeliveries.length > 0) {
-      setBasicNodes((current) =>
-        current.map((node) => {
-          const completed = completedDeliveries.find((item) => item.node.id === node.id);
-          return completed
-            ? { ...node, x: completed.pending.position.x, y: completed.pending.position.y }
-            : node;
-        }),
-      );
-    }
-    setPendingWorkflowGenerations((current) => {
-      const next = { ...current };
-      for (const { pending } of completedResults) delete next[pending.stepRunId];
-      for (const { pending } of completedDeliveries) delete next[pending.stepRunId];
-      return next;
-    });
-  }, [
-    basicNodes,
-    pendingWorkflowGenerations,
-    setBasicNodes,
-    setWorkflowStagePositions,
-    workflowArtifacts,
-  ]);
-
-  React.useEffect(() => {
-    if (!workflowPendingRequest || workflowPendingRequest.mode === "delivery") return;
-    const artifact = workflowArtifacts.find(
-      (candidate) =>
-        candidate.workflowRunId === workflowPendingRequest.runId &&
-        candidate.sourceStepRunId === workflowPendingRequest.stepRunId,
-    );
-    if (!artifact) return;
-
-    // The first materialized result takes over the loading card's exact slot.
-    // Copying a dragged pending position is important: a result appearing must
-    // never snap the user's canvas back to the default origin.
-    const pendingId = workflowInitialPendingNodeId(workflowPendingRequest.stepRunId);
-    const resultId = workflowStageNodeId(artifact.id);
-    setWorkflowStagePositions((current) => {
-      const source = current || {};
-      if (source[resultId]) return current;
-      const next = {
-        ...source,
-        [resultId]: source[pendingId] ?? WORKFLOW_RESULT_FALLBACK_ORIGIN,
-      };
-      delete next[pendingId];
-      return next;
-    });
-  }, [setWorkflowStagePositions, workflowArtifacts, workflowPendingRequest]);
-
-  React.useEffect(() => {
-    if (
-      !workflowPendingRequest ||
-      workflowPendingRequest.mode !== "delivery" ||
-      !workflowPendingRequest.artifactCanvasNodeId
-    )
-      return;
-    const pendingId = workflowInitialPendingNodeId(workflowPendingRequest.stepRunId);
-    const pendingPosition = workflowStagePositionsRef.current[pendingId];
-    if (!pendingPosition) return;
-    const artifactId = workflowPendingRequest.artifactCanvasNodeId;
-    if (!basicNodes.some((node) => node.id === artifactId)) return;
-
-    // A user may drag a loading card while the Agent is still running. Once
-    // the daemon's durable card arrives, retain that intentional placement and
-    // then discard the temporary-position key.
-    setBasicNodes((current) =>
-      current.map((node) =>
-        node.id === artifactId && (node.x !== pendingPosition.x || node.y !== pendingPosition.y)
-          ? { ...node, x: pendingPosition.x, y: pendingPosition.y }
-          : node,
-      ),
-    );
-    setWorkflowStagePositions((current) => {
-      const next = { ...(current || {}) };
-      delete next[pendingId];
-      return next;
-    });
-  }, [basicNodes, setBasicNodes, setWorkflowStagePositions, workflowPendingRequest]);
-
-  const interactWithWorkflowArtifact = useEffectEvent(
-    async (artifact: WorkflowResultArtifact, interaction: WorkflowStageInteraction) => {
-      setWorkflowArtifactBusyId(artifact.id);
-      try {
-        const reportDrafts =
-          interaction.actionId === "continue"
-            ? prepareReportStoryboards(
-                artifact,
-                interaction.selectedIds,
-                interaction.feedback,
-                resolvedWorkflowArtifactPositions[artifact.id] ?? { x: 120, y: 120 },
-              )
-            : [];
-        const execution =
-          interaction.actionId === "evaluate" ? uiHost?.getExecutionSnapshot?.() : undefined;
-        if (interaction.actionId === "evaluate" && !execution)
-          throw new Error(shell.workflow.hostMissingEval);
-        const response = await platformFetch(
-          `/api/workflow-results/${encodeURIComponent(artifact.id)}/interactions`,
-          {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              ...interaction,
-              ...(execution ? { execution } : {}),
-              expectedVersion: artifact.version,
-              idempotencyKey: crypto.randomUUID(),
-            }),
-          },
-        );
-        const payload = (await response.json()) as WorkflowResultInteractionResponse & {
-          error?: { message?: string; code?: string };
-        };
-        if (!response.ok || payload.ok === false) {
-          throw new Error(
-            payload.error?.message ||
-              payload.error?.code ||
-              payload.message ||
-              shell.workflow.opFailed,
-          );
-        }
-        if (payload.agentPrompt) {
-          const genericWorkflow = genericWorkflowAgentBinding(
-            payload.runMetadata?.genericWorkflow,
-            artifact.title,
-          );
-          let pendingStepRunId = "";
-          if (genericWorkflow) {
-            const sourcePosition = resolvedWorkflowArtifactPositions[artifact.id] ??
-              workflowStagePositionsRef.current[workflowStageNodeId(artifact.id)] ?? {
-                x: 120,
-                y: 120,
-              };
-            pendingStepRunId = genericWorkflow.stepRunId;
-            setPendingWorkflowGenerations((current) => ({
-              ...current,
-              [genericWorkflow.stepRunId]: {
-                stepRunId: genericWorkflow.stepRunId,
-                workflowRunId: genericWorkflow.runId,
-                sourceArtifactId: artifact.id,
-                selectedIds: [...interaction.selectedIds],
-                title: genericWorkflow.nodeTitle || artifact.title,
-                baselineCanvasNodeIds: basicNodes.map((node) => node.id),
-                position: resolveWorkflowBranchPosition(sourcePosition, [
-                  ...Object.values(resolvedWorkflowArtifactPositions),
-                  ...Object.values(pendingWorkflowGenerations).map(
-                    (candidate) => candidate.position,
-                  ),
-                ]),
-              },
-            }));
-          }
-          try {
-            await submitAgentTask(payload.agentPrompt, {
-              kind: "instruction-card",
-              title: artifact.title,
-              visiblePrompt: payload.visiblePrompt || payload.message || shell.workflow.continue,
-              ...(payload.runMetadata?.workflowBinding
-                ? {
-                    workflowBinding: payload.runMetadata
-                      .workflowBinding as AgentTaskDisplay["workflowBinding"],
-                  }
-                : {}),
-              ...(payload.runMetadata?.runArchive
-                ? { runArchive: payload.runMetadata.runArchive as AgentTaskDisplay["runArchive"] }
-                : {}),
-              ...(genericWorkflow ? { genericWorkflow } : {}),
-              ...(genericWorkflow
-                ? {
-                    taskContext: {
-                      targetLabel: genericWorkflow.nodeTitle,
-                      baseVersionKind: "target-snapshot" as const,
-                      baseVersionSource: JSON.stringify({
-                        workflowRunId: genericWorkflow.runId,
-                        stepRunId: genericWorkflow.stepRunId,
-                        sourceArtifactId: artifact.id,
-                        selectedIds: interaction.selectedIds,
-                        feedback: interaction.feedback,
-                      }),
-                    },
-                  }
-                : {}),
-            });
-          } catch (error) {
-            if (pendingStepRunId) {
-              setPendingWorkflowGenerations((current) => {
-                const next = { ...current };
-                delete next[pendingStepRunId];
-                return next;
-              });
-            }
-            throw error;
-          }
-        }
-        // Only terminal proposal reviews hand off here. Graphs with a configured
-        // successor continue through their existing Agent execution owner above.
-        if (!payload.agentPrompt && payload.state === "completed" && reportDrafts.length) {
-          await submitReportStoryboards(reportDrafts, {
-            read: () => basicNodesRef.current,
-            write: (next) => {
-              basicNodesRef.current = next;
-              setBasicNodes(next);
-            },
-            persist: () => flushCanvas(["workbenchBasicNodes"]),
-            submit: submitAgentTask,
-          });
-        }
-        await refreshWorkflowArtifacts();
-        window.dispatchEvent(
-          new CustomEvent<WorkflowResultSyncDetail>(WORKFLOW_RESULT_SYNC_EVENT, {
-            detail: {
-              projectId: artifact.projectId,
-              resultId: artifact.id,
-              source: "canvas",
-              phase: "committed",
-              selectedIds: interaction.selectedIds,
-              feedback: interaction.feedback,
-            },
-          }),
-        );
-      } finally {
-        setWorkflowArtifactBusyId("");
-      }
-    },
-  );
-
-  // ── 业务链连线：下一张卡连上一张卡（单一真源 = 卡片声明的上游）──────
-  //
-  // 画布上每张派生卡都声明了自己的上游，连线不再按卡片类型各写一套 effect，
-  // 而是从这份上游声明统一派生一套 `chain-` 边：
-  //   载入卡     source = 建档卡(instance.id)
-  //   首结果卡   source = 建档卡（parentResultId 为空时退回）
-  //   下阶段结果卡 source = 上一张结果卡(parentResultId)
-  //   正文卡     source = 最后一张产品句结果卡（无结果时退回建档卡）
-  //
-  // 载入卡就是首结果卡的「载入态」：两者 target 落在同一位置、source 都是建档卡。
-  // 第一份 artifact 落盘后，载入卡消失、结果卡顶上，这条边的 source 不变、
-  // target 换成结果卡——视觉上就是同一条线原地平移接管，不会闪断。
-  const chainEdges = React.useMemo(() => {
-    const list: CanvasEdge[] = [];
-    const push = (source: string, target: string, sourceHandle?: string) => {
-      list.push({
-        id: `chain-${source}-${sourceHandle ?? "group"}-${target}`,
-        source,
-        target,
-        ...(sourceHandle ? { sourceHandle } : {}),
-      });
-    };
-    // 阶段结果卡之间：上一张结果卡 → 下一张结果卡（首张退回建档卡）
-    for (const artifact of workflowArtifacts) {
-      const source = artifact.parentResultId
-        ? workflowStageNodeId(artifact.parentResultId)
-        : artifact.parentNodeId;
-      if (!source) continue;
-      const target = workflowStageNodeId(artifact.id);
-      if (artifact.parentResultId && artifact.parentItemIds?.length) {
-        for (const itemId of artifact.parentItemIds) {
-          push(source, target, workflowResultItemHandleId(itemId));
-        }
-      } else {
-        push(source, target);
-      }
-    }
-    // Regeneration is a real branch from the current result. While the Agent
-    // is running, draw the same lineage that the final artifact will inherit:
-    // item regeneration starts at the subtle child handle; whole-card
-    // regeneration starts at the outer group handle.
-    for (const pending of Object.values(pendingWorkflowGenerations)) {
-      const source = workflowStageNodeId(pending.sourceArtifactId);
-      const target = workflowRegenerationPendingNodeId(pending.stepRunId);
-      if (pending.selectedIds.length > 0) {
-        for (const itemId of pending.selectedIds) {
-          push(source, target, workflowResultItemHandleId(itemId));
-        }
-      } else {
-        push(source, target);
-      }
-    }
-    if (workflowPendingRequest?.parentResultId) {
-      const source = workflowStageNodeId(workflowPendingRequest.parentResultId);
-      const target = workflowInitialPendingNodeId(workflowPendingRequest.stepRunId);
-      if (workflowPendingRequest.parentItemIds?.length) {
-        for (const itemId of workflowPendingRequest.parentItemIds) {
-          push(source, target, workflowResultItemHandleId(itemId));
-        }
-      } else {
-        push(source, target);
-      }
-    }
-    // A confirmed result may materialize as a real editable canvas node.
-    // Keep that deliverable visibly attached to the exact historical result
-    // the user confirmed instead of leaving it as an unrelated loose card.
-    for (const lineage of materializedWorkflowArtifactLineage(basicNodes)) {
-      const source = workflowStageNodeId(lineage.sourceResultId);
-      if (lineage.sourceItemIds.length > 0) {
-        for (const itemId of lineage.sourceItemIds) {
-          push(source, lineage.targetNodeId, workflowResultItemHandleId(itemId));
-        }
-      } else {
-        push(source, lineage.targetNodeId);
-      }
-    }
-    return list;
-  }, [basicNodes, workflowArtifacts, pendingWorkflowGenerations, workflowPendingRequest]);
-
-  React.useEffect(() => {
-    setEdges((current) => {
-      const base = Array.isArray(current) ? current : [];
-      // 业务链边整体由 chainEdges 重建，因此先把旧链边全部剔除：
-      //   chain-*                        当前口径
-      //   workflow-* / pending-*         历史遗留（旧的两套 effect 持久化的）
-      //   auto-* 指向 creative/topic/product/evaluation  更早的遗留
-      // 其余（用户手绘边、视觉下游边 e-*、图片树边）原样保留。
-      const kept = base.filter((edge) => {
-        const id = edge.id;
-        if (id.startsWith("chain-") || id.startsWith("workflow-") || id.startsWith("pending-"))
-          return false;
-        if (id.startsWith("auto-evaluation-")) return false;
-        if (
-          id.startsWith("auto-") &&
-          (edge.target.startsWith("creative-") ||
-            edge.target.startsWith("topic-") ||
-            edge.target.startsWith("product-") ||
-            edge.target.startsWith("evaluation-"))
-        )
-          return false;
-        return true;
-      });
-      const keptIds = new Set(kept.map((edge) => edge.id));
-      const additions = chainEdges.filter((edge) => !keptIds.has(edge.id));
-      const next = [...kept, ...additions];
-      return JSON.stringify(next) === JSON.stringify(base) ? base : next;
-    });
-  }, [chainEdges, setEdges]);
-
   function persistInstances(next: CanvasInstance[]) {
     instancesRef.current = next;
     setInstances(next);
@@ -2639,7 +2020,6 @@ function FlowHome({
     mode: "center" | "ghost" = "center",
     // 走流程链路的卡带上流程 id；不传即默认流程，兼容单流程时的一键添加
     flowId?: string,
-    workflowConfig?: WorkflowEditorConfig,
     requestedPosition?: { x: number; y: number },
   ): string {
     const host = canvasHostRef.current;
@@ -2668,7 +2048,6 @@ function FlowHome({
       x: placed.x,
       y: placed.y,
       ...(flowId ? { flowId } : {}),
-      ...(workflowConfig ? { workflowConfig } : {}),
       // 项目为容器，每张业务卡独立建档：拖入时不继承全局项目路径；
       // 建档由可选业务模块负责，画布只持久化返回的绑定。
     };
@@ -2801,7 +2180,6 @@ function FlowHome({
       y,
       width,
       height,
-      textEntryMode: "edit",
     };
     history.run(() => {
       const next = [...basicNodesRef.current, created];
@@ -3523,7 +2901,6 @@ function FlowHome({
                                   undefined,
                                   "center",
                                   undefined,
-                                  undefined,
                                   position,
                                 )
                               : "";
@@ -3558,7 +2935,7 @@ function FlowHome({
           x: node.position.x,
           y: node.position.y,
         });
-      } else if (node.type === "basicNode") {
+      } else if (node.type === "basicCanvas") {
         const basic = basicNodesRef.current.find((entry) => entry.id === node.id);
         if (!basic) continue;
         if (basic.kind === "video") {
@@ -3610,7 +2987,7 @@ function FlowHome({
 
     const maxRight = selected.reduce(
       (max, node) => Math.max(max, node.position.x + (node.measured?.width ?? node.width ?? 360)),
-      0,
+      Number.NEGATIVE_INFINITY,
     );
     const minY = selected.reduce(
       (min, node) => Math.min(min, node.position.y),
@@ -3621,7 +2998,7 @@ function FlowHome({
       id: newId,
       kind: "clip",
       title: canvasNodeDefaultTitle(canvasLocale, "clip"),
-      x: maxRight + 64,
+      x: Number.isFinite(maxRight) ? maxRight + 64 : 160,
       y: Number.isFinite(minY) ? minY : 160,
       width: 760,
       height: 156,
@@ -3690,13 +3067,17 @@ function FlowHome({
         (linkedVideo?.videoTask?.status === "done" ? linkedVideo.videoTask.path : undefined);
 
       if (linkedVideo && videoPath) {
+        const realDuration =
+          typeof activeRes?.length === "number" && activeRes.length > 0
+            ? activeRes.length
+            : shot.durationSec || CLIP_DEFAULT_MEDIA_DURATION;
         entries.push({
           sourceNodeId: linkedVideo.id,
           kind: "video",
           name: label,
           path: videoPath,
           mimeType: linkedVideo.sourceMime || "video/mp4",
-          duration: shot.durationSec || CLIP_DEFAULT_MEDIA_DURATION,
+          duration: realDuration,
         });
         continue;
       }
@@ -3723,7 +3104,11 @@ function FlowHome({
         ? { width: 720, height: 1280 }
         : ratio === "1:1"
           ? { width: 1080, height: 1080 }
-          : { width: 1280, height: 720 };
+          : ratio === "4:3"
+            ? { width: 1280, height: 960 }
+            : ratio === "3:4"
+              ? { width: 960, height: 1280 }
+              : { width: 1280, height: 720 };
 
     let clipTimeline: import("./workbench/clip-timeline").CanvasClipTimeline = {
       ...createEmptyClipTimeline(),
@@ -3797,12 +3182,9 @@ function FlowHome({
       clipTimeline,
     };
 
-    const edgeSourceId = videoGallery ? videoGallery.id : storyboardNode.id;
-    const edgeSourceHandle = videoGallery
-      ? clipX < videoGallery.x
-        ? "relation-left"
-        : "relation-right"
-      : undefined;
+    // Anchor the persisted edge to the real storyboard node rather than an ephemeral virtual gallery ID.
+    const edgeSourceId = storyboardNode.id;
+    const edgeSourceHandle = undefined;
 
     history.run(() => {
       setBasicNodes((current) => {
@@ -4247,7 +3629,25 @@ function FlowHome({
 
   function removeBasicNodeImpl(id: string) {
     const removed = basicNodesRef.current.find((item) => item.id === id);
-    const next = basicNodesRef.current.filter((item) => item.id !== id);
+    const next = basicNodesRef.current
+      .filter((item) => item.id !== id)
+      .map((item) => {
+        if (
+          removed?.kind !== "video" ||
+          !item.storyboard?.shots.some((shot) => shot.videoNodeId === id)
+        ) {
+          return item;
+        }
+        return {
+          ...item,
+          storyboard: {
+            ...item.storyboard,
+            shots: item.storyboard.shots.map((shot) =>
+              shot.videoNodeId === id ? { ...shot, videoNodeId: undefined } : shot,
+            ),
+          },
+        };
+      });
     basicNodesRef.current = next;
     setBasicNodes(next);
     if (removed) {
@@ -4640,7 +4040,7 @@ function FlowHome({
     const measured = flowApiRef.current?.getMeasuredSizes?.() ?? new Map();
     const boxes: Array<{ id: string; x: number; y: number; width: number; height: number }> = [];
     for (const id of group.memberIds) {
-      const flowNode = groupedWorkflowNodes.find((item) => item.id === id);
+      const flowNode = flowNodes.find((item) => item.id === id);
       if (!flowNode) continue;
       const size = measured.get(id);
       const width =
@@ -4792,13 +4192,6 @@ function FlowHome({
       id: `${source.kind}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
       x: source.x + 36,
       y: source.y + 36,
-      ...(source.workflowConfig
-        ? {
-            workflowConfig: JSON.parse(
-              JSON.stringify(source.workflowConfig),
-            ) as WorkflowEditorConfig,
-          }
-        : {}),
     };
     const sourceDraft = safeTaskDrafts[source.id];
     if (sourceDraft) {
@@ -6074,6 +5467,50 @@ function FlowHome({
         nodes.some((node) => Math.abs(node.x - targetX) < 32 && Math.abs(node.y - targetY) < 32)
       ) {
         targetY += cardHeight + 48;
+      }
+
+      const isImageExport =
+        Boolean(detail.mimeType?.toLowerCase().startsWith("image/")) ||
+        /\.(png|jpe?g|webp)$/i.test(detail.exportedPath);
+      if (isImageExport) {
+        const newImageId = `img-export-${crypto.randomUUID()}`;
+        const newImage: WorkbenchImage = {
+          id: newImageId,
+          name: detail.title || detail.exportedPath.split("/").at(-1) || "Frame Snapshot",
+          path: detail.exportedPath,
+          src: projectFileUrl(detail.exportedPath),
+          x: targetX,
+          y: targetY,
+          width: cardWidth,
+          height: cardHeight,
+          naturalWidth: rawWidth > 20 ? rawWidth : 1280,
+          naturalHeight: rawHeight > 20 ? rawHeight : 720,
+          status: "ready",
+        };
+        history.run(() => {
+          setImages((current) => {
+            const base = Array.isArray(current) ? current : [];
+            const next = [...base, newImage];
+            imagesRef.current = next;
+            return next;
+          });
+          if (sourceNode) {
+            const edgeId = `e-${sourceNode.id}-${newImageId}`;
+            setEdges((current) => {
+              if (
+                current.some((edge) => edge.source === sourceNode.id && edge.target === newImageId)
+              ) {
+                return current;
+              }
+              const next = [...current, { id: edgeId, source: sourceNode.id, target: newImageId }];
+              edgesRef.current = next;
+              return next;
+            });
+          }
+          flowApiRef.current?.activateNode(newImageId);
+        });
+        void flushCanvas(["workbenchImages", "workbenchEdges"]);
+        return;
       }
 
       const exportResultId = `export-${crypto.randomUUID()}`;
@@ -8000,7 +7437,8 @@ function FlowHome({
           [instanceId]: { ...draft, attachments: [...draft.attachments, ...saved] },
         };
       });
-      const showsPreview = saved.some((file) => file.mimeType.startsWith("image/")) &&
+      const showsPreview =
+        saved.some((file) => file.mimeType.startsWith("image/")) &&
         instancesRef.current.some((item) => item.id === instanceId && item.kind === "visual");
       setFeedback((currentFeedback) => ({
         ...currentFeedback,
@@ -8834,10 +8272,6 @@ function FlowHome({
     [],
   );
 
-  const pendingReportIds = React.useMemo(
-    () => new Set(basicNodes.filter(isPendingReportStoryboard).map((node) => node.id)),
-    [basicNodes],
-  );
   const prevSharedVisualResourcesRef = React.useRef<
     Array<CanvasReferenceResource & { naturalWidth?: number; naturalHeight?: number }>
   >([]);
@@ -9051,7 +8485,7 @@ function FlowHome({
     >
   >(new Map());
 
-  const flowNodes = React.useMemo(() => {
+  const flowNodes = React.useMemo<FlowNode[]>(() => {
     const cards = instances
       .filter((instance) => instance.kind !== "plan")
       .map((instance) => {
@@ -9089,36 +8523,6 @@ function FlowHome({
           primaryImageActions,
           canvasResources: sharedVisualResources,
           callbacks: cardCallbacks,
-        });
-      });
-
-    const retiredPlanIds = new Set(
-      instances.filter((instance) => instance.kind === "plan").map((instance) => instance.id),
-    );
-    const workflowStages = workflowArtifacts
-      .filter(
-        (artifact) =>
-          workflowResultSupportsSurface(artifact, "canvas") &&
-          !dismissedWorkflowResults[artifact.id] &&
-          !retiredPlanIds.has(artifact.parentNodeId || ""),
-      )
-      .map((artifact) => {
-        const id = workflowStageNodeId(artifact.id);
-        const parentId = artifact.parentResultId
-          ? workflowStageNodeId(artifact.parentResultId)
-          : artifact.parentNodeId;
-        return buildWorkflowStageNode({
-          artifact,
-          parentId,
-          position:
-            workflowStagePositionsRef.current[id] ?? resolvedWorkflowArtifactPositions[artifact.id],
-          busy:
-            workflowArtifactBusyId === artifact.id ||
-            Object.values(pendingWorkflowGenerations).some(
-              (pending) => pending.sourceArtifactId === artifact.id,
-            ),
-          onInteract: (interaction) => interactWithWorkflowArtifact(artifact, interaction),
-          onRemove: () => removeWorkflowResult(artifact.id),
         });
       });
 
@@ -9531,446 +8935,387 @@ function FlowHome({
     );
     const basicFlowNodeCache = basicFlowNodeCacheRef.current;
     const seenBasicIds = new Set<string>();
-    const basicCanvasNodes = (Array.isArray(basicNodes) ? basicNodes : [])
-      .filter((node) => !isPendingReportStoryboard(node))
-      .map((node) => {
-        seenBasicIds.add(node.id);
-        const generationProgress = node.generation
-          ? liveArtifactProgress.get(node.generation.requestId)
-          : undefined;
-        const workflowStepBadge = workflowFlowRuns.nativeBadgeByCanvasId.get(node.id);
-        if (node.kind !== "storyboard") {
-          const cached = basicFlowNodeCache.get(node.id);
-          if (
-            cached &&
-            cached.node === node &&
-            cached.generationProgress === generationProgress &&
-            cached.workflowStepBadge === workflowStepBadge &&
-            cached.canvasMediaResources === canvasMediaResources
-          ) {
-            return cached.flowNode;
-          }
+    const basicCanvasNodes = (Array.isArray(basicNodes) ? basicNodes : []).map((node) => {
+      seenBasicIds.add(node.id);
+      const generationProgress = node.generation
+        ? liveArtifactProgress.get(node.generation.requestId)
+        : undefined;
+      const workflowStepBadge = workflowFlowRuns.nativeBadgeByCanvasId.get(node.id);
+      if (node.kind !== "storyboard") {
+        const cached = basicFlowNodeCache.get(node.id);
+        if (
+          cached &&
+          cached.node === node &&
+          cached.generationProgress === generationProgress &&
+          cached.workflowStepBadge === workflowStepBadge &&
+          cached.canvasMediaResources === canvasMediaResources
+        ) {
+          return cached.flowNode;
         }
-        const built = buildBasicCanvasNode({
-          node,
-          storyboardLibrary:
-            node.kind === "storyboard"
-              ? {
-                  storyboardId: node.id,
-                  defaultVisualStyle: node.storyboard?.visualStyle,
-                  relation:
-                    storyboardRelation?.storyboardId === node.id ? storyboardRelation : undefined,
-                  pinnedRelation:
-                    pinnedStoryboardRelation?.storyboardId === node.id
-                      ? pinnedStoryboardRelation
-                      : undefined,
-                  onHoverRelation: (target) =>
-                    hoverStoryboardRelation(
-                      target ? { ...target, storyboardId: node.id } : undefined,
-                    ),
-                  onPinRelation: (target) =>
-                    pinStoryboardRelation(
-                      target ? { ...target, storyboardId: node.id } : undefined,
-                    ),
-                  onClearRelation: clearStoryboardRelation,
-                  onSetShotAssociation: (assetId, shotId, linked) => {
-                    const asset = storyboardAssets.find((item) => item.id === assetId);
-                    if (!asset) return;
-                    setBasicNodes((current) =>
-                      current.map((item) =>
-                        item.id !== node.id || !item.storyboard
-                          ? item
-                          : {
-                              ...item,
-                              storyboard: {
-                                ...item.storyboard,
-                                shots: item.storyboard.shots.map((shot) =>
-                                  shot.id === shotId
-                                    ? setStoryboardAssetAssociation(shot, asset, linked)
-                                    : shot,
-                                ),
-                              },
-                            },
-                      ),
-                    );
-                  },
-                  onRemove: (assetId) => {
-                    const asset = storyboardAssets.find((item) => item.id === assetId);
-                    if (!asset) return;
-                    setBasicNodes((current) =>
-                      current.map((item) =>
-                        item.id !== node.id || !item.storyboard
-                          ? item
-                          : {
-                              ...item,
-                              storyboard: {
-                                ...item.storyboard,
-                                assets: item.storyboard.assets?.filter(
-                                  (seed) =>
-                                    seed.id !== assetId &&
-                                    !(
-                                      seed.kind === asset.kind &&
-                                      seed.name.trim().normalize("NFKC").toLocaleLowerCase() ===
-                                        asset.name.trim().normalize("NFKC").toLocaleLowerCase()
-                                    ),
-                                ),
-                                shots: item.storyboard.shots.map((shot) =>
-                                  setStoryboardAssetAssociation(shot, asset, false),
-                                ),
-                              },
-                            },
-                      ),
-                    );
-                    clearStoryboardRelation();
-                  },
-                  onArrangeRelated: () =>
-                    setStoryboardGroupPositions((current) =>
-                      Object.fromEntries(
-                        Object.entries(current).filter(
-                          ([id]) =>
-                            !(["character", "scene", "shot", "video"] as const).some(
-                              (kind) =>
-                                id === `storyboard-gallery:v2:${node.id}:${kind}` ||
-                                id === `storyboard-gallery:v3:${node.id}:${kind}` ||
-                                id === storyboardGroupId(node.id, kind),
-                            ),
-                        ),
-                      ),
-                    ),
-                  imageNodeIds: instances.filter((i) => i.kind === "visual").map((i) => i.id),
-                  shotVideos: Object.fromEntries(
-                    (node.storyboard?.shots || []).flatMap((shot) => {
-                      const list = Array.isArray(basicNodes) ? basicNodes : [];
-                      const videoNode =
-                        (shot.videoNodeId
-                          ? list.find(
-                              (item) => item.id === shot.videoNodeId && item.kind === "video",
-                            )
-                          : undefined) ||
-                        list.find(
-                          (item) =>
-                            item.kind === "video" &&
-                            item.storyboardVideoSource?.storyboardId === node.id &&
-                            item.storyboardVideoSource?.shotId === shot.id,
-                        );
-                      if (!videoNode) return [];
-                      const activeResult =
-                        videoNode.videoResults?.find(
-                          (r) => r.id === videoNode.activeVideoResultId,
-                        ) || videoNode.videoResults?.[0];
-                      const path =
-                        activeResult?.path ||
-                        (videoNode.videoTask?.status === "done"
-                          ? videoNode.videoTask.path
-                          : undefined);
-                      const status =
-                        videoNode.videoTask?.status === "running"
-                          ? ("running" as const)
-                          : path
-                            ? ("done" as const)
-                            : videoNode.videoTask?.status === "failed"
-                              ? ("failed" as const)
-                              : ("idle" as const);
-                      return [
-                        [
-                          shot.id,
-                          { nodeId: videoNode.id, status, path, error: videoNode.videoTask?.error },
-                        ],
-                      ];
-                    }),
+      }
+      const built = buildBasicCanvasNode({
+        node,
+        storyboardLibrary:
+          node.kind === "storyboard"
+            ? {
+                storyboardId: node.id,
+                defaultVisualStyle: node.storyboard?.visualStyle,
+                relation:
+                  storyboardRelation?.storyboardId === node.id ? storyboardRelation : undefined,
+                pinnedRelation:
+                  pinnedStoryboardRelation?.storyboardId === node.id
+                    ? pinnedStoryboardRelation
+                    : undefined,
+                onHoverRelation: (target) =>
+                  hoverStoryboardRelation(
+                    target ? { ...target, storyboardId: node.id } : undefined,
                   ),
-                  onFocusShotVideo: (shotId) => {
-                    const shot = basicNodesRef.current
-                      .find((n) => n.id === node.id)
-                      ?.storyboard?.shots.find((s) => s.id === shotId);
-                    const videoId =
-                      (shot?.videoNodeId &&
-                      basicNodesRef.current.some((n) => n.id === shot.videoNodeId)
-                        ? shot.videoNodeId
-                        : undefined) ||
-                      basicNodesRef.current.find(
-                        (n) =>
-                          n.kind === "video" &&
-                          n.storyboardVideoSource?.storyboardId === node.id &&
-                          n.storyboardVideoSource?.shotId === shotId,
-                      )?.id;
-                    if (!videoId) return;
-                    flowApiRef.current?.activateNode(videoId);
-                    flowApiRef.current?.focusNode(videoId);
-                  },
-                  onUseShotImage: (shotId, path, frame) => {
-                    if (!path.trim()) throw new Error(shell.errors.imagePathEmpty);
-                    const target = basicNodesRef.current
-                      .find((n) => n.id === node.id)
-                      ?.storyboard?.shots.find((s) => s.id === shotId);
-                    if (!target || (frame === "last" && !target.tailFrame))
-                      throw new Error(shell.errors.shotOrLastFrameRemoved);
-                    const id = `shot-import-${crypto.randomUUID()}`;
-                    const existing = imagesRef.current.find((image) => image.path === path);
-                    setImages((current) => [
-                      ...current,
-                      {
-                        ...existing,
-                        id,
-                        sourceInstanceId: id,
-                        embeddedInSource: false,
-                        groupId: undefined,
-                        excludeFromAutoGroup: false,
-                        name: existing?.name || shell.labels.storyboardImage,
-                        path,
-                        src: imageFileUrl(path),
-                        status: "ready",
-                        x: node.x,
-                        y: node.y,
-                      },
-                    ]);
-                    setBasicNodes((current) =>
-                      current.map((n) =>
-                        n.id !== node.id || !n.storyboard
-                          ? n
-                          : {
-                              ...n,
-                              storyboard: {
-                                ...n.storyboard,
-                                shots: n.storyboard.shots.map((shot) => {
-                                  if (shot.id !== shotId || (frame === "last" && !shot.tailFrame))
-                                    return shot;
-                                  const state = storyboardFrame(shot, frame);
-                                  return patchStoryboardFrame(shot, frame, {
-                                    imageNodeId: id,
-                                    selectedImagePath: path,
-                                    imageNodeHistoryIds: [
-                                      ...new Set([
-                                        ...(state.imageNodeHistoryIds || []),
-                                        ...(state.imageNodeId ? [state.imageNodeId] : []),
-                                      ]),
-                                    ],
-                                  });
-                                }),
-                              },
+                onPinRelation: (target) =>
+                  pinStoryboardRelation(target ? { ...target, storyboardId: node.id } : undefined),
+                onClearRelation: clearStoryboardRelation,
+                onSetShotAssociation: (assetId, shotId, linked) => {
+                  const asset = storyboardAssets.find((item) => item.id === assetId);
+                  if (!asset) return;
+                  setBasicNodes((current) =>
+                    current.map((item) =>
+                      item.id !== node.id || !item.storyboard
+                        ? item
+                        : {
+                            ...item,
+                            storyboard: {
+                              ...item.storyboard,
+                              shots: item.storyboard.shots.map((shot) =>
+                                shot.id === shotId
+                                  ? setStoryboardAssetAssociation(shot, asset, linked)
+                                  : shot,
+                              ),
                             },
-                      ),
-                    );
-                  },
-                  onFocusShotImage: (shotId, frame) => {
-                    const id = `storyboard-stack:${node.id}:shot:${shotId}${frame === "last" ? ":last" : ""}`;
-                    flowApiRef.current?.activateNode(id);
-                    flowApiRef.current?.focusNode(id);
-                  },
-                  onSelectShotImage: (shotId, path, frame) => {
-                    setBasicNodes((current) =>
-                      current.map((n) =>
-                        n.id !== node.id || !n.storyboard
-                          ? n
-                          : {
-                              ...n,
-                              storyboard: {
-                                ...n.storyboard,
-                                shots: n.storyboard.shots.map((s) =>
-                                  s.id === shotId
-                                    ? patchStoryboardFrame(s, frame, { selectedImagePath: path })
-                                    : s,
-                                ),
-                              },
+                          },
+                    ),
+                  );
+                },
+                onRemove: (assetId) => {
+                  const asset = storyboardAssets.find((item) => item.id === assetId);
+                  if (!asset) return;
+                  setStoryboardAssets((current) => current.filter((item) => item.id !== assetId));
+                  setBasicNodes((current) =>
+                    current.map((item) =>
+                      item.id !== node.id || !item.storyboard
+                        ? item
+                        : {
+                            ...item,
+                            storyboard: {
+                              ...item.storyboard,
+                              assets: item.storyboard.assets?.filter((seed) => seed.id !== assetId),
+                              shots: item.storyboard.shots.map((shot) =>
+                                setStoryboardAssetAssociation(shot, asset, false),
+                              ),
                             },
-                      ),
-                    );
-                  },
-                  onCreateShotVideo: (shotId) => {
-                    const currentBoard =
-                      basicNodesRef.current.find((n) => n.id === node.id)?.storyboard ||
-                      node.storyboard;
-                    const shot = currentBoard?.shots.find((s) => s.id === shotId);
-                    if (!shot || !currentBoard) return;
-                    const frames = storyboardVideoFrames(shot, imagesRef.current);
-                    const existingVideoId =
-                      (shot.videoNodeId &&
-                      basicNodesRef.current.some((n) => n.id === shot.videoNodeId)
-                        ? shot.videoNodeId
-                        : undefined) ||
-                      basicNodesRef.current.find(
-                        (n) =>
-                          n.kind === "video" &&
-                          n.storyboardVideoSource?.storyboardId === node.id &&
-                          n.storyboardVideoSource?.shotId === shotId,
-                      )?.id;
-                    const id =
-                      existingVideoId ||
-                      addConnectedNode(node.id, "video", {
-                        x: node.x,
-                        y: node.y,
-                        width: node.width || 960,
-                        height: node.height || 400,
-                        skipSourceContext: true,
-                      });
-                    const shouldSubmit =
-                      basicNodesRef.current.find((n) => n.id === id)?.videoTask?.status !==
-                      "running";
-                    patchBasicNode(id, {
-                      title: shell.content.shotVideo(
-                        String(currentBoard.shots.indexOf(shot) + 1).padStart(2, "0"),
-                      ),
-                      videoMode: frames.mode,
-                      videoAspect: currentBoard.aspectRatio,
-                      videoLength: shot.durationSec,
-                      videoCameraMove: shot.cameraMove,
-                      text: shot.description,
-                      storyboardVideoSource: { storyboardId: node.id, shotId },
-                      storyboardVideoFrames: frames.images.map((image, index) => ({
-                        sourceNodeId: image.id,
-                        name: index ? shell.frames.last : shell.frames.first,
-                        path: image.path!,
-                        mimeType: "image/png",
-                        size: 0,
-                      })),
-                      ...(shouldSubmit ? { videoSubmitRequestId: crypto.randomUUID() } : {}),
-                    });
-                    patchBasicNode(node.id, {
-                      storyboard: {
-                        ...currentBoard,
-                        shots: currentBoard.shots.map((s) =>
-                          s.id === shotId ? { ...s, videoNodeId: id } : s,
-                        ),
-                      },
-                    });
-                  },
-                  onGenerateShot: async (
-                    shotId,
-                    inputPrompt,
-                    count,
-                    frame = "first",
-                    imageRatio,
-                  ) => {
-                    const shot = node.storyboard?.shots.find((item) => item.id === shotId);
-                    if (!shot || !node.storyboard || !inputPrompt.trim())
-                      throw new Error(shell.errors.shotOrPromptEmpty);
-                    const key = `${node.id}/shot/${shotId}/${frame}`;
-                    if (storyboardGenerationLocksRef.current.has(key)) return;
-                    storyboardGenerationLocksRef.current.add(key);
-                    let submittingId: string | undefined;
-                    try {
-                      const refs = storyboardShotReferences(shot, storyboardAssets);
-                      const references = refs.map(({ asset, variant }) => ({
-                        assetId: asset.id,
-                        name: asset.name,
-                        revision: asset.revision,
-                        path:
-                          variant?.referencePath ||
-                          storyboardReferenceImage(variant, imagesRef.current)?.path,
-                      }));
-                      const attachments = references.flatMap((ref) =>
-                        ref.path
-                          ? [
-                              {
-                                name: shell.content.refImage(ref.name),
-                                path: ref.path,
-                                mimeType: "image/png",
-                                size: 0,
-                              },
-                            ]
-                          : [],
-                      );
-                      const prompt = [
-                        inputPrompt.trim(),
-                        storyboardReferenceContext(shot, storyboardAssets),
-                        storyboardReferenceImageLabels(references, storyboardAssets),
-                      ]
-                        .filter(Boolean)
-                        .join("\n\n");
-                      const ratio =
-                        imageRatio ??
-                        storyboardFrame(shot, frame).imageRatio ??
-                        node.storyboard.aspectRatio;
-                      const imageNodeId = addConnectedNode(node.id, "image", {
-                        x: node.x,
-                        y: node.y,
-                        width: node.width || 960,
-                        height: node.height || 400,
-                        prompt,
-                        attachments,
-                        imageRatio: ratio,
-                        skipSourceContext: true,
-                      });
-                      submittingId = imageNodeId;
-                      setFeedback((current) => ({
-                        ...current,
-                        [imageNodeId]: shell.toasts.submittingVersion,
-                      }));
-                      setBasicNodes((current) =>
-                        current.map((item) =>
-                          item.id !== node.id || !item.storyboard
-                            ? item
-                            : {
-                                ...item,
-                                storyboard: {
-                                  ...item.storyboard,
-                                  shots: item.storyboard.shots.map((s) =>
-                                    s.id !== shotId
-                                      ? s
-                                      : patchStoryboardFrame(s, frame, {
-                                          imageNodeId,
-                                          imageRatio: ratio,
-                                          selectedImagePath: undefined,
-                                          imageSources: {
-                                            ...storyboardFrame(s, frame).imageSources,
-                                            [imageNodeId]: { prompt, references },
-                                          },
-                                          imageNodeHistoryIds: [
-                                            ...new Set([
-                                              ...(storyboardFrame(s, frame).imageNodeHistoryIds ||
-                                                []),
-                                              ...(storyboardFrame(s, frame).imageNodeId
-                                                ? [storyboardFrame(s, frame).imageNodeId!]
-                                                : []),
-                                            ]),
-                                          ],
-                                          imageAssetRevisions: Object.fromEntries(
-                                            references.map((ref) => [ref.assetId, ref.revision]),
-                                          ),
-                                        }),
-                                  ),
-                                },
-                              },
-                        ),
-                      );
-                      const instance = instancesRef.current.find((item) => item.id === imageNodeId);
-                      if (!instance) throw new Error(shell.errors.storyboardNodeCreateFailed);
-                      requestAnimationFrame(() =>
-                        flowApiRef.current?.activateNode(
-                          `storyboard-stack:${node.id}:shot:${shotId}${frame === "last" ? ":last" : ""}`,
-                        ),
-                      );
-                      await sendTask(instance, {
-                        text: prompt,
-                        attachments,
-                        models: [defaultVisualModel],
-                        imageRatio: ratio,
-                        imageRatios: [ratio],
-                        imageCount: count === 2 || count === 4 ? count : 1,
-                      });
-                    } catch (error) {
-                      if (submittingId)
-                        setFeedback((current) => ({
-                          ...current,
-                          [submittingId!]: x.genFailedDetail(
-                            error instanceof Error ? error.message : x.pleaseRetry,
+                          },
+                    ),
+                  );
+                  clearStoryboardRelation();
+                },
+                onArrangeRelated: () =>
+                  setStoryboardGroupPositions((current) =>
+                    Object.fromEntries(
+                      Object.entries(current).filter(
+                        ([id]) =>
+                          !(["character", "scene", "shot", "video"] as const).some(
+                            (kind) =>
+                              id === `storyboard-gallery:v2:${node.id}:${kind}` ||
+                              id === `storyboard-gallery:v3:${node.id}:${kind}` ||
+                              id === storyboardGroupId(node.id, kind),
                           ),
-                        }));
-                      throw error;
-                    } finally {
-                      storyboardGenerationLocksRef.current.delete(key);
-                    }
-                  },
-                  assets: assetsForStoryboard(node.storyboard, storyboardAssets),
-                  images,
-                  feedback,
-                  onUpload: uploadImageFile,
-                  onSave: (asset) => {
-                    setStoryboardAssets((current) =>
-                      current.some((a) => a.id === asset.id)
-                        ? current.map((a) => (a.id === asset.id ? asset : a))
-                        : [...current, asset],
+                      ),
+                    ),
+                  ),
+                imageNodeIds: instances.filter((i) => i.kind === "visual").map((i) => i.id),
+                shotVideos: Object.fromEntries(
+                  (node.storyboard?.shots || []).flatMap((shot) => {
+                    const list = Array.isArray(basicNodes) ? basicNodes : [];
+                    const videoNode =
+                      (shot.videoNodeId
+                        ? list.find((item) => item.id === shot.videoNodeId && item.kind === "video")
+                        : undefined) ||
+                      list.find(
+                        (item) =>
+                          item.kind === "video" &&
+                          item.storyboardVideoSource?.storyboardId === node.id &&
+                          item.storyboardVideoSource?.shotId === shot.id,
+                      );
+                    if (!videoNode) return [];
+                    const activeResult =
+                      videoNode.videoResults?.find((r) => r.id === videoNode.activeVideoResultId) ??
+                      videoNode.videoResults?.at(-1);
+                    const path =
+                      activeResult?.path ||
+                      (videoNode.videoTask?.status === "done"
+                        ? videoNode.videoTask.path
+                        : undefined);
+                    const status =
+                      videoNode.videoTask?.status === "running"
+                        ? ("running" as const)
+                        : path
+                          ? ("done" as const)
+                          : videoNode.videoTask?.status === "failed"
+                            ? ("failed" as const)
+                            : ("idle" as const);
+                    return [
+                      [
+                        shot.id,
+                        { nodeId: videoNode.id, status, path, error: videoNode.videoTask?.error },
+                      ],
+                    ];
+                  }),
+                ),
+                onFocusShotVideo: (shotId) => {
+                  const shot = basicNodesRef.current
+                    .find((n) => n.id === node.id)
+                    ?.storyboard?.shots.find((s) => s.id === shotId);
+                  const videoId =
+                    (shot?.videoNodeId &&
+                    basicNodesRef.current.some((n) => n.id === shot.videoNodeId)
+                      ? shot.videoNodeId
+                      : undefined) ||
+                    basicNodesRef.current.find(
+                      (n) =>
+                        n.kind === "video" &&
+                        n.storyboardVideoSource?.storyboardId === node.id &&
+                        n.storyboardVideoSource?.shotId === shotId,
+                    )?.id;
+                  if (!videoId) return;
+                  flowApiRef.current?.activateNode(videoId);
+                  flowApiRef.current?.focusNode(videoId);
+                },
+                onUseShotImage: (shotId, path, frame) => {
+                  if (!path.trim()) throw new Error(shell.errors.imagePathEmpty);
+                  const target = basicNodesRef.current
+                    .find((n) => n.id === node.id)
+                    ?.storyboard?.shots.find((s) => s.id === shotId);
+                  if (!target || (frame === "last" && !target.tailFrame))
+                    throw new Error(shell.errors.shotOrLastFrameRemoved);
+                  const id = `shot-import-${crypto.randomUUID()}`;
+                  const existing = imagesRef.current.find((image) => image.path === path);
+                  setImages((current) => [
+                    ...current,
+                    {
+                      ...existing,
+                      id,
+                      sourceInstanceId: id,
+                      embeddedInSource: false,
+                      groupId: undefined,
+                      excludeFromAutoGroup: false,
+                      name: existing?.name || shell.labels.storyboardImage,
+                      path,
+                      src: imageFileUrl(path),
+                      status: "ready",
+                      x: node.x,
+                      y: node.y,
+                    },
+                  ]);
+                  setBasicNodes((current) =>
+                    current.map((n) =>
+                      n.id !== node.id || !n.storyboard
+                        ? n
+                        : {
+                            ...n,
+                            storyboard: {
+                              ...n.storyboard,
+                              shots: n.storyboard.shots.map((shot) => {
+                                if (shot.id !== shotId || (frame === "last" && !shot.tailFrame))
+                                  return shot;
+                                const state = storyboardFrame(shot, frame);
+                                return patchStoryboardFrame(shot, frame, {
+                                  imageNodeId: id,
+                                  selectedImagePath: path,
+                                  imageNodeHistoryIds: [
+                                    ...new Set([
+                                      ...(state.imageNodeHistoryIds || []),
+                                      ...(state.imageNodeId ? [state.imageNodeId] : []),
+                                    ]),
+                                  ],
+                                });
+                              }),
+                            },
+                          },
+                    ),
+                  );
+                },
+                onFocusShotImage: (shotId, frame) => {
+                  const id = `storyboard-stack:${node.id}:shot:${shotId}${frame === "last" ? ":last" : ""}`;
+                  flowApiRef.current?.activateNode(id);
+                  flowApiRef.current?.focusNode(id);
+                },
+                onSelectShotImage: (shotId, path, frame) => {
+                  setBasicNodes((current) =>
+                    current.map((n) =>
+                      n.id !== node.id || !n.storyboard
+                        ? n
+                        : {
+                            ...n,
+                            storyboard: {
+                              ...n.storyboard,
+                              shots: n.storyboard.shots.map((s) =>
+                                s.id === shotId
+                                  ? patchStoryboardFrame(s, frame, { selectedImagePath: path })
+                                  : s,
+                              ),
+                            },
+                          },
+                    ),
+                  );
+                },
+                onCreateShotVideo: (shotId) => {
+                  const currentBoard =
+                    basicNodesRef.current.find((n) => n.id === node.id)?.storyboard ||
+                    node.storyboard;
+                  const shot = currentBoard?.shots.find((s) => s.id === shotId);
+                  if (!shot || !currentBoard) return;
+                  const frames = storyboardVideoFrames(shot, imagesRef.current);
+                  const existingVideoId =
+                    (shot.videoNodeId &&
+                    basicNodesRef.current.some((n) => n.id === shot.videoNodeId)
+                      ? shot.videoNodeId
+                      : undefined) ||
+                    basicNodesRef.current.find(
+                      (n) =>
+                        n.kind === "video" &&
+                        n.storyboardVideoSource?.storyboardId === node.id &&
+                        n.storyboardVideoSource?.shotId === shotId,
+                    )?.id;
+                  const id =
+                    existingVideoId ||
+                    addConnectedNode(node.id, "video", {
+                      x: node.x,
+                      y: node.y,
+                      width: node.width || 960,
+                      height: node.height || 400,
+                      skipSourceContext: true,
+                    });
+                  const shouldSubmit =
+                    basicNodesRef.current.find((n) => n.id === id)?.videoTask?.status !== "running";
+                  const mappedCameraMove =
+                    shot.cameraMove ??
+                    (() => {
+                      const moveMap: Record<string, VideoCameraMoveId> = {
+                        推进: "push_in",
+                        拉远: "pull_out",
+                        横移: "track_right",
+                        跟拍: "track_right",
+                        环绕: "orbit_right",
+                      };
+                      const mappedMove = shot.cameraMovement
+                        ? moveMap[shot.cameraMovement]
+                        : undefined;
+                      if (!mappedMove) return undefined;
+                      const mappedShot: VideoCameraShot =
+                        shot.shotSize === "远景" || shot.shotSize === "全景"
+                          ? "wide"
+                          : shot.shotSize === "近景" || shot.shotSize === "特写"
+                            ? "close"
+                            : "medium";
+                      return { move: mappedMove, speed: "medium" as const, shot: mappedShot };
+                    })();
+                  const videoPromptText = [
+                    shot.finalPrompt?.trim() || shot.description?.trim() || "",
+                    currentBoard.visualStyle?.trim()
+                      ? `Visual style: ${currentBoard.visualStyle.trim()}`
+                      : "",
+                    shot.shotSize?.trim() ? `Shot size: ${shot.shotSize.trim()}` : "",
+                    shot.lighting?.trim() ? `Lighting: ${shot.lighting.trim()}` : "",
+                    shot.sound?.trim() ? `Sound: ${shot.sound.trim()}` : "",
+                    shot.dialogue?.trim() ? `Dialogue: ${shot.dialogue.trim()}` : "",
+                  ]
+                    .filter(Boolean)
+                    .join("\n");
+                  patchBasicNode(id, {
+                    title: shell.content.shotVideo(
+                      String(currentBoard.shots.indexOf(shot) + 1).padStart(2, "0"),
+                    ),
+                    videoMode: frames.mode,
+                    videoAspect: currentBoard.aspectRatio,
+                    videoLength: shot.durationSec,
+                    ...(mappedCameraMove ? { videoCameraMove: mappedCameraMove } : {}),
+                    text: videoPromptText,
+                    storyboardVideoSource: { storyboardId: node.id, shotId },
+                    storyboardVideoFrames: frames.images.map((image, index) => ({
+                      sourceNodeId: image.id,
+                      name: index ? shell.frames.last : shell.frames.first,
+                      path: image.path!,
+                      mimeType: "image/png",
+                      size: 0,
+                    })),
+                    ...(shouldSubmit ? { videoSubmitRequestId: crypto.randomUUID() } : {}),
+                  });
+                  patchBasicNode(node.id, {
+                    storyboard: {
+                      ...currentBoard,
+                      shots: currentBoard.shots.map((s) =>
+                        s.id === shotId ? { ...s, videoNodeId: id } : s,
+                      ),
+                    },
+                  });
+                },
+                onGenerateShot: async (shotId, inputPrompt, count, frame = "first", imageRatio) => {
+                  const latestNode = basicNodesRef.current.find((item) => item.id === node.id);
+                  const latestBoard = latestNode?.storyboard;
+                  const latestAssets = storyboardAssetsRef.current;
+                  const shot = latestBoard?.shots.find((item) => item.id === shotId);
+                  if (!shot || !latestBoard || !latestNode || !inputPrompt.trim())
+                    throw new Error(shell.errors.shotOrPromptEmpty);
+                  const key = `${node.id}/shot/${shotId}/${frame}`;
+                  if (storyboardGenerationLocksRef.current.has(key)) return;
+                  storyboardGenerationLocksRef.current.add(key);
+                  let submittingId: string | undefined;
+                  try {
+                    const refs = storyboardShotReferences(shot, latestAssets);
+                    const references = refs.map(({ asset, variant }) => ({
+                      assetId: asset.id,
+                      name: asset.name,
+                      revision: asset.revision,
+                      path:
+                        variant?.referencePath ||
+                        storyboardReferenceImage(variant, imagesRef.current)?.path,
+                    }));
+                    const attachments = references.flatMap((ref) =>
+                      ref.path
+                        ? [
+                            {
+                              name: shell.content.refImage(ref.name),
+                              path: ref.path,
+                              mimeType: "image/png",
+                              size: 0,
+                            },
+                          ]
+                        : [],
                     );
+                    const prompt = [
+                      inputPrompt.trim(),
+                      storyboardReferenceContext(shot, latestAssets),
+                      storyboardReferenceImageLabels(references, latestAssets),
+                    ]
+                      .filter(Boolean)
+                      .join("\n\n");
+                    const ratio =
+                      imageRatio ??
+                      storyboardFrame(shot, frame).imageRatio ??
+                      latestBoard.aspectRatio;
+                    const imageNodeId = addConnectedNode(node.id, "image", {
+                      x: latestNode.x,
+                      y: latestNode.y,
+                      width: latestNode.width || 960,
+                      height: latestNode.height || 400,
+                      prompt,
+                      attachments,
+                      imageRatio: ratio,
+                      skipSourceContext: true,
+                    });
+                    submittingId = imageNodeId;
+                    setFeedback((current) => ({
+                      ...current,
+                      [imageNodeId]: shell.toasts.submittingVersion,
+                    }));
                     setBasicNodes((current) =>
                       current.map((item) =>
                         item.id !== node.id || !item.storyboard
@@ -9979,180 +9324,207 @@ function FlowHome({
                               ...item,
                               storyboard: {
                                 ...item.storyboard,
-                                assets: [
-                                  ...(item.storyboard.assets || []).filter(
-                                    (a) => a.id !== asset.id,
-                                  ),
-                                  asset,
-                                ],
+                                shots: item.storyboard.shots.map((s) =>
+                                  s.id !== shotId
+                                    ? s
+                                    : patchStoryboardFrame(s, frame, {
+                                        imageNodeId,
+                                        imageRatio: ratio,
+                                        selectedImagePath: undefined,
+                                        imageSources: {
+                                          ...storyboardFrame(s, frame).imageSources,
+                                          [imageNodeId]: { prompt, references },
+                                        },
+                                        imageNodeHistoryIds: [
+                                          ...new Set([
+                                            ...(storyboardFrame(s, frame).imageNodeHistoryIds ||
+                                              []),
+                                            ...(storyboardFrame(s, frame).imageNodeId
+                                              ? [storyboardFrame(s, frame).imageNodeId!]
+                                              : []),
+                                          ]),
+                                        ],
+                                        imageAssetRevisions: Object.fromEntries(
+                                          references.map((ref) => [ref.assetId, ref.revision]),
+                                        ),
+                                      }),
+                                ),
                               },
                             },
                       ),
                     );
-                  },
-                  onGenerate: async (asset, variantId) => {
-                    const lockKey = `${asset.id}/${variantId}`;
-                    if (storyboardGenerationLocksRef.current.has(lockKey)) return;
-                    storyboardGenerationLocksRef.current.add(lockKey);
-                    let submittingId: string | undefined;
-                    try {
-                      const prompt = storyboardAssetPrompt(
-                        asset,
-                        variantId,
-                        node.storyboard?.visualStyle,
-                      );
-                      const attachments = storyboardAssetGenerationAttachments(asset, variantId);
-                      const variant = asset.variants.find((v) => v.id === variantId);
-                      const ratio = storyboardAssetImageRatio(asset, variantId);
-                      const imageCount =
-                        variant?.imageCount === 2 || variant?.imageCount === 4
-                          ? variant.imageCount
-                          : 1;
-                      const generationNodeId = addConnectedNode(node.id, "image", {
-                        x: node.x,
-                        y: node.y,
-                        width: node.width || 960,
-                        height: node.height || 400,
-                        prompt,
-                        attachments,
-                        imageRatio: ratio,
-                        skipSourceContext: true,
-                      });
-                      submittingId = generationNodeId;
+                    const instance = instancesRef.current.find((item) => item.id === imageNodeId);
+                    if (!instance) throw new Error(shell.errors.storyboardNodeCreateFailed);
+                    requestAnimationFrame(() =>
+                      flowApiRef.current?.activateNode(
+                        `storyboard-stack:${node.id}:shot:${shotId}${frame === "last" ? ":last" : ""}`,
+                      ),
+                    );
+                    await sendTask(instance, {
+                      text: prompt,
+                      attachments,
+                      models: [defaultVisualModel],
+                      imageRatio: ratio,
+                      imageRatios: [ratio],
+                      imageCount: count === 2 || count === 4 ? count : 1,
+                    });
+                  } catch (error) {
+                    if (submittingId)
                       setFeedback((current) => ({
                         ...current,
-                        [generationNodeId]: shell.toasts.submittingVersion,
+                        [submittingId!]: x.genFailedDetail(
+                          error instanceof Error ? error.message : x.pleaseRetry,
+                        ),
                       }));
-                      setStoryboardAssets((current) =>
-                        current.map((a) =>
-                          a.id === asset.id
-                            ? {
-                                ...a,
-                                variants: a.variants.map((v) =>
-                                  v.id === variantId ? { ...v, generationNodeId } : v,
-                                ),
-                              }
-                            : a,
+                    throw error;
+                  } finally {
+                    storyboardGenerationLocksRef.current.delete(key);
+                  }
+                },
+                assets: assetsForStoryboard(node.storyboard, storyboardAssets),
+                images,
+                feedback,
+                onUpload: uploadImageFile,
+                onSave: (rawAsset) => {
+                  const asset = rawAsset.ownerStoryboardId
+                    ? rawAsset
+                    : { ...rawAsset, ownerStoryboardId: node.id };
+                  setStoryboardAssets((current) =>
+                    current.some((a) => a.id === asset.id)
+                      ? current.map((a) => (a.id === asset.id ? asset : a))
+                      : [...current, asset],
+                  );
+                  setBasicNodes((current) =>
+                    current.map((item) =>
+                      item.id !== node.id || !item.storyboard
+                        ? item
+                        : {
+                            ...item,
+                            storyboard: {
+                              ...item.storyboard,
+                              assets: (item.storyboard.assets || []).some((a) => a.id === asset.id)
+                                ? (item.storyboard.assets || []).map((a) =>
+                                    a.id === asset.id ? asset : a,
+                                  )
+                                : [...(item.storyboard.assets || []), asset],
+                            },
+                          },
+                    ),
+                  );
+                },
+                onGenerate: async (asset, variantId) => {
+                  const lockKey = `${asset.id}/${variantId}`;
+                  if (storyboardGenerationLocksRef.current.has(lockKey)) return;
+                  storyboardGenerationLocksRef.current.add(lockKey);
+                  let submittingId: string | undefined;
+                  try {
+                    const prompt = storyboardAssetPrompt(
+                      asset,
+                      variantId,
+                      node.storyboard?.visualStyle,
+                    );
+                    const attachments = storyboardAssetGenerationAttachments(asset, variantId);
+                    const variant = asset.variants.find((v) => v.id === variantId);
+                    const ratio = storyboardAssetImageRatio(asset, variantId);
+                    const imageCount =
+                      variant?.imageCount === 2 || variant?.imageCount === 4
+                        ? variant.imageCount
+                        : 1;
+                    const generationNodeId = addConnectedNode(node.id, "image", {
+                      x: node.x,
+                      y: node.y,
+                      width: node.width || 960,
+                      height: node.height || 400,
+                      prompt,
+                      attachments,
+                      imageRatio: ratio,
+                      skipSourceContext: true,
+                    });
+                    submittingId = generationNodeId;
+                    setFeedback((current) => ({
+                      ...current,
+                      [generationNodeId]: shell.toasts.submittingVersion,
+                    }));
+                    setStoryboardAssets((current) =>
+                      current.map((a) =>
+                        a.id === asset.id
+                          ? {
+                              ...a,
+                              variants: a.variants.map((v) =>
+                                v.id === variantId ? { ...v, generationNodeId } : v,
+                              ),
+                            }
+                          : a,
+                      ),
+                    );
+                    await flushCanvas([
+                      STORYBOARD_ASSETS_STATE_KEY,
+                      "workbenchInstances",
+                      "workbenchEdges",
+                      "workbenchTaskDrafts",
+                    ]);
+                    const instance = instancesRef.current.find((i) => i.id === generationNodeId);
+                    if (!instance) throw new Error(shell.errors.referenceNodeCreateFailed);
+                    requestAnimationFrame(() =>
+                      flowApiRef.current?.activateNode(
+                        `storyboard-stack:${node.id}:${asset.id}:${variantId}`,
+                      ),
+                    );
+                    await sendTask(instance, {
+                      text: prompt,
+                      attachments,
+                      models: [defaultVisualModel],
+                      imageRatio: ratio,
+                      imageRatios: [ratio],
+                      imageCount,
+                    });
+                  } catch (error) {
+                    if (submittingId)
+                      setFeedback((current) => ({
+                        ...current,
+                        [submittingId!]: x.genFailedDetail(
+                          error instanceof Error ? error.message : x.pleaseRetry,
                         ),
-                      );
-                      await flushCanvas([
-                        STORYBOARD_ASSETS_STATE_KEY,
-                        "workbenchInstances",
-                        "workbenchEdges",
-                        "workbenchTaskDrafts",
-                      ]);
-                      const instance = instancesRef.current.find((i) => i.id === generationNodeId);
-                      if (!instance) throw new Error(shell.errors.referenceNodeCreateFailed);
-                      requestAnimationFrame(() =>
-                        flowApiRef.current?.activateNode(
-                          `storyboard-stack:${node.id}:${asset.id}:${variantId}`,
-                        ),
-                      );
-                      await sendTask(instance, {
-                        text: prompt,
-                        attachments,
-                        models: [defaultVisualModel],
-                        imageRatio: ratio,
-                        imageRatios: [ratio],
-                        imageCount,
-                      });
-                    } catch (error) {
-                      if (submittingId)
-                        setFeedback((current) => ({
-                          ...current,
-                          [submittingId!]: x.genFailedDetail(
-                            error instanceof Error ? error.message : x.pleaseRetry,
-                          ),
-                        }));
-                      throw error;
-                    } finally {
-                      storyboardGenerationLocksRef.current.delete(lockKey);
-                    }
-                  },
-                }
-              : undefined,
-          generationProgress,
-          onSelect: basicNodeCallbacks.onSelect,
-          onFocus: basicNodeCallbacks.onFocus,
-          onPatch: basicNodeCallbacks.onPatch,
-          onSpawnDerivedNode: basicNodeCallbacks.onSpawnDerivedNode,
-          onRemoveReference: basicNodeCallbacks.onRemoveReference,
-          onRemove: basicNodeCallbacks.onRemove,
-          onDuplicate: basicNodeCallbacks.onDuplicate,
-          onPickImage: basicNodeCallbacks.onPickImage,
-          onUploadReference: basicNodeCallbacks.onUploadReference,
-          canvasMediaResources,
-          onAddConnectedNode: basicNodeCallbacks.onAddConnectedNode,
-          onAddUpstreamTextNode: basicNodeCallbacks.onAddUpstreamTextNode,
-          onSendStoryboardToTimeline: basicNodeCallbacks.onSendStoryboardToTimeline,
-          workflowStepBadge,
-        });
-        if (node.kind !== "storyboard") {
-          basicFlowNodeCache.set(node.id, {
-            node,
-            generationProgress,
-            workflowStepBadge,
-            canvasMediaResources,
-            flowNode: built,
-          });
-        } else {
-          basicFlowNodeCache.delete(node.id);
-        }
-        return built;
+                      }));
+                    throw error;
+                  } finally {
+                    storyboardGenerationLocksRef.current.delete(lockKey);
+                  }
+                },
+              }
+            : undefined,
+        generationProgress,
+        onSelect: basicNodeCallbacks.onSelect,
+        onFocus: basicNodeCallbacks.onFocus,
+        onPatch: basicNodeCallbacks.onPatch,
+        onSpawnDerivedNode: basicNodeCallbacks.onSpawnDerivedNode,
+        onRemoveReference: basicNodeCallbacks.onRemoveReference,
+        onRemove: basicNodeCallbacks.onRemove,
+        onDuplicate: basicNodeCallbacks.onDuplicate,
+        onPickImage: basicNodeCallbacks.onPickImage,
+        onUploadReference: basicNodeCallbacks.onUploadReference,
+        canvasMediaResources,
+        onAddConnectedNode: basicNodeCallbacks.onAddConnectedNode,
+        onAddUpstreamTextNode: basicNodeCallbacks.onAddUpstreamTextNode,
+        onSendStoryboardToTimeline: basicNodeCallbacks.onSendStoryboardToTimeline,
+        workflowStepBadge,
       });
+      if (node.kind !== "storyboard") {
+        basicFlowNodeCache.set(node.id, {
+          node,
+          generationProgress,
+          workflowStepBadge,
+          canvasMediaResources,
+          flowNode: built,
+        });
+      } else {
+        basicFlowNodeCache.delete(node.id);
+      }
+      return built;
+    });
     for (const cachedId of basicFlowNodeCache.keys()) {
       if (!seenBasicIds.has(cachedId)) basicFlowNodeCache.delete(cachedId);
     }
-
-    const regenerationPendings = Object.values(pendingWorkflowGenerations).map((pending) =>
-      buildWorkflowPendingNode({
-        instanceId: pending.stepRunId,
-        nodeId: workflowRegenerationPendingNodeId(pending.stepRunId),
-        title: pending.title,
-        hint:
-          pending.error ||
-          (pending.selectedIds.length > 0
-            ? shell.toasts.generatingFromSelection
-            : shell.toasts.regeneratingGroup),
-        status: pending.error ? "failed" : "generating",
-        position: pending.position,
-        parentId: workflowStageNodeId(pending.sourceArtifactId),
-      }),
-    );
-
-    const initialWorkflowPending =
-      workflowPendingRequest &&
-      (workflowPendingRequest.mode === "delivery"
-        ? !deliveryPendingHasMaterialized(workflowPendingRequest, basicNodes)
-        : !workflowArtifacts.some(
-            (artifact) =>
-              artifact.workflowRunId === workflowPendingRequest.runId &&
-              artifact.sourceStepRunId === workflowPendingRequest.stepRunId,
-          ))
-        ? [
-            buildWorkflowPendingNode({
-              instanceId: workflowPendingRequest.stepRunId,
-              nodeId: workflowInitialPendingNodeId(workflowPendingRequest.stepRunId),
-              title: workflowPendingRequest.title,
-              hint:
-                workflowPendingRequest.hint ||
-                (workflowPendingRequest.mode === "delivery"
-                  ? x.generatingWorkflowTitle(workflowPendingRequest.title)
-                  : shell.toasts.generatingFirstResult),
-              position:
-                workflowStagePositionsRef.current[
-                  workflowInitialPendingNodeId(workflowPendingRequest.stepRunId)
-                ] ??
-                workflowPendingArtifactPosition({
-                  pending: workflowPendingRequest,
-                  stagePositions: workflowStagePositionsRef.current,
-                  resolvedPositions: resolvedWorkflowArtifactPositions,
-                  basicNodes,
-                  instances,
-                }),
-            }),
-          ]
-        : [];
 
     const assetGroupNodes = basicCanvasNodes.flatMap((item) => {
       const data = item.data as BasicCanvasNodeData;
@@ -10307,9 +9679,6 @@ function FlowHome({
       ...galleryNodes,
       ...stackNodes,
       ...arrangedCards,
-      ...initialWorkflowPending,
-      ...regenerationPendings,
-      ...workflowStages,
       ...groupNodes,
       ...imageNodes,
       ...arrangedBasicNodes,
@@ -10317,8 +9686,6 @@ function FlowHome({
       ...canvasFormNodes,
     ];
   }, [
-    dismissedWorkflowResults,
-    removeWorkflowResult,
     storyboardGalleries,
     storyboardGroupPositions,
     detachedStoryboardImages,
@@ -10341,11 +9708,6 @@ function FlowHome({
     patchCanvasFormNode,
     removeCanvasFormNode,
     artifactGenerationProgress,
-    workflowArtifacts,
-    workflowArtifactBusyId,
-    workflowPendingRequest,
-    pendingWorkflowGenerations,
-    resolvedWorkflowArtifactPositions,
     safeTaskDrafts,
     feedback,
     sendingId,
@@ -10361,250 +9723,7 @@ function FlowHome({
     defaultVisualModel,
   ]);
 
-  const workflowMemberNodes = React.useMemo<import("@xyflow/react").Node[]>(
-    () => [
-      ...flowNodes,
-      ...workflowRuns.flatMap((snapshot) =>
-        snapshot.clarification
-          ? [
-              {
-                id: workflowQuestionNodeId(snapshot.run.id),
-                type: "workflowQuestion",
-                position: { x: 0, y: 0 },
-                style: { width: 720 },
-                draggable: true,
-                deletable: false,
-                data: { content: uiHost?.renderWorkflowQuestion?.(snapshot) },
-              },
-            ]
-          : [],
-      ),
-    ],
-    [flowNodes, workflowRuns, uiHost],
-  );
-  const workflowOwners = React.useMemo(() => {
-    const owners = workflowNodeOwners(workflowMemberNodes, workflowArtifacts, workflowRuns);
-    const runIds = new Set(workflowRuns.map((snapshot) => snapshot.run.id));
-    if (workflowPendingRequest && runIds.has(workflowPendingRequest.runId))
-      owners.set(
-        workflowInitialPendingNodeId(workflowPendingRequest.stepRunId),
-        workflowPendingRequest.runId,
-      );
-    for (const pending of Object.values(pendingWorkflowGenerations))
-      if (pending.workflowRunId && runIds.has(pending.workflowRunId))
-        owners.set(workflowRegenerationPendingNodeId(pending.stepRunId), pending.workflowRunId);
-    return owners;
-  }, [
-    workflowMemberNodes,
-    workflowArtifacts,
-    workflowRuns,
-    workflowPendingRequest,
-    pendingWorkflowGenerations,
-  ]);
-  React.useEffect(() => {
-    setWorkflowGroups((current) =>
-      reconcileWorkflowGroups(current, workflowRuns, workflowMemberNodes, workflowOwners),
-    );
-  }, [workflowRuns, workflowMemberNodes, workflowOwners, setWorkflowGroups]);
-  const workflowRunEdges = React.useMemo(
-    () => workflowRunConnections(workflowMemberNodes, workflowArtifacts, workflowRuns),
-    [workflowMemberNodes, workflowArtifacts, workflowRuns],
-  );
-  const workflowCanvasEdges = React.useMemo(() => {
-    // Replace only generated provenance within projected runs. User-drawn and unrelated edges survive.
-    const projectedTargets = new Set(workflowRunEdges.map((edge) => edge.target));
-    const kept = edges.filter(
-      (edge) =>
-        !(
-          edge.id.startsWith("chain-") &&
-          projectedTargets.has(edge.target) &&
-          workflowOwners.get(edge.source) === workflowOwners.get(edge.target)
-        ),
-    );
-    return [
-      ...kept,
-      ...workflowRunEdges.filter(
-        (projected) =>
-          !kept.some(
-            (edge) => edge.source === projected.source && edge.target === projected.target,
-          ),
-      ),
-    ];
-  }, [edges, workflowRunEdges, workflowOwners]);
-  const groupedWorkflowNodes = React.useMemo(() => {
-    const groups: import("@xyflow/react").Node[] = workflowRuns.flatMap((snapshot) => {
-      const layout = workflowGroups[snapshot.run.id];
-      if (!layout || layout.dismissed) return [];
-      const stepTargets: Record<string, string[]> = {};
-      for (const definition of snapshot.definition.steps) {
-        const step = snapshot.steps
-          .filter((s) => s.stepId === definition.id)
-          .sort((a, b) => b.sequence - a.sequence)[0];
-        if (!step) continue;
-        const artifactTargets = workflowArtifacts
-          .filter(
-            (a) =>
-              a.workflowRunId === snapshot.run.id &&
-              (a.sourceStepRunId === step.id || a.resultDefinitionId === definition.id),
-          )
-          .map((a) => workflowStageNodeId(a.id));
-        stepTargets[definition.id] = [
-          ...new Set([
-            ...artifactTargets,
-            ...step.artifactRefs
-              .filter((ref) => ref.startsWith("canvas-node:"))
-              .map((ref) => ref.slice(12)),
-            ...(snapshot.clarification?.stepRunId === step.id
-              ? [workflowQuestionNodeId(snapshot.run.id)]
-              : []),
-          ]),
-        ];
-      }
-      return [
-        {
-          id: workflowRunGroupId(snapshot.run.id),
-          type: "workflowRunGroup",
-          position: { x: layout.x, y: layout.y },
-          draggable: true,
-          deletable: true,
-          dragHandle: ".node-drag-surface",
-          zIndex: -1,
-          data: {
-            snapshot,
-            layout,
-            syncError: workflowRunsError,
-            stepTargets,
-            onRemove: () =>
-              history.run(() => {
-                const dismissed = { ...layout, dismissed: true };
-                const removed = dismissedWorkflowNodeIds(
-                  { [snapshot.run.id]: dismissed },
-                  workflowMemberNodes,
-                  workflowOwners,
-                );
-                removed.add(workflowRunGroupId(snapshot.run.id));
-                setWorkflowGroups((current) => ({
-                  ...current,
-                  [snapshot.run.id]: { ...current[snapshot.run.id]!, dismissed: true },
-                }));
-                setEdges((current) =>
-                  current.filter((edge) => !removed.has(edge.source) && !removed.has(edge.target)),
-                );
-              }),
-            onArrange: () =>
-              setWorkflowGroups((current) => ({
-                ...current,
-                [snapshot.run.id]: {
-                  ...current[snapshot.run.id]!,
-                  layoutVersion: 3,
-                  members: arrangeWorkflowMembers(
-                    workflowMemberNodes.filter(
-                      (node) =>
-                        workflowOwners.get(node.id) === snapshot.run.id &&
-                        !node.parentId &&
-                        !layout.detached?.includes(node.id),
-                    ),
-                    snapshot,
-                  ),
-                },
-              })),
-            onToggle: () =>
-              setWorkflowGroups((current) => ({
-                ...current,
-                [snapshot.run.id]: {
-                  ...current[snapshot.run.id]!,
-                  collapsed: !current[snapshot.run.id]?.collapsed,
-                },
-              })),
-            onAttach: (nodeId: string) =>
-              setWorkflowGroups((current) => {
-                const group = current[snapshot.run.id]!;
-                const detached = (group.detached ?? []).filter((id) => id !== nodeId);
-                return {
-                  ...current,
-                  [snapshot.run.id]: {
-                    ...group,
-                    detached,
-                    members: arrangeWorkflowMembers(
-                      workflowMemberNodes.filter(
-                        (node) =>
-                          workflowOwners.get(node.id) === snapshot.run.id &&
-                          !node.parentId &&
-                          !detached.includes(node.id),
-                      ),
-                      snapshot,
-                    ),
-                  },
-                };
-              }),
-            onDetach: (nodeId: string) => {
-              const point = layout.members[nodeId];
-              if (!point || layout.detached?.includes(nodeId)) return;
-              onNodePositionsCommit([{ id: nodeId, ...point }]);
-              setWorkflowGroups((current) => ({
-                ...current,
-                [snapshot.run.id]: {
-                  ...current[snapshot.run.id]!,
-                  detached: [...(current[snapshot.run.id]?.detached ?? []), nodeId],
-                },
-              }));
-            },
-            onControl: async (action: string, stepRunId?: string) => {
-              const response = await platformFetch(
-                `/api/workflow-graph-runs/${encodeURIComponent(snapshot.run.id)}/execution`,
-                {
-                  method: "POST",
-                  headers: { "content-type": "application/json" },
-                  body: JSON.stringify({
-                    action,
-                    stepRunId,
-                    ...(action === "cancel" ? {} : { snapshot: uiHost?.getExecutionSnapshot?.() }),
-                  }),
-                },
-              );
-              const payload = await response.json();
-              if (!response.ok) throw new Error(payload.error?.message || "Workflow action failed");
-            },
-          },
-        },
-      ];
-    });
-    const dismissed = dismissedWorkflowNodeIds(workflowGroups, workflowMemberNodes, workflowOwners);
-    return [
-      ...groups,
-      ...workflowMemberNodes
-        .filter((node) => !dismissed.has(node.id))
-        .map((node) => {
-          const runId = workflowOwners.get(node.id);
-          const layout = runId ? workflowGroups[runId] : undefined;
-          const point = layout?.members[node.id];
-          if (!layout || !point || node.parentId || layout.detached?.includes(node.id)) return node;
-          return {
-            ...node,
-            parentId: workflowRunGroupId(runId!),
-            position: point,
-            hidden: !!layout.collapsed,
-          };
-        }),
-    ];
-  }, [
-    workflowRuns,
-    workflowGroups,
-    workflowMemberNodes,
-    workflowOwners,
-    workflowArtifacts,
-    workflowRunsError,
-    uiHost,
-    setWorkflowGroups,
-    setEdges,
-    history,
-  ]);
-
   function onNodePositionsCommit(positions: Array<{ id: string; x: number; y: number }>) {
-    const workflowMove = workflowGroupMoves(positions, workflowGroups);
-    positions = workflowMove.positions;
-    if (workflowMove.groups !== workflowGroups)
-      setWorkflowGroups((current) => ({ ...current, ...workflowMove.groups }));
     const legacy = moveRelativeGroupMembers(
       positions,
       imageGroups,
@@ -10804,54 +9923,6 @@ function FlowHome({
         evaluationPositionsRef.current[pos.id] = { x: pos.x, y: pos.y };
       }
     }
-    const initialPendingId = workflowPendingRequest
-      ? workflowInitialPendingNodeId(workflowPendingRequest.stepRunId)
-      : "";
-    const workflowPositions = positions.filter(
-      (pos) => pos.id.startsWith("workflow-result-") || pos.id === initialPendingId,
-    );
-    if (workflowPositions.length > 0) {
-      // `workflowStagePositionsRef.current` normally points at the same object
-      // returned by useCanvasState. Mutating it in place makes the functional
-      // setter believe nothing changed, so CanvasCompat never sends its PATCH.
-      // Keep the immediate read path fast, but publish a fresh object.
-      const nextWorkflowPositionRef = { ...workflowStagePositionsRef.current };
-      for (const pos of workflowPositions) {
-        nextWorkflowPositionRef[pos.id] = { x: pos.x, y: pos.y };
-      }
-      workflowStagePositionsRef.current = nextWorkflowPositionRef;
-      setWorkflowStagePositions((current) => {
-        let changed = false;
-        const next = { ...(current || {}) };
-        for (const pos of workflowPositions) {
-          if (next[pos.id]?.x === pos.x && next[pos.id]?.y === pos.y) continue;
-          next[pos.id] = { x: pos.x, y: pos.y };
-          changed = true;
-        }
-        return changed ? next : current;
-      });
-    }
-    const pendingByNodeId = new Map(
-      Object.values(pendingWorkflowGenerations).map((pending) => [
-        workflowRegenerationPendingNodeId(pending.stepRunId),
-        pending.stepRunId,
-      ]),
-    );
-    if (positions.some((pos) => pendingByNodeId.has(pos.id))) {
-      setPendingWorkflowGenerations((current) => {
-        let changed = false;
-        const next = { ...current };
-        for (const pos of positions) {
-          const stepRunId = pendingByNodeId.get(pos.id);
-          if (!stepRunId || !next[stepRunId]) continue;
-          if (next[stepRunId].position.x === pos.x && next[stepRunId].position.y === pos.y)
-            continue;
-          next[stepRunId] = { ...next[stepRunId], position: { x: pos.x, y: pos.y } };
-          changed = true;
-        }
-        return changed ? next : current;
-      });
-    }
   }
 
   const placeNewReportResult = useEffectEvent(() => {
@@ -10868,7 +9939,7 @@ function FlowHome({
         ),
       );
       if (hasManualPin) return false;
-      const upstreamIds = workflowCanvasEdges
+      const upstreamIds = edges
         .filter((edge) => edge.target === node.id && !edge.source.startsWith("storyboard-"))
         .map((edge) => edge.source);
       if (upstreamIds.length === 0) return false;
@@ -10881,7 +9952,7 @@ function FlowHome({
       return Number.isFinite(upstreamRight) && node.x < upstreamRight + 560;
     });
     if (!pending) return;
-    const positions = placeNewStoryboardBranch(flowNodes, pending.id, workflowCanvasEdges);
+    const positions = placeNewStoryboardBranch(flowNodes, pending.id, edges);
     if (!positions.length) return;
     onNodePositionsCommit(positions);
     setBasicNodes((current) =>
@@ -11016,7 +10087,7 @@ function FlowHome({
     const collapsedOrgMemberIds = new Set(
       liveOrganizationGroups.filter((group) => group.collapsed).flatMap((group) => group.memberIds),
     );
-    const parentedMembers = organizationMembers(groupedWorkflowNodes, [
+    const parentedMembers = organizationMembers(flowNodes, [
       ...liveOrganizationGroups,
       ...flowGroupsForParenting,
     ]).map((node) => (collapsedOrgMemberIds.has(node.id) ? { ...node, hidden: true } : node));
@@ -11165,7 +10236,6 @@ function FlowHome({
   }, [
     basicNodes,
     flowNodes,
-    groupedWorkflowNodes,
     images,
     organizationGroups,
     workflowFlows,
@@ -11188,7 +10258,7 @@ function FlowHome({
     ]);
     return [
       ...visibleStoryboardEdges(
-        workflowCanvasEdges,
+        edges,
         basicNodes,
         storyboardAssets,
         images,
@@ -11198,16 +10268,12 @@ function FlowHome({
         basicNodes,
         storyboardGalleries,
         storyboardGroupPositions,
-        workflowCanvasEdges,
+        edges,
       ),
     ]
       .filter(
         (edge) =>
-          visibleCaseEdge(edge) &&
-          !pendingReportIds.has(edge.source) &&
-          !pendingReportIds.has(edge.target) &&
-          !collapsedIds.has(edge.source) &&
-          !collapsedIds.has(edge.target),
+          visibleCaseEdge(edge) && !collapsedIds.has(edge.source) && !collapsedIds.has(edge.target),
       )
       .map((edge: CanvasEdge) => {
         if (edge.id.startsWith("gen-") || !isDataFlowCanvasEdge(edge)) return edge;
@@ -11229,35 +10295,17 @@ function FlowHome({
   }, [
     basicNodes,
     detachedStoryboardImages,
+    edges,
     imageGroups,
     images,
     organizationGroups,
-    pendingReportIds,
     storyboardAssets,
     storyboardGalleries,
     storyboardGroupPositions,
     visibleCaseEdge,
-    workflowCanvasEdges,
     workflowFlows,
   ]);
 
-  if (clipEditorHost.nodeId) {
-    const editorNode = flowNodes.find((node) => node.id === clipEditorHost.nodeId);
-    return editorNode &&
-      basicNodes.some((node) => node.id === editorNode.id && node.kind === "clip") ? (
-      <ClipCanvasNode
-        key={editorNode.id}
-        data={editorNode.data as BasicCanvasNodeData}
-        selected
-        detailed
-      />
-    ) : (
-      <div role="status" style={{ padding: 32 }}>
-        {x.loadingClip}
-        <Button onClick={clipEditorHost.onBack}>{x.backToCanvas}</Button>
-      </div>
-    );
-  }
   if (getCanvasHostContext().preview)
     return (
       <main className="flow-home">
@@ -11271,9 +10319,9 @@ function FlowHome({
                 style: { width: group.width, height: group.height },
                 data: { group, count: group.memberIds.length },
               })),
-              ...organizationMembers(groupedWorkflowNodes, organizationGroups),
+              ...organizationMembers(flowNodes, organizationGroups),
             ]}
-            edges={workflowCanvasEdges}
+            edges={edges}
           />
         </section>
       </main>
@@ -11310,12 +10358,13 @@ function FlowHome({
           edgesVisible={canvasEdgesVisible}
           background={canvasBackground}
           tone={canvasTone}
-          empty={groupedWorkflowNodes.length === 0}
+          empty={flowNodes.length === 0}
           onEdgesChangePersist={(next) => {
             const retained = next.filter(
               (edge) =>
                 !edge.id.startsWith("chain-storyboard-assets:") &&
-                !edge.id.startsWith("chain-storyboard-source:"),
+                !edge.id.startsWith("chain-storyboard-source:") &&
+                !edge.id.startsWith("chain-storyboard-video:"),
             );
             const nextIds = new Set(retained.map((edge) => edge.id));
             const disconnectedLineageTargets = new Set<string>();
@@ -11338,9 +10387,31 @@ function FlowHome({
               );
             }
             setEdges((current) => {
+              const collapsedIds = new Set([
+                ...(Array.isArray(workflowFlows) ? workflowFlows : [])
+                  .filter((fl) => fl.collapsed)
+                  .flatMap((fl) => Object.values(fl.nodeMap)),
+                ...organizationGroups
+                  .filter((group) => group.collapsed)
+                  .flatMap((group) => group.memberIds),
+                ...(Array.isArray(imageGroups) ? imageGroups : [])
+                  .filter((group) => group.collapsed)
+                  .flatMap((group) => group.memberIds),
+              ]);
               const visibleIds = new Set(
-                visibleStoryboardEdges(current, basicNodes, storyboardAssets, images)
-                  .filter(visibleCaseEdge)
+                visibleStoryboardEdges(
+                  current,
+                  basicNodes,
+                  storyboardAssets,
+                  images,
+                  detachedStoryboardImages,
+                )
+                  .filter(
+                    (edge) =>
+                      !collapsedIds.has(edge.source) &&
+                      !collapsedIds.has(edge.target) &&
+                      visibleCaseEdge(edge),
+                  )
                   .map((edge) => edge.id),
               );
               return [
@@ -11659,11 +10730,6 @@ function FlowHome({
 }
 
 export default function Workbench({
-  workflowRuns = EMPTY_WORKFLOW_RUNS,
-  workflowRunsError,
-  workflowArtifacts = EMPTY_WORKFLOW_ARTIFACTS,
-  onWorkflowArtifactsRefresh,
-  workflowPendingRequest,
   nodeCreationRequest,
   onNodeCreationConsumed,
   artifactLaunchRequest,
@@ -11672,17 +10738,11 @@ export default function Workbench({
   onImageGenerationLaunchConsumed,
   presentationGenerationLaunchRequest,
   onPresentationGenerationLaunchConsumed,
-  textDocumentChange,
   textGenerationResults,
   artifactGenerationResults,
   artifactGenerationProgress,
 }: {
-  workflowRuns?: WorkflowCanvasRun[];
-  workflowRunsError?: string;
-  workflowArtifacts?: WorkflowResultArtifact[];
-  onWorkflowArtifactsRefresh?: () => Promise<void> | void;
   activeAgentId?: string;
-  workflowPendingRequest?: CanvasWorkflowPendingRequest | null;
   nodeCreationRequest?: CanvasNodeCreationRequest | null;
   onNodeCreationConsumed?: (nonce: string, nodeId: string) => void;
   artifactLaunchRequest?: CanvasArtifactLaunchRequest | null;
@@ -11691,7 +10751,6 @@ export default function Workbench({
   onImageGenerationLaunchConsumed?: (nonce: string) => void;
   presentationGenerationLaunchRequest?: CanvasPresentationGenerationLaunchRequest | null;
   onPresentationGenerationLaunchConsumed?: (nonce: string) => void;
-  textDocumentChange?: TextDocumentChange | null;
   textGenerationResults?: CanvasTextGenerationResult[];
   artifactGenerationResults?: CanvasArtifactGenerationResult[];
   artifactGenerationProgress?: CanvasArtifactGenerationResult[];
@@ -11716,10 +10775,6 @@ export default function Workbench({
     <div className="workbench-shell">
       <div className="home-layer">
         <FlowHome
-          workflowRuns={workflowRuns}
-          workflowRunsError={workflowRunsError}
-          workflowArtifacts={workflowArtifacts}
-          onWorkflowArtifactsRefresh={onWorkflowArtifactsRefresh}
           projectPath={projectPath}
           defaultVisualModel={defaultVisualModel}
           instances={instances}
@@ -11736,7 +10791,6 @@ export default function Workbench({
           setEdges={setEdges}
           taskDrafts={taskDrafts}
           setTaskDrafts={setTaskDrafts}
-          workflowPendingRequest={workflowPendingRequest}
           nodeCreationRequest={nodeCreationRequest}
           onNodeCreationConsumed={onNodeCreationConsumed}
           artifactLaunchRequest={artifactLaunchRequest}
@@ -11745,7 +10799,6 @@ export default function Workbench({
           onImageGenerationLaunchConsumed={onImageGenerationLaunchConsumed}
           presentationGenerationLaunchRequest={presentationGenerationLaunchRequest}
           onPresentationGenerationLaunchConsumed={onPresentationGenerationLaunchConsumed}
-          textDocumentChange={textDocumentChange}
           textGenerationResults={textGenerationResults}
           artifactGenerationResults={artifactGenerationResults}
           artifactGenerationProgress={artifactGenerationProgress}

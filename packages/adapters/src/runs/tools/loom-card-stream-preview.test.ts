@@ -12,7 +12,10 @@ describe("isJsonStringPropClosed", () => {
     expect(isJsonStringPropClosed('{"path":"outputs/pages/pricing.html"', "path")).toBe(false);
     expect(isJsonStringPropClosed('{"path":"outputs/pages/pricing.html",', "path")).toBe(true);
     expect(
-      isJsonStringPropClosed('{"path":"outputs/pages/\\"quoted\\".html", "card_title":"Pricing"', "path"),
+      isJsonStringPropClosed(
+        '{"path":"outputs/pages/\\"quoted\\".html", "card_title":"Pricing"',
+        "path",
+      ),
     ).toBe(true);
   });
 });
@@ -30,7 +33,12 @@ describe("extractStreamableLoomCardPreview", () => {
     expect(
       extractStreamableLoomCardPreview(
         "loom_canvas",
-        { action: "write_file", path: "outputs/pages/pricing.html", card_title: "SaaS 定价页", text: "<!doc" },
+        {
+          action: "write_file",
+          path: "outputs/pages/pricing.html",
+          card_title: "SaaS 定价页",
+          text: "<!doc",
+        },
         '{"action":"write_file","path":"outputs/pages/pricing.html","card_title":"SaaS 定价页","text":"<!doc',
       ),
     ).toEqual({
@@ -45,7 +53,12 @@ describe("extractStreamableLoomCardPreview", () => {
     expect(
       extractStreamableLoomCardPreview(
         "loom_canvas",
-        { action: "write_file", path: "outputs/pages/hidden.html", add_to_canvas: false, text: "<html/>" },
+        {
+          action: "write_file",
+          path: "outputs/pages/hidden.html",
+          add_to_canvas: false,
+          text: "<html/>",
+        },
         '{"action":"write_file","path":"outputs/pages/hidden.html","add_to_canvas":false,"text":"<html/>',
       ),
     ).toBeNull();
@@ -55,7 +68,12 @@ describe("extractStreamableLoomCardPreview", () => {
     expect(
       extractStreamableLoomCardPreview(
         "loom_canvas",
-        { action: "write_file", path: "outputs/presentations/q4.html", card_title: "Q4 汇报", text: "<section" },
+        {
+          action: "write_file",
+          path: "outputs/presentations/q4.html",
+          card_title: "Q4 汇报",
+          text: "<section",
+        },
         '{"action":"write_file","path":"outputs/presentations/q4.html","card_title":"Q4 汇报","text":"<section',
       ),
     ).toMatchObject({ kind: "presentation", title: "Q4 汇报", statusText: "正在制作演示文稿…" });
@@ -63,7 +81,12 @@ describe("extractStreamableLoomCardPreview", () => {
     expect(
       extractStreamableLoomCardPreview(
         "loom_canvas",
-        { action: "write_file", path: "sources/text/prd.md", card_title: "产品 PRD", text: "# PRD" },
+        {
+          action: "write_file",
+          path: "sources/text/prd.md",
+          card_title: "产品 PRD",
+          text: "# PRD",
+        },
         '{"action":"write_file","path":"sources/text/prd.md","card_title":"产品 PRD","text":"# PRD',
       ),
     ).toMatchObject({ kind: "document", title: "产品 PRD", statusText: "正在撰写文档…" });
@@ -71,7 +94,12 @@ describe("extractStreamableLoomCardPreview", () => {
     expect(
       extractStreamableLoomCardPreview(
         "loom_canvas",
-        { action: "write_file", path: "outputs/sketches/flow.reasoning.json", card_title: "架构白板", text: "{" },
+        {
+          action: "write_file",
+          path: "outputs/sketches/flow.reasoning.json",
+          card_title: "架构白板",
+          text: "{",
+        },
         '{"action":"write_file","path":"outputs/sketches/flow.reasoning.json","card_title":"架构白板","text":"{',
       ),
     ).toMatchObject({ kind: "reasoning", title: "架构白板", statusText: "正在绘制思考白板…" });
@@ -81,7 +109,13 @@ describe("extractStreamableLoomCardPreview", () => {
     expect(
       extractStreamableLoomCardPreview(
         "loom_media",
-        { action: "generate", kind: "image", title: "极简咖啡海报", aspect_ratio: "3:4", prompt: "minimalist..." },
+        {
+          action: "generate",
+          kind: "image",
+          title: "极简咖啡海报",
+          aspect_ratio: "3:4",
+          prompt: "minimalist...",
+        },
         '{"action":"generate","kind":"image","title":"极简咖啡海报","aspect_ratio":"3:4","prompt":"minimalist...',
       ),
     ).toEqual({
@@ -125,7 +159,13 @@ describe("extractStreamableLoomCardPreview", () => {
     expect(
       extractStreamableLoomCardPreview(
         "loom_canvas",
-        { action: "upsert_card", kind: "note", title: "核心卖点", card_id: "card-9", content: "第一..." },
+        {
+          action: "upsert_card",
+          kind: "note",
+          title: "核心卖点",
+          card_id: "card-9",
+          content: "第一...",
+        },
         '{"action":"upsert_card","kind":"note","title":"核心卖点","card_id":"card-9","content":"第一...',
       ),
     ).toEqual({
@@ -253,7 +293,12 @@ describe("extractStreamableLoomCardPreview", () => {
     expect(
       extractStreamableLoomCardPreview(
         "loom_canvas",
-        { action: "write_file", path: "outputs/pages/pricing.html", card_title: "Pricing", text: "<!doc" },
+        {
+          action: "write_file",
+          path: "outputs/pages/pricing.html",
+          card_title: "Pricing",
+          text: "<!doc",
+        },
         '{"action":"write_file","path":"outputs/pages/pricing.html","card_title":"Pricing","text":"<!doc',
         "en",
       ),
@@ -352,5 +397,22 @@ describe("extractStreamableLoomCardPreview", () => {
     );
     expect(tableDeltaEn?.statusText).toBe("Organizing table · 2 rows…");
     expect(tableDeltaEn?.partialTableData?.columns).toEqual(["Channel", "Impressions", "Column 3"]);
+  });
+
+  it("extracts live streaming chatDiagramMarkdown from partial loom_whiteboard(draw) tool arguments", () => {
+    const partialRaw =
+      '{"action":"draw","title":"冰酿荔枝乌龙点单流程","diagram":{"type":"flow","nodes":[{"id":"n1","title":"扫码进入官网"},{"id":"n2","title":"选品定制口味"},{"id":"n3","title":"是否满两';
+    const delta = extractStreamingLoomCardDelta(
+      "loom_whiteboard",
+      { action: "draw", title: "冰酿荔枝乌龙点单流程" },
+      partialRaw,
+    );
+    expect(delta).not.toBeNull();
+    expect(delta?.statusText).toBe("正在绘制白板（2 节点）…");
+    expect(delta?.chatDiagramMarkdown).toMatch(/^```diagram\n/);
+    expect(delta?.chatDiagramMarkdown).toContain("扫码进入官网");
+    expect(delta?.chatDiagramMarkdown).toContain("选品定制口味");
+    expect(delta?.chatDiagramMarkdown).not.toContain("是否满两");
+    expect(delta?.charsGenerated).toBeGreaterThan(2000);
   });
 });

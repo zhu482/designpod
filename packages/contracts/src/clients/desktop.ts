@@ -261,6 +261,37 @@ export interface OdbDesktopBrowserCollectEvent {
   image?: OdbDesktopBrowserFetchedImage;
 }
 
+export interface OdbDesktopBrowserFrameEvent {
+  sessionId: string;
+  dataUrl: string;
+  width: number;
+  height: number;
+  seq: number;
+}
+
+export type OdbDesktopBrowserInputEvent =
+  | {
+      type: "input_mouse";
+      eventType: "mouseMoved" | "mousePressed" | "mouseReleased" | "mouseWheel";
+      x: number;
+      y: number;
+      button?: "left" | "right" | "middle" | "none";
+      clickCount?: number;
+      deltaX?: number;
+      deltaY?: number;
+      modifiers?: number;
+    }
+  | {
+      type: "input_keyboard";
+      eventType: "keyDown" | "keyUp" | "char" | "rawKeyDown";
+      key?: string;
+      code?: string;
+      text?: string;
+      unmodifiedText?: string;
+      windowsVirtualKeyCode?: number;
+      modifiers?: number;
+    };
+
 export interface OdbDesktop {
   /** Optional for older desktop releases. Returns false when the native write is refused. */
   clipboard?: {
@@ -305,8 +336,10 @@ export interface OdbDesktop {
       sessionId: string,
       imageUrl: string,
     ) => Promise<OdbDesktopBrowserFetchedImage | null>;
+    sendInput?: (sessionId: string, event: OdbDesktopBrowserInputEvent) => Promise<boolean>;
     close: (sessionId: string) => Promise<boolean>;
     onState: (listener: (state: OdbDesktopBrowserState) => void) => () => void;
+    onFrame?: (listener: (frame: OdbDesktopBrowserFrameEvent) => void) => () => void;
     onCollect: (listener: (event: OdbDesktopBrowserCollectEvent) => void) => () => void;
   };
   /** Absent on older desktop releases. */

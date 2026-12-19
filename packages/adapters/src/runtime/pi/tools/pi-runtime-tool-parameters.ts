@@ -15,6 +15,7 @@ import {
   normalizeOpenAiToolParameters,
   openAiToolParametersNeedNormalization,
 } from "../../../models/endpoints/openai-tool-parameters.js";
+import { isAskOutlineBackendEnabled } from "../../../runs/chat-visual-features.js";
 import { SELECTED_SCHEMA_MAX_BYTES } from "../../../tools/lazy-tool-catalog.js";
 
 export function parametersFor(tool: ConnectorTool) {
@@ -81,6 +82,24 @@ function builtinParameters(tool: ConnectorTool) {
       canvasCardId: Type.Optional(Type.String({ maxLength: 128 })),
       colors: Type.Optional(Type.Array(Type.String({ maxLength: 32 }), { maxItems: 6 })),
     });
+    const outlineItemObject = Type.Object({
+      title: Type.String({ minLength: 1, maxLength: 160 }),
+      note: Type.Optional(Type.String({ maxLength: 240 })),
+      enabled: Type.Optional(Type.Boolean()),
+    });
+    const outlineSchema = isAskOutlineBackendEnabled()
+      ? {
+          outline: Type.Optional(
+            Type.Array(
+              Type.Union([Type.String({ minLength: 1, maxLength: 160 }), outlineItemObject]),
+              {
+                minItems: 0,
+                maxItems: 20,
+              },
+            ),
+          ),
+        }
+      : {};
     return Type.Object({
       question: Type.String({ maxLength: 240 }),
       detail: Type.Optional(Type.String({ maxLength: MAX_APPROVAL_DETAIL_LENGTH })),
@@ -88,15 +107,20 @@ function builtinParameters(tool: ConnectorTool) {
         Type.Array(Type.Union([Type.String({ minLength: 1, maxLength: 80 }), richOption]), {
           minItems: 0,
           maxItems: 6,
+          uniqueItems: true,
         }),
       ),
+      ...outlineSchema,
       allowMultiple: Type.Optional(Type.Boolean()),
       allowCustomInput: Type.Optional(Type.Boolean()),
       assetPicker: Type.Optional(
         Type.Object({
           enabled: Type.Boolean(),
           sources: Type.Optional(
-            Type.Array(stringEnum(["canvas", "library", "upload"], {}), { minItems: 1, maxItems: 3 }),
+            Type.Array(stringEnum(["canvas", "library", "upload"], {}), {
+              minItems: 1,
+              maxItems: 3,
+            }),
           ),
           kinds: Type.Optional(
             Type.Array(stringEnum(["image", "video", "document", "all"], {}), {

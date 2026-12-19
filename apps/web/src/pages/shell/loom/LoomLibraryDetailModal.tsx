@@ -14,10 +14,7 @@ import { humanizeUiError, InlineFieldError } from "@designpod/ui-web";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { skipToken, useQuery } from "@tanstack/react-query";
 import {
-  Bookmark as BookmarkCheck,
-  Bookmark as BookmarkPlus,
   Check,
   Copy,
   Download,
@@ -32,13 +29,9 @@ import {
   Trash2,
   Wand2,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { PdfViewer } from "../../../components/messages/PdfViewer";
+import { useEffect, useState } from "react";
 import { SandboxedHtmlViewer } from "../../../components/messages/SandboxedHtmlViewer";
 import { loomPersonalAssetsApi } from "../../../lib/loom/loom-api-client";
-import { decodeArtifactBase64, downloadArtifactBytes } from "../../../lib/pages/artifact-open";
-import { useObjectUrl } from "../../../lib/pages/use-object-url";
-import { useSpaceQueries } from "../../../lib/query/query";
 import type { AssetPreviewStageMode } from "./LoomAssetPreviewModal";
 import {
   AssetEditorialCard,
@@ -134,7 +127,6 @@ export function LoomLibraryDetailModal({
   onDelete,
   onPersonalAssetUpdated,
   onAnalyzeAsset,
-  onSavedArtifact,
 }: {
   item: LibraryItem | null;
   botsById: ReadonlyMap<string, Bot>;
@@ -151,15 +143,8 @@ export function LoomLibraryDetailModal({
   onAnalyzeAsset?:
     | ((assetId: string, kind?: LoomPersonalAssetAnalysisKind) => Promise<void>)
     | undefined;
-  onSavedArtifact?: (() => void) | undefined;
 }) {
   const { t, i18n } = useLingui();
-  const queries = useSpaceQueries();
-  const artifactQuery = useQuery(
-    queries.artifacts.getById.queryOptions({
-      input: item?.sourceType === "artifact" ? { artifactId: item.id } : skipToken,
-    }),
-  );
 
   const [personalText, setPersonalText] = useState<string | null>(null);
   const [naturalDim, setNaturalDim] = useState<{ w: number; h: number } | null>(null);
@@ -170,8 +155,6 @@ export function LoomLibraryDetailModal({
   const [triggeringAnalyze, setTriggeringAnalyze] = useState(false);
   const [triggeringPrompt, setTriggeringPrompt] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
-  const [savingToLib, setSavingToLib] = useState(false);
-  const [savedToLib, setSavedToLib] = useState(false);
 
   const [nameDraft, setNameDraft] = useState("");
   const [descDraft, setDescDraft] = useState("");
@@ -183,7 +166,6 @@ export function LoomLibraryDetailModal({
   useEffect(() => {
     if (!item) return;
     setSavedFlag(false);
-    setSavedToLib(false);
     setCopiedPrompt(false);
     setNaturalDim(null);
     setNameDraft(item.name);
@@ -236,46 +218,14 @@ export function LoomLibraryDetailModal({
     return undefined;
   }, [item]);
 
-  const artifactBytes = useMemo(
-    () => (artifactQuery.data ? decodeArtifactBase64(artifactQuery.data.contentBase64) : null),
-    [artifactQuery.data],
-  );
-  const emptyBytes = useMemo(() => new Uint8Array(0), []);
-  const artifactObjectUrl = useObjectUrl(
-    artifactBytes && item?.sourceType === "artifact" ? artifactBytes : emptyBytes,
-    item?.mimeType ?? "application/octet-stream",
-  );
-  const artifactText = useMemo(() => {
-    if (!artifactBytes) return null;
-    if (item?.mimeType === "text/html") {
-      return new TextDecoder().decode(artifactBytes);
-    }
-    if (item?.modality === "code" || item?.modality === "doc" || item?.modality === "table") {
-      return new TextDecoder().decode(artifactBytes).slice(0, 60_000);
-    }
-    return null;
-  }, [artifactBytes, item?.mimeType, item?.modality]);
-
   if (!item) return null;
 
   const bot = item.botId ? botsById.get(item.botId) : undefined;
   const scopedPreviewUrl = item.previewUrl ? scopeLoomHttpUrl(item.previewUrl) : undefined;
-  const mediaSrc =
-    item.sourceType === "personal" || item.sourceType === "workspace"
-      ? scopedPreviewUrl
-      : artifactBytes
-        ? artifactObjectUrl
-        : undefined;
-  const textBody =
-    item.sourceType === "personal" || item.sourceType === "workspace" ? personalText : artifactText;
+  const mediaSrc = scopedPreviewUrl;
+  const textBody = personalText;
 
   const handleDownload = async () => {
-    if (item.sourceType === "artifact") {
-      if (artifactBytes) {
-        downloadArtifactBytes(item.name, item.mimeType, artifactBytes);
-      }
-      return;
-    }
     if (scopedPreviewUrl) {
       const isHtmlItem =
         item.modality === "webpage" ||
@@ -306,7 +256,7 @@ export function LoomLibraryDetailModal({
         style: styleDraft.trim(),
         usage: usageDraft.trim(),
         tags: nextTags,
-        ...(ratingDraft > 0 ? { rating: ratingDraft } : {}),
+        rating: ratingDraft,
       });
       onPersonalAssetUpdated(updated);
       setSavedFlag(true);
@@ -316,8 +266,7 @@ export function LoomLibraryDetailModal({
     }
   };
 
-  const isLoadingArtifact = item.sourceType === "artifact" && artifactQuery.isLoading;
-  const isImageReady = !isLoadingArtifact && item.modality === "image" && Boolean(mediaSrc);
+  const isImageReady = item.modality === "image" && Boolean(mediaSrc);
   const isHtmlItem =
     item.modality === "webpage" ||
     item.modality === "presentation" ||
@@ -326,13 +275,12 @@ export function LoomLibraryDetailModal({
     isHtmlItem && item.sourceType === "workspace" && isLoomAgentFileUrl(mediaSrc);
   const isHtmlPreview = isHtmlItem && (isWorkspaceHtmlFrame || Boolean(textBody));
   const isRichDoc =
-    !isLoadingArtifact &&
-    ((item.mimeType === "application/pdf" && (Boolean(artifactBytes) || Boolean(mediaSrc))) ||
-      isHtmlPreview ||
-      (Boolean(textBody) &&
-        item.modality !== "whiteboard" &&
-        item.subkind !== "clip" &&
-        item.subkind !== "storyboard"));
+    (item.mimeType === "application/pdf" && Boolean(mediaSrc)) ||
+    isHtmlPreview ||
+    (Boolean(textBody) &&
+      item.modality !== "whiteboard" &&
+      item.subkind !== "clip" &&
+      item.subkind !== "storyboard");
 
   const stageMode: AssetPreviewStageMode = isImageReady
     ? "image"
@@ -368,14 +316,6 @@ export function LoomLibraryDetailModal({
   ].filter(Boolean);
 
   const renderStageBody = (inFullscreen: boolean) => {
-    if (isLoadingArtifact) {
-      return (
-        <div className="flex items-center gap-2 text-body-sm text-muted-foreground">
-          <LoaderCircle className="size-4 animate-spin" />
-          <span>{t`Loading preview…`}</span>
-        </div>
-      );
-    }
     if (item.modality === "image" && mediaSrc) {
       return (
         <img
@@ -445,7 +385,7 @@ export function LoomLibraryDetailModal({
       }
       return (
         <div className="flex w-full max-w-md flex-col items-center gap-3.5 rounded-2xl border border-border/50 bg-card/95 px-8 py-9 text-center shadow-[0_16px_44px_rgba(20,21,24,0.08)] backdrop-blur-md">
-          <span className="inline-flex items-center rounded-full bg-[#C7BEDB]/30 px-3 py-1 text-label font-medium text-foreground">
+          <span className="inline-flex items-center rounded-full bg-secondary px-3 py-1 text-label font-medium text-foreground">
             {badgeLabel}
           </span>
           <p className="max-w-xs break-words text-body-lg font-semibold text-foreground">
@@ -468,13 +408,6 @@ export function LoomLibraryDetailModal({
             </p>
           </div>
           <audio src={mediaSrc} controls className="w-full" />
-        </div>
-      );
-    }
-    if (item.mimeType === "application/pdf" && item.sourceType === "artifact" && artifactBytes) {
-      return (
-        <div className="h-full w-full">
-          <PdfViewer bytes={artifactBytes} title={item.name} />
         </div>
       );
     }
@@ -551,7 +484,7 @@ export function LoomLibraryDetailModal({
       topRightActions={
         <>
           <AssetIconButton label={starred ? t`Unstar` : t`Star`} onClick={() => onToggleStar(item)}>
-            <Star className={`size-4 ${starred ? "fill-[#F0B699] text-warning" : ""}`} />
+            <Star className={`size-4 ${starred ? "fill-warning text-warning" : ""}`} />
           </AssetIconButton>
           <AssetIconButton label={t`Download original`} onClick={() => void handleDownload()}>
             <Download className="size-4" />
@@ -604,42 +537,10 @@ export function LoomLibraryDetailModal({
             <span>{t`Add to canvas`}</span>
           </AssetSecondaryButton>
 
-          {item.sourceType === "artifact" && artifactBytes ? (
-            <AssetSecondaryButton
-              active={savedToLib}
-              disabled={savingToLib}
-              onClick={async () => {
-                setSavingToLib(true);
-                try {
-                  await loomPersonalAssetsApi.createFromBytes({
-                    name: item.name,
-                    mime: item.mimeType,
-                    bytes: artifactBytes,
-                    ...(item.description ? { description: item.description } : {}),
-                  });
-                  setSavedToLib(true);
-                  onSavedArtifact?.();
-                  window.setTimeout(() => setSavedToLib(false), 2400);
-                } finally {
-                  setSavingToLib(false);
-                }
-              }}
-            >
-              {savingToLib ? (
-                <LoaderCircle className="size-3.5 animate-spin" />
-              ) : savedToLib ? (
-                <BookmarkCheck className="size-3.5 text-success" />
-              ) : (
-                <BookmarkPlus className="size-3.5" />
-              )}
-              <span>{savedToLib ? t`Saved to library` : t`Save to library`}</span>
-            </AssetSecondaryButton>
-          ) : (
-            <AssetSecondaryButton onClick={() => void handleDownload()}>
-              <Download className="size-3.5" />
-              <span>{t`Download original`}</span>
-            </AssetSecondaryButton>
-          )}
+          <AssetSecondaryButton onClick={() => void handleDownload()}>
+            <Download className="size-3.5" />
+            <span>{t`Download original`}</span>
+          </AssetSecondaryButton>
         </>
       }
       footerLeft={sourceTitle}
@@ -691,7 +592,7 @@ export function LoomLibraryDetailModal({
                         setTriggeringPrompt(false);
                       }
                     }}
-                    className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-caption font-medium text-foreground transition-colors hover:bg-[#C7BEDB]/40 disabled:opacity-60 dark:bg-card"
+                    className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-caption font-medium text-foreground transition-colors hover:bg-secondary disabled:opacity-60 dark:bg-card"
                   >
                     {triggeringPrompt ||
                     analysisState?.promptStatus === "queued" ||
@@ -748,7 +649,7 @@ export function LoomLibraryDetailModal({
                         setTriggeringAnalyze(false);
                       }
                     }}
-                    className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-caption font-medium text-foreground transition-colors hover:bg-[#C7BEDB]/40 disabled:opacity-60 dark:bg-card"
+                    className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-caption font-medium text-foreground transition-colors hover:bg-secondary disabled:opacity-60 dark:bg-card"
                   >
                     {triggeringAnalyze ||
                     analysisState?.metadataStatus === "queued" ||
@@ -776,7 +677,7 @@ export function LoomLibraryDetailModal({
                     >
                       <Star
                         className={`size-3.5 ${
-                          star <= ratingDraft ? "fill-[#F0B699] text-warning" : ""
+                          star <= ratingDraft ? "fill-warning text-warning" : ""
                         }`}
                       />
                     </button>

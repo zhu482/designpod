@@ -72,10 +72,12 @@ export interface LoomPresentationDeck {
 
 export interface BuildSingleSlideDocumentOptions {
   /**
-   * - `"edit"` (default): static framed canvas for the Windcraft editor, thumbnails, and next-slide preview.
+   * - `"edit"` (default): static framed canvas for the Windcraft editor, thumbnails, canvas cards, and next-slide preview.
    * - `"present"`: live presentation playback preserving CSS transitions/keyframes, delayed active-class entry, and authored body scripts.
    */
   readonly mode?: "edit" | "present" | undefined;
+  /** Optional `<base href>` so relative workspace asset URLs resolve identically inside `srcDoc` and offscreen captures. */
+  readonly baseHref?: string | undefined;
 }
 
 function escapeAttr(value: string): string {
@@ -248,6 +250,11 @@ function detectSlideElements(doc: Document): Element[] {
 function stripNavigationChrome(clone: Element): void {
   const navSelectors = [
     ".loom-deck-controls",
+    ".loom-deck-nav",
+    ".loom-hud",
+    ".loom-slide-hud",
+    "[data-loom-hud]",
+    "[data-loom-deck-controls]",
     "[data-loom-speaker-notes]",
     '[aria-label="Page controls"]',
     '[aria-label="Slide controls"]',
@@ -680,6 +687,19 @@ export function buildSingleSlideDocument(
     }
     :where([data-loom-slide-shell], [data-loom-slide-root]) {
       display: block;
+    }
+    .loom-slide [data-loom-anim] {
+      animation: none !important;
+      opacity: 1 !important;
+      transform: none !important;
+    }
+    .loom-hud,
+    [data-loom-hud],
+    .loom-deck-controls,
+    .loom-deck-nav,
+    .loom-slide-hud,
+    [data-loom-deck-controls] {
+      display: none !important;
     }`;
 
   const presentScripts = isPresent
@@ -719,10 +739,14 @@ export function buildSingleSlideDocument(
       ].join("\n")
     : "";
 
+  const baseTag = options?.baseHref?.trim()
+    ? `\n  <base href="${escapeAttr(options.baseHref.trim())}" />`
+    : "";
+
   return `<!DOCTYPE html>
 <html lang="zh-CN"${htmlExtraAttrs}>
 <head>
-  <meta charset="utf-8" />
+  <meta charset="utf-8" />${baseTag}
   ${deck.headMarkup}
   <style data-loom-slide-canvas="1">${canvasStyleRules}
   </style>

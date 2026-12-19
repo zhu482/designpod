@@ -1195,4 +1195,96 @@ describe("applyQueuedOp add-image layout", () => {
     expect(doneNode.x).toBe(genNode.x);
     expect(doneNode.y).toBe(genNode.y);
   });
+
+  it("preserves storyboard shot fields, canonicalizes English enums, updates existing asset referencePath, and attaches workbenchImage", () => {
+    const created = applyQueuedOp(
+      {},
+      {
+        type: "add-storyboard",
+        id: "sb-canon-1",
+        title: "Brand Film",
+        plan: {
+          aspectRatio: "3:4",
+          visualStyle: "Warm film",
+          assets: [{ kind: "character", name: "Alice", description: "White coat" }],
+          shots: [
+            {
+              id: "shot-1",
+              description: "Morning cafe",
+              shotSize: "Medium Shot",
+              cameraMovement: "Static",
+              durationSec: 5,
+              finalPrompt: "Sunlit cafe medium shot",
+              characters: [{ assetId: "character:alice" }],
+            },
+          ],
+        },
+      },
+      "en-US",
+    )!;
+
+    const sbNode = (created.workbenchBasicNodes as Array<Record<string, unknown>>)[0]!;
+    const sb = sbNode.storyboard as Record<string, unknown>;
+    expect(sb.aspectRatio).toBe("3:4");
+    const shot0 = (sb.shots as Array<Record<string, unknown>>)[0]!;
+    expect(shot0.shotSize).toBe("中景");
+    expect(shot0.cameraMovement).toBe("固定");
+    expect(shot0.finalPrompt).toBe("Sunlit cafe medium shot");
+    expect(shot0.characters).toEqual([
+      { assetId: "storyboard-asset:sb-canon-1:character%3Aalice" },
+    ]);
+
+    // Updating existing asset must write variant.referencePath so the canvas asset panel renders it.
+    const withRef = applyQueuedOp(
+      created,
+      {
+        type: "update-storyboard",
+        id: "sb-canon-1",
+        action: "upsert-asset",
+        asset: {
+          kind: "character",
+          name: "Alice",
+          referencePath: "outputs/images/alice-ref.png",
+        },
+      },
+      "en-US",
+    )!;
+    const updatedSb = (withRef.workbenchBasicNodes as Array<Record<string, unknown>>)[0]!
+      .storyboard as Record<string, unknown>;
+    const alice = (updatedSb.assets as Array<Record<string, unknown>>)[0]!;
+    const aliceVar0 = (alice.variants as Array<Record<string, unknown>>)[0]!;
+    expect(aliceVar0.referencePath).toBe("outputs/images/alice-ref.png");
+    expect(alice.ownerStoryboardId).toBe("sb-canon-1");
+
+    // Updating a shot with a generated image must also persist workbenchImages + imageNodeId + selectedImagePath.
+    const withShotImg = applyQueuedOp(withRef, {
+      type: "update-storyboard",
+      id: "sb-canon-1",
+      action: "update",
+      shotIndex: 1,
+      shot: {
+        imageNodeId: "sb-shot-img-1",
+        imageNodeHistoryIds: ["sb-shot-img-1"],
+        selectedImagePath: "outputs/images/shot-1.png",
+      },
+      workbenchImage: {
+        id: "img-1",
+        sourceInstanceId: "sb-shot-img-1",
+        name: "Shot 1",
+        path: "outputs/images/shot-1.png",
+        status: "ready",
+      },
+    })!;
+    const afterShot = (
+      (
+        (withShotImg.workbenchBasicNodes as Array<Record<string, unknown>>)[0]!
+          .storyboard as Record<string, unknown>
+      ).shots as Array<Record<string, unknown>>
+    )[0]!;
+    expect(afterShot.imageNodeId).toBe("sb-shot-img-1");
+    expect(afterShot.selectedImagePath).toBe("outputs/images/shot-1.png");
+    const imgs = withShotImg.workbenchImages as Array<Record<string, unknown>>;
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0]!.sourceInstanceId).toBe("sb-shot-img-1");
+  });
 });

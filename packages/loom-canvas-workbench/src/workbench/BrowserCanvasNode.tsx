@@ -158,6 +158,14 @@ interface DesktopNativeBrowserState {
   aiActivity?: BrowserAiActivity | null;
 }
 
+interface DesktopNativeBrowserFrame {
+  sessionId: string;
+  dataUrl: string;
+  width: number;
+  height: number;
+  seq: number;
+}
+
 interface DesktopNativeBrowser {
   getState?: (sessionId: string) => Promise<DesktopNativeBrowserState | null>;
   sync: (input: {
@@ -184,6 +192,8 @@ interface DesktopNativeBrowser {
     fullPage?: boolean,
   ) => Promise<{ base64: string; title: string; url: string } | null>;
   onState: (listener: (state: DesktopNativeBrowserState) => void) => () => void;
+  onFrame?: (listener: (frame: DesktopNativeBrowserFrame) => void) => () => void;
+  sendInput?: (sessionId: string, event: Record<string, unknown>) => Promise<boolean>;
 }
 
 function getDesktopNativeBrowser(): DesktopNativeBrowser | undefined {
@@ -604,9 +614,25 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
     });
   }, [applyDetailSync, sessionId]);
 
+  // Subscribe to Electron main-process push-based live JPEG frames (zero pull-capture contention)
+  useEffect(() => {
+    if (!nativeBrowser?.onFrame) return;
+    const cleanSelf = sanitizeBrowserSessionId(sessionId, "");
+    return nativeBrowser.onFrame((frame) => {
+      if (sanitizeBrowserSessionId(frame.sessionId, "") !== cleanSelf) return;
+      if (!frame.dataUrl) return;
+      setLiveFrame({
+        src: frame.dataUrl,
+        width: frame.width >= 20 ? frame.width : viewportSizeRef.current.width,
+        height: frame.height >= 20 ? frame.height : viewportSizeRef.current.height,
+      });
+    });
+  }, [nativeBrowser, sessionId]);
+
   // Subscribe to Electron nativeBrowser state changes directly for this sessionId (single engine on desktop)
   useEffect(() => {
     if (!nativeBrowser) return;
+    const hasPushFrames = Boolean(nativeBrowser.onFrame);
     return nativeBrowser.onState((next) => {
       if (
         sanitizeBrowserSessionId(next.sessionId, "") !== sanitizeBrowserSessionId(sessionId, "")
@@ -626,7 +652,8 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
       if (!editingAddressRef.current) {
         setAddressDraft(formatCompactUrl(next.url));
       }
-      if (next.url && !next.loading) {
+      // Fallback pull capture only on older desktop preloads without push frame streaming
+      if (!hasPushFrames && next.url && !next.loading) {
         const captureKey =
           next.controlMode === "ai"
             ? `ai:${next.aiActivity?.cursor?.seq ?? next.aiActivity?.updatedAt ?? Date.now()}`
@@ -656,7 +683,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
             });
             if (!editingAddressRef.current) setAddressDraft(formatCompactUrl(remote.url));
             if (remote.url) autoLoadedUrlRef.current = remote.url;
-            if (remote.url && !remote.loading) {
+            if (remote.url && !remote.loading && !nativeBrowser.onFrame) {
               void refreshNativeThumbnail(`force:hydrate-${Date.now()}`);
             }
             return;
@@ -733,8 +760,12 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
     const becameActive = streamActive && !prevStreamActiveRef.current;
     prevStreamActiveRef.current = streamActive;
     if (!becameActive || !nativeBrowser || !state.url || state.loading) return;
-    void refreshNativeThumbnail(`force:visible-${Date.now()}`);
-  }, [nativeBrowser, refreshNativeThumbnail, state.loading, state.url, streamActive]);
+    if (nativeBrowser.onFrame && nativeBrowser.getState) {
+      void nativeBrowser.getState(sessionId).catch(() => undefined);
+    } else {
+      void refreshNativeThumbnail(`force:visible-${Date.now()}`);
+    }
+  }, [nativeBrowser, refreshNativeThumbnail, sessionId, state.loading, state.url, streamActive]);
 
   // Subscribe once per active session to SSE live frame stream (web-only; desktop uses native WebContentsView)
   useEffect(() => {
@@ -862,7 +893,12 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
 
   const postInput = useCallback(
     (payload: Record<string, unknown>) => {
-      if (nativeBrowser) return;
+      if (nativeBrowser) {
+        if (nativeBrowser.sendInput) {
+          void nativeBrowser.sendInput(sessionId, payload).catch(() => undefined);
+        }
+        return;
+      }
       pinnedFrameUrlRef.current = "";
       void browserCardFetch(`/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/input`, {
         method: "POST",
@@ -1528,7 +1564,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
                 className="basic-browser-live-img"
                 draggable={false}
                 onDoubleClick={() => {
-                  if (!nativeBrowser || isAiControlling) return;
+                  if (!nativeBrowser || nativeBrowser.sendInput || isAiControlling) return;
                   emitLoomCanvasEvent("loom:open-browser-tab", {
                     sessionId,
                     nodeId: item.id,
@@ -1538,7 +1574,8 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
                   });
                 }}
                 onPointerDown={(e) => {
-                  if (nativeBrowser || isAiControlling) return;
+                  if (isAiControlling) return;
+                  if (nativeBrowser && !nativeBrowser.sendInput) return;
                   stageRef.current?.focus();
                   const pos = mapCoords(e.clientX, e.clientY);
                   if (!pos) return;

@@ -1,17 +1,13 @@
+import type { AgentRunRequest } from "@designpod/adapter-kit";
+import { modelRoleConnectionId } from "@designpod/contracts";
+import { BACKGROUND_HELPER_TRIGGER, isAppConnectionFollowUp, redactSecrets } from "@designpod/core";
+import { isDatabaseUnavailable, recordUsage } from "@designpod/db";
+import { getLogger } from "@designpod/logging";
 import { readConfirmedLoomBotHabitsPrompt } from "@designpod/studio-engine/bot-habits";
 import {
   readWorkspacePersonalityPrompt,
   stripLegacyWorkspacePersonalityBlock,
 } from "@designpod/studio-engine/workspace-settings-reader";
-import type { AgentRunRequest } from "@designpod/adapter-kit";
-import { modelRoleConnectionId } from "@designpod/contracts";
-import {
-  BACKGROUND_HELPER_TRIGGER,
-  isAppConnectionFollowUp,
-  redactSecrets,
-} from "@designpod/core";
-import { isDatabaseUnavailable, recordUsage } from "@designpod/db";
-import { getLogger } from "@designpod/logging";
 import { isStrategicInitiativeRun } from "../../routines/strategic-initiative.js";
 import { personSpeaker } from "../../runtime/context/history-speakers.js";
 import { backgroundHelpersAllowed } from "../../tasks/background-helpers.js";
@@ -192,6 +188,15 @@ function modelTurnRequest(
   const turnData = currentTurnDataInPrompt
     ? currentTurnDataPrompt(redactedMemoryContext, redactedScratchpadContext)
     : undefined;
+  const workspacePersonalityPrompt =
+    run.trigger !== "created" ? readWorkspacePersonalityPrompt(deps.dataDir, run.spaceId) : "";
+  const botHabitsPrompt =
+    run.trigger !== "created"
+      ? readConfirmedLoomBotHabitsPrompt(deps.dataDir, run.spaceId, bot.id)
+      : "";
+  const redactedTicketContext = ticketContext
+    ? redactSecrets(ticketContext, runSecrets)
+    : undefined;
   return {
     botId: bot.id,
     verbatimMcpServers,
@@ -219,6 +224,20 @@ function modelTurnRequest(
     // Keep an explicit executor override, but let the runtime select
     // cache-aware context for connections declaring a cache window.
     contextStrategy: deps.contextStrategy,
+    instructionSegments: {
+      skills: [agentSkillsLine, taughtSkillsLine, pluginLine].filter(Boolean).join("\n\n"),
+      rulesAndMemory: [
+        workspacePersonalityPrompt,
+        botHabitsPrompt,
+        redactedMemoryContext,
+        redactedScratchpadContext,
+        redactedTicketContext,
+        workspaceInstruction,
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+      subagents: botDirectory || undefined,
+    },
     instructions: userTurnInstructions({
       botInstructions: [
         runIdentityInstruction(
@@ -228,10 +247,8 @@ function modelTurnRequest(
           },
           run.trigger,
         ),
-        run.trigger !== "created" ? readWorkspacePersonalityPrompt(deps.dataDir, run.spaceId) : "",
-        run.trigger !== "created"
-          ? readConfirmedLoomBotHabitsPrompt(deps.dataDir, run.spaceId, bot.id)
-          : "",
+        workspacePersonalityPrompt,
+        botHabitsPrompt,
         botEmail
           ? botEmailInstruction(botEmail, {
               // Only the tools this bot has: its owner may turn any of them off.
@@ -250,7 +267,7 @@ function modelTurnRequest(
       redactedMemoryContext,
       redactedScratchpadContext,
       currentTurnDataInPrompt,
-      redactedTicketContext: ticketContext ? redactSecrets(ticketContext, runSecrets) : undefined,
+      redactedTicketContext,
       hasHistoricalContext,
       // A background helper is not offered the history tools, so it gets no guidance on them.
       historyRetrievalEnabled:

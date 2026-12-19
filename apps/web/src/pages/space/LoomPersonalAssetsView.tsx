@@ -1,5 +1,9 @@
-import { useLingui } from "@lingui/react/macro";
-import type { LoomPersonalAsset, LoomPersonalAssetKind } from "@designpod/canvas-contracts/ipc";
+import { taxonomyToSearchTerms } from "@designpod/canvas-contracts/asset-taxonomy";
+import type { LoomPersonalAsset } from "@designpod/canvas-contracts/ipc";
+import {
+  inferPersonalAssetKind,
+  matchesPersonalAssetSearch,
+} from "@designpod/canvas-contracts/library";
 import {
   Button,
   FailureStateCard,
@@ -7,34 +11,16 @@ import {
   ListSearchInput,
   Spinner,
 } from "@designpod/ui-web";
-import { FileText, Image as ImageIcon, Search, Trash2, Upload, Video } from "lucide-react";
+import { useLingui } from "@lingui/react/macro";
+import { FileText, Image as ImageIcon, Trash2, Upload, Video } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useConfirm } from "../../components/ConfirmDialog";
 import {
   DESIGNPOD_PERSONAL_ASSETS_CHANGED_EVENT,
   loomPersonalAssetsApi,
 } from "../../lib/loom/loom-api-client";
-
-function inferAssetKind(file: File): LoomPersonalAssetKind {
-  if (file.type.startsWith("image/")) return "image";
-  if (file.type.startsWith("video/")) return "video";
-  if (file.type.startsWith("audio/")) return "audio";
-  if (file.type === "text/html") return "webpage";
-  if (file.type.startsWith("text/") || /\.(md|txt|json)$/i.test(file.name)) return "text";
-  return "file";
-}
-
-function fileToBase64(file: File): Promise<string> {
-  return file.arrayBuffer().then((buffer) => {
-    const bytes = new Uint8Array(buffer);
-    let binary = "";
-    const chunk = 0x8000;
-    for (let i = 0; i < bytes.length; i += chunk) {
-      binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-    }
-    return btoa(binary);
-  });
-}
+import { subscribePersonalAssetsChanged } from "../../lib/query/space-changes";
+import { useEventListener } from "../../lib/use-event-listener";
 
 /**
  * Unified Loom Personal Assets Library view integrated into /app/artifacts.
@@ -64,22 +50,38 @@ export function LoomPersonalAssetsView() {
 
   useEffect(() => {
     void load();
-    const onChanged = () => {
+    return subscribePersonalAssetsChanged(() => {
       void load();
-    };
-    window.addEventListener(DESIGNPOD_PERSONAL_ASSETS_CHANGED_EVENT, onChanged);
-    return () => window.removeEventListener(DESIGNPOD_PERSONAL_ASSETS_CHANGED_EVENT, onChanged);
+    });
   }, [load]);
 
+  useEventListener(
+    typeof window !== "undefined" ? (window as EventTarget) : null,
+    DESIGNPOD_PERSONAL_ASSETS_CHANGED_EVENT,
+    () => {
+      void load();
+    },
+  );
+
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return assets;
-    return assets.filter(
-      (a) =>
-        a.name.toLowerCase().includes(q) ||
-        a.description.toLowerCase().includes(q) ||
-        a.tags.some((tag) => tag.toLowerCase().includes(q)),
-    );
+    const matched = !query.trim()
+      ? assets
+      : assets.filter((a) =>
+          matchesPersonalAssetSearch(
+            {
+              name: a.name,
+              description: a.description,
+              tags: a.tags,
+              aiTags: a.aiTags,
+              style: a.style,
+              usage: a.usage,
+              ocrText: a.ocrText,
+              extraTerms: a.taxonomy ? taxonomyToSearchTerms(a.taxonomy) : undefined,
+            },
+            query,
+          ),
+        );
+    return [...matched].sort((a, b) => (b.createdAt || b.updatedAt) - (a.createdAt || a.updatedAt));
   }, [assets, query]);
 
   async function handleUpload(files: FileList | null) {
@@ -88,13 +90,9 @@ export function LoomPersonalAssetsView() {
     setError(null);
     try {
       for (const file of Array.from(files)) {
-        const base64 = await fileToBase64(file);
-        await loomPersonalAssetsApi.create({
+        await loomPersonalAssetsApi.uploadFile(file, {
           name: file.name,
-          kind: inferAssetKind(file),
-          filename: file.name,
-          mime: file.type || "application/octet-stream",
-          base64,
+          kind: inferPersonalAssetKind(file.name, file.type || ""),
         });
       }
       await load();
@@ -228,18 +226,23 @@ export function LoomPersonalAssetsView() {
                       {asset.description}
                     </p>
                   ) : null}
-                  {asset.tags.length > 0 ? (
-                    <div className="mt-2 flex flex-wrap gap-1">
-                      {asset.tags.slice(0, 3).map((tag) => (
-                        <span
-                          key={tag}
-                          className="rounded-full bg-muted px-2 py-0.5 text-caption text-muted-foreground"
-                        >
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-                  ) : null}
+                  {(() => {
+                    const mergedTags = Array.from(
+                      new Set([...asset.tags, ...(asset.aiTags ?? [])]),
+                    );
+                    return mergedTags.length > 0 ? (
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {mergedTags.slice(0, 3).map((tag) => (
+                          <span
+                            key={tag}
+                            className="rounded-full bg-muted px-2 py-0.5 text-caption text-muted-foreground"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null;
+                  })()}
                 </div>
               </div>
             );

@@ -1,5 +1,3 @@
-import type { AgentTool, AgentToolResult } from "@earendil-works/pi-agent-core";
-import type { Api, Model, Models } from "@earendil-works/pi-ai";
 import type {
   AdapterContext,
   AgentRunRequest,
@@ -12,6 +10,8 @@ import type {
 import { DEFAULT_CONTEXT_STRATEGY } from "@designpod/adapter-kit";
 import { FLEET_TOOL_NAMES } from "@designpod/contracts";
 import { batchActions, humanizeToolName, redactSecrets } from "@designpod/core";
+import type { AgentTool, AgentToolResult } from "@earendil-works/pi-agent-core";
+import type { Api, Model, Models } from "@earendil-works/pi-ai";
 import { MAX_APPROVAL_DETAIL_LENGTH } from "../../../approvals/approval-ask.js";
 import {
   isInternalTermination,
@@ -22,6 +22,7 @@ import type { FinishedShellCommand } from "../../../computers/sandbox/shell-comm
 import { liftMcpResultImages } from "../../../mcp/mcp-result-images.js";
 import { isVerbatimMcpResult } from "../../../mcp/verbatim-mcp-result.js";
 import { NO_RESPONSE } from "../../../runs/assembly/silent-reply.js";
+import { isAskOutlineBackendEnabled } from "../../../runs/chat-visual-features.js";
 import { providerToolCallId } from "../../../runs/turn/tool-call-ids.js";
 import { settleMsArg, textContentArg } from "../../../runs/turn/tool-text.js";
 import {
@@ -164,6 +165,106 @@ function normalizeAskAssetPicker(rawPicker: unknown):
     ...(maxItems !== undefined ? { maxItems } : {}),
     ...(label ? { label } : {}),
   };
+}
+
+function normalizeAskOutline(
+  rawOutline: unknown,
+): Array<{ id: string; title: string; note?: string; enabled?: boolean }> | undefined {
+  if (!Array.isArray(rawOutline) || rawOutline.length === 0) return undefined;
+  const items: Array<{ id: string; title: string; note?: string; enabled?: boolean }> = [];
+  for (const entry of rawOutline) {
+    if (items.length >= 20) break;
+    if (typeof entry === "string") {
+      const title = entry.replace(/\s+/g, " ").trim().slice(0, 160);
+      if (!title) continue;
+      items.push({ id: `s${items.length + 1}`, title });
+      continue;
+    }
+    if (entry && typeof entry === "object" && !Array.isArray(entry)) {
+      const rec = entry as Record<string, unknown>;
+      const title =
+        typeof rec.title === "string" ? rec.title.replace(/\s+/g, " ").trim().slice(0, 160) : "";
+      if (!title) continue;
+      const note =
+        typeof rec.note === "string" && rec.note.trim()
+          ? rec.note.replace(/\s+/g, " ").trim().slice(0, 240)
+          : undefined;
+      const enabled = rec.enabled === false ? false : undefined;
+      items.push({
+        id: `s${items.length + 1}`,
+        title,
+        ...(note ? { note } : {}),
+        ...(enabled === false ? { enabled: false } : {}),
+      });
+    }
+  }
+  return items.length > 0 ? items : undefined;
+}
+
+function redactedCappedText(
+  value: string,
+  secrets: readonly string[] | undefined,
+  maxLength: number,
+): string {
+  const redacted = redactSecrets(value, secrets ?? []);
+  return redacted.length > maxLength ? redacted.slice(0, maxLength) : redacted;
+}
+
+function redactedAskUserOutline(
+  rawOutline: unknown,
+  secrets: readonly string[] | undefined,
+): unknown[] | undefined {
+  if (!Array.isArray(rawOutline) || rawOutline.length === 0) return undefined;
+  const out: unknown[] = [];
+  for (const entry of rawOutline) {
+    if (out.length >= 20) break;
+    if (typeof entry === "string") {
+      out.push(redactedCappedText(entry.replace(/\s+/g, " ").trim(), secrets, 160));
+    } else if (entry && typeof entry === "object" && !Array.isArray(entry)) {
+      const rec = entry as Record<string, unknown>;
+      out.push({
+        ...rec,
+        ...(typeof rec.title === "string"
+          ? { title: redactedCappedText(rec.title.replace(/\s+/g, " ").trim(), secrets, 160) }
+          : {}),
+        ...(typeof rec.note === "string"
+          ? { note: redactedCappedText(rec.note.replace(/\s+/g, " ").trim(), secrets, 240) }
+          : {}),
+      });
+    }
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+function redactedAskUserAssetPicker(
+  rawPicker: unknown,
+  secrets: readonly string[] | undefined,
+): Record<string, unknown> | undefined {
+  if (!rawPicker || typeof rawPicker !== "object" || Array.isArray(rawPicker)) return undefined;
+  const rec = rawPicker as Record<string, unknown>;
+  return {
+    ...rec,
+    ...(typeof rec.label === "string"
+      ? { label: redactedCappedText(rec.label, secrets, 120) }
+      : {}),
+  };
+}
+
+function redactedAskUserOptions(
+  rawOptions: unknown,
+  secrets: readonly string[] | undefined,
+): unknown {
+  if (!Array.isArray(rawOptions)) return rawOptions;
+  return rawOptions.map((entry) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return entry;
+    const rec = entry as Record<string, unknown>;
+    return {
+      ...rec,
+      ...(typeof rec.description === "string"
+        ? { description: redactedCappedText(rec.description, secrets, 200) }
+        : {}),
+    };
+  });
 }
 
 export interface ToolCallBudget {
@@ -517,21 +618,25 @@ function toAgentTool(
         // non-string value is dropped, not passed through: Pi coerces numbers and
         // booleans to strings only after this point, past redaction, and a rejected
         // object would echo its raw value in the validation error the model sees.
+        const safeOutline = isAskOutlineBackendEnabled()
+          ? redactedAskUserOutline(raw.outline, host.request.secrets)
+          : undefined;
+        const safePicker = redactedAskUserAssetPicker(raw.assetPicker, host.request.secrets);
+        const safeOptions = redactedAskUserOptions(options, host.request.secrets);
         return {
           question: String(raw.question ?? "What should I use?"),
           ...(typeof raw.detail === "string" && raw.detail
             ? { detail: redactedAskUserDetail(raw.detail, host.request.secrets) }
             : {}),
           // Keep a missing/invalid options value as-is so downstream validation decides cleanly
-          // (plain asks require 2..4 options; assetPicker.enabled allows 0 options).
-          ...(options !== undefined ? { options } : {}),
+          // (plain asks require 2..4 options; assetPicker.enabled or outline allows 0 options).
+          ...(safeOptions !== undefined ? { options: safeOptions } : {}),
           ...(raw.allowMultiple !== undefined ? { allowMultiple: Boolean(raw.allowMultiple) } : {}),
           ...(raw.allowCustomInput !== undefined
             ? { allowCustomInput: Boolean(raw.allowCustomInput) }
             : {}),
-          ...(raw.assetPicker && typeof raw.assetPicker === "object"
-            ? { assetPicker: raw.assetPicker }
-            : {}),
+          ...(safePicker ? { assetPicker: safePicker } : {}),
+          ...(safeOutline ? { outline: safeOutline } : {}),
         };
       }
       if (tool.name === "request_secret") {
@@ -679,6 +784,9 @@ function toAgentTool(
               }
               if (tool.name === "ask_user") {
                 const assetPicker = normalizeAskAssetPicker(args.assetPicker);
+                const outline = isAskOutlineBackendEnabled()
+                  ? normalizeAskOutline(args.outline)
+                  : undefined;
                 const allowMultiple = args.allowMultiple === true;
                 const allowCustomInput = args.allowCustomInput === true;
                 const { options, hasRichOption } = normalizeAskOptions(args.options);
@@ -688,10 +796,10 @@ function toAgentTool(
                 );
                 const hasDuplicate = new Set(labels).size !== labels.length;
 
-                if (assetPicker?.enabled) {
+                if (assetPicker?.enabled || outline?.length) {
                   if (options.length === 1 || options.length > 6 || hasBadOption || hasDuplicate) {
                     throw new Error(
-                      "ask_user with assetPicker requires either zero options or two to six unique, non-empty options",
+                      "ask_user with assetPicker or outline requires either zero options or two to six unique, non-empty options",
                     );
                   }
                 } else if (allowMultiple || hasRichOption) {
@@ -746,6 +854,7 @@ function toAgentTool(
                   ...(allowMultiple ? { allowMultiple: true } : {}),
                   ...(allowCustomInput ? { allowCustomInput: true } : {}),
                   ...(assetPicker ? { assetPicker } : {}),
+                  ...(outline ? { outline } : {}),
                 });
                 return {
                   content: [{ type: "text", text: "Waiting for the user's choice." }],
@@ -1080,6 +1189,19 @@ export function redactAskUserDetailInMessage(
       // A non-string detail never reaches the card (the argument normalizer drops
       // it); drop it here too, so no kept copy holds the raw value.
       delete args.detail;
+    }
+    if ("outline" in args) {
+      const scrubbedOutline = redactedAskUserOutline(args.outline, secrets);
+      if (scrubbedOutline) args.outline = scrubbedOutline;
+      else delete args.outline;
+    }
+    if ("assetPicker" in args) {
+      const scrubbedPicker = redactedAskUserAssetPicker(args.assetPicker, secrets);
+      if (scrubbedPicker) args.assetPicker = scrubbedPicker;
+      else delete args.assetPicker;
+    }
+    if (Array.isArray(args.options)) {
+      args.options = redactedAskUserOptions(args.options, secrets);
     }
   }
 }

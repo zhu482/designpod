@@ -1,7 +1,7 @@
-'use client';
-import '@designpod/workbench-ui/styles.css';
-import './canvas-workbench.css';
-import { ClipEditorHostContext, type ClipEditorHost } from './platform/clip-editor-host';
+"use client";
+import "./canvas-workbench.css";
+import type { ClipEditorHost } from "./platform/clip-editor-host";
+import { ClipEditorHostContext } from "./platform/clip-editor-host";
 
 /**
  * DA 与 OEM 产品的统一画布宿主。
@@ -15,51 +15,45 @@ import { ClipEditorHostContext, type ClipEditorHost } from './platform/clip-edit
  * 画布和存储共用一套标准。
  */
 
-import { memo, useMemo } from 'react';
-import type { WorkflowResultArtifact, WorkspaceCollabContext } from '@designpod/canvas-contracts';
-
-import Workbench from './Workbench';
-import { CanvasSurfaceProvider } from './platform/canvas-compat';
-import { setCanvasHostContext } from './platform/api-base';
-import { setCanvasObjectStager, type CanvasObjectReference } from './platform/object-bridge';
+import type { WorkspaceCollabContext } from "@designpod/canvas-contracts";
+import { memo, useMemo } from "react";
+import type { ViewName } from "./app/router";
+import { setViewNavigator } from "./app/router";
+import { resolveCanvasLocale } from "./locales/node-catalog";
+import type {
+  AgentTaskDisplay,
+  CanvasArtifactGenerationResult,
+  CanvasTextGenerationResult,
+  HostConversationMessage,
+} from "./platform/agent-bridge";
 import {
   setAgentTaskSubmitter,
   setHostChatAttachmentStager,
   setHostConversationReader,
-  type AgentTaskDisplay,
-  type CanvasArtifactGenerationResult,
-  type CanvasTextGenerationResult,
-  type HostConversationMessage,
-} from './platform/agent-bridge';
-import {
-  setArtifactOpener,
-  setTextDocumentOpener,
-  type ArtifactOpener,
-  type TextDocumentChange,
-  type TextDocumentOpener,
-} from './platform/artifact-bridge';
-import { setViewNavigator, type ViewName } from './app/router';
-import { CanvasUiHostProvider, type CanvasUiHost } from './platform/ui-host';
-import { CanvasWorkflowBridgeProvider, type CanvasWorkflowBridge } from './platform/workflow-bridge';
-import type { CanvasImageGenerationLaunchRequest } from './workbench/image-generation-launch';
-import type { CanvasPresentationGenerationLaunchRequest } from './workbench/presentation-generation-launch';
-import type { CanvasArtifactLaunchRequest } from './workbench/canvas-artifact';
-import type { CanvasNodeCreationRequest } from './workbench/canvas-node-catalog';
-
-import { CanvasLocaleProvider } from './platform/canvas-locale';
-import { resolveCanvasLocale } from './locales/node-catalog';
+} from "./platform/agent-bridge";
+import { setCanvasHostContext } from "./platform/api-base";
+import type { ArtifactOpener, TextDocumentOpener } from "./platform/artifact-bridge";
+import { setArtifactOpener, setTextDocumentOpener } from "./platform/artifact-bridge";
+import { CanvasSurfaceProvider } from "./platform/canvas-compat";
+import { CanvasLocaleProvider } from "./platform/canvas-locale";
+import type { CanvasObjectReference } from "./platform/object-bridge";
+import { setCanvasObjectStager } from "./platform/object-bridge";
+import type { CanvasUiHost } from "./platform/ui-host";
+import { CanvasUiHostProvider } from "./platform/ui-host";
+import type { CanvasWorkflowBridge } from "./platform/workflow-bridge";
+import { CanvasWorkflowBridgeProvider } from "./platform/workflow-bridge";
+import Workbench from "./Workbench";
+import type { CanvasArtifactLaunchRequest } from "./workbench/canvas-artifact";
+import type { CanvasNodeCreationRequest } from "./workbench/canvas-node-catalog";
+import type { CanvasImageGenerationLaunchRequest } from "./workbench/image-generation-launch";
+import type { CanvasPresentationGenerationLaunchRequest } from "./workbench/presentation-generation-launch";
 export type CanvasWorkbenchSurfaceProps = {
-  clipEditor?: import('./platform/clip-editor-host').ClipEditorHost;
+  clipEditor?: import("./platform/clip-editor-host").ClipEditorHost;
   nodeCreationRequest?: CanvasNodeCreationRequest | null;
   onNodeCreationConsumed?: (nonce: string, nodeId: string) => void;
   projectId: string;
   /** Active Loom sub-project ID (e.g. 'default' or 'proj-xxx') used for SSE incremental delta routing. */
   canvasProjectId?: string;
-  /** Host-owned workflow projection. The canvas must not start a second poll. */
-  workflowRuns?: import("@designpod/canvas-contracts").WorkflowCanvasRun[];
-  workflowRunsError?: string;
-  workflowArtifacts?: WorkflowResultArtifact[];
-  onWorkflowArtifactsRefresh?: () => Promise<void> | void;
   onInteractionActiveChange?: (active: boolean) => void;
   /** 宿主提供公共 Popover / Dialog 壳，画板包只保留领域内容。 */
   uiHost: CanvasUiHost;
@@ -97,15 +91,11 @@ export type CanvasWorkbenchSurfaceProps = {
   onOpenArtifact?: ArtifactOpener;
   /** 创建或聚焦画布文本节点绑定的 Markdown 文档，并返回文档真实内容。 */
   onOpenTextDocument?: TextDocumentOpener;
-  /** 文档标签最近一次成功保存；画布重新挂载后也会补发。 */
-  textDocumentChange?: TextDocumentChange | null;
   /** Terminal host-chat responses ready to be applied to their bound nodes. */
   textGenerationResults?: CanvasTextGenerationResult[];
   artifactGenerationResults?: CanvasArtifactGenerationResult[];
   /** Ephemeral live progress; never persisted into the canvas document. */
   artifactGenerationProgress?: CanvasArtifactGenerationResult[];
-  /** 通用工作流正在生成；在首份结果或直接交付物落盘前显示原位骨架卡。 */
-  workflowPendingRequest?: CanvasWorkflowPendingRequest | null;
   /** One-shot request from a generator to place its completed output onto the canvas. */
   artifactLaunchRequest?: CanvasArtifactLaunchRequest | null;
   onArtifactLaunchConsumed?: (nonce: string) => void;
@@ -120,31 +110,9 @@ export type CanvasWorkbenchSurfaceProps = {
 const EMPTY_STRING_ARRAY: readonly string[] = [];
 const EMPTY_CLIP_EDITOR: ClipEditorHost = {};
 
-export type CanvasWorkflowPendingRequest = {
-  runId: string;
-  workflowId: string;
-  stepRunId: string;
-  title: string;
-  hint?: string;
-  /** `initial` 由第一张结果卡接管；`delivery` 由最终画布交付物接管。 */
-  mode?: 'initial' | 'delivery';
-  /** 直接交付物的上游确认结果，用于预占服务端会采用的同一坐标槽。 */
-  parentResultId?: string;
-  /** 上游结果中实际参与本次交付的子项。 */
-  parentItemIds?: string[];
-  /** 只有这个交付节点落盘后，才隐藏对应的载入卡。 */
-  deliveryNodeId?: string;
-  /** 服务端完成交付后返回的稳定画布节点 ID。 */
-  artifactCanvasNodeId?: string;
-};
-
 export const CanvasWorkbenchSurface = memo(function CanvasWorkbenchSurface({
   projectId,
   canvasProjectId,
-  workflowRuns,
-  workflowRunsError,
-  workflowArtifacts,
-  onWorkflowArtifactsRefresh,
   onInteractionActiveChange,
   uiHost,
   workflowBridge,
@@ -161,11 +129,9 @@ export const CanvasWorkbenchSurface = memo(function CanvasWorkbenchSurface({
   clipEditor,
   nodeCreationRequest,
   onNodeCreationConsumed,
-  textDocumentChange,
   textGenerationResults,
   artifactGenerationResults,
   artifactGenerationProgress,
-  workflowPendingRequest,
   artifactLaunchRequest,
   onArtifactLaunchConsumed,
   imageGenerationLaunchRequest,
@@ -198,7 +164,14 @@ export const CanvasWorkbenchSurface = memo(function CanvasWorkbenchSurface({
     };
     setCanvasHostContext(context);
     return context;
-  }, [projectId, canvasProjectId, workspaceContext, businessModules, disabledMediaProviders, preview]);
+  }, [
+    projectId,
+    canvasProjectId,
+    workspaceContext,
+    businessModules,
+    disabledMediaProviders,
+    preview,
+  ]);
 
   useMemo(() => {
     setAgentTaskSubmitter(onSubmitAgentTask ?? null);
@@ -208,7 +181,15 @@ export const CanvasWorkbenchSurface = memo(function CanvasWorkbenchSurface({
     setViewNavigator(onNavigate ?? null);
     setArtifactOpener(onOpenArtifact ?? null);
     setTextDocumentOpener(onOpenTextDocument ?? null);
-  }, [onSubmitAgentTask, onStageChatAttachments, onStageCanvasObject, readHostConversation, onNavigate, onOpenArtifact, onOpenTextDocument]);
+  }, [
+    onSubmitAgentTask,
+    onStageChatAttachments,
+    onStageCanvasObject,
+    readHostConversation,
+    onNavigate,
+    onOpenArtifact,
+    onOpenTextDocument,
+  ]);
 
   return (
     <div
@@ -217,39 +198,33 @@ export const CanvasWorkbenchSurface = memo(function CanvasWorkbenchSurface({
       data-locale={resolveCanvasLocale(locale)}
     >
       <CanvasLocaleProvider locale={locale}>
-      <ClipEditorHostContext.Provider value={clipEditor ?? EMPTY_CLIP_EDITOR}>
-      <CanvasUiHostProvider value={uiHost}>
-      <CanvasWorkflowBridgeProvider bridge={workflowBridge}>
-        <CanvasSurfaceProvider
-          key={projectId}
-          requestContext={canvasHostContext}
-          snapshot={preview?.state}
-          onInteractionActiveChange={onInteractionActiveChange}
-        >
-          <Workbench
-            workflowRuns={workflowRuns}
-            workflowRunsError={workflowRunsError}
-            workflowArtifacts={workflowArtifacts}
-            onWorkflowArtifactsRefresh={onWorkflowArtifactsRefresh}
-            activeAgentId={activeAgentId}
-            nodeCreationRequest={nodeCreationRequest}
-            onNodeCreationConsumed={onNodeCreationConsumed}
-            workflowPendingRequest={workflowPendingRequest}
-            artifactLaunchRequest={artifactLaunchRequest}
-            onArtifactLaunchConsumed={onArtifactLaunchConsumed}
-            imageGenerationLaunchRequest={imageGenerationLaunchRequest}
-            onImageGenerationLaunchConsumed={onImageGenerationLaunchConsumed}
-            presentationGenerationLaunchRequest={presentationGenerationLaunchRequest}
-            onPresentationGenerationLaunchConsumed={onPresentationGenerationLaunchConsumed}
-            textDocumentChange={textDocumentChange}
-            textGenerationResults={textGenerationResults}
-            artifactGenerationResults={artifactGenerationResults}
-            artifactGenerationProgress={artifactGenerationProgress}
-          />
-        </CanvasSurfaceProvider>
-      </CanvasWorkflowBridgeProvider>
-      </CanvasUiHostProvider>
-      </ClipEditorHostContext.Provider>
+        <ClipEditorHostContext.Provider value={clipEditor ?? EMPTY_CLIP_EDITOR}>
+          <CanvasUiHostProvider value={uiHost}>
+            <CanvasWorkflowBridgeProvider bridge={workflowBridge}>
+              <CanvasSurfaceProvider
+                key={projectId}
+                requestContext={canvasHostContext}
+                snapshot={preview?.state}
+                onInteractionActiveChange={onInteractionActiveChange}
+              >
+                <Workbench
+                  activeAgentId={activeAgentId}
+                  nodeCreationRequest={nodeCreationRequest}
+                  onNodeCreationConsumed={onNodeCreationConsumed}
+                  artifactLaunchRequest={artifactLaunchRequest}
+                  onArtifactLaunchConsumed={onArtifactLaunchConsumed}
+                  imageGenerationLaunchRequest={imageGenerationLaunchRequest}
+                  onImageGenerationLaunchConsumed={onImageGenerationLaunchConsumed}
+                  presentationGenerationLaunchRequest={presentationGenerationLaunchRequest}
+                  onPresentationGenerationLaunchConsumed={onPresentationGenerationLaunchConsumed}
+                  textGenerationResults={textGenerationResults}
+                  artifactGenerationResults={artifactGenerationResults}
+                  artifactGenerationProgress={artifactGenerationProgress}
+                />
+              </CanvasSurfaceProvider>
+            </CanvasWorkflowBridgeProvider>
+          </CanvasUiHostProvider>
+        </ClipEditorHostContext.Provider>
       </CanvasLocaleProvider>
     </div>
   );

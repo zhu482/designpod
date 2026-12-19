@@ -1,16 +1,14 @@
-import type { ArtifactDescriptor, WorkflowResultArtifact } from '@designpod/canvas-contracts';
-import type { InputCardFlowOption, PlanFlowContract, WorkflowEditorConfig } from '@designpod/workbench-core';
-import { cr } from '../../locales/canvas-remainder';
+import type { ArtifactDescriptor } from "@designpod/canvas-contracts";
+import { cr } from "../../locales/canvas-remainder";
 import type {
   ContinueGenerateParams,
   ImageConnectedNodeKind,
   ImageConnectedNodeOrigin,
   WorkbenchImage,
-} from '../ImageAssetNode';
-import type { ReferenceUploadFiles } from '../ImageReferenceResourcePicker';
-import type { WorkflowStageInteraction } from '../WorkflowStageCard';
+} from "../ImageAssetNode";
+import type { ReferenceUploadFiles } from "../ImageReferenceResourcePicker";
 
-export type InstanceKind = 'plan' | 'visual' | 'video';
+export type InstanceKind = "plan" | "visual" | "video";
 
 export type CanvasInstance = {
   id: string;
@@ -19,7 +17,6 @@ export type CanvasInstance = {
   y: number;
   label?: string;
   flowId?: string;
-  workflowConfig?: WorkflowEditorConfig;
 };
 
 export type CanvasViewport = { x: number; y: number; scale: number };
@@ -33,7 +30,7 @@ export type CanvasEdge = {
   data?: Record<string, unknown>;
 };
 
-export type InstanceStatus = 'draft' | 'inProgress' | 'review' | 'ready';
+export type InstanceStatus = "draft" | "inProgress" | "review" | "ready";
 export type InstanceMetric = { label: string; value: string };
 export type InstanceState = {
   status: InstanceStatus;
@@ -59,8 +56,18 @@ export type TaskAttachment = {
 };
 export type VisualModel = string;
 export type VisualBusiness = string;
-export type VisualRatio = '1:1' | '2:3' | '3:2' | '3:4' | '4:3' | '4:5' | '5:4' | '9:16' | '16:9' | '21:9';
-export type VisualResolution = '2K' | '4K';
+export type VisualRatio =
+  | "1:1"
+  | "2:3"
+  | "3:2"
+  | "3:4"
+  | "4:3"
+  | "4:5"
+  | "5:4"
+  | "9:16"
+  | "16:9"
+  | "21:9";
+export type VisualResolution = "2K" | "4K";
 
 export type VisualDirectionOption = {
   id: string;
@@ -74,7 +81,7 @@ export type VisualDirectionOption = {
   mode?: string;
 };
 
-export type VisualPhase = 'idle' | 'planning';
+export type VisualPhase = "idle" | "planning";
 
 export type ActiveImageTask = {
   taskId: string;
@@ -140,7 +147,10 @@ export type TaskDraft = {
 };
 
 export type TaskDrafts = Record<string, TaskDraft>;
-export type CanvasReferenceAsset = Pick<WorkbenchImage, 'id' | 'name' | 'path' | 'src' | 'naturalWidth' | 'naturalHeight'>;
+export type CanvasReferenceAsset = Pick<
+  WorkbenchImage,
+  "id" | "name" | "path" | "src" | "naturalWidth" | "naturalHeight"
+>;
 
 export type CreativeBasedOn = { round?: number; card_id?: string };
 export type CreativeCard = {
@@ -172,7 +182,12 @@ export type CreativeRound = {
   cards?: CreativeCard[];
 };
 export type CaseCreative = { case_id: string; rounds: CreativeRound[]; updated_at: string };
-export type FlatCreativeCard = CreativeCard & { _round: number; _basedOnLabel?: string; _seq?: number; _seqLabel?: string };
+export type FlatCreativeCard = CreativeCard & {
+  _round: number;
+  _basedOnLabel?: string;
+  _seq?: number;
+  _seqLabel?: string;
+};
 
 export type TopicItem = {
   id?: string;
@@ -201,9 +216,9 @@ export type CaseTopics = {
   selected_angle: string;
   groups: Record<string, TopicGroup>;
   generation?: {
-    status?: 'generating' | 'ready' | 'failed';
+    status?: "generating" | "ready" | "failed";
     group_id?: string;
-    trigger?: 'round_feedback' | 'card_feedback';
+    trigger?: "round_feedback" | "card_feedback";
     elapsed_seconds?: number;
     duration_seconds?: number;
     error?: string;
@@ -223,7 +238,7 @@ export type EvaluationDimension = {
 export type StageEvaluation = {
   evaluation_id?: string;
   evaluation_round?: number;
-  status: 'running' | 'completed' | 'failed' | 'error' | 'canceled';
+  status: "running" | "completed" | "failed" | "error" | "canceled";
   source_revision?: string;
   source_content_round?: number;
   score?: number;
@@ -250,7 +265,7 @@ export type CaseEvaluations = {
     dispatched_count?: number;
     last_error?: string;
   };
-  stages: Partial<Record<'creative' | 'topic' | 'product_sentence' | 'plan', StageEvaluation>>;
+  stages: Partial<Record<"creative" | "topic" | "product_sentence" | "plan", StageEvaluation>>;
 };
 
 export type ProductItem = {
@@ -274,7 +289,7 @@ export type ProductDocument = {
 };
 export type CaseProducts = {
   documentId: string;
-  status: 'idle' | 'generating' | 'ready';
+  status: "idle" | "generating" | "ready";
   source_topic_id: string;
   source_topic_group_id: string;
   feedback: string;
@@ -285,7 +300,7 @@ export type CaseProducts = {
 
 export type ArticleSection = { product_id?: string; heading?: string; body?: string };
 export type ArticleDocument = {
-  type?: 'plan';
+  type?: "plan";
   title?: string;
   recipient?: string;
   background?: string;
@@ -299,7 +314,7 @@ export type CaseArticle = {
   case_revision?: number;
   article_digest?: string;
   documentId: string;
-  status: 'idle' | 'generating' | 'ready';
+  status: "idle" | "generating" | "ready";
   products_confirmed: boolean;
   document: ArticleDocument | null;
   output_md: string;
@@ -307,30 +322,36 @@ export type CaseArticle = {
 };
 
 export type DownstreamCardOption = {
-  id: 'visual';
+  id: "visual";
   label: string;
   description: string;
-  accent: 'visual' | 'plan' | 'video';
+  accent: "visual" | "plan" | "video";
 };
 
-export const ARTICLE_DOWNSTREAM_OPTIONS: DownstreamCardOption[] = [{
-  id: 'visual',
-  get label() { return cr().visualImageGen; },
-  get description() { return cr().newConnectVisual; },
-  accent: 'visual',
-}];
+export const ARTICLE_DOWNSTREAM_OPTIONS: DownstreamCardOption[] = [
+  {
+    id: "visual",
+    get label() {
+      return cr().visualImageGen;
+    },
+    get description() {
+      return cr().newConnectVisual;
+    },
+    accent: "visual",
+  },
+];
 
 export type ArticleReviewData = {
   processFlowSourceId: string;
   processFlowId?: string;
-  status: CaseArticle['status'];
+  status: CaseArticle["status"];
   document: ArticleDocument | null;
   outputMd: string;
   isBusy: boolean;
   onExportDocx: () => void;
   onUploadOnline: () => void;
   downstreamOptions: DownstreamCardOption[];
-  onSpawnDownstream: (optionId: DownstreamCardOption['id']) => void;
+  onSpawnDownstream: (optionId: DownstreamCardOption["id"]) => void;
   evaluation?: StageEvaluation;
   onRequestEval?: () => void;
   autoCenter?: boolean;
@@ -339,28 +360,10 @@ export type ArticleReviewData = {
 };
 
 export type EvaluationResultData = {
-  stage: 'creative' | 'topic' | 'product_sentence' | 'plan';
+  stage: "creative" | "topic" | "product_sentence" | "plan";
   stageLabel: string;
   evaluation: StageEvaluation;
   sourceNodeId: string;
-};
-
-export type WorkflowStageData = {
-  onRemove?: () => void;
-  artifact: WorkflowResultArtifact;
-  busy: boolean;
-  parentId?: string;
-  autoCenter?: boolean;
-  evaluation?: StageEvaluation;
-  onInteract: (interaction: WorkflowStageInteraction) => Promise<void>;
-};
-
-export type WorkflowPendingData = {
-  title: string;
-  hint: string;
-  status?: 'generating' | 'failed';
-  parentId?: string;
-  autoCenter?: boolean;
 };
 
 export type WorkbenchCardData = {
@@ -379,11 +382,6 @@ export type WorkbenchCardData = {
   autoReviewPendingCount?: number;
   linkedArticleTitle?: string;
   linkedArticleReady?: boolean;
-  planFlowConfig?: PlanFlowContract;
-  planFlowMarkdown?: string;
-  planFlowSourcePath?: string;
-  planFlowError?: string;
-  flowOptions?: InputCardFlowOption[];
   canvasResources: CanvasReferenceAsset[];
   primaryImage?: WorkbenchImage;
   primaryImagePromptOpen?: boolean;
@@ -396,23 +394,38 @@ export type WorkbenchCardData = {
     onGenerate: (id: string, params: ContinueGenerateParams) => void;
     onTogglePrompt: (id: string) => void;
     onRemove: (id: string) => void;
-    onCropCommit: (id: string, file: File, meta: { width: number; height: number }) => boolean | void | Promise<boolean | void>;
+    onCropCommit: (
+      id: string,
+      file: File,
+      meta: { width: number; height: number },
+    ) => boolean | void | Promise<boolean | void>;
     onCutout?: (id: string) => void;
     onRotate: (id: string) => void;
     onAddToChat: (id: string) => void;
     onSendAnnotatedToAI: (id: string, file: File, instruction: string) => void | Promise<void>;
-    onAnnotationCommit: (id: string, file: File, meta: { width: number; height: number }) => boolean | void | Promise<boolean | void>;
+    onAnnotationCommit: (
+      id: string,
+      file: File,
+      meta: { width: number; height: number },
+    ) => boolean | void | Promise<boolean | void>;
   };
   onRemove: (instance: CanvasInstance) => void;
   /** 复制整张能力卡：新 id + 右下偏移，草稿（提示词/模型/比例/附件）一并克隆。 */
   onDuplicate: (instance: CanvasInstance) => void;
   onDraftChange: (instanceId: string, text: string) => void;
   onDraftPatch: (instanceId: string, patch: Partial<TaskDraft>) => void;
-  onAddAttachments: (instanceId: string, files: ReferenceUploadFiles) => Promise<readonly TaskAttachment[] | false>;
+  onAddAttachments: (
+    instanceId: string,
+    files: ReferenceUploadFiles,
+  ) => Promise<readonly TaskAttachment[] | false>;
   onRemoveAttachment: (instanceId: string, path: string) => void;
   onSend: (instance: CanvasInstance, draftOverride?: TaskDraft) => void;
   onAnalyze: (instance: CanvasInstance) => void;
-  onAddConnectedNode: (sourceId: string, kind: ImageConnectedNodeKind, origin: ImageConnectedNodeOrigin) => void;
+  onAddConnectedNode: (
+    sourceId: string,
+    kind: ImageConnectedNodeKind,
+    origin: ImageConnectedNodeOrigin,
+  ) => void;
 };
 
 export type FlowCanvasApi = {
@@ -434,4 +447,4 @@ export type FlowCanvasApi = {
 };
 
 export type CanvasLayoutPosition = { id: string; x: number; y: number; parentId?: string | null };
-export type CanvasInteractionMode = 'pointer' | 'hand';
+export type CanvasInteractionMode = "pointer" | "hand";

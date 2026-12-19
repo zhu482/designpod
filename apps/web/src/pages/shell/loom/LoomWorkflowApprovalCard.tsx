@@ -1,11 +1,14 @@
-import { Handle, Position } from "@designpod/canvas-workbench";
 import type {
   LoomWorkflowApprovalQuestion,
   LoomWorkflowApprovalSubmitInput,
   LoomWorkflowNode,
   LoomWorkflowStepRun,
 } from "@designpod/canvas-contracts/workflow-graph";
+import { Handle, Position } from "@designpod/canvas-workbench";
 import { Checkbox, toast } from "@designpod/ui-web";
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import {
   CircleAlert as AlertCircle,
   Check,
@@ -20,15 +23,10 @@ import {
   LockOpen as Unlock,
   X,
 } from "lucide-react";
-import type { MessageDescriptor } from "@lingui/core";
-import { msg } from "@lingui/core/macro";
-import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
-
-type EditableApprovalQuestion = LoomWorkflowApprovalQuestion & {
-  required?: boolean | undefined;
-};
+import type { EditableApprovalQuestion } from "./workflows/WorkflowApprovalDrawer";
+import { WorkflowApprovalDrawer } from "./workflows/WorkflowApprovalDrawer";
 
 const CONFIRM_MODES: ReadonlyArray<{ value: string; label: MessageDescriptor }> = [
   { value: "确认需求", label: msg`Confirm requirements` },
@@ -45,7 +43,9 @@ const QUESTION_TYPES: ReadonlyArray<{
 ];
 const MAX_Q_COUNTS = [1, 2, 3, 4, 5] as const;
 
-function getStarterQuestion(t: (strings: TemplateStringsArray) => string): EditableApprovalQuestion {
+function getStarterQuestion(
+  t: (strings: TemplateStringsArray) => string,
+): EditableApprovalQuestion {
   return {
     id: "q1",
     type: "single",
@@ -64,6 +64,7 @@ function parseOptionsText(raw: string): string[] {
 }
 
 export interface LoomWorkflowApprovalCardProps {
+  runId?: string | undefined;
   node: LoomWorkflowNode;
   stepRun?: LoomWorkflowStepRun | undefined;
   selected: boolean;
@@ -81,6 +82,7 @@ export interface LoomWorkflowApprovalCardProps {
 }
 
 export function LoomWorkflowApprovalCard({
+  runId,
   node,
   stepRun,
   selected,
@@ -114,9 +116,7 @@ export function LoomWorkflowApprovalCard({
   }, [node.title]);
 
   useEffect(() => {
-    if (isWaitingApproval) {
-      setPreviewOpen(true);
-    }
+    setPreviewOpen(isWaitingApproval);
   }, [isWaitingApproval]);
 
   useEffect(() => {
@@ -149,8 +149,9 @@ export function LoomWorkflowApprovalCard({
     CONFIRM_MODES.some((m) => m.value === node.config.confirmType)
       ? node.config.confirmType
       : "确认需求";
-  const confirmTypeDisplay =
-    i18n._(CONFIRM_MODES.find((m) => m.value === confirmType)?.label ?? CONFIRM_MODES[0]!.label);
+  const confirmTypeDisplay = i18n._(
+    CONFIRM_MODES.find((m) => m.value === confirmType)?.label ?? CONFIRM_MODES[0]!.label,
+  );
   const approvalMode: "custom" | "ai" = node.config.mode === "custom" ? "custom" : "ai";
   const questionPrompt =
     typeof node.config.questionPrompt === "string" ? node.config.questionPrompt : "";
@@ -217,7 +218,7 @@ export function LoomWorkflowApprovalCard({
         id: "ai-preview-3",
         type: allowedTypes.includes("text") ? "text" : (allowedTypes[0] ?? "single"),
         title: t`Any mandatory constraints or extra requirements?`,
-        options: [t`Use current defaults`],
+        options: allowedTypes.includes("text") ? [] : [t`Use current defaults`],
         allowOther: false,
         required: false,
       },
@@ -232,15 +233,26 @@ export function LoomWorkflowApprovalCard({
     t,
   ]);
 
+  const runtimeQuestionsRef = useRef(runtimeQuestions);
+  runtimeQuestionsRef.current = runtimeQuestions;
+
   useEffect(() => {
-    if (runtimeQuestions.length === 0) return;
+    setOptionsDraftById({});
+  }, [node.id]);
+
+  useEffect(() => {
+    const questions = runtimeQuestionsRef.current;
+    if (questions.length === 0) return;
     const defaults: Record<string, string> = {};
-    for (const q of runtimeQuestions) {
+    for (const q of questions) {
       if (q.selected) defaults[q.id] = q.selected;
-      else if (q.options[0]) defaults[q.id] = q.options[0];
+      else if (q.type !== "text" && q.options[0]) defaults[q.id] = q.options[0];
     }
-    setAnswers((prev) => ({ ...defaults, ...prev }));
-  }, [isWaitingApproval, stepRun?.startedAt, runtimeQuestions]);
+    setAnswers(defaults);
+    setMultiAnswers({});
+    setOtherTexts({});
+    setCustomNote("");
+  }, [node.id, runId, isWaitingApproval, stepRun?.startedAt]);
 
   const saveQuestions = (next: EditableApprovalQuestion[]) => {
     onUpdateNode({
@@ -292,6 +304,21 @@ export function LoomWorkflowApprovalCard({
         return;
       }
       onRunWorkflow();
+      return;
+    }
+    const missingRequired = runtimeQuestions.find((q) => {
+      if (q.required === false) return false;
+      if (q.type === "multiple") {
+        const picked = multiAnswers[q.id] ?? [];
+        const extra = otherTexts[q.id]?.trim();
+        return picked.length === 0 && !extra;
+      }
+      const val = answers[q.id]?.trim();
+      const extra = otherTexts[q.id]?.trim();
+      return !val && !extra;
+    });
+    if (missingRequired) {
+      toast.error(t`Please complete required question: ${missingRequired.title}`);
       return;
     }
     setSubmittingApproval(true);
@@ -692,6 +719,14 @@ export function LoomWorkflowApprovalCard({
                         );
                         saveQuestions(next);
                       }}
+                      onBlur={() => {
+                        setOptionsDraftById((prev) => {
+                          if (!(q.id in prev)) return prev;
+                          const next = { ...prev };
+                          delete next[q.id];
+                          return next;
+                        });
+                      }}
                       placeholder={t`Separate options with / (e.g., Minimal / Tech / Warm)...`}
                       className="w-full rounded-[10px] border border-input bg-card px-2.5 py-1.5 text-label text-foreground placeholder:text-faint-foreground focus:border-ring focus:ring-3 focus:ring-ring/30 focus:outline-none disabled:opacity-75"
                     />
@@ -892,198 +927,29 @@ export function LoomWorkflowApprovalCard({
 
         {/* Right-Side Live Ask Me Preview / Active Gate Drawer */}
         {(previewOpen || isWaitingApproval) && (
-          <aside
-            aria-label={t`Ask Me live preview`}
-            onMouseDown={stopCanvasInteraction}
-            className="nodrag nowheel absolute left-[calc(100%+48px)] top-0 z-50 flex w-96 flex-col gap-3 rounded-[24px] border border-border bg-card/95 p-4 shadow-2xl backdrop-blur-2xl"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex flex-col gap-0.5">
-                <h3 className="text-heading3 font-semibold leading-[24px] tracking-[-0.24px] text-foreground">
-                  {approvalMode === "ai" && !isWaitingApproval
-                    ? t`${confirmTypeDisplay} (up to ${maxQuestions} questions)`
-                    : t`${confirmTypeDisplay} (${runtimeQuestions.length} questions)`}
-                </h3>
-                <p className="text-label text-muted-foreground">
-                  {isWaitingApproval
-                    ? t`Awaiting decision · Resumes downstream nodes after submit`
-                    : t`Live preview · Uses the same Ask Me card as runtime`}
-                </p>
-              </div>
-              {!isWaitingApproval && (
-                <button
-                  type="button"
-                  aria-label={t`Close preview`}
-                  onClick={() => setPreviewOpen(false)}
-                  className="flex size-6 items-center justify-center rounded-full text-faint-foreground hover:bg-muted hover:text-foreground"
-                >
-                  <X className="size-3.5" />
-                </button>
-              )}
-            </div>
-
-            <div className="flex max-h-[380px] flex-col gap-3 overflow-y-auto pr-0.5">
-              {runtimeQuestions.map((q, idx) => {
-                const qType = q.type || "single";
-                const opts =
-                  q.options.length > 0 ? [...q.options] : [t`Option A`, t`Option B`, t`Option C`];
-                const qAllowOther = q.allowOther ?? allowOtherGlobal;
-                const pickedMulti = multiAnswers[q.id] ?? [];
-                return (
-                  <div key={q.id} className="flex flex-col gap-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-body-sm font-medium text-foreground">
-                        {idx + 1}&nbsp;&nbsp;{q.title || t`Untitled question ${idx + 1}`}{" "}
-                        {q.required !== false && <span className="text-destructive">*</span>}
-                      </span>
-                      {qType === "multiple" && (
-                        <span className="shrink-0 text-label text-muted-foreground">{t`Multi-select`}</span>
-                      )}
-                    </div>
-
-                    {qType === "text" ? (
-                      <textarea
-                        rows={2}
-                        value={answers[q.id] ?? ""}
-                        onChange={(e) =>
-                          setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
-                        }
-                        placeholder={t`Type your reply here...`}
-                        className="w-full resize-none rounded-[12px] border border-input bg-card p-2 text-label text-foreground placeholder:text-faint-foreground focus:border-ring focus:ring-3 focus:ring-ring/30 focus:outline-none"
-                      />
-                    ) : (
-                      <>
-                        <div className="flex flex-wrap gap-1.5">
-                          {opts.map((opt) => {
-                            const isPicked =
-                              qType === "multiple"
-                                ? pickedMulti.includes(opt)
-                                : answers[q.id] === opt;
-                            return (
-                              <button
-                                key={opt}
-                                type="button"
-                                onClick={() => {
-                                  if (qType === "multiple") {
-                                    setMultiAnswers((prev) => {
-                                      const cur = prev[q.id] ?? [];
-                                      return {
-                                        ...prev,
-                                        [q.id]: cur.includes(opt)
-                                          ? cur.filter((x) => x !== opt)
-                                          : [...cur, opt],
-                                      };
-                                    });
-                                  } else {
-                                    setAnswers((prev) => ({ ...prev, [q.id]: opt }));
-                                  }
-                                }}
-                                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-label transition-colors ${
-                                  isPicked
-                                    ? "border-foreground bg-muted font-medium text-foreground"
-                                    : "border-border bg-card text-foreground hover:border-foreground/30"
-                                }`}
-                              >
-                                <span
-                                  className={`flex size-3.5 items-center justify-center border ${
-                                    qType === "multiple" ? "rounded-[4px]" : "rounded-full"
-                                  } ${
-                                    isPicked ? "border-primary bg-primary" : "border-border bg-card"
-                                  }`}
-                                >
-                                  {isPicked && (
-                                    <span className="size-1.5 rounded-full bg-primary-foreground" />
-                                  )}
-                                </span>
-                                <span>{opt}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                        {qAllowOther && (
-                          <input
-                            type="text"
-                            value={otherTexts[q.id] ?? ""}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setOtherTexts((prev) => ({ ...prev, [q.id]: val }));
-                              if (qType !== "multiple" && val.trim()) {
-                                setAnswers((prev) => ({ ...prev, [q.id]: val.trim() }));
-                              }
-                            }}
-                            placeholder={t`Other (optional note)...`}
-                            className="rounded-[10px] border border-input bg-background px-2.5 py-1.5 text-label text-foreground placeholder:text-faint-foreground focus:bg-card focus:outline-none"
-                          />
-                        )}
-                      </>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            {isWaitingApproval && (
-              <input
-                type="text"
-                value={customNote}
-                onChange={(e) => setCustomNote(e.target.value)}
-                placeholder={t`Add decision note or revision feedback (optional)...`}
-                className="rounded-[12px] border border-input bg-background px-3 py-2 text-label text-foreground placeholder:text-faint-foreground focus:bg-card focus:outline-none"
-              />
-            )}
-
-            <div className={`grid gap-2 pt-1 ${isWaitingApproval ? "grid-cols-3" : "grid-cols-2"}`}>
-              <button
-                type="button"
-                disabled={submittingApproval}
-                onClick={async () => {
-                  if (!isWaitingApproval) {
-                    toast.info(t`Confirmation will be skipped when the workflow reaches this step`);
-                    return;
-                  }
-                  setSubmittingApproval(true);
-                  try {
-                    await onSubmitApproval({ skipped: true });
-                  } finally {
-                    setSubmittingApproval(false);
-                  }
-                }}
-                className="rounded-full bg-muted py-2 text-body-sm font-medium text-foreground transition-colors hover:bg-border disabled:opacity-50"
-              >
-                {t`Skip`}
-              </button>
-
-              {isWaitingApproval && (
-                <button
-                  type="button"
-                  disabled={submittingApproval}
-                  onClick={async () => {
-                    setSubmittingApproval(true);
-                    try {
-                      await onSubmitApproval({
-                        regenerate: true,
-                        ...(customNote.trim() ? { customNote: customNote.trim() } : {}),
-                      });
-                    } finally {
-                      setSubmittingApproval(false);
-                    }
-                  }}
-                  className="rounded-full bg-muted py-2 text-body-sm font-medium text-foreground transition-colors hover:bg-[#C7BEDB]/50 disabled:opacity-50"
-                >
-                  {t`Reject & regenerate`}
-                </button>
-              )}
-
-              <button
-                type="button"
-                disabled={submittingApproval || (!isWaitingApproval && isRunningWorkflow)}
-                onClick={() => void handlePreviewSubmit()}
-                className="rounded-full bg-primary py-2 text-body-sm font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary-hover disabled:opacity-50"
-              >
-                {submittingApproval ? t`Submitting...` : t`Submit & continue`}
-              </button>
-            </div>
-          </aside>
+          <WorkflowApprovalDrawer
+            confirmTypeDisplay={confirmTypeDisplay}
+            approvalMode={approvalMode}
+            maxQuestions={maxQuestions}
+            isWaitingApproval={isWaitingApproval}
+            isRunningWorkflow={isRunningWorkflow}
+            allowOtherGlobal={allowOtherGlobal}
+            runtimeQuestions={runtimeQuestions}
+            answers={answers}
+            setAnswers={setAnswers}
+            multiAnswers={multiAnswers}
+            setMultiAnswers={setMultiAnswers}
+            otherTexts={otherTexts}
+            setOtherTexts={setOtherTexts}
+            customNote={customNote}
+            setCustomNote={setCustomNote}
+            submittingApproval={submittingApproval}
+            setSubmittingApproval={setSubmittingApproval}
+            onClosePreview={() => setPreviewOpen(false)}
+            onSubmitApproval={onSubmitApproval}
+            onPreviewSubmit={handlePreviewSubmit}
+            stopCanvasInteraction={stopCanvasInteraction}
+          />
         )}
       </article>
     </div>

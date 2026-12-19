@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,8 +7,8 @@ import type {
   LoomWorkflowRun,
   LoomWorkflowSummary,
 } from "@designpod/canvas-contracts/workflow-graph";
-import { createDefaultPresetWorkflows } from "@designpod/studio-engine/workflows/workflow-presets";
 import type { Actor } from "@designpod/contracts";
+import { createDefaultPresetWorkflows } from "@designpod/studio-engine/workflows/workflow-presets";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mountLoomRoutes } from "./loom-routes.js";
@@ -1186,5 +1187,106 @@ describe("Loom Workflows Engine & API (/api/loom/workflows/*)", () => {
     expect(stillWaiting?.status).toBe("waiting");
     expect(stillWaiting?.waitingNodeId).toBe("ap-1");
     expect(stillWaiting?.skipCanvasDelivery).toBe(true);
+  });
+
+  it("strips plaintext webhookSecret on reads and accepts unauthenticated external calls on /api/loom/webhook/workflows/:webhookId with secret or HMAC-SHA256", async () => {
+    const createRes = await app.request("/api/loom/workflows", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        name: "外部 Webhook 自动化",
+        nodes: [
+          {
+            id: "t-1",
+            kind: "trigger",
+            title: "Webhook 入口",
+            position: { x: 40, y: 180 },
+            config: {
+              triggerType: "webhook",
+              webhookSecret: "ultra-secret-token-999",
+            },
+          },
+          {
+            id: "l-1",
+            kind: "llm",
+            title: "处理",
+            position: { x: 320, y: 180 },
+            config: { prompt: "外部输入：{{input}}" },
+          },
+        ],
+        edges: [{ id: "e-1", source: "t-1", target: "l-1" }],
+      }),
+    });
+    expect(createRes.status).toBe(201);
+    const { workflow } = (await createRes.json()) as { workflow: LoomWorkflowDefinition };
+    const triggerCfg = workflow.nodes[0]!.config;
+    expect(triggerCfg.webhookSecret).toBeUndefined();
+    expect(triggerCfg.hasWebhookSecret).toBe(true);
+    expect(typeof triggerCfg.webhookId).toBe("string");
+    const webhookId = triggerCfg.webhookId as string;
+
+    // Verify GET list & detail never expose plaintext secret
+    const detailRes = await app.request(`/api/loom/workflows/${workflow.id}`);
+    const detailText = await detailRes.text();
+    expect(detailText).not.toContain("ultra-secret-token-999");
+
+    // Mount a second Hono app sharing the same dataDir and encryptionKey where sessionActor ALWAYS
+    // returns null (simulating an external caller with zero login cookies).
+    const externalApp = new Hono();
+    const externalMounted = mountLoomRoutes(externalApp, {
+      dataDir: tmpDir,
+      encryptionKey: "test-encryption-key-32-bytes-long",
+      sessionActor: async () => null,
+      prisma: {
+        spaceMember: {
+          findFirst: async () => ({ userId: "user-wf" }),
+        },
+      } as never,
+      runPersonalAssetPrompt: async (_actor, prompt) => `EXT_LLM: ${prompt}`,
+    });
+    try {
+      // Missing credentials -> 401
+      const noAuth = await externalApp.request(`/api/loom/webhook/workflows/${webhookId}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ input: "anonymous" }),
+      });
+      expect(noAuth.status).toBe(401);
+
+      // Wrong secret -> 403
+      const badAuth = await externalApp.request(`/api/loom/webhook/workflows/${webhookId}`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: "Bearer wrong-token",
+        },
+        body: JSON.stringify({ input: "bad" }),
+      });
+      expect(badAuth.status).toBe(403);
+
+      // Valid HMAC-SHA256 signature without any login cookie -> 201
+      const payload = JSON.stringify({ input: "来自外部系统的 HMAC 触发" });
+      const sig = createHmac("sha256", "ultra-secret-token-999")
+        .update(payload, "utf8")
+        .digest("hex");
+      const hmacOk = await externalApp.request(`/api/loom/webhook/workflows/${webhookId}`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-loom-webhook-signature": `sha256=${sig}`,
+        },
+        body: payload,
+      });
+      expect(hmacOk.status).toBe(201);
+      const { run } = (await hmacOk.json()) as { run: LoomWorkflowRun };
+      const finished = await waitForRunStatus(async () => {
+        const r = await app.request(`/api/loom/workflows/runs/${run.id}`);
+        return ((await r.json()) as { run: LoomWorkflowRun }).run;
+      }, ["succeeded", "failed"]);
+      expect(finished.status).toBe("succeeded");
+      expect(finished.stepRuns["l-1"]?.outputText).toContain("来自外部系统的 HMAC 触发");
+    } finally {
+      externalMounted.close();
+    }
   });
 });

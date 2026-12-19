@@ -40,7 +40,11 @@ import { loomBrowserToolHandlers } from "./run-tools-loom-browser.js";
 import { loomCanvasQueryToolHandlers } from "./run-tools-loom-canvas-query.js";
 import { loomClipToolHandlers } from "./run-tools-loom-clip.js";
 import { loomCollabToolHandlers } from "./run-tools-loom-collab.js";
-import { loomEditToolHandlers, loomMediaEditImage, loomMediaUpdateVisual } from "./run-tools-loom-edit.js";
+import {
+  loomEditToolHandlers,
+  loomMediaEditImage,
+  loomMediaUpdateVisual,
+} from "./run-tools-loom-edit.js";
 import { loomInspirationToolHandlers } from "./run-tools-loom-inspiration.js";
 import { loomLibraryToolHandlers } from "./run-tools-loom-library.js";
 import {

@@ -25,7 +25,11 @@ import {
   postProcessGeneratedWebpageHtml,
 } from "@designpod/studio-engine/web-design";
 import { runArtifactAudit } from "./artifact-audit-runner.js";
-import { extractTopLevelSlideSections, replaceSingleSlideInDeckHtml } from "./deck-slide-authoring.js";
+import {
+  extractSingleSlideParts,
+  extractTopLevelSlideSections,
+  replaceSingleSlideInDeckHtml,
+} from "./deck-slide-authoring.js";
 import {
   groupDeckDefectsBySlide,
   runPerSlideIsolatedDeckRepair,
@@ -38,7 +42,10 @@ import {
   applySurgicalPatches,
   buildSurgicalPatchPrompt,
   extractPreservedImageUrlsFromHtml,
+  extractRootCssVarsSummary,
+  extractWebpageTargetSlice,
   parseSurgicalPatchBlocks,
+  resolveTargetPresentationSlideNumber,
   SURGICAL_PATCH_INSTRUCTIONS,
   shouldUseSurgicalPatch,
 } from "./surgical-patch.js";
@@ -57,16 +64,16 @@ export {
 export {
   applySurgicalPatches,
   buildSurgicalPatchPrompt,
+  extractWebpageTargetSlice,
   parseSurgicalPatchBlocks,
+  resolveTargetPresentationSlideNumber,
   SURGICAL_PATCH_INSTRUCTIONS,
+  shouldUseSurgicalPatch,
 } from "./surgical-patch.js";
 export type { VisualEvaluationResult } from "./visual-evaluator.js";
 export { buildVisualRepairPrompt, evaluateRenderedArtifactVisually } from "./visual-evaluator.js";
 
-/** Decks get one extra merged repair round when blocking errors survive the first pass. */
-const MAX_DECK_REPAIR_ROUNDS = 2;
-
-/** High-signal typography & layout warnings that warrant webpage polish when 2+ co-occur. */
+/** High-signal typography & layout warnings that warrant webpage polish when subjective review is enabled. */
 const ACTIONABLE_WEBPAGE_CRAFT_WARNINGS: ReadonlySet<WebpageAuditIssue["code"]> = new Set([
   "slop-heavy-weight-overuse",
   "slop-heavy-display-num",
@@ -148,27 +155,6 @@ export function evaluateL5RepairRegressionGuard(input: {
   return { accepted: true };
 }
 
-function sliceHtmlDocument(text: string): string | null {
-  const doctypeIdx = text.search(/<!doctype\s+html/i);
-  const htmlStart = doctypeIdx >= 0 ? doctypeIdx : text.search(/<html[\s>]/i);
-  if (htmlStart < 0) return null;
-  const closeIdx = text.search(/<\/html>/i);
-  return closeIdx >= 0 ? text.slice(htmlStart, closeIdx + "</html>".length).trim() : null;
-}
-
-function extractFallbackHtml(raw: string): string | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  const fenceRegex = /```(?:[a-z0-9_-]+)?[ \t]*\r?\n([\s\S]*?)```/gi;
-  for (const match of trimmed.matchAll(fenceRegex)) {
-    const inner = match[1]?.trim();
-    if (!inner) continue;
-    const doc = sliceHtmlDocument(inner);
-    if (doc) return doc;
-  }
-  return sliceHtmlDocument(trimmed);
-}
-
 export interface AuditAndPolishArtifactInput {
   readonly runtime: AgentRuntime;
   readonly runModel: AgentRunModel;
@@ -201,6 +187,12 @@ export interface AuditAndPolishArtifactInput {
   readonly deckMode?: DeckReadingMode;
   /** Internal: 1-based repair round for decks. */
   readonly repairRound?: number;
+  /**
+   * Opt-in subjective LLM visual critique (default `false`).
+   * By default L5 runs strictly as a fast deterministic P0 blocking-error gate (broken images,
+   * severe overflow/overlap, unreadable contrast) with 0 LLM calls when clean.
+   */
+  readonly enableSubjectiveVisualReview?: boolean | undefined;
   readonly onPhase?: (phase: "auditing" | "polishing") => Promise<void> | void;
 }
 
@@ -215,16 +207,14 @@ export interface AuditAndPolishArtifactResult {
 }
 
 /**
- * Shared visual QA & surgical-polish loop used by BOTH main-chat artifact tools and
- * canvas-card direct background generation:
- *   1. Headless-render and audit. Webpages: desktop + mobile. Decks: EVERY slide is measured
- *      (overflow, clipping, overlap, type size, contrast, density) and representative slides are
- *      screenshotted.
- *   2. Run an independent visual evaluator on the real screenshots.
- *   3. When blocking issues or evaluator fixes exist, run one merged surgical repair pass with a
- *      regression guard (no lost embedded assets, no increase in blocking errors). Decks get at
- *      most one further round if blocking errors remain, each round starting from the better version.
- *   4. Report the rendered primary screenshot as the shared visual anchor.
+ * Converged L5 Post-Render Quality Gate shared by main-chat and canvas-card generation:
+ *   1. Deterministic headless render audit (Playwright DOM/layout measurement): detects objective
+ *      P0 blocking defects (broken images, overflow/clipping, text overlap, unreadable contrast).
+ *   2. When 0 P0 defects exist (and subjective review is not explicitly requested), exits
+ *      immediately with 0 LLM calls — preserving the initial high-craft output untouched.
+ *   3. When objective P0 defects exist, runs at most ONE targeted surgical repair pass (per-slide
+ *      isolated for PPT decks; minimal <<<SEARCH/===>>>REPLACE patch for webpages) and accepts it
+ *      ONLY if blocking defects strictly decrease with zero asset/script/section regression.
  */
 export async function auditAndPolishRenderedArtifact(
   input: AuditAndPolishArtifactInput,
@@ -261,7 +251,6 @@ export async function auditAndPolishRenderedArtifact(
     rawReferenceImages.length > 0
       ? await normalizeReferenceImagesForL4Stream(rawReferenceImages, 2, { maxEdge: 1024 })
       : [];
-  const round = input.repairRound ?? 1;
 
   await input.onPhase?.("auditing");
 
@@ -296,8 +285,9 @@ export async function auditAndPolishRenderedArtifact(
       : beforeRaw;
   const renderedScreenshots = [...before.screenshots];
 
+  const enableSubjectiveReview = Boolean(input.enableSubjectiveVisualReview);
   let visualReview: VisualEvaluationResult | undefined;
-  if (renderedScreenshots.length > 0 && !signal.aborted) {
+  if (enableSubjectiveReview && renderedScreenshots.length > 0 && !signal.aborted) {
     visualReview = await evaluateRenderedArtifactVisually({
       runtime: input.runtime,
       runModel: input.runModel,
@@ -325,13 +315,14 @@ export async function auditAndPolishRenderedArtifact(
 
   const blockingErrors = before.issues.filter((issue) => issue.severity === "error");
   const actionableWarnings =
-    input.format === "webpage"
+    enableSubjectiveReview && input.format === "webpage"
       ? before.issues.filter(
           (issue) =>
             issue.severity === "warning" && ACTIONABLE_WEBPAGE_CRAFT_WARNINGS.has(issue.code),
         )
       : [];
-  const warningTriggeredRepair = input.format === "webpage" && actionableWarnings.length >= 2;
+  const warningTriggeredRepair =
+    enableSubjectiveReview && input.format === "webpage" && actionableWarnings.length >= 2;
   const defectCount =
     blockingErrors.length +
     (visualReview && !visualReview.skipped ? visualReview.topFixes.length : 0) +
@@ -444,9 +435,7 @@ export async function auditAndPolishRenderedArtifact(
           repairedHtml = patched.content;
         }
       }
-      if (!repairedHtml) {
-        repairedHtml = extractFallbackHtml(repairedRaw);
-      }
+      // Never accept an ungrounded full-document rewrite dump inside L5 repair.
     }
 
     if (repairedHtml) {
@@ -511,9 +500,18 @@ export async function auditAndPolishRenderedArtifact(
           beforeBlockingCount: blockingErrors.length,
           ...(after ? { afterBlockingCount: afterBlocking.length } : {}),
         });
-        if (after && finalGuard.accepted) {
+        // In deterministic P0 gate mode, only accept a repair that actually reduced blocking P0
+        // errors (never swap in a mutation that left the exact same or worse P0 defect count).
+        const strictlyImprovedP0 =
+          enableSubjectiveReview ||
+          !after ||
+          blockingErrors.length === 0 ||
+          afterBlocking.length < blockingErrors.length;
+        if (after && finalGuard.accepted && strictlyImprovedP0) {
           postAuditBlockingErrors = afterBlocking;
           if (after.primaryShotPath) finalAnchorShot = after.primaryShotPath;
+        } else if (!strictlyImprovedP0) {
+          finalGuard = { accepted: false, reason: "blocking-errors-increased" };
         }
       }
 
@@ -525,31 +523,6 @@ export async function auditAndPolishRenderedArtifact(
         }
       }
     }
-  }
-
-  // Decks: if blocking errors survive a successful repair, run one more merged round on the
-  // repaired version. The regression guard above keeps each round from making things worse.
-  if (
-    input.format === "presentation" &&
-    repaired &&
-    finalBlockingErrors.length > 0 &&
-    round < MAX_DECK_REPAIR_ROUNDS &&
-    !signal.aborted
-  ) {
-    const next = await auditAndPolishRenderedArtifact({
-      ...input,
-      html: finalHtml,
-      repairRound: round + 1,
-    });
-    return {
-      html: next.html,
-      repaired: true,
-      passedWithoutRepair: false,
-      defectCount: defectCount + next.defectCount,
-      blockingErrors: next.blockingErrors,
-      visualReview: next.visualReview ?? visualReview,
-      anchorScreenshotPath: next.anchorScreenshotPath ?? finalAnchorShot,
-    };
   }
 
   // Visual style inheritance is strictly explicit (canvas edges / explicit Design System cards),
@@ -672,12 +645,15 @@ export interface RunSurgicalArtifactPatchResult {
   readonly usedSurgicalPatch: boolean;
   readonly appliedCount: number;
   readonly preservedExistingImageUrls: readonly string[];
+  readonly targetSlideNumber?: number | undefined;
+  readonly failureReason?: string | undefined;
 }
 
 /**
  * Shared visually-grounded surgical patch pass for existing webpages, decks, and documents.
- * Captures the current rendered screenshot (when available) so local edits never edit blind,
- * applies `<<<SEARCH / === / >>>REPLACE` blocks, and guards against dropping existing image URLs.
+ * Isolates edits to the exact target PPT slide or webpage semantic section whenever possible,
+ * retries once with concrete mismatch feedback, guards against dropping existing image URLs,
+ * and NEVER silently replaces the full document with a degraded rewrite.
  */
 export async function runSurgicalArtifactPatch(
   input: RunSurgicalArtifactPatchInput,
@@ -704,18 +680,62 @@ export async function runSurgicalArtifactPatch(
     };
   }
 
+  // 1. Target isolation: slice ONLY the target slide (PPT) or target semantic block (webpage)
+  // so untouched slides/sections stay physically locked and large 100KB+ decks never truncate.
+  let targetSlideNumber: number | undefined;
+  let scopedSource = input.existingContent;
+  let scopedSliceNote: string | undefined;
+  let headCssSummary: string | undefined;
+  let webSliceBounds: { readonly start: number; readonly end: number } | undefined;
+
+  if (input.format === "presentation") {
+    const resolvedSlide = resolveTargetPresentationSlideNumber(
+      input.existingContent,
+      input.prompt,
+      input.targetSelector,
+    );
+    if (resolvedSlide !== null) {
+      const parts = extractSingleSlideParts(input.existingContent, resolvedSlide);
+      if (parts) {
+        targetSlideNumber = resolvedSlide;
+        scopedSource = [
+          parts.css ? `<style data-loom-slide-css="${resolvedSlide}">\n${parts.css}\n</style>` : "",
+          parts.section,
+        ]
+          .filter(Boolean)
+          .join("\n\n");
+        headCssSummary = extractRootCssVarsSummary(input.existingContent) || undefined;
+        scopedSliceNote = `当前已锁定只修改第 ${resolvedSlide} 页（其余页面已物理隔离，严禁改动）。请仅针对下方第 ${resolvedSlide} 页的源码输出最小 <<<SEARCH / === / >>>REPLACE 补丁。`;
+      }
+    }
+  } else if (input.format === "webpage") {
+    const webSlice = extractWebpageTargetSlice(
+      input.existingContent,
+      input.prompt,
+      input.targetSelector,
+    );
+    if (webSlice) {
+      scopedSource = webSlice.slice;
+      webSliceBounds = { start: webSlice.sliceStart, end: webSlice.sliceEnd };
+      headCssSummary = webSlice.headCssSummary || undefined;
+      scopedSliceNote = `当前已锁定只修改目标 ${webSlice.label} 区块（其余页面区块已物理隔离，严禁改动）。请仅针对下方区块源码输出最小 <<<SEARCH / === / >>>REPLACE 补丁。`;
+    }
+  }
+
   const patchTurnImages: AgentInputImage[] = [];
   let hasCurrentPreviewImage = false;
   if (input.format !== "document" && input.modelSeesImages !== false && input.workspacePath) {
     const previewDir = path.join(input.workspacePath, ".loom", "previews");
+    const slideShotName =
+      targetSlideNumber && targetSlideNumber > 1
+        ? `${input.cardId}-slide${targetSlideNumber}.png`
+        : `${input.cardId}-slide1.png`;
     const currentShotPath = path.join(
       previewDir,
-      input.format === "presentation"
-        ? `${input.cardId}-slide1.png`
-        : `${input.cardId}-desktop.png`,
+      input.format === "presentation" ? slideShotName : `${input.cardId}-desktop.png`,
     );
     let currentBytes = loadLocalImageFileBytes(currentShotPath);
-    if (!currentBytes && !process.env.VITEST) {
+    if (!currentBytes && !process.env.VITEST && (!targetSlideNumber || targetSlideNumber === 1)) {
       try {
         mkdirSync(previewDir, { recursive: true });
         if (input.format === "presentation") {
@@ -749,105 +769,149 @@ export async function runSurgicalArtifactPatch(
     patchTurnImages.push(refImg);
   }
 
-  const patchPrompt = buildSurgicalPatchPrompt({
-    format: input.format,
-    existingContent: input.existingContent,
-    prompt: input.prompt,
-    targetSelector: input.targetSelector,
-    designBriefText: input.designBriefText,
-    projectConstitutionBlock: input.projectConstitutionBlock,
-    designSystemMarkdown: input.designSystemMarkdown,
-    referenceCraftChecklist: input.referenceCraftChecklist,
-    hasCurrentPreviewImage,
-    hasReferenceImages: (input.referenceImages?.length ?? 0) > 0,
-    existingAssets: input.existingAssets,
-    ...(preservedExistingImageUrls.length > 0
-      ? { preservedImageUrls: preservedExistingImageUrls }
-      : {}),
-  });
+  const splicePatchedScope = (patchedScope: string): string | null => {
+    if (targetSlideNumber !== undefined) {
+      const spliced = replaceSingleSlideInDeckHtml(
+        input.existingContent,
+        targetSlideNumber,
+        patchedScope,
+      );
+      return spliced.replaced ? spliced.html : null;
+    }
+    if (webSliceBounds) {
+      return `${input.existingContent.slice(0, webSliceBounds.start)}${patchedScope}${input.existingContent.slice(webSliceBounds.end)}`;
+    }
+    return patchedScope;
+  };
 
-  const patchRunId = `loom-artifact-patch-${randomUUID()}`;
-  const patchChunks: string[] = [];
-  let patchDone: string | undefined;
-  for await (const event of input.runtime.run(
-    {
-      botId: input.botId,
-      threadId: patchRunId,
-      runId: patchRunId,
-      model: input.runModel,
-      instructions: SURGICAL_PATCH_INSTRUCTIONS,
-      prompt: patchPrompt,
-      ...(input.modelSeesImages !== false && patchTurnImages.length > 0
-        ? { currentTurnImages: patchTurnImages }
+  const hasLostPreservedImages = (candidateFull: string): boolean =>
+    shouldPreserve &&
+    preservedExistingImageUrls.some(
+      (url) => input.existingContent.includes(url) && !candidateFull.includes(url),
+    );
+
+  let lastFailureReason = "No surgical patch blocks matched the target source.";
+  const maxAttempts = 2;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    if (input.signal?.aborted) break;
+    const patchPrompt = buildSurgicalPatchPrompt({
+      format: input.format,
+      existingContent: scopedSource,
+      prompt: input.prompt,
+      targetSelector: input.targetSelector,
+      ...(scopedSliceNote ? { scopedSliceNote } : {}),
+      ...(headCssSummary ? { headCssSummary } : {}),
+      ...(attempt > 1 ? { retryFailureReason: lastFailureReason } : {}),
+      designBriefText: input.designBriefText,
+      projectConstitutionBlock: input.projectConstitutionBlock,
+      designSystemMarkdown: input.designSystemMarkdown,
+      referenceCraftChecklist: input.referenceCraftChecklist,
+      hasCurrentPreviewImage,
+      hasReferenceImages: (input.referenceImages?.length ?? 0) > 0,
+      existingAssets: input.existingAssets,
+      ...(preservedExistingImageUrls.length > 0
+        ? { preservedImageUrls: preservedExistingImageUrls }
         : {}),
-      history: [],
-      tools: [],
-      allowSilentEmpty: true,
-      usageOperationKind: "answer",
-    },
-    {
-      operationId: patchRunId,
-      traceId: input.traceId ?? patchRunId,
-      spaceId: input.spaceId,
-      userId: input.userId,
-      botId: input.botId,
-      runId: patchRunId,
-      ...(input.signal ? { signal: input.signal } : {}),
-    },
-  )) {
-    input.onActivity?.();
-    if (event.type === "text" && event.text) {
-      patchChunks.push(event.text);
-    } else if (event.type === "done" && typeof event.text === "string" && event.text.trim()) {
-      patchDone = event.text;
-    }
-  }
+    });
 
-  const patchRaw = patchChunks.join("").trim() ? patchChunks.join("") : (patchDone ?? "");
-  const parsedBlocks = parseSurgicalPatchBlocks(patchRaw);
-  if (parsedBlocks.length > 0) {
-    const applied = applySurgicalPatches(input.existingContent, parsedBlocks, input.format);
-    const droppedPreservedImage =
-      shouldPreserve &&
-      preservedExistingImageUrls.some(
-        (url) => input.existingContent.includes(url) && !applied.content.includes(url),
-      );
-    if (applied.appliedCount > 0 && !droppedPreservedImage) {
-      return {
-        content: applied.content,
-        usedSurgicalPatch: true,
-        appliedCount: applied.appliedCount,
-        preservedExistingImageUrls,
-      };
+    const patchRunId = `loom-artifact-patch-${randomUUID()}`;
+    const patchChunks: string[] = [];
+    let patchDone: string | undefined;
+    for await (const event of input.runtime.run(
+      {
+        botId: input.botId,
+        threadId: patchRunId,
+        runId: patchRunId,
+        model: input.runModel,
+        instructions: SURGICAL_PATCH_INSTRUCTIONS,
+        prompt: patchPrompt,
+        ...(input.modelSeesImages !== false && patchTurnImages.length > 0
+          ? { currentTurnImages: patchTurnImages }
+          : {}),
+        history: [],
+        tools: [],
+        allowSilentEmpty: true,
+        usageOperationKind: "answer",
+      },
+      {
+        operationId: patchRunId,
+        traceId: input.traceId ?? patchRunId,
+        spaceId: input.spaceId,
+        userId: input.userId,
+        botId: input.botId,
+        runId: patchRunId,
+        ...(input.signal ? { signal: input.signal } : {}),
+      },
+    )) {
+      input.onActivity?.();
+      if (event.type === "text" && event.text) {
+        patchChunks.push(event.text);
+      } else if (event.type === "done" && typeof event.text === "string" && event.text.trim()) {
+        patchDone = event.text;
+      }
     }
-  }
 
-  if (patchRaw) {
-    const fallbackFull =
-      input.format === "document"
-        ? (() => {
-            const trimmed = patchRaw.trim();
-            const fenced = trimmed.match(
-              /^```(?:markdown|md|text|txt)?[ \t]*\r?\n([\s\S]*?)\r?\n```$/i,
-            );
-            const inner = (fenced?.[1] ?? trimmed).trim();
-            return inner.length > 0 ? inner : null;
-          })()
-        : extractFallbackHtml(patchRaw);
-    const droppedPreservedImage =
-      Boolean(fallbackFull) &&
-      shouldPreserve &&
-      preservedExistingImageUrls.some(
-        (url) => input.existingContent.includes(url) && !fallbackFull!.includes(url),
-      );
-    if (fallbackFull && !droppedPreservedImage) {
-      return {
-        content: fallbackFull,
-        usedSurgicalPatch: false,
-        appliedCount: 0,
-        preservedExistingImageUrls,
-      };
+    const patchRaw = patchChunks.join("").trim() ? patchChunks.join("") : (patchDone ?? "");
+    const parsedBlocks = parseSurgicalPatchBlocks(patchRaw);
+    if (parsedBlocks.length > 0) {
+      const applied = applySurgicalPatches(scopedSource, parsedBlocks, input.format);
+      if (applied.appliedCount > 0 && applied.changed) {
+        const assembled = splicePatchedScope(applied.content);
+        if (assembled && !hasLostPreservedImages(assembled)) {
+          return {
+            content: assembled,
+            usedSurgicalPatch: true,
+            appliedCount: applied.appliedCount,
+            preservedExistingImageUrls,
+            ...(targetSlideNumber !== undefined ? { targetSlideNumber } : {}),
+          };
+        }
+        lastFailureReason = assembled
+          ? "Patch accidentally removed an existing image URL; preserve every existing image src."
+          : "Failed to splice patched slice back into the target document.";
+      } else {
+        lastFailureReason = applied.failureReason ?? "SEARCH block did not match target source.";
+      }
+      continue;
     }
+
+    // For single-slide PPT isolation, if the model returned a clean replacement `<section>` for ONLY
+    // that target slide, accept it atomically without touching any other slide.
+    if (targetSlideNumber !== undefined && patchRaw && /<section\b/i.test(patchRaw)) {
+      const spliced = replaceSingleSlideInDeckHtml(
+        input.existingContent,
+        targetSlideNumber,
+        patchRaw,
+      );
+      if (spliced.replaced && spliced.html !== input.existingContent && !hasLostPreservedImages(spliced.html)) {
+        return {
+          content: spliced.html,
+          usedSurgicalPatch: true,
+          appliedCount: 1,
+          preservedExistingImageUrls,
+          targetSlideNumber,
+        };
+      }
+    }
+
+    // For markdown documents only, allow a clean fenced markdown fallback.
+    // For HTML webpages & PPT decks, NEVER silently overwrite the entire document on a failed patch.
+    if (input.format === "document" && patchRaw) {
+      const trimmed = patchRaw.trim();
+      const fenced = trimmed.match(/^```(?:markdown|md|text|txt)?[ \t]*\r?\n([\s\S]*?)\r?\n```$/i);
+      const inner = (fenced?.[1] ?? trimmed).trim();
+      if (inner.length > 0) {
+        return {
+          content: inner,
+          usedSurgicalPatch: false,
+          appliedCount: 0,
+          preservedExistingImageUrls,
+        };
+      }
+    }
+
+    lastFailureReason = "Output did not contain valid <<<SEARCH / === / >>>REPLACE blocks.";
   }
 
   return {
@@ -855,5 +919,7 @@ export async function runSurgicalArtifactPatch(
     usedSurgicalPatch: false,
     appliedCount: 0,
     preservedExistingImageUrls,
+    ...(targetSlideNumber !== undefined ? { targetSlideNumber } : {}),
+    failureReason: lastFailureReason,
   };
 }

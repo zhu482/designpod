@@ -289,6 +289,8 @@ export function deriveServerHtmlThumbnailUrl(
 export function requestStaticHtmlThumbnail(options: {
   cacheKey: string;
   sourceUrl: string;
+  html?: string;
+  baseUrl?: string;
   isPresentation?: boolean;
   fullPage?: boolean;
   viewportWidth?: number;
@@ -336,7 +338,12 @@ export function requestStaticHtmlThumbnail(options: {
       }
       try {
         const result = await bridge.captureHtml!({
-          url: toAbsoluteUrl(options.sourceUrl),
+          ...(options.html
+            ? {
+                html: options.html,
+                baseUrl: toAbsoluteUrl(options.baseUrl ?? options.sourceUrl),
+              }
+            : { url: toAbsoluteUrl(options.sourceUrl) }),
           isPresentation: Boolean(options.isPresentation),
           outputWidth: options.outputWidth ?? (options.fullPage ? 720 : 560),
           ...(options.fullPage ? { fullPage: true } : {}),

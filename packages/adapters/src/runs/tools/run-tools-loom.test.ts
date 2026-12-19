@@ -1,9 +1,15 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import {
+  CREATION_ORIGIN_X,
+  CREATION_ORIGIN_Y,
+  WIDESCREEN_BLOCK_GAP_X,
+} from "@designpod/canvas-contracts/canvas-layout";
 import { buildLoomCanvasMapForPrompt } from "@designpod/studio-engine/canvas-context";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RunContext } from "../assembly/run-context.js";
+import { UPSTREAM_PROCESS_RESERVE_WIDTH } from "./loom-design/canvas-process-artifacts.js";
 import type { ToolCall } from "./run-tool-gate.js";
 import { loomToolHandlers, resolveLoomWorkspacePathForRun } from "./run-tools-loom.js";
 import {
@@ -726,5 +732,62 @@ describe("loomToolHandlers canvas schema alignment", () => {
     expect(nodesAfter[0]).toMatchObject({
       generation: { status: "failed", error: "Generation interrupted" },
     });
+  });
+
+  it("places stream-precreated presentations at the normal frontier gap unless upstream corridor reservation is explicitly opted in", async () => {
+    const dataDir = makeDataDir();
+    const ctx = fakeContext(dataDir);
+    const { canvasStore } = getLoomServices(dataDir);
+    const scopedKey = `${ctx.run.spaceId}::${ctx.bot.id}`;
+
+    const existingWeb = await upsertNodeOnCanvas(canvasStore, scopedKey, {
+      projectId: "default",
+      title: "Apple 官网",
+      kind: "webpage",
+      filePath: "outputs/pages/apple.html",
+      status: "done",
+      x: CREATION_ORIGIN_X,
+      y: CREATION_ORIGIN_Y,
+      width: 534,
+      height: 300,
+    });
+    expect(existingWeb.nodeId).toBeTruthy();
+
+    await precreateLoomCanvasCardForStream(ctx, {
+      executionId: "exec-ppt-frontier-1",
+      name: "loom_slides",
+      args: {
+        action: "generate",
+        kind: "presentation",
+        title: "常规演示文稿",
+      },
+    });
+
+    const snapAfterPrecreate = await canvasStore.getCanvasState(scopedKey, "default");
+    const nodesAfterPrecreate = (
+      snapAfterPrecreate.state as { workbenchBasicNodes: Array<Record<string, unknown>> }
+    ).workbenchBasicNodes;
+    const precreatedPpt = nodesAfterPrecreate.find((n) => n.title === "常规演示文稿");
+    expect(precreatedPpt).toMatchObject({
+      x: CREATION_ORIGIN_X + 534 + WIDESCREEN_BLOCK_GAP_X,
+      y: CREATION_ORIGIN_Y,
+    });
+
+    const reservedPpt = await upsertNodeOnCanvas(canvasStore, scopedKey, {
+      projectId: "default",
+      title: "带过程卡的演示文稿",
+      kind: "presentation",
+      status: "generating",
+      reserveUpstreamCorridor: true,
+    });
+    const snapAfterReserved = await canvasStore.getCanvasState(scopedKey, "default");
+    const nodesAfterReserved = (
+      snapAfterReserved.state as { workbenchBasicNodes: Array<Record<string, unknown>> }
+    ).workbenchBasicNodes;
+    const reservedNode = nodesAfterReserved.find((n) => n.id === reservedPpt.nodeId);
+    const precreatedRight = Number(precreatedPpt!.x) + Number(precreatedPpt!.width);
+    expect(reservedNode?.x).toBe(
+      precreatedRight + WIDESCREEN_BLOCK_GAP_X + UPSTREAM_PROCESS_RESERVE_WIDTH,
+    );
   });
 });

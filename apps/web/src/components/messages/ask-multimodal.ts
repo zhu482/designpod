@@ -1,6 +1,6 @@
-import { t } from "@lingui/core/macro";
 import type { AskAction } from "@designpod/contracts";
 import { resolveAskChoice } from "@designpod/core";
+import { t } from "@lingui/core/macro";
 import type { AskBlock } from "./AskCard";
 
 export type AskResolvedAssetForAnswer = {
@@ -20,8 +20,20 @@ export function isVisualAskAction(action: AskAction): boolean {
   );
 }
 
+export type AskEditableOutlineRow = {
+  id: string;
+  title: string;
+  note?: string | undefined;
+  enabled: boolean;
+};
+
 export function isInteractiveMultiModeAsk(block: AskBlock): boolean {
-  return Boolean(block.allowMultiple || block.assetPicker?.enabled || block.allowCustomInput);
+  return Boolean(
+    block.allowMultiple ||
+      block.assetPicker?.enabled ||
+      block.allowCustomInput ||
+      (block.outline && block.outline.length > 0),
+  );
 }
 
 function sourceLabelFor(source: AskResolvedAssetForAnswer["source"]): string {
@@ -42,16 +54,25 @@ function sourceLabelFor(source: AskResolvedAssetForAnswer["source"]): string {
 export function formatMultimodalAskAnswer({
   selectedActions,
   assets,
+  outline,
   customNote,
   allowMultiple,
 }: {
   selectedActions: readonly AskAction[];
   assets: readonly AskResolvedAssetForAnswer[];
+  outline?: readonly AskEditableOutlineRow[] | undefined;
   customNote: string;
   allowMultiple?: boolean;
 }): string {
   const note = customNote.trim();
-  if (!allowMultiple && selectedActions.length === 1 && assets.length === 0 && !note) {
+  const enabledOutline = (outline ?? []).filter((item) => item.enabled && item.title.trim());
+  if (
+    !allowMultiple &&
+    selectedActions.length === 1 &&
+    assets.length === 0 &&
+    enabledOutline.length === 0 &&
+    !note
+  ) {
     return selectedActions[0]!.id;
   }
 
@@ -61,6 +82,16 @@ export function formatMultimodalAskAnswer({
       .map((action) => `${action.label} (${action.id})`)
       .join(", ");
     sections.push(t`Selected options: ${formattedChoices}`);
+  }
+  if (enabledOutline.length > 0) {
+    const outlineLines = enabledOutline
+      .map((item, idx) => {
+        const cleanTitle = item.title.replace(/\s+/g, " ").trim();
+        const cleanNote = item.note?.replace(/\s+/g, " ").trim();
+        return cleanNote ? `${idx + 1}. ${cleanTitle} (${cleanNote})` : `${idx + 1}. ${cleanTitle}`;
+      })
+      .join("\n");
+    sections.push(t`Confirmed outline:\n${outlineLines}`);
   }
   if (assets.length > 0) {
     const assetLines = assets.map((asset) => {
@@ -85,34 +116,39 @@ export function formatMultimodalAskAnswer({
 
 export type ParsedAnsweredMultimodalSummary = {
   selectedActionIds: string[];
+  outlineLines: string[];
   assetLines: string[];
   customNote?: string | undefined;
 };
 
-/** Parses stored answered text back into highlighted choice ids, asset lines, and custom note. */
+const OPTIONS_HEADER_RE = /^(?:Selected options:|已选选项：)/;
+const OUTLINE_HEADER_RE = /^(?:Confirmed outline:|已确认大纲：)$/;
+const ASSETS_HEADER_RE = /^(?:Selected assets:|已选素材：|已选资产：)$/;
+const NOTES_HEADER_RE = /^(?:Additional notes:|补充说明：)/;
+
+/** Parses stored answered text back into highlighted choice ids, outline lines, asset lines, and custom note. */
 export function parseAnsweredMultimodalSummary(
   answer: string | undefined,
   actions?: readonly AskAction[],
 ): ParsedAnsweredMultimodalSummary {
-  if (!answer) return { selectedActionIds: [], assetLines: [] };
+  if (!answer) return { selectedActionIds: [], outlineLines: [], assetLines: [] };
   const exact = resolveAskChoice(answer, actions);
   if (exact) {
-    return { selectedActionIds: [exact.id], assetLines: [] };
+    return { selectedActionIds: [exact.id], outlineLines: [], assetLines: [] };
   }
 
   const selectedActionIds: string[] = [];
+  const outlineLines: string[] = [];
   const assetLines: string[] = [];
   const customNoteLines: string[] = [];
-  let section: "none" | "assets" | "note" = "none";
+  let section: "none" | "outline" | "assets" | "note" = "none";
 
   for (const rawLine of answer.split("\n")) {
     const line = rawLine.trimEnd();
-    const optionsPrefix = ["Selected options:", "已选选项："].find((prefix) =>
-      line.startsWith(prefix),
-    );
-    if (optionsPrefix) {
+    const optionsMatch = OPTIONS_HEADER_RE.exec(line);
+    if (optionsMatch) {
       section = "none";
-      const body = line.slice(optionsPrefix.length);
+      const body = line.slice(optionsMatch[0].length);
       if (actions?.length) {
         for (const action of actions) {
           if (
@@ -129,17 +165,23 @@ export function parseAnsweredMultimodalSummary(
       }
       continue;
     }
-    if (line === "Selected assets:" || line === "已选资产：") {
+    if (OUTLINE_HEADER_RE.test(line)) {
+      section = "outline";
+      continue;
+    }
+    if (ASSETS_HEADER_RE.test(line)) {
       section = "assets";
       continue;
     }
-    const notePrefix = ["Additional notes:", "补充说明："].find((prefix) =>
-      line.startsWith(prefix),
-    );
-    if (notePrefix) {
+    const noteMatch = NOTES_HEADER_RE.exec(line);
+    if (noteMatch) {
       section = "note";
-      const rest = line.slice(notePrefix.length).trim();
+      const rest = line.slice(noteMatch[0].length).trim();
       if (rest) customNoteLines.push(rest);
+      continue;
+    }
+    if (section === "outline" && line.trim()) {
+      outlineLines.push(line.trim());
       continue;
     }
     if (section === "assets" && line.startsWith("- ")) {
@@ -152,5 +194,5 @@ export function parseAnsweredMultimodalSummary(
   }
 
   const customNote = customNoteLines.join("\n").trim() || undefined;
-  return { selectedActionIds, assetLines, customNote };
+  return { selectedActionIds, outlineLines, assetLines, customNote };
 }

@@ -9,6 +9,8 @@ import {
   spaceChanged,
   subscribeComposerQueueChanged,
   subscribeLoomProjectsChanged,
+  subscribeLoomWorkflowsChanged,
+  subscribePersonalAssetsChanged,
 } from "./space-changes";
 
 const key = (...procedure: string[]) => [
@@ -54,6 +56,8 @@ it("knows which frames are read changes", () => {
   expect(isReadChangeKind("runs")).toBe(true);
   expect(isReadChangeKind("routines")).toBe(true);
   expect(isReadChangeKind("loomProjects")).toBe(true);
+  expect(isReadChangeKind("loomWorkflows")).toBe(true);
+  expect(isReadChangeKind("personalAssets")).toBe(true);
   expect(isReadChangeKind("composerQueue")).toBe(true);
   expect(isReadChangeKind("computerUpdates")).toBe(false);
   expect(isReadChangeKind("toString")).toBe(false);
@@ -82,6 +86,32 @@ it("notifies active Canvas listeners when loomProjects changes and cleans up on 
 
   unsubscribe();
   await spaceChanged("loomProjects", client);
+  expect(listener).toHaveBeenCalledTimes(1);
+});
+
+it("notifies active Workflow listeners when loomWorkflows changes and cleans up on unsubscribe", async () => {
+  const client = new QueryClient();
+  const listener = vi.fn();
+  const unsubscribe = subscribeLoomWorkflowsChanged(listener);
+
+  await spaceChanged("loomWorkflows", client);
+  expect(listener).toHaveBeenCalledTimes(1);
+
+  unsubscribe();
+  await spaceChanged("loomWorkflows", client);
+  expect(listener).toHaveBeenCalledTimes(1);
+});
+
+it("notifies active Library listeners when personalAssets changes and cleans up on unsubscribe", async () => {
+  const client = new QueryClient();
+  const listener = vi.fn();
+  const unsubscribe = subscribePersonalAssetsChanged(listener);
+
+  await spaceChanged("personalAssets", client);
+  expect(listener).toHaveBeenCalledTimes(1);
+
+  unsubscribe();
+  await spaceChanged("personalAssets", client);
   expect(listener).toHaveBeenCalledTimes(1);
 });
 

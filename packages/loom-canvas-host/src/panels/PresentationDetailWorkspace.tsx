@@ -303,13 +303,18 @@ export function buildPresentationScopedPrompt(input: {
       ? `（${input.slideTitle}）`
       : ` (${input.slideTitle})`
     : "";
+  const hasSelections = Boolean(input.selections && input.selections.length > 0);
+  const firstSelector = input.selections?.[0]?.path?.trim() || "";
+  const slideLabel = zh
+    ? `第 ${input.slideIndex + 1}/${Math.max(1, input.totalSlides)} 页`
+    : `Slide ${input.slideIndex + 1}/${Math.max(1, input.totalSlides)}`;
   const sections: string[] = [
     zh
-      ? `[当前演示文稿编辑指令 · 第 ${input.slideIndex + 1}/${Math.max(1, input.totalSlides)} 页${pageTitlePart} · ${input.fileName} (${input.filePath})]`
-      : `[Presentation Edit Instruction · Slide ${input.slideIndex + 1}/${Math.max(1, input.totalSlides)}${pageTitlePart} · ${input.fileName} (${input.filePath})]`,
+      ? `[当前演示文稿局部编辑指令 · ${slideLabel}${pageTitlePart} · ${input.fileName} (${input.filePath})]`
+      : `[Presentation Targeted Edit · ${slideLabel}${pageTitlePart} · ${input.fileName} (${input.filePath})]`,
     zh
-      ? "作用域要求：请仅针对当前这一个演示文稿文件进行修改和回写，保持整套视觉主题、色调与 16:9 构图规范；务必将更新后的完整 HTML 直接写回该文件路径（add_to_canvas=false），不要新建其他文件或改动其他画布卡片。"
-      : "Scope: Modify and write back ONLY this presentation file while keeping the visual theme, color palette, and 16:9 layout consistent. Write the complete updated HTML directly to this path (add_to_canvas=false); do not create new files or alter other canvas cards.",
+      ? `执行铁律（指哪打哪，严禁重绘整份 PPT）：请仅原地修改当前文件 "${input.filePath}" 的 ${slideLabel}${hasSelections ? "中下方选中的元素" : ""}，绝对不要改动其他页面或新建卡片。调用 \`loom_slides(action="generate", output_path="${input.filePath}", edit_mode="patch"${firstSelector ? `, target_selector="${firstSelector}"` : ""})\`，并在 prompt 中保留 "${slideLabel}" 与下方选中元素的 DOM/HTML 锚点（增删页/调序则用 \`loom_slides(action="update_slide")\`）；严禁手写 \`write_file\` 覆盖整份文件，也严禁设为 rewrite。`
+      : `Execution rule (surgical edit only, NEVER redraw the whole deck): Modify ONLY ${slideLabel}${hasSelections ? " (selected element below)" : ""} in "${input.filePath}". Call \`loom_slides(action="generate", output_path="${input.filePath}", edit_mode="patch"${firstSelector ? `, target_selector="${firstSelector}"` : ""})\` preserving "${slideLabel}" and the selected DOM/HTML anchors in prompt (use \`loom_slides(action="update_slide")\` for add/delete/reorder). Never use \`write_file\` to rewrite the whole deck or create a new card.`,
   ];
   if (input.outline) {
     sections.push(`${zh ? "当前目录参考：" : "Deck outline: "}${input.outline}`);
@@ -1544,6 +1549,8 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
   const handleExportPdf = async () => {
     if (exportingKind) return;
     setExportingKind("pdf");
+    const cleanName = props.fileName.replace(/\.[^.]+$/, "") || "presentation";
+    props.toast?.info?.(isEn ? "Exporting PDF…" : "正在生成 PDF，请稍候…");
     try {
       await flushSave();
       const printableHtml = await inlineDeckImagesForPrint(workingDeckRef.current);
@@ -1552,10 +1559,19 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
         defaultName: props.fileName,
       });
       if (result.saved) {
-        props.toast?.success?.(isEn ? "PDF exported" : "已导出 PDF");
+        props.toast?.success?.(
+          isEn
+            ? `Exported "${cleanName}.pdf" to Downloads`
+            : `已导出「${cleanName}.pdf」到下载文件夹`,
+        );
+      } else {
+        props.toast?.error?.(
+          isEn ? "PDF export could not complete" : "PDF 导出未完成，请重试",
+        );
       }
-    } catch {
-      props.toast?.error?.(isEn ? "Export failed" : "导出失败");
+    } catch (error) {
+      const detail = error instanceof Error && error.message.trim() ? `：${error.message.trim()}` : "";
+      props.toast?.error?.(isEn ? `PDF export failed${detail}` : `导出 PDF 失败${detail}`);
     } finally {
       setExportingKind(null);
     }
@@ -1564,6 +1580,8 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
   const handleExportPptx = async () => {
     if (exportingKind) return;
     setExportingKind("pptx");
+    const cleanName = props.fileName.replace(/\.[^.]+$/, "") || "presentation";
+    props.toast?.info?.(isEn ? "Exporting PowerPoint (.pptx)…" : "正在生成 PPTX，请稍候…");
     try {
       await flushSave();
       const base64 = await exportPresentationToPptxBase64(workingDeckRef.current);
@@ -1574,10 +1592,19 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
         base64,
       });
       if (result.saved) {
-        props.toast?.success?.(isEn ? "PPTX exported" : "已导出 PowerPoint (.pptx)");
+        props.toast?.success?.(
+          isEn
+            ? `Exported "${cleanName}.pptx" to Downloads`
+            : `已导出「${cleanName}.pptx」到下载文件夹`,
+        );
+      } else {
+        props.toast?.error?.(
+          isEn ? "PPTX export could not complete" : "PPTX 导出未完成，请重试",
+        );
       }
-    } catch {
-      props.toast?.error?.(isEn ? "Export failed" : "导出失败");
+    } catch (error) {
+      const detail = error instanceof Error && error.message.trim() ? `：${error.message.trim()}` : "";
+      props.toast?.error?.(isEn ? `PPTX export failed${detail}` : `导出 PPTX 失败${detail}`);
     } finally {
       setExportingKind(null);
     }

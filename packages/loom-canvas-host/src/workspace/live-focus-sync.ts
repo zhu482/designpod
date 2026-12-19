@@ -1,4 +1,7 @@
-import type { LoomCanvasFileStatResult, LoomCanvasReadTextResult } from "@designpod/canvas-contracts/ipc";
+import type {
+  LoomCanvasFileStatResult,
+  LoomCanvasReadTextResult,
+} from "@designpod/canvas-contracts/ipc";
 
 export interface LiveFocusPatch {
   agentId: string;
@@ -58,6 +61,7 @@ export interface ExternalFileWatcherOptions {
   getLastSelfWriteAt: () => number;
   getCurrentContent: () => string;
   onExternalContent: (nextContent: string) => void;
+  isPaused?: (() => boolean) | undefined;
   intervalMs?: number | undefined;
 }
 
@@ -153,7 +157,7 @@ export function startExternalFileWatcherWith(
   let inFlight = false;
 
   const tick = async () => {
-    if (disposed || inFlight || options.isLocallyBusy()) return;
+    if (disposed || inFlight || options.isLocallyBusy() || options.isPaused?.()) return;
     const agentId = options.agentId();
     const serverId = options.serverId?.();
     const path = options.filePath();

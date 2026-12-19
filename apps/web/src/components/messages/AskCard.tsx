@@ -11,6 +11,7 @@ import {
   selectedAskActionLabel,
 } from "@designpod/core";
 import { routineApprovalActionLabel } from "@designpod/i18n/routine-approval";
+import { bestEffort } from "@designpod/logging/best-effort";
 import {
   Button,
   cn,
@@ -23,7 +24,7 @@ import {
 import { t } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Check, Ellipsis as MoreHorizontal, Paperclip, Sparkles } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { loomProjectsApi } from "../../lib/loom/loom-api-client";
 import { useLoomCanvasContext } from "../../lib/loom/loom-canvas-navigation";
 import type { RpcClient } from "../../lib/query/rpc";
@@ -36,6 +37,8 @@ import {
   extractCanvasSelectableItems,
   materializePickedAssets,
 } from "./AskAssetPicker";
+import { AskOutlineEditor, stripLeadingOutlineIndex } from "./AskOutlineEditor";
+import type { AskEditableOutlineRow } from "./ask-multimodal";
 import {
   formatMultimodalAskAnswer,
   isInteractiveMultiModeAsk,
@@ -177,6 +180,7 @@ function PromptAskCard({
   onOpenAgentImport,
 }: AskCardProps) {
   const { t } = useLingui();
+  const idPrefix = useId();
   const { agentId, activeProjectId } = useLoomCanvasContext();
   const [editing, setEditing] = useState(false);
   const [answer, setAnswer] = useState(block.instructionUpdate?.after ?? "");
@@ -189,6 +193,29 @@ function PromptAskCard({
   const [customNote, setCustomNote] = useState("");
   const [extraDrawerOpen, setExtraDrawerOpen] = useState(false);
   const [canvasThumbMap, setCanvasThumbMap] = useState<Record<string, string>>({});
+  const outlineSourceKey = JSON.stringify(block.outline ?? []);
+  const [outlineRows, setOutlineRows] = useState<AskEditableOutlineRow[]>(() =>
+    (block.outline ?? []).map((item) => ({
+      id: item.id,
+      title: stripLeadingOutlineIndex(item.title),
+      note: item.note,
+      enabled: item.enabled !== false,
+    })),
+  );
+  useEffect(() => {
+    setOutlineRows(
+      (block.outline ?? []).map((item) => ({
+        id: item.id,
+        title: stripLeadingOutlineIndex(item.title),
+        note: item.note,
+        enabled: item.enabled !== false,
+      })),
+    );
+  }, [outlineSourceKey]);
+  const hasOutline = Boolean(block.outline && block.outline.length > 0);
+  const enabledOutlineRows = outlineRows.filter(
+    (row) => row.enabled && row.title.trim().length > 0,
+  );
   const submitting = pendingAction !== null;
   const answered = block.status === "answered" || acceptedAnswer !== undefined;
   const answeredQuestion = answered && isQuestionAskBlock(block);
@@ -221,7 +248,7 @@ function PromptAskCard({
     () =>
       answered
         ? parseAnsweredMultimodalSummary(displayedAnswer, askActions)
-        : { selectedActionIds: [], assetLines: [], customNote: undefined },
+        : { selectedActionIds: [], outlineLines: [], assetLines: [], customNote: undefined },
     [answered, displayedAnswer, askActions],
   );
   const chosenOption =
@@ -246,18 +273,18 @@ function PromptAskCard({
   useEffect(() => {
     if (!agentId || !canvasCardActionIds) return;
     let cancelled = false;
-    void loomProjectsApi
-      .getCanvasState(agentId, activeProjectId ?? undefined)
-      .then((res) => {
+    void bestEffort(
+      "ask-card-canvas-thumbs",
+      loomProjectsApi.getCanvasState(agentId, activeProjectId ?? undefined).then((res) => {
         if (cancelled) return;
         const cards = extractCanvasSelectableItems(res.state, agentId);
         const map: Record<string, string> = {};
         for (const card of cards) {
-          if (card.mediaUrl) map[card.cardId] = card.mediaUrl;
+          if (card.kind === "image" && card.mediaUrl) map[card.cardId] = card.mediaUrl;
         }
         setCanvasThumbMap(map);
-      })
-      .catch(() => undefined);
+      }),
+    );
     return () => {
       cancelled = true;
     };
@@ -290,12 +317,45 @@ function PromptAskCard({
     setSelectedOptionIds((current) => (current.includes(actionId) ? [] : [actionId]));
   }
 
+  function moveOutlineRow(index: number, delta: -1 | 1) {
+    const target = index + delta;
+    if (target < 0 || target >= outlineRows.length) return;
+    setOutlineRows((prev) => {
+      const copy = [...prev];
+      const current = copy[index]!;
+      copy[index] = copy[target]!;
+      copy[target] = current;
+      return copy;
+    });
+  }
+
+  function addOutlineRow() {
+    setOutlineRows((prev) => {
+      if (prev.length >= 20) return prev;
+      return [
+        ...prev,
+        {
+          id: `custom-${Date.now().toString(36)}-${prev.length + 1}`,
+          title: t`New section`,
+          enabled: true,
+        },
+      ];
+    });
+  }
+
   async function submitMultimodalQuestion() {
     if (submitting) return;
     const selectedActions = (askActions ?? []).filter((action) =>
       selectedOptionIds.includes(action.id),
     );
-    if (selectedActions.length === 0 && pickedAssets.length === 0 && !customNote.trim()) return;
+    if (
+      selectedActions.length === 0 &&
+      pickedAssets.length === 0 &&
+      enabledOutlineRows.length === 0 &&
+      !customNote.trim()
+    ) {
+      return;
+    }
     setPendingAction("multimodal-submit");
     setError(null);
     try {
@@ -304,6 +364,7 @@ function PromptAskCard({
       const formatted = formatMultimodalAskAnswer({
         selectedActions,
         assets: materializedAssets,
+        ...(hasOutline ? { outline: outlineRows } : {}),
         customNote,
         allowMultiple: block.allowMultiple,
       });
@@ -384,7 +445,7 @@ function PromptAskCard({
               : undefined
       }
       className={cn(
-        "w-full min-w-0 px-5 py-4",
+        "@container w-full min-w-0 px-3.5 py-3.5 @[420px]:px-5 @[420px]:py-4",
         routineUpdate ? "max-w-md" : "max-w-xl",
         answeredQuestion && "opacity-50 [&_button:disabled]:opacity-100",
       )}
@@ -441,9 +502,41 @@ function PromptAskCard({
       ) : optionQuestion || multimodalQuestion ? (
         // Options stay in place once answered: the chosen one is marked, the rest dim.
         <div className="mt-2.5 space-y-2.5">
+          {!answered && hasOutline ? (
+            <AskOutlineEditor
+              idPrefix={idPrefix}
+              rows={outlineRows}
+              enabledCount={enabledOutlineRows.length}
+              canAnswer={canAnswer}
+              submitting={submitting}
+              onToggle={(idx, enabled) => {
+                setOutlineRows((prev) =>
+                  prev.map((item, i) => (i === idx ? { ...item, enabled } : item)),
+                );
+              }}
+              onMove={moveOutlineRow}
+              onTitleChange={(idx, val) => {
+                setOutlineRows((prev) =>
+                  prev.map((item, i) => (i === idx ? { ...item, title: val } : item)),
+                );
+              }}
+              onAdd={addOutlineRow}
+            />
+          ) : null}
+
           {askActions?.length ? (
             visualOptionQuestion ? (
-              <div data-testid="ask-visual-options" className="flex flex-col gap-2">
+              <div
+                data-testid="ask-visual-options"
+                className={cn(
+                  "grid gap-2",
+                  askActions.length >= 3
+                    ? "grid-cols-1 @[320px]:grid-cols-2 @[460px]:grid-cols-3"
+                    : askActions.length === 2
+                      ? "grid-cols-1 @[320px]:grid-cols-2"
+                      : "grid-cols-1",
+                )}
+              >
                 {askActions.map((action, index) => {
                   const thumbUrl =
                     action.imageUrl ??
@@ -480,16 +573,21 @@ function PromptAskCard({
                       )}
                     >
                       {thumbUrl ? (
-                        <div className="h-28 w-full overflow-hidden border-b border-border/60 bg-muted">
+                        <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-border/60 bg-muted">
                           <img
                             src={thumbUrl}
                             alt={action.label}
                             className="size-full object-cover"
                           />
+                          {selected ? (
+                            <span className="absolute top-1.5 right-1.5 inline-flex size-5 items-center justify-center rounded-full bg-foreground text-background ring-2 ring-card">
+                              <Check aria-hidden className="size-3" />
+                            </span>
+                          ) : null}
                         </div>
                       ) : null}
                       {action.colors?.length ? (
-                        <div className="flex h-6 w-full overflow-hidden border-b border-border/60">
+                        <div className="flex h-3.5 w-full overflow-hidden border-b border-border/60">
                           {action.colors.map((color, colorIdx) => (
                             <span
                               key={`${color}-${colorIdx}`}
@@ -500,11 +598,11 @@ function PromptAskCard({
                           ))}
                         </div>
                       ) : null}
-                      <div className="flex items-start gap-2.5 px-3 py-2.5">
+                      <div className="flex items-start gap-2 px-2.5 py-2">
                         <span
                           aria-hidden
                           className={cn(
-                            "grid size-6 shrink-0 place-items-center rounded-md border text-caption font-medium",
+                            "grid size-5 shrink-0 place-items-center rounded-md border text-caption font-medium",
                             selected
                               ? "border-foreground bg-foreground text-background"
                               : "border-border bg-muted text-muted-foreground",
@@ -513,16 +611,19 @@ function PromptAskCard({
                           {askOptionLetter(index)}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <div className="text-body font-medium text-foreground">
+                          <div
+                            title={action.label}
+                            className="truncate text-body-sm font-medium text-foreground"
+                          >
                             {pendingAction === action.id ? <Trans>Sending…</Trans> : action.label}
                           </div>
                           {action.description ? (
-                            <div className="mt-0.5 text-caption leading-snug text-muted-foreground">
+                            <div className="mt-0.5 line-clamp-2 text-caption leading-snug text-muted-foreground">
                               {action.description}
                             </div>
                           ) : null}
                         </div>
-                        {selected ? (
+                        {!thumbUrl && selected ? (
                           <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-foreground" />
                         ) : null}
                       </div>
@@ -628,12 +729,17 @@ function PromptAskCard({
                   submitting ||
                   (selectedOptionIds.length === 0 &&
                     pickedAssets.length === 0 &&
+                    enabledOutlineRows.length === 0 &&
                     !customNote.trim())
                 }
                 onClick={() => void submitMultimodalQuestion()}
                 className="rounded-full px-4"
               >
-                {pendingAction === "multimodal-submit" ? t`Submitting…` : t`Submit`}
+                {pendingAction === "multimodal-submit"
+                  ? t`Submitting…`
+                  : hasOutline && enabledOutlineRows.length > 0
+                    ? `${t`Confirm outline`} (${enabledOutlineRows.length})`
+                    : t`Submit`}
               </Button>
             </div>
           ) : null}
@@ -656,11 +762,22 @@ function PromptAskCard({
           ) : null}
 
           {answered &&
-          (parsedAnsweredSummary.assetLines.length > 0 || parsedAnsweredSummary.customNote) ? (
+          (parsedAnsweredSummary.outlineLines.length > 0 ||
+            parsedAnsweredSummary.assetLines.length > 0 ||
+            parsedAnsweredSummary.customNote) ? (
             <div
               data-testid="ask-answered-multimodal"
               className="space-y-1.5 rounded-xl border border-border/70 bg-background/60 px-3 py-2 text-body-sm text-muted-foreground"
             >
+              {parsedAnsweredSummary.outlineLines.length > 0 ? (
+                <div className="space-y-0.5 text-foreground/85">
+                  {parsedAnsweredSummary.outlineLines.map((line, idx) => (
+                    <div key={`${line}-${idx}`} className="break-words text-caption">
+                      {line}
+                    </div>
+                  ))}
+                </div>
+              ) : null}
               {parsedAnsweredSummary.assetLines.map((line, idx) => (
                 <div key={`${line}-${idx}`} className="flex items-start gap-1.5 break-words">
                   <Paperclip className="mt-0.5 size-3.5 shrink-0" />
@@ -673,6 +790,20 @@ function PromptAskCard({
                 </div>
               ) : null}
             </div>
+          ) : answered &&
+            multimodalQuestion &&
+            !chosenOption &&
+            parsedAnsweredSummary.selectedActionIds.length === 0 ? (
+            block.expired ? (
+              <div className="text-body-sm font-medium text-muted-foreground">{t`Expired`}</div>
+            ) : displayedAnswer && !answerIsSeparate ? (
+              <blockquote
+                data-testid="ask-answer"
+                className="whitespace-pre-wrap break-words border-s-2 border-border ps-3 text-body-sm leading-[1.5] text-muted-foreground"
+              >
+                {displayedAnswer}
+              </blockquote>
+            ) : null
           ) : null}
 
           {answered ? (

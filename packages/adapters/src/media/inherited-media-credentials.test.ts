@@ -72,4 +72,25 @@ describe("resolveInheritedMediaCredentials", () => {
     });
     expect(inherited.nanobanana).toEqual({ apiKey: "google-key" });
   });
+
+  it("refuses to query credentials when neither userId nor tenant context is present", async () => {
+    const findMany = vi.fn(async () => [
+      { id: "cred-other", userId: "u-other", provider: "google", secretId: "s-other" },
+    ]);
+    const prisma = {
+      userModelCredential: { findMany },
+      secret: { findFirst: vi.fn(async () => null) },
+    };
+    const secretStore = { load: vi.fn(async () => null) };
+
+    const inherited = await resolveInheritedMediaCredentials(
+      prisma as never,
+      secretStore as never,
+      undefined,
+      undefined,
+    );
+
+    expect(inherited).toEqual({});
+    expect(findMany).not.toHaveBeenCalled();
+  });
 });

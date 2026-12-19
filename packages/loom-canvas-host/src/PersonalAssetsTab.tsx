@@ -8,6 +8,7 @@ import {
   PERSONAL_ASSET_DRAG_MIME,
   PROJECT_FILE_ADD_TO_CANVAS_EVENT,
 } from "@designpod/canvas-contracts";
+import { taxonomyToSearchTerms } from "@designpod/canvas-contracts/asset-taxonomy";
 import type { DesignSystemAssetSummary } from "@designpod/canvas-contracts/design-system";
 import type {
   LoomLibraryModality,
@@ -19,10 +20,13 @@ import {
   DESIGNPOD_LIBRARY_MODALITY_FILTERS,
   extractMarkdownFromBytes,
   formatLibraryModalityLabel,
+  inferPersonalAssetKind,
   isBinarySpreadsheetFile,
   isWordDocumentFile,
   matchesPersonalAssetBotId,
+  matchesPersonalAssetSearch,
   parseSpreadsheetBytes,
+  personalAssetThumbnailCacheKey,
   resolvePersonalAssetBotId,
 } from "@designpod/canvas-contracts/library";
 import {
@@ -249,19 +253,6 @@ function toProjectFileKind(kind: LoomPersonalAssetKind): ProjectFileKind {
   if (kind === "webpage") return "html";
   if (kind === "slides") return "presentation";
   return "document";
-}
-
-function inferKindFromFile(file: File): LoomPersonalAssetKind {
-  const lower = file.name.toLowerCase();
-  const mime = file.type.toLowerCase();
-  if (mime.startsWith("image/") || /\.(png|jpe?g|webp|gif|avif|svg)$/i.test(lower)) return "image";
-  if (mime.startsWith("video/") || /\.(mp4|mov|webm)$/i.test(lower)) return "video";
-  if (mime.startsWith("audio/") || /\.(mp3|wav|m4a|ogg|flac)$/i.test(lower)) return "audio";
-  if (/\.(pptx?|odp)$/i.test(lower) || (/\.html?$/i.test(lower) && /(ppt|deck|slide)/i.test(lower)))
-    return "slides";
-  if (/\.html?$/i.test(lower)) return "webpage";
-  if (/\.(md|markdown|txt)$/i.test(lower) || mime.startsWith("text/")) return "text";
-  return "file";
 }
 
 function formatBytes(bytes?: number): string {
@@ -873,29 +864,34 @@ const PersonalAssetHoverLayer = React.memo(
               <WhiteboardAssetThumb url={url} filename={latest?.filename || asset.name} size={24} />
             ) : (previewModality === "webpage" || previewModality === "presentation") &&
               (url || asset.thumbnailUrl) ? (
-              <StaticHtmlThumb
-                cacheKey={`pa:${asset.id}@r${asset.revision}`}
-                sourceUrl={url}
-                cachedThumbnailUrl={asset.thumbnailUrl ?? null}
-                isPresentation={previewModality === "presentation"}
-                onPersist={
-                  backend.savePersonalAssetThumbnail
-                    ? (dataUrl) =>
-                        backend.savePersonalAssetThumbnail!({
-                          assetId: asset.id,
-                          revision: asset.revision,
-                          dataUrl,
-                        })
-                    : undefined
-                }
-                fallback={
-                  <MiniDocumentThumb
-                    title={asset.name}
-                    excerpt={asset.description}
-                    badge={previewModality === "presentation" ? "PPT" : "HTML"}
+              (() => {
+                const thumbKey = personalAssetThumbnailCacheKey(asset);
+                return (
+                  <StaticHtmlThumb
+                    cacheKey={`pa:${asset.id}@${thumbKey}`}
+                    sourceUrl={url}
+                    cachedThumbnailUrl={asset.thumbnailUrl ?? null}
+                    isPresentation={previewModality === "presentation"}
+                    onPersist={
+                      backend.savePersonalAssetThumbnail
+                        ? (dataUrl) =>
+                            backend.savePersonalAssetThumbnail!({
+                              assetId: asset.id,
+                              cacheKey: thumbKey,
+                              dataUrl,
+                            })
+                        : undefined
+                    }
+                    fallback={
+                      <MiniDocumentThumb
+                        title={asset.name}
+                        excerpt={asset.description}
+                        badge={previewModality === "presentation" ? "PPT" : "HTML"}
+                      />
+                    }
                   />
-                }
-              />
+                );
+              })()
             ) : previewModality === "doc" ||
               previewModality === "code" ||
               previewModality === "table" ||
@@ -1122,32 +1118,38 @@ export function PersonalAssetsTab({
   const visibleAssets = React.useMemo(() => {
     if (kindTab === "design-systems") return [];
     const needle = query.trim().toLocaleLowerCase();
-    return assets.filter((asset) => {
-      if (asset.deletedAt || asset.kind === "folder") return false;
-      if (
-        activeAgentId !== "all" &&
-        !matchesPersonalAssetBotId(asset.source.projectId, activeAgentId)
-      ) {
-        return false;
-      }
-      if (kindTab !== "all") {
-        const { modality } = resolveAssetModality(asset);
-        if (modality !== kindTab) return false;
-      }
-      if (!needle) return true;
-      const haystack = [
-        asset.name,
-        asset.description,
-        asset.style ?? "",
-        asset.usage ?? "",
-        ...asset.tags,
-        ...(asset.aiTags ?? []),
-        asset.source.url ?? "",
-      ]
-        .join(" ")
-        .toLocaleLowerCase();
-      return haystack.includes(needle);
-    });
+    return assets
+      .filter((asset) => {
+        if (asset.deletedAt || asset.kind === "folder") return false;
+        if (
+          activeAgentId !== "all" &&
+          !matchesPersonalAssetBotId(asset.source.projectId, activeAgentId)
+        ) {
+          return false;
+        }
+        if (kindTab !== "all") {
+          const { modality } = resolveAssetModality(asset);
+          if (modality !== kindTab) return false;
+        }
+        if (!needle) return true;
+        return matchesPersonalAssetSearch(
+          {
+            name: asset.name,
+            description: asset.description,
+            tags: asset.tags,
+            aiTags: asset.aiTags,
+            style: asset.style,
+            usage: asset.usage,
+            ocrText: asset.ocrText,
+            extraTerms: [
+              ...(asset.source.url ? [asset.source.url] : []),
+              ...(asset.taxonomy ? taxonomyToSearchTerms(asset.taxonomy) : []),
+            ],
+          },
+          needle,
+        );
+      })
+      .sort((a, b) => (b.createdAt || b.updatedAt) - (a.createdAt || a.updatedAt));
   }, [activeAgentId, assets, kindTab, query]);
 
   const personalDesignSystemCount = React.useMemo(
@@ -1281,23 +1283,38 @@ export function PersonalAssetsTab({
 
   const handleUpload = React.useCallback(
     async (list: FileList | null) => {
-      if (!list || list.length === 0 || !backend.createPersonalAsset) return;
+      if (
+        !list ||
+        list.length === 0 ||
+        (!backend.uploadPersonalAssetFile && !backend.createPersonalAsset)
+      ) {
+        return;
+      }
       setUploading(true);
       try {
         let count = 0;
         const targetAgentId = activeAgentId === "all" ? agentId : activeAgentId;
         for (const file of Array.from(list)) {
-          const base64 = await bytesToBase64(await file.arrayBuffer());
-          const kind = inferKindFromFile(file);
+          const kind = inferPersonalAssetKind(file.name, file.type || "");
           const stem = file.name.replace(/\.[^.]+$/, "") || file.name;
-          await backend.createPersonalAsset({
-            name: stem,
-            kind,
-            base64,
-            filename: file.name,
-            mime: file.type || "application/octet-stream",
-            source: { projectId: targetAgentId },
-          });
+          if (backend.uploadPersonalAssetFile) {
+            await backend.uploadPersonalAssetFile({
+              file,
+              name: stem,
+              kind,
+              projectId: targetAgentId,
+            });
+          } else if (backend.createPersonalAsset) {
+            const base64 = await bytesToBase64(await file.arrayBuffer());
+            await backend.createPersonalAsset({
+              name: stem,
+              kind,
+              base64,
+              filename: file.name,
+              mime: file.type || "application/octet-stream",
+              source: { projectId: targetAgentId },
+            });
+          }
           count += 1;
         }
         await loadAll();
@@ -1615,33 +1632,38 @@ export function PersonalAssetsTab({
                         <WhiteboardAssetThumb url={url} filename={latest?.filename || asset.name} />
                       ) : (modality === "webpage" || modality === "presentation") &&
                         (url || asset.thumbnailUrl) ? (
-                        <StaticHtmlThumb
-                          cacheKey={`pa:${asset.id}@r${asset.revision}`}
-                          sourceUrl={url}
-                          cachedThumbnailUrl={asset.thumbnailUrl ?? null}
-                          isPresentation={modality === "presentation"}
-                          onPersist={
-                            backend.savePersonalAssetThumbnail
-                              ? (dataUrl) =>
-                                  backend.savePersonalAssetThumbnail!({
-                                    assetId: asset.id,
-                                    revision: asset.revision,
-                                    dataUrl,
-                                  })
-                              : undefined
-                          }
-                          fallback={
-                            viewMode === "list" ? (
-                              <AssetGlyph kind={asset.kind} modality={modality} />
-                            ) : (
-                              <MiniDocumentThumb
-                                title={asset.name}
-                                excerpt={asset.description}
-                                badge={modality === "presentation" ? "PPT" : "HTML"}
-                              />
-                            )
-                          }
-                        />
+                        (() => {
+                          const thumbKey = personalAssetThumbnailCacheKey(asset);
+                          return (
+                            <StaticHtmlThumb
+                              cacheKey={`pa:${asset.id}@${thumbKey}`}
+                              sourceUrl={url}
+                              cachedThumbnailUrl={asset.thumbnailUrl ?? null}
+                              isPresentation={modality === "presentation"}
+                              onPersist={
+                                backend.savePersonalAssetThumbnail
+                                  ? (dataUrl) =>
+                                      backend.savePersonalAssetThumbnail!({
+                                        assetId: asset.id,
+                                        cacheKey: thumbKey,
+                                        dataUrl,
+                                      })
+                                  : undefined
+                              }
+                              fallback={
+                                viewMode === "list" ? (
+                                  <AssetGlyph kind={asset.kind} modality={modality} />
+                                ) : (
+                                  <MiniDocumentThumb
+                                    title={asset.name}
+                                    excerpt={asset.description}
+                                    badge={modality === "presentation" ? "PPT" : "HTML"}
+                                  />
+                                )
+                              }
+                            />
+                          );
+                        })()
                       ) : viewMode === "grid" &&
                         (modality === "doc" || modality === "code" || modality === "table") ? (
                         <MiniDocumentThumb

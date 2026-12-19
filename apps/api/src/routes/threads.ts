@@ -1,4 +1,3 @@
-import { ORPCError } from "@orpc/server";
 import { createAdapterContext, runJobKey } from "@designpod/adapter-kit";
 import {
   claimNativeCalendar,
@@ -32,6 +31,7 @@ import {
   touchGroupUpdatedAt,
   withTransactionRetry,
 } from "@designpod/db";
+import { ORPCError } from "@orpc/server";
 import { HANG_UP_PROMPT } from "../bots/hidden-turns.prompt.js";
 import { assertTeachingSendAllowed } from "../bots/taught-skills.js";
 import {
@@ -61,6 +61,7 @@ import { stopThreadRuns } from "../threads/thread-stop.js";
 import { takeoverReleaser } from "../threads/thread-takeover.js";
 import type { ThreadTarget } from "../threads/thread-target.js";
 import { resolveThreadTarget, threadHead } from "../threads/thread-target.js";
+import { loadThreadTelemetry } from "../threads/thread-telemetry.js";
 import type { RouterContext } from "./context.js";
 import {
   botsRunOwnModels,
@@ -123,6 +124,12 @@ export function threadsRoutes(ctx: RouterContext) {
           includeArchived: true,
         });
         return threadSnapshot(deps, target, context.actor.userId);
+      }),
+      telemetry: authed.threads.telemetry.handler(async ({ context, input }) => {
+        const target = await resolveThreadTarget(deps.prisma, context.actor, input, {
+          includeArchived: true,
+        });
+        return loadThreadTelemetry(deps.prisma, target);
       }),
       messages: authed.threads.messages.handler(async ({ context, input }) => {
         const target = await resolveThreadTarget(deps.prisma, context.actor, input, {

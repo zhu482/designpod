@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import type { ArtifactResource } from '@designpod/canvas-contracts';
-import { cr } from '../locales/canvas-remainder';
+import type { ArtifactResource } from "@designpod/canvas-contracts";
+import { cr } from "../locales/canvas-remainder";
 
 export type ArtifactOpener = (resource: ArtifactResource) => void | Promise<void>;
 
@@ -19,12 +19,6 @@ export type TextDocumentOpenResult = {
 export type TextDocumentOpener = (
   request: TextDocumentOpenRequest,
 ) => TextDocumentOpenResult | Promise<TextDocumentOpenResult>;
-
-export type TextDocumentChange = {
-  path: string;
-  content: string;
-  revision: number;
-};
 
 let opener: ArtifactOpener | null = null;
 let textDocumentOpener: TextDocumentOpener | null = null;

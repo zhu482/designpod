@@ -26,7 +26,17 @@ import { renderLoomAssetPicker } from "./LoomUnifiedResourcePicker";
 import { isZhLocale, pickLocaleText } from "./locale-utils";
 import { extractLoomAgentRelPath, scopeLoomHttpUrl } from "./loom-file-url";
 import { OPENBOT_COLOR_SCHEME_ATTRIBUTE, readOpenbotColorScheme } from "./openbot-color-scheme";
-import { DESIGNPOD_PRESENTATION_SAVED_EVENT, getDefaultNewPresentationHtml } from "./presentation";
+import { PdfCardSurface } from "./pdf";
+import {
+  buildSingleSlideDocument,
+  DESIGNPOD_PRESENTATION_SAVED_EVENT,
+  exportPresentationToPptxBase64,
+  getDefaultNewPresentationHtml,
+  getPresentationAspectRatio,
+  inlineDeckImagesForPrint,
+  type LoomPresentationDeck,
+  parsePresentationDeck,
+} from "./presentation";
 import type { LoomArtifactResource, LoomCanvasBackend, LoomPersonalAssetKind } from "./types";
 import { formatTemplateCategoryLabel } from "./unified-resource-picker-helpers";
 import {
@@ -955,6 +965,15 @@ export function measureLiveWebDocumentSize(
   return { width, height };
 }
 
+function resolveCanvasBaseHref(src: string): string {
+  if (typeof window === "undefined") return src;
+  try {
+    return new URL(src, window.location.href).toString();
+  } catch {
+    return src;
+  }
+}
+
 const THUMB_RETRY_DELAYS_MS = [1500, 4000, 10_000] as const;
 
 function LoomArtifactPreview({
@@ -1008,6 +1027,9 @@ function LoomArtifactPreview({
   const [thumbRevision, setThumbRevision] = React.useState(0);
   const [savedMtimeMs, setSavedMtimeMs] = React.useState(0);
   const [retryAttempt, setRetryAttempt] = React.useState(0);
+  const [presentationDeck, setPresentationDeck] = React.useState<LoomPresentationDeck | null>(null);
+  const [presentationSlideIndex, setPresentationSlideIndex] = React.useState(0);
+  const [presentationDeckReady, setPresentationDeckReady] = React.useState(false);
   const requestedWebWidth = viewportWidth ?? WEB_VIEWPORT.designWidth;
   const allowIntrinsicWidth = !presentation && requestedWebWidth >= 1280;
   const defaultWebHeight = defaultWebViewportHeight(requestedWebWidth);
@@ -1025,7 +1047,7 @@ function LoomArtifactPreview({
   // so discovering a wide artboard width (e.g. 1728px) from the loaded image never triggers a cache miss.
   const thumbVariant = presentation ? "presentation" : `canvas-${requestedWebWidth}`;
   const srcQueryKey = src.includes("?") ? src.slice(src.indexOf("?") + 1) : "";
-  const thumbIdentityKey = `canvas:v3:${agentId}:${baseSrc}:${thumbVariant}`;
+  const thumbIdentityKey = `canvas:v4:${agentId}:${baseSrc}:${thumbVariant}`;
   const thumbCacheKey = `${thumbIdentityKey}:${srcQueryKey}:r${thumbRevision}:m${Math.floor(savedMtimeMs)}`;
   const [requestedThumbSrc, setRequestedThumbSrc] = React.useState<string | null>(
     () => getCachedStaticHtmlThumbnail(thumbCacheKey) ?? null,
@@ -1061,7 +1083,15 @@ function LoomArtifactPreview({
     allowIntrinsicWidth && intrinsicSize?.width && intrinsicSize.width >= 320
       ? Math.min(MAX_WEB_DOC_WIDTH, Math.round(intrinsicSize.width))
       : null;
-  const design = presentation ? DECK_VIEWPORT : { designWidth: webWidth, designHeight: webHeight };
+  const deckDimensions = React.useMemo(() => {
+    if (!presentation) return null;
+    if (!presentationDeck?.aspectRatio) return DECK_VIEWPORT;
+    const ratio = getPresentationAspectRatio(presentationDeck.aspectRatio);
+    return { designWidth: ratio.width, designHeight: ratio.height };
+  }, [presentation, presentationDeck?.aspectRatio]);
+  const design = presentation
+    ? (deckDimensions ?? DECK_VIEWPORT)
+    : { designWidth: webWidth, designHeight: webHeight };
 
   const clearRetryTimer = React.useCallback(() => {
     if (retryTimerRef.current) {
@@ -1333,7 +1363,7 @@ function LoomArtifactPreview({
     const retrySuffix = retryAttempt > 0 ? `&try=${retryAttempt}` : "";
     const mtimeSuffix = savedMtimeMs > 0 ? `&m=${Math.floor(savedMtimeMs)}` : "";
     const renderUrl = scopeLoomHttpUrl(
-      `/api/loom/agents/${encodeURIComponent(agentId)}/thumbnails/render?path=${encodeURIComponent(relPath)}&mode=${renderMode}&w=${requestedWebWidth}&v=3&rev=${thumbRevision}${mtimeSuffix}${srcQueryKey ? `&q=${encodeURIComponent(srcQueryKey)}` : ""}${retrySuffix}`,
+      `/api/loom/agents/${encodeURIComponent(agentId)}/thumbnails/render?path=${encodeURIComponent(relPath)}&mode=${renderMode}&w=${requestedWebWidth}&v=4&rev=${thumbRevision}${mtimeSuffix}${srcQueryKey ? `&q=${encodeURIComponent(srcQueryKey)}` : ""}${retrySuffix}`,
     );
 
     if (hasDesktopThumbnailBridge()) {
@@ -1363,10 +1393,44 @@ function LoomArtifactPreview({
           // Proceed to live desktop offscreen capture.
         }
         if (cancelled) return;
-        const captureW = presentation ? DECK_VIEWPORT.designWidth : requestedWebWidth;
+        let singleSlideHtmlForCapture: string | undefined;
+        let captureW = presentation ? DECK_VIEWPORT.designWidth : requestedWebWidth;
+        if (presentation) {
+          try {
+            const rawRes = await fetch(resolvedSrc, {
+              method: "GET",
+              credentials: "include",
+              cache: "no-store",
+              signal: controller.signal,
+            });
+            if (rawRes.ok) {
+              const rawHtml = await rawRes.text();
+              if (!cancelled && rawHtml.trim()) {
+                const parsed = parsePresentationDeck(rawHtml, title, locale);
+                const firstSlide = parsed.slides[0];
+                if (firstSlide) {
+                  captureW = getPresentationAspectRatio(parsed.aspectRatio).width;
+                  singleSlideHtmlForCapture = buildSingleSlideDocument(parsed, firstSlide, {
+                    mode: "edit",
+                    baseHref: resolveCanvasBaseHref(baseSrc),
+                  });
+                }
+              }
+            }
+          } catch {
+            // Fall back to URL capture if inline compilation fails.
+          }
+        }
+        if (cancelled) return;
         const captured = await requestStaticHtmlThumbnail({
           cacheKey: attemptCacheKey,
           sourceUrl: resolvedSrc,
+          ...(singleSlideHtmlForCapture
+            ? {
+                html: singleSlideHtmlForCapture,
+                baseUrl: resolveCanvasBaseHref(baseSrc),
+              }
+            : {}),
           isPresentation: presentation,
           fullPage: !presentation,
           viewportWidth: captureW,
@@ -1410,6 +1474,8 @@ function LoomArtifactPreview({
   }, [
     agentId,
     backend,
+    baseSrc,
+    locale,
     requestedWebWidth,
     nearby,
     presentation,
@@ -1422,6 +1488,7 @@ function LoomArtifactPreview({
     thumbCacheKey,
     thumbRevision,
     thumbVariant,
+    title,
   ]);
 
   const activePrimarySrc = displayedThumbSrc ?? (!thumbFailed ? requestedThumbSrc : null);
@@ -1460,6 +1527,74 @@ function LoomArtifactPreview({
     allowPointerEvents ||
     (nearby && settledActive) ||
     (nearby && detail && (!relPath || thumbFailed));
+
+  // Unify active canvas presentation previews onto the exact same single-slide compiler
+  // (`parsePresentationDeck` + `buildSingleSlideDocument`) used by PresentationDetailWorkspace.
+  React.useEffect(() => {
+    if (!presentation || !live) return;
+    let cancelled = false;
+    const controller = new AbortController();
+    setPresentationDeckReady(false);
+    void (async () => {
+      try {
+        const res = await fetch(resolvedSrc, {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!res.ok) {
+          if (!cancelled) {
+            setPresentationDeck(null);
+            setPresentationDeckReady(true);
+          }
+          return;
+        }
+        const rawHtml = await res.text();
+        if (cancelled) return;
+        if (rawHtml.trim()) {
+          const parsed = parsePresentationDeck(rawHtml, title, locale);
+          if (parsed.slides.length > 0) {
+            setPresentationDeck(parsed);
+            setPresentationSlideIndex((prev) => Math.max(0, Math.min(parsed.slides.length - 1, prev)));
+            setPresentationDeckReady(true);
+            return;
+          }
+        }
+        setPresentationDeck(null);
+        setPresentationDeckReady(true);
+      } catch {
+        if (!cancelled) {
+          setPresentationDeck(null);
+          setPresentationDeckReady(true);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [presentation, live, resolvedSrc, title, locale, thumbRevision, savedMtimeMs]);
+
+  const activePresentationSlideDoc = React.useMemo(() => {
+    if (!presentation || !presentationDeck?.slides.length) return null;
+    const clampedIdx = Math.max(0, Math.min(presentationDeck.slides.length - 1, presentationSlideIndex));
+    const slide = presentationDeck.slides[clampedIdx];
+    if (!slide) return null;
+    return buildSingleSlideDocument(presentationDeck, slide, {
+      mode: "edit",
+      baseHref: resolveCanvasBaseHref(baseSrc),
+    });
+  }, [presentation, presentationDeck, presentationSlideIndex, baseSrc]);
+
+  const presentationKeyListenerCleanupRef = React.useRef<(() => void) | null>(null);
+  React.useEffect(
+    () => () => {
+      presentationKeyListenerCleanupRef.current?.();
+      presentationKeyListenerCleanupRef.current = null;
+    },
+    [],
+  );
 
   React.useEffect(() => {
     lastSyncedWebSizeRef.current = null;
@@ -1601,10 +1736,13 @@ function LoomArtifactPreview({
           }}
         />
       ) : null}
-      {live ? (
+      {live && (!presentation || presentationDeckReady || !hasLoadedStaticThumb) ? (
         <iframe
+          key={presentation && activePresentationSlideDoc ? "srcdoc" : "src"}
           ref={frameRef}
-          src={resolvedSrc}
+          {...(presentation && activePresentationSlideDoc
+            ? { srcDoc: activePresentationSlideDoc }
+            : { src: resolvedSrc })}
           title={title}
           className="basic-output-live-preview nodrag nopan"
           sandbox="allow-scripts allow-same-origin"
@@ -1629,6 +1767,36 @@ function LoomArtifactPreview({
             if (!target || !target.isConnected) return;
             const loadSeq = ++iframeLoadSeqRef.current;
             const loadSrc = resolvedSrcRef.current;
+            presentationKeyListenerCleanupRef.current?.();
+            presentationKeyListenerCleanupRef.current = null;
+            if (presentation && activePresentationSlideDoc) {
+              try {
+                const win = target.contentWindow;
+                if (win) {
+                  const onKeyDown = (ev: KeyboardEvent) => {
+                    if (ev.key === "ArrowRight" || ev.key === "PageDown") {
+                      setPresentationSlideIndex((prev) =>
+                        presentationDeck
+                          ? Math.min(presentationDeck.slides.length - 1, prev + 1)
+                          : prev,
+                      );
+                    } else if (ev.key === "ArrowLeft" || ev.key === "PageUp") {
+                      setPresentationSlideIndex((prev) => Math.max(0, prev - 1));
+                    }
+                  };
+                  win.addEventListener("keydown", onKeyDown);
+                  presentationKeyListenerCleanupRef.current = () => {
+                    try {
+                      win.removeEventListener("keydown", onKeyDown);
+                    } catch {
+                      /* ignore detached frame */
+                    }
+                  };
+                }
+              } catch {
+                /* ignore */
+              }
+            }
             if (!presentation) {
               syncWebSize(target, { restabilize: true });
               bodyObserverRef.current?.disconnect();
@@ -1972,6 +2140,16 @@ export function createLoomCanvasUiHost(
         resolveAssetUrl={(relPath) => buildLoomFileUrl(options.agentId, relPath, options.serverId)}
       />
     ),
+    renderPdfPreview: (props) => (
+      <PdfCardSurface
+        sourceUrl={buildLoomFileUrl(options.agentId, props.filePath, options.serverId)}
+        title={props.title}
+        selected={props.selected}
+        nearby={props.nearby}
+        locale={options.locale}
+        onPageCount={props.onPageCount}
+      />
+    ),
     renderArtifactPreview: (props) => (
       <LoomArtifactPreview
         key={props.src.split("?")[0] ?? props.src}
@@ -2297,6 +2475,185 @@ export function createLoomCanvasUiHost(
         return;
       }
       await backend.openExternalUrl(url);
+    },
+    exportPresentation: async ({ path, title, format }) => {
+      const safeStem =
+        (title || path.split("/").pop() || "presentation")
+          .trim()
+          .replace(/\.[^./\\]+$/, "")
+          .replace(/[\\/:*?"<>|\r\n\t]+/g, "-")
+          .slice(0, 80) || "presentation";
+      if (format === "html") {
+        const url = buildLoomFileUrl(options.agentId, path, options.serverId);
+        if (backend.downloadFile) {
+          await backend.downloadFile({ url, fileName: `${safeStem}.html` });
+          return;
+        }
+        const textRes = await backend.readTextFile(options.agentId, path);
+        const blob = new Blob([textRes?.content ?? ""], { type: "text/html;charset=utf-8" });
+        const objectUrl = URL.createObjectURL(blob);
+        try {
+          const a = document.createElement("a");
+          a.href = objectUrl;
+          a.download = `${safeStem}.html`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        } finally {
+          window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+        }
+        return;
+      }
+      const textRes = await backend.readTextFile(options.agentId, path);
+      const html = textRes?.content ?? "";
+      if (!html.trim()) {
+        throw new Error(isChinese ? "演示文稿内容为空" : "Presentation is empty");
+      }
+      const deck = parsePresentationDeck(html);
+      if (format === "pptx") {
+        const base64 = await exportPresentationToPptxBase64(deck);
+        const binary = atob(base64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i += 1) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        const blob = new Blob([bytes], {
+          type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        });
+        const objectUrl = URL.createObjectURL(blob);
+        try {
+          const a = document.createElement("a");
+          a.href = objectUrl;
+          a.download = `${safeStem}.pptx`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        } finally {
+          window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+        }
+        return;
+      }
+      const printableHtml = await inlineDeckImagesForPrint(deck);
+      try {
+        const res = await fetch(scopeLoomHttpUrl("/api/loom/export/pdf"), {
+          method: "POST",
+          credentials: "include",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ html: printableHtml, title: safeStem, landscape: true }),
+        });
+        if (res.ok) {
+          const blob = await res.blob();
+          if (blob.size > 0) {
+            const objectUrl = URL.createObjectURL(blob);
+            try {
+              const a = document.createElement("a");
+              a.href = objectUrl;
+              a.download = `${safeStem}.pdf`;
+              a.style.display = "none";
+              document.body.appendChild(a);
+              a.click();
+              a.remove();
+            } finally {
+              window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+            }
+            return;
+          }
+        }
+      } catch {
+        // Fall back to hidden iframe print below.
+      }
+      const iframe = document.createElement("iframe");
+      iframe.style.cssText =
+        "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;pointer-events:none;";
+      document.body.appendChild(iframe);
+      const doc = iframe.contentDocument;
+      if (!doc) {
+        iframe.remove();
+        throw new Error(isChinese ? "无法打开 PDF 打印窗口" : "Failed to open print dialog");
+      }
+      doc.open();
+      doc.write(printableHtml);
+      doc.close();
+      window.setTimeout(() => {
+        try {
+          iframe.contentWindow?.focus();
+          iframe.contentWindow?.print();
+        } finally {
+          window.setTimeout(() => iframe.remove(), 1500);
+        }
+      }, 250);
+    },
+    exportSketch: async ({ path, title, format }) => {
+      const safeStem =
+        (title || path.split("/").pop() || "whiteboard")
+          .trim()
+          .replace(/\.[^./\\]+$/, "")
+          .replace(/[\\/:*?"<>|\r\n\t]+/g, "-")
+          .slice(0, 80) || "whiteboard";
+      const textRes = await backend.readTextFile(options.agentId, path);
+      const raw = textRes?.content ?? "";
+      const envelope = parseReasoningFileEnvelope(raw);
+      const svgDataUrl = renderWhiteboardEnvelopeFallbackDataUrl(envelope, false);
+      if (!svgDataUrl) {
+        throw new Error(isChinese ? "白板内容为空" : "Whiteboard is empty");
+      }
+      const prefix = "data:image/svg+xml;charset=utf-8,";
+      const svgXml = svgDataUrl.startsWith(prefix)
+        ? decodeURIComponent(svgDataUrl.slice(prefix.length))
+        : svgDataUrl;
+      if (format === "svg") {
+        const blob = new Blob([svgXml], { type: "image/svg+xml;charset=utf-8" });
+        const objectUrl = URL.createObjectURL(blob);
+        try {
+          const a = document.createElement("a");
+          a.href = objectUrl;
+          a.download = `${safeStem}.svg`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        } finally {
+          window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+        }
+        return;
+      }
+      const img = new Image();
+      const loaded = await new Promise<HTMLImageElement>((resolve, reject) => {
+        img.onload = () => resolve(img);
+        img.onerror = () =>
+          reject(new Error(isChinese ? "白板 PNG 渲染失败" : "Failed to render whiteboard PNG"));
+        img.src = svgDataUrl;
+      });
+      const width = Math.max(1, Math.round(loaded.naturalWidth || 1200));
+      const height = Math.max(1, Math.round(loaded.naturalHeight || 800));
+      const scale = 2;
+      const canvas = document.createElement("canvas");
+      canvas.width = width * scale;
+      canvas.height = height * scale;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        throw new Error(isChinese ? "无法创建画布上下文" : "Canvas context unavailable");
+      }
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.scale(scale, scale);
+      ctx.drawImage(loaded, 0, 0, width, height);
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob((b) => {
+          if (b) resolve(b);
+          else reject(new Error(isChinese ? "白板 PNG 导出失败" : "Failed to encode PNG"));
+        }, "image/png");
+      });
+      const objectUrl = URL.createObjectURL(blob);
+      try {
+        const a = document.createElement("a");
+        a.href = objectUrl;
+        a.download = `${safeStem}.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      } finally {
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+      }
     },
     ...(backend.importFigmaFile
       ? {

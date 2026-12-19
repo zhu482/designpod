@@ -3,13 +3,12 @@ import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { looksLikeMarkdown } from "../document";
 import type { LoomWorkspaceFileSyncPort } from "../workspace/live-focus-sync";
-
 import {
   LoomDocumentDetailWorkspace,
   mountLoomDocumentDetailWorkspace,
 } from "./DocumentDetailWorkspace";
-import { looksLikeMarkdown } from "../document";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -165,12 +164,18 @@ describe("DocumentDetailWorkspace (TipTap)", () => {
 
     const diffBar = container.querySelector('[data-testid="loom-doc-ai-diff-bar"]');
     expect(diffBar).not.toBeNull();
-    expect(container.querySelectorAll('[data-testid="loom-doc-diff-ins"]').length).toBeGreaterThan(0);
-    expect(container.querySelectorAll('[data-testid="loom-doc-diff-del"]').length).toBeGreaterThan(0);
+    expect(container.querySelectorAll('[data-testid="loom-doc-diff-ins"]').length).toBeGreaterThan(
+      0,
+    );
+    expect(container.querySelectorAll('[data-testid="loom-doc-diff-del"]').length).toBeGreaterThan(
+      0,
+    );
     expect(container.querySelector(".loom-doc-diff-block-added")).not.toBeNull();
 
     // Toggle diff visibility off and back on
-    const toggleBtn = container.querySelector<HTMLButtonElement>('[data-testid="loom-doc-ai-toggle-diff"]');
+    const toggleBtn = container.querySelector<HTMLButtonElement>(
+      '[data-testid="loom-doc-ai-toggle-diff"]',
+    );
     expect(toggleBtn).not.toBeNull();
     await act(async () => {
       toggleBtn?.click();
@@ -193,14 +198,18 @@ describe("DocumentDetailWorkspace (TipTap)", () => {
       lastRejectBtn.click();
       await Promise.resolve();
     });
-    expect(container.querySelector(".loom-doc-prosemirror")?.textContent).not.toContain("AI 全新补充");
+    expect(container.querySelector(".loom-doc-prosemirror")?.textContent).not.toContain(
+      "AI 全新补充",
+    );
     const pmText = container.querySelector(".loom-doc-prosemirror")?.textContent ?? "";
     expect(pmText).toContain("最终");
     expect(pmText).toContain("上线准备");
     expect(container.querySelector('[data-testid="loom-doc-diff-deleted-block"]')).not.toBeNull();
 
     // Reject all remaining changes -> restores full original text
-    const undoAllBtn = container.querySelector<HTMLButtonElement>('[data-testid="loom-doc-ai-undo-btn"]');
+    const undoAllBtn = container.querySelector<HTMLButtonElement>(
+      '[data-testid="loom-doc-ai-undo-btn"]',
+    );
     expect(undoAllBtn).not.toBeNull();
     await act(async () => {
       undoAllBtn?.click();
@@ -209,11 +218,13 @@ describe("DocumentDetailWorkspace (TipTap)", () => {
 
     expect(container.querySelector('[data-testid="loom-doc-ai-diff-bar"]')).toBeNull();
     expect(container.querySelector(".loom-doc-prosemirror")?.textContent).toContain("初步版本开发");
-    expect(container.querySelector(".loom-doc-prosemirror")?.textContent).toContain("将被删除的旧段落说明");
+    expect(container.querySelector(".loom-doc-prosemirror")?.textContent).toContain(
+      "将被删除的旧段落说明",
+    );
     expect(fileSyncPort.writeFile).toHaveBeenCalled();
   });
 
-    it("wires export button, image lightbox callback, find bar, and database status filter", async () => {
+  it("wires export button, image lightbox callback, find bar, and database status filter", async () => {
     const fileSyncPort = createMockFileSyncPort();
     const onPreviewImage = vi.fn();
     const dbMeta = {
@@ -294,5 +305,138 @@ describe("DocumentDetailWorkspace (TipTap)", () => {
     });
     const findBar = container.querySelector('[data-testid="loom-doc-find-bar"]');
     expect(findBar).not.toBeNull();
+  });
+
+  it("syncs self-originated card updates silently without showing AI diff and preserves headingless body text", async () => {
+    const fileSyncPort = createMockFileSyncPort();
+    await act(async () => {
+      root.render(
+        <LoomDocumentDetailWorkspace
+          agentId="bot-1"
+          filePath="sources/text/canvas-basic-text-abc123.md"
+          fileName="canvas-basic-text-abc123.md"
+          initialMarkdown="这是一段没有一级标题的正文内容。"
+          syncOrigin="self"
+          locale="zh-CN"
+          fileSyncPort={fileSyncPort}
+          onOpenExternally={() => undefined}
+          onStageText={() => undefined}
+        />,
+      );
+      await Promise.resolve();
+    });
+
+    // Must not inject a synthetic # canvas-basic-text-abc123 H1 into user content.
+    expect(container.querySelector(".loom-doc-prosemirror h1")).toBeNull();
+    expect(container.querySelector(".loom-doc-prosemirror")?.textContent).toContain(
+      "这是一段没有一级标题的正文内容。",
+    );
+
+    // Self-origin update from inline card editing updates cleanly without opening AI diff review.
+    await act(async () => {
+      root.render(
+        <LoomDocumentDetailWorkspace
+          agentId="bot-1"
+          filePath="sources/text/canvas-basic-text-abc123.md"
+          fileName="canvas-basic-text-abc123.md"
+          initialMarkdown="这是一段从画布卡片直接改完的正文。"
+          syncOrigin="self"
+          locale="zh-CN"
+          fileSyncPort={fileSyncPort}
+          onOpenExternally={() => undefined}
+          onStageText={() => undefined}
+        />,
+      );
+      await Promise.resolve();
+    });
+
+    expect(container.querySelector('[data-testid="loom-doc-ai-diff-bar"]')).toBeNull();
+    expect(container.querySelector(".loom-doc-prosemirror")?.textContent).toContain(
+      "这是一段从画布卡片直接改完的正文。",
+    );
+  });
+
+  it("handles raw Markdown editing self-contained inside DocumentDetailWorkspace and broadcasts raw saves", async () => {
+    const fileSyncPort = createMockFileSyncPort();
+    const savedEvents: Array<{ path?: string; markdown?: string; origin?: string }> = [];
+    const onDocSaved = (event: Event) => {
+      savedEvents.push(
+        (event as CustomEvent<{ path?: string; markdown?: string; origin?: string }>).detail,
+      );
+    };
+    window.addEventListener("loom:document-saved", onDocSaved);
+
+    let flushSave: (() => Promise<void>) | null = null;
+    try {
+      await act(async () => {
+        root.render(
+          <LoomDocumentDetailWorkspace
+            agentId="bot-1"
+            filePath="docs/raw-test.md"
+            fileName="raw-test.md"
+            initialMarkdown="# 原始标题\n\n第一段"
+            locale="zh-CN"
+            fileSyncPort={fileSyncPort}
+            onOpenExternally={() => undefined}
+            onStageText={() => undefined}
+            onRegisterFlushSave={(fn) => {
+              flushSave = fn;
+            }}
+          />,
+        );
+        await Promise.resolve();
+      });
+
+      const rawToggle = container.querySelector<HTMLButtonElement>(
+        '[data-testid="loom-doc-raw-toggle"]',
+      );
+      expect(rawToggle).not.toBeNull();
+
+      await act(async () => {
+        rawToggle?.click();
+        await Promise.resolve();
+      });
+
+      const textarea = container.querySelector<HTMLTextAreaElement>(
+        '[data-testid="loom-doc-raw-markdown"]',
+      );
+      expect(textarea).not.toBeNull();
+      expect(textarea?.value).toContain("原始标题");
+
+      // Edit raw Markdown and flush save
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+      await act(async () => {
+        setter?.call(textarea, "# 源码改后标题\n\n更新正文");
+        textarea?.dispatchEvent(new Event("input", { bubbles: true }));
+        await Promise.resolve();
+      });
+      await act(async () => {
+        await flushSave?.();
+      });
+
+      expect(fileSyncPort.writeFile).toHaveBeenCalledWith(
+        expect.objectContaining({
+          agentId: "bot-1",
+          path: "docs/raw-test.md",
+          text: "# 源码改后标题\n\n更新正文",
+        }),
+      );
+      expect(savedEvents.some((e) => e.path === "docs/raw-test.md" && e.origin === "raw")).toBe(
+        true,
+      );
+
+      // Toggle back to rich text -> syncs cleanly into ProseMirror without triggering AI diff
+      await act(async () => {
+        rawToggle?.click();
+        await Promise.resolve();
+      });
+      expect(container.querySelector('[data-testid="loom-doc-raw-markdown"]')).toBeNull();
+      expect(container.querySelector('[data-testid="loom-doc-ai-diff-bar"]')).toBeNull();
+      expect(container.querySelector(".loom-doc-prosemirror")?.textContent).toContain(
+        "源码改后标题",
+      );
+    } finally {
+      window.removeEventListener("loom:document-saved", onDocSaved);
+    }
   });
 });

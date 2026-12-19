@@ -130,7 +130,7 @@ async function resolveAssetUrlToDataUrl(url: string): Promise<string | null> {
   const trimmed = url.trim();
   if (!trimmed || trimmed.startsWith("data:")) return trimmed || null;
   try {
-    const response = await fetch(trimmed);
+    const response = await fetch(trimmed, { credentials: "include" });
     if (!response.ok) return null;
     const blob = await response.blob();
     return await blobToDataUrl(blob);
@@ -147,7 +147,7 @@ export async function inlineDeckImagesForPrint(deck: LoomPresentationDeck): Prom
   await Promise.all(
     imgs.map(async (img) => {
       const src = img.getAttribute("src") ?? "";
-      if (/^(loom-file:|blob:)/i.test(src)) {
+      if (/^(?:loom-file:|blob:|\/api\/loom\/|https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/api\/loom\/)/i.test(src)) {
         const dataUrl = await resolveAssetUrlToDataUrl(src);
         if (dataUrl) img.setAttribute("src", dataUrl);
       }

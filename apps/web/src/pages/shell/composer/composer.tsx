@@ -1,4 +1,3 @@
-import { useLingui } from "@lingui/react/macro";
 import { onLoomCanvasEvent } from "@designpod/canvas-workbench/events";
 import { useTimeout } from "@designpod/chat-ui/hooks";
 import type { AgentSkillCatalogEntry, ThreadMessage } from "@designpod/contracts";
@@ -15,6 +14,7 @@ import {
   updateComposerMentionBindings,
 } from "@designpod/core";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@designpod/ui-web";
+import { useLingui } from "@lingui/react/macro";
 import {
   FileText,
   Image as ImageIcon,
@@ -142,6 +142,7 @@ const ComposerBody = memo(function Composer({
   draftKey,
   enterToSend,
   sendColors,
+  telemetrySlot,
   modelPicker,
   docked = false,
   embedded = false,
@@ -206,6 +207,8 @@ const ComposerBody = memo(function Composer({
   enterToSend: boolean;
   /** The bot's color, as your messages to it wear it; the send button matches them. */
   sendColors?: { background: string; foreground: string };
+  /** Context window and session telemetry trigger beside the model picker. */
+  telemetrySlot?: ReactNode;
   /** The chat's model, shown beside Send when the person turned that on. */
   modelPicker?: ReactNode;
   /** Floating over an open page instead of sitting under the chat. */
@@ -1827,8 +1830,8 @@ const ComposerBody = memo(function Composer({
                           : queueOnRunning && running
                             ? t`Task running — type and press Enter to queue…`
                             : activeName
-                              ? t`Message ${activeName}`
-                              : t`Message…`
+                              ? t`Share an idea with ${activeName}, type @ to reference or / for commands`
+                              : t`Share an idea, type @ to reference or / for commands`
                     : undefined
                 }
                 ariaLabel={activeName ? t`Message ${activeName}` : t`Message`}
@@ -2187,11 +2190,6 @@ const ComposerBody = memo(function Composer({
                   </PopoverContent>
                 ) : null}
               </Popover>
-              {!docked && !embedded && !talk.recording && !running && draft.length === 0 ? (
-                <span className="hidden truncate text-label text-muted-foreground/80 md:inline">
-                  {t`Type @ to mention or / for commands`}
-                </span>
-              ) : null}
             </div>
             <ComposerActions
               actionsRef={composerActionsRef}
@@ -2205,6 +2203,7 @@ const ComposerBody = memo(function Composer({
               stopDisabled={Boolean(sending || stopDisabled)}
               stopTitle={stopTooltip}
               sendColors={sendColors}
+              telemetrySlot={telemetrySlot}
               modelPicker={modelPicker}
               onSend={() => void send()}
               onStop={() => void onStop()}

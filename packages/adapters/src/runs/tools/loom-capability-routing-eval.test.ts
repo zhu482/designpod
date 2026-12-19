@@ -206,6 +206,7 @@ describe("Module 11 (#64): 50-Case AI Capability Routing & Anti-Regression Evalu
     expect(listedNames.has("loom_canvas_query")).toBe(true);
     expect(listedNames.has("loom_webpage")).toBe(true);
     expect(listedNames.has("loom_slides")).toBe(true);
+    expect(listedNames.has("loom_doc")).toBe(true);
     expect(listedNames.has("loom_media")).toBe(true);
     expect(listedNames.has("loom_workflow")).toBe(true);
     expect(listedNames.has("loom_canvas")).toBe(true);
@@ -217,13 +218,6 @@ describe("Module 11 (#64): 50-Case AI Capability Routing & Anti-Regression Evalu
   });
 
   const TOOL_ROUTING_CASES: Array<[label: string, query: string, expectedTool: string]> = [
-    [
-      "Document & table edit/export",
-      "长文档 表格编辑 导出 PDF CSV JSON doc table export",
-      "loom_doc",
-    ],
-    ["Pure ZH document export", "长文档 导出 PDF", "loom_doc"],
-    ["Pure ZH table patch", "表格 精准编辑 CSV", "loom_doc"],
     ["Video clip timeline edit", "视频剪辑时间轴裁剪字幕 clip", "loom_clip"],
     ["Pure ZH video clip edit", "视频剪辑 时间轴 成片导出", "loom_clip"],
     ["Storyboard planning & shots", "分镜脚本角色绑定批量出图 storyboard", "loom_storyboard"],

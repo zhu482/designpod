@@ -8,6 +8,7 @@ const fakeAgentState = vi.hoisted(() => ({
   allowMultiple: undefined as boolean | undefined,
   allowCustomInput: undefined as boolean | undefined,
   assetPicker: undefined as Record<string, unknown> | undefined,
+  outline: undefined as unknown[] | undefined,
   tools: [] as Array<{
     name: string;
     prepareArguments?: (args: unknown) => Record<string, unknown>;
@@ -44,6 +45,7 @@ vi.mock("@earendil-works/pi-agent-core", () => ({
         ...(fakeAgentState.assetPicker === undefined
           ? {}
           : { assetPicker: fakeAgentState.assetPicker }),
+        ...(fakeAgentState.outline === undefined ? {} : { outline: fakeAgentState.outline }),
       };
       const args = askUser.prepareArguments?.(raw) ?? raw;
       await askUser.execute("call-choice-1", args);
@@ -117,6 +119,7 @@ describe("Pi choice asks", () => {
     fakeAgentState.allowMultiple = undefined;
     fakeAgentState.allowCustomInput = undefined;
     fakeAgentState.assetPicker = undefined;
+    fakeAgentState.outline = undefined;
     fakeAgentState.question = "Which city should I use?";
   });
 
@@ -263,6 +266,30 @@ describe("Pi choice asks", () => {
         maxItems: 3,
         label: "Select moodboard references",
       },
+    });
+  });
+
+  it("allows empty options when outline is provided and normalizes string & object items", async () => {
+    fakeAgentState.question = "确认这版 6 页路演 PPT 大纲骨架？";
+    fakeAgentState.options = [];
+    fakeAgentState.outline = [
+      "封面 | DesignPod",
+      { title: "核心能力", note: "单画布全链路联动" },
+      { title: "附录", enabled: false },
+    ];
+
+    const runtime = new PiAgentRuntime();
+    const events: AgentRuntimeEvent[] = [];
+    for await (const event of runtime.run(runRequest, runContext)) events.push(event);
+
+    expect(events).toContainEqual({
+      type: "ask",
+      text: "确认这版 6 页路演 PPT 大纲骨架？",
+      outline: [
+        { id: "s1", title: "封面 | DesignPod" },
+        { id: "s2", title: "核心能力", note: "单画布全链路联动" },
+        { id: "s3", title: "附录", enabled: false },
+      ],
     });
   });
 });

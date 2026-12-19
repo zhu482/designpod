@@ -47,6 +47,9 @@ export const loomTools: ConnectorTool[] = [
             "text",
             "image",
             "video",
+            "audio",
+            "storyboard",
+            "clip",
             "whiteboard",
           ],
         },
@@ -451,7 +454,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_slides",
     description:
-      "Presentation / Slides App (PPT生成/单页精修/导出PPTX·PDF). Action→key args: generate(title,prompt,slides?,design_system_id?,card_id? for revision); update_slide(card_id|file_path,slide_action:'update'|'add'|'delete'|'reorder'|'set_aspect_ratio',slide_index?,body_html?,title?,order?,aspect_ratio?); export(card_id|file_path,format:'pptx'|'pdf'|'html'). Emit action, card_id/title BEFORE prompt.",
+      "Presentation / Slides App (PPT生成/单页精修/导出PPTX·PDF). Action→key args: generate(title,prompt,slides?,design_system_id?,card_id?|output_path?,edit_mode?,target_selector? for targeted single-slide revision); update_slide(card_id|file_path,slide_action:'update'|'add'|'delete'|'reorder'|'set_aspect_ratio',slide_index?,body_html?,title?,order?,aspect_ratio?); export(card_id|file_path,format:'pptx'|'pdf'|'html'). Emit action, card_id/title BEFORE prompt.",
     inputSchema: {
       type: "object",
       properties: {
@@ -495,6 +498,7 @@ export const loomTools: ConnectorTool[] = [
         },
         media_tier: { type: "string", enum: ["auto", "code-only", "image-only", "full-media"] },
         edit_mode: { type: "string", enum: ["auto", "patch", "rewrite"] },
+        target_selector: { type: "string" },
         images: {
           type: "array",
           maxItems: 3,
@@ -643,7 +647,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_workflow",
     description:
-      "Loom Workflow lifecycle (工作流查询/编排/运行). Actions: list|list_presets|capabilities(); get|delete(workflow_id); match_intent(intent); save(name,nodes,edges|from_canvas_project); patch(workflow_id,patch_nodes?|add_nodes?|remove_node_ids?|add_edges?|remove_edge_ids?); duplicate(workflow_id,name?); start(workflow_id,trigger_input?,project_id?); get_status|status|cancel(run_id); approve_step(run_id,answers?|skipped?|regenerate?); rerun_step(run_id,node_id,cascade?).",
+      "Loom Workflow lifecycle (工作流查询/编排/运行). Actions: list|list_presets|capabilities(); get|delete(workflow_id); match_intent(intent); save(name,nodes,edges|from_canvas_project); patch(workflow_id,patch_nodes?|add_nodes?|remove_node_ids?|add_edges?|remove_edge_ids?); duplicate(workflow_id,name?); start(workflow_id,trigger_input?,asset_ids?,image_paths?,canvas_card_ids?,inherit_turn_images?,project_id?); get_status|status|cancel(run_id); approve_step(run_id,answers?|skipped?|regenerate?); rerun_step(run_id,node_id,cascade?).",
     inputSchema: {
       type: "object",
       properties: {
@@ -742,6 +746,10 @@ export const loomTools: ConnectorTool[] = [
         regenerate: { type: "boolean" },
         custom_note: { type: "string" },
         trigger_input: { type: "string" },
+        asset_ids: { type: "array", items: { type: "string" } },
+        image_paths: { type: "array", items: { type: "string" } },
+        canvas_card_ids: { type: "array", items: { type: "string" } },
+        inherit_turn_images: { type: "boolean" },
         project_id: { type: "string" },
         wait_ms: { type: "integer", minimum: 0, maximum: 25000 },
       },
@@ -878,15 +886,28 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_doc",
     description:
-      "Document & Table App (长文档生成/表格精准编辑/导出PDF·HTML·CSV·TSV·JSON). Action→key args: generate(title,prompt,card_id?); patch_table(card_id|file_path,table_action,row_index?,column?,value?,values?,column_name?,direction?); export(card_id|file_path,format:'pdf'|'html'|'csv'|'tsv'|'json').",
+      "Document & Table App (长文档生成/局部精修/飞书文档导入与带图发布/表格精准编辑/导出). Action→key args: generate(title,prompt,card_id?); patch(card_id|file_path,find+replace|patches[]|append_text,selected_excerpt?); import_external(app:'feishu',doc_url); publish_external(app:'feishu',card_id|file_path,mode?,cover_image_path?,confirm_write?); patch_table(card_id|file_path,table_action,...); export(card_id|file_path,format:'pdf'|'html'|'csv'|'tsv'|'json').",
     inputSchema: {
       type: "object",
       properties: {
         action: {
           type: "string",
-          enum: ["generate", "patch_table", "export"],
+          enum: [
+            "generate",
+            "patch",
+            "patch_table",
+            "import_external",
+            "publish_external",
+            "export",
+          ],
           description: "Emit FIRST.",
         },
+        app: { type: "string", enum: ["feishu"] },
+        doc_url: { type: "string" },
+        mode: { type: "string", enum: ["create", "update"] },
+        cover_image_path: { type: "string" },
+        parent_token: { type: "string" },
+        confirm_write: { type: "boolean" },
         title: { type: "string" },
         card_id: { type: "string" },
         source_path: { type: "string" },
@@ -894,23 +915,23 @@ export const loomTools: ConnectorTool[] = [
         output_path: { type: "string" },
         project_id: { type: "string" },
         prompt: { type: "string" },
-        design_system_id: { type: "string" },
-        design_brief: { type: ["string", "object"] },
-        existing_assets: {
+        find: { type: "string" },
+        replace: { type: "string" },
+        patches: {
           type: "array",
+          maxItems: 20,
           items: {
             type: "object",
             properties: {
-              slot: { type: "string" },
-              asset_ref: { type: "string", minLength: 1 },
-              usage: { type: "string" },
+              find: { type: "string", minLength: 1 },
+              replace: { type: "string" },
             },
-            required: ["asset_ref"],
+            required: ["find"],
             additionalProperties: false,
           },
         },
-        reference_images: { type: "array", items: { type: "string" } },
-        edit_mode: { type: "string", enum: ["auto", "patch", "rewrite"] },
+        append_text: { type: "string" },
+        selected_excerpt: { type: "string" },
         wait: { type: "boolean" },
         table_action: {
           type: "string",
@@ -924,7 +945,7 @@ export const loomTools: ConnectorTool[] = [
             "sort",
           ],
         },
-        row_index: { type: "integer", minimum: 1, description: "1-based row number." },
+        row_index: { type: "integer", minimum: 1 },
         column: { type: ["string", "integer"] },
         value: { type: "string" },
         values: { type: ["array", "object"] },
@@ -1045,13 +1066,13 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_storyboard",
     description:
-      "Dedicated Storyboard App tool (分镜脚本与批量出图): create (emit action & title BEFORE shots; specify framing/camera move, lighting, dialogue & duration per shot), update (update/add/delete shot or upsert-asset), bind_assets (bind character/scene/prop refs incl. personal-asset:<id>), and generate_shots (batch render consistent shot keyframes).",
+      "Dedicated Storyboard App tool (分镜脚本与批量出图/视频): create (emit action & title BEFORE shots; specify framing/camera move, lighting, dialogue & duration per shot), update (update/add/delete shot or upsert-asset), bind_assets (bind character/scene/prop refs incl. personal-asset:<id>), generate_shots (batch render consistent shot keyframes), and generate_videos (batch render shot videos from keyframes).",
     inputSchema: {
       type: "object",
       properties: {
         action: {
           type: "string",
-          enum: ["create", "update", "bind_assets", "generate_shots"],
+          enum: ["create", "update", "bind_assets", "generate_shots", "generate_videos"],
           description: "Emit FIRST.",
         },
         title: { type: "string", description: "Emit SECOND when creating." },
@@ -1062,14 +1083,25 @@ export const loomTools: ConnectorTool[] = [
         shots: { type: "array", items: { type: "object" } },
         assets: { type: "array", items: { type: "object" } },
         storyboard_action: { type: "string", enum: ["update", "add", "delete", "upsert-asset"] },
-        shot_index: { type: "integer", minimum: 1 },
+        shot_index: {
+          type: "integer",
+          minimum: 1,
+          description: "1-based shot number (matches get_card shot.index).",
+        },
         shot_id: { type: "string" },
         shot: { type: "object" },
         asset: { type: "object" },
-        shot_indices: { type: "array", items: { type: "integer", minimum: 0 } },
+        shot_indices: {
+          type: "array",
+          items: { type: "integer", minimum: 0 },
+          description: "0-based shot array indices (matches get_card shot.shotIndex0).",
+        },
         reference_images: { type: "array", items: { type: "string" } },
         wait: { type: "boolean" },
         model_id: { type: "string" },
+        length: { type: "integer", minimum: 1, maximum: 20 },
+        resolution: { type: "string" },
+        generate_audio: { type: "boolean" },
         x: { type: "number" },
         y: { type: "number" },
       },
@@ -1340,7 +1372,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_whiteboard",
     description:
-      "Reasoning Whiteboard App (思维白板). Actions: draw(title,diagram|mindmap|mermaid|diagram_type,replace_board?); edit(elements?|element_id?|delete_element_ids?|append_to_topic?|update_topic?|delete_topic?|add_summary?); inspect|clear(card_id?|file_path?).",
+      "Explicit Canvas Whiteboard App (画布白板，仅当用户明确要求放到白板/画布或修改已有白板卡时调用；普通流程图/架构图/导图请在对话正文直接流式输出 ```diagram 代码块). Actions: draw(title,diagram|mindmap|mermaid|diagram_type,replace_board?); edit(elements?|element_id?|delete_element_ids?|append_to_topic?|update_topic?|delete_topic?|add_summary?); inspect|clear(card_id?|file_path?).",
     inputSchema: {
       type: "object",
       properties: {

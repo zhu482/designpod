@@ -70,6 +70,7 @@ export const CORE_BUILTIN_TOOL_NAMES: ReadonlySet<string> = new Set([
   "loom_canvas",
   "loom_webpage",
   "loom_slides",
+  "loom_doc",
   "loom_media",
   "loom_library",
   "loom_inspiration",

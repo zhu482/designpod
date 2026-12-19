@@ -1,15 +1,20 @@
 export interface CanvasTextGenerationBinding {
   requestId: string;
   nodeId: string;
-  outputKind?: 'storyboard' | 'text';
+  outputKind?: "storyboard" | "text";
+  instruction?: string;
+  currentText?: string;
+  length?: "auto" | "short" | "medium" | "long";
+  outputPath?: string;
 }
 
 export interface CanvasArtifactGenerationBinding {
   requestId: string;
   nodeId: string;
-  format: 'html' | 'presentation';
+  format: "html" | "presentation";
   outputPath?: string;
   sourcePath?: string;
+  targetSelector?: string;
   upstreamCardIds?: readonly string[];
 }
 
@@ -24,7 +29,7 @@ export interface SkillSummary {
   tags?: string[];
   style?: string;
   category?: string;
-  previewType?: 'html' | 'none';
+  previewType?: "html" | "none";
   hasExamplePreview?: boolean;
   bakedPreview?: {
     poster?: string;

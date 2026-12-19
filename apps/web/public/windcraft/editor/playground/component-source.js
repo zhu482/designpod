@@ -271,11 +271,14 @@ export function buildPreviewDocument(parsed, { width, fixedScreen = false, theme
         })
         .join("\n");
 
+    const revealStillCss = still
+        ? "[data-reveal]:not([aria-hidden=\"true\"]):not([hidden]):not(.is-hidden),[data-aos]:not([aria-hidden=\"true\"]):not([hidden]):not(.is-hidden),[data-scroll]:not([aria-hidden=\"true\"]):not([hidden]):not(.is-hidden),.reveal:not([aria-hidden=\"true\"]):not([hidden]):not(.is-hidden),.reveal-up:not([aria-hidden=\"true\"]):not([hidden]):not(.is-hidden),.reveal-item:not([aria-hidden=\"true\"]):not([hidden]):not(.is-hidden),.fade-up:not([aria-hidden=\"true\"]):not([hidden]):not(.is-hidden),.fade-in:not([aria-hidden=\"true\"]):not([hidden]):not(.is-hidden),.scroll-reveal:not([aria-hidden=\"true\"]):not([hidden]):not(.is-hidden),.animate-on-scroll:not([aria-hidden=\"true\"]):not([hidden]):not(.is-hidden),.stagger-item:not([aria-hidden=\"true\"]):not([hidden]):not(.is-hidden){opacity:1!important;transform:none!important;visibility:visible!important}"
+        : "";
     return `<!DOCTYPE html>
 <html>
 <head>
 ${head.join("\n")}
-<style>html,body{margin:0}${still ? "*,*::before,*::after{transition:none!important;animation:none!important}" : ""}${fixedScreen ? screenHeightCss(screenHeightFor(width || 1440)) : ""}</style>
+<style>html,body{margin:0}${still ? "*,*::before,*::after{transition:none!important;animation:none!important}" : ""}${revealStillCss}${fixedScreen ? screenHeightCss(screenHeightFor(width || 1440)) : ""}</style>
 </head>
 <body${bodyAttrs}>
 ${parsed.markup}

@@ -38,6 +38,7 @@
     "./browser/user-chrome-service": "./src/browser/user-chrome-service.ts",
     "./design-system": "./src/design-system/index.ts",
     "./design-system/*": "./src/design-system/*.ts",
+    "./text-engine": "./src/text-engine/index.ts",
     "./web-design": "./src/web-design/index.ts",
     "./web-design/*": "./src/web-design/*.ts",
     "./cli-runtime-manager": "./src/cli-runtime-manager.ts",

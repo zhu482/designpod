@@ -8,7 +8,11 @@ import {
   parseDesignSystemMarkdown,
   resolveDesignSystemDepth,
 } from "./compiler.js";
-import { resolveSummaryDepth, searchDesignSystemCatalog } from "./l2-asset-retrieval.js";
+import {
+  findSimilarDesignSystems,
+  resolveSummaryDepth,
+  searchDesignSystemCatalog,
+} from "./l2-asset-retrieval.js";
 import { renderDesignSystemV4Markdown } from "./preprocessors.js";
 import { LoomDesignSystemStore } from "./store.js";
 
@@ -484,5 +488,111 @@ describe("L2 unified search & priority weighting", () => {
       recordRecent: false,
     });
     expect(vectorRecalled.items.map((i) => i.id)).toEqual(["site-1"]);
+  });
+
+  it("ranks same-granularity, same-tone, style-aligned design systems first in findSimilarDesignSystems", () => {
+    const darkSeed = makeSummary({
+      id: "seed-dark",
+      name: "Obsidian Spine",
+      granularity: "site",
+      depth: "full",
+      liveUrl: "https://railway.example.com/",
+      tags: ["暗黑社论风", "精密仪表质感"],
+      previewTheme: {
+        isDark: true,
+        background: "#13111C",
+        surface: "#1B2132",
+        ink: "#FFFFFF",
+        mutedInk: "#878593",
+        primary: "#A667E4",
+        onPrimary: "#13111C",
+        border: "#3B404F",
+        dots: ["#A667E4", "#13111C"],
+      },
+      taxonomy: {
+        taxonomyVersion: 1,
+        kind: "design-system",
+        tone: "dark",
+        colorHue: "purple",
+        domain: ["dev-tech"],
+        style: ["editorial", "precision"],
+        density: "comfortable",
+        aestheticScore: 9,
+        surfaceScope: "desktop-full",
+        pageType: "homepage",
+        heroMedium: "product-ui",
+        layout: "centered",
+        surfaceCraft: "hairline-grid",
+        fontStyle: "serif",
+        visualSummary: "Dark editorial dev platform",
+      },
+    });
+    const closeMatch = makeSummary({
+      id: "match-dark-tech",
+      name: "Nocturnal Dev Grid",
+      granularity: "site",
+      depth: "full",
+      liveUrl: "https://linear.example.com/",
+      tags: ["暗黑社论风", "精密仪表质感"],
+      previewTheme: {
+        isDark: true,
+        background: "#0B0C10",
+        surface: "#14161E",
+        ink: "#FFFFFF",
+        mutedInk: "#8A8F9E",
+        primary: "#7C5CFF",
+        onPrimary: "#FFFFFF",
+        border: "#2A2D39",
+        dots: ["#7C5CFF", "#0B0C10"],
+      },
+      taxonomy: {
+        taxonomyVersion: 1,
+        kind: "design-system",
+        tone: "dark",
+        colorHue: "purple",
+        domain: ["dev-tech"],
+        style: ["editorial", "precision"],
+        density: "comfortable",
+        aestheticScore: 9,
+        surfaceScope: "desktop-full",
+        pageType: "homepage",
+        heroMedium: "product-ui",
+        layout: "centered",
+        surfaceCraft: "hairline-grid",
+        fontStyle: "serif",
+        visualSummary: "Dark precision dev studio",
+      },
+    });
+    const distantLight = makeSummary({
+      id: "distant-light-cafe",
+      name: "Warm Bakery",
+      granularity: "site",
+      depth: "visual",
+      liveUrl: "https://bakery.example.com/",
+      tags: ["暖白烘焙"],
+      taxonomy: {
+        taxonomyVersion: 1,
+        kind: "design-system",
+        tone: "light",
+        colorHue: "orange",
+        domain: ["consumer"],
+        style: ["organic"],
+        density: "airy",
+        aestheticScore: 8,
+        surfaceScope: "desktop-full",
+        pageType: "homepage",
+        heroMedium: "photography",
+        layout: "split",
+        surfaceCraft: "paper-grain",
+        fontStyle: "serif",
+        visualSummary: "Warm cafe showcase",
+      },
+    });
+
+    const similar = findSimilarDesignSystems([darkSeed, distantLight, closeMatch], {
+      seedId: "seed-dark",
+      limit: 5,
+    });
+    expect(similar.map((i) => i.id)).toEqual(["match-dark-tech", "distant-light-cafe"]);
   });
 });

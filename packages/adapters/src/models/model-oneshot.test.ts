@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createIdleWatchdog } from "./model-oneshot.js";
+import { createIdleWatchdog, OneShotModelError, runOneShotModelPrompt } from "./model-oneshot.js";
 
 describe("createIdleWatchdog", () => {
   afterEach(() => {
@@ -32,5 +32,26 @@ describe("createIdleWatchdog", () => {
     expect(watchdog.signal.aborted).toBe(true);
     watchdog.stop();
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("runOneShotModelPrompt", () => {
+  it("fails explicitly with vision_unsupported when imagePaths are passed to a text-only model", async () => {
+    await expect(
+      runOneShotModelPrompt(
+        {
+          provider: "deepseek",
+          id: "deepseek-chat",
+          apiKey: "sk-test-fake-key",
+        },
+        {
+          prompt: "Summarize this image",
+          imagePaths: ["/nonexistent/should-never-be-read.png"],
+        },
+      ),
+    ).rejects.toMatchObject({
+      name: OneShotModelError.name,
+      code: "vision_unsupported",
+    });
   });
 });

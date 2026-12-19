@@ -414,7 +414,10 @@
   font-weight: 500;
   line-height: 1.2;
   cursor: pointer;
-  transition: background-color 0.12s, color 0.12s, border-color 0.12s;
+  transition:
+    background-color 0.12s,
+    color 0.12s,
+    border-color 0.12s;
 }
 
 .rk-chat-markdown-svg-backdrop-btn:hover,
@@ -465,7 +468,11 @@
     linear-gradient(45deg, transparent 75%, rgba(20, 21, 24, 0.05) 75%),
     linear-gradient(-45deg, transparent 75%, rgba(20, 21, 24, 0.05) 75%);
   background-size: 16px 16px;
-  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  background-position:
+    0 0,
+    0 8px,
+    8px -8px,
+    -8px 0;
 }
 
 [data-theme="dark"] .rk-chat-markdown-svg-stage[data-bg="checker"],
@@ -545,18 +552,50 @@
   right: 0.25rem;
   z-index: 2;
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 0.2rem;
+  max-width: calc(100% - 0.5rem);
   padding: 0.2rem 0.35rem;
   border-radius: 999px;
-  border: 1px solid rgba(20, 21, 24, 0.08);
-  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(20, 21, 24, 0.1);
+  background: rgba(255, 255, 255, 0.94);
+  color: #18181b;
   backdrop-filter: blur(8px);
   box-shadow: 0 4px 14px rgba(20, 21, 24, 0.08);
   opacity: 0;
   transform: translateY(-2px);
   pointer-events: none;
-  transition: opacity 0.16s ease, transform 0.16s ease;
+  transition:
+    opacity 0.16s ease,
+    transform 0.16s ease;
+}
+
+/* Override the absolute top-right positioning used inside plain <pre> code blocks so CopyButton
+   sits inline inside the diagram hover bar instead of overlaying the adjacent action button. */
+.rk-chat-markdown-diagram-stage .rk-chat-markdown-diagram-hover-bar .rk-chat-markdown-copy {
+  position: static;
+  opacity: 1;
+  flex-shrink: 0;
+}
+
+.rk-chat-markdown-diagram-hover-bar .rk-chat-markdown-svg-action {
+  white-space: nowrap;
+}
+
+[data-theme="dark"] .rk-chat-markdown-diagram-hover-bar,
+.dark .rk-chat-markdown-diagram-hover-bar {
+  border-color: rgba(20, 21, 24, 0.14);
+  background: rgba(255, 255, 255, 0.96);
+  color: #18181b;
+}
+
+[data-theme="dark"] .rk-chat-markdown-diagram-hover-bar .rk-chat-markdown-svg-action,
+.dark .rk-chat-markdown-diagram-hover-bar .rk-chat-markdown-svg-action,
+[data-theme="dark"] .rk-chat-markdown-diagram-hover-bar .rk-chat-markdown-copy,
+.dark .rk-chat-markdown-diagram-hover-bar .rk-chat-markdown-copy {
+  color: #18181b;
 }
 
 .rk-chat-markdown-diagram-stage:hover .rk-chat-markdown-diagram-hover-bar,
@@ -564,6 +603,58 @@
   opacity: 1;
   transform: translateY(0);
   pointer-events: auto;
+}
+
+.rk-chat-markdown-diagram-stream-badge {
+  position: absolute;
+  top: -0.35rem;
+  right: 0.25rem;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--muted-foreground);
+  font-size: 0.72rem;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.rk-chat-markdown-diagram-stream-placeholder {
+  margin: 0.75rem 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 0.75rem;
+  border: 1px dashed var(--border);
+  background: var(--card);
+  color: var(--muted-foreground);
+  font-size: 0.8rem;
+}
+
+.rk-chat-markdown-diagram-stream-dot {
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 999px;
+  background: var(--foreground);
+  opacity: 0.65;
+  animation: rk-diagram-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes rk-diagram-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.1);
+  }
 }
 
 .rk-chat-markdown-diagram-zoom-btn {
@@ -591,10 +682,11 @@
 /* ── Unified Diagram Lightbox (1:1 visual parity with MediaLightbox + zoom/pan) ── */
 .rk-chat-diagram-lb-topbar {
   display: flex;
+  flex-wrap: wrap;
   flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0.5rem 0.75rem;
   padding: 0 0.25rem;
 }
 
@@ -643,7 +735,9 @@
   font-weight: 500;
   backdrop-filter: blur(12px);
   cursor: pointer;
-  transition: background-color 0.14s ease, border-color 0.14s ease;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease;
 }
 
 .rk-chat-diagram-lb-pill:hover {
@@ -764,10 +858,15 @@
   font-size: 0.75rem;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 0.12s ease, color 0.12s ease;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
 }
 
 .rk-chat-diagram-lb-zoom-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 1.75rem;
   font-size: 0.95rem;
   line-height: 1;

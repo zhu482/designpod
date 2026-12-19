@@ -240,7 +240,7 @@ describe("LoomWebDetailWorkspace streamlined layout", () => {
       selections: [selection],
     });
     expect(prompt).toContain("outputs/pages/canvas-web-demo.html");
-    expect(prompt).toContain("add_to_canvas=false");
+    expect(prompt).toContain('edit_mode="patch"');
     expect(prompt).toContain("<header>Loom Studio</header>");
   });
 });

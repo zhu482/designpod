@@ -868,6 +868,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
       reasoning?: "off" | "low" | "medium" | "high" | undefined;
       maxTokens?: number | undefined;
       timeoutMs?: number | undefined;
+      signal?: AbortSignal | undefined;
     },
   ) => {
     const botId =
@@ -907,6 +908,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
       scope: { ...scope, ...(botId ? { botId } : {}) },
       ...(typeof options?.maxTokens === "number" ? { maxTokens: options.maxTokens } : {}),
       ...(typeof options?.timeoutMs === "number" ? { timeoutMs: options.timeoutMs } : {}),
+      ...(options?.signal ? { signal: options.signal } : {}),
     });
   };
   const maxLoomBodyBytes = Math.max(env.maxUploadSizeBytes ?? 0, 64 * 1024 * 1024);
@@ -1040,6 +1042,12 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
   mountLoomCanvasTextJobRoutes(app, {
     dataDir: env.dataDir,
     sessionActor,
+    canvasStore: loomHandles.canvasStore,
+    runtime,
+    resolveModel: (scope) =>
+      runAsTenant({ userId: scope.userId, spaceId: scope.spaceId }, () =>
+        executor.resolveModel(scope),
+      ),
     runPersonalAssetPrompt,
   });
   mountLoomCanvasArtifactJobRoutes(app, {

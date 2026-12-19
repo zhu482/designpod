@@ -19,7 +19,10 @@ import type {
   LoomBrowserAiAction,
   LoomBrowserViewportMode,
 } from "@designpod/studio-engine/browser/agent-browser-service";
-import { getSharedLoomBrowserService } from "@designpod/studio-engine/browser/agent-browser-service";
+import {
+  getSharedLoomBrowserService,
+  releaseActiveLoomBrowserAiControl,
+} from "@designpod/studio-engine/browser/agent-browser-service";
 import type { UserChromeActionInput } from "@designpod/studio-engine/browser/user-chrome-service";
 import { getSharedUserChromeService } from "@designpod/studio-engine/browser/user-chrome-service";
 import { imageSizeOfBytes } from "@designpod/studio-engine/image-size";
@@ -35,6 +38,31 @@ import {
   upsertNodeOnCanvas,
   withCanvasProjectLock,
 } from "./run-tools-loom-shared.js";
+
+const activeRunBrowserSessions = new Map<string, Set<string>>();
+
+function trackRunBrowserSession(ctx: RunContext, scopedSessionId: string): void {
+  const runId = ctx.run?.id;
+  if (!runId) return;
+  let set = activeRunBrowserSessions.get(runId);
+  if (!set) {
+    set = new Set();
+    activeRunBrowserSessions.set(runId, set);
+  }
+  set.add(scopedSessionId);
+}
+
+/**
+ * Releases native AI control on every browser session touched by `runId` when
+ * the run finishes, fails, or is stopped — guaranteeing cards never stay locked
+ * in "AI acting" once the chat turn ends.
+ */
+export async function releaseLoomBrowserAiForRun(runId: string): Promise<void> {
+  const sessions = activeRunBrowserSessions.get(runId);
+  if (!sessions || sessions.size === 0) return;
+  activeRunBrowserSessions.delete(runId);
+  await releaseActiveLoomBrowserAiControl(Array.from(sessions));
+}
 
 function slugTitle(raw: string, fallback: string): string {
   return slugifyBrowserTitle(raw, fallback);
@@ -248,6 +276,7 @@ async function loomBrowserOpen(ctx: RunContext, call: ToolCall) {
     }
 
     const scopedSession = scopedBrowserSessionId(scoped.spaceKey, rawSessionId);
+    trackRunBrowserSession(ctx, scopedSession);
     const state = await browser.navigate(
       scopedSession,
       { action: "load", url, mode },
@@ -304,6 +333,7 @@ async function loomBrowserSnapshot(ctx: RunContext, call: ToolCall) {
 
   try {
     const scopedSession = scopedBrowserSessionId(scoped.spaceKey, rawSessionId);
+    trackRunBrowserSession(ctx, scopedSession);
     const snap = await browser.snapshot(scopedSession, { interactive, actor: "ai", locale });
     return call.finish({
       ok: true,
@@ -451,6 +481,7 @@ async function loomBrowserAct(ctx: RunContext, call: ToolCall) {
 
   try {
     const scopedSession = scopedBrowserSessionId(scoped.spaceKey, rawSessionId);
+    trackRunBrowserSession(ctx, scopedSession);
     const isBatchCall = Array.isArray(call.args.actions) && call.args.actions.length > 0;
     const snapshotAfter =
       typeof call.args.snapshot_after === "boolean" ? call.args.snapshot_after : isBatchCall;
@@ -633,6 +664,7 @@ async function loomBrowserCollect(ctx: RunContext, call: ToolCall) {
   const browser = getSharedLoomBrowserService(engineDataRoot);
   browser.setPolicyResolver((spaceId) => readWorkspaceBrowserProfiles(ctx.deps.dataDir, spaceId));
   const scopedSession = scopedBrowserSessionId(scoped.spaceKey, rawSessionId);
+  trackRunBrowserSession(ctx, scopedSession);
 
   try {
     if (mode === "screenshot") {

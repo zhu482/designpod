@@ -33,6 +33,7 @@ import type {
 import { settleRunningHelpers } from "../assembly/run-context.js";
 import { withRunLease } from "../assembly/run-messages.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
+import { releaseLoomBrowserAiForRun } from "../tools/run-tools-loom-browser.js";
 import type { resolveConnectedRunModel } from "../turn/run-model.js";
 import type { TakeoverContinuePlan } from "../turn/takeover-resume.js";
 import { takeoverContinuePlan } from "../turn/takeover-resume.js";
@@ -403,6 +404,7 @@ export async function releaseRunHold(hold: RunHold, endRunConnectorState: (runId
   });
   hold.detachShutdown?.();
   clearInterval(heartbeat);
+  await bestEffort("release-loom-browser-ai", releaseLoomBrowserAiForRun(runId));
   await finishRunAttempt(
     deps,
     run,

@@ -4,6 +4,10 @@ import type {
 } from "@designpod/canvas-contracts";
 import { PROJECT_FILE_ADD_TO_CANVAS_EVENT } from "@designpod/canvas-contracts";
 import type { DesignSystemAssetSummary } from "@designpod/canvas-contracts/design-system";
+import {
+  matchesPersonalAssetBotId,
+  personalAssetThumbnailCacheKey,
+} from "@designpod/canvas-contracts/library";
 import type {
   CanvasAssetPickerProps,
   CanvasDesignSystemReference,
@@ -54,11 +58,7 @@ function matchesPickerAgentFilter(
   filter: string,
 ): boolean {
   if (filter === "all") return true;
-  const raw = (sourceProjectId ?? "").trim();
-  if (!raw) return false;
-  if (raw === filter) return true;
-  const sep = raw.lastIndexOf("::");
-  return sep >= 0 && raw.slice(sep + 2).trim() === filter;
+  return matchesPersonalAssetBotId(sourceProjectId, filter);
 }
 
 import type {
@@ -700,7 +700,7 @@ function LoomUnifiedMediaPickerModal({
           whiteboardUrl: kind === "whiteboard" ? url : null,
           whiteboardFilename: version?.filename,
           htmlSourceUrl: isHtmlLike ? url : null,
-          htmlCacheKey: isHtmlLike ? `pa:${asset.id}@r${asset.revision}` : null,
+          htmlCacheKey: isHtmlLike ? `pa:${asset.id}@${personalAssetThumbnailCacheKey(asset)}` : null,
           cachedThumbnailUrl: isHtmlLike ? (asset.thumbnailUrl ?? null) : null,
           excerpt: asset.description || null,
           docBadge: isDocLike ? formatMiniDocBadge(filename, version?.mime) : null,
@@ -710,7 +710,7 @@ function LoomUnifiedMediaPickerModal({
               ? (dataUrl) =>
                   ctx.backend.savePersonalAssetThumbnail!({
                     assetId: asset.id,
-                    revision: asset.revision,
+                    cacheKey: personalAssetThumbnailCacheKey(asset),
                     dataUrl,
                   })
               : undefined,
@@ -1178,7 +1178,7 @@ function LoomArtifactTemplateModal({
             .join(" · "),
           kind,
           htmlSourceUrl: isHtmlLike ? url : null,
-          htmlCacheKey: isHtmlLike ? `pa:${asset.id}@r${asset.revision}` : null,
+          htmlCacheKey: isHtmlLike ? `pa:${asset.id}@${personalAssetThumbnailCacheKey(asset)}` : null,
           cachedThumbnailUrl: isHtmlLike ? (asset.thumbnailUrl ?? null) : null,
           excerpt: asset.description || null,
           docBadge: kind === "text" ? formatMiniDocBadge(filename, version?.mime) : null,
@@ -1188,7 +1188,7 @@ function LoomArtifactTemplateModal({
               ? (dataUrl) =>
                   ctx.backend.savePersonalAssetThumbnail!({
                     assetId: asset.id,
-                    revision: asset.revision,
+                    cacheKey: personalAssetThumbnailCacheKey(asset),
                     dataUrl,
                   })
               : undefined,
@@ -1955,7 +1955,7 @@ export function LoomTextReferenceModal({
           whiteboardUrl: kind === "whiteboard" ? url : null,
           whiteboardFilename: version?.filename,
           htmlSourceUrl: isHtmlLike ? url : null,
-          htmlCacheKey: isHtmlLike ? `pa:${asset.id}@r${asset.revision}` : null,
+          htmlCacheKey: isHtmlLike ? `pa:${asset.id}@${personalAssetThumbnailCacheKey(asset)}` : null,
           cachedThumbnailUrl: isHtmlLike ? (asset.thumbnailUrl ?? null) : null,
           excerpt: asset.description || null,
           docBadge: isDocLike ? formatMiniDocBadge(filename, version?.mime) : null,
@@ -1965,7 +1965,7 @@ export function LoomTextReferenceModal({
               ? (dataUrl) =>
                   ctx.backend.savePersonalAssetThumbnail!({
                     assetId: asset.id,
-                    revision: asset.revision,
+                    cacheKey: personalAssetThumbnailCacheKey(asset),
                     dataUrl,
                   })
               : undefined,

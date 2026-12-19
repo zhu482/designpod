@@ -7,6 +7,4 @@ export type ExperimentCatalog = Readonly<Record<string, readonly [string, ...str
  * `experiments.variant(key, subjectId)`, and pass `experiments.tags(...)` when capturing the events
  * the test should be judged on. A deployment runs it by listing the key in `EXPERIMENTS`.
  */
-export const EXPERIMENTS = {
-  "openui-design-preflight": ["control", "preflight"] as const,
-} as const satisfies ExperimentCatalog;
+export const EXPERIMENTS = {} as const satisfies ExperimentCatalog;

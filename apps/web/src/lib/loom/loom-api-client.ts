@@ -1,5 +1,6 @@
 import type {
   DesignSystemAsset,
+  DesignSystemAssetSummary,
   DesignSystemExportBundle,
   DesignSystemExtractInput,
   DesignSystemImportInput,
@@ -52,6 +53,7 @@ import type {
   LoomLocalModelProbeResponse,
   LoomMediaConfigSaveInput,
   LoomMediaConfigSnapshot,
+  LoomMediaGenerateInput,
   LoomMediaModelsResult,
   LoomMediaTestInput,
   LoomMediaTestResult,
@@ -94,6 +96,7 @@ import type {
   LoomPersonalAssetSpaceItem,
   LoomPresentationWorkspacePort,
   LoomReasoningWritePort,
+  LoomVideoExportJobStatus,
   LoomVideoWorkspacePort,
   LoomWorkspaceFileSyncPort,
 } from "@designpod/canvas-host";
@@ -101,10 +104,12 @@ import { isLoomFileUrl, scopeLoomHttpUrl } from "@designpod/canvas-host/loom-fil
 import { emitLoomCanvasEvent } from "@designpod/canvas-workbench/events";
 import type { Bot } from "@designpod/contracts";
 import type { CuratedAppCatalogEntry } from "@designpod/core";
+import { bestEffort } from "@designpod/logging/best-effort";
 import { t } from "@lingui/core/macro";
 import { recordStarNudgeMilestone } from "../../components/shell/star-nudge-state";
 import { desktopBridge } from "../platform/desktop";
 import { clearSpaceSelection, selectedSpaceId, withSpaceHeaders } from "../query/rpc";
+import { subscribePersonalAssetsChanged as subscribePersonalAssetsSpaceSignal } from "../query/space-changes";
 import type { LoomCuratedAssistant, LoomCuratedSkill } from "./loom-marketplace-catalog";
 import { localizeLoomCuratedSkill } from "./loom-marketplace-catalog";
 import { DESIGNPOD_QUERY_KEYS, invalidateLoomCache } from "./loom-query-keys";
@@ -412,6 +417,12 @@ export const loomMediaApi = {
     }
     return result;
   },
+  generate(input: LoomMediaGenerateInput): Promise<{ taskId: string; status: string }> {
+    return loomJsonFetch("/api/loom/media/generate", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
 };
 
 export const loomLocalModelsApi = {
@@ -566,6 +577,50 @@ export const loomPersonalAssetsApi = {
     emitPersonalAssetsChanged();
     return asset;
   },
+  async uploadFile(
+    file: File,
+    options?: {
+      name?: string | undefined;
+      kind?: LoomPersonalAssetKind | undefined;
+      spaceId?: string | undefined;
+      projectId?: string | undefined;
+      description?: string | undefined;
+      tags?: readonly string[] | undefined;
+      skipAutoAnalyze?: boolean | undefined;
+    },
+  ): Promise<LoomPersonalAsset> {
+    const form = new FormData();
+    form.append("file", file, file.name);
+    if (options?.name) form.append("name", options.name);
+    if (options?.kind) form.append("kind", options.kind);
+    if (options?.spaceId) form.append("spaceId", options.spaceId);
+    if (options?.projectId) form.append("projectId", options.projectId);
+    if (options?.description) form.append("description", options.description);
+    if (options?.tags?.length) form.append("tags", JSON.stringify(options.tags));
+    if (options?.skipAutoAnalyze) form.append("skipAutoAnalyze", "true");
+    const response = await fetch(
+      scopeLoomHttpUrl("/api/loom/personal-assets/upload", selectedSpaceId()),
+      {
+        method: "POST",
+        credentials: "include",
+        headers: withSpaceHeaders(),
+        body: form,
+      },
+    );
+    if (!response.ok) {
+      let message = `Request failed (${response.status})`;
+      try {
+        const errBody = (await response.json()) as { error?: string };
+        if (errBody?.error) message = errBody.error;
+      } catch {
+        // ignore non-JSON error body
+      }
+      throw new Error(message);
+    }
+    const asset = (await response.json()) as LoomPersonalAsset;
+    emitPersonalAssetsChanged();
+    return asset;
+  },
   async patch(id: string, patch: LoomPersonalAssetPatchInput): Promise<LoomPersonalAsset> {
     const asset = await loomJsonFetch<LoomPersonalAsset>(
       `/api/loom/personal-assets/${encodeURIComponent(id)}`,
@@ -594,14 +649,19 @@ export const loomPersonalAssetsApi = {
   },
   saveThumbnail(input: {
     assetId: string;
-    revision: number;
+    cacheKey?: string | undefined;
+    revision?: number | undefined;
     dataUrl: string;
   }): Promise<{ ok: boolean; thumbnailUrl: string }> {
     return loomJsonFetch(
       `/api/loom/personal-assets/${encodeURIComponent(input.assetId)}/thumbnail`,
       {
         method: "PUT",
-        body: JSON.stringify({ revision: input.revision, dataUrl: input.dataUrl }),
+        body: JSON.stringify({
+          ...(input.cacheKey ? { cacheKey: input.cacheKey } : {}),
+          ...(typeof input.revision === "number" ? { revision: input.revision } : {}),
+          dataUrl: input.dataUrl,
+        }),
       },
     );
   },
@@ -646,10 +706,12 @@ export const loomPersonalAssetsApi = {
       body: JSON.stringify({ kind }),
     });
   },
-  analyzePending(): Promise<{ ok: boolean; queued: number }> {
+  analyzePending(options?: {
+    mode?: "pending" | "failed" | undefined;
+  }): Promise<{ ok: boolean; queued: number }> {
     return loomJsonFetch("/api/loom/personal-assets/analyze-pending", {
       method: "POST",
-      body: JSON.stringify({}),
+      body: JSON.stringify(options?.mode ? { mode: options.mode } : {}),
     });
   },
   lineage(): Promise<{ ok: boolean; lineage: LibraryGraphLineageData }> {
@@ -735,6 +797,13 @@ export const loomDesignSystemsApi = {
   },
   get(id: string): Promise<{ ok: true; asset: DesignSystemAsset }> {
     return loomJsonFetch(`/api/loom/design-systems/${encodeURIComponent(id)}`);
+  },
+  similar(
+    id: string,
+    limit = 12,
+  ): Promise<{ ok: true; items: readonly DesignSystemAssetSummary[] }> {
+    const qs = `?limit=${encodeURIComponent(String(limit))}`;
+    return loomJsonFetch(`/api/loom/design-systems/${encodeURIComponent(id)}/similar${qs}`);
   },
   async extract(input: DesignSystemExtractInput): Promise<{
     ok: true;
@@ -1147,8 +1216,40 @@ function triggerBrowserDownload(blob: Blob, filename: string): void {
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = filename;
+  anchor.style.display = "none";
+  document.body.appendChild(anchor);
   anchor.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+function printHtmlViaHiddenIframe(html: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const iframe = document.createElement("iframe");
+    iframe.style.cssText =
+      "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;pointer-events:none;";
+    document.body.appendChild(iframe);
+    const doc = iframe.contentDocument;
+    if (!doc || !iframe.contentWindow) {
+      iframe.remove();
+      resolve(false);
+      return;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+    window.setTimeout(() => {
+      try {
+        iframe.contentWindow?.focus();
+        iframe.contentWindow?.print();
+        resolve(true);
+      } catch {
+        resolve(false);
+      } finally {
+        window.setTimeout(() => iframe.remove(), 1500);
+      }
+    }, 300);
+  });
 }
 
 function base64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
@@ -1160,20 +1261,45 @@ function base64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
+export type LoomCanvasTextTrack = "fast" | "surgical" | "deep";
+export type LoomCanvasTextQaStatus = "passed" | "checking" | "repaired" | "issues";
+
 export interface LoomCanvasTextJob {
   readonly id: string;
   readonly agentId: string;
   readonly outputKind: "text" | "storyboard";
   readonly status: "running" | "succeeded" | "failed";
+  readonly track?: LoomCanvasTextTrack;
+  readonly surgicalPatchCount?: number;
+  readonly outlineSectionCount?: number;
+  readonly qaStatus?: LoomCanvasTextQaStatus;
   readonly content?: string;
+  readonly partialContent?: string;
+  readonly streamRevision?: number;
+  readonly outputPath?: string;
+  readonly versionId?: string;
   readonly error?: string;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
 
+export interface LoomCanvasTextAttachment {
+  readonly name: string;
+  readonly content: string;
+  readonly role?: "design-spec" | "upstream" | "reference";
+}
+
 export interface LoomCanvasTextGenerateInput {
   agentId: string;
   prompt: string;
+  instruction?: string;
+  currentText?: string;
+  selectedExcerpt?: string;
+  forceTrack?: LoomCanvasTextTrack;
+  length?: "auto" | "short" | "medium" | "long";
+  attachments?: readonly LoomCanvasTextAttachment[];
+  cardId?: string;
+  outputPath?: string;
   outputKind?: "text" | "storyboard";
   projectId?: string;
   images?: Array<{ name?: string; mimeType?: string; base64: string }>;
@@ -1182,6 +1308,7 @@ export interface LoomCanvasTextGenerateInput {
 export interface LoomCanvasArtifactJob {
   readonly id: string;
   readonly agentId: string;
+  readonly projectId?: string;
   readonly cardId?: string;
   readonly format: "html" | "presentation";
   readonly outputPath: string;
@@ -1212,11 +1339,15 @@ export interface LoomCanvasArtifactGenerateInput {
   format: "html" | "presentation";
   outputPath: string;
   sourcePath?: string;
+  targetSelector?: string;
   designSystemId?: string;
   projectId?: string;
   cardId?: string;
   upstreamCardIds?: readonly string[];
   title?: string;
+  slides?: number;
+  personalAssetIds?: readonly string[];
+  spawnCanvasCard?: boolean;
   stopAfterPlan?: boolean;
   images?: Array<{ name?: string; mimeType?: string; base64: string }>;
 }
@@ -1248,6 +1379,14 @@ export const loomCanvasAiApi = {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           prompt: input.prompt,
+          ...(input.instruction ? { instruction: input.instruction } : {}),
+          ...(input.currentText !== undefined ? { currentText: input.currentText } : {}),
+          ...(input.selectedExcerpt ? { selectedExcerpt: input.selectedExcerpt } : {}),
+          ...(input.forceTrack ? { forceTrack: input.forceTrack } : {}),
+          ...(input.length ? { length: input.length } : {}),
+          ...(input.attachments?.length ? { attachments: input.attachments } : {}),
+          ...(input.cardId ? { cardId: input.cardId } : {}),
+          ...(input.outputPath ? { outputPath: input.outputPath } : {}),
           outputKind: input.outputKind,
           ...(input.projectId ? { projectId: input.projectId } : {}),
           images: input.images,
@@ -1271,13 +1410,21 @@ export const loomCanvasAiApi = {
       maxWaitMs?: number;
       maxConsecutiveErrors?: number;
       signal?: AbortSignal;
+      onPartial?: (content: string) => void;
     },
-  ): Promise<{ content: string }> => {
+  ): Promise<{
+    content: string;
+    outputPath?: string;
+    versionId?: string;
+    track?: LoomCanvasTextTrack;
+    surgicalPatchCount?: number;
+  }> => {
     const pollIntervalMs = options?.pollIntervalMs ?? 1_500;
     const maxWaitMs = options?.maxWaitMs ?? 210_000;
     const maxConsecutiveErrors = options?.maxConsecutiveErrors ?? 5;
     const deadline = Date.now() + maxWaitMs;
     let consecutiveErrors = 0;
+    let lastPartial = "";
 
     while (Date.now() < deadline) {
       if (options?.signal?.aborted) {
@@ -1286,9 +1433,26 @@ export const loomCanvasAiApi = {
       try {
         const { job } = await loomCanvasAiApi.getGenerateTextJob(agentId, jobId);
         consecutiveErrors = 0;
+        if (
+          job.status === "running" &&
+          typeof job.partialContent === "string" &&
+          job.partialContent &&
+          job.partialContent !== lastPartial
+        ) {
+          lastPartial = job.partialContent;
+          options?.onPartial?.(lastPartial);
+        }
         if (job.status === "succeeded") {
           if (typeof job.content === "string" && job.content.trim()) {
-            return { content: job.content };
+            return {
+              content: job.content,
+              ...(job.outputPath ? { outputPath: job.outputPath } : {}),
+              ...(job.versionId ? { versionId: job.versionId } : {}),
+              ...(job.track ? { track: job.track } : {}),
+              ...(typeof job.surgicalPatchCount === "number"
+                ? { surgicalPatchCount: job.surgicalPatchCount }
+                : {}),
+            };
           }
           throw new Error(t`AI model returned no valid content`);
         }
@@ -1311,6 +1475,173 @@ export const loomCanvasAiApi = {
     }
 
     throw new Error(t`Service timed out. No quota was deducted.`);
+  },
+
+  streamGenerateTextJob: async (
+    agentId: string,
+    jobId: string,
+    options?: {
+      signal?: AbortSignal;
+      onPartial?: (content: string) => void;
+      onQaRepaired?: (repaired: {
+        content: string;
+        outputPath?: string;
+        versionId?: string;
+      }) => void;
+    },
+  ): Promise<{
+    content: string;
+    outputPath?: string;
+    versionId?: string;
+    track?: LoomCanvasTextTrack;
+    surgicalPatchCount?: number;
+    outlineSectionCount?: number;
+    qaStatus?: LoomCanvasTextQaStatus;
+  }> => {
+    const streamUrl = `/api/loom/agents/${encodeURIComponent(agentId)}/canvas/generate-text/jobs/${encodeURIComponent(jobId)}/stream`;
+    try {
+      const response = await fetch(streamUrl, {
+        method: "GET",
+        credentials: "include",
+        headers: withSpaceHeaders({ Accept: "text/event-stream" }),
+        signal: options?.signal,
+      });
+      if (!response.ok || !response.body) {
+        return await loomCanvasAiApi.pollGenerateTextJob(agentId, jobId, options);
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let lastPartial = "";
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let sepIdx = buffer.indexOf("\n\n");
+        while (sepIdx >= 0) {
+          const rawBlock = buffer.slice(0, sepIdx);
+          buffer = buffer.slice(sepIdx + 2);
+          sepIdx = buffer.indexOf("\n\n");
+          const dataLines = rawBlock
+            .split("\n")
+            .filter((line) => line.startsWith("data:"))
+            .map((line) => line.slice(5).trim());
+          if (dataLines.length === 0) continue;
+          let frame: {
+            type?: string;
+            content?: string;
+            error?: string;
+            job?: LoomCanvasTextJob;
+          };
+          try {
+            frame = JSON.parse(dataLines.join("\n")) as typeof frame;
+          } catch {
+            continue;
+          }
+          if (frame.type === "delta" && typeof frame.content === "string" && frame.content) {
+            if (frame.content !== lastPartial) {
+              lastPartial = frame.content;
+              options?.onPartial?.(lastPartial);
+            }
+          } else if (frame.type === "done" && frame.job) {
+            if (typeof frame.job.content === "string" && frame.job.content.trim()) {
+              const result = {
+                content: frame.job.content,
+                ...(frame.job.outputPath ? { outputPath: frame.job.outputPath } : {}),
+                ...(frame.job.versionId ? { versionId: frame.job.versionId } : {}),
+                ...(frame.job.track ? { track: frame.job.track } : {}),
+                ...(typeof frame.job.surgicalPatchCount === "number"
+                  ? { surgicalPatchCount: frame.job.surgicalPatchCount }
+                  : {}),
+                ...(typeof frame.job.outlineSectionCount === "number"
+                  ? { outlineSectionCount: frame.job.outlineSectionCount }
+                  : {}),
+                ...(frame.job.qaStatus ? { qaStatus: frame.job.qaStatus } : {}),
+              };
+              if (frame.job.qaStatus === "checking" && options?.onQaRepaired) {
+                const onQaRepaired = options.onQaRepaired;
+                let qaBuffer = buffer;
+                const consumeQaBuffer = (): boolean => {
+                  let qaSep = qaBuffer.indexOf("\n\n");
+                  while (qaSep >= 0) {
+                    const qaBlock = qaBuffer.slice(0, qaSep);
+                    qaBuffer = qaBuffer.slice(qaSep + 2);
+                    qaSep = qaBuffer.indexOf("\n\n");
+                    const qaLines = qaBlock
+                      .split("\n")
+                      .filter((line) => line.startsWith("data:"))
+                      .map((line) => line.slice(5).trim());
+                    if (qaLines.length === 0) continue;
+                    try {
+                      const qaFrame = JSON.parse(qaLines.join("\n")) as {
+                        type?: string;
+                        job?: LoomCanvasTextJob;
+                      };
+                      if (qaFrame.type === "qa-done" && qaFrame.job) {
+                        if (
+                          qaFrame.job.qaStatus === "repaired" &&
+                          typeof qaFrame.job.content === "string" &&
+                          qaFrame.job.content.trim()
+                        ) {
+                          onQaRepaired({
+                            content: qaFrame.job.content,
+                            ...(qaFrame.job.outputPath
+                              ? { outputPath: qaFrame.job.outputPath }
+                              : {}),
+                            ...(qaFrame.job.versionId ? { versionId: qaFrame.job.versionId } : {}),
+                          });
+                        }
+                        return true;
+                      }
+                    } catch {
+                      // Ignore malformed SSE tail frame.
+                    }
+                  }
+                  return false;
+                };
+                bestEffort(
+                  "loom-text-qa-stream",
+                  (async () => {
+                    try {
+                      if (consumeQaBuffer()) return;
+                      while (true) {
+                        const next = await reader.read();
+                        if (next.done) break;
+                        qaBuffer += decoder.decode(next.value, { stream: true });
+                        if (consumeQaBuffer()) return;
+                      }
+                    } finally {
+                      bestEffort("loom-text-qa-stream-cancel", reader.cancel());
+                    }
+                  })(),
+                );
+              } else {
+                bestEffort("loom-text-stream-cancel", reader.cancel());
+              }
+              return result;
+            }
+            throw new Error(t`AI model returned no valid content`);
+          } else if (frame.type === "error") {
+            throw new Error(frame.error || frame.job?.error || t`Generation failed. Try again.`);
+          }
+        }
+      }
+      // Stream ended before terminal frame (e.g. proxy idle timeout); recover via status endpoint.
+      return await loomCanvasAiApi.pollGenerateTextJob(agentId, jobId, options);
+    } catch (error) {
+      if (options?.signal?.aborted) {
+        throw new Error(t`Cancelled waiting for generation result`);
+      }
+      const message = error instanceof Error ? error.message : String(error);
+      const isTerminal =
+        /任务不存在|Unauthorized|Invalid agentId|生成失败|AI 模型未返回|后台服务已重启|请先在设置中|未登录|Generation failed|AI model returned no/.test(
+          message,
+        );
+      if (isTerminal) throw error;
+      return await loomCanvasAiApi.pollGenerateTextJob(agentId, jobId, options);
+    }
   },
 
   generateText: async (
@@ -1348,11 +1679,15 @@ export const loomCanvasAiApi = {
           format: input.format,
           outputPath: input.outputPath,
           ...(input.sourcePath ? { sourcePath: input.sourcePath } : {}),
+          ...(input.targetSelector ? { targetSelector: input.targetSelector } : {}),
           ...(input.designSystemId ? { designSystemId: input.designSystemId } : {}),
           ...(input.projectId ? { projectId: input.projectId } : {}),
           ...(input.cardId ? { cardId: input.cardId } : {}),
           ...(input.upstreamCardIds?.length ? { upstreamCardIds: input.upstreamCardIds } : {}),
           ...(input.title ? { title: input.title } : {}),
+          ...(input.slides ? { slides: input.slides } : {}),
+          ...(input.personalAssetIds?.length ? { personalAssetIds: input.personalAssetIds } : {}),
+          ...(input.spawnCanvasCard ? { spawnCanvasCard: true } : {}),
           ...(input.stopAfterPlan ? { stopAfterPlan: true } : {}),
           images: input.images,
         }),
@@ -1377,27 +1712,6 @@ export const loomCanvasAiApi = {
       `/api/loom/agents/${encodeURIComponent(agentId)}/canvas/generate-artifact/jobs/${encodeURIComponent(jobId)}`,
       undefined,
       { retryTransientGateway: true, retryDelayMs: 900 },
-    ),
-
-  recordPreflightState: (input: {
-    agentId: string;
-    messageId: string;
-    status: "submitted" | "dismissed";
-    summary?: string;
-    resultCardId?: string;
-  }): Promise<{ ok: boolean; persisted?: boolean }> =>
-    loomJsonFetch<{ ok: boolean; persisted?: boolean }>(
-      `/api/loom/agents/${encodeURIComponent(input.agentId)}/preflight/state`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          messageId: input.messageId,
-          status: input.status,
-          ...(input.summary !== undefined ? { summary: input.summary } : {}),
-          ...(input.resultCardId !== undefined ? { resultCardId: input.resultCardId } : {}),
-        }),
-      },
     ),
 
   pollGenerateArtifactJob: async (
@@ -1996,6 +2310,14 @@ export function createOdbLoomBackend(options: {
         `/api/loom/media/tasks?${params.toString()}`,
       );
     },
+    cancelMediaTask: ({ agentId, taskId }) =>
+      loomJsonFetch<object>(
+        `/api/loom/media/tasks/${encodeURIComponent(taskId)}/cancel?agentId=${encodeURIComponent(agentId)}`,
+        {
+          method: "POST",
+          body: JSON.stringify({ agentId }),
+        },
+      ),
     listPersonalAssets: async () => {
       const res = await loomJsonFetch<{
         assets: LoomPersonalAssetItem[];
@@ -2028,6 +2350,16 @@ export function createOdbLoomBackend(options: {
     resolveInspirationImageUrl: (raw) => resolveInspirationImageUrl(raw),
     resolveInspirationVideoUrl: (rawUrl) => loomInspirationApi.resolveInspirationVideoUrl(rawUrl),
     createPersonalAsset: createAsset,
+    uploadPersonalAssetFile: async (input) => {
+      const asset = await loomPersonalAssetsApi.uploadFile(input.file, {
+        name: input.name,
+        kind: input.kind,
+        spaceId: input.spaceId,
+        projectId: input.projectId,
+        skipAutoAnalyze: input.skipAutoAnalyze,
+      });
+      return asset as LoomPersonalAssetItem;
+    },
     updatePersonalAsset: async ({ id, patch }) => {
       const asset = await loomJsonFetch<LoomPersonalAssetItem>(
         `/api/loom/personal-assets/${encodeURIComponent(id)}`,
@@ -2068,9 +2400,13 @@ export function createOdbLoomBackend(options: {
         },
       ),
     subscribePersonalAssetsChanged: (listener) => {
-      if (typeof window === "undefined") return () => undefined;
+      const unsubscribeSpace = subscribePersonalAssetsSpaceSignal(listener);
+      if (typeof window === "undefined") return unsubscribeSpace;
       window.addEventListener(DESIGNPOD_PERSONAL_ASSETS_CHANGED_EVENT, listener);
-      return () => window.removeEventListener(DESIGNPOD_PERSONAL_ASSETS_CHANGED_EVENT, listener);
+      return () => {
+        unsubscribeSpace();
+        window.removeEventListener(DESIGNPOD_PERSONAL_ASSETS_CHANGED_EVENT, listener);
+      };
     },
     ...collectorBridge,
   };
@@ -2108,16 +2444,29 @@ export function createOdbLoomPorts(backend: LoomCanvasBackend): {
   const presentationPort: LoomPresentationWorkspacePort = {
     ...fileSyncPort,
     writeBase64File,
-    exportHtmlPdf: async ({ html }) => {
-      const win = window.open("", "_blank");
-      if (!win) return { saved: false };
-      win.document.open();
-      win.document.write(html);
-      win.document.close();
-      setTimeout(() => {
-        win.focus();
-        win.print();
-      }, 300);
+    exportHtmlPdf: async ({ html, defaultName }) => {
+      const cleanName = defaultName.replace(/\.[^.]+$/, "") || "presentation";
+      try {
+        const res = await fetch(scopeLoomHttpUrl("/api/loom/export/pdf", selectedSpaceId()), {
+          method: "POST",
+          credentials: "include",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ html, title: cleanName, landscape: true }),
+        });
+        if (res.ok) {
+          const blob = await res.blob();
+          if (blob.size > 0) {
+            triggerBrowserDownload(blob, `${cleanName}.pdf`);
+            return { saved: true };
+          }
+        }
+      } catch {
+        // Fall back to hidden iframe print below if server PDF engine is unavailable.
+      }
+      const printed = await printHtmlViaHiddenIframe(html);
+      if (!printed) {
+        throw new Error("PDF export engine is unavailable");
+      }
       return { saved: true };
     },
     saveBinaryFile: async ({ defaultName, extension, base64 }) => {
@@ -2145,6 +2494,82 @@ export function createOdbLoomPorts(backend: LoomCanvasBackend): {
       });
     },
     getVideoExportJob: async ({ agentId, jobId }) => {
+      return loomJsonFetch(
+        `/api/loom/agents/${encodeURIComponent(agentId)}/video/export-jobs/${encodeURIComponent(jobId)}`,
+      );
+    },
+    subscribeVideoExportJob: async ({ agentId, jobId, signal, onUpdate }) => {
+      const url = `/api/loom/agents/${encodeURIComponent(agentId)}/video/export-jobs/${encodeURIComponent(jobId)}/events`;
+      const headers = withSpaceHeaders(undefined, selectedSpaceId());
+      const response = await fetch(url, {
+        credentials: "include",
+        headers,
+        ...(signal ? { signal } : {}),
+      });
+      if (!response.ok || !response.body) {
+        return loomJsonFetch(
+          `/api/loom/agents/${encodeURIComponent(agentId)}/video/export-jobs/${encodeURIComponent(jobId)}`,
+        );
+      }
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let latest: LoomVideoExportJobStatus | null = null;
+      let streamDone = false;
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) {
+            streamDone = true;
+            break;
+          }
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split("\n\n");
+          buffer = frames.pop() ?? "";
+          for (const frame of frames) {
+            const dataLine = frame
+              .split("\n")
+              .find((line) => line.startsWith("data:"))
+              ?.slice(5)
+              .trim();
+            if (!dataLine) continue;
+            try {
+              const parsed = JSON.parse(dataLine) as LoomVideoExportJobStatus;
+              latest = parsed;
+              onUpdate(parsed);
+              if (
+                parsed.status === "complete" ||
+                parsed.status === "failed" ||
+                parsed.status === "cancelled"
+              ) {
+                return parsed;
+              }
+            } catch {
+              // Ignore malformed keepalive frames.
+            }
+          }
+        }
+      } catch (err) {
+        if (signal?.aborted || (err instanceof DOMException && err.name === "AbortError")) {
+          return {
+            ok: true,
+            jobId,
+            status: "cancelled",
+            progress: latest?.progress ?? 0,
+          };
+        }
+        throw err;
+      } finally {
+        if (!streamDone) {
+          try {
+            await reader.cancel();
+          } catch {
+            // Stream already closed.
+          }
+        }
+        reader.releaseLock();
+      }
+      if (latest) return latest;
       return loomJsonFetch(
         `/api/loom/agents/${encodeURIComponent(agentId)}/video/export-jobs/${encodeURIComponent(jobId)}`,
       );
@@ -2681,5 +3106,89 @@ export const loomUserChromeApi = {
       method: "POST",
       body: JSON.stringify(cdp?.trim() ? { cdp: cdp.trim() } : {}),
     });
+  },
+};
+
+export interface LoomExternalDocLink {
+  readonly app: "feishu";
+  readonly docId?: string;
+  readonly url?: string;
+  readonly title?: string;
+  readonly syncedAt: string;
+}
+
+export interface LoomExternalDocPublishResponse {
+  readonly ok: boolean;
+  readonly app: "feishu";
+  readonly mode?: "create" | "update";
+  readonly docId?: string;
+  readonly url?: string;
+  readonly title?: string;
+  readonly embeddedImages?: number;
+  readonly coverUpdated?: boolean;
+  readonly link?: LoomExternalDocLink;
+  readonly needsConnect?: boolean;
+  readonly error?: string;
+}
+
+export interface LoomExternalDocImportResponse {
+  readonly ok: boolean;
+  readonly app: "feishu";
+  readonly filePath?: string;
+  readonly title?: string;
+  readonly content?: string;
+  readonly link?: LoomExternalDocLink;
+  readonly needsConnect?: boolean;
+  readonly error?: string;
+}
+
+export const loomExternalDocApi = {
+  async getLink(
+    agentId: string,
+    filePath: string,
+  ): Promise<{ ok: boolean; link: LoomExternalDocLink | null; feishuConnected: boolean }> {
+    return loomJsonFetch(
+      `/api/loom/agents/${encodeURIComponent(agentId)}/canvas/external-doc/link?path=${encodeURIComponent(filePath)}`,
+    );
+  },
+
+  async importDoc(
+    agentId: string,
+    input: { app?: "feishu"; docUrl: string; targetPath?: string },
+  ): Promise<LoomExternalDocImportResponse> {
+    const res = await fetch(
+      `/api/loom/agents/${encodeURIComponent(agentId)}/canvas/external-doc/import`,
+      {
+        method: "POST",
+        credentials: "include",
+        headers: withSpaceHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ app: input.app ?? "feishu", ...input }),
+      },
+    );
+    return (await res.json()) as LoomExternalDocImportResponse;
+  },
+
+  async publishDoc(
+    agentId: string,
+    input: {
+      app?: "feishu";
+      filePath: string;
+      title?: string;
+      mode?: "create" | "update";
+      targetDocUrl?: string;
+      coverImagePath?: string;
+      parentToken?: string;
+    },
+  ): Promise<LoomExternalDocPublishResponse> {
+    const res = await fetch(
+      `/api/loom/agents/${encodeURIComponent(agentId)}/canvas/external-doc/publish`,
+      {
+        method: "POST",
+        credentials: "include",
+        headers: withSpaceHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ app: input.app ?? "feishu", ...input }),
+      },
+    );
+    return (await res.json()) as LoomExternalDocPublishResponse;
   },
 };

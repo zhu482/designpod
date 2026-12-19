@@ -475,7 +475,7 @@ describe("All canvas card composers & silent submissions", () => {
   });
 
   it("Text card shows unified CanvasCardComposer on selection (even with legacy textEntryMode edit) and submits via canvasTextGeneration", async () => {
-    const textNode: CanvasBasicNode = {
+    const textNode = {
       id: "text-1",
       kind: "text",
       x: 0,
@@ -485,7 +485,7 @@ describe("All canvas card composers & silent submissions", () => {
       title: "文本",
       textEntryMode: "edit",
       textInstruction: "写一段赛博朋克城市开场",
-    };
+    } as CanvasBasicNode;
     const { onPatch } = await renderBasicNode(textNode);
 
     const starter = container.querySelector(".canvas-node-starter");
@@ -570,7 +570,9 @@ describe("All canvas card composers & silent submissions", () => {
     expect(onPatch).toHaveBeenCalledWith("sb-1", expect.objectContaining({ storyboardPrompt: "" }));
   });
 
-  async function renderSelectedImage(image: Partial<Parameters<typeof buildImageNode>[0]["image"]>) {
+  async function renderSelectedImage(
+    image: Partial<Parameters<typeof buildImageNode>[0]["image"]>,
+  ) {
     const onGenerate = vi.fn().mockResolvedValue(undefined);
     const onUploadReference = vi.fn(async (file: File) => ({ path: file.name }));
     const flowNode = buildImageNode({
@@ -658,7 +660,9 @@ describe("All canvas card composers & silent submissions", () => {
     });
     expect(paste.defaultPrevented).toBe(true);
     expect(onUploadReference).toHaveBeenCalledExactlyOnceWith(file);
-    expect(container.querySelector("[data-image-drop-target]")?.getAttribute("data-image-drop-target")).toBe("img-1");
+    expect(
+      container.querySelector("[data-image-drop-target]")?.getAttribute("data-image-drop-target"),
+    ).toBe("img-1");
   });
 
   it("Image follow-up card invokes direct image onGenerate (never main chat) and clears promptDraft", async () => {

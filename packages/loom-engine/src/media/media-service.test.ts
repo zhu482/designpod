@@ -534,7 +534,11 @@ describe("LoomMediaService multi-instance custom media APIs", () => {
             model: req.credentials.model,
             apiKey: req.credentials.apiKey,
           });
-          return { bytes: Buffer.from("mp4-bytes"), suggestedExt: ".mp4", providerNote: "custom-vid" };
+          return {
+            bytes: Buffer.from("mp4-bytes"),
+            suggestedExt: ".mp4",
+            providerNote: "custom-vid",
+          };
         },
         renderApiMusic: async (req) => {
           renderedCalls.push({
@@ -544,7 +548,11 @@ describe("LoomMediaService multi-instance custom media APIs", () => {
             model: req.credentials.model,
             apiKey: req.credentials.apiKey,
           });
-          return { bytes: Buffer.from("mp3-bytes"), suggestedExt: ".mp3", providerNote: "custom-mus" };
+          return {
+            bytes: Buffer.from("mp3-bytes"),
+            suggestedExt: ".mp3",
+            providerNote: "custom-mus",
+          };
         },
       });
       await service.init();
@@ -616,7 +624,9 @@ describe("LoomMediaService multi-instance custom media APIs", () => {
       expect(catalog.image.find((m) => m.id === "custom-image:gateway-a")?.label).toBe("flux-pro");
       expect(catalog.image.find((m) => m.id === "custom-image:gateway-b")?.label).toBe("flux-pro");
       expect(catalog.video.find((m) => m.id === "custom-video:vid-relay")?.label).toBe("sora-2");
-      expect(catalog.music?.find((m) => m.id === "custom-music:mus-relay")?.label).toBe("music-2.0");
+      expect(catalog.music?.find((m) => m.id === "custom-music:mus-relay")?.label).toBe(
+        "music-2.0",
+      );
 
       // 4. Generate routes to each distinct dynamic custom API with its own credentials & baseUrl.
       const imgTaskA = await service.generate({
@@ -803,6 +813,51 @@ describe("LoomMediaService multi-instance custom media APIs", () => {
       const done = await service.waitForTask(accepted.taskId, 5_000);
       expect(done.status).toBe("done");
       expect(attempts).toBe(2);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("cancels a running task via cancelTask and marks status cancelled", async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "loom-media-cancel-")));
+    const workspacesRoot = join(root, "workspaces");
+    mkdirSync(workspacesRoot, { recursive: true });
+    try {
+      const store = new LoomCanvasStore(() => workspacesRoot);
+      let releaseRender!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        releaseRender = resolve;
+      });
+      const service = new LoomMediaService(join(root, "data"), noopCipher, store, {
+        host: { registerSecretValue: () => undefined },
+        probeCli: async () => ({
+          codex: { available: true, message: "ok" },
+          grok: { available: false, message: "off" },
+        }),
+        renderCodexCli: async () => {
+          await gate;
+          return {
+            bytes: TINY_PNG,
+            suggestedExt: ".png",
+            providerNote: "mock-codex",
+          };
+        },
+      });
+
+      const accepted = await service.generate({
+        agentId: "spaceA::bot-cancel",
+        projectId: "proj-cancel",
+        surface: "image",
+        model: "codex-gpt-image-2",
+        prompt: "stormy coastline",
+        output: "outputs/images/coast.png",
+      });
+      const cancelled = await service.cancelTask("spaceA::bot-cancel", accepted.taskId, "en");
+      expect(cancelled).not.toBeNull();
+      expect(cancelled?.status).toBe("cancelled");
+      releaseRender();
+      const settled = await service.waitForTask(accepted.taskId, 5_000);
+      expect(settled.status).toBe("cancelled");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

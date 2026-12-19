@@ -1,26 +1,24 @@
-'use client';
+"use client";
 
-import React from 'react';
-import { Map as MapIcon, Maximize2, Minus } from 'lucide-react';
-import { emitLoomCanvasEvent, onLoomCanvasEvent } from '../platform/canvas-event-bus';
-import { useReactFlow, useStore, useStoreApi, type Node } from '@xyflow/react';
-import { useCanvasLocale } from '../platform/canvas-locale';
-import {
-  computeMiniMapGeometry,
-  miniMapPointToViewport,
-  type CanvasNodeBox,
-} from './canvas-power-ops';
-import type { BasicCanvasNodeData } from './BasicCanvasNode';
+import type { Node } from "@xyflow/react";
+import { useReactFlow, useStore, useStoreApi } from "@xyflow/react";
+import { Map as MapIcon, Maximize2, Minus } from "lucide-react";
+import React from "react";
+import { emitLoomCanvasEvent, onLoomCanvasEvent } from "../platform/canvas-event-bus";
+import { useCanvasLocale } from "../platform/canvas-locale";
+import type { BasicCanvasNodeData } from "./BasicCanvasNode";
+import type { CanvasNodeBox } from "./canvas-power-ops";
+import { computeMiniMapGeometry, miniMapPointToViewport } from "./canvas-power-ops";
 
-const MINIMAP_STORAGE_KEY = 'loom:canvas-minimap-open';
+const MINIMAP_STORAGE_KEY = "loom:canvas-minimap-open";
 const MAP_WIDTH = 196;
 const MAP_HEIGHT = 128;
 
 function readInitialMiniMapOpen(): boolean {
   try {
     const raw = window.localStorage?.getItem(MINIMAP_STORAGE_KEY);
-    if (raw === '0') return false;
-    if (raw === '1') return true;
+    if (raw === "0") return false;
+    if (raw === "1") return true;
   } catch {
     // Ignore storage errors
   }
@@ -28,21 +26,22 @@ function readInitialMiniMapOpen(): boolean {
 }
 
 function nodeMiniMapColor(node: Node): string {
-  if (node.selected) return 'var(--minimap-node-selected, #18181b)';
-  if (node.type === 'imageAsset' || node.type === 'workbenchCard') {
-    return 'var(--minimap-node-media, #94a3b8)';
+  if (node.selected) return "var(--minimap-node-selected, #18181b)";
+  if (node.type === "imageAsset" || node.type === "workbenchCard") {
+    return "var(--minimap-node-media, #94a3b8)";
   }
-  if (node.type === 'organizationGroup' || node.type === 'imageGroup' || node.type === 'workflowRunGroup') {
-    return 'var(--minimap-node-group, rgba(148, 163, 184, 0.28))';
+  if (node.type === "organizationGroup" || node.type === "imageGroup") {
+    return "var(--minimap-node-group, rgba(148, 163, 184, 0.28))";
   }
-  if (node.type === 'basicCanvas') {
+  if (node.type === "basicCanvas") {
     const kind = (node.data as BasicCanvasNodeData | undefined)?.node?.kind;
-    if (kind === 'video' || kind === 'clip') return 'var(--minimap-node-video, #7c8aa5)';
-    if (kind === 'page' || kind === 'browser' || kind === 'design-system') return 'var(--minimap-node-page, #8b9ab0)';
-    if (kind === 'sketch') return 'var(--minimap-node-sketch, #9aa5b1)';
-    if (kind === 'storyboard') return 'var(--minimap-node-storyboard, #71717a)';
+    if (kind === "video" || kind === "clip") return "var(--minimap-node-video, #7c8aa5)";
+    if (kind === "page" || kind === "browser" || kind === "design-system")
+      return "var(--minimap-node-page, #8b9ab0)";
+    if (kind === "sketch") return "var(--minimap-node-sketch, #9aa5b1)";
+    if (kind === "storyboard") return "var(--minimap-node-storyboard, #71717a)";
   }
-  return 'var(--minimap-node-default, #cbd5e1)';
+  return "var(--minimap-node-default, #cbd5e1)";
 }
 
 function resolveWorldBox(node: Node, byId: ReadonlyMap<string, Node>): CanvasNodeBox {
@@ -56,8 +55,14 @@ function resolveWorldBox(node: Node, byId: ReadonlyMap<string, Node>): CanvasNod
     y += cursor.position.y;
     cursor = cursor.parentId ? byId.get(cursor.parentId) : undefined;
   }
-  const width = node.measured?.width ?? (typeof node.width === 'number' ? node.width : undefined) ?? (typeof node.style?.width === 'number' ? node.style.width : 320);
-  const height = node.measured?.height ?? (typeof node.height === 'number' ? node.height : undefined) ?? (typeof node.style?.height === 'number' ? node.style.height : 220);
+  const width =
+    node.measured?.width ??
+    (typeof node.width === "number" ? node.width : undefined) ??
+    (typeof node.style?.width === "number" ? node.style.width : 320);
+  const height =
+    node.measured?.height ??
+    (typeof node.height === "number" ? node.height : undefined) ??
+    (typeof node.style?.height === "number" ? node.style.height : 220);
   return { id: node.id, x, y, width, height };
 }
 
@@ -76,8 +81,8 @@ const CanvasMiniMapExpanded = React.memo(function CanvasMiniMapExpanded({
 }) {
   const { setViewport } = useReactFlow();
   const storeApi = useStoreApi();
-  const flowWidth = useStore(state => state.width);
-  const flowHeight = useStore(state => state.height);
+  const flowWidth = useStore((state) => state.width);
+  const flowHeight = useStore((state) => state.height);
   const svgRef = React.useRef<SVGSVGElement | null>(null);
   const viewportRectRef = React.useRef<SVGRectElement | null>(null);
   const draggingRef = React.useRef(false);
@@ -86,14 +91,14 @@ const CanvasMiniMapExpanded = React.memo(function CanvasMiniMapExpanded({
   );
 
   const visibleNodes = React.useMemo(
-    () => nodes.filter(node => !node.hidden && node.type !== 'promptCard'),
+    () => nodes.filter((node) => !node.hidden && node.type !== "promptCard"),
     [nodes],
   );
 
-  const nodeById = React.useMemo(() => new Map(nodes.map(node => [node.id, node])), [nodes]);
+  const nodeById = React.useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
 
   const boxes = React.useMemo(
-    () => visibleNodes.map(node => resolveWorldBox(node, nodeById)),
+    () => visibleNodes.map((node) => resolveWorldBox(node, nodeById)),
     [nodeById, visibleNodes],
   );
 
@@ -149,10 +154,10 @@ const CanvasMiniMapExpanded = React.memo(function CanvasMiniMapExpanded({
       const ry = geo.offsetY + (vpWorldY - geo.worldMinY) * geo.scale;
       const rw = Math.max(10, vpWorldW * geo.scale);
       const rh = Math.max(8, vpWorldH * geo.scale);
-      rectEl.setAttribute('x', rx.toFixed(2));
-      rectEl.setAttribute('y', ry.toFixed(2));
-      rectEl.setAttribute('width', rw.toFixed(2));
-      rectEl.setAttribute('height', rh.toFixed(2));
+      rectEl.setAttribute("x", rx.toFixed(2));
+      rectEl.setAttribute("y", ry.toFixed(2));
+      rectEl.setAttribute("width", rw.toFixed(2));
+      rectEl.setAttribute("height", rh.toFixed(2));
     };
 
     const unsub = storeApi.subscribe((state) => {
@@ -198,9 +203,9 @@ const CanvasMiniMapExpanded = React.memo(function CanvasMiniMapExpanded({
   return (
     <aside
       className="canvas-minimap-dock nodrag nopan"
-      aria-label={isChinese ? '画布小地图' : 'Canvas minimap'}
-      onPointerDown={event => event.stopPropagation()}
-      onWheel={event => event.stopPropagation()}
+      aria-label={isChinese ? "画布小地图" : "Canvas minimap"}
+      onPointerDown={(event) => event.stopPropagation()}
+      onWheel={(event) => event.stopPropagation()}
     >
       <div className="canvas-minimap-head">
         <span className="canvas-minimap-title">
@@ -210,8 +215,8 @@ const CanvasMiniMapExpanded = React.memo(function CanvasMiniMapExpanded({
           <button
             type="button"
             className="canvas-minimap-icon-btn"
-            title={isChinese ? '适配全览 (⇧1)' : 'Fit view (⇧1)'}
-            aria-label={isChinese ? '适配全览' : 'Fit view'}
+            title={isChinese ? "适配全览 (⇧1)" : "Fit view (⇧1)"}
+            aria-label={isChinese ? "适配全览" : "Fit view"}
             onClick={onFitView}
           >
             <Maximize2 size={12} strokeWidth={1.75} aria-hidden="true" />
@@ -219,8 +224,8 @@ const CanvasMiniMapExpanded = React.memo(function CanvasMiniMapExpanded({
           <button
             type="button"
             className="canvas-minimap-icon-btn"
-            title={isChinese ? '收起小地图' : 'Hide minimap'}
-            aria-label={isChinese ? '收起小地图' : 'Hide minimap'}
+            title={isChinese ? "收起小地图" : "Hide minimap"}
+            aria-label={isChinese ? "收起小地图" : "Hide minimap"}
             onClick={onCollapse}
           >
             <Minus size={12} strokeWidth={1.75} aria-hidden="true" />
@@ -232,18 +237,18 @@ const CanvasMiniMapExpanded = React.memo(function CanvasMiniMapExpanded({
         ref={svgRef}
         className="canvas-minimap-svg"
         viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
-        onPointerDown={event => {
+        onPointerDown={(event) => {
           event.preventDefault();
           event.stopPropagation();
           draggingRef.current = true;
           event.currentTarget.setPointerCapture(event.pointerId);
           panToClientPoint(event.clientX, event.clientY);
         }}
-        onPointerMove={event => {
+        onPointerMove={(event) => {
           if (!draggingRef.current) return;
           panToClientPoint(event.clientX, event.clientY);
         }}
-        onPointerUp={event => {
+        onPointerUp={(event) => {
           draggingRef.current = false;
           if (event.currentTarget.hasPointerCapture(event.pointerId)) {
             event.currentTarget.releasePointerCapture(event.pointerId);
@@ -256,7 +261,7 @@ const CanvasMiniMapExpanded = React.memo(function CanvasMiniMapExpanded({
         {geometry.nodes.map((rect, index) => {
           const node = visibleNodes[index];
           if (!node) return null;
-          const isGroup = node.type === 'organizationGroup' || node.type === 'imageGroup' || node.type === 'workflowRunGroup';
+          const isGroup = node.type === "organizationGroup" || node.type === "imageGroup";
           const isLocked = Boolean(lockedIds?.has(node.id));
           return (
             <rect
@@ -267,9 +272,9 @@ const CanvasMiniMapExpanded = React.memo(function CanvasMiniMapExpanded({
               height={rect.height}
               rx={isGroup ? 3 : 2}
               fill={nodeMiniMapColor(node)}
-              stroke={isGroup ? 'var(--border-default, #d4d4d8)' : isLocked ? '#f59e0b' : 'none'}
+              stroke={isGroup ? "var(--border-default, #d4d4d8)" : isLocked ? "#f59e0b" : "none"}
               strokeWidth={isGroup || isLocked ? 0.9 : 0}
-              strokeDasharray={isGroup ? '2 2' : undefined}
+              strokeDasharray={isGroup ? "2 2" : undefined}
             />
           );
         })}
@@ -302,38 +307,41 @@ export const CanvasMiniMap = React.memo(function CanvasMiniMap({
   onOpenChange?: (open: boolean) => void;
 }) {
   const locale = useCanvasLocale();
-  const isChinese = locale !== 'en';
+  const isChinese = locale !== "en";
   const [open, setOpen] = React.useState<boolean>(() => readInitialMiniMapOpen());
   const isControlled = controlledOpen !== undefined;
   const isOpen = isControlled ? controlledOpen : open;
 
-  const toggleOpen = React.useCallback((next: boolean) => {
-    if (isControlled) {
-      onOpenChange?.(next);
-      return;
-    }
-    setOpen(next);
-    try {
-      window.localStorage?.setItem(MINIMAP_STORAGE_KEY, next ? '1' : '0');
-    } catch {
-      // Ignore storage errors
-    }
-  }, [isControlled, onOpenChange]);
+  const toggleOpen = React.useCallback(
+    (next: boolean) => {
+      if (isControlled) {
+        onOpenChange?.(next);
+        return;
+      }
+      setOpen(next);
+      try {
+        window.localStorage?.setItem(MINIMAP_STORAGE_KEY, next ? "1" : "0");
+      } catch {
+        // Ignore storage errors
+      }
+    },
+    [isControlled, onOpenChange],
+  );
 
   const handleCollapse = React.useCallback(() => toggleOpen(false), [toggleOpen]);
 
   React.useEffect(() => {
     if (isControlled) return;
-    emitLoomCanvasEvent('loom:canvas-minimap-state', { open });
+    emitLoomCanvasEvent("loom:canvas-minimap-state", { open });
   }, [isControlled, open]);
 
   React.useEffect(() => {
     if (isControlled) return;
-    return onLoomCanvasEvent('loom:canvas-toggle-minimap', () => {
-      setOpen(prev => {
+    return onLoomCanvasEvent("loom:canvas-toggle-minimap", () => {
+      setOpen((prev) => {
         const next = !prev;
         try {
-          window.localStorage?.setItem(MINIMAP_STORAGE_KEY, next ? '1' : '0');
+          window.localStorage?.setItem(MINIMAP_STORAGE_KEY, next ? "1" : "0");
         } catch {
           // Ignore storage errors
         }
@@ -344,16 +352,19 @@ export const CanvasMiniMap = React.memo(function CanvasMiniMap({
 
   if (!isOpen) {
     return (
-      <div className="canvas-minimap-dock is-collapsed nodrag nopan" onPointerDown={event => event.stopPropagation()}>
+      <div
+        className="canvas-minimap-dock is-collapsed nodrag nopan"
+        onPointerDown={(event) => event.stopPropagation()}
+      >
         <button
           type="button"
           className="canvas-minimap-toggle-pill"
-          title={isChinese ? '展开小地图' : 'Show minimap'}
-          aria-label={isChinese ? '展开小地图' : 'Show minimap'}
+          title={isChinese ? "展开小地图" : "Show minimap"}
+          aria-label={isChinese ? "展开小地图" : "Show minimap"}
           onClick={() => toggleOpen(true)}
         >
           <MapIcon size={14} strokeWidth={1.75} aria-hidden="true" />
-          <span>{isChinese ? '小地图' : 'Map'}</span>
+          <span>{isChinese ? "小地图" : "Map"}</span>
         </button>
       </div>
     );

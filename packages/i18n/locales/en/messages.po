@@ -24087,3 +24087,379 @@ msgstr "Topic (optional)"
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
 msgid "e.g., Ratio & framing, visual texture, layout density"
 msgstr "e.g., Ratio & framing, visual texture, layout density"
+
+#: apps/web/src/pages/shell/loom/library/LibrarySidebar.tsx
+msgid "Unorganized"
+msgstr "Unorganized"
+
+#: apps/web/src/pages/shell/loom/LoomLibraryView.tsx
+msgid "Load more ({remainingCount})"
+msgstr "Load more ({remainingCount})"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Preset"
+msgstr "Preset"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Viewport"
+msgstr "Viewport"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Target viewport"
+msgstr "Target viewport"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Tone"
+msgstr "Tone"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Color tone"
+msgstr "Color tone"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Matched brand assets"
+msgstr "Matched brand assets"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Add note"
+msgstr "Add note"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Generate with direction"
+msgstr "Generate with direction"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Starting generation…"
+msgstr "Starting generation…"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Direction locked and generating"
+msgstr "Direction locked and generating"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Preflight skipped"
+msgstr "Preflight skipped"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Skipped preflight"
+msgstr "Skipped preflight"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Interactive design card"
+msgstr "Interactive design card"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Optional adjustment (for example: emphasize pricing or keep hero minimal)"
+msgstr "Optional adjustment (for example: emphasize pricing or keep hero minimal)"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Pacing"
+msgstr "Pacing"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Deck pacing"
+msgstr "Deck pacing"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Keynote"
+msgstr "Keynote"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Reading"
+msgstr "Reading"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Slide count"
+msgstr "Slide count"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "slides"
+msgstr "slides"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Aspect"
+msgstr "Aspect"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Aspect ratio"
+msgstr "Aspect ratio"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Count"
+msgstr "Count"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Image count"
+msgstr "Image count"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "imgs"
+msgstr "imgs"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Edit titles or reorder before generating"
+msgstr "Edit titles or reorder before generating"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Generate from outline"
+msgstr "Generate from outline"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Outline locked and generating"
+msgstr "Outline locked and generating"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "{0} pages locked"
+msgstr "{0} pages locked"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Toggle page {0}"
+msgstr "Toggle page {0}"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Page {0} title"
+msgstr "Page {0} title"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Move page {0} up"
+msgstr "Move page {0} up"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "Move page {0} down"
+msgstr "Move page {0} down"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "App UI"
+msgstr "App UI"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "{pptSlides} slides"
+msgstr "{pptSlides} slides"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "{imageCount} imgs"
+msgstr "{imageCount} imgs"
+
+#: apps/web/src/components/messages/OpenUiBlockCard.tsx
+msgid "{0} brand assets"
+msgstr "{0} brand assets"
+
+#: apps/web/src/components/messages/AskCard.tsx
+msgid "Editable outline"
+msgstr "Editable outline"
+
+#: apps/web/src/components/messages/AskCard.tsx
+msgid "Add page"
+msgstr "Add page"
+
+#: apps/web/src/components/messages/AskCard.tsx
+msgid "New section"
+msgstr "New section"
+
+#: apps/web/src/components/messages/AskCard.tsx
+msgid "Confirm outline"
+msgstr "Confirm outline"
+
+#: apps/web/src/components/messages/ask-multimodal.ts
+msgid ""
+"Confirmed outline:\n"
+"{outlineLines}"
+msgstr ""
+"Confirmed outline:\n"
+"{outlineLines}"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Context window and session stats"
+msgstr "Context window and session stats"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Context window"
+msgstr "Context window"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Session stats"
+msgstr "Session stats"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Used {usedPct}%"
+msgstr "Used {usedPct}%"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Context window usage"
+msgstr "Context window usage"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Messages"
+msgstr "Messages"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "System prompt"
+msgstr "System prompt"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "System tools"
+msgstr "System tools"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Rules & memory"
+msgstr "Rules & memory"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Subagents"
+msgstr "Subagents"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "MCP tools"
+msgstr "MCP tools"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Remaining"
+msgstr "Remaining"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Cached context"
+msgstr "Cached context"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "New input this step"
+msgstr "New input this step"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "No context usage recorded yet"
+msgstr "No context usage recorded yet"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "No session stats recorded yet"
+msgstr "No session stats recorded yet"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Turns / Steps"
+msgstr "Turns / Steps"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Active model"
+msgstr "Active model"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Total tokens"
+msgstr "Total tokens"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "API est. cost"
+msgstr "API est. cost"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Average speed"
+msgstr "Average speed"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Peak speed"
+msgstr "Peak speed"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Latest speed"
+msgstr "Latest speed"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Recent throughput & cache"
+msgstr "Recent throughput & cache"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Last {stepCount} avg {avgLabel}"
+msgstr "Last {stepCount} avg {avgLabel}"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Recent throughput and cache hit chart"
+msgstr "Recent throughput and cache hit chart"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Speed (tok/s)"
+msgstr "Speed (tok/s)"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Cache hit (%)"
+msgstr "Cache hit (%)"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Streaming"
+msgstr "Streaming"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Batch"
+msgstr "Batch"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Cache hit"
+msgstr "Cache hit"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "More stats"
+msgstr "More stats"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Model time"
+msgstr "Model time"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Tool time"
+msgstr "Tool time"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "First token latency"
+msgstr "First token latency"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "m"
+msgstr "m"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "s"
+msgstr "s"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "ms"
+msgstr "ms"
+
+#: apps/web/src/pages/shell/composer/composer.tsx
+msgid "Share an idea with {activeName}, type @ to reference or / for commands"
+msgstr "Share an idea with {activeName}, type @ to reference or / for commands"
+
+#: apps/web/src/pages/shell/composer/composer.tsx
+msgid "Share an idea, type @ to reference or / for commands"
+msgstr "Share an idea, type @ to reference or / for commands"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Used"
+msgstr "Used"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Current step input"
+msgstr "Current step input"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "{reusePct}% cached"
+msgstr "{reusePct}% cached"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Current model"
+msgstr "Current model"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Est. cost"
+msgstr "Est. cost"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Avg {avgLabel}"
+msgstr "Avg {avgLabel}"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Speed"
+msgstr "Speed"
+
+#: apps/web/src/pages/shell/composer/composer-telemetry-popover.tsx
+msgid "Cache hit rate"
+msgstr "Cache hit rate"
+
+#: apps/web/src/components/messages/AskOutlineEditor.tsx
+msgid "Empty titles are skipped"
+msgstr "Empty titles are skipped"

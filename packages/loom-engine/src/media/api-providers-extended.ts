@@ -4,11 +4,21 @@ import type {
   LoomMediaReferenceMediaItem,
   LoomMediaVideoMode,
 } from "@designpod/canvas-contracts/ipc";
-import { getBaseCustomMediaProviderId, isCustomMediaProviderId } from "@designpod/canvas-contracts/ipc";
+import {
+  getBaseCustomMediaProviderId,
+  isCustomMediaProviderId,
+} from "@designpod/canvas-contracts/ipc";
 import type { DynamicRecord } from "../fs-utils.js";
 import { isDynamicRecord } from "../fs-utils.js";
 import { pickLoomText } from "../locale-utils.js";
 import type { ResolvedProviderCredentials } from "./config-store.js";
+import { sniffImageExt } from "./media-sniff.js";
+import {
+  assertSafeMediaDownloadUrl,
+  headersForSameOrigin,
+  readBoundedResponseBytes,
+  safeFetchMedia,
+} from "./media-url-guard.js";
 import { resolveImageDimensions } from "./models.js";
 
 export interface ReferenceImageInput {
@@ -47,10 +57,13 @@ export interface ApiVideoRenderRequest {
   readonly aspect?: string | undefined;
   readonly resolution?: string | undefined;
   readonly length?: number | undefined;
+  readonly generateAudio?: boolean | undefined;
   readonly referenceImages?: readonly ReferenceImageInput[] | undefined;
   readonly imageUrls?: readonly string[] | undefined;
   readonly referenceMedia?: readonly LoomMediaReferenceMediaItem[] | undefined;
   readonly onProgress?: ((message: string) => void) | undefined;
+  readonly onProviderTaskId?: ((providerTaskId: string) => void) | undefined;
+  readonly signal?: AbortSignal | undefined;
   readonly pollIntervalMs?: number | undefined;
   readonly maxPollMs?: number | undefined;
   readonly fetchImpl?: FetchLike | undefined;
@@ -75,9 +88,19 @@ export const MUSIC_REQUEST_TIMEOUT_MS = 300_000;
 export const DEFAULT_POLL_INTERVAL_MS = 4_000;
 export const TEST_REQUEST_TIMEOUT_MS = 15_000;
 
-export function sleep(ms: number): Promise<void> {
-  if (ms <= 0) return Promise.resolve();
-  return new Promise((resolve) => setTimeout(resolve, ms));
+export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  if (ms <= 0 || signal?.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
 }
 
 export function truncate(text: string, maxLen: number): string {
@@ -85,33 +108,7 @@ export function truncate(text: string, maxLen: number): string {
   return clean.length > maxLen ? `${clean.slice(0, maxLen)}…` : clean;
 }
 
-export function sniffImageExt(bytes: Buffer): ".jpg" | ".png" | ".webp" {
-  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)
-    return ".jpg";
-  if (
-    bytes.length >= 8 &&
-    bytes[0] === 0x89 &&
-    bytes[1] === 0x50 &&
-    bytes[2] === 0x4e &&
-    bytes[3] === 0x47
-  ) {
-    return ".png";
-  }
-  if (
-    bytes.length >= 12 &&
-    bytes[0] === 0x52 &&
-    bytes[1] === 0x49 &&
-    bytes[2] === 0x46 &&
-    bytes[3] === 0x46 &&
-    bytes[8] === 0x57 &&
-    bytes[9] === 0x45 &&
-    bytes[10] === 0x42 &&
-    bytes[11] === 0x50
-  ) {
-    return ".webp";
-  }
-  return ".png";
-}
+export { sniffImageExt };
 
 export function sniffAudioExt(bytes: Buffer): ".mp3" | ".wav" | ".flac" | ".ogg" {
   if (
@@ -169,7 +166,11 @@ export async function fetchWithRetry(
       if (!isTransientStatus(response.status) || attempt === maxAttempts) {
         return response;
       }
-      await response.arrayBuffer().catch(() => undefined);
+      try {
+        await response.body?.cancel?.();
+      } catch {
+        // Ignore stream cancellation errors when discarding retryable responses.
+      }
     } catch (error) {
       lastError = error;
       if (attempt === maxAttempts) throw error;
@@ -234,6 +235,7 @@ export async function downloadBinary(
   headers?: Record<string, string>,
   timeoutMs = VIDEO_REQUEST_TIMEOUT_MS,
   locale?: string | null,
+  trustedCredentialOrigin?: string,
 ): Promise<Buffer> {
   if (url.startsWith("data:")) {
     const commaIdx = url.indexOf(",");
@@ -242,8 +244,9 @@ export async function downloadBinary(
       if (bytes.length > 0) return bytes;
     }
   }
-  const resp = await fetchImpl(url, {
-    ...(headers ? { headers } : {}),
+  const resp = await safeFetchMedia(fetchImpl, url, {
+    headers,
+    trustedCredentialOrigin,
     signal: AbortSignal.timeout(timeoutMs),
   });
   if (!resp.ok) {
@@ -255,7 +258,7 @@ export async function downloadBinary(
       ),
     );
   }
-  const bytes = Buffer.from(await resp.arrayBuffer());
+  const bytes = await readBoundedResponseBytes(resp, tag);
   if (bytes.length === 0) {
     throw new Error(pickLoomText(locale, `${tag} 返回了空文件`, `${tag} returned an empty file`));
   }
@@ -400,10 +403,17 @@ async function pollLoop<T>(opts: {
   pollIntervalMs: number;
   check: (elapsedSec: number) => Promise<T | null>;
   timeoutMessage: string;
+  signal?: AbortSignal | undefined;
 }): Promise<T> {
   const startedAt = Date.now();
   while (Date.now() - startedAt < opts.maxMs) {
-    await sleep(opts.pollIntervalMs);
+    if (opts.signal?.aborted) {
+      throw new Error("Video generation cancelled.");
+    }
+    await sleep(opts.pollIntervalMs, opts.signal);
+    if (opts.signal?.aborted) {
+      throw new Error("Video generation cancelled.");
+    }
     const elapsedSec = Math.round((Date.now() - startedAt) / 1000);
     const done = await opts.check(elapsedSec);
     if (done !== null) return done;
@@ -450,6 +460,7 @@ async function runFalQueueTask(opts: {
   maxMs: number;
   onProgress?: ((message: string) => void) | undefined;
   locale?: string | null | undefined;
+  signal?: AbortSignal | undefined;
 }): Promise<DynamicRecord> {
   const base = opts.baseUrl.replace(/\/+$/, "");
   const headers = {
@@ -496,6 +507,15 @@ async function runFalQueueTask(opts: {
     );
   }
 
+  const safeStatusUrl = assertSafeMediaDownloadUrl(resolvedStatusUrl).toString();
+  const safeResponseUrl = assertSafeMediaDownloadUrl(resolvedResponseUrl).toString();
+  const statusHeaders = headersForSameOrigin(safeStatusUrl, base, {
+    authorization: `Key ${opts.apiKey}`,
+  });
+  const responseHeaders = headersForSameOrigin(safeResponseUrl, base, {
+    authorization: `Key ${opts.apiKey}`,
+  });
+
   opts.onProgress?.(
     pickLoomText(
       opts.locale,
@@ -506,6 +526,7 @@ async function runFalQueueTask(opts: {
   return pollLoop({
     maxMs: opts.maxMs,
     pollIntervalMs: opts.pollIntervalMs,
+    signal: opts.signal,
     timeoutMessage: pickLoomText(
       opts.locale,
       `FAL.ai 任务超时 (${opts.endpoint})`,
@@ -514,10 +535,10 @@ async function runFalQueueTask(opts: {
     check: async (elapsedSec) => {
       const statusResp = await fetchWithRetry(
         opts.fetchImpl,
-        resolvedStatusUrl,
+        safeStatusUrl,
         {
           method: "GET",
-          headers: { authorization: `Key ${opts.apiKey}` },
+          ...(statusHeaders ? { headers: statusHeaders } : {}),
           signal: AbortSignal.timeout(VIDEO_REQUEST_TIMEOUT_MS),
         },
         3,
@@ -535,10 +556,10 @@ async function runFalQueueTask(opts: {
       if (status === "COMPLETED") {
         const resResp = await fetchWithRetry(
           opts.fetchImpl,
-          resolvedResponseUrl,
+          safeResponseUrl,
           {
             method: "GET",
-            headers: { authorization: `Key ${opts.apiKey}` },
+            ...(responseHeaders ? { headers: responseHeaders } : {}),
             signal: AbortSignal.timeout(VIDEO_REQUEST_TIMEOUT_MS),
           },
           3,
@@ -653,6 +674,7 @@ export async function renderFalVideo(req: ApiVideoRenderRequest): Promise<ApiIma
     baseUrl,
     endpoint,
     input,
+    signal: req.signal,
     pollIntervalMs: req.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS,
     maxMs: req.maxPollMs ?? 12 * 60 * 1000,
     onProgress: req.onProgress,
@@ -765,6 +787,7 @@ async function runReplicatePrediction(opts: {
   maxMs: number;
   onProgress?: ((message: string) => void) | undefined;
   locale?: string | null | undefined;
+  signal?: AbortSignal | undefined;
 }): Promise<unknown> {
   const base = opts.baseUrl.replace(/\/+$/, "");
   const parts = opts.slug.split("/").filter(Boolean);
@@ -821,6 +844,11 @@ async function runReplicatePrediction(opts: {
     );
   }
 
+  const safePollUrl = assertSafeMediaDownloadUrl(pollUrl).toString();
+  const pollHeaders = headersForSameOrigin(safePollUrl, base, {
+    authorization: `Bearer ${opts.apiKey}`,
+  });
+
   opts.onProgress?.(
     pickLoomText(
       opts.locale,
@@ -831,6 +859,7 @@ async function runReplicatePrediction(opts: {
   return pollLoop({
     maxMs: opts.maxMs,
     pollIntervalMs: opts.pollIntervalMs,
+    signal: opts.signal,
     timeoutMessage: pickLoomText(
       opts.locale,
       `Replicate 任务超时 (${opts.slug})`,
@@ -839,10 +868,10 @@ async function runReplicatePrediction(opts: {
     check: async (elapsedSec) => {
       const pollResp = await fetchWithRetry(
         opts.fetchImpl,
-        pollUrl,
+        safePollUrl,
         {
           method: "GET",
-          headers: { authorization: `Bearer ${opts.apiKey}` },
+          ...(pollHeaders ? { headers: pollHeaders } : {}),
           signal: AbortSignal.timeout(VIDEO_REQUEST_TIMEOUT_MS),
         },
         3,
@@ -955,6 +984,7 @@ export async function renderReplicateVideo(
     baseUrl,
     slug,
     input,
+    signal: req.signal,
     pollIntervalMs: req.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS,
     maxMs: req.maxPollMs ?? 12 * 60 * 1000,
     onProgress: req.onProgress,
@@ -1169,15 +1199,22 @@ export async function renderKlingVideo(req: ApiVideoRenderRequest): Promise<ApiI
   const duration = Math.round(req.length || 5) >= 8 ? "10" : "5";
   const aspectRatio = normalizeStandardAspect(req.aspect, "16:9");
 
+  const stripDataUrlPrefix = (raw: string): string => {
+    const match = /^data:image\/[^;]+;base64,(.+)$/i.exec(raw);
+    return match?.[1] ?? raw;
+  };
   const body: Record<string, unknown> = {
     model_name: wireModel,
     prompt: req.prompt.trim() || "A short cinematic clip.",
     duration,
     aspect_ratio: aspectRatio,
     mode: req.resolution === "1080p" ? "pro" : "std",
+    ...(typeof req.generateAudio === "boolean" && wireModel.startsWith("kling-v2-6")
+      ? { sound: req.generateAudio ? "on" : "off" }
+      : {}),
   };
-  if (frames[0]) body.image = frames[0];
-  if (frames[1]) body.image_tail = frames[1];
+  if (frames[0]) body.image = stripDataUrlPrefix(frames[0]);
+  if (frames[1]) body.image_tail = stripDataUrlPrefix(frames[1]);
 
   const submitResp = await fetchWithRetry(
     fetchImpl,
@@ -1217,6 +1254,7 @@ export async function renderKlingVideo(req: ApiVideoRenderRequest): Promise<ApiI
   const videoUrl = await pollLoop({
     maxMs: req.maxPollMs ?? 12 * 60 * 1000,
     pollIntervalMs: req.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS,
+    signal: req.signal,
     timeoutMessage: pickLoomText(
       req.locale,
       "可灵视频生成超时",
@@ -1287,10 +1325,12 @@ async function pollDashScopeTask(
   pollIntervalMs: number,
   onProgress?: (msg: string) => void,
   locale?: string | null,
+  signal?: AbortSignal,
 ): Promise<DynamicRecord> {
   return pollLoop({
     maxMs,
     pollIntervalMs,
+    signal,
     timeoutMessage: pickLoomText(
       locale,
       `百炼异步任务超时 (${taskId})`,
@@ -1503,6 +1543,7 @@ export async function renderDashScopeVideo(
     req.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS,
     req.onProgress,
     req.locale,
+    req.signal,
   );
   const videoUrl = firstStringUrl(output.video_url) || firstStringUrl(output.results);
   if (!videoUrl) {
@@ -1663,6 +1704,7 @@ export async function renderSiliconFlowVideo(
   const videoUrl = await pollLoop({
     maxMs: req.maxPollMs ?? 12 * 60 * 1000,
     pollIntervalMs: req.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS,
+    signal: req.signal,
     timeoutMessage: pickLoomText(
       req.locale,
       "硅基流动视频生成超时",
@@ -1769,6 +1811,8 @@ export async function renderBflImage(req: ApiImageRenderRequest): Promise<ApiIma
     );
   }
 
+  const safePollingUrl = assertSafeMediaDownloadUrl(pollingUrl).toString();
+  const bflPollHeaders = headersForSameOrigin(safePollingUrl, baseUrl, { "x-key": apiKey });
   const sampleUrl = await pollLoop({
     maxMs: IMAGE_REQUEST_TIMEOUT_MS,
     pollIntervalMs: 1_200,
@@ -1776,10 +1820,10 @@ export async function renderBflImage(req: ApiImageRenderRequest): Promise<ApiIma
     check: async () => {
       const pollResp = await fetchWithRetry(
         fetchImpl,
-        pollingUrl,
+        safePollingUrl,
         {
           method: "GET",
-          headers: { "x-key": apiKey },
+          ...(bflPollHeaders ? { headers: bflPollHeaders } : {}),
         },
         3,
         req.locale,
@@ -2398,6 +2442,7 @@ export async function renderViduVideo(req: ApiVideoRenderRequest): Promise<ApiIm
   const videoUrl = await pollLoop({
     maxMs: req.maxPollMs ?? 12 * 60 * 1000,
     pollIntervalMs: req.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS,
+    signal: req.signal,
     timeoutMessage: pickLoomText(
       req.locale,
       "Vidu 视频生成超时",
@@ -2509,6 +2554,7 @@ export async function renderOpenAIVideo(req: ApiVideoRenderRequest): Promise<Api
   await pollLoop({
     maxMs: req.maxPollMs ?? 12 * 60 * 1000,
     pollIntervalMs: req.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS,
+    signal: req.signal,
     timeoutMessage: pickLoomText(
       req.locale,
       "OpenAI Sora 视频生成超时",
@@ -2644,10 +2690,10 @@ export async function renderGeminiVideo(req: ApiVideoRenderRequest): Promise<Api
     );
   }
   const fetchImpl = fetchImplSafe(req.fetchImpl);
-  const baseUrl = (req.credentials.baseUrl || "https://generativelanguage.googleapis.com").replace(
-    /\/+$/,
-    "",
-  );
+  const baseUrl = (req.credentials.baseUrl || "https://generativelanguage.googleapis.com")
+    .trim()
+    .replace(/\/+$/, "")
+    .replace(/\/v1beta(?:\/models(?:\/[^/?#]+)?)?$/i, "");
   const wireModel = (req.model.id || "veo-3.1-generate-preview").trim();
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (usesGoogleKeyHeader(baseUrl)) headers["x-goog-api-key"] = apiKey;
@@ -2657,8 +2703,21 @@ export async function renderGeminiVideo(req: ApiVideoRenderRequest): Promise<Api
   const instance: Record<string, unknown> = {
     prompt: req.prompt.trim() || "A short cinematic clip.",
   };
-  if (frames[0]) instance.image = { imageUrl: frames[0] };
+  if (frames[0]) {
+    const dataUrlMatch = /^data:([^;,]+);base64,(.+)$/i.exec(frames[0]);
+    if (dataUrlMatch) {
+      instance.image = {
+        bytesBase64Encoded: dataUrlMatch[2],
+        mimeType: dataUrlMatch[1],
+      };
+    } else {
+      instance.image = { imageUrl: frames[0] };
+    }
+  }
 
+  const rawLength = Math.round(req.length || 8);
+  const veoDuration = rawLength <= 4 ? 4 : rawLength <= 6 ? 6 : 8;
+  const veoAspect = req.aspect === "9:16" ? "9:16" : "16:9";
   const submitResp = await fetchWithRetry(
     fetchImpl,
     `${baseUrl}/v1beta/models/${encodeURIComponent(wireModel)}:predictLongRunning`,
@@ -2668,8 +2727,12 @@ export async function renderGeminiVideo(req: ApiVideoRenderRequest): Promise<Api
       body: JSON.stringify({
         instances: [instance],
         parameters: {
-          aspectRatio: normalizeStandardAspect(req.aspect, "16:9"),
-          durationSeconds: Math.round(req.length || 5) >= 8 ? 8 : 5,
+          aspectRatio: veoAspect,
+          durationSeconds: veoDuration,
+          ...(req.resolution === "720p" || req.resolution === "1080p"
+            ? { resolution: req.resolution }
+            : {}),
+          ...(typeof req.generateAudio === "boolean" ? { generateAudio: req.generateAudio } : {}),
         },
       }),
       signal: AbortSignal.timeout(VIDEO_REQUEST_TIMEOUT_MS),
@@ -2699,6 +2762,7 @@ export async function renderGeminiVideo(req: ApiVideoRenderRequest): Promise<Api
   const videoUri = await pollLoop({
     maxMs: req.maxPollMs ?? 12 * 60 * 1000,
     pollIntervalMs: req.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS,
+    signal: req.signal,
     timeoutMessage: pickLoomText(
       req.locale,
       "Google Veo 视频生成超时",
@@ -2749,6 +2813,7 @@ export async function renderGeminiVideo(req: ApiVideoRenderRequest): Promise<Api
 
   const dlHeaders: Record<string, string> = {};
   if (usesGoogleKeyHeader(baseUrl)) dlHeaders["x-goog-api-key"] = apiKey;
+  else dlHeaders.authorization = `Bearer ${apiKey}`;
   const bytes = await downloadBinary(
     fetchImpl,
     videoUri,
@@ -2756,6 +2821,7 @@ export async function renderGeminiVideo(req: ApiVideoRenderRequest): Promise<Api
     dlHeaders,
     VIDEO_REQUEST_TIMEOUT_MS,
     req.locale,
+    baseUrl,
   );
   return {
     bytes,
@@ -2883,6 +2949,7 @@ export async function renderMiniMaxVideo(
   const fileId = await pollLoop({
     maxMs: req.maxPollMs ?? 12 * 60 * 1000,
     pollIntervalMs: req.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS,
+    signal: req.signal,
     timeoutMessage: pickLoomText(
       req.locale,
       "MiniMax 视频生成超时",
@@ -3082,7 +3149,7 @@ export async function renderElevenLabsMusic(
     const errText = truncate(await resp.text().catch(() => ""), 220);
     throw new Error(`elevenlabs HTTP ${resp.status}: ${errText}`);
   }
-  const bytes = Buffer.from(await resp.arrayBuffer());
+  const bytes = await readBoundedResponseBytes(resp, "elevenlabs-music");
   if (bytes.length === 0) {
     throw new Error(
       pickLoomText(
@@ -3286,6 +3353,7 @@ export async function renderCustomVideo(req: ApiVideoRenderRequest): Promise<Api
       headers,
       VIDEO_REQUEST_TIMEOUT_MS,
       req.locale,
+      baseUrl,
     );
     return {
       bytes,
@@ -3303,14 +3371,21 @@ export async function renderCustomVideo(req: ApiVideoRenderRequest): Promise<Api
       ),
     );
   }
-  const pollUrl =
+  const rawPollUrl =
     typeof submitData.polling_url === "string" && submitData.polling_url
       ? submitData.polling_url
       : `${baseUrl}/videos/${encodeURIComponent(jobId)}`;
+  const pollUrl = assertSafeMediaDownloadUrl(rawPollUrl).toString();
+  const pollHeaders = headersForSameOrigin(
+    pollUrl,
+    baseUrl,
+    req.credentials.apiKey ? { authorization: `Bearer ${req.credentials.apiKey}` } : undefined,
+  );
 
   const videoUrl = await pollLoop({
     maxMs: req.maxPollMs ?? 12 * 60 * 1000,
     pollIntervalMs: req.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS,
+    signal: req.signal,
     timeoutMessage: pickLoomText(
       req.locale,
       "自定义视频生成超时",
@@ -3322,9 +3397,7 @@ export async function renderCustomVideo(req: ApiVideoRenderRequest): Promise<Api
         pollUrl,
         {
           method: "GET",
-          headers: req.credentials.apiKey
-            ? { authorization: `Bearer ${req.credentials.apiKey}` }
-            : {},
+          headers: pollHeaders ?? {},
           signal: AbortSignal.timeout(VIDEO_REQUEST_TIMEOUT_MS),
         },
         3,
@@ -3367,6 +3440,7 @@ export async function renderCustomVideo(req: ApiVideoRenderRequest): Promise<Api
     req.credentials.apiKey ? { authorization: `Bearer ${req.credentials.apiKey}` } : undefined,
     VIDEO_REQUEST_TIMEOUT_MS,
     req.locale,
+    baseUrl,
   );
   return {
     bytes,
@@ -3423,7 +3497,7 @@ export async function renderCustomMusic(req: ApiMusicRenderRequest): Promise<Api
   }
   const ct = (resp.headers.get("content-type") ?? "").toLowerCase();
   if (ct.startsWith("audio/") || ct === "application/octet-stream") {
-    const bytes = Buffer.from(await resp.arrayBuffer());
+    const bytes = await readBoundedResponseBytes(resp, "custom-music");
     if (bytes.length === 0) {
       throw new Error(
         pickLoomText(
@@ -3473,6 +3547,7 @@ export async function renderCustomMusic(req: ApiMusicRenderRequest): Promise<Api
     req.credentials.apiKey ? { authorization: `Bearer ${req.credentials.apiKey}` } : undefined,
     VIDEO_REQUEST_TIMEOUT_MS,
     req.locale,
+    baseUrl,
   );
   return {
     bytes,

@@ -1,10 +1,13 @@
-import { Handle, Position } from "@designpod/canvas-workbench";
 import type {
   LoomNotificationChannel,
   LoomWorkflowNode,
   LoomWorkflowStepRun,
 } from "@designpod/canvas-contracts/workflow-graph";
+import { Handle, Position } from "@designpod/canvas-workbench";
 import { BotAvatar, toast } from "@designpod/ui-web";
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import {
   TriangleAlert as AlertTriangle,
   Bell,
@@ -22,9 +25,6 @@ import {
   LockOpen as Unlock,
   Webhook,
 } from "lucide-react";
-import type { MessageDescriptor } from "@lingui/core";
-import { msg } from "@lingui/core/macro";
-import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { NOTIFICATION_PROVIDER_META } from "../../settings/LoomNotificationChannelsPanel";
@@ -122,7 +122,12 @@ export function LoomWorkflowNotifyCard({
     }
   };
 
-  const rawTarget = typeof node.config.target === "string" ? node.config.target : "notify";
+  const rawTarget =
+    typeof node.config.target === "string" && node.config.target.trim()
+      ? node.config.target.trim()
+      : typeof node.config.channel === "string" && node.config.channel.trim()
+        ? node.config.channel.trim()
+        : "notify";
   const notifyTarget: NotifyTargetId =
     rawTarget === "messaging" ||
     rawTarget === "channel" ||
@@ -153,9 +158,9 @@ export function LoomWorkflowNotifyCard({
     const nextIds = exists
       ? selectedChannelIds.filter((id) => id !== channelId)
       : [...selectedChannelIds, channelId];
-    onUpdateNode({
-      config: { ...node.config, channelIds: nextIds },
-    });
+    const nextConfig: Record<string, unknown> = { ...node.config, channelIds: nextIds };
+    delete nextConfig.channelId;
+    onUpdateNode({ config: nextConfig });
   };
 
   const activeBot = bots.find((b) => b.id === targetBotId);
@@ -370,9 +375,12 @@ export function LoomWorkflowNotifyCard({
                       type="button"
                       role="menuitem"
                       onClick={() => {
-                        onUpdateNode({
-                          config: { ...node.config, target: opt.id },
-                        });
+                        const nextConfig: Record<string, unknown> = {
+                          ...node.config,
+                          target: opt.id,
+                        };
+                        delete nextConfig.channel;
+                        onUpdateNode({ config: nextConfig });
                         setOpenMenu(null);
                       }}
                       className={`flex w-full items-center justify-between rounded-[10px] px-2.5 py-1.5 text-left text-body-sm text-foreground transition-colors ${

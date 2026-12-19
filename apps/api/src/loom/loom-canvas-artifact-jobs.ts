@@ -25,6 +25,7 @@ import {
   stampTargetLastGeneratedInputsHash,
   stripAppendedCanvasAttachmentBlocks,
   syncProcessMilestoneOnCanvas,
+  upsertNodeOnCanvas,
 } from "@designpod/adapters/loom-artifact-engine";
 import {
   auditAndPolishRenderedArtifact,
@@ -32,6 +33,7 @@ import {
   formatProjectConstitutionPromptBlock,
   loadProjectConstitution,
   runSurgicalArtifactPatch,
+  shouldUseSurgicalPatch,
 } from "@designpod/adapters/loom-design-loop";
 import type { DesignSystemAsset } from "@designpod/canvas-contracts/design-system";
 import type { LoomCanvasRecord } from "@designpod/canvas-contracts/ipc";
@@ -102,6 +104,8 @@ export interface LoomCanvasArtifactJobRecord {
 export interface LoomCanvasArtifactJobPublic {
   readonly id: string;
   readonly agentId: string;
+  readonly projectId?: string;
+  readonly cardId?: string;
   readonly format: LoomCanvasArtifactFormat;
   readonly outputPath: string;
   readonly status: LoomCanvasArtifactJobStatus;
@@ -337,6 +341,8 @@ function toPublicJob(
   return {
     id: record.id,
     agentId: record.agentId,
+    ...(record.projectId ? { projectId: record.projectId } : {}),
+    ...(record.cardId ? { cardId: record.cardId } : {}),
     format: record.format,
     outputPath: record.outputPath,
     status: record.status,
@@ -555,18 +561,14 @@ async function patchCanvasArtifactNodeTerminalState(input: {
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     const snap = await input.canvasStore.getCanvasState(input.compositeKey, input.projectId);
     const state = snap.state ?? {};
-    const basicNodes = Array.isArray(state.workbenchBasicNodes)
-      ? state.workbenchBasicNodes
-      : [];
+    const basicNodes = Array.isArray(state.workbenchBasicNodes) ? state.workbenchBasicNodes : [];
     let mutated = false;
     const nextBasicNodes = basicNodes.map((node) => {
       if (!isPlainObject(node)) return node;
       const nodeId = typeof node.id === "string" ? node.id.trim() : "";
-      const nodePath =
-        typeof node.projectFilePath === "string" ? node.projectFilePath.trim() : "";
+      const nodePath = typeof node.projectFilePath === "string" ? node.projectFilePath.trim() : "";
       const gen = isPlainObject(node.generation) ? node.generation : null;
-      const genPreviewPath =
-        typeof gen?.previewPath === "string" ? gen.previewPath.trim() : "";
+      const genPreviewPath = typeof gen?.previewPath === "string" ? gen.previewPath.trim() : "";
       const matchesTarget =
         (input.cardId && nodeId === input.cardId) ||
         nodePath === input.outputPath ||
@@ -657,9 +659,7 @@ export async function reconcileStaleCanvasArtifactNodes(input: {
   readonly snapshot: CanvasStateSnapshot;
 }): Promise<CanvasStateSnapshot> {
   const state = input.snapshot.state ?? {};
-  const basicNodes = Array.isArray(state.workbenchBasicNodes)
-    ? state.workbenchBasicNodes
-    : [];
+  const basicNodes = Array.isArray(state.workbenchBasicNodes) ? state.workbenchBasicNodes : [];
   const hasRunningNode = basicNodes.some(
     (node) =>
       isPlainObject(node) &&
@@ -734,9 +734,7 @@ export async function reconcileStaleCanvasArtifactNodes(input: {
       ...(typeof raw.projectId === "string" && raw.projectId.trim()
         ? { projectId: raw.projectId.trim() }
         : {}),
-      ...(typeof raw.cardId === "string" && raw.cardId.trim()
-        ? { cardId: raw.cardId.trim() }
-        : {}),
+      ...(typeof raw.cardId === "string" && raw.cardId.trim() ? { cardId: raw.cardId.trim() } : {}),
       format: raw.format === "presentation" ? "presentation" : "html",
       outputPath: raw.outputPath,
       status,
@@ -764,8 +762,7 @@ export async function reconcileStaleCanvasArtifactNodes(input: {
     if (!isStaleRunningGenStatus(gen.status)) return node;
 
     const nodeId = typeof node.id === "string" ? node.id.trim() : "";
-    const genPreviewPath =
-      typeof gen.previewPath === "string" ? gen.previewPath.trim() : "";
+    const genPreviewPath = typeof gen.previewPath === "string" ? gen.previewPath.trim() : "";
     const nodeFilePath =
       typeof node.projectFilePath === "string" ? node.projectFilePath.trim() : "";
     const nodeStartedMs = resolveGenerationStartedMs(gen);
@@ -936,6 +933,10 @@ export function mountLoomCanvasArtifactJobRoutes(
         : undefined;
     const requestedCardId =
       typeof body.cardId === "string" && body.cardId.trim() ? body.cardId.trim() : undefined;
+    const requestedTargetSelector =
+      typeof body.targetSelector === "string" && body.targetSelector.trim()
+        ? body.targetSelector.trim()
+        : undefined;
     const requestedUpstreamCardIds = Array.isArray(body.upstreamCardIds)
       ? body.upstreamCardIds
           .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
@@ -945,12 +946,21 @@ export function mountLoomCanvasArtifactJobRoutes(
     const requestedTitle =
       typeof body.title === "string" && body.title.trim() ? body.title.trim() : undefined;
     const requestedSlides =
-      typeof body.slides === "number" && Number.isFinite(body.slides) && body.slides >= 2 && body.slides <= 30
+      typeof body.slides === "number" &&
+      Number.isFinite(body.slides) &&
+      body.slides >= 2 &&
+      body.slides <= 30
         ? Math.round(body.slides)
         : undefined;
     const requestedReferenceStrategy = parseReferenceStrategy(body.referenceStrategy, "auto");
     const stopAfterPlan = body.stopAfterPlan === true;
     const rawImages = Array.isArray(body.images) ? body.images.slice(0, 6) : [];
+    const requestedPersonalAssetIds = Array.isArray(body.personalAssetIds)
+      ? body.personalAssetIds
+          .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+          .map((v) => v.trim())
+          .slice(0, 4)
+      : [];
     const isBotAgent = cleanAgent !== "default" && !cleanAgent.startsWith("group-");
     const compositeKey = `${cleanSpace}::${cleanAgent}`;
     const workspacePath = join(deps.dataDir, "loom-workspaces", cleanSpace, cleanAgent);
@@ -973,7 +983,7 @@ export function mountLoomCanvasArtifactJobRoutes(
     let tmpDir: string | null = null;
     const imagePaths: string[] = [];
     try {
-      if (rawImages.length > 0) {
+      if (rawImages.length > 0 || requestedPersonalAssetIds.length > 0) {
         tmpDir = join(engineDataRoot, "tmp-canvas-artifact-gen", jobId);
         mkdirSync(tmpDir, { recursive: true });
         for (let idx = 0; idx < rawImages.length; idx += 1) {
@@ -1003,6 +1013,39 @@ export function mountLoomCanvasArtifactJobRoutes(
           writeFileSync(imgPath, bytes);
           imagePaths.push(imgPath);
         }
+        if (requestedPersonalAssetIds.length > 0) {
+          const personalStore = new LoomPersonalAssetStore(
+            join(engineDataRoot, "personal-assets", cleanSpace),
+          );
+          try {
+            for (let idx = 0; idx < requestedPersonalAssetIds.length; idx += 1) {
+              const assetId = requestedPersonalAssetIds[idx]!;
+              try {
+                const asset = personalStore.read(assetId);
+                if (asset.kind !== "image") continue;
+                const latest = asset.versions[asset.versions.length - 1];
+                const { version, bytes } = personalStore.content(asset.id, latest?.id);
+                if (bytes.length === 0 || bytes.length > 6 * 1024 * 1024) continue;
+                const lowerMime = (version.mime || "").toLowerCase();
+                const ext =
+                  lowerMime.includes("jpeg") || lowerMime.includes("jpg")
+                    ? ".jpg"
+                    : lowerMime.includes("webp")
+                      ? ".webp"
+                      : lowerMime.includes("gif")
+                        ? ".gif"
+                        : ".png";
+                const imgPath = join(tmpDir, `brand-asset-${idx}${ext}`);
+                writeFileSync(imgPath, bytes);
+                imagePaths.push(imgPath);
+              } catch {
+                // Skip missing or non-readable personal asset without blocking generation.
+              }
+            }
+          } finally {
+            personalStore.close();
+          }
+        }
       }
     } catch (error) {
       if (tmpDir) {
@@ -1024,6 +1067,35 @@ export function mountLoomCanvasArtifactJobRoutes(
       );
     }
 
+    let resolvedRequestedProjectId = requestedProjectId;
+    let resolvedRequestedCardId = requestedCardId;
+    const spawnCanvasCard = body.spawnCanvasCard === true;
+    if (spawnCanvasCard && !resolvedRequestedCardId) {
+      if (!resolvedRequestedProjectId) {
+        try {
+          const listed = await canvasStore.listProjects(compositeKey);
+          resolvedRequestedProjectId = listed.activeProjectId || "default";
+        } catch {
+          resolvedRequestedProjectId = "default";
+        }
+      }
+      const spawned = await upsertNodeOnCanvas(canvasStore, compositeKey, {
+        projectId: resolvedRequestedProjectId,
+        title:
+          requestedTitle ||
+          (format === "presentation"
+            ? pickLoomText(locale, "演示文稿", "Presentation")
+            : pickLoomText(locale, "网页", "Webpage")),
+        kind: format === "presentation" ? "presentation" : "webpage",
+        filePath: outputPath,
+        status: "generating",
+        statusText: planningDetail,
+        phase: "creating",
+      });
+      resolvedRequestedProjectId = spawned.projectId;
+      resolvedRequestedCardId = spawned.nodeId;
+    }
+
     const cleanedUserPrompt = stripAppendedCanvasAttachmentBlocks(prompt)
       .cleanUserPrompt.trim()
       .slice(0, 500);
@@ -1031,8 +1103,8 @@ export function mountLoomCanvasArtifactJobRoutes(
       id: jobId,
       ownerKey,
       agentId: cleanAgent,
-      ...(requestedProjectId ? { projectId: requestedProjectId } : {}),
-      ...(requestedCardId ? { cardId: requestedCardId } : {}),
+      ...(resolvedRequestedProjectId ? { projectId: resolvedRequestedProjectId } : {}),
+      ...(resolvedRequestedCardId ? { cardId: resolvedRequestedCardId } : {}),
       format,
       outputPath,
       ...(cleanedUserPrompt ? { userPrompt: cleanedUserPrompt } : {}),
@@ -1065,8 +1137,8 @@ export function mountLoomCanvasArtifactJobRoutes(
 
     void (async () => {
       let receivedStreamFrame = false;
-      let settledProjectId = requestedProjectId || "default";
-      let settledCardId = requestedCardId || outputPath;
+      let settledProjectId = resolvedRequestedProjectId || "default";
+      let settledCardId = resolvedRequestedCardId || outputPath;
       const timer1 = setTimeout(() => {
         if (receivedStreamFrame || !liveState.streamingStarted) return;
         updateProgress(
@@ -1096,6 +1168,7 @@ export function mountLoomCanvasArtifactJobRoutes(
       timer1.unref?.();
       timer2.unref?.();
 
+      let preservedExistingFileOnFailure = false;
       try {
         let existingHtml: string | undefined;
         try {
@@ -1107,7 +1180,7 @@ export function mountLoomCanvasArtifactJobRoutes(
           // Source or output file does not exist yet on first generation.
         }
 
-        let resolvedProjectId = requestedProjectId;
+        let resolvedProjectId = resolvedRequestedProjectId;
         if (!resolvedProjectId) {
           try {
             const listed = await canvasStore.listProjects(compositeKey);
@@ -1116,7 +1189,7 @@ export function mountLoomCanvasArtifactJobRoutes(
             resolvedProjectId = "default";
           }
         }
-        const effectiveCardId = requestedCardId || outputPath;
+        const effectiveCardId = resolvedRequestedCardId || outputPath;
         settledProjectId = resolvedProjectId || "default";
         settledCardId = effectiveCardId;
         const jobWithMeta = jobs.get(jobId);
@@ -1700,30 +1773,45 @@ export function mountLoomCanvasArtifactJobRoutes(
         let effectiveMediaRefsForPolish: readonly string[] = [];
 
         if (deps.runtime && runModelForPolish) {
-          if (
+          const artifactFormatForPatch = format === "presentation" ? "presentation" : "webpage";
+          const trySurgicalPatchHere = Boolean(
             existingHtml?.trim() &&
-            !process.env.VITEST &&
-            !upstreamProcessState?.hasAnyUserModification &&
-            !upstreamFigma?.sourceIsFigmaSnapshot
-          ) {
+              !process.env.VITEST &&
+              !upstreamProcessState?.hasAnyUserModification &&
+              !upstreamFigma?.sourceIsFigmaSnapshot &&
+              shouldUseSurgicalPatch({
+                existingContent: existingHtml,
+                prompt: effectivePrompt,
+                ...(requestedTargetSelector ? { targetSelector: requestedTargetSelector } : {}),
+                format: artifactFormatForPatch,
+              }),
+          );
+          if (trySurgicalPatchHere && existingHtml) {
             const patchResult = await runSurgicalArtifactPatch({
               runtime: deps.runtime,
               runModel: runModelForPolish,
               botId: isBotAgent ? cleanAgent : "canvas-card",
               spaceId: actor.spaceId,
               userId: actor.userId,
-              format: format === "presentation" ? "presentation" : "webpage",
+              format: artifactFormatForPatch,
               cardId: effectiveCardId || outputPath,
               existingContent: existingHtml,
               prompt: effectivePrompt,
+              ...(requestedTargetSelector ? { targetSelector: requestedTargetSelector } : {}),
               projectConstitutionBlock,
               designSystemMarkdown: designSystem?.markdown,
               referenceCraftChecklist,
               workspacePath,
               modelSeesImages: true,
               referenceImages,
-            }).catch(() => null);
-            if (patchResult?.content) {
+            }).catch((err) => ({
+              content: null,
+              usedSurgicalPatch: false,
+              appliedCount: 0,
+              preservedExistingImageUrls: [] as readonly string[],
+              failureReason: err instanceof Error ? err.message : String(err),
+            }));
+            if (patchResult.content) {
               usedSurgicalPatch = patchResult.usedSurgicalPatch;
               surgicalPatchCount = patchResult.appliedCount;
               html =
@@ -1735,6 +1823,18 @@ export function mountLoomCanvasArtifactJobRoutes(
                       }).catch(() => ({ html: patchResult.content! }))
                     ).html
                   : patchResult.content;
+            } else {
+              // Hard safety barrier: NEVER silently redraw the whole webpage/PPT when a targeted edit fails.
+              if (!sourcePath && existingHtml) {
+                preservedExistingFileOnFailure = true;
+              }
+              throw new Error(
+                pickLoomText(
+                  locale,
+                  `局部精准修改未能定位目标代码（${patchResult.failureReason ?? "未匹配目标片段"}），已保留原稿不做任何改动。请重新选中目标元素或说明具体页码后重试；若要整份重画请明确说「推倒重做」。`,
+                  `Targeted edit could not match the target block (${patchResult.failureReason ?? "no match"}). Original file preserved untouched; please re-select the target element or explicitly ask to redesign from scratch.`,
+                ),
+              );
             }
           }
           if (!html) {
@@ -1989,7 +2089,9 @@ export function mountLoomCanvasArtifactJobRoutes(
         }
 
         const shouldRunAsyncPolish = Boolean(
-          deps.runAsyncPolishOverride || (deps.runtime && runModelForPolish && !process.env.VITEST),
+          !usedSurgicalPatch &&
+            (deps.runAsyncPolishOverride ||
+              (deps.runtime && runModelForPolish && !process.env.VITEST)),
         );
         // Clear heavy streaming HTML buffer once v1 is on disk; keep polish state if async polish runs.
         liveState.streamHtml = undefined;
@@ -2096,7 +2198,11 @@ export function mountLoomCanvasArtifactJobRoutes(
                         ? { referenceImages: referenceImages.slice(0, 2) }
                         : {}),
                     ...(resolvedImageUrls.length > 0 || resolvedVideoUrls.length > 0
-                      ? { embeddedAssetUrls: [...new Set([...resolvedImageUrls, ...resolvedVideoUrls])] }
+                      ? {
+                          embeddedAssetUrls: [
+                            ...new Set([...resolvedImageUrls, ...resolvedVideoUrls]),
+                          ],
+                        }
                       : {}),
                     ...((format === "html" || format === "presentation") &&
                     deps.mediaService &&
@@ -2243,8 +2349,8 @@ export function mountLoomCanvasArtifactJobRoutes(
             projectId: settledProjectId,
             outputPath,
             cardId: settledCardId,
-            status: "failed",
-            error: failureMessage,
+            status: preservedExistingFileOnFailure ? "succeeded" : "failed",
+            ...(preservedExistingFileOnFailure ? {} : { error: failureMessage }),
             maxAttempts: 3,
           });
           if (failSync.mutated && failSync.revision !== undefined) {

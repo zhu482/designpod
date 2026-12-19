@@ -83,7 +83,11 @@ describe("resolveCanvasCardPreview", () => {
           id: "sb-1",
           kind: "storyboard",
           title: "30秒广告分镜",
-          storyboardShots: [{ id: "1" }, { id: "2" }, { id: "3" }],
+          storyboard: {
+            version: 1,
+            aspectRatio: "9:16",
+            shots: [{ id: "1" }, { id: "2" }, { id: "3" }],
+          },
         },
       ],
     };
@@ -666,16 +670,45 @@ describe("LoomCanvasCardInlinePreview", () => {
           id: "sb-with-shot",
           kind: "storyboard",
           title: "品牌短片分镜",
-          storyboardShots: [
-            { id: "shot-1", imagePath: "outputs/images/shot-1.png" },
-            { id: "shot-2" },
-          ],
+          storyboard: {
+            version: 1,
+            aspectRatio: "16:9",
+            shots: [
+              {
+                id: "shot-1",
+                imageNodeId: "sb-shot-img-1",
+                selectedImagePath: "outputs/images/shot-1.png",
+              },
+              { id: "shot-2" },
+            ],
+          },
         },
+        {
+          id: "sb-with-linked-img",
+          kind: "storyboard",
+          title: "关联图片分镜",
+          storyboard: {
+            version: 1,
+            aspectRatio: "3:4",
+            shots: [{ id: "shot-a", imageNodeId: "sb-shot-img-a" }],
+          },
+        },
+      ],
+      workbenchImages: [
+        { id: "img-row-1", sourceInstanceId: "sb-shot-img-a", path: "outputs/images/shot-a.png" },
       ],
     };
     expect(resolveCanvasCardPreview(state, "sb-with-shot", "bot-1")).toMatchObject({
       kind: "storyboard",
+      aspectRatio: "16:9",
+      snippet: "2 shots",
       thumbnailUrl: "/api/loom/files/agent/bot-1/outputs/images/shot-1.png",
+    });
+    expect(resolveCanvasCardPreview(state, "sb-with-linked-img", "bot-1")).toMatchObject({
+      kind: "storyboard",
+      aspectRatio: "3:4",
+      snippet: "1 shots",
+      thumbnailUrl: "/api/loom/files/agent/bot-1/outputs/images/shot-a.png",
     });
   });
 

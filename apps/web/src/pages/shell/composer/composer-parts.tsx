@@ -626,6 +626,7 @@ export function ComposerActions({
   stopDisabled,
   stopTitle,
   sendColors,
+  telemetrySlot,
   modelPicker,
   onSend,
   onStop,
@@ -644,6 +645,7 @@ export function ComposerActions({
   stopTitle?: string;
   /** Optional custom bubble palette override; defaults to Obsidian primary anchor. */
   sendColors?: { background: string; foreground: string };
+  telemetrySlot?: ReactNode;
   modelPicker?: ReactNode;
   onSend: () => void;
   onStop: () => void;
@@ -663,6 +665,7 @@ export function ComposerActions({
   }`;
   return (
     <div ref={actionsRef} className="flex shrink-0 items-center gap-2">
+      {talk.recording?.locked ? null : telemetrySlot}
       {talk.recording?.locked ? null : modelPicker}
       {talk.recording?.locked ? (
         <HoldToTalkControls talk={talk} />

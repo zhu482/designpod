@@ -740,6 +740,12 @@ export interface AgentRunRequest {
    * history ("User", or the person's name in a space several people share).
    */
   promptSpeaker?: string;
+  /** Optional semantic sections of `instructions` used for context-window telemetry breakdown. */
+  instructionSegments?: {
+    skills?: string;
+    rulesAndMemory?: string;
+    subagents?: string;
+  };
   instructions: string;
   history: Array<{
     id?: string;
@@ -903,6 +909,24 @@ export interface AgentUsage {
   pricingVersion?: string | null;
   pricingSnapshot?: Record<string, unknown> | null;
   usageSource?: string | null;
+  /** Per-call runtime telemetry for context-window and session stats display. */
+  telemetry?: {
+    contextWindow?: number | null;
+    ttftMs?: number | null;
+    modelDurationMs?: number | null;
+    toolDurationMs?: number | null;
+    tokensPerSec?: number | null;
+    streaming?: boolean;
+    breakdown?: {
+      messages: number;
+      systemPrompt: number;
+      builtinTools: number;
+      skills: number;
+      rulesAndMemory: number;
+      subagents: number;
+      mcpTools: number;
+    } | null;
+  };
   /** Our own count for a call that reached the provider but ended without a reported cost,
    * deliberately low. `ifStopped` is a full count for an aborted call, priced at full rates when
    * the user stopped its run, so stopping a call is never a discount.
@@ -1000,6 +1024,12 @@ export type AgentRuntimeEvent =
         maxItems?: number;
         label?: string;
       };
+      outline?: Array<{
+        id: string;
+        title: string;
+        note?: string;
+        enabled?: boolean;
+      }>;
       allowCustomInput?: boolean;
     }
   | { type: "takeover"; reason: string; executionId?: string }

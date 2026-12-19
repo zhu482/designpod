@@ -7,6 +7,8 @@ import type {
   LoomMediaCliRenderResult,
   LoomMediaCliVideoRenderInput,
 } from "./cli-adapter.js";
+import { sniffImageExt, sniffVideoExt } from "./media-sniff.js";
+import { readBoundedResponseBytes, safeFetchMedia } from "./media-url-guard.js";
 import { resolveImageDimensions } from "./models.js";
 
 export type ExtraMediaCliProviderId = Exclude<LoomMediaCliProviderId, "codex" | "grok-cli">;
@@ -49,45 +51,6 @@ function truncateText(text: string, maxLen = 280): string {
   const trimmed = text.trim();
   if (trimmed.length <= maxLen) return trimmed;
   return `${trimmed.slice(0, maxLen)}…`;
-}
-
-function sniffImageExt(bytes: Buffer): string {
-  if (
-    bytes.length >= 8 &&
-    bytes[0] === 0x89 &&
-    bytes[1] === 0x50 &&
-    bytes[2] === 0x4e &&
-    bytes[3] === 0x47
-  ) {
-    return ".png";
-  }
-  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
-    return ".jpg";
-  }
-  if (
-    bytes.length >= 12 &&
-    bytes.toString("ascii", 0, 4) === "RIFF" &&
-    bytes.toString("ascii", 8, 12) === "WEBP"
-  ) {
-    return ".webp";
-  }
-  return ".png";
-}
-
-function sniffVideoExt(bytes: Buffer): string {
-  if (bytes.length >= 12 && bytes.toString("ascii", 4, 8) === "ftyp") {
-    return bytes.toString("ascii", 8, 12) === "qt  " ? ".mov" : ".mp4";
-  }
-  if (
-    bytes.length >= 4 &&
-    bytes[0] === 0x1a &&
-    bytes[1] === 0x45 &&
-    bytes[2] === 0xdf &&
-    bytes[3] === 0xa3
-  ) {
-    return ".webm";
-  }
-  return ".mp4";
 }
 
 function parseJsonLoose(raw: string): Record<string, unknown> | null {
@@ -148,12 +111,13 @@ function extractUrlFromText(text: string): string | null {
 
 async function downloadRemoteBytes(url: string, deps: MediaCliExecDeps): Promise<Buffer> {
   const fetchFn = deps.fetchImpl ?? fetch;
-  const res = await fetchFn(url);
+  const res = await safeFetchMedia(fetchFn, url, {
+    signal: AbortSignal.timeout(120_000),
+  });
   if (!res.ok) {
     throw new Error(`下载 CLI 生成结果失败（HTTP ${res.status}）`);
   }
-  const arrayBuffer = await res.arrayBuffer();
-  return Buffer.from(arrayBuffer);
+  return readBoundedResponseBytes(res, "media-cli-download");
 }
 
 async function findNewestFile(dir: string, pattern: RegExp): Promise<string | null> {

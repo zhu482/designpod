@@ -54,7 +54,7 @@ export function isBackgroundInputBlock(block: unknown): boolean {
       block.kind === "mcp_approval" ||
       block.kind === "app_connect" ||
       block.kind === "tool_question" ||
-      block.kind === "openui")
+      block.kind === "workflow_approval")
   );
 }
 

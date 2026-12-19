@@ -32,8 +32,10 @@ export async function pauseForAnswer(ctx: RunContext, event: RuntimeEvent<"ask">
     : event.detail;
   const safeActions = event.actions?.map((action) => ({
     id: action.id,
-    label: redactSecrets(action.label, ctx.secrets),
-    ...(action.description ? { description: redactSecrets(action.description, ctx.secrets) } : {}),
+    label: truncate(redactSecrets(action.label, ctx.secrets), 80),
+    ...(action.description
+      ? { description: truncate(redactSecrets(action.description, ctx.secrets), 200) }
+      : {}),
     ...(action.imageUrl ? { imageUrl: action.imageUrl } : {}),
     ...(action.canvasCardId ? { canvasCardId: action.canvasCardId } : {}),
     ...(action.colors?.length ? { colors: action.colors } : {}),
@@ -42,9 +44,17 @@ export async function pauseForAnswer(ctx: RunContext, event: RuntimeEvent<"ask">
     ? {
         ...event.assetPicker,
         ...(event.assetPicker.label
-          ? { label: redactSecrets(event.assetPicker.label, ctx.secrets) }
+          ? { label: truncate(redactSecrets(event.assetPicker.label, ctx.secrets), 120) }
           : {}),
       }
+    : undefined;
+  const safeOutline = event.outline?.length
+    ? event.outline.map((item) => ({
+        id: item.id,
+        title: truncate(redactSecrets(item.title, ctx.secrets), 160),
+        ...(item.note ? { note: truncate(redactSecrets(item.note, ctx.secrets), 240) } : {}),
+        ...(item.enabled === false ? { enabled: false } : {}),
+      }))
     : undefined;
   await ctx.computer.checkpoint.flush();
   await persistTurnCheckpoint(ctx, event.executionId);
@@ -72,6 +82,7 @@ export async function pauseForAnswer(ctx: RunContext, event: RuntimeEvent<"ask">
         ...(event.allowMultiple ? { allowMultiple: true } : {}),
         ...(event.allowCustomInput ? { allowCustomInput: true } : {}),
         ...(safeAssetPicker ? { assetPicker: safeAssetPicker } : {}),
+        ...(safeOutline ? { outline: safeOutline } : {}),
       },
     ],
     // Keep unredacted labels on the run for resume; message blocks stay redacted.

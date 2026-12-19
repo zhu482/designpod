@@ -1,4 +1,4 @@
-import { Download, LoaderCircle, Plus, X } from "lucide-react";
+import { Download, Plus, X } from "lucide-react";
 import React from "react";
 import { isZhLocale } from "../locale-utils";
 import type {
@@ -28,8 +28,12 @@ export function ExportVideoModal(props: ExportVideoModalProps) {
   const [resScale, setResScale] = React.useState<1 | 0.75 | 1.333>(1);
   const [includeAudio, setIncludeAudio] = React.useState(true);
 
-  const exportWidth = Math.max(2, Math.round((props.defaultWidth * resScale) / 2) * 2);
-  const exportHeight = Math.max(2, Math.round((props.defaultHeight * resScale) / 2) * 2);
+  const rawScaledW = props.defaultWidth * resScale;
+  const rawScaledH = props.defaultHeight * resScale;
+  const maxDim = Math.max(rawScaledW, rawScaledH);
+  const capRatio = maxDim > 3840 ? 3840 / maxDim : 1;
+  const exportWidth = Math.max(2, Math.min(3840, Math.round((rawScaledW * capRatio) / 2) * 2));
+  const exportHeight = Math.max(2, Math.min(3840, Math.round((rawScaledH * capRatio) / 2) * 2));
 
   const buildOptions = (): LoomVideoExportOptions => ({
     format,
@@ -313,8 +317,4 @@ export function ShortcutsVideoModal({
       </div>
     </div>
   );
-}
-
-export function VideoBusyIndicator() {
-  return <LoaderCircle size={13} className="loom-detail-btn-spin" aria-hidden="true" />;
 }

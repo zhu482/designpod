@@ -88,11 +88,7 @@ function isProvider(value: unknown): value is LoomNotificationChannelProvider {
   );
 }
 
-function validateHttpUrl(
-  raw: string | undefined,
-  label: string,
-  locale?: string | null,
-): string {
+function validateHttpUrl(raw: string | undefined, label: string, locale?: string | null): string {
   const trimmed = raw?.trim() ?? "";
   if (!trimmed) {
     throw new Error(pickLoomText(locale, `${label}不能为空`, `${label} is required`));
@@ -186,13 +182,9 @@ export class LoomNotificationChannelStore {
     }
   }
 
-  #toPublic(
-    record: StoredNotificationChannel,
-    locale?: string | null,
-  ): LoomNotificationChannel {
+  #toPublic(record: StoredNotificationChannel, locale?: string | null): LoomNotificationChannel {
     const endpointPreview =
-      record.endpointPreview === "Webhook 已配置" ||
-      record.endpointPreview === "Webhook configured"
+      record.endpointPreview === "Webhook 已配置" || record.endpointPreview === "Webhook configured"
         ? pickLoomText(locale, "Webhook 已配置", "Webhook configured")
         : record.endpointPreview;
     return {
@@ -433,8 +425,11 @@ export async function deliverToNotificationChannel(
   payload: NotificationDeliveryPayload,
   fetchImpl: typeof fetch = fetch,
   locale?: string | null,
+  signal?: AbortSignal,
 ): Promise<{ summary: string }> {
   const effectiveLocale = locale ?? payload.locale;
+  const requestSignal = () =>
+    signal ? AbortSignal.any([signal, AbortSignal.timeout(15_000)]) : AbortSignal.timeout(15_000);
   const title =
     payload.title.trim() ||
     pickLoomText(effectiveLocale, "DesignPod 通知", "DesignPod Notification");
@@ -485,7 +480,7 @@ export async function deliverToNotificationChannel(
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(15_000),
+      signal: requestSignal(),
     });
     const parsed = await parseJsonSafe(res);
     const code = parsed?.code ?? parsed?.StatusCode;
@@ -532,7 +527,7 @@ export async function deliverToNotificationChannel(
           text: `### ${title}\n\n${message}`,
         },
       }),
-      signal: AbortSignal.timeout(15_000),
+      signal: requestSignal(),
     });
     const parsed = await parseJsonSafe(res);
     if (!res.ok || (typeof parsed?.errcode === "number" && parsed.errcode !== 0)) {
@@ -564,7 +559,7 @@ export async function deliverToNotificationChannel(
           content: `**${title}**\n\n${message}`,
         },
       }),
-      signal: AbortSignal.timeout(15_000),
+      signal: requestSignal(),
     });
     const parsed = await parseJsonSafe(res);
     if (!res.ok || (typeof parsed?.errcode === "number" && parsed.errcode !== 0)) {
@@ -603,7 +598,7 @@ export async function deliverToNotificationChannel(
           },
         ],
       }),
-      signal: AbortSignal.timeout(15_000),
+      signal: requestSignal(),
     });
     if (!res.ok) {
       throw new Error(
@@ -635,7 +630,7 @@ export async function deliverToNotificationChannel(
         chat_id: channel.chatId,
         text: `${title}\n\n${message}`.slice(0, 4000),
       }),
-      signal: AbortSignal.timeout(15_000),
+      signal: requestSignal(),
     });
     const parsed = await parseJsonSafe(res);
     if (!res.ok || parsed?.ok === false) {
@@ -653,9 +648,7 @@ export async function deliverToNotificationChannel(
   }
 
   if (!channel.webhookUrl) {
-    throw new Error(
-      pickLoomText(effectiveLocale, "Webhook 地址缺失", "Webhook URL is missing"),
-    );
+    throw new Error(pickLoomText(effectiveLocale, "Webhook 地址缺失", "Webhook URL is missing"));
   }
   const bodyStr = JSON.stringify({
     event: "loom.notification",

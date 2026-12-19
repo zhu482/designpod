@@ -28,11 +28,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Clapperboard,
-  Copy,
+  FileCode,
   FilePenLine,
   FileText,
   Globe,
   History,
+  ImageDown,
   ImagePlus,
   Link2,
   Maximize2,
@@ -43,6 +44,7 @@ import {
   Pencil,
   Pointer,
   Presentation,
+  Printer,
   RefreshCw,
   Smartphone,
   Sparkles,
@@ -50,12 +52,11 @@ import {
   Undo2,
 } from "lucide-react";
 import React from "react";
-import { createPortal } from "react-dom";
 import { bn } from "../locales/basic-node";
 import { cr } from "../locales/canvas-remainder";
 import { submitAgentTask } from "../platform/agent-bridge";
 import { getCanvasHostContext, projectFetch, projectFileUrl } from "../platform/api-base";
-import { openArtifact, openTextDocument } from "../platform/artifact-bridge";
+import { openArtifact } from "../platform/artifact-bridge";
 import { useCanvasFlush, useCanvasInteractionStatus } from "../platform/canvas-compat";
 import { emitLoomCanvasEvent, onLoomCanvasEvent } from "../platform/canvas-event-bus";
 import { useCanvasLocale } from "../platform/canvas-locale";
@@ -70,24 +71,26 @@ import {
 } from "./BrowserCanvasNode";
 import { CanvasCardComposer } from "./CanvasCardComposer";
 import { CanvasCardMoreMenu } from "./CanvasCardMoreMenu";
-import { CanvasEditableTitle, handleCanvasCardKeyDown } from "./CanvasCardPrimitives";
 import { useIsCanvasComposerOwner } from "./CanvasComposerChrome";
+import {
+  CanvasExportButton,
+  formatStoryboardAsMarkdown,
+  sanitizeExportFileName,
+  triggerBlobDownload,
+  triggerTextDownload,
+} from "./CanvasExportButton";
 import { CanvasFailedState } from "./CanvasFailedState";
-import { CanvasGeneratingWave } from "./CanvasGeneratingWave";
 import { CanvasNodeActions } from "./CanvasNodeActions";
 import { CanvasNodeSourceHandle } from "./CanvasNodeSourceHandle";
-import { CanvasEmptyCardSurface, CanvasNodeStarter, CanvasTicketFooter } from "./CanvasNodeStarter";
+import { CanvasEmptyCardSurface } from "./CanvasNodeStarter";
 import { CanvasOutputFrame, CanvasOutputNode, CanvasOutputStatus } from "./CanvasOutputNode";
 import { CanvasNodeRenderBoundary, useCanvasRenderDetail } from "./CanvasRenderPolicy";
 import { CanvasSaveAssetButton } from "./CanvasSaveAssetButton";
-import { CanvasTextToolbar } from "./CanvasTextToolbar";
-import textToolbarStyles from "./CanvasTextToolbar.module.css";
 import type { CanvasWorkflowStepBadgeInfo } from "./CanvasWorkflowStepBadge";
 import { CanvasWorkflowStepBadge } from "./CanvasWorkflowStepBadge";
 import { ClipCanvasNode } from "./ClipCanvasNode";
-import { CompositionSafeInput, CompositionSafeTextarea } from "./CompositionSafeField";
+import { CompositionSafeInput } from "./CompositionSafeField";
 import { useCanvasCascade, useRegisterCascadeRunner } from "./canvas-cascade-refresh";
-import { CANVAS_INPUT_SELECTOR, releaseCanvasInputFocus } from "./canvas-interaction";
 import type { CanvasLinkedAttachment } from "./canvas-linked-attachments";
 import {
   linkedAttachmentsFingerprint,
@@ -110,7 +113,6 @@ import {
 } from "./figma-canvas-card";
 import type { ImageConnectedNodeKind, ImageConnectedNodeOrigin } from "./ImageAssetNode";
 import type { CanvasReferenceResource } from "./ImageReferenceResourcePicker";
-import { canvasTextDocumentPath } from "./model/canvas-text-files";
 import { PageGenerationOptionControls } from "./PageGenerationOptionControls";
 import {
   ProgressiveWebpagePreview,
@@ -142,7 +144,7 @@ import {
   createDefaultStoryboardPlan,
 } from "./storyboard-card";
 import { selectedStoryboardShotImage } from "./storyboard-shot-images";
-import { TextGenerationOptionControls } from "./TextGenerationOptionControls";
+import { TEXT_CARD_DEFAULT_HEIGHT, TEXT_CARD_DEFAULT_WIDTH, TextArtifactNode } from "./text";
 import type { InlineCanvasAttachmentItem } from "./useInlineCanvasTokens";
 import { useInlineAttachmentEditor } from "./useInlineCanvasTokens";
 import { VideoCanvasNode } from "./VideoCanvasNode";
@@ -188,8 +190,7 @@ export type CanvasBasicNodeKind =
   | "chart"
   | "audio";
 
-export const TEXT_CARD_DEFAULT_WIDTH = 460;
-export const TEXT_CARD_DEFAULT_HEIGHT = 340;
+export { TEXT_CARD_DEFAULT_HEIGHT, TEXT_CARD_DEFAULT_WIDTH };
 export const STORYBOARD_CARD_DEFAULT_WIDTH = TEXT_CARD_DEFAULT_WIDTH;
 export const STORYBOARD_CARD_DEFAULT_HEIGHT = 296;
 // Compact storyboard board/list editor defaults to a readable 3-column cinema card grid (980px).
@@ -235,8 +236,6 @@ export type CanvasBasicNode = {
   designSystemSnapshot?: DesignSystemCardSnapshot;
   /** Authoritative Figma source metadata persisted for one-click re-sync and AI context. */
   figmaSource?: CanvasFigmaSource;
-  /** Once entered, a text card remains in its inline editor across selection changes and reloads. */
-  textEntryMode?: "edit";
   textInstruction?: string;
   textOptions?: ArtifactTextOptions;
   videoModel?: string;
@@ -259,6 +258,7 @@ export type CanvasBasicNode = {
   videoLength?: number;
   videoSubmitRequestId?: string;
   videoResolution?: string;
+  videoGenerateAudio?: boolean;
   videoTask?: {
     backendOwned?: boolean;
     id: string;
@@ -274,7 +274,10 @@ export type CanvasBasicNode = {
   };
   videoResults?: CanvasVideoResult[];
   activeVideoResultId?: string;
+  videoPrompt?: string;
   clipTimeline?: CanvasClipTimeline;
+  /** Workspace path of the clip timeline JSON project file (distinct from exported video projectFilePath). */
+  timelineFilePath?: string;
   /** Rendered composition identity; stale output must not flow downstream. */
   clipExportKey?: string;
   /** Desired format while this is still a creation brief. */
@@ -346,7 +349,6 @@ export type CanvasBasicNode = {
     requestId: string;
     baseStoryboard?: string;
     baseText?: string;
-    candidateText?: string;
     runId?: string;
     appliedRequestId?: string;
     status: "running" | "awaiting_confirmation" | "succeeded" | "failed" | "canceled";
@@ -425,41 +427,6 @@ export function TextDocumentIcon({ size = 20 }: { size?: number }) {
   return <Icon name="file" size={size} />;
 }
 
-function resolveFriendlyTextTitle(
-  title: string | undefined,
-  text: string | undefined,
-  fallback: string,
-): string {
-  const stripMdDecorations = (raw: string): string =>
-    raw
-      .replace(/^#{1,6}\s+/, "")
-      .replace(/^>\s+/, "")
-      .replace(/^[-*+]\s+/, "")
-      .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-      .replace(/\*\*\*([^*]+)\*\*\*/g, "$1")
-      .replace(/\*\*([^*]+)\*\*/g, "$1")
-      .replace(/__([^_]+)__/g, "$1")
-      .replace(/~~([^~]+)~~/g, "$1")
-      .replace(/`([^`]+)`/g, "$1")
-      .replace(/^\*+|\*+$/g, "")
-      .trim();
-
-  const cleaned = stripMdDecorations(title || "");
-  const isInternalId = /^(?:canvas-)?basic-text-[a-z0-9-]+$/i.test(cleaned);
-  if (cleaned && !isInternalId) return cleaned;
-  const firstLine = (text || "")
-    .split(/\r?\n/)
-    .map((line) => stripMdDecorations(line))
-    .find(Boolean);
-  if (firstLine) return firstLine.length > 20 ? `${firstLine.slice(0, 20)}…` : firstLine;
-  return fallback;
-}
-
-function countTextChars(text: string | undefined): number {
-  if (!text) return 0;
-  return text.replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/[#*_`~>\-\s]+/g, "").length;
-}
-
 function isBasicNodeUpstreamUpdated(node: CanvasBasicNode, hasOutput: boolean): boolean {
   if (!hasOutput || !node.lastGeneratedInputsHash) return false;
   const linked = node.linkedAttachments || [];
@@ -491,1360 +458,6 @@ async function loadLinkedAttachmentFile(attachment: CanvasLinkedAttachment): Pro
   return new File([blob], ensureTextFileName(attachment.name, mimeType), {
     type: mimeType,
   });
-}
-
-function safeProjectFileUrl(relativePath: string | undefined): string {
-  if (!relativePath?.trim()) return "";
-  try {
-    return projectFileUrl(relativePath);
-  } catch {
-    return "";
-  }
-}
-
-type PdfPageDim = { page: number; width: number; height: number };
-type PdfDocInfo = { pageCount: number; pages: PdfPageDim[] };
-
-const MAX_PDF_BLOB_CACHE = 24;
-const pdfBlobUrlCache = new Map<string, string>();
-const pdfInFlightFetches = new Map<string, Promise<string>>();
-const pdfInfoCache = new Map<string, PdfDocInfo>();
-const pdfInfoInFlight = new Map<string, Promise<PdfDocInfo | null>>();
-
-function appendUrlQuery(url: string, query: string): string {
-  return `${url}${url.includes("?") ? "&" : "?"}${query}`;
-}
-
-async function loadCachedPdfInfo(sourceUrl: string): Promise<PdfDocInfo | null> {
-  const existing = pdfInfoCache.get(sourceUrl);
-  if (existing) {
-    pdfInfoCache.delete(sourceUrl);
-    pdfInfoCache.set(sourceUrl, existing);
-    return existing;
-  }
-  const pending = pdfInfoInFlight.get(sourceUrl);
-  if (pending) return pending;
-
-  const task = (async (): Promise<PdfDocInfo | null> => {
-    try {
-      const res = await fetch(appendUrlQuery(sourceUrl, "pdf=info"), { credentials: "include" });
-      if (!res.ok) return null;
-      const payload = (await res.json()) as { pageCount?: number; pages?: PdfPageDim[] };
-      if (
-        !payload ||
-        !Number.isFinite(payload.pageCount) ||
-        !Array.isArray(payload.pages) ||
-        payload.pages.length === 0
-      ) {
-        return null;
-      }
-      const info: PdfDocInfo = {
-        pageCount: Number(payload.pageCount),
-        pages: payload.pages,
-      };
-      if (pdfInfoCache.size >= MAX_PDF_BLOB_CACHE) {
-        const oldest = pdfInfoCache.keys().next();
-        if (!oldest.done) pdfInfoCache.delete(oldest.value);
-      }
-      pdfInfoCache.set(sourceUrl, info);
-      return info;
-    } catch {
-      return null;
-    }
-  })();
-
-  pdfInfoInFlight.set(sourceUrl, task);
-  try {
-    return await task;
-  } finally {
-    if (pdfInfoInFlight.get(sourceUrl) === task) {
-      pdfInfoInFlight.delete(sourceUrl);
-    }
-  }
-}
-
-async function loadCachedPdfBlobUrl(sourceUrl: string): Promise<string> {
-  const existing = pdfBlobUrlCache.get(sourceUrl);
-  if (existing) {
-    // Refresh LRU order
-    pdfBlobUrlCache.delete(sourceUrl);
-    pdfBlobUrlCache.set(sourceUrl, existing);
-    return existing;
-  }
-  const pending = pdfInFlightFetches.get(sourceUrl);
-  if (pending) return pending;
-
-  const task = (async () => {
-    const res = await fetch(sourceUrl, { credentials: "include" });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const buffer = await res.arrayBuffer();
-    const createdUrl = URL.createObjectURL(new Blob([buffer], { type: "application/pdf" }));
-    if (pdfBlobUrlCache.size >= MAX_PDF_BLOB_CACHE) {
-      const oldest = pdfBlobUrlCache.keys().next();
-      if (!oldest.done) {
-        const oldUrl = pdfBlobUrlCache.get(oldest.value);
-        pdfBlobUrlCache.delete(oldest.value);
-        if (oldUrl) URL.revokeObjectURL(oldUrl);
-      }
-    }
-    pdfBlobUrlCache.set(sourceUrl, createdUrl);
-    return createdUrl;
-  })();
-
-  pdfInFlightFetches.set(sourceUrl, task);
-  try {
-    return await task;
-  } finally {
-    if (pdfInFlightFetches.get(sourceUrl) === task) {
-      pdfInFlightFetches.delete(sourceUrl);
-    }
-  }
-}
-
-function CanvasPdfCardSurface({
-  filePath,
-  title,
-  selected,
-  onPageCount,
-}: {
-  filePath: string;
-  title: string;
-  selected?: boolean;
-  onPageCount?: (count: number) => void;
-}) {
-  const { nearby } = useCanvasRenderDetail();
-  const isZh = useCanvasLocale() === "zh-CN";
-  const sourceUrl = React.useMemo(() => safeProjectFileUrl(filePath), [filePath]);
-  const [pdfInfo, setPdfInfo] = React.useState<PdfDocInfo | null>(() =>
-    sourceUrl ? (pdfInfoCache.get(sourceUrl) ?? null) : null,
-  );
-  const [mode, setMode] = React.useState<"loading" | "raster" | "iframe" | "error">(() =>
-    sourceUrl && pdfInfoCache.has(sourceUrl) ? "raster" : "loading",
-  );
-  const [blobUrl, setBlobUrl] = React.useState<string | null>(() =>
-    sourceUrl ? (pdfBlobUrlCache.get(sourceUrl) ?? null) : null,
-  );
-  const [wheelActive, setWheelActive] = React.useState(false);
-  const wheelTimerRef = React.useRef<number | null>(null);
-  const onPageCountRef = React.useRef(onPageCount);
-  onPageCountRef.current = onPageCount;
-
-  React.useEffect(() => {
-    if (pdfInfo?.pageCount) {
-      onPageCountRef.current?.(pdfInfo.pageCount);
-    }
-  }, [pdfInfo?.pageCount]);
-
-  React.useEffect(() => {
-    if (!selected) {
-      setWheelActive(false);
-      if (wheelTimerRef.current !== null) {
-        window.clearTimeout(wheelTimerRef.current);
-        wheelTimerRef.current = null;
-      }
-    }
-  }, [selected]);
-
-  React.useEffect(
-    () => () => {
-      if (wheelTimerRef.current !== null) {
-        window.clearTimeout(wheelTimerRef.current);
-        wheelTimerRef.current = null;
-      }
-    },
-    [],
-  );
-
-  React.useEffect(() => {
-    if (!nearby) return;
-    if (!sourceUrl) {
-      setPdfInfo(null);
-      setBlobUrl(null);
-      setMode("error");
-      return;
-    }
-    const cachedInfo = pdfInfoCache.get(sourceUrl);
-    if (cachedInfo) {
-      setPdfInfo(cachedInfo);
-      setMode("raster");
-      return;
-    }
-    let cancelled = false;
-    setMode("loading");
-    void loadCachedPdfInfo(sourceUrl).then(async (info) => {
-      if (cancelled) return;
-      if (info) {
-        setPdfInfo(info);
-        setMode("raster");
-        return;
-      }
-      // Fallback to Chromium blob iframe when server PDF rasterization is unavailable.
-      const cachedBlob = pdfBlobUrlCache.get(sourceUrl);
-      if (cachedBlob) {
-        setBlobUrl(cachedBlob);
-        setMode("iframe");
-        return;
-      }
-      try {
-        const url = await loadCachedPdfBlobUrl(sourceUrl);
-        if (!cancelled) {
-          setBlobUrl(url);
-          setMode("iframe");
-        }
-      } catch {
-        if (!cancelled) setMode("error");
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [nearby, sourceUrl]);
-
-  const handleIframeWheelCapture = (event: React.WheelEvent<HTMLDivElement>) => {
-    if (!selected || mode !== "iframe") return;
-    event.stopPropagation();
-    if (!wheelActive) setWheelActive(true);
-    if (wheelTimerRef.current !== null) {
-      window.clearTimeout(wheelTimerRef.current);
-    }
-    wheelTimerRef.current = window.setTimeout(() => {
-      wheelTimerRef.current = null;
-      setWheelActive(false);
-    }, 750);
-  };
-
-  if (nearby && mode === "raster" && pdfInfo && sourceUrl) {
-    return (
-      <div
-        className={`basic-pdf-pages-scroll${selected ? " nowheel" : ""}`}
-        onWheel={(event) => {
-          if (selected) event.stopPropagation();
-        }}
-        style={{
-          width: "100%",
-          height: "100%",
-          minHeight: 160,
-          overflowY: "auto",
-          overflowX: "hidden",
-          background: "#ffffff",
-        }}
-      >
-        <div
-          style={{ display: "flex", flexDirection: "column", width: "100%", background: "#ffffff" }}
-        >
-          {pdfInfo.pages.map((p, idx) => (
-            <div
-              key={p.page}
-              style={{
-                width: "100%",
-                aspectRatio: `${Math.max(1, p.width)} / ${Math.max(1, p.height)}`,
-                background: "#ffffff",
-                borderTop: idx > 0 ? "1px solid rgba(20, 21, 24, 0.06)" : undefined,
-                overflow: "hidden",
-                flexShrink: 0,
-              }}
-            >
-              <img
-                src={appendUrlQuery(sourceUrl, `pdf=page&page=${p.page}&width=900`)}
-                alt={isZh ? `${title} - 第 ${p.page} 页` : `${title} - Page ${p.page}`}
-                loading={idx < 2 ? "eager" : "lazy"}
-                decoding="async"
-                draggable={false}
-                style={{ width: "100%", height: "auto", display: "block", background: "#ffffff" }}
-              />
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className={selected && mode === "iframe" ? "nowheel" : undefined}
-      onWheel={handleIframeWheelCapture}
-      onPointerLeave={() => {
-        if (wheelActive) setWheelActive(false);
-        if (wheelTimerRef.current !== null) {
-          window.clearTimeout(wheelTimerRef.current);
-          wheelTimerRef.current = null;
-        }
-      }}
-      style={{
-        position: "relative",
-        width: "100%",
-        height: "100%",
-        minHeight: 160,
-        overflow: "hidden",
-        background: "#ffffff",
-      }}
-    >
-      {nearby && mode === "iframe" && blobUrl ? (
-        <iframe
-          title={title}
-          src={`${blobUrl}#toolbar=0&navpanes=0&scrollbar=0&view=FitH`}
-          style={{
-            position: "relative",
-            left: "-12px",
-            width: "calc(100% + 30px)",
-            height: "100%",
-            minHeight: 160,
-            border: "none",
-            pointerEvents: selected && wheelActive ? "auto" : "none",
-            display: "block",
-            background: "#ffffff",
-          }}
-        />
-      ) : (
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 8,
-            width: "100%",
-            height: "100%",
-            minHeight: 160,
-            padding: 20,
-            textAlign: "center",
-            color: "#475569",
-            background: "#ffffff",
-          }}
-        >
-          <Icon name="file" size={24} />
-          <span
-            style={{ fontSize: 13, fontWeight: 600, color: "#0f172a", wordBreak: "break-word" }}
-          >
-            {title}
-          </span>
-          <span style={{ fontSize: 11.5, color: "#64748b" }}>
-            {nearby && mode === "loading"
-              ? isZh
-                ? "PDF 预览加载中…"
-                : "Loading PDF preview…"
-              : isZh
-                ? "PDF 文档"
-                : "PDF Document"}
-          </span>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function TextArtifactNode({
-  data,
-  selected,
-}: Pick<NodeProps<Node<BasicCanvasNodeData>>, "data" | "selected">) {
-  const item = data.node;
-  const isZh = useCanvasLocale() === "zh-CN";
-  const textUiHost = useCanvasUiHost();
-  const selectText = () => data.onSelect?.(item.id);
-  const isComposerOwner = useIsCanvasComposerOwner(item.id);
-  const isSoleSelected = Boolean(selected && isComposerOwner);
-  const [editingInline, setEditingInline] = React.useState(false);
-  const [editorFocused, setEditorFocused] = React.useState(false);
-  React.useEffect(() => {
-    if (!isSoleSelected) {
-      setEditingInline(false);
-      setEditorFocused(false);
-    }
-  }, [isSoleSelected]);
-  const [toolbarContainer, setToolbarContainer] = React.useState<HTMLElement | null>(null);
-  const [composerExpanded, setComposerExpanded] = React.useState(false);
-  const [draggingAttachmentPath, setDraggingAttachmentPath] = React.useState<string | null>(null);
-  const [dropAttachmentPath, setDropAttachmentPath] = React.useState<string | null>(null);
-  const [submitting, setSubmitting] = React.useState(false);
-  const submissionRef = React.useRef(false);
-  const lastInstructionRef = React.useRef("");
-  const running = submitting || item.generation?.status === "running";
-  const linkedAttachments = React.useMemo(
-    () =>
-      mergeCanvasAttachments(
-        item.linkedAttachments,
-        item.localAttachments,
-        item.linkedAttachmentOrder,
-      ),
-    [item.linkedAttachmentOrder, item.linkedAttachments, item.localAttachments],
-  );
-  const prompt = item.textInstruction || "";
-  const hasInstruction = Boolean(prompt.trim() || item.textOptions?.templatePrompt?.trim());
-  const canRetryText = hasInstruction || Boolean(lastInstructionRef.current);
-
-  const textAttachmentByTokenId = React.useMemo(() => {
-    const map = new Map<string, CanvasLinkedAttachment>();
-    for (const attachment of linkedAttachments) {
-      map.set(`att:${attachment.sourceNodeId ? "link" : "local"}:${attachment.path}`, attachment);
-    }
-    return map;
-  }, [linkedAttachments]);
-
-  const textInlineItems = React.useMemo<InlineCanvasAttachmentItem[]>(
-    () =>
-      linkedAttachments.map((attachment) => ({
-        id: `att:${attachment.sourceNodeId ? "link" : "local"}:${attachment.path}`,
-        kind: attachment.mimeType.startsWith("image/") ? "image" : "pill",
-        locked: Boolean(attachment.sourceNodeId),
-      })),
-    [linkedAttachments],
-  );
-
-  const handleTextInstructionChange = React.useCallback(
-    (nextPlain: string) => {
-      data.onPatch(item.id, { textInstruction: nextPlain });
-    },
-    [data, item.id],
-  );
-
-  const handleRemoveTextInlineItem = React.useCallback(
-    (tokenId: string) => {
-      const target = textAttachmentByTokenId.get(tokenId);
-      if (!target || target.sourceNodeId) return;
-      data.onPatch(item.id, {
-        localAttachments: (item.localAttachments ?? []).filter(
-          (entry) => entry.path !== target.path,
-        ),
-      });
-    },
-    [data, item.id, item.localAttachments, textAttachmentByTokenId],
-  );
-
-  const textInlineEditor = useInlineAttachmentEditor({
-    ownerKey: item.id,
-    externalText: prompt,
-    items: textInlineItems,
-    onTextChange: handleTextInstructionChange,
-    onRemoveItem: handleRemoveTextInlineItem,
-    indexPrefix: isZh ? "图" : "Image",
-    commitDebounceMs: 160,
-  });
-
-  const textInlineImageOrder = React.useMemo(() => {
-    const order = new Map<string, number>();
-    let n = 0;
-    for (const tok of textInlineEditor.tokens) {
-      if (tok.kind === "image") {
-        n += 1;
-        order.set(tok.id, n);
-      }
-    }
-    return order;
-  }, [textInlineEditor.tokens]);
-
-  const orderedTextAttachments = React.useMemo(() => {
-    if (linkedAttachments.length <= 1) return linkedAttachments;
-    const placed: CanvasLinkedAttachment[] = [];
-    const seen = new Set<string>();
-    for (const tok of textInlineEditor.tokens) {
-      const att = textAttachmentByTokenId.get(tok.id);
-      if (att && !seen.has(tok.id)) {
-        seen.add(tok.id);
-        placed.push(att);
-      }
-    }
-    for (const att of linkedAttachments) {
-      const id = `att:${att.sourceNodeId ? "link" : "local"}:${att.path}`;
-      if (!seen.has(id)) {
-        seen.add(id);
-        placed.push(att);
-      }
-    }
-    return placed;
-  }, [linkedAttachments, textAttachmentByTokenId, textInlineEditor.tokens]);
-
-  const handleSwapTextAttachments = React.useCallback(
-    (fromPath: string, toPath: string) => {
-      if (fromPath === toPath) return;
-      const fromAtt = linkedAttachments.find((entry) => entry.path === fromPath);
-      const toAtt = linkedAttachments.find((entry) => entry.path === toPath);
-      if (fromAtt && toAtt) {
-        textInlineEditor.swapTokenIds(
-          `att:${fromAtt.sourceNodeId ? "link" : "local"}:${fromAtt.path}`,
-          `att:${toAtt.sourceNodeId ? "link" : "local"}:${toAtt.path}`,
-        );
-      }
-      const nextOrder = reorderAttachmentPaths(
-        linkedAttachments.map((entry) => entry.path),
-        fromPath,
-        toPath,
-      );
-      data.onPatch(item.id, { linkedAttachmentOrder: nextOrder });
-    },
-    [data, item.id, linkedAttachments, textInlineEditor],
-  );
-
-  async function generateText(useLastInstruction = false) {
-    const flushedPrompt = textInlineEditor.flushPendingTextChange();
-    const rawInstruction = (
-      flushedPrompt.trim() || (useLastInstruction ? lastInstructionRef.current : "")
-    ).trim();
-    const runnable = Boolean(rawInstruction || item.textOptions?.templatePrompt?.trim());
-    if (submissionRef.current || running || !runnable) return;
-    if (rawInstruction) lastInstructionRef.current = rawInstruction;
-    submissionRef.current = true;
-    setSubmitting(true);
-    const requestId = globalThis.crypto.randomUUID();
-    const inputsHash = linkedAttachmentsFingerprint(item.linkedAttachments);
-    const shouldSpawnDerived =
-      !useLastInstruction && Boolean(item.text?.trim()) && Boolean(data.onSpawnDerivedNode);
-    const targetNodeId = shouldSpawnDerived
-      ? (data.onSpawnDerivedNode!(item.id, {
-          text: "",
-          textInstruction: "",
-          projectFilePath: undefined,
-          generation: { requestId, status: "running", baseText: "" },
-        }) ?? item.id)
-      : item.id;
-    if (shouldSpawnDerived) {
-      if (flushedPrompt.trim()) data.onPatch(item.id, { textInstruction: "" });
-    } else {
-      data.onPatch(item.id, {
-        ...(inputsHash ? { lastGeneratedInputsHash: inputsHash } : {}),
-        ...(flushedPrompt.trim() ? { textInstruction: "" } : {}),
-        generation: { requestId, status: "running", baseText: item.text || "" },
-      });
-    }
-    try {
-      textUiHost?.getExecutionSnapshot?.();
-      const files = await Promise.all(orderedTextAttachments.map(loadLinkedAttachmentFile));
-      await submitAgentTask(
-        bn().prompts.textGeneration(rawInstruction, item.text || "", item.textOptions || {}),
-        {
-          kind: "instruction-card",
-          title: bn().actions.generateText,
-          visiblePrompt:
-            rawInstruction || item.textOptions?.templateTitle || bn().actions.generateText,
-          canvasTextGeneration: { requestId, nodeId: targetNodeId },
-          taskContext: {
-            targetLabel: item.title || bn().labels.text,
-            baseVersionKind: "target-snapshot",
-            baseVersionSource: JSON.stringify({
-              text: item.text || "",
-              prompt: rawInstruction,
-              options: item.textOptions || {},
-              attachments: orderedTextAttachments.map(({ name, path }) => ({ name, path })),
-            }),
-          },
-        },
-        files,
-      );
-    } catch (error) {
-      data.onPatch(targetNodeId, {
-        generation: {
-          requestId,
-          status: "failed",
-          error: error instanceof Error ? error.message : bn().errors.startFailed,
-        },
-      });
-    } finally {
-      submissionRef.current = false;
-      setSubmitting(false);
-    }
-  }
-  const inlineEditorRef = React.useRef<HTMLDivElement>(null);
-  const focusEditorRequestedRef = React.useRef(false);
-  const beginInlineEditing = (focusEditor = true, selectNode = true) => {
-    if (running) return;
-    if (selectNode) selectText();
-    focusEditorRequestedRef.current = focusEditor;
-    setEditingInline(true);
-  };
-  React.useEffect(() => {
-    if (!focusEditorRequestedRef.current || !selected) return;
-    const input = inlineEditorRef.current?.querySelector<HTMLElement>(CANVAS_INPUT_SELECTOR);
-    if (!input) return;
-    focusEditorRequestedRef.current = false;
-    input.focus({ preventScroll: true });
-  }, [editingInline, selected]);
-
-  const enterTextEditing = (event: React.MouseEvent<HTMLButtonElement>) => {
-    event.stopPropagation();
-    beginInlineEditing();
-  };
-  const [openingDocument, setOpeningDocument] = React.useState(false);
-  const [pdfPageCount, setPdfPageCount] = React.useState<number | null>(null);
-
-  const isPdf =
-    (typeof item.sourceMime === "string" && item.sourceMime.toLowerCase() === "application/pdf") ||
-    /\.pdf$/i.test(item.projectFilePath || "");
-  const wordExtBadge =
-    /\.(docx)$/i.test(item.projectFilePath || "") ||
-    item.sourceMime === "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-      ? "DOCX"
-      : /\.(doc)$/i.test(item.projectFilePath || "") || item.sourceMime === "application/msword"
-        ? "DOC"
-        : /\.(rtf)$/i.test(item.projectFilePath || "") ||
-            item.sourceMime === "application/rtf" ||
-            item.sourceMime === "text/rtf"
-          ? "RTF"
-          : "";
-  const documentPath = canvasTextDocumentPath(item);
-  const hydratedFilePathRef = React.useRef<string>("");
-  const onPatchRef = React.useRef(data.onPatch);
-  onPatchRef.current = data.onPatch;
-
-  React.useEffect(() => {
-    if (isPdf || wordExtBadge || running) return;
-    if (item.text?.trim()) return;
-    const linkedPath = item.projectFilePath?.trim() || "";
-    if (!linkedPath || !/\.(md|markdown|txt)$/i.test(linkedPath)) return;
-    if (hydratedFilePathRef.current === linkedPath) return;
-    const url = safeProjectFileUrl(linkedPath);
-    if (!url) return;
-    hydratedFilePathRef.current = linkedPath;
-    let cancelled = false;
-    void fetch(url, { credentials: "include" })
-      .then((res) => (res.ok ? res.text() : ""))
-      .then((content) => {
-        if (!cancelled && content.trim()) {
-          onPatchRef.current(item.id, { text: content });
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [isPdf, item.id, item.projectFilePath, item.text, running, wordExtBadge]);
-
-  const artifact = React.useMemo<ArtifactDescriptor>(
-    () => ({
-      id: `canvas-text-${item.id}`,
-      projectId: "",
-      title: item.title || bn().labels.text,
-      renderer: "document",
-      resource: {
-        kind: "project-file",
-        path: isPdf && item.projectFilePath ? item.projectFilePath : documentPath,
-        mimeType: isPdf ? "application/pdf" : "text/markdown",
-      },
-      preview: item.text?.trim() ? { markdown: item.text } : undefined,
-      capabilities: isPdf ? [] : ["edit"],
-      status: "ready",
-      updatedAt: new Date(0).toISOString(),
-    }),
-    [documentPath, isPdf, item.id, item.projectFilePath, item.text, item.title],
-  );
-
-  async function openEditor() {
-    if (openingDocument) return;
-    setOpeningDocument(true);
-    try {
-      if (isPdf && item.projectFilePath) {
-        await openArtifact({
-          kind: "project-file",
-          path: item.projectFilePath,
-          mimeType: "application/pdf",
-        });
-        return;
-      }
-      const result = await openTextDocument({
-        preferContent: Boolean(item.text?.trim()),
-        path: documentPath,
-        title: item.title || bn().labels.text,
-        content: item.text || "",
-      });
-      if (result.content !== (item.text || "")) {
-        data.onPatch(item.id, { text: result.content });
-      }
-    } catch {
-      // Detail view is optional; keep the inline document available on failure.
-    } finally {
-      setOpeningDocument(false);
-    }
-  }
-
-  function startConnected(kind: ImageConnectedNodeKind) {
-    if (running) return;
-    data.onAddConnectedNode(item.id, kind, {
-      x: item.x,
-      y: item.y,
-      width: item.width || TEXT_CARD_DEFAULT_WIDTH,
-      height: item.height || TEXT_CARD_DEFAULT_HEIGHT,
-      ...(kind === "storyboard" ? { storyboardEntryMode: "generate" as const } : {}),
-    });
-    // Creating a downstream card does not opt the source into manual writing.
-    // Selection and composer ownership remain with the newly created card.
-  }
-
-  const isEmpty = isPdf ? false : !item.text?.trim();
-  const textFailed = item.generation?.status === "failed";
-  const displayTitle = resolveFriendlyTextTitle(
-    item.title,
-    item.text,
-    isPdf ? (isZh ? "PDF 文档" : "PDF Document") : bn().labels.text,
-  );
-  const textCharCount = countTextChars(item.text);
-  const upstreamUpdated = isBasicNodeUpstreamUpdated(item, !isEmpty);
-  useRegisterCascadeRunner(item.id, {
-    title: () => displayTitle,
-    trigger: () => generateText(true),
-    isRunning: () => running,
-    isStale: () => upstreamUpdated,
-    canRun: () => !running && canRetryText,
-  });
-  const showInlineEditor = !isPdf && !getCanvasHostContext().preview && editingInline;
-  // Inline editing only opens on explicit edit action or double-click, never on single-click selection.
-  const showInlineToolbar = Boolean(selected && showInlineEditor && editorFocused);
-  const contextActions =
-    getCanvasHostContext().preview || !selected ? null : (
-      <CanvasTicketFooter
-        className="basic-text-context-actions nodrag nopan"
-        ariaLabel={bn().actions.continueFromText}
-      >
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={(event) => {
-            event.stopPropagation();
-            startConnected("storyboard");
-          }}
-        >
-          <Icon name="storyboard" size={15} />
-          <span>{bn().actions.splitStoryboard}</span>
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={(event) => {
-            event.stopPropagation();
-            startConnected("image");
-          }}
-        >
-          <Icon name="image" size={15} />
-          <span>{bn().actions.generateImage}</span>
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={(event) => {
-            event.stopPropagation();
-            startConnected("video");
-          }}
-        >
-          <Icon name="video" size={15} />
-          <span>{bn().actions.textToVideo}</span>
-        </Button>
-      </CanvasTicketFooter>
-    );
-
-  return (
-    <article
-      ref={setToolbarContainer}
-      data-canvas-node-surface
-      className={`basic-text-artifact-node${selected ? " is-selected" : ""}${isEmpty ? " is-empty" : " is-filled"}${openingDocument ? " is-opening-document" : ""}`}
-      tabIndex={0}
-      onKeyDown={(event) =>
-        handleCanvasCardKeyDown(event, { onRemove: () => data.onRemove(item.id) })
-      }
-    >
-      <NodeResizer
-        isVisible={selected}
-        minWidth={200}
-        minHeight={100}
-        lineClassName="basic-node-resizer-line"
-        handleClassName="basic-node-resizer-handle"
-        onResizeEnd={(_, params) =>
-          data.onPatch(item.id, { width: params.width, height: params.height })
-        }
-      />
-      <CanvasNodeLabel
-        kind="text"
-        title={
-          <>
-            <CanvasEditableTitle
-              title={displayTitle}
-              onRename={(title) => data.onPatch(item.id, { title })}
-            />
-            {upstreamUpdated &&
-              (hasInstruction && !running ? (
-                <button
-                  type="button"
-                  className="canvas-upstream-stale-badge is-clickable nodrag nopan"
-                  title={cr().upstreamUpdatedHint}
-                  onPointerDown={(event) => event.stopPropagation()}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    void generateText();
-                  }}
-                >
-                  {cr().upstreamUpdated} ↻
-                </button>
-              ) : (
-                <span className="canvas-upstream-stale-badge" title={cr().upstreamUpdatedHint}>
-                  {cr().upstreamUpdated}
-                </span>
-              ))}
-            <span className="basic-text-char-count">
-              {isPdf
-                ? pdfPageCount
-                  ? `PDF · ${pdfPageCount} ${isZh ? "页" : "p"}`
-                  : "PDF"
-                : wordExtBadge
-                  ? `${wordExtBadge} · ${textCharCount} ${isZh ? "字" : "chars"}`
-                  : `${textCharCount} ${isZh ? "字" : "chars"}`}
-            </span>
-          </>
-        }
-        actions={undefined}
-      />
-      {!getCanvasHostContext().preview &&
-        isSoleSelected &&
-        isEmpty &&
-        !editorFocused &&
-        !running &&
-        !textFailed && (
-          <div
-            className="minimax-image-upload basic-output-edit basic-output-primary-actions nodrag nopan"
-            role="group"
-            aria-label={bn().actions.editText}
-            onPointerDown={(event) => event.stopPropagation()}
-            onDoubleClick={(event) => event.stopPropagation()}
-          >
-            <Button
-              type="button"
-              variant="ghost"
-              className="basic-output-open loom-tooltip"
-              data-tooltip={bn().panels.writeYourself}
-              onClick={() => beginInlineEditing()}
-            >
-              <Pencil size={14.5} strokeWidth={1.75} aria-hidden="true" />
-              <span>{isZh ? "自己编写" : "Write"}</span>
-            </Button>
-            <span className="basic-output-primary-divider" aria-hidden="true" />
-            <CanvasCardMoreMenu
-              onDuplicate={() => data.onDuplicate(item.id)}
-              onRemove={() => data.onRemove(item.id)}
-            />
-          </div>
-        )}
-      {!getCanvasHostContext().preview &&
-        isSoleSelected &&
-        !isEmpty &&
-        !editorFocused &&
-        !running && (
-          <div
-            className="minimax-image-upload basic-output-edit basic-output-primary-actions nodrag nopan"
-            role="group"
-            aria-label={bn().actions.editText}
-            onPointerDown={(event) => event.stopPropagation()}
-            onDoubleClick={(event) => event.stopPropagation()}
-          >
-            {!isPdf ? (
-              <Button
-                type="button"
-                variant="ghost"
-                className="basic-output-open loom-tooltip"
-                data-tooltip={bn().actions.editText}
-                onClick={enterTextEditing}
-              >
-                <Pencil size={14.5} strokeWidth={1.75} aria-hidden="true" />
-                <span>{bn().actions.editText}</span>
-              </Button>
-            ) : null}
-            <Button
-              type="button"
-              variant="ghost"
-              className="basic-output-open loom-tooltip"
-              data-tooltip={
-                isPdf
-                  ? isZh
-                    ? "查看 PDF 文档"
-                    : "View PDF"
-                  : isZh
-                    ? "打开详情文档"
-                    : "Open detail"
-              }
-              onClick={(event) => {
-                event.stopPropagation();
-                void openEditor();
-              }}
-            >
-              <Maximize2 size={14.5} strokeWidth={1.75} aria-hidden="true" />
-              <span>{isZh ? "预览" : "Preview"}</span>
-            </Button>
-            <span className="basic-output-primary-divider" aria-hidden="true" />
-            <CanvasSendToChatButton node={item} />
-            <CanvasSaveAssetButton nodeId={item.id} />
-            <span className="basic-output-primary-divider" aria-hidden="true" />
-            <CanvasCardMoreMenu
-              extraItems={
-                isPdf
-                  ? []
-                  : [
-                      {
-                        id: "copy-full-text",
-                        label: isZh ? "复制全文" : "Copy text",
-                        icon: <Copy size={14} strokeWidth={1.75} aria-hidden="true" />,
-                        onSelect: () => {
-                          if (item.text?.trim()) void navigator.clipboard?.writeText(item.text);
-                        },
-                      },
-                    ]
-              }
-              onDuplicate={() => data.onDuplicate(item.id)}
-              onRemove={() => data.onRemove(item.id)}
-            />
-          </div>
-        )}
-      {showInlineEditor ? (
-        <div
-          ref={inlineEditorRef}
-          className="basic-text-inline-editor nodrag nopan nowheel"
-          onFocusCapture={() => {
-            setEditingInline(true);
-            setEditorFocused(true);
-            if (!selected) selectText();
-          }}
-          onBlurCapture={(event) => {
-            const next = event.relatedTarget instanceof Node ? event.relatedTarget : null;
-            if (
-              next &&
-              (inlineEditorRef.current?.contains(next) ||
-                (next instanceof Element && next.closest(".basic-text-floating-toolbar-host")))
-            ) {
-              return;
-            }
-            setEditorFocused(false);
-          }}
-          onPointerDown={(event) => {
-            if (!selected) selectText();
-            event.stopPropagation();
-          }}
-          onDoubleClick={(event) => event.stopPropagation()}
-          onKeyDownCapture={(event) => {
-            if (
-              !event.nativeEvent.isComposing &&
-              event.key === "Escape" &&
-              releaseCanvasInputFocus(event.target)
-            ) {
-              event.preventDefault();
-              event.stopPropagation();
-              setEditorFocused(false);
-              setEditingInline(false);
-            }
-          }}
-          onKeyDown={(event) => {
-            // Portal toolbars share this React ancestry, but are not text inputs.
-            // Only the editor owns typing keys; card controls must reach canvas shortcuts.
-            if (!(event.target instanceof Element) || !event.target.closest(CANVAS_INPUT_SELECTOR))
-              return;
-            if (
-              !event.defaultPrevented &&
-              !event.nativeEvent.isComposing &&
-              event.key === "Escape" &&
-              releaseCanvasInputFocus(event.target)
-            ) {
-              event.preventDefault();
-              setEditorFocused(false);
-              setEditingInline(false);
-            }
-            event.stopPropagation();
-          }}
-          onWheel={(event) => event.stopPropagation()}
-        >
-          <div className={`basic-text-inline-body ${textToolbarStyles.body}`}>
-            {textUiHost?.renderTextEditor ? (
-              textUiHost.renderTextEditor({
-                markdown: item.text || "",
-                onChange: (text) => data.onPatch(item.id, { text }),
-                onOpenDetail: () => {
-                  void openEditor();
-                },
-                // Keep the floating toolbar outside the editor's clipped, scrollable body.
-                renderToolbar: (toolbar) => {
-                  if (!showInlineToolbar || !toolbarContainer) return null;
-                  const trailing = (
-                    <>
-                      <span className="markdown-word-toolbar-divider" aria-hidden="true" />
-                      <button
-                        type="button"
-                        className="markdown-word-tool loom-tooltip"
-                        data-tooltip={isZh ? "打开详情文档" : "Open detail"}
-                        aria-label={isZh ? "打开详情文档" : "Open detail"}
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          void openEditor();
-                        }}
-                      >
-                        <Maximize2 size={14.5} strokeWidth={1.75} aria-hidden="true" />
-                      </button>
-                      {!isEmpty ? (
-                        <>
-                          <CanvasSendToChatButton node={item} />
-                          <CanvasSaveAssetButton nodeId={item.id} className="markdown-word-tool" />
-                        </>
-                      ) : null}
-                      <span className="markdown-word-toolbar-divider" aria-hidden="true" />
-                      <CanvasCardMoreMenu
-                        extraItems={
-                          isEmpty
-                            ? []
-                            : [
-                                {
-                                  id: "copy-full-text",
-                                  label: isZh ? "复制全文" : "Copy text",
-                                  icon: <Copy size={14} strokeWidth={1.75} aria-hidden="true" />,
-                                  onSelect: () => {
-                                    if (item.text?.trim())
-                                      void navigator.clipboard?.writeText(item.text);
-                                  },
-                                },
-                              ]
-                        }
-                        onDuplicate={() => data.onDuplicate(item.id)}
-                        onRemove={() => data.onRemove(item.id)}
-                      />
-                    </>
-                  );
-                  const mergedToolbar = React.isValidElement<{ children?: React.ReactNode }>(
-                    toolbar,
-                  ) ? (
-                    React.cloneElement(toolbar, undefined, toolbar.props.children, trailing)
-                  ) : (
-                    <>
-                      {toolbar}
-                      {trailing}
-                    </>
-                  );
-                  return createPortal(
-                    <CanvasTextToolbar container={toolbarContainer}>
-                      {mergedToolbar}
-                    </CanvasTextToolbar>,
-                    toolbarContainer,
-                  );
-                },
-              })
-            ) : (
-              <CompositionSafeTextarea
-                aria-label={bn().panels.bodyInCard}
-                value={item.text || ""}
-                onValueChange={(text) => data.onPatch(item.id, { text })}
-              />
-            )}
-          </div>
-          {contextActions}
-        </div>
-      ) : running && isEmpty ? (
-        <CanvasOutputFrame state="generating">
-          <CanvasOutputStatus
-            detail={(item.generation as { detail?: string } | undefined)?.detail}
-          />
-        </CanvasOutputFrame>
-      ) : textFailed && isEmpty ? (
-        <CanvasOutputFrame state="failed">
-          <CanvasFailedState
-            kind="text"
-            error={item.generation?.error}
-            onRetry={
-              canRetryText
-                ? () => {
-                    void generateText(true);
-                  }
-                : undefined
-            }
-          />
-        </CanvasOutputFrame>
-      ) : isEmpty ? (
-        <div className="basic-text-starter-card node-drag-surface">
-          <CanvasNodeStarter
-            icon="text"
-            title={isZh ? "空白文本" : "Blank text"}
-            subtitle={
-              isZh
-                ? "双击直接落笔，或选用下方快捷指令"
-                : "Double-click to write, or pick an action below"
-            }
-            actionsLabel={isZh ? "快捷指令" : "Quick actions"}
-            onHeaderDoubleClick={(event) => {
-              event.stopPropagation();
-              beginInlineEditing();
-            }}
-            actions={
-              <>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onDoubleClick={(event) => event.stopPropagation()}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    beginInlineEditing();
-                  }}
-                >
-                  <Icon name="edit" size={16} />
-                  <span>{bn().panels.writeYourself}</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    startConnected("storyboard");
-                  }}
-                >
-                  <Icon name="storyboard" size={16} />
-                  <span>{bn().actions.splitStoryboard}</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    startConnected("image");
-                  }}
-                >
-                  <Icon name="image" size={16} />
-                  <span>{bn().actions.generateImage}</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    startConnected("video");
-                  }}
-                >
-                  <Icon name="video" size={16} />
-                  <span>{bn().actions.textToVideo}</span>
-                </Button>
-              </>
-            }
-          />
-        </div>
-      ) : isPdf && item.projectFilePath ? (
-        <div
-          className="basic-text-result article-review-node node-drag-surface"
-          data-generating={running ? "true" : undefined}
-          onDoubleClick={(event) => {
-            event.stopPropagation();
-            void openEditor();
-          }}
-        >
-          <CanvasPdfCardSurface
-            filePath={item.projectFilePath}
-            title={displayTitle}
-            selected={selected}
-            onPageCount={setPdfPageCount}
-          />
-          {contextActions}
-          {running ? (
-            <CanvasGeneratingWave
-              variant="revise"
-              label={
-                (item.generation as { detail?: string } | undefined)?.detail ||
-                bn().status.generating
-              }
-            />
-          ) : null}
-          {!running && textFailed ? (
-            <CanvasFailedState
-              compact
-              kind="text"
-              error={item.generation?.error}
-              onRetry={
-                canRetryText
-                  ? () => {
-                      void generateText(true);
-                    }
-                  : undefined
-              }
-            />
-          ) : null}
-        </div>
-      ) : (
-        <div
-          className={`basic-text-result article-review-node node-drag-surface${selected ? " nowheel" : ""}`}
-          data-generating={running ? "true" : undefined}
-          onWheel={selected ? (event) => event.stopPropagation() : undefined}
-          onDoubleClick={(event) => {
-            event.stopPropagation();
-            void openEditor();
-          }}
-        >
-          <ResultCard
-            artifact={artifact}
-            showHeader={false}
-            showFooter={false}
-            openLabel={bn().actions.selectTextCard}
-            onOpen={(event) => {
-              event.stopPropagation();
-              selectText();
-            }}
-          />
-          {contextActions}
-          {running ? (
-            <CanvasGeneratingWave
-              variant="revise"
-              label={
-                (item.generation as { detail?: string } | undefined)?.detail ||
-                bn().status.generating
-              }
-            />
-          ) : null}
-          {!running && textFailed ? (
-            <CanvasFailedState
-              compact
-              kind="text"
-              error={item.generation?.error}
-              onRetry={
-                canRetryText
-                  ? () => {
-                      void generateText(true);
-                    }
-                  : undefined
-              }
-            />
-          ) : null}
-        </div>
-      )}
-      {selected && !showInlineEditor && (
-        <CanvasCardComposer
-          ownerId={item.id}
-          variant="text"
-          expanded={composerExpanded}
-          onToggleExpand={() => setComposerExpanded((current) => !current)}
-          className="basic-output-composer basic-text-composer"
-          ariaLabel={bn().panels.textGenerationPanel}
-          dataActionUiId="text-generation-composer"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void generateText();
-          }}
-          editor={
-            <RichInlineSurface
-              editorRef={textInlineEditor.editorRef}
-              value={textInlineEditor.richValue}
-              tokens={textInlineEditor.tokens}
-              maxLength={7500}
-              disabled={running}
-              className="loom-card-composer-editor"
-              ariaLabel={bn().panels.textPrompt}
-              placeholder={bn().panels.textPromptPlaceholder}
-              onChange={textInlineEditor.handleEditorChange}
-              onKeyDown={(event) => {
-                if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-                if (event.key === "Enter" && !event.shiftKey) {
-                  event.preventDefault();
-                  void generateText();
-                }
-              }}
-              renderToken={(token, { focusCaret }) => {
-                const attachment = textAttachmentByTokenId.get(token.id);
-                if (!attachment) return null;
-                const isLinkedEdge = Boolean(attachment.sourceNodeId);
-                const canRemove = !running && !isLinkedEdge;
-                if (attachment.mimeType.startsWith("image/")) {
-                  const idx = textInlineImageOrder.get(token.id);
-                  const draggable = linkedAttachments.length > 1 && !running;
-                  const chipTitle = [
-                    attachment.name,
-                    isLinkedEdge ? cr().linkedChipLockedHint : "",
-                    draggable ? cr().dragToReorderInput : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" · ");
-                  return (
-                    <RichInlineImageChip
-                      src={projectFileUrl(attachment.path)}
-                      alt={attachment.name}
-                      badge={idx ? (isZh ? `图${idx}` : `Image${idx}`) : undefined}
-                      title={chipTitle}
-                      draggable={draggable}
-                      dropTarget={
-                        dropAttachmentPath === attachment.path &&
-                        draggingAttachmentPath !== attachment.path
-                      }
-                      onDragStart={() => setDraggingAttachmentPath(attachment.path)}
-                      onDragOver={(event) => {
-                        if (!draggingAttachmentPath || draggingAttachmentPath === attachment.path)
-                          return;
-                        event.preventDefault();
-                        setDropAttachmentPath(attachment.path);
-                      }}
-                      onDragLeave={() => {
-                        if (dropAttachmentPath === attachment.path) setDropAttachmentPath(null);
-                      }}
-                      onDrop={(event) => {
-                        event.preventDefault();
-                        if (draggingAttachmentPath && draggingAttachmentPath !== attachment.path) {
-                          handleSwapTextAttachments(draggingAttachmentPath, attachment.path);
-                        }
-                        setDraggingAttachmentPath(null);
-                        setDropAttachmentPath(null);
-                      }}
-                      onDragEnd={() => {
-                        setDraggingAttachmentPath(null);
-                        setDropAttachmentPath(null);
-                      }}
-                      onFocusEdge={(side) =>
-                        focusCaret(side === "before" ? token.start : token.end)
-                      }
-                      onRemove={
-                        canRemove ? () => textInlineEditor.removeItemById(token.id) : undefined
-                      }
-                      removeLabel={bn().actions.removeReference(attachment.name)}
-                    />
-                  );
-                }
-                const isDesignSystem = /-DESIGN\.md$/i.test(attachment.path);
-                return (
-                  <RichInlinePillChip
-                    label={attachment.name}
-                    icon={
-                      isDesignSystem ? (
-                        <Palette size={13} strokeWidth={1.75} />
-                      ) : isLinkedEdge ? (
-                        <Link2 size={13} strokeWidth={1.75} />
-                      ) : (
-                        <FileText size={13} strokeWidth={1.75} />
-                      )
-                    }
-                    title={
-                      isLinkedEdge
-                        ? `${attachment.name} · ${cr().linkedChipLockedHint}`
-                        : attachment.name
-                    }
-                    onFocusEdge={(side) => focusCaret(side === "before" ? token.start : token.end)}
-                    onRemove={
-                      canRemove ? () => textInlineEditor.removeItemById(token.id) : undefined
-                    }
-                    removeLabel={bn().actions.removeReference(attachment.name)}
-                  />
-                );
-              }}
-            />
-          }
-          showAddButton
-          addLabel={bn().actions.addReference}
-          addDisabled={!textUiHost?.selectTextReference || running}
-          onAddPointerDown={() => textInlineEditor.captureSelection()}
-          onAdd={() => textUiHost?.selectTextReference?.(item.id)}
-          toolbarLeft={
-            <TextGenerationOptionControls
-              value={item.textOptions || {}}
-              onChange={(textOptions) => data.onPatch(item.id, { textOptions })}
-            />
-          }
-          charCount={textInlineEditor.visibleCharCount}
-          maxLength={7500}
-          submitDisabled={running || !hasInstruction}
-          submitBusy={running}
-          submitLabel={running ? bn().status.generating : bn().actions.generateText}
-          submitButtonClassName="minimax-image-submit basic-output-submit"
-        />
-      )}
-      <Handle
-        type="target"
-        position={Position.Left}
-        className="basic-node-handle basic-node-handle-target"
-      />
-      <CanvasNodeSourceHandle
-        excludedKinds={excludedCanvasDownstreamKinds("text")}
-        onAddNode={(kind) => startConnected(kind)}
-      />
-    </article>
-  );
 }
 
 function OutputIcon({ format, size = 15 }: { format: "html" | "presentation"; size?: number }) {
@@ -2836,6 +1449,9 @@ function PageBody({
             format,
             outputPath,
             ...(previewPath && previewPath !== outputPath ? { sourcePath: previewPath } : {}),
+            ...(hasElementTargets && attachedElements[0]?.selector
+              ? { targetSelector: attachedElements[0].selector }
+              : {}),
             ...(upstreamCardIds.length > 0 ? { upstreamCardIds } : {}),
           },
           ...(webpageTask && !hasElementTargets ? { skillIds: webpageTask.skillIds } : {}),
@@ -4007,6 +2623,106 @@ function PageBody({
             </Button>
           ) : null}
           {previewReady ? <CanvasSaveAssetButton nodeId={node.id} /> : null}
+          {previewReady && (previewPath || previewUrl) ? (
+            <CanvasExportButton
+              testId={isPresentation ? "presentation-card-export-btn" : "webpage-card-export-btn"}
+              disabled={running}
+              onDownload={
+                !isPresentation
+                  ? async () => {
+                      const fileName = `${sanitizeExportFileName(node.title, "webpage")}.html`;
+                      const targetUrl =
+                        previewUrl || (previewPath ? projectFileUrl(previewPath) : "");
+                      if (!targetUrl) return;
+                      if (uiHost?.downloadResource) {
+                        await uiHost.downloadResource({
+                          url: targetUrl,
+                          fileName,
+                          nodeId: node.id,
+                        });
+                      } else {
+                        const res = await fetch(targetUrl);
+                        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                        triggerBlobDownload(await res.blob(), fileName);
+                      }
+                    }
+                  : undefined
+              }
+              options={
+                isPresentation
+                  ? [
+                      ...(uiHost?.exportPresentation && previewPath
+                        ? [
+                            {
+                              id: "pptx",
+                              label: isZh ? "导出 PPTX" : "Export PPTX",
+                              icon: (
+                                <Presentation size={14} strokeWidth={1.75} aria-hidden="true" />
+                              ),
+                              onSelect: () =>
+                                uiHost.exportPresentation!({
+                                  path: previewPath,
+                                  title: node.title || "presentation",
+                                  format: "pptx",
+                                }),
+                            },
+                            {
+                              id: "pdf",
+                              label: isZh ? "导出 PDF" : "Export PDF",
+                              icon: <Printer size={14} strokeWidth={1.75} aria-hidden="true" />,
+                              onSelect: () =>
+                                uiHost.exportPresentation!({
+                                  path: previewPath,
+                                  title: node.title || "presentation",
+                                  format: "pdf",
+                                }),
+                            },
+                          ]
+                        : []),
+                      {
+                        id: "html",
+                        label: isZh ? "下载 HTML" : "Download HTML",
+                        icon: <FileCode size={14} strokeWidth={1.75} aria-hidden="true" />,
+                        onSelect: async () => {
+                          if (uiHost?.exportPresentation && previewPath) {
+                            await uiHost.exportPresentation({
+                              path: previewPath,
+                              title: node.title || "presentation",
+                              format: "html",
+                            });
+                            return;
+                          }
+                          const fileName = `${sanitizeExportFileName(node.title, "presentation")}.html`;
+                          const targetUrl =
+                            previewUrl || (previewPath ? projectFileUrl(previewPath) : "");
+                          if (!targetUrl) return;
+                          if (uiHost?.downloadResource) {
+                            await uiHost.downloadResource({
+                              url: targetUrl,
+                              fileName,
+                              nodeId: node.id,
+                            });
+                          } else {
+                            const res = await fetch(targetUrl);
+                            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                            triggerBlobDownload(await res.blob(), fileName);
+                          }
+                        },
+                      },
+                    ]
+                  : undefined
+              }
+              tooltip={
+                isPresentation
+                  ? isZh
+                    ? "导出演示文稿"
+                    : "Export presentation"
+                  : isZh
+                    ? "下载 HTML"
+                    : "Download HTML"
+              }
+            />
+          ) : null}
           {onDuplicate || onRemove ? (
             <>
               <span className="basic-output-primary-divider" aria-hidden="true" />
@@ -4716,6 +3432,21 @@ function StoryboardArtifactNode({
           ) : null}
           <CanvasSendToChatButton node={item} />
           {item.storyboard?.shots.length ? <CanvasSaveAssetButton nodeId={item.id} /> : null}
+          {item.storyboard?.shots.length ? (
+            <CanvasExportButton
+              testId="storyboard-card-export-btn"
+              tooltip={isZh ? "导出分镜脚本 (.md)" : "Export storyboard (.md)"}
+              onDownload={() => {
+                if (!item.storyboard) return;
+                const md = formatStoryboardAsMarkdown(item.title || "Storyboard", item.storyboard);
+                triggerTextDownload(
+                  md,
+                  `${sanitizeExportFileName(item.title, "storyboard")}-storyboard.md`,
+                  "text/markdown;charset=utf-8",
+                );
+              }}
+            />
+          ) : null}
           <span className="basic-output-primary-divider" aria-hidden="true" />
           <CanvasCardMoreMenu
             onDuplicate={() => data.onDuplicate(item.id)}
@@ -5037,6 +3768,36 @@ function SketchCanvasNode({ data, selected }: { data: BasicCanvasNodeData; selec
           <span className="basic-output-primary-divider" aria-hidden="true" />
           <CanvasSendToChatButton node={item} />
           {!pending ? <CanvasSaveAssetButton nodeId={item.id} /> : null}
+          {!pending && host?.exportSketch ? (
+            <CanvasExportButton
+              testId="sketch-card-export-btn"
+              tooltip={isZh ? "导出白板" : "Export whiteboard"}
+              options={[
+                {
+                  id: "png",
+                  label: isZh ? "导出 PNG 图片" : "Export PNG",
+                  icon: <ImageDown size={14} strokeWidth={1.75} aria-hidden="true" />,
+                  onSelect: () =>
+                    host.exportSketch!({
+                      path,
+                      title: item.title || "whiteboard",
+                      format: "png",
+                    }),
+                },
+                {
+                  id: "svg",
+                  label: isZh ? "导出 SVG 矢量" : "Export SVG",
+                  icon: <FileCode size={14} strokeWidth={1.75} aria-hidden="true" />,
+                  onSelect: () =>
+                    host.exportSketch!({
+                      path,
+                      title: item.title || "whiteboard",
+                      format: "svg",
+                    }),
+                },
+              ]}
+            />
+          ) : null}
           <span className="basic-output-primary-divider" aria-hidden="true" />
           <CanvasCardMoreMenu
             onDuplicate={() => data.onDuplicate(item.id)}

@@ -33,7 +33,6 @@ import "./markdown.web.css";
 import "./markdown-table.css";
 import { droppedTableHtmlText, linkLabel } from "@designpod/contracts";
 import { cssVariableName, pageIconBars } from "@designpod/ui-tokens";
-import { LayoutGrid, DESIGNPOD_ICON_STROKE_WIDTH } from "@designpod/ui-web/icons";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -44,13 +43,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   CopyTextFallback,
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogTitle,
   useCopyText,
 } from "@designpod/ui-web";
-import { isDiagramFence, renderStructuredDiagram } from "./diagram";
+import { DESIGNPOD_ICON_STROKE_WIDTH, LayoutGrid } from "@designpod/ui-web/icons";
+import { isDiagramFence, isStructuredDiagramSource } from "./diagram";
 import { CheckIcon, CopyIcon, GlobeIcon, ImageIcon } from "./icons";
 import type { CanvasCardRef, ChatMarkdownProps, MarkdownCanvasPayload } from "./markdown";
 import {
@@ -59,6 +55,7 @@ import {
   isProseFence,
   LinkFaviconsPausedContext,
   linkFaviconOrigin,
+  MarkdownSendToCanvasContext,
   markdownCanvasCardRef,
   markdownLinkDisplayParts,
   markdownLinkNeedsPrompt,
@@ -66,7 +63,6 @@ import {
   markdownMentionAdded,
   markdownMentionId,
   markdownPageId,
-  MarkdownSendToCanvasContext,
   markRemoteImageLoaded,
   normalizeCanvasCardSyntax,
   plainTextLinkParts,
@@ -86,6 +82,7 @@ import { MarkdownTable, MarkdownTableSourceContext } from "./markdown-table";
 import { isMermaidFence, mermaidSvgImage } from "./mermaid";
 import { useMermaidSvg } from "./mermaid.web";
 import { PAGE_ICON } from "./page-icon";
+import { DiagramLightbox, StructuredDiagramBlock } from "./StructuredDiagramBlock.web";
 
 function preserveSkippedTableText() {
   return (tree: HastNode) => {
@@ -186,12 +183,12 @@ function htmlPreviewFenceSource(node: MarkdownHast | undefined): string | undefi
   return isPreviewableHtmlDocument(source) ? source : undefined;
 }
 
-/** The source of a structured ```diagram JSON block, or undefined for raw SVG / other blocks. */
+/** The source of a structured ```diagram block (JSON or OpenUI line-DSL), or undefined for raw SVG / other blocks. */
 function structuredDiagramFenceSource(node: MarkdownHast | undefined): string | undefined {
   const language = fenceLanguage(node);
   if (!isDiagramFence(language)) return undefined;
   const source = codeText(codeElement(node)).trim();
-  if (!source.startsWith("{")) return undefined;
+  if (!isStructuredDiagramSource(source)) return undefined;
   return source;
 }
 
@@ -280,385 +277,6 @@ function SendToCanvasButton({
   );
 }
 
-function DiagramLightbox({
-  open,
-  onOpenChange,
-  title,
-  subtitle,
-  dataUrl,
-  isZh,
-  onSendToWhiteboard,
-  onDownloadSvg,
-  onDownloadPng,
-  exportingPng,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  title: string;
-  subtitle?: string | undefined;
-  dataUrl: string;
-  isZh: boolean;
-  onSendToWhiteboard?: (() => void) | undefined;
-  onDownloadSvg: () => void;
-  onDownloadPng: () => void;
-  exportingPng: boolean;
-}) {
-  const [scale, setScale] = useState(1);
-  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
-  const [dragging, setDragging] = useState(false);
-  const dragOriginRef = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
-  const stageRef = useRef<HTMLDivElement | null>(null);
-
-  const resetView = useCallback(() => {
-    setScale(1);
-    setPan({ x: 0, y: 0 });
-  }, []);
-
-  useEffect(() => {
-    if (open) resetView();
-  }, [open, resetView]);
-
-  const zoomBy = useCallback((delta: number) => {
-    setScale((prev) => {
-      const next = Math.round(Math.min(3.5, Math.max(0.4, prev + delta)) * 100) / 100;
-      if (next <= 1) setPan({ x: 0, y: 0 });
-      return next;
-    });
-  }, []);
-
-  const handleWheel = useCallback((event: React.WheelEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    event.stopPropagation();
-    const factor = event.deltaY < 0 ? 0.16 : -0.16;
-    setScale((prev) => {
-      const next = Math.round(Math.min(3.5, Math.max(0.4, prev + factor)) * 100) / 100;
-      if (next <= 1) setPan({ x: 0, y: 0 });
-      return next;
-    });
-  }, []);
-
-  const handlePointerDown = useCallback(
-    (event: React.PointerEvent<HTMLDivElement>) => {
-      if (event.button !== 0 || scale <= 1) return;
-      event.currentTarget.setPointerCapture(event.pointerId);
-      setDragging(true);
-      dragOriginRef.current = {
-        x: event.clientX,
-        y: event.clientY,
-        panX: pan.x,
-        panY: pan.y,
-      };
-    },
-    [pan.x, pan.y, scale],
-  );
-
-  const handlePointerMove = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
-    const origin = dragOriginRef.current;
-    if (!origin) return;
-    setPan({
-      x: origin.panX + (event.clientX - origin.x),
-      y: origin.panY + (event.clientY - origin.y),
-    });
-  }, []);
-
-  const handlePointerUp = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
-    if (dragOriginRef.current) {
-      dragOriginRef.current = null;
-      setDragging(false);
-      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-        event.currentTarget.releasePointerCapture(event.pointerId);
-      }
-    }
-  }, []);
-
-  const handleDoubleClick = useCallback(() => {
-    if (scale > 1.05) {
-      resetView();
-    } else {
-      setScale(1.8);
-      setPan({ x: 0, y: 0 });
-    }
-  }, [resetView, scale]);
-
-  const pct = Math.round(scale * 100);
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        data-testid="chat-diagram-lightbox"
-        aria-label={title}
-        showCloseButton={false}
-        overlayClassName="bg-black/80 backdrop-blur-md"
-        onClick={(event) => {
-          if (!(event.target as Element).closest("button, a, [data-lightbox-keep]")) {
-            onOpenChange(false);
-          }
-        }}
-        className="flex h-[min(92vh,58rem)] w-[min(95vw,76rem)] max-w-none flex-col gap-3 border-0 bg-transparent p-0 text-white shadow-none ring-0 sm:max-w-none"
-      >
-        <DialogTitle className="sr-only">{title}</DialogTitle>
-
-        {/* Unified Top Floating Glass Bar (1:1 parity with MediaLightbox) */}
-        <div
-          data-lightbox-keep=""
-          className="rk-chat-diagram-lb-topbar"
-        >
-          <div className="rk-chat-diagram-lb-title-wrap">
-            <span className="rk-chat-diagram-lb-title">{title}</span>
-            {subtitle ? <span className="rk-chat-diagram-lb-subtitle">{subtitle}</span> : null}
-          </div>
-
-          <div className="rk-chat-diagram-lb-actions">
-            {onSendToWhiteboard ? (
-              <button
-                type="button"
-                className="rk-chat-diagram-lb-pill rk-chat-diagram-lb-pill-primary"
-                onClick={() => {
-                  onOpenChange(false);
-                  onSendToWhiteboard();
-                }}
-              >
-                {isZh ? "送进白板编辑" : "Edit on Whiteboard"}
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className="rk-chat-diagram-lb-pill"
-              onClick={onDownloadSvg}
-            >
-              {isZh ? "下载 SVG" : "SVG"}
-            </button>
-            <button
-              type="button"
-              className="rk-chat-diagram-lb-pill"
-              disabled={exportingPng}
-              onClick={onDownloadPng}
-            >
-              {isZh ? "导出 PNG" : "PNG"}
-            </button>
-            <DialogClose
-              aria-label={isZh ? "关闭预览" : "Close preview"}
-              onClick={() => onOpenChange(false)}
-              className="rk-chat-diagram-lb-close"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M18 6 6 18" />
-                <path d="m6 6 12 12" />
-              </svg>
-            </DialogClose>
-          </div>
-        </div>
-
-        {/* Center Interactive Zoom & Pan Stage */}
-        <div
-          ref={stageRef}
-          data-lightbox-keep=""
-          data-zoomed={scale > 1 ? "true" : "false"}
-          data-dragging={dragging ? "true" : "false"}
-          className="rk-chat-diagram-lb-stage"
-          onWheel={handleWheel}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
-          onDoubleClick={handleDoubleClick}
-        >
-          <div
-            className="rk-chat-diagram-lb-paper"
-            style={{
-              transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${scale})`,
-            }}
-          >
-            <img
-              src={dataUrl}
-              alt={title}
-              draggable={false}
-              className="rk-chat-diagram-lb-img"
-            />
-          </div>
-        </div>
-
-        {/* Bottom Floating Glass Zoom Controls */}
-        <div data-lightbox-keep="" className="rk-chat-diagram-lb-footer">
-          <div className="rk-chat-diagram-lb-zoom-bar">
-            <button
-              type="button"
-              className="rk-chat-diagram-lb-zoom-btn"
-              aria-label={isZh ? "缩小" : "Zoom out"}
-              onClick={() => zoomBy(-0.25)}
-            >
-              −
-            </button>
-            <button
-              type="button"
-              className="rk-chat-diagram-lb-zoom-readout"
-              title={isZh ? "点击重置缩放" : "Reset zoom"}
-              onClick={resetView}
-            >
-              {pct}%
-            </button>
-            <button
-              type="button"
-              className="rk-chat-diagram-lb-zoom-btn"
-              aria-label={isZh ? "放大" : "Zoom in"}
-              onClick={() => zoomBy(0.25)}
-            >
-              +
-            </button>
-            <span className="rk-chat-diagram-lb-zoom-sep" aria-hidden="true" />
-            <button
-              type="button"
-              className="rk-chat-diagram-lb-zoom-fit"
-              onClick={resetView}
-            >
-              {isZh ? "自适应" : "Fit"}
-            </button>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function StructuredDiagramBlock({
-  source,
-  fallback,
-}: {
-  source: string;
-  fallback: ReactNode;
-}) {
-  const copy = useMarkdownCopy();
-  const [mode, setMode] = useState<"preview" | "code">("preview");
-  const [zoomed, setZoomed] = useState(false);
-  const [exportingPng, setExportingPng] = useState(false);
-  const isZh = /[\u4e00-\u9fff]/.test(copy.copyCode);
-  const readSource = useCallback(() => source, [source]);
-  const bundle = useMemo(() => renderStructuredDiagram(source), [source]);
-  const dataUrl = useMemo(() => (bundle ? buildSvgImageDataUrl(bundle.svg) : undefined), [bundle]);
-  const onSendToCanvas = useMarkdownSendToCanvas();
-
-  if (!bundle || !dataUrl) return fallback;
-
-  const diagramTitle =
-    bundle.title ??
-    (bundle.spec.type === "tree"
-      ? isZh
-        ? "结构导图"
-        : "Mind Map"
-      : bundle.spec.type === "architecture"
-        ? isZh
-          ? "系统架构图"
-          : "Architecture Diagram"
-        : isZh
-          ? "逻辑流程图"
-          : "Flow Diagram");
-
-  const getWhiteboardPayload = (): MarkdownCanvasPayload => ({
-    kind: "whiteboard",
-    title: diagramTitle,
-    whiteboardJson: bundle.buildWhiteboardJson(),
-    svg: bundle.svg,
-    source,
-  });
-
-  const downloadSvg = () => {
-    triggerBlobDownload(
-      new Blob([bundle.svg], { type: "image/svg+xml;charset=utf-8" }),
-      `${bundle.spec.type}-diagram.svg`,
-    );
-  };
-
-  const downloadPng = async () => {
-    if (exportingPng) return;
-    setExportingPng(true);
-    try {
-      const png = await svgToPngBlob(bundle.svg, 2, "#ffffff");
-      if (png) triggerBlobDownload(png, `${bundle.spec.type}-diagram.png`);
-    } finally {
-      setExportingPng(false);
-    }
-  };
-
-  return (
-    <div
-      className="rk-chat-markdown-diagram-wrap"
-      data-testid="chat-structured-diagram-preview"
-      data-diagram-type={bundle.spec.type}
-    >
-      {mode === "preview" ? (
-        <div className="rk-chat-markdown-diagram-stage">
-          <div className="rk-chat-markdown-diagram-hover-bar">
-            <SendToCanvasButton
-              getPayload={getWhiteboardPayload}
-              label={isZh ? "白板编辑" : "Edit on Whiteboard"}
-              isZh={isZh}
-            />
-            <button
-              type="button"
-              className="rk-chat-markdown-svg-action"
-              disabled={exportingPng}
-              onClick={() => void downloadPng()}
-            >
-              {isZh ? "导出 PNG" : "PNG"}
-            </button>
-            <button
-              type="button"
-              className="rk-chat-markdown-svg-action"
-              onClick={() => setMode("code")}
-            >
-              {isZh ? "源码" : "Code"}
-            </button>
-            <CopyButton read={readSource} label={copy.copyCode} />
-          </div>
-          <button
-            type="button"
-            className="rk-chat-markdown-diagram-zoom-btn"
-            aria-label={isZh ? `放大查看${diagramTitle}` : `Zoom ${diagramTitle}`}
-            onClick={() => setZoomed(true)}
-          >
-            <img
-              src={dataUrl}
-              alt={diagramTitle}
-              className="rk-chat-markdown-diagram-img"
-            />
-          </button>
-          <DiagramLightbox
-            open={zoomed}
-            onOpenChange={setZoomed}
-            title={diagramTitle}
-            subtitle={`${bundle.layout.width} × ${bundle.layout.height}`}
-            dataUrl={dataUrl}
-            isZh={isZh}
-            onSendToWhiteboard={
-              onSendToCanvas
-                ? () => {
-                    void onSendToCanvas(getWhiteboardPayload());
-                  }
-                : undefined
-            }
-            onDownloadSvg={downloadSvg}
-            onDownloadPng={() => void downloadPng()}
-            exportingPng={exportingPng}
-          />
-        </div>
-      ) : (
-        <div className="rk-chat-markdown-diagram-code-wrap">
-          <div className="rk-chat-markdown-diagram-code-bar">
-            <button
-              type="button"
-              className="rk-chat-markdown-svg-action"
-              onClick={() => setMode("preview")}
-            >
-              {isZh ? "返回图示" : "Back to Diagram"}
-            </button>
-          </div>
-          <div className="rk-chat-markdown-svg-code">{fallback}</div>
-        </div>
-      )}
-    </div>
-  );
-}
-
 function SvgPreviewBlock({
   source,
   isDiagram = false,
@@ -699,10 +317,7 @@ function SvgPreviewBlock({
 
   if (isDiagram) {
     return (
-      <div
-        className="rk-chat-markdown-diagram-wrap"
-        data-testid="chat-svg-diagram-preview"
-      >
+      <div className="rk-chat-markdown-diagram-wrap" data-testid="chat-svg-diagram-preview">
         {mode === "preview" ? (
           <div className="rk-chat-markdown-diagram-stage">
             <div className="rk-chat-markdown-diagram-hover-bar">
@@ -758,11 +373,7 @@ function SvgPreviewBlock({
                 {isZh ? "返回图示" : "Back to diagram"}
               </button>
               <div className="rk-chat-markdown-svg-actions">
-                <button
-                  type="button"
-                  className="rk-chat-markdown-svg-action"
-                  onClick={downloadSvg}
-                >
+                <button type="button" className="rk-chat-markdown-svg-action" onClick={downloadSvg}>
                   {isZh ? "下载 SVG" : "SVG"}
                 </button>
                 <CopyButton read={readSource} label={copy.copyCode} />
@@ -776,7 +387,10 @@ function SvgPreviewBlock({
   }
 
   return (
-    <div className="rk-chat-markdown-html-preview rk-chat-markdown-svg-preview" data-testid="chat-svg-preview">
+    <div
+      className="rk-chat-markdown-html-preview rk-chat-markdown-svg-preview"
+      data-testid="chat-svg-preview"
+    >
       <div className="rk-chat-markdown-html-toolbar">
         <div className="rk-chat-markdown-svg-toolbar-left">
           <fieldset
@@ -827,11 +441,7 @@ function SvgPreviewBlock({
         </div>
         <div className="rk-chat-markdown-svg-actions">
           <SendToCanvasButton payload={{ kind: "svg", source }} isZh={isZh} />
-          <button
-            type="button"
-            className="rk-chat-markdown-svg-action"
-            onClick={downloadSvg}
-          >
+          <button type="button" className="rk-chat-markdown-svg-action" onClick={downloadSvg}>
             {isZh ? "下载 SVG" : "SVG"}
           </button>
           <button
@@ -866,7 +476,10 @@ function SvgPreviewBlock({
               <AlertDialogHeader>
                 <AlertDialogTitle>{isZh ? "SVG 预览" : "SVG Preview"}</AlertDialogTitle>
               </AlertDialogHeader>
-              <div className="rk-chat-markdown-svg-stage rk-chat-markdown-svg-stage-lg" data-bg={backdrop}>
+              <div
+                className="rk-chat-markdown-svg-stage rk-chat-markdown-svg-stage-lg"
+                data-bg={backdrop}
+              >
                 <img
                   src={dataUrl}
                   alt={isZh ? "SVG 大图预览" : "Expanded SVG preview"}
@@ -985,6 +598,9 @@ function MarkdownPre({
   ...props
 }: React.ComponentPropsWithoutRef<"pre"> & { node?: MarkdownHast }) {
   const streamingSource = useContext(StreamingSourceContext);
+  const copy = useMarkdownCopy();
+  const onSendToCanvas = useMarkdownSendToCanvas();
+  const isZh = /[\u4e00-\u9fff]/.test(copy.copyCode);
   const structuredDiagram = structuredDiagramFenceSource(node);
   const diagram = structuredDiagram === undefined ? mermaidFenceSource(node) : undefined;
   const htmlPreview =
@@ -995,8 +611,17 @@ function MarkdownPre({
     structuredDiagram === undefined && diagram === undefined && htmlPreview === undefined
       ? svgFenceSource(node)
       : undefined;
+  const fenceComplete = isCompleteStreamingFence(node, streamingSource);
+  const rawStreamingDiagramSource =
+    structuredDiagram === undefined &&
+    !fenceComplete &&
+    isDiagramFence(fenceLanguage(node)) &&
+    !codeText(codeElement(node)).trim().startsWith("<")
+      ? codeText(codeElement(node)).trim()
+      : undefined;
   const prose =
     structuredDiagram === undefined &&
+    rawStreamingDiagramSource === undefined &&
     diagram === undefined &&
     htmlPreview === undefined &&
     svgPreview === undefined &&
@@ -1004,21 +629,38 @@ function MarkdownPre({
   const codeBlock = (
     <CodeBlock {...props} copyable={/\S/.test(codeText(codeElement(node)))} prose={prose} />
   );
+  const renderStructuredDiagram = (src: string, isStreaming: boolean) => (
+    <StructuredDiagramBlock
+      source={src}
+      streaming={isStreaming}
+      isZh={isZh}
+      fallback={codeBlock}
+      onSendToWhiteboard={onSendToCanvas}
+      renderSendButton={(getPayload, label) => (
+        <SendToCanvasButton getPayload={getPayload} label={label} isZh={isZh} />
+      )}
+      renderCopyButton={(read) => <CopyButton read={read} label={copy.copyCode} />}
+    />
+  );
   if (
     structuredDiagram === undefined &&
+    rawStreamingDiagramSource === undefined &&
     diagram === undefined &&
     htmlPreview === undefined &&
     svgPreview === undefined
   ) {
     return codeBlock;
   }
-  // Parser offsets identify the fence inside quotes and lists too. Inspect the original source,
-  // since a display-only closing fence must never trigger a diagram, SVG, or HTML preview render.
-  if (!isCompleteStreamingFence(node, streamingSource)) {
-    return codeBlock;
-  }
   if (structuredDiagram !== undefined) {
-    return <StructuredDiagramBlock source={structuredDiagram} fallback={codeBlock} />;
+    return renderStructuredDiagram(structuredDiagram, !fenceComplete);
+  }
+  // Parser offsets identify the fence inside quotes and lists too. Inspect the original source,
+  // since a display-only closing fence must never trigger a Mermaid, SVG, or HTML preview render.
+  if (!fenceComplete) {
+    if (rawStreamingDiagramSource !== undefined) {
+      return renderStructuredDiagram(rawStreamingDiagramSource, true);
+    }
+    return codeBlock;
   }
   if (diagram !== undefined) {
     return <MermaidDiagram source={diagram} fallback={codeBlock} />;
@@ -1582,16 +1224,7 @@ function trimTrailingBreaksAndSpaces(nodes: ReactNode[]): ReactNode[] {
 
 const TRAILING_CARD_PUNCTUATION_RE = /^[\s。！？.!?,，、;；]+$/;
 const LEADING_CARD_SEPARATOR_RE = /^[\s：:—–\-·|]+/;
-const LIST_BLOCK_CHILD_TAGS = new Set([
-  "ul",
-  "ol",
-  "p",
-  "div",
-  "blockquote",
-  "pre",
-  "table",
-  "hr",
-]);
+const LIST_BLOCK_CHILD_TAGS = new Set(["ul", "ol", "p", "div", "blockquote", "pre", "table", "hr"]);
 
 function isListBlockChild(node: ReactNode): boolean {
   if (!isValidElement(node)) return false;
@@ -1964,7 +1597,9 @@ export const ChatMarkdown = memo(function ChatMarkdown({
       <ConfirmLinkContext.Provider value={request}>
         <InlineChipsContext.Provider value={inlineChips}>
           <div
-            className={streaming ? "rk-chat-markdown rk-chat-markdown-streaming" : "rk-chat-markdown"}
+            className={
+              streaming ? "rk-chat-markdown rk-chat-markdown-streaming" : "rk-chat-markdown"
+            }
           >
             <LinkFaviconsPausedContext.Provider value={streaming}>
               <PlainTextOnFailure text={normalized}>
@@ -1993,7 +1628,12 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   );
 });
 
-export type { CanvasCardRef, ChatMarkdownProps, LinkFavicons, MarkdownCanvasPayload } from "./markdown";
+export type {
+  CanvasCardRef,
+  ChatMarkdownProps,
+  LinkFavicons,
+  MarkdownCanvasPayload,
+} from "./markdown";
 export {
   LinkFaviconsContext,
   RemoteImagesContext,

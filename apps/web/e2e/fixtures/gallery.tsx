@@ -1,27 +1,14 @@
+import { useTimeout } from "@designpod/chat-ui/hooks";
 import type { MessageBlock, ThreadMessage } from "@designpod/contracts";
 import { BOT_COLOR_LIST } from "@designpod/contracts";
 import { instructionUpdateDiff } from "@designpod/core";
-import type {
-  DesignPreflightPayload,
-  OpenUiAuditComparePayload,
-  OpenUiInspirationWallPayload,
-  OpenUiOutlineEditorPayload,
-  OpenUiQuickTweakPayload,
-} from "@designpod/core/openui";
-import {
-  buildAuditCompareOpenUi,
-  buildInspirationWallOpenUi,
-  buildOutlineEditorOpenUi,
-  buildQuickTweakOpenUi,
-  buildWebpagePreflightOpenUi,
-} from "@designpod/core/openui";
 import type { GroupAvatarMember } from "@designpod/ui-web";
 import { Button } from "@designpod/ui-web";
-import { msg } from "@lingui/core/macro";
 import { I18nProvider } from "@lingui/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { TranslatedMarkdownCopy } from "../../src/components/messages/markdown-copy";
 import { bootstrapI18n, i18n } from "../../src/lib/locale/i18n";
 import { LoomCanvasNavigationProvider } from "../../src/lib/loom/loom-canvas-navigation";
 import type { ResolvedAppearance } from "../../src/lib/preferences/ui-appearance";
@@ -860,468 +847,54 @@ const PREFLIGHT_COVER_ATELIER = encodeSvgDataUri(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200"><rect width="320" height="200" fill="#F6F1EA"/><rect x="24" y="22" width="84" height="8" rx="4" fill="#241E1A" opacity="0.7"/><line x1="24" y1="42" x2="296" y2="42" stroke="#DDD3C5"/><rect x="24" y="58" width="142" height="116" rx="12" fill="#E8DCCB"/><circle cx="95" cy="116" r="32" fill="#C98A63" opacity="0.72"/><rect x="182" y="64" width="96" height="11" rx="3" fill="#241E1A"/><rect x="182" y="84" width="110" height="6" rx="3" fill="#241E1A" opacity="0.35"/><rect x="182" y="96" width="88" height="6" rx="3" fill="#241E1A" opacity="0.25"/><rect x="182" y="138" width="76" height="24" rx="12" fill="#241E1A"/></svg>`,
 );
 
-const GALLERY_OPENUI_PREFLIGHT: DesignPreflightPayload = {
-  schema: "designpod.preflight.v1",
-  heading: "确认视觉方向后开始生成",
-  channel: "website",
-  defaultDirectionId: "preset-ethereal-mist-obsidian",
-  defaultViewport: "desktop",
-  defaultTone: "light",
-  directions: [
-    {
-      id: "preset-ethereal-mist-obsidian",
-      name: "极简雾感工作室",
-      source: "official",
-      subtitle: "无衬线 · 浅色",
-      thumbnailUrl: PREFLIGHT_COVER_MIST,
-      palette: ["#F5F5F7", "#FFFFFF", "#141518", "#C7BEDB"],
-      tone: "light",
-      recommended: true,
-    },
-    {
-      id: "preset-obsidian-hardware",
-      name: "黑曜石工业风",
-      source: "official",
-      subtitle: "几何字体 · 深色",
-      thumbnailUrl: PREFLIGHT_COVER_OBSIDIAN,
-      palette: ["#121316", "#1A1C22", "#F5F5F7", "#818CF8"],
-      tone: "dark",
-    },
-    {
-      id: "preset-warm-atelier",
-      name: "暖纸社论画册",
-      source: "custom",
-      subtitle: "衬线排版 · 浅色",
-      thumbnailUrl: PREFLIGHT_COVER_ATELIER,
-      palette: ["#F6F1EA", "#E8DCCB", "#241E1A", "#C98A63"],
-      tone: "light",
-    },
-  ],
-  assets: [
-    {
-      id: "asset-brand-logo",
-      title: "烘焙品牌 Logo.svg",
-      kind: "image",
-      selectedByDefault: true,
-    },
-    {
-      id: "asset-hero-bean",
-      title: "手冲主视觉实拍.png",
-      kind: "image",
-      selectedByDefault: false,
-    },
-  ],
-  execution: {
-    agentId: BOT.botId,
-    projectId: "proj-gallery",
-    outputPath: "outputs/pages/coffee-brand.html",
-    prompt: "帮我给精品咖啡烘焙品牌做一个官网首页",
-    title: "精品咖啡品牌官网",
-    channel: "website",
-  },
-};
+const STREAM_DIAGRAM_LINES: readonly string[] = [
+  'Diagram("architecture", "DesignPod 对话与画布协同架构", "LR")',
+  'Group("g1", "用户交互层")',
+  'Group("g2", "流式结构化内核")',
+  'Group("g3", "画布执行引擎")',
+  'Node("n1", "用户输入需求", "g1", "网页 / PPT / 生图 / 图表")',
+  'Node("n2", "意图识别与分流", "g1", "按需提问防打扰", "decision")',
+  'Node("n3", "多模态与大纲提问卡", "g2", "选风格 + 调大纲 + 附素材", "focus")',
+  'Node("n4", "流式结构图实时预览", "g2", "逐节点绘制 · 零重叠排版")',
+  'Node("n5", "画布生成与白板同步", "g3", "一键送进白板二次精修", "focus")',
+  'Edge("n1", "n2", "识别意图")',
+  'Edge("n2", "n3", "需确认方向", "solid", "spine")',
+  'Edge("n2", "n4", "架构与流程")',
+  'Edge("n3", "n5", "确认开跑", "solid", "spine")',
+  'Edge("n4", "n5", "白板编辑")',
+];
 
-const GALLERY_OPENUI_PPT_PREFLIGHT: DesignPreflightPayload = {
-  schema: "designpod.preflight.v1",
-  heading: "确认演示风格与页数后开始生成",
-  channel: "presentation",
-  defaultDirectionId: "ppt-swiss",
-  defaultViewport: "desktop",
-  defaultTone: "light",
-  defaultPptPace: "keynote",
-  defaultPptSlides: 8,
-  directions: [
-    {
-      id: "ppt-swiss",
-      name: "瑞士网格画册",
-      source: "official",
-      subtitle: "社论排版 · 浅色",
-      thumbnailUrl: PREFLIGHT_COVER_MIST,
-      palette: ["#F7F7F5", "#FFFFFF", "#141518", "#D9483B"],
-      tone: "light",
-      recommended: true,
-    },
-    {
-      id: "ppt-keynote",
-      name: "科技发布会",
-      source: "official",
-      subtitle: "曜石暗底 · 焦点视觉",
-      thumbnailUrl: PREFLIGHT_COVER_OBSIDIAN,
-      palette: ["#111216", "#1B1D24", "#F5F5F7", "#60A5FA"],
-      tone: "dark",
-    },
-    {
-      id: "ppt-editorial",
-      name: "暖调品牌画册",
-      source: "custom",
-      subtitle: "静奢留白 · 浅色",
-      thumbnailUrl: PREFLIGHT_COVER_ATELIER,
-      palette: ["#F6F1EA", "#E8DCCB", "#241E1A", "#C98A63"],
-      tone: "light",
-    },
-  ],
-  assets: [],
-  execution: {
-    agentId: BOT.botId,
-    projectId: "proj-gallery",
-    outputPath: "outputs/presentations/pitch-deck.html",
-    prompt: "做一份 DesignPod 融前路演 PPT",
-    title: "DesignPod 路演演示",
-    channel: "presentation",
-  },
-};
-
-const GALLERY_OPENUI_IMAGE_PREFLIGHT: DesignPreflightPayload = {
-  schema: "designpod.preflight.v1",
-  heading: "确认光影构图与画幅后出图",
-  channel: "image",
-  defaultDirectionId: "img-studio",
-  defaultViewport: "desktop",
-  defaultTone: "light",
-  defaultImageAspect: "3:4",
-  defaultImageCount: 2,
-  directions: [
-    {
-      id: "img-studio",
-      name: "棚拍柔光静物",
-      source: "official",
-      subtitle: "克制构图 · 质感主体",
-      thumbnailUrl: PREFLIGHT_COVER_ATELIER,
-      palette: ["#ECEAE6", "#FAF9F7", "#1E1C1A", "#C8A98E"],
-      tone: "light",
-      recommended: true,
-    },
-    {
-      id: "img-noir",
-      name: "先锋高对比海报",
-      source: "official",
-      subtitle: "暗调光影 · 强张力",
-      thumbnailUrl: PREFLIGHT_COVER_OBSIDIAN,
-      palette: ["#161618", "#242429", "#F8F8F8", "#F0B699"],
-      tone: "dark",
-    },
-    {
-      id: "img-daylight",
-      name: "日光建筑空间",
-      source: "custom",
-      subtitle: "通透光影 · 留白呼吸",
-      thumbnailUrl: PREFLIGHT_COVER_MIST,
-      palette: ["#F2F4F7", "#FFFFFF", "#19212C", "#94A3B8"],
-      tone: "light",
-    },
-  ],
-  assets: [
-    {
-      id: "asset-product-bag",
-      title: "咖啡豆礼盒实拍.png",
-      kind: "image",
-      selectedByDefault: true,
-    },
-  ],
-  execution: {
-    agentId: BOT.botId,
-    projectId: "proj-gallery",
-    outputPath: "outputs/pages/poster.html",
-    prompt: "生成秋季精品咖啡新品主视觉海报",
-    title: "秋季新品主视觉海报",
-    channel: "image",
-  },
-};
-
-const GALLERY_INSPIRATION_WALL: OpenUiInspirationWallPayload = {
-  schema: "designpod.inspiration-wall.v1",
-  heading: "勾选本次创作要参考的灵感与规范",
-  agentId: BOT.botId,
-  projectId: "proj-gallery",
-  items: [
-    {
-      id: "ins-1",
-      title: "极简雾感工作室",
-      tag: "SaaS 官网",
-      tone: "light",
-      kind: "design-system",
-      thumbnailUrl: PREFLIGHT_COVER_MIST,
-      palette: ["#F5F5F7", "#FFFFFF", "#141518", "#C7BEDB"],
-      selectedByDefault: true,
-    },
-    {
-      id: "ins-2",
-      title: "黑曜石硬件发布页",
-      tag: "深色工业风",
-      tone: "dark",
-      kind: "inspiration",
-      thumbnailUrl: PREFLIGHT_COVER_OBSIDIAN,
-      palette: ["#121316", "#1A1C22", "#F5F5F7", "#818CF8"],
-      selectedByDefault: false,
-    },
-    {
-      id: "ins-3",
-      title: "暖纸咖啡品牌画册",
-      tag: "杂志社论风",
-      tone: "light",
-      kind: "inspiration",
-      thumbnailUrl: PREFLIGHT_COVER_ATELIER,
-      palette: ["#F6F1EA", "#E8DCCB", "#241E1A", "#C98A63"],
-      selectedByDefault: true,
-    },
-    {
-      id: "ins-4",
-      title: "冷灰网格作品集",
-      tag: "模块化网格",
-      tone: "light",
-      kind: "design-system",
-      thumbnailUrl: PREFLIGHT_COVER_MIST,
-      palette: ["#F3F5F8", "#FFFFFF", "#181B22", "#93C5FD"],
-      selectedByDefault: false,
-    },
-  ],
-};
-
-const GALLERY_AUDIT_COMPARE: OpenUiAuditComparePayload = {
-  schema: "designpod.audit-compare.v1",
-  heading: "选定胜出版本并勾选需要局部修复的项",
-  agentId: BOT.botId,
-  projectId: "proj-gallery",
-  cardId: "card-coffee-1",
-  outputPath: "outputs/pages/coffee-brand.html",
-  defaultWinnerId: "ver-b",
-  versions: [
-    {
-      id: "ver-a",
-      label: "版本 A · 暖调画册",
-      score: 84,
-      thumbnailUrl: PREFLIGHT_COVER_ATELIER,
-    },
-    {
-      id: "ver-b",
-      label: "版本 B · 极简雾感",
-      score: 94,
-      thumbnailUrl: PREFLIGHT_COVER_MIST,
-      recommended: true,
-    },
-  ],
-  issues: [
-    {
-      id: "fix-1",
-      title: "副标题字色对比度偏低（3.1:1 提升至 5.2:1）",
-      category: "可读性",
-      severity: "high",
-      selectedByDefault: true,
-    },
-    {
-      id: "fix-2",
-      title: "1280px 宽下第 3 列特性卡片轻微溢出 12px",
-      category: "布局",
-      severity: "high",
-      selectedByDefault: true,
-    },
-    {
-      id: "fix-3",
-      title: "页脚底部安全留白偏紧（增加 16px 呼吸感）",
-      category: "节奏",
-      severity: "low",
-      selectedByDefault: false,
-    },
-  ],
-};
-
-const GALLERY_QUICK_TWEAK: OpenUiQuickTweakPayload = {
-  schema: "designpod.quick-tweak.v1",
-  title: "精品咖啡品牌官网首页",
-  kindLabel: "网页",
-  agentId: BOT.botId,
-  projectId: "proj-gallery",
-  cardId: "card-coffee-1",
-  outputPath: "outputs/pages/coffee-brand.html",
-  prompt: "精品咖啡品牌官网首页",
-  thumbnailUrl: PREFLIGHT_COVER_MIST,
-  defaultTone: "light",
-  defaultAccent: "#141518",
-  accents: ["#141518", "#2563EB", "#059669", "#C2410C"],
-  defaultRatio: "16:9",
-  ratios: ["16:9", "9:16", "3:4"],
-};
-
-const GALLERY_QUICK_TWEAK_IMAGE: OpenUiQuickTweakPayload = {
-  schema: "designpod.quick-tweak.v1",
-  title: "手冲咖啡棚拍主视觉",
-  kindLabel: "图片",
-  agentId: BOT.botId,
-  projectId: "proj-gallery",
-  cardId: "canvas-img-1",
-  outputPath: "outputs/images/coffee-hero.png",
-  prompt: "手冲咖啡棚拍主视觉海报",
-  thumbnailUrl: PREFLIGHT_COVER_ATELIER,
-  defaultTone: "light",
-  defaultAccent: "#C2410C",
-  accents: ["#C2410C", "#141518", "#0F766E", "#7C3AED"],
-  defaultRatio: "3:4",
-  ratios: ["3:4", "1:1", "16:9"],
-};
-
-const GALLERY_OUTLINE_EDITOR: OpenUiOutlineEditorPayload = {
-  schema: "designpod.outline-editor.v1",
-  heading: "确认演示大纲骨架",
-  format: "presentation",
-  agentId: BOT.botId,
-  projectId: "proj-gallery",
-  outputPath: "outputs/presentations/pitch-deck.html",
-  prompt: "制作 DesignPod 融前路演演示文稿",
-  title: "DesignPod 路演 PPT",
-  slides: [
-    { id: "s1", title: "封面：DesignPod 一站式 AI 设计工作台", enabled: true },
-    { id: "s2", title: "行业痛点：对话与画布割裂、盲抽返工率高", enabled: true },
-    { id: "s3", title: "核心方案：OpenUI 前置锚定 + 画布五层引擎", enabled: true },
-    { id: "s4", title: "商业定价与团队协作版规划", enabled: false },
-    { id: "s5", title: "开源增长路线图与里程碑", enabled: true },
-  ],
-};
+const COMPLETED_FLOW_DIAGRAM = [
+  "```diagram",
+  'Diagram("flow", "订单支付风控主流程", "LR")',
+  'Node("f1", "提交订单", "", "校验库存与优惠")',
+  'Node("f2", "风控引擎判定", "", "黑名单与限额检查", "decision")',
+  'Node("f3", "发起支付扣款", "", "锁单与通道路由", "focus")',
+  'Node("f4", "异步对账履约", "", "通知发货与回执")',
+  'Edge("f1", "f2", "提交")',
+  'Edge("f2", "f3", "放行", "solid", "spine")',
+  'Edge("f3", "f4", "成功")',
+  "```",
+].join("\n");
 
 const DESIGN_BOT = [{ botId: BOT.botId, name: "设计总监", color: BOT.color }];
 
-const openUiPreflight: Scenario = {
-  id: "openui",
-  label: "OpenUI Preflight",
+const streamingDiagram: Scenario = {
+  id: "streaming-diagram",
+  label: "Streaming Diagram",
   bots: DESIGN_BOT,
   messages: [
-    user("帮我给精品咖啡烘焙品牌做一个官网首页。"),
+    user("画一张订单支付风控流程图，再实时流式画一张 DesignPod 对话与画布协同架构图。"),
     message("bot", [
       {
         kind: "text",
-        text: "我已从规范库匹配了 3 个最贴题的视觉方向，并顺手找到了你个人库里的品牌素材。确认或切换方向后直接开跑：",
-      },
-      {
-        kind: "openui",
-        source: buildWebpagePreflightOpenUi(GALLERY_OPENUI_PREFLIGHT),
-        data: GALLERY_OPENUI_PREFLIGHT as unknown as Record<string, unknown>,
-        status: "pending",
-      },
-    ]),
-    user("再帮我做一份 DesignPod 路演 PPT，还有秋季咖啡海报。"),
-    message("bot", [
-      {
-        kind: "openui",
-        source: buildWebpagePreflightOpenUi(GALLERY_OPENUI_PPT_PREFLIGHT),
-        data: GALLERY_OPENUI_PPT_PREFLIGHT as unknown as Record<string, unknown>,
-        status: "pending",
-      },
-      {
-        kind: "openui",
-        source: buildWebpagePreflightOpenUi(GALLERY_OPENUI_IMAGE_PREFLIGHT),
-        data: GALLERY_OPENUI_IMAGE_PREFLIGHT as unknown as Record<string, unknown>,
-        status: "pending",
-      },
-    ]),
-    message("bot", [
-      {
-        kind: "openui",
-        source: buildWebpagePreflightOpenUi(GALLERY_OPENUI_PREFLIGHT),
-        data: GALLERY_OPENUI_PREFLIGHT as unknown as Record<string, unknown>,
-        status: "submitted",
-        summary: "极简雾感工作室 · 桌面端 · 浅色 · 1 项品牌素材",
-        resultCardId: "card-coffee-1",
-      },
-    ]),
-  ],
-};
-
-const openUiInspiration: Scenario = {
-  id: "openui-inspiration",
-  label: "OpenUI Inspiration",
-  bots: DESIGN_BOT,
-  messages: [
-    user("帮我从灵感库和设计规范库挑几个极简风参考，我想选两张带进画布。"),
-    message("bot", [
-      {
-        kind: "text",
-        text: "已为你筛出 4 组高匹配参考，可以直接按明暗筛选、勾选后设为参考或一键推上画布：",
-      },
-      {
-        kind: "openui",
-        source: buildInspirationWallOpenUi(GALLERY_INSPIRATION_WALL),
-        data: GALLERY_INSPIRATION_WALL as unknown as Record<string, unknown>,
-        status: "pending",
-      },
-    ]),
-  ],
-};
-
-const openUiAudit: Scenario = {
-  id: "openui-audit",
-  label: "OpenUI Audit",
-  bots: DESIGN_BOT,
-  messages: [
-    user("刚才两版官网首屏哪个更稳？顺便帮我做一次自动视觉体检。"),
-    message("bot", [
-      {
-        kind: "text",
-        text: "自动视觉审计已完成：版本 B 整体得分更高（94 分），勾选下面需要局部修复的瑕疵即可定向精修：",
-      },
-      {
-        kind: "openui",
-        source: buildAuditCompareOpenUi(GALLERY_AUDIT_COMPARE),
-        data: GALLERY_AUDIT_COMPARE as unknown as Record<string, unknown>,
-        status: "pending",
-      },
-    ]),
-  ],
-};
-
-const openUiTweak: Scenario = {
-  id: "openui-tweak",
-  label: "OpenUI Quick Tweak",
-  bots: DESIGN_BOT,
-  messages: [
-    user("现在的画布预览卡和加上「底部轻调栏」之后有什么区别？"),
-    message("bot", [
-      {
-        kind: "text",
-        text: "**现状（现在的真实原生画布预览卡）**：只能点缩略图放大或点「画布 ↗」跳转，想改深色/换主色/换比例还得重新打字：\n\n[手冲咖啡棚拍主视觉](canvas:proj-gallery/canvas-img-1)",
+        text: `已完成的基础流程图（鼠标移入可一键「白板编辑」或导出 PNG）：\n\n${COMPLETED_FLOW_DIAGRAM}`,
       },
     ]),
     message("bot", [
       {
         kind: "text",
-        text: "**加上 #3「底部轻调栏」之后（网页产物）**：完全沿用上面的原生画布卡，只用一根细分割线在底部接出常用微调项，不用打字直接点「出新变体」：",
-      },
-      {
-        kind: "openui",
-        source: buildQuickTweakOpenUi(GALLERY_QUICK_TWEAK),
-        data: GALLERY_QUICK_TWEAK as unknown as Record<string, unknown>,
-        status: "pending",
-      },
-    ]),
-    message("bot", [
-      {
-        kind: "text",
-        text: "**加上 #3「底部轻调栏」之后（图片产物）**：同样贴在成品卡底下，顺手切比例、换光影氛围再来一版：",
-      },
-      {
-        kind: "openui",
-        source: buildQuickTweakOpenUi(GALLERY_QUICK_TWEAK_IMAGE),
-        data: GALLERY_QUICK_TWEAK_IMAGE as unknown as Record<string, unknown>,
-        status: "pending",
-      },
-    ]),
-  ],
-};
-
-const openUiOutline: Scenario = {
-  id: "openui-outline",
-  label: "OpenUI Outline",
-  bots: DESIGN_BOT,
-  messages: [
-    user("先帮我排一份 5 页 DesignPod 路演 PPT 大纲，我想调一下顺序再出稿。"),
-    message("bot", [
-      {
-        kind: "text",
-        text: "大纲骨架已排好，你可以直接在行内改标题、开关页面或上下调序，定完一次性出全套：",
-      },
-      {
-        kind: "openui",
-        source: buildOutlineEditorOpenUi(GALLERY_OUTLINE_EDITOR),
-        data: GALLERY_OUTLINE_EDITOR as unknown as Record<string, unknown>,
-        status: "pending",
+        text: `下面这张架构图使用流式行协议逐行实时绘制（左下角可随时点「重播流式绘制」）：\n\n\`\`\`diagram\n${STREAM_DIAGRAM_LINES.join("\n")}\n\`\`\``,
       },
     ]),
   ],
@@ -1425,14 +998,7 @@ const multimodalAsk: Scenario = {
   ],
 };
 
-const OPENUI_SCENARIOS: Scenario[] = [
-  multimodalAsk,
-  openUiPreflight,
-  openUiInspiration,
-  openUiAudit,
-  openUiTweak,
-  openUiOutline,
-];
+const DESIGN_SCENARIOS: Scenario[] = [multimodalAsk, streamingDiagram];
 
 const SCENARIOS: Scenario[] = [
   conversation,
@@ -1447,16 +1013,12 @@ const SCENARIOS: Scenario[] = [
   feedback,
   rich,
   calls,
-  ...OPENUI_SCENARIOS,
+  ...DESIGN_SCENARIOS,
 ];
 
 const SCENARIO_LABELS_ZH: Readonly<Record<string, string>> = {
-  "multimodal-ask": "0. 现有多模态提问卡",
-  openui: "1. 前置确认卡",
-  "openui-inspiration": "2. 灵感速选墙",
-  "openui-audit": "3. 对比与视觉体检",
-  "openui-tweak": "4. 产物轻调条",
-  "openui-outline": "5. 大纲骨架编排",
+  "multimodal-ask": "1. 多模态与大纲提问卡",
+  "streaming-diagram": "2. 架构/流程图流式绘制",
   conversation: "常规对话",
   "text-styles": "文本排版",
   questions: "提问卡片",
@@ -1486,19 +1048,6 @@ window.fetch = async (input, init) => {
     });
   if (url.pathname === "/rpc/computer/preview")
     return Response.json({ json: { image: `data:image/svg+xml;base64,${btoa(SCREEN_SVG)}` } });
-  if (url.pathname.includes("/canvas/generate-artifact/jobs"))
-    return Response.json({
-      job: {
-        id: "gallery-job-1",
-        agentId: BOT.botId,
-        cardId: "card-gallery-1",
-        format: "html",
-        outputPath: "outputs/pages/coffee-brand.html",
-        status: "running",
-      },
-    });
-  if (url.pathname.includes("/preflight/state"))
-    return Response.json({ ok: true, persisted: true });
   if (url.pathname.includes("/canvas/state"))
     return Response.json({
       revision: 1,
@@ -1588,29 +1137,65 @@ function viewQuery(view: View) {
   return next.toString();
 }
 
-function ScenarioTranscript({ view }: { view: View }) {
+function ScenarioTranscript({ view, replayToken }: { view: View; replayToken: number }) {
   const scenario = SCENARIOS.find((item) => item.id === view.scenario) ?? SCENARIOS[0]!;
+  const isLiveDiagram = scenario.id === "streaming-diagram";
+  const [streamStep, setStreamStep] = useState<number>(() => (isLiveDiagram ? 5 : 999));
+
+  useEffect(() => {
+    if (isLiveDiagram) {
+      setStreamStep(5);
+    } else {
+      setStreamStep(999);
+    }
+  }, [isLiveDiagram, replayToken, scenario.id]);
+
+  const diagramDone = !isLiveDiagram || streamStep > STREAM_DIAGRAM_LINES.length;
+  const isStreamingStep = isLiveDiagram && !diagramDone;
+
+  useTimeout(
+    () => {
+      setStreamStep((prev) => prev + 1);
+    },
+    isStreamingStep ? 320 : null,
+    streamStep,
+  );
+
+  let messages = scenario.messages;
+  if (isLiveDiagram && !diagramDone) {
+    const partialLines = STREAM_DIAGRAM_LINES.slice(0, streamStep).join("\n");
+    const streamingMsg: ThreadMessage = {
+      ...scenario.messages[2]!,
+      blocks: [
+        {
+          kind: "progress",
+          text: `下面这张架构图正在使用流式行协议逐行实时绘制：\n\n\`\`\`diagram\n${partialLines}`,
+        },
+      ],
+    };
+    messages = [scenario.messages[0]!, scenario.messages[1]!, streamingMsg];
+  }
+
   const answerable = new Set(
-    scenario.messages
-      .filter((item) => !scenario.inactiveAsks?.includes(item.id))
-      .map((item) => item.id),
+    messages.filter((item) => !scenario.inactiveAsks?.includes(item.id)).map((item) => item.id),
   );
   const transcript = (
     <FixtureTranscript
       key={scenario.id}
-      messages={scenario.messages}
-      running={scenario.running ?? false}
+      messages={messages}
+      running={(scenario.running ?? false) || isStreamingStep}
       showToolActivity={view.tools}
       answerableAskIds={answerable}
       bots={scenario.bots}
     />
   );
-  if (scenario.id === "multimodal-ask" || scenario.id === "openui-tweak") {
+  if (scenario.id === "multimodal-ask" || scenario.id === "streaming-diagram") {
     return (
       <LoomCanvasNavigationProvider
         agentId={BOT.botId}
         activeProjectId="proj-gallery"
         onOpenCanvasCard={() => undefined}
+        onSendToCanvas={async () => undefined}
       >
         {transcript}
       </LoomCanvasNavigationProvider>
@@ -1621,13 +1206,14 @@ function ScenarioTranscript({ view }: { view: View }) {
 
 function Gallery() {
   const [view, setView] = useState(readView);
+  const [replayToken, setReplayToken] = useState(0);
 
   useEffect(() => {
     applyResolvedAppearance(view.theme);
     if (!embedded) history.replaceState(null, "", `?${viewQuery(view)}`);
   }, [view]);
 
-  if (embedded) return <ScenarioTranscript view={view} />;
+  if (embedded) return <ScenarioTranscript view={view} replayToken={replayToken} />;
 
   const update = (next: Partial<View>) => setView((current) => ({ ...current, ...next }));
   const toggle = (label: string, pressed: boolean, onClick: () => void) => (
@@ -1642,9 +1228,9 @@ function Gallery() {
   );
 
   const isZh = view.locale === "zh-CN";
-  const openUiIds = new Set(OPENUI_SCENARIOS.map((s) => s.id));
+  const featuredIds = new Set(DESIGN_SCENARIOS.map((s) => s.id));
   const orderedScenarios = isZh
-    ? [...OPENUI_SCENARIOS, ...SCENARIOS.filter((s) => !openUiIds.has(s.id))]
+    ? [...DESIGN_SCENARIOS, ...SCENARIOS.filter((s) => !featuredIds.has(s.id))]
     : SCENARIOS;
 
   return (
@@ -1662,6 +1248,11 @@ function Gallery() {
           </Button>
         ))}
         <div className="mt-auto flex flex-col gap-0.5">
+          {view.scenario === "streaming-diagram" ? (
+            <Button size="sm" variant="outline" onClick={() => setReplayToken((prev) => prev + 1)}>
+              {isZh ? "重播流式绘制" : "Replay stream"}
+            </Button>
+          ) : null}
           {toggle(isZh ? "深色模式" : "Dark", view.theme === "dark", () =>
             update({ theme: view.theme === "dark" ? "light" : "dark" }),
           )}
@@ -1676,14 +1267,14 @@ function Gallery() {
       <div data-testid="gallery-frame" className="flex min-w-0 flex-1 justify-center">
         {view.width === "phone" ? (
           <iframe
-            key={viewQuery(view)}
+            key={`${viewQuery(view)}-${replayToken}`}
             title="Phone preview"
             src={`?${viewQuery(view)}&embed`}
             className="box-content h-full w-[390px] border-x border-border"
           />
         ) : (
           <div className="min-w-0 flex-1">
-            <ScenarioTranscript view={view} />
+            <ScenarioTranscript view={view} replayToken={replayToken} />
           </div>
         )}
       </div>
@@ -1691,112 +1282,14 @@ function Gallery() {
   );
 }
 
-const OPENUI_ZH_OVERLAY: Record<string, string> = {
-  [msg`Canvas`.id]: "画布",
-  [msg`Saved`.id]: "个人库",
-  [msg`Preset`.id]: "官方规范",
-  [msg`Recommended`.id]: "推荐",
-  [msg`Webpage`.id]: "网页",
-  [msg`App UI`.id]: "应用界面",
-  [msg`Slides`.id]: "演示文稿",
-  [msg`Image`.id]: "视觉生图",
-  [msg`Pacing`.id]: "节奏",
-  [msg`Deck pacing`.id]: "演示节奏",
-  [msg`Keynote`.id]: "路演精简",
-  [msg`Reading`.id]: "阅读详尽",
-  [msg`Slide count`.id]: "页数",
-  [msg`Pages`.id]: "页数",
-  [msg`slides`.id]: "页",
-  [msg`Aspect`.id]: "画幅",
-  [msg`Aspect ratio`.id]: "画幅比例",
-  [msg`Count`.id]: "张数",
-  [msg`Image count`.id]: "生图张数",
-  [msg`imgs`.id]: "张",
-  [msg`Viewport`.id]: "端型",
-  [msg`Target viewport`.id]: "目标端型",
-  [msg`Desktop`.id]: "桌面端",
-  [msg`Mobile`.id]: "手机端",
-  [msg`Tone`.id]: "明暗",
-  [msg`Color tone`.id]: "明暗模式",
-  [msg`Light`.id]: "浅色",
-  [msg`Dark`.id]: "深色",
-  [msg`Matched brand assets`.id]: "已自动匹配品牌素材",
-  [msg`Add note`.id]: "补充说明",
-  [msg`Optional adjustment (for example: emphasize pricing or keep hero minimal)`.id]:
-    "可选补充（例如：首屏突出定价，或保持极简留白）",
-  [msg`Skip`.id]: "跳过",
-  [msg`Generate with direction`.id]: "按此方向生成",
-  [msg`Starting generation…`.id]: "正在启动生成…",
-  [msg`Direction locked and generating`.id]: "已锁定方向并开始生成",
-  [msg`Preflight skipped`.id]: "已跳过前置确认",
-  [msg`Skipped preflight`.id]: "已跳过前置确认",
-  [msg`View on canvas`.id]: "去画布查看",
-  [msg`Interactive design card`.id]: "交互式设计卡片",
-  [msg`All`.id]: "全部",
-  [msg`Selected`.id]: "已选",
-  [msg`Filter by tone`.id]: "按明暗筛选",
-  [msg`Push to canvas`.id]: "推上画布",
-  [msg`Use as reference`.id]: "设为本次参考",
-  [msg`References locked`.id]: "已锁定参考素材",
-  [msg`Visual audit`.id]: "自动视觉体检",
-  [msg`pts`.id]: "分",
-  [msg`Select issues to fix surgically`.id]: "勾选需要局部精修的瑕疵",
-  [msg`Surgical patch only, keeps layout intact`.id]: "仅做局部手术精修，不重画整页",
-  [msg`Applying fixes…`.id]: "正在局部精修…",
-  [msg`Fix selected`.id]: "精修选中项",
-  [msg`Surgical fixes dispatched`.id]: "已提交局部精修任务",
-  [msg`Primary CTA`.id]: "立即体验",
-  [msg`Accent color`.id]: "强调色",
-  [msg`Generating…`.id]: "生成中…",
-  [msg`New variant`.id]: "出新变体",
-  [msg`Edit titles or reorder before generating`.id]: "支持行内改标题、开关页面与上下调序",
-  [msg`Generate from outline`.id]: "按骨架生成全套",
-  [msg`Outline locked and generating`.id]: "已锁定大纲并开始生成",
-  [msg`Current canvas`.id]: "当前画布",
-  [msg`Library`.id]: "个人素材库",
-  [msg`Local upload`.id]: "本地上传",
-  [msg`Document`.id]: "文档",
-  [msg`Audio`.id]: "音频",
-  [msg`File`.id]: "文件",
-  [msg`Video`.id]: "视频",
-  [msg`Multiple choices supported`.id]: "支持多选",
-  [msg`Submit`.id]: "提交",
-  [msg`Submitting…`.id]: "提交中…",
-  [msg`Collapse options`.id]: "收起附加项",
-  [msg`Attach canvas/library assets or add notes`.id]: "附带画布/素材库资产或写补充说明",
-  [msg`Additional notes`.id]: "补充说明",
-  [msg`Optional: add requirements, preferences, or revision notes…`.id]:
-    "可选：补充具体需求、风格偏好或修改说明…",
-  [msg`Loading canvas assets…`.id]: "正在加载画布资产…",
-  [msg`No selectable assets on the current canvas. Switch to Library or Local upload.`.id]:
-    "当前画布暂无可选资产，可切换至个人素材库或本地上传。",
-  [msg`Search library assets…`.id]: "搜索个人素材库…",
-  [msg`Loading personal library…`.id]: "正在加载个人素材库…",
-  [msg`No matching assets in library`.id]: "素材库暂无匹配资产",
-  [msg`Supports PNG / JPG / WebP / SVG / PDF / document assets`.id]:
-    "支持 PNG / JPG / WebP / SVG / PDF 与常见文档素材",
-  [msg`Choose file`.id]: "选择文件",
-  [msg`Answered`.id]: "已回答",
-  [msg`Expired`.id]: "已过期",
-  [msg`Selected ${0}/${1}`.id]: "已选 {0}/{1}",
-  [msg`Additional notes: ${0}`.id]: "补充说明：{0}",
-  [msg`Variant queued on canvas`.id]: "已在画布排队生成新变体",
-  [msg`Click to enlarge`.id]: "点击放大",
-};
-
 const initialLocale: GalleryLocale = params.get("locale") === "zh-CN" ? "zh-CN" : "en";
 await bootstrapI18n(initialLocale);
-if (initialLocale === "zh-CN") {
-  i18n.load("zh-CN", {
-    ...(i18n.messages as Record<string, string>),
-    ...OPENUI_ZH_OVERLAY,
-  });
-  i18n.activate("zh-CN");
-}
 createRoot(document.getElementById("root")!).render(
   <I18nProvider i18n={i18n}>
-    <QueryClientProvider client={queryClient}>
-      <Gallery />
-    </QueryClientProvider>
+    <TranslatedMarkdownCopy>
+      <QueryClientProvider client={queryClient}>
+        <Gallery />
+      </QueryClientProvider>
+    </TranslatedMarkdownCopy>
   </I18nProvider>,
 );

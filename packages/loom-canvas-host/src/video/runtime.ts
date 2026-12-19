@@ -7,13 +7,13 @@ export function isVideoFilePath(filePath: string): boolean {
 
 export function isTimelineManifestPath(filePath: string): boolean {
   const normalized = filePath.replace(/\\/g, "/").trim().toLowerCase();
-  return /\.timeline\.json$/i.test(normalized);
+  return /\.(?:timeline|clip)\.json$/i.test(normalized);
 }
 
 export function videoDisplayName(filePath: string, locale?: string | null): string {
   const leaf = filePath.replace(/\\/g, "/").split("/").filter(Boolean).at(-1) ?? filePath;
   return (
-    leaf.replace(/(\.timeline\.json|\.[^.]+)$/i, "") ||
+    leaf.replace(/(\.(?:timeline|clip)\.json|\.[^.]+)$/i, "") ||
     pickLocaleText(locale, "未命名视频", "Untitled Video")
   );
 }
@@ -69,6 +69,8 @@ export interface LoomTimelineManifestClip {
   track?: number;
   playbackRate?: number;
   loop?: boolean;
+  fadeIn?: number;
+  fadeOut?: number;
 }
 
 export interface LoomTimelineManifest {

@@ -1,4 +1,9 @@
 import type { RunContext } from "../assembly/run-context.js";
+import {
+  loomImportExternalDoc,
+  loomPatchDoc,
+  loomPublishExternalDoc,
+} from "./loom-doc/loom-doc-ops.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import { loomGenerateArtifact } from "./run-tools-loom-artifact.js";
 import { loomPatchTable, loomPatchWebpage, loomUpdateSlide } from "./run-tools-loom-edit.js";
@@ -17,7 +22,10 @@ function withCallArgs(call: ToolCall, extra: Record<string, unknown>): ToolCall 
   };
 }
 
-function withGenerateDefaults(call: ToolCall, format: "webpage" | "presentation" | "document"): ToolCall {
+function withGenerateDefaults(
+  call: ToolCall,
+  format: "webpage" | "presentation" | "document",
+): ToolCall {
   const prompt = optString(call.args.prompt);
   const brief = call.args.design_brief;
   const fallbackPrompt =
@@ -111,16 +119,26 @@ async function loomDoc(ctx: RunContext, call: ToolCall) {
     explicitAction ??
     (optString(call.args.table_action)
       ? "patch_table"
-      : optString(call.args.format)
-        ? "export"
-        : optString(call.args.prompt) || call.args.design_brief || optString(call.args.title)
-          ? "generate"
-          : undefined);
+      : optString(call.args.find) ||
+          Array.isArray(call.args.patches) ||
+          optString(call.args.append_text)
+        ? "patch"
+        : optString(call.args.format)
+          ? "export"
+          : optString(call.args.prompt) || call.args.design_brief || optString(call.args.title)
+            ? "generate"
+            : undefined);
   switch (action) {
     case "generate":
       return loomGenerateArtifact(ctx, withGenerateDefaults(call, "document"));
+    case "patch":
+      return loomPatchDoc(ctx, call);
     case "patch_table":
       return loomPatchTable(ctx, call);
+    case "import_external":
+      return loomImportExternalDoc(ctx, call);
+    case "publish_external":
+      return loomPublishExternalDoc(ctx, call);
     case "export": {
       const format = (optString(call.args.format) ?? "pdf").toLowerCase();
       if (
@@ -139,7 +157,7 @@ async function loomDoc(ctx: RunContext, call: ToolCall) {
     }
     default:
       return call.finish({
-        error: `Unsupported loom_doc action: "${action ?? "(empty)"}". Use generate, patch_table, or export.`,
+        error: `Unsupported loom_doc action: "${action ?? "(empty)"}". Use generate, patch, patch_table, import_external, publish_external, or export.`,
       });
   }
 }

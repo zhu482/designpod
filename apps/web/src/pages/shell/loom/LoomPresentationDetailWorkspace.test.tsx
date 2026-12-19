@@ -301,7 +301,7 @@ describe("LoomPresentationDetailWorkspace streamlined layout", () => {
       selections: [selection],
     });
     expect(scopedPrompt).toContain("outputs/presentations/canvas-ppt-demo.html");
-    expect(scopedPrompt).toContain("add_to_canvas=false");
+    expect(scopedPrompt).toContain('edit_mode="patch"');
     expect(scopedPrompt).toContain("<h1>季度复盘汇报</h1>");
     expect(scopedPrompt).toContain("把主标题改成更有张力的深海蓝渐变卡片样式");
   });

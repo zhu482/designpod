@@ -268,7 +268,7 @@ export async function hydrateDeclaredVideoSlotsForL4(
             styleAnchor: input.styleAnchor,
           }),
           aspect: spec.aspectRatio ?? "16:9",
-          ...(spec.duration ? { duration: spec.duration } : {}),
+          ...(spec.duration ? { length: spec.duration } : {}),
           ...(input.projectId ? { projectId: input.projectId } : {}),
         });
         pendingTasks.push({ spec, taskId: task.taskId });

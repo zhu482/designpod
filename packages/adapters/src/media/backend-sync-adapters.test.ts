@@ -84,6 +84,7 @@ describe("P0-1 + P0-3: resolveInheritedMediaCredentials", () => {
       fakePrisma as never,
       fakeSecrets as never,
       dataDir,
+      "u1",
     );
 
     expect(inherited.openai).toBeUndefined();

@@ -451,6 +451,13 @@ export interface LoomMediaImageCapabilities {
   readonly transparentBackground: boolean;
 }
 
+export interface LoomMediaVideoCapabilities {
+  readonly resolutions?: readonly string[] | undefined;
+  readonly lengths?: readonly number[] | undefined;
+  readonly aspects?: readonly string[] | undefined;
+  readonly audio?: boolean | undefined;
+}
+
 export interface LoomMediaModelSpec {
   readonly id: string;
   readonly label: string;
@@ -459,6 +466,7 @@ export interface LoomMediaModelSpec {
   readonly transport: "cli" | "api";
   readonly caps: readonly string[];
   readonly imageCapabilities?: LoomMediaImageCapabilities | undefined;
+  readonly videoCapabilities?: LoomMediaVideoCapabilities | undefined;
   readonly default?: boolean | undefined;
 }
 
@@ -576,6 +584,7 @@ export interface LoomMediaGenerateInput {
   readonly aspect?: string | undefined;
   readonly resolution?: string | undefined;
   readonly length?: number | undefined;
+  readonly generateAudio?: boolean | undefined;
   readonly quality?: string | undefined;
   readonly operation?: "cutout" | undefined;
   readonly image?: string | undefined;
@@ -610,7 +619,8 @@ export interface LoomMediaTaskRecord {
   readonly projectId?: string | undefined;
   readonly clientRequestId?: string | undefined;
   readonly surface?: "image" | "video" | "music" | undefined;
-  readonly status: "queued" | "running" | "done" | "failed" | "interrupted";
+  readonly status: "queued" | "running" | "done" | "failed" | "interrupted" | "cancelled";
+  readonly providerTaskId?: string | undefined;
   readonly model: string;
   readonly provider: string;
   readonly prompt?: string | undefined;

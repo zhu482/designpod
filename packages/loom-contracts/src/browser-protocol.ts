@@ -328,7 +328,9 @@ export function buildExtractPageScript(isZh: boolean): string {
     if (!raw || typeof raw !== "string") return "";
     const trimmed = raw.trim();
     if (!trimmed || trimmed.startsWith("data:image/svg") || trimmed.startsWith("blob:")) return "";
-    if (trimmed.startsWith("data:image/")) return trimmed;
+    if (trimmed.startsWith("data:image/")) {
+      return trimmed.length >= 256 ? trimmed : "";
+    }
     try {
       const resolved = new URL(trimmed, location.href);
       if (resolved.protocol === "http:" || resolved.protocol === "https:") {
@@ -345,7 +347,7 @@ export function buildExtractPageScript(isZh: boolean): string {
     images.push({ src: clean, alt: (alt || "").trim().slice(0, 120), width: Math.round(w || 0), height: Math.round(h || 0) });
   };
   const pickFromSrcset = (srcset) => {
-    if (!srcset) return "";
+    if (!srcset || srcset.trim().startsWith("data:")) return "";
     const parts = srcset.split(",").map((s) => s.trim()).filter(Boolean);
     if (!parts.length) return "";
     const last = parts[parts.length - 1] || "";
@@ -360,14 +362,13 @@ export function buildExtractPageScript(isZh: boolean): string {
       ? pickFromSrcset(picture.querySelector("source[srcset]")?.getAttribute("srcset") || "")
       : "";
     const src =
-      img.currentSrc ||
-      pictureSrc ||
-      pickFromSrcset(img.getAttribute("srcset") || "") ||
-      img.getAttribute("data-src") ||
-      img.getAttribute("data-original") ||
-      img.getAttribute("data-lazy-src") ||
-      img.src ||
-      "";
+      resolveHttpUrl(img.currentSrc) ||
+      resolveHttpUrl(pictureSrc) ||
+      resolveHttpUrl(pickFromSrcset(img.getAttribute("srcset") || "")) ||
+      resolveHttpUrl(img.getAttribute("data-src") || "") ||
+      resolveHttpUrl(img.getAttribute("data-original") || "") ||
+      resolveHttpUrl(img.getAttribute("data-lazy-src") || "") ||
+      resolveHttpUrl(img.src || "");
     addImg(src, img.alt || img.title || "", w, h);
   });
   const bgNodes = Array.from(document.querySelectorAll("div,section,article,figure,a,span,header,main")).slice(0, 600);

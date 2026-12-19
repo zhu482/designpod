@@ -60,8 +60,7 @@ describe("canvas-node-operations unified capability registry", () => {
     expect(isCanvasDuplicatableNode({ type: "imageGroup" })).toBe(true);
     expect(isCanvasDuplicatableNode({ type: "organizationGroup" })).toBe(false);
 
-    expect(isCanvasGroupNode({ type: "workflowRunGroup" })).toBe(true);
-    expect(isCanvasUserGroupNode({ type: "workflowRunGroup" })).toBe(false);
+    expect(isCanvasGroupNode({ type: "imageGroup" })).toBe(true);
     expect(isCanvasUserGroupNode({ type: "organizationGroup" })).toBe(true);
 
     expect(isCanvasWorkflowSaveableNode({ type: "canvasForm" })).toBe(true);
@@ -118,11 +117,9 @@ describe("canvas-node-operations unified capability registry", () => {
     });
   });
 
-  it("dispatches deletion, duplication, and ungroup across node types without double-deleting run-group children", () => {
+  it("dispatches deletion, duplication, and ungroup across node types", () => {
     const removeBasic = vi.fn();
     const removeForm = vi.fn();
-    const removeRunGroup = vi.fn();
-    const removeChildInsideRun = vi.fn();
     const duplicateImage = vi.fn();
     const ungroupImageGroup = vi.fn();
     const dissolveOrg = vi.fn();
@@ -139,19 +136,6 @@ describe("canvas-node-operations unified capability registry", () => {
         type: "canvasForm",
         position: { x: 0, y: 0 },
         data: { node: { id: "form-1" }, onRemove: removeForm },
-      },
-      {
-        id: "run-1",
-        type: "workflowRunGroup",
-        position: { x: 0, y: 0 },
-        data: { onRemove: removeRunGroup },
-      },
-      {
-        id: "child-in-run",
-        type: "basicCanvas",
-        parentId: "run-1",
-        position: { x: 0, y: 0 },
-        data: { node: { id: "child-in-run" }, onRemove: removeChildInsideRun },
       },
       {
         id: "img-1",
@@ -173,18 +157,16 @@ describe("canvas-node-operations unified capability registry", () => {
       },
     ];
 
-    const deleted = executeCanvasNodeDeletion(nodes.slice(0, 4));
-    expect(deleted).toBe(3);
+    const deleted = executeCanvasNodeDeletion(nodes.slice(0, 2));
+    expect(deleted).toBe(2);
     expect(removeBasic).toHaveBeenCalledWith("basic-1");
     expect(removeForm).toHaveBeenCalledWith("form-1");
-    expect(removeRunGroup).toHaveBeenCalledTimes(1);
-    expect(removeChildInsideRun).not.toHaveBeenCalled();
 
-    const duplicated = executeCanvasNodeDuplication([nodes[4]!]);
+    const duplicated = executeCanvasNodeDuplication([nodes[2]!]);
     expect(duplicated).toBe(1);
     expect(duplicateImage).toHaveBeenCalledWith("img-1");
 
-    const ungrouped = executeCanvasNodeUngroup([nodes[5]!, nodes[6]!]);
+    const ungrouped = executeCanvasNodeUngroup([nodes[3]!, nodes[4]!]);
     expect(ungrouped).toBe(2);
     expect(ungroupImageGroup).toHaveBeenCalledWith("igrp-1");
     expect(dissolveOrg).toHaveBeenCalledTimes(1);

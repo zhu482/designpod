@@ -203,7 +203,7 @@ export interface LoomCanvasEventMap {
     kind?: string;
     handled?: boolean;
   };
-  "loom:canvas-text-card-edited": Record<string, unknown>;
+  "loom:canvas-text-card-edited": { path: string; text: string };
   "loom:toggle-project-assets": { open?: boolean; focusSearch?: boolean } | undefined;
   "loom:project-assets-state": { open?: boolean };
   "loom:project-file-references": { projectId?: string; references: unknown };
@@ -237,7 +237,14 @@ export interface LoomCanvasEventMap {
     designSystemId?: string;
     sourceNodeId?: string;
   };
-  "loom:document-saved": { path?: string; markdown?: string; [key: string]: unknown };
+  "loom:document-saved": {
+    agentId?: string;
+    path?: string;
+    markdown?: string;
+    savedAt?: number;
+    origin?: "detail" | "raw" | "card" | "external";
+    [key: string]: unknown;
+  };
   "loom:presentation-saved": { path?: string; [key: string]: unknown };
   "loom:webpage-saved": { path?: string; [key: string]: unknown };
   "loom:video-exported-to-canvas": Record<string, unknown>;

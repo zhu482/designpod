@@ -1,9 +1,14 @@
+import type { AgentRunModel, AgentRuntime } from "@designpod/adapter-kit";
 import { describe, expect, it } from "vitest";
+import { runSurgicalArtifactPatch } from "./artifact-visual-loop.js";
+import { replaceSingleSlideInDeckHtml } from "./deck-slide-authoring.js";
 import {
   applySurgicalPatches,
   buildSurgicalPatchPrompt,
   extractPreservedImageUrlsFromHtml,
+  extractWebpageTargetSlice,
   parseSurgicalPatchBlocks,
+  resolveTargetPresentationSlideNumber,
   shouldUseSurgicalPatch,
 } from "./surgical-patch.js";
 
@@ -240,5 +245,164 @@ describe("surgical-patch", () => {
     expect(res.appliedCount).toBe(0);
     expect(res.failedCount).toBe(2);
     expect(res.content).toBe(deckHtml);
+  });
+
+  it("strips conflicting stale .s1-* rules from shared <style> when replaceSingleSlideInDeckHtml replaces slide 1", () => {
+    const deckHtml = `<!doctype html><html><head><style>
+      :root { --accent: #5E6AD2; }
+      .s1-center-stage { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+      .s2-card { padding: 24px; }
+    </style></head><body>
+      <section class="loom-slide is-active" data-loom-slide="1"><div class="s1-center-stage">Old Cover</div></section>
+      <section class="loom-slide" data-loom-slide="2"><div class="s2-card">Slide 2</div></section>
+    </body></html>`;
+
+    const replaced = replaceSingleSlideInDeckHtml(
+      deckHtml,
+      1,
+      `<style data-loom-slide-css="1">.s1-center-stage { position: relative; display: flex; justify-content: center; }</style>
+       <section class="loom-slide is-active" data-loom-slide="1"><div class="s1-center-stage">New Cover</div></section>`,
+    );
+
+    expect(replaced.replaced).toBe(true);
+    expect(replaced.html).not.toContain("top: 50%; left: 50%; transform: translate(-50%, -50%);");
+    expect(replaced.html).toContain(".s1-center-stage { position: relative; display: flex; justify-content: center; }");
+    // Shared tokens and sibling slide rules stay untouched
+    expect(replaced.html).toContain("--accent: #5E6AD2;");
+    expect(replaced.html).toContain(".s2-card { padding: 24px; }");
+    expect(replaced.html).toContain("Slide 2");
+  });
+
+  it("resolves target presentation slide numbers and webpage semantic slices accurately", () => {
+    const deckHtml = `<!doctype html><html><head><style>:root{--accent:#5E6AD2;}</style></head><body>
+      <section class="loom-slide is-active" data-loom-slide="1"><h1>Linear 官网拆解</h1></section>
+      <section class="loom-slide" data-loom-slide="2"><h2>整站骨架</h2></section>
+      <section class="loom-slide" data-loom-slide="3"><h2>微明度阶梯</h2></section>
+    </body></html>`;
+
+    expect(resolveTargetPresentationSlideNumber(deckHtml, "把第 2 页的标题字号加大")).toBe(2);
+    expect(
+      resolveTargetPresentationSlideNumber(
+        deckHtml,
+        "[当前演示文稿局部编辑指令 · 第 3/8 页（微明度阶梯） · demo.html]\n修改要求：把标题改成蓝色",
+      ),
+    ).toBe(3);
+    expect(
+      resolveTargetPresentationSlideNumber(
+        deckHtml,
+        "[Presentation Targeted Edit · Slide 2/8 · demo.html]\nRequested changes: tighten spacing",
+      ),
+    ).toBe(2);
+    expect(resolveTargetPresentationSlideNumber(deckHtml, "改一下封面标题颜色")).toBe(1);
+    expect(resolveTargetPresentationSlideNumber(deckHtml, "把最后一页文案精简")).toBe(3);
+    expect(resolveTargetPresentationSlideNumber(deckHtml, "修改「微明度阶梯」这一块")).toBe(3);
+    expect(resolveTargetPresentationSlideNumber(deckHtml, "把所有页的配色改成浅色")).toBeNull();
+
+    const longWebHtml = `<!doctype html><html><head><style>:root{--bg:#fff;--ink:#111;}</style></head><body>
+      <header class="site-nav"><a href="/">Brand</a></header>
+      <section id="hero" class="hero-block"><h1>${"精准设计系统 ".repeat(40)}</h1><button data-loom-id="btn-cta">立即体验</button></section>
+      <section id="pricing" class="pricing-block"><h2>定价方案</h2><p>${"企业级私有化部署说明 ".repeat(60)}</p></section>
+      <footer><p>${"版权声明与条款 ".repeat(40)}</p></footer>
+    </body></html>`;
+
+    const slice = extractWebpageTargetSlice(
+      longWebHtml,
+      "把选中按钮改成预约演示",
+      'button[data-loom-id="btn-cta"]',
+    );
+    expect(slice).not.toBeNull();
+    expect(slice?.label).toBe("<section>");
+    expect(slice?.slice).toContain('data-loom-id="btn-cta"');
+    expect(slice?.slice).not.toContain("定价方案");
+    expect(slice?.headCssSummary).toContain("--bg:#fff");
+
+    // Verify BasicCanvasNode inline element anchor format (`[元素 1] <button> (selector)` + unfenced `HTML:\n`)
+    const canvasAnchoredSlice = extractWebpageTargetSlice(
+      longWebHtml,
+      [
+        "[元素 1] <button> (section#hero > button)",
+        "文本：立即体验",
+        'HTML：\n<button data-loom-id="btn-cta">立即体验</button>',
+        "用户修改要求：改成预约演示",
+      ].join("\n"),
+    );
+    expect(canvasAnchoredSlice).not.toBeNull();
+    expect(canvasAnchoredSlice?.slice).toContain('id="hero"');
+    expect(canvasAnchoredSlice?.slice).not.toContain("定价方案");
+
+    expect(extractWebpageTargetSlice(longWebHtml, "把整页配色改成暗黑模式")).toBeNull();
+  });
+
+  it("isolates PPT edits to a single slide on 100KB+ decks, retries once on miss, and refuses full-doc overwrites", async () => {
+    const filler = "<!-- padding -->".repeat(1200);
+    const slides = Array.from({ length: 8 }, (_, idx) => {
+      const n = idx + 1;
+      return `<section class="loom-slide${n === 1 ? " is-active" : ""}" data-loom-slide="${n}"><div class="s${n}-root"><h2>第 ${n} 页标题</h2><p>内容 ${n}</p>${filler}</div></section>`;
+    }).join("\n");
+    const bigDeck = `<!doctype html><html><head><style>:root{--accent:#5E6AD2;}</style></head><body><main class="loom-deck-stage">${slides}</main></body></html>`;
+    expect(bigDeck.length).toBeGreaterThan(100_000);
+
+    const seenPrompts: string[] = [];
+    const runtime: AgentRuntime = {
+      async *run(req: { readonly prompt: string }) {
+        seenPrompts.push(req.prompt);
+        const text =
+          seenPrompts.length === 1
+            ? "<<<SEARCH\nnon-existent-line\n===\nnoop\n>>>REPLACE"
+            : "<<<SEARCH\n<h2>第 6 页标题</h2>\n===\n<h2>第 6 页精准更新</h2>\n>>>REPLACE";
+        yield { type: "done", text };
+      },
+    } as unknown as AgentRuntime;
+
+    const res = await runSurgicalArtifactPatch({
+      runtime,
+      runModel: { provider: "openai", id: "stub" } as unknown as AgentRunModel,
+      botId: "b",
+      spaceId: "s",
+      userId: "u",
+      format: "presentation",
+      cardId: "card-ppt",
+      existingContent: bigDeck,
+      prompt: "把第 6 页标题改成「第 6 页精准更新」",
+      modelSeesImages: false,
+    });
+
+    expect(res.usedSurgicalPatch).toBe(true);
+    expect(res.targetSlideNumber).toBe(6);
+    expect(seenPrompts).toHaveLength(2);
+    // Prompt sent to LLM is strictly scoped to Slide 6 (~20KB, NOT the 150KB whole deck!)
+    expect(seenPrompts[0]!.length).toBeLessThan(30_000);
+    expect(seenPrompts[0]).not.toContain("第 2 页标题");
+    expect(seenPrompts[1]).toContain("上一次补丁未命中原因");
+    expect(res.content).toContain("<h2>第 6 页精准更新</h2>");
+    // Every other slide stays verbatim
+    expect(res.content).toContain("<h2>第 1 页标题</h2>");
+    expect(res.content).toContain("<h2>第 8 页标题</h2>");
+
+    // Failed patch returning full HTML dump must be REJECTED (never overwrite whole deck!)
+    const badRuntime: AgentRuntime = {
+      async *run() {
+        yield {
+          type: "done",
+          text: "```html\n<!doctype html><html><body><div>degraded full rewrite</div></body></html>\n```",
+        };
+      },
+    } as unknown as AgentRuntime;
+
+    const failed = await runSurgicalArtifactPatch({
+      runtime: badRuntime,
+      runModel: { provider: "openai", id: "stub" } as unknown as AgentRunModel,
+      botId: "b",
+      spaceId: "s",
+      userId: "u",
+      format: "webpage",
+      cardId: "card-web",
+      existingContent: SAMPLE_HTML,
+      prompt: "微调首屏按钮间距",
+      modelSeesImages: false,
+    });
+    expect(failed.content).toBeNull();
+    expect(failed.usedSurgicalPatch).toBe(false);
+    expect(failed.failureReason).toBeTruthy();
   });
 });

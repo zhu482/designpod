@@ -1,7 +1,4 @@
-import type { FlowNodeProps } from "@designpod/canvas-workbench";
 import type { LoomMediaModelsResult, LoomPersonalAsset } from "@designpod/canvas-contracts/ipc";
-import type { Bot } from "@designpod/contracts";
-import type { ConnectedModelChoice } from "@designpod/core";
 import type {
   LoomNotificationChannel,
   LoomWorkflowApprovalSubmitInput,
@@ -9,6 +6,10 @@ import type {
   LoomWorkflowNodeKind,
   LoomWorkflowStepRun,
 } from "@designpod/canvas-contracts/workflow-graph";
+import type { FlowNodeProps } from "@designpod/canvas-workbench";
+import type { Bot } from "@designpod/contracts";
+import type { ConnectedModelChoice } from "@designpod/core";
+import { useLingui } from "@lingui/react/macro";
 import {
   CircleCheck as CheckCircle2,
   Clock as Clock3,
@@ -17,8 +18,7 @@ import {
   Trash2,
   CircleX as XCircle,
 } from "lucide-react";
-import { useLingui } from "@lingui/react/macro";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { LoomWorkflowApprovalCard } from "./LoomWorkflowApprovalCard";
 import { LoomWorkflowArtifactCard } from "./LoomWorkflowArtifactCard";
 import { LoomWorkflowAssetCard } from "./LoomWorkflowAssetCard";
@@ -26,6 +26,8 @@ import { LoomWorkflowConditionCard } from "./LoomWorkflowConditionCard";
 import { LoomWorkflowLlmCard } from "./LoomWorkflowLlmCard";
 import { LoomWorkflowNotifyCard } from "./LoomWorkflowNotifyCard";
 import { LoomWorkflowTriggerCard } from "./LoomWorkflowTriggerCard";
+import type { WorkflowOptionItem } from "./workflows/WorkflowAdvancedNodeCard";
+import { WorkflowAdvancedNodeCard } from "./workflows/WorkflowAdvancedNodeCard";
 
 export function getWorkflowNodeWidth(kind: LoomWorkflowNodeKind): number {
   return kind === "note" ? 320 : 384;
@@ -41,8 +43,10 @@ export interface LoomWorkflowBotOption {
 
 export interface LoomWorkflowNodeCardProps {
   workflowId?: string | undefined;
+  runId?: string | undefined;
   node: LoomWorkflowNode;
-  allNodes?: readonly LoomWorkflowNode[];
+  allNodes?: readonly { id: string; kind: LoomWorkflowNodeKind; title: string }[];
+  availableWorkflows?: readonly WorkflowOptionItem[];
   bots?: readonly LoomWorkflowBotOption[];
   mediaModels?: LoomMediaModelsResult | null | undefined;
   connectedModels?: readonly ConnectedModelChoice[];
@@ -66,7 +70,6 @@ export interface LoomWorkflowNodeCardProps {
   onRunWorkflow: (triggerInput?: string) => void;
   onRerunStep: () => void;
   onSubmitApproval: (input: LoomWorkflowApprovalSubmitInput) => Promise<void>;
-  onOpenAssetPicker: () => void;
   onUploadAssets?: (files: File[]) => Promise<void>;
   onPreviewImage?: (url: string, title: string) => void;
   onOpenCanvasCard?: ((cardId: string) => void) | undefined;
@@ -121,7 +124,10 @@ function StepStatusBadge({ stepRun }: { stepRun?: LoomWorkflowStepRun | undefine
       );
     default:
       return (
-        <span title={t`Pending`} className="inline-flex shrink-0 items-center text-faint-foreground">
+        <span
+          title={t`Pending`}
+          className="inline-flex shrink-0 items-center text-faint-foreground"
+        >
           <Clock3 className="size-3.5" />
         </span>
       );
@@ -130,8 +136,10 @@ function StepStatusBadge({ stepRun }: { stepRun?: LoomWorkflowStepRun | undefine
 
 export function LoomWorkflowNodeCard({
   workflowId,
+  runId,
   node,
   allNodes = [],
+  availableWorkflows = [],
   bots = [],
   mediaModels,
   connectedModels = [],
@@ -152,28 +160,6 @@ export function LoomWorkflowNodeCard({
   onOpenCanvasCard,
   onOpenMessagingSettings,
 }: LoomWorkflowNodeCardProps) {
-  const { t } = useLingui();
-  const [editingTitle, setEditingTitle] = useState(false);
-  const [titleDraft, setTitleDraft] = useState(node.title);
-
-  useEffect(() => {
-    setTitleDraft(node.title);
-  }, [node.title]);
-
-  const stopCanvasInteraction = (e: React.SyntheticEvent) => {
-    e.stopPropagation();
-  };
-
-  const commitTitle = () => {
-    setEditingTitle(false);
-    const trimmed = titleDraft.trim();
-    if (trimmed && trimmed !== node.title) {
-      onUpdateNode({ title: trimmed });
-    } else {
-      setTitleDraft(node.title);
-    }
-  };
-
   const badge = <StepStatusBadge stepRun={stepRun} />;
 
   if (node.kind === "trigger") {
@@ -252,6 +238,7 @@ export function LoomWorkflowNodeCard({
   if (node.kind === "approval") {
     return (
       <LoomWorkflowApprovalCard
+        runId={runId}
         node={node}
         stepRun={stepRun}
         selected={selected}
@@ -312,80 +299,71 @@ export function LoomWorkflowNodeCard({
     node.kind === "canvas_op" ||
     node.kind === "subworkflow"
   ) {
-    const kindMeta =
-      node.kind === "browser"
-        ? {
-            label: t`Browser Node`,
-            detailKey: "url",
-            detailFallback: t`Automatically visit and capture web content`,
-          }
-        : node.kind === "tool"
-          ? {
-              label: t`Tool Call`,
-              detailKey: "toolName",
-              detailFallback: t`Execute DesignPod MCP capability tool`,
-            }
-          : node.kind === "canvas_op"
-            ? {
-                label: t`Canvas Action`,
-                detailKey: "operation",
-                detailFallback: t`Update or arrange current canvas cards`,
-              }
-            : {
-                label: t`Subworkflow`,
-                detailKey: "workflowId",
-                detailFallback: t`Reuse a saved subworkflow`,
-              };
-    const cfgDetail =
-      typeof node.config[kindMeta.detailKey] === "string" &&
-      String(node.config[kindMeta.detailKey]).trim()
-        ? String(node.config[kindMeta.detailKey]).trim()
-        : kindMeta.detailFallback;
-
     return (
-      <div
-        style={{ width: getWorkflowNodeWidth(node.kind) }}
-        className={`relative rounded-2xl border bg-card/95 p-3.5 shadow-sm transition-shadow ${
-          selected ? "border-foreground ring-[3px] ring-foreground/10" : "border-border"
-        }`}
-      >
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <span className="inline-block rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-              {kindMeta.label}
-            </span>
-            <div className="mt-1 truncate text-body font-medium text-foreground">{node.title}</div>
-          </div>
-          <div className="flex items-center gap-1.5">
-            {badge}
-            {selected ? (
-              <button
-                type="button"
-                title={t`Delete node`}
-                aria-label={t`Delete node`}
-                onMouseDown={stopCanvasInteraction}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDeleteNode();
-                }}
-                className="flex size-7 items-center justify-center rounded-full text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
-              >
-                <Trash2 className="size-3.5" />
-              </button>
-            ) : null}
-          </div>
-        </div>
-        <div className="mt-2 truncate rounded-lg bg-muted/50 px-2.5 py-1.5 font-mono text-[11px] text-muted-foreground">
-          {cfgDetail}
-        </div>
-        {stepRun?.outputText ? (
-          <div className="mt-2 line-clamp-2 text-[12px] text-foreground/80">
-            {stepRun.outputText}
-          </div>
-        ) : null}
-      </div>
+      <WorkflowAdvancedNodeCard
+        workflowId={workflowId}
+        node={node}
+        availableWorkflows={availableWorkflows}
+        stepRun={stepRun}
+        selected={selected}
+        hasUpstreamInput={hasUpstreamInput}
+        isRunningWorkflow={isRunningWorkflow}
+        onUpdateNode={onUpdateNode}
+        onDeleteNode={onDeleteNode}
+        onRunWorkflow={onRunWorkflow}
+        onRerunStep={onRerunStep}
+        onOpenCanvasCard={onOpenCanvasCard}
+        statusBadge={badge}
+      />
     );
   }
+
+  return (
+    <NoteWorkflowNodeCard
+      node={node}
+      selected={selected}
+      onUpdateNode={onUpdateNode}
+      onDeleteNode={onDeleteNode}
+    />
+  );
+}
+
+function NoteWorkflowNodeCard({
+  node,
+  selected,
+  onUpdateNode,
+  onDeleteNode,
+}: {
+  node: LoomWorkflowNode;
+  selected: boolean;
+  onUpdateNode: (patch: {
+    title?: string;
+    subtitle?: string;
+    config?: Record<string, unknown>;
+  }) => void;
+  onDeleteNode: () => void;
+}) {
+  const { t } = useLingui();
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState(node.title);
+
+  useEffect(() => {
+    setTitleDraft(node.title);
+  }, [node.title]);
+
+  const stopCanvasInteraction = (e: React.SyntheticEvent) => {
+    e.stopPropagation();
+  };
+
+  const commitTitle = () => {
+    setEditingTitle(false);
+    const trimmed = titleDraft.trim();
+    if (trimmed && trimmed !== node.title) {
+      onUpdateNode({ title: trimmed });
+    } else {
+      setTitleDraft(node.title);
+    }
+  };
 
   /* Note sticky card */
   const noteText = typeof node.config.text === "string" ? node.config.text : "";
@@ -462,7 +440,7 @@ export function LoomWorkflowNodeCard({
       </div>
 
       <article
-        className={`relative flex flex-col gap-3 rounded-[20px] border bg-[#FFFDF5] p-3 transition-all duration-150 ${noteRingClass}`}
+        className={`relative flex flex-col gap-3 rounded-[20px] border bg-amber-50/90 p-3 dark:bg-amber-950/30 transition-all duration-150 ${noteRingClass}`}
       >
         <div onMouseDown={stopCanvasInteraction} className="nodrag nowheel">
           <textarea
@@ -470,7 +448,7 @@ export function LoomWorkflowNodeCard({
             value={noteText}
             placeholder={t`Write workflow notes or reminders...`}
             onChange={(e) => onUpdateNode({ config: { ...node.config, text: e.target.value } })}
-            className="w-full resize-none rounded-[12px] border-0 bg-amber-50/70 p-2.5 text-body-sm leading-[19px] text-foreground placeholder:text-amber-700/50 focus:outline-none"
+            className="w-full resize-none rounded-[12px] border-0 bg-amber-100/50 p-2.5 text-body-sm leading-[19px] text-foreground placeholder:text-amber-700/50 dark:bg-amber-900/20 focus:outline-none"
           />
         </div>
       </article>
@@ -483,7 +461,31 @@ export interface LoomWorkflowFlowNodeData extends Record<string, unknown> {
 }
 
 /** ReactFlow node wrapper bridging ReactFlow selection/position with LoomWorkflowNodeCard. */
-export function LoomWorkflowFlowNode({ data, selected }: FlowNodeProps) {
-  const { nodeProps } = data as LoomWorkflowFlowNodeData;
-  return <LoomWorkflowNodeCard {...nodeProps} selected={Boolean(selected)} />;
-}
+export const LoomWorkflowFlowNode = memo(
+  function LoomWorkflowFlowNode({ data, selected }: FlowNodeProps) {
+    const { nodeProps } = data as LoomWorkflowFlowNodeData;
+    return <LoomWorkflowNodeCard {...nodeProps} selected={Boolean(selected)} />;
+  },
+  (prev, next) => {
+    if (Boolean(prev.selected) !== Boolean(next.selected)) return false;
+    const p = (prev.data as LoomWorkflowFlowNodeData).nodeProps;
+    const n = (next.data as LoomWorkflowFlowNodeData).nodeProps;
+    return (
+      p.workflowId === n.workflowId &&
+      p.runId === n.runId &&
+      p.node === n.node &&
+      p.stepRun === n.stepRun &&
+      p.hasUpstreamInput === n.hasUpstreamInput &&
+      p.isRunningWorkflow === n.isRunningWorkflow &&
+      p.personalAssets === n.personalAssets &&
+      p.mediaModels === n.mediaModels &&
+      p.connectedModels === n.connectedModels &&
+      p.bots === n.bots &&
+      p.installedSkills === n.installedSkills &&
+      p.notificationChannels === n.notificationChannels &&
+      Boolean(p.onOpenCanvasCard) === Boolean(n.onOpenCanvasCard) &&
+      (p.node.kind !== "llm" || p.allNodes === n.allNodes) &&
+      (p.node.kind !== "subworkflow" || p.availableWorkflows === n.availableWorkflows)
+    );
+  },
+);

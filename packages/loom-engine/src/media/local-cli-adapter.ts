@@ -23,6 +23,7 @@ import {
   runExtraMediaCliImage,
   runExtraMediaCliVideo,
 } from "./media-cli-drivers.js";
+import { sniffImageExt, sniffVideoExt } from "./media-sniff.js";
 
 const execFileAsync = promisify(execFile);
 const PROBE_CACHE_TTL_MS = 60_000;
@@ -101,45 +102,6 @@ function resolveGrokHome(env: NodeJS.ProcessEnv, home: string): string {
 
 function resolveGrokBin(env: NodeJS.ProcessEnv): string {
   return env.GROK_BIN?.trim() || "grok";
-}
-
-function sniffImageExt(bytes: Buffer): string {
-  if (
-    bytes.length >= 8 &&
-    bytes[0] === 0x89 &&
-    bytes[1] === 0x50 &&
-    bytes[2] === 0x4e &&
-    bytes[3] === 0x47
-  ) {
-    return ".png";
-  }
-  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
-    return ".jpg";
-  }
-  if (
-    bytes.length >= 12 &&
-    bytes.toString("ascii", 0, 4) === "RIFF" &&
-    bytes.toString("ascii", 8, 12) === "WEBP"
-  ) {
-    return ".webp";
-  }
-  return ".png";
-}
-
-function sniffVideoExt(bytes: Buffer): string {
-  if (bytes.length >= 12 && bytes.toString("ascii", 4, 8) === "ftyp") {
-    return bytes.toString("ascii", 8, 12) === "qt  " ? ".mov" : ".mp4";
-  }
-  if (
-    bytes.length >= 4 &&
-    bytes[0] === 0x1a &&
-    bytes[1] === 0x45 &&
-    bytes[2] === 0xdf &&
-    bytes[3] === 0xa3
-  ) {
-    return ".webm";
-  }
-  return ".mp4";
 }
 
 function truncateText(text: string, maxLen: number): string {

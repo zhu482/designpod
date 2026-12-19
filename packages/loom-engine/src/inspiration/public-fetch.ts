@@ -106,16 +106,34 @@ function isNonPublicIpv6(host: string): boolean {
 
   // ::/128 (unspecified) and ::1/128 (loopback)
   if (allZeroPrefix6 && h6 === 0 && (h7 === 0 || h7 === 1)) return true;
+  // IPv4-compatible IPv6 ::/96 (deprecated, e.g., ::127.0.0.1 / ::7f00:1)
+  if (allZeroPrefix6) {
+    const mapped = `${h6 >> 8}.${h6 & 0xff}.${h7 >> 8}.${h7 & 0xff}`;
+    return isPrivateIpv4(mapped);
+  }
   // IPv4-mapped IPv6 ::ffff:0:0/96 (covers both ::ffff:127.0.0.1 and normalized ::ffff:7f00:1)
   if (allZeroPrefix5 && h5 === 0xffff) {
     const mapped = `${h6 >> 8}.${h6 & 0xff}.${h7 >> 8}.${h7 & 0xff}`;
     return isPrivateIpv4(mapped);
   }
-  // NAT64 well-known prefix 64:ff9b::/96
-  if (h0 === 0x0064 && hextets[1] === 0xff9b && hextets.slice(2, 6).every((h) => h === 0)) {
-    const mapped = `${h6 >> 8}.${h6 & 0xff}.${h7 >> 8}.${h7 & 0xff}`;
+  // NAT64 well-known prefix 64:ff9b::/96 and local-use 64:ff9b:1::/48
+  if (h0 === 0x0064 && hextets[1] === 0xff9b) {
+    if (hextets[2] === 1) return true;
+    if (hextets.slice(2, 6).every((h) => h === 0)) {
+      const mapped = `${h6 >> 8}.${h6 & 0xff}.${h7 >> 8}.${h7 & 0xff}`;
+      return isPrivateIpv4(mapped);
+    }
+  }
+  // 6to4 2002::/16 (embeds IPv4 in hextets 1-2)
+  if (h0 === 0x2002) {
+    const h1 = hextets[1] ?? 0;
+    const h2 = hextets[2] ?? 0;
+    const mapped = `${h1 >> 8}.${h1 & 0xff}.${h2 >> 8}.${h2 & 0xff}`;
     return isPrivateIpv4(mapped);
   }
+  // 100::/64 discard-only and 2001::/23 IETF protocol assignments (Teredo, benchmarking)
+  if (h0 === 0x0100 && hextets[1] === 0 && hextets[2] === 0 && hextets[3] === 0) return true;
+  if (h0 === 0x2001 && (hextets[1] ?? 0) < 0x0200) return true;
   // fe80::/10 link-local, fc00::/7 unique local, ff00::/8 multicast, fec0::/10 deprecated site-local
   if ((h0 & 0xffc0) === 0xfe80) return true;
   if ((h0 & 0xffc0) === 0xfec0) return true;
@@ -128,10 +146,12 @@ export function isNonPublicHost(rawHost: string): boolean {
   let host = rawHost
     .trim()
     .toLowerCase()
-    .replace(/^\[|\]$/g, "");
+    .replace(/^\[|\]$/g, "")
+    .replace(/\.$/, "");
   if (!host) return true;
   if (
     host === "localhost" ||
+    host === "metadata.goog" ||
     host.endsWith(".localhost") ||
     host.endsWith(".local") ||
     host.endsWith(".internal")

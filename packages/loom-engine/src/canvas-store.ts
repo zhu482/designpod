@@ -12,6 +12,12 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
+import {
+  normalizeStoryboardAspectRatio,
+  normalizeStoryboardCameraMovement,
+  normalizeStoryboardShotSize,
+  storyboardAssetId,
+} from "@designpod/canvas-contracts";
 import type {
   CanvasArtifactGroup,
   CanvasViewportHint,
@@ -2132,66 +2138,242 @@ function parseDelimitedTextToTableData(raw: string, locale?: string | null): Loo
   };
 }
 
+type StoryboardAssetLookup = {
+  readonly byId: Map<string, string>;
+  readonly byOriginId: Map<string, string>;
+  readonly byKindName: Map<string, string>;
+};
+
+function buildStoryboardAssetLookup(assets: readonly LoomCanvasRecord[]): StoryboardAssetLookup {
+  const byId = new Map<string, string>();
+  const byOriginId = new Map<string, string>();
+  const byKindName = new Map<string, string>();
+  for (const asset of assets) {
+    const id = typeof asset.id === "string" ? asset.id.trim() : "";
+    if (!id) continue;
+    byId.set(id, id);
+    const kind = asset.kind === "scene" ? "scene" : "character";
+    const name = typeof asset.name === "string" ? asset.name.trim() : "";
+    if (name) {
+      byKindName.set(`${kind}:${name.toLowerCase()}`, id);
+      byOriginId.set(storyboardAssetId(kind, name), id);
+    }
+    if (typeof asset.originAssetId === "string" && asset.originAssetId.trim()) {
+      byOriginId.set(asset.originAssetId.trim(), id);
+    }
+  }
+  return { byId, byOriginId, byKindName };
+}
+
+function normalizeStoryboardShotAssetRef(
+  raw: unknown,
+  kind: "character" | "scene",
+  lookup?: StoryboardAssetLookup,
+): LoomCanvasRecord | null {
+  let rawId = "";
+  let variantId: string | undefined;
+  let extra: LoomCanvasRecord = {};
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    rawId = trimmed;
+  } else if (isDynamicRecord(raw)) {
+    const candId =
+      (typeof raw.assetId === "string" && raw.assetId.trim()) ||
+      (typeof raw.id === "string" && raw.id.trim()) ||
+      (typeof raw.name === "string" && raw.name.trim()) ||
+      "";
+    if (!candId) return null;
+    rawId = candId;
+    if (typeof raw.variantId === "string" && raw.variantId.trim()) {
+      variantId = raw.variantId.trim();
+    }
+    extra = toCanvasRecord(raw);
+  } else {
+    return null;
+  }
+
+  const resolvedId =
+    lookup?.byId.get(rawId) ??
+    lookup?.byOriginId.get(rawId) ??
+    lookup?.byKindName.get(`${kind}:${rawId.toLowerCase()}`) ??
+    lookup?.byOriginId.get(storyboardAssetId(kind, rawId)) ??
+    (rawId.includes(":") ? rawId : storyboardAssetId(kind, rawId));
+
+  return {
+    ...extra,
+    assetId: resolvedId,
+    ...(variantId ? { variantId } : {}),
+  };
+}
+
+function normalizeStoryboardShotCharacters(
+  raw: unknown,
+  lookup?: StoryboardAssetLookup,
+): LoomCanvasRecord[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: LoomCanvasRecord[] = [];
+  for (const entry of raw) {
+    const normalized = normalizeStoryboardShotAssetRef(entry, "character", lookup);
+    if (!normalized) continue;
+    const key = `${String(normalized.assetId)}::${String(normalized.variantId ?? "")}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(normalized);
+  }
+  return out;
+}
+
+function normalizeStoryboardShotRecord(
+  item: Record<string, unknown>,
+  lookup?: StoryboardAssetLookup,
+): LoomCanvasRecord {
+  const base = toCanvasRecord(item);
+  const normalizedCharacters = Array.isArray(item.characters)
+    ? normalizeStoryboardShotCharacters(item.characters, lookup)
+    : undefined;
+  const normalizedScene =
+    item.scene === null || item.scene === ""
+      ? null
+      : item.scene !== undefined
+        ? normalizeStoryboardShotAssetRef(item.scene, "scene", lookup)
+        : undefined;
+  let shot: LoomCanvasRecord = {
+    ...base,
+    id: typeof item.id === "string" && item.id ? item.id : `shot-${randomUUID().slice(0, 8)}`,
+    description: typeof item.description === "string" ? item.description : "",
+    shotSize: normalizeStoryboardShotSize(item.shotSize),
+    cameraMovement: normalizeStoryboardCameraMovement(item.cameraMovement),
+    durationSec:
+      typeof item.durationSec === "number" &&
+      Number.isFinite(item.durationSec) &&
+      item.durationSec > 0
+        ? item.durationSec
+        : 4,
+    dialogue: typeof item.dialogue === "string" ? item.dialogue : "",
+    lighting: typeof item.lighting === "string" ? item.lighting : "",
+    sound: typeof item.sound === "string" ? item.sound : "",
+    ...(normalizedCharacters !== undefined ? { characters: normalizedCharacters } : {}),
+    ...(normalizedScene && normalizedScene !== null ? { scene: normalizedScene } : {}),
+  };
+  if (normalizedScene === null) {
+    shot = omitRecordKey(shot, "scene");
+  }
+  return shot;
+}
+
+function normalizeStoryboardAssetRecord(
+  item: Record<string, unknown>,
+  ownerStoryboardId: string | undefined,
+  defaultVariantName: string,
+): LoomCanvasRecord | null {
+  if (typeof item.name !== "string" || !item.name.trim()) return null;
+  const kind = item.kind === "scene" ? "scene" : "character";
+  const name = item.name.trim();
+  const assetId =
+    typeof item.id === "string" && item.id
+      ? item.id
+      : ownerStoryboardId
+        ? `storyboard-asset:${encodeURIComponent(ownerStoryboardId)}:${encodeURIComponent(storyboardAssetId(kind, name))}`
+        : storyboardAssetId(kind, name);
+  const desc = typeof item.description === "string" ? item.description : "";
+  const rawImagePath =
+    typeof item.referencePath === "string" && item.referencePath.trim()
+      ? item.referencePath.trim()
+      : typeof item.imagePath === "string" && item.imagePath.trim()
+        ? item.imagePath.trim()
+        : "";
+  const variants =
+    Array.isArray(item.variants) && item.variants.length > 0
+      ? item.variants.map((v) => {
+          if (!isDynamicRecord(v)) return v;
+          const vRef =
+            typeof v.referencePath === "string" && v.referencePath.trim()
+              ? v.referencePath.trim()
+              : typeof v.imagePath === "string" && v.imagePath.trim()
+                ? v.imagePath.trim()
+                : "";
+          return {
+            ...toCanvasRecord(v),
+            ...(vRef ? { referencePath: vRef } : {}),
+          };
+        })
+      : [
+          {
+            id: "default",
+            name: defaultVariantName,
+            description: desc,
+            ...(rawImagePath
+              ? {
+                  referencePath: rawImagePath,
+                  history: [{ id: `hist-${randomUUID().slice(0, 6)}`, path: rawImagePath }],
+                }
+              : {}),
+          },
+        ];
+  const revision =
+    typeof item.revision === "number" && Number.isFinite(item.revision) && item.revision > 0
+      ? item.revision
+      : 1;
+  return {
+    ...toCanvasRecord(item),
+    id: assetId,
+    ...(ownerStoryboardId && !item.ownerStoryboardId
+      ? { ownerStoryboardId, originAssetId: storyboardAssetId(kind, name) }
+      : {}),
+    kind,
+    name,
+    description: desc,
+    revision,
+    variants,
+  };
+}
+
 function normalizeStoryboardPlan(
   rawPlan: Record<string, unknown>,
   locale?: string | null,
+  ownerStoryboardId?: string,
 ): LoomCanvasRecord {
-  const defaultShotSize = pickLoomText(locale, "中景", "Medium Shot");
-  const defaultCameraMovement = pickLoomText(locale, "固定", "Static");
-  const defaultVariantName = pickLoomText(locale, "默认造型", "Default Look");
-  const aspectRatio =
-    typeof rawPlan.aspectRatio === "string" &&
-    ["16:9", "9:16", "1:1", "4:3", "3:4"].includes(rawPlan.aspectRatio)
-      ? rawPlan.aspectRatio
-      : "16:9";
+  const defaultVariantName = pickLoomText(locale, "默认", "Default");
+  const aspectRatio = normalizeStoryboardAspectRatio(rawPlan.aspectRatio, "16:9");
   const visualStyle = typeof rawPlan.visualStyle === "string" ? rawPlan.visualStyle : "";
+  const rawAssets = Array.isArray(rawPlan.assets) ? rawPlan.assets : [];
+  const assets: LoomCanvasRecord[] = [];
+  const seenAssetIds = new Set<string>();
+  for (const item of rawAssets) {
+    if (!isDynamicRecord(item)) continue;
+    const normalized = normalizeStoryboardAssetRecord(item, ownerStoryboardId, defaultVariantName);
+    const idKey = typeof normalized?.id === "string" ? normalized.id : "";
+    if (normalized && idKey && !seenAssetIds.has(idKey)) {
+      seenAssetIds.add(idKey);
+      assets.push(normalized);
+    }
+  }
+  const assetLookup = buildStoryboardAssetLookup(assets);
   const rawShots = Array.isArray(rawPlan.shots) ? rawPlan.shots : [];
   const shots: LoomCanvasJsonValue[] = rawShots
     .filter((item) => isDynamicRecord(item))
-    .map((item) => ({
-      id: typeof item.id === "string" && item.id ? item.id : `shot-${randomUUID().slice(0, 8)}`,
-      description: typeof item.description === "string" ? item.description : "",
-      shotSize:
-        typeof item.shotSize === "string" && item.shotSize ? item.shotSize : defaultShotSize,
-      cameraMovement:
-        typeof item.cameraMovement === "string" && item.cameraMovement
-          ? item.cameraMovement
-          : defaultCameraMovement,
-      durationSec:
-        typeof item.durationSec === "number" && item.durationSec > 0 ? item.durationSec : 4,
-      dialogue: typeof item.dialogue === "string" ? item.dialogue : "",
-      lighting: typeof item.lighting === "string" ? item.lighting : "",
-      sound: typeof item.sound === "string" ? item.sound : "",
-    }));
+    .map((item) => normalizeStoryboardShotRecord(item, assetLookup));
   if (shots.length === 0) {
     shots.push({
       id: `shot-${randomUUID().slice(0, 8)}`,
       description: "",
-      shotSize: defaultShotSize,
-      cameraMovement: defaultCameraMovement,
+      shotSize: "中景",
+      cameraMovement: "固定",
       durationSec: 4,
       dialogue: "",
+      lighting: "",
+      sound: "",
     });
-  }
-  const rawAssets = Array.isArray(rawPlan.assets) ? rawPlan.assets : [];
-  const assets: LoomCanvasRecord[] = [];
-  for (const item of rawAssets) {
-    if (!isDynamicRecord(item) || typeof item.name !== "string" || !item.name.trim()) continue;
-    const assetId =
-      typeof item.id === "string" && item.id ? item.id : `asset-${randomUUID().slice(0, 8)}`;
-    const kind = item.kind === "scene" ? "scene" : "character";
-    const desc = typeof item.description === "string" ? item.description : "";
-    const variants =
-      Array.isArray(item.variants) && item.variants.length > 0
-        ? item.variants
-        : [{ id: `var-${randomUUID().slice(0, 6)}`, name: defaultVariantName, description: desc }];
-    assets.push({ id: assetId, kind, name: item.name.trim(), description: desc, variants });
   }
   return {
     version: 1,
     aspectRatio,
     visualStyle,
-    referenceRoles: {},
+    referenceRoles: isDynamicRecord(rawPlan.referenceRoles)
+      ? toCanvasRecord(rawPlan.referenceRoles)
+      : {},
     assets,
     shots,
   };
@@ -2216,9 +2398,7 @@ export function applyQueuedOp(
   locale?: string | null,
 ): LoomCanvasRecord | null {
   const opType = typeof rawOp.type === "string" ? rawOp.type : "";
-  const defaultShotSize = pickLoomText(locale, "中景", "Medium Shot");
-  const defaultCameraMovement = pickLoomText(locale, "固定", "Static");
-  const defaultVariantName = pickLoomText(locale, "默认造型", "Default Look");
+  const defaultVariantName = pickLoomText(locale, "默认", "Default");
   const colPrefix = pickLoomText(locale, "列", "Column");
   const basicNodes = asNodeList(state.workbenchBasicNodes);
   const instances = asNodeList(state.workbenchInstances);
@@ -2444,7 +2624,7 @@ export function applyQueuedOp(
           updated.tableData = parsedTable;
         }
       } else if (item.kind === "storyboard" && isDynamicRecord(rawOp.plan)) {
-        const plan = normalizeStoryboardPlan(rawOp.plan);
+        const plan = normalizeStoryboardPlan(rawOp.plan, locale, id);
         updated.storyboardEntryMode = "edit";
         updated.storyboard = plan;
         const hasPopulatedShots = Array.isArray(rawOp.plan.shots) && rawOp.plan.shots.length > 0;
@@ -2476,8 +2656,22 @@ export function applyQueuedOp(
         updated.status = "done";
       }
 
+      const applyCardFile = (target: LoomCanvasRecord, filePath: string): LoomCanvasRecord => {
+        if (item.kind === "clip") {
+          if (/\.json$/i.test(filePath)) {
+            return { ...target, timelineFilePath: filePath };
+          }
+          return {
+            ...target,
+            projectFilePath: filePath,
+            sourceMime: inferMimeType(filePath),
+          };
+        }
+        return { ...target, projectFilePath: filePath };
+      };
+
       if (status === "generating") {
-        if (file && item.kind !== "page") updated.projectFilePath = file;
+        if (file && item.kind !== "page") updated = applyCardFile(updated, file);
         updated.generation = buildGenerationRecord(id, "generating", {
           previewPath: file ?? undefined,
           statusText,
@@ -2486,10 +2680,10 @@ export function applyQueuedOp(
             : {}),
         });
       } else if (status === "failed") {
-        if (file) updated.projectFilePath = file;
+        if (file) updated = applyCardFile(updated, file);
         updated.generation = buildGenerationRecord(id, "failed", { error: errorText });
       } else {
-        if (file) updated.projectFilePath = file;
+        if (file) updated = applyCardFile(updated, file);
         if (status === "done" || file) {
           updated = omitRecordKey(updated, "generation");
           if (item.kind === "sketch") {
@@ -2533,6 +2727,32 @@ export function applyQueuedOp(
       let nextState: LoomCanvasRecord = { ...state, workbenchBasicNodes: nextNodes };
       const prevNode = basicNodes.find((item) => item.id === id);
       const updatedNode = nextNodes.find((item) => item.id === id);
+      if (
+        updatedNode?.kind === "storyboard" &&
+        isDynamicRecord(updatedNode.storyboard) &&
+        Array.isArray(updatedNode.storyboard.assets) &&
+        updatedNode.storyboard.assets.length > 0
+      ) {
+        const planAssets = updatedNode.storyboard.assets.filter((a): a is LoomCanvasRecord =>
+          isDynamicRecord(a),
+        );
+        const existingGlobal = Array.isArray(state.workbenchStoryboardAssets)
+          ? state.workbenchStoryboardAssets.filter((a): a is LoomCanvasRecord => isDynamicRecord(a))
+          : [];
+        const mergedGlobal = new Map<string, LoomCanvasRecord>();
+        for (const a of existingGlobal) {
+          if (typeof a.id === "string" && a.id) mergedGlobal.set(a.id, a);
+        }
+        for (const a of planAssets) {
+          if (typeof a.id === "string" && a.id && !mergedGlobal.has(a.id)) {
+            mergedGlobal.set(a.id, a);
+          }
+        }
+        nextState = {
+          ...nextState,
+          workbenchStoryboardAssets: [...mergedGlobal.values()],
+        };
+      }
       if (prevNode && updatedNode) {
         const defaultSize = resolveCanvasCardDefaultSize(updatedNode.kind);
         const prevH = finiteNumber(prevNode.height, defaultSize.height);
@@ -2786,67 +3006,11 @@ export function applyQueuedOp(
         ? rawOp.id
         : `basic-storyboard-${randomUUID().slice(0, 8)}`;
     const rawPlan = isDynamicRecord(rawOp.plan) ? rawOp.plan : {};
-    const aspectRatio =
-      typeof rawPlan.aspectRatio === "string" &&
-      ["16:9", "9:16", "1:1", "4:3", "3:4"].includes(rawPlan.aspectRatio)
-        ? rawPlan.aspectRatio
-        : "16:9";
-    const visualStyle = typeof rawPlan.visualStyle === "string" ? rawPlan.visualStyle : "";
     const rawShots = Array.isArray(rawPlan.shots) ? rawPlan.shots : [];
-    const shots: LoomCanvasJsonValue[] = rawShots
-      .filter((item) => isDynamicRecord(item))
-      .map((item) => ({
-        id: typeof item.id === "string" && item.id ? item.id : `shot-${randomUUID().slice(0, 8)}`,
-        description: typeof item.description === "string" ? item.description : "",
-        shotSize:
-          typeof item.shotSize === "string" && item.shotSize ? item.shotSize : defaultShotSize,
-        cameraMovement:
-          typeof item.cameraMovement === "string" && item.cameraMovement
-            ? item.cameraMovement
-            : defaultCameraMovement,
-        durationSec:
-          typeof item.durationSec === "number" && item.durationSec > 0 ? item.durationSec : 4,
-        dialogue: typeof item.dialogue === "string" ? item.dialogue : "",
-        lighting: typeof item.lighting === "string" ? item.lighting : "",
-        sound: typeof item.sound === "string" ? item.sound : "",
-      }));
-    if (shots.length === 0) {
-      shots.push({
-        id: `shot-${randomUUID().slice(0, 8)}`,
-        description: "",
-        shotSize: defaultShotSize,
-        cameraMovement: defaultCameraMovement,
-        durationSec: 4,
-        dialogue: "",
-      });
-    }
-    const rawAssets = Array.isArray(rawPlan.assets) ? rawPlan.assets : [];
-    const assets: LoomCanvasRecord[] = [];
-    for (const item of rawAssets) {
-      if (!isDynamicRecord(item) || typeof item.name !== "string" || !item.name.trim()) continue;
-      const assetId =
-        typeof item.id === "string" && item.id ? item.id : `asset-${randomUUID().slice(0, 8)}`;
-      const kind = item.kind === "scene" ? "scene" : "character";
-      const desc = typeof item.description === "string" ? item.description : "";
-      const variants =
-        Array.isArray(item.variants) && item.variants.length > 0
-          ? item.variants
-          : [
-              {
-                id: `var-${randomUUID().slice(0, 6)}`,
-                name: defaultVariantName,
-                description: desc,
-              },
-            ];
-      assets.push({
-        id: assetId,
-        kind,
-        name: item.name.trim(),
-        description: desc,
-        revision: 1,
-        variants,
-      });
-    }
+    const normalizedPlan = normalizeStoryboardPlan(rawPlan, locale, id);
+    const assets = Array.isArray(normalizedPlan.assets)
+      ? normalizedPlan.assets.filter((item): item is LoomCanvasRecord => isDynamicRecord(item))
+      : [];
     const existingGlobalAssets = Array.isArray(state.workbenchStoryboardAssets)
       ? state.workbenchStoryboardAssets.filter((item): item is LoomCanvasRecord =>
           isDynamicRecord(item),
@@ -2866,19 +3030,26 @@ export function applyQueuedOp(
     const width = finiteNumber(rawOp.width, isGeneratingPlaceholder ? 480 : 980);
     const height = finiteNumber(rawOp.height, isGeneratingPlaceholder ? 360 : 460);
     const upstreamNodeId = resolveUpstreamNodeId(rawOp);
-    const fallback = computeNextGridPosition(
-      basicNodes,
-      images,
-      instances,
-      { width, height },
-      {
-        edges,
-        ...groupOpts,
-        artifactGroup: "storyboard",
-        upstreamNodeId,
-        viewport,
-      },
-    );
+    const existingSameNode = basicNodes.find((item) => item.id === id);
+    const filtered = basicNodes.filter((item) => item.id !== id);
+    const fallback = existingSameNode
+      ? {
+          x: finiteNumber(existingSameNode.x, 0),
+          y: finiteNumber(existingSameNode.y, 0),
+        }
+      : computeNextGridPosition(
+          filtered,
+          images,
+          instances,
+          { width, height },
+          {
+            edges,
+            ...groupOpts,
+            artifactGroup: "storyboard",
+            upstreamNodeId,
+            viewport,
+          },
+        );
     const linkedFile =
       typeof rawOp.file === "string" ? sanitizeWorkspaceRelativePath(rawOp.file) : null;
     const node: LoomCanvasRecord = {
@@ -2891,18 +3062,7 @@ export function applyQueuedOp(
           : pickLoomText(locale, "分镜脚本", "Storyboard"),
       ...(linkedFile ? { projectFilePath: linkedFile, sourceMime: "application/json" } : {}),
       storyboardEntryMode: isGeneratingPlaceholder ? "generate" : "edit",
-      ...(!isGeneratingPlaceholder
-        ? {
-            storyboard: {
-              version: 1,
-              aspectRatio,
-              visualStyle,
-              referenceRoles: {},
-              assets,
-              shots,
-            },
-          }
-        : {}),
+      ...(!isGeneratingPlaceholder ? { storyboard: normalizedPlan } : {}),
       ...(status === "generating"
         ? { generation: buildGenerationRecord(id, "generating", { statusText }) }
         : status === "failed"
@@ -2913,7 +3073,6 @@ export function applyQueuedOp(
       width,
       height,
     };
-    const filtered = basicNodes.filter((item) => item.id !== id);
     const nextEdges = withOptionalUpstreamEdge(edges, upstreamNodeId, id);
     return stampAiTouched(
       {
@@ -2975,6 +3134,19 @@ export function applyQueuedOp(
       const shotPatch = isDynamicRecord(rawOp.shot) ? rawOp.shot : {};
       const shotIndexRaw = typeof rawOp.shotIndex === "number" ? rawOp.shotIndex : 0;
       const shotIdRaw = typeof rawOp.shotId === "string" ? rawOp.shotId : "";
+      const globalAssetsForCard = (updatedGlobalAssets ?? []).filter(
+        (a) =>
+          a.ownerStoryboardId === id || existingAssets.some((localAsset) => localAsset.id === a.id),
+      );
+      const mergedAssetsById = new Map<string, LoomCanvasRecord>();
+      for (const a of existingAssets) {
+        if (typeof a.id === "string" && a.id) mergedAssetsById.set(a.id, a);
+      }
+      for (const a of globalAssetsForCard) {
+        if (typeof a.id === "string" && a.id) mergedAssetsById.set(a.id, a);
+      }
+      const mergedCardAssets = [...mergedAssetsById.values()];
+      const cardAssetLookup = buildStoryboardAssetLookup(mergedCardAssets);
 
       if (action === "update") {
         const idx = shotIdRaw
@@ -2985,21 +3157,63 @@ export function applyQueuedOp(
         if (idx >= 0) {
           const target = existingShots[idx];
           if (target) {
-            const patched: LoomCanvasRecord = {
+            const normalizedChars = Array.isArray(shotPatch.characters)
+              ? normalizeStoryboardShotCharacters(shotPatch.characters, cardAssetLookup)
+              : undefined;
+            const shouldClearScene = shotPatch.scene === null || shotPatch.scene === "";
+            const normalizedScene =
+              !shouldClearScene && shotPatch.scene !== undefined
+                ? normalizeStoryboardShotAssetRef(shotPatch.scene, "scene", cardAssetLookup)
+                : undefined;
+            let patched: LoomCanvasRecord = {
               ...target,
+              ...(typeof shotPatch.title === "string" ? { title: shotPatch.title } : {}),
               ...(typeof shotPatch.description === "string"
                 ? { description: shotPatch.description }
                 : {}),
-              ...(typeof shotPatch.shotSize === "string" ? { shotSize: shotPatch.shotSize } : {}),
-              ...(typeof shotPatch.cameraMovement === "string"
-                ? { cameraMovement: shotPatch.cameraMovement }
+              ...(typeof shotPatch.shotSize === "string"
+                ? { shotSize: normalizeStoryboardShotSize(shotPatch.shotSize) }
                 : {}),
-              ...(typeof shotPatch.durationSec === "number" && shotPatch.durationSec > 0
+              ...(typeof shotPatch.cameraMovement === "string"
+                ? { cameraMovement: normalizeStoryboardCameraMovement(shotPatch.cameraMovement) }
+                : {}),
+              ...(typeof shotPatch.durationSec === "number" &&
+              Number.isFinite(shotPatch.durationSec) &&
+              shotPatch.durationSec > 0
                 ? { durationSec: shotPatch.durationSec }
                 : {}),
               ...(typeof shotPatch.dialogue === "string" ? { dialogue: shotPatch.dialogue } : {}),
               ...(typeof shotPatch.lighting === "string" ? { lighting: shotPatch.lighting } : {}),
               ...(typeof shotPatch.sound === "string" ? { sound: shotPatch.sound } : {}),
+              ...(typeof shotPatch.finalPrompt === "string"
+                ? { finalPrompt: shotPatch.finalPrompt }
+                : {}),
+              ...(normalizedChars !== undefined ? { characters: normalizedChars } : {}),
+              ...(normalizedScene ? { scene: normalizedScene } : {}),
+              ...(isDynamicRecord(shotPatch.cameraMove)
+                ? { cameraMove: toCanvasRecord(shotPatch.cameraMove) }
+                : {}),
+              ...(isDynamicRecord(shotPatch.tailFrame)
+                ? { tailFrame: toCanvasRecord(shotPatch.tailFrame) }
+                : {}),
+              ...(typeof shotPatch.imageNodeId === "string" && shotPatch.imageNodeId.trim()
+                ? { imageNodeId: shotPatch.imageNodeId.trim() }
+                : {}),
+              ...(Array.isArray(shotPatch.imageNodeHistoryIds)
+                ? {
+                    imageNodeHistoryIds: shotPatch.imageNodeHistoryIds.filter(
+                      (entry): entry is string =>
+                        typeof entry === "string" && entry.trim().length > 0,
+                    ),
+                  }
+                : {}),
+              ...(typeof shotPatch.selectedImagePath === "string" &&
+              shotPatch.selectedImagePath.trim()
+                ? { selectedImagePath: shotPatch.selectedImagePath.trim() }
+                : {}),
+              ...(typeof shotPatch.videoNodeId === "string" && shotPatch.videoNodeId.trim()
+                ? { videoNodeId: shotPatch.videoNodeId.trim() }
+                : {}),
               ...(typeof shotPatch.imagePath === "string" && shotPatch.imagePath.trim()
                 ? { imagePath: shotPatch.imagePath.trim() }
                 : {}),
@@ -3011,6 +3225,9 @@ export function applyQueuedOp(
                   }
                 : {}),
             };
+            if (shouldClearScene) {
+              patched = omitRecordKey(patched, "scene");
+            }
             const updatedShots = [...existingShots];
             updatedShots[idx] = patched;
             nextSb.shots = updatedShots;
@@ -3018,28 +3235,19 @@ export function applyQueuedOp(
           }
         }
       } else if (action === "add") {
-        const newShot: LoomCanvasRecord = {
-          id: `shot-${randomUUID().slice(0, 8)}`,
-          description: typeof shotPatch.description === "string" ? shotPatch.description : "",
-          shotSize:
-            typeof shotPatch.shotSize === "string" && shotPatch.shotSize
-              ? shotPatch.shotSize
-              : defaultShotSize,
-          cameraMovement:
-            typeof shotPatch.cameraMovement === "string" && shotPatch.cameraMovement
-              ? shotPatch.cameraMovement
-              : defaultCameraMovement,
-          durationSec:
-            typeof shotPatch.durationSec === "number" && shotPatch.durationSec > 0
-              ? shotPatch.durationSec
-              : 4,
-          dialogue: typeof shotPatch.dialogue === "string" ? shotPatch.dialogue : "",
-          lighting: typeof shotPatch.lighting === "string" ? shotPatch.lighting : "",
-          sound: typeof shotPatch.sound === "string" ? shotPatch.sound : "",
-        };
+        const newShot = normalizeStoryboardShotRecord(
+          {
+            ...shotPatch,
+            id:
+              typeof shotPatch.id === "string" && shotPatch.id
+                ? shotPatch.id
+                : `shot-${randomUUID().slice(0, 8)}`,
+          },
+          cardAssetLookup,
+        );
         const updatedShots = [...existingShots];
         if (shotIndexRaw >= 1 && shotIndexRaw <= updatedShots.length) {
-          updatedShots.splice(shotIndexRaw, 0, newShot);
+          updatedShots.splice(shotIndexRaw - 1, 0, newShot);
         } else {
           updatedShots.push(newShot);
         }
@@ -3060,64 +3268,117 @@ export function applyQueuedOp(
         const rawAsset = rawOp.asset;
         const assetName = typeof rawAsset.name === "string" ? rawAsset.name.trim() : "";
         if (assetName) {
-          const existingHit = existingAssets.find(
+          const kind = rawAsset.kind === "scene" ? "scene" : "character";
+          const existingHit = mergedCardAssets.find(
             (a) =>
-              (typeof rawAsset.id === "string" && a.id === rawAsset.id) || a.name === assetName,
+              (typeof rawAsset.id === "string" && a.id === rawAsset.id) ||
+              (a.name === assetName && a.kind === kind),
           );
+          const resolvedKind =
+            rawAsset.kind === "scene"
+              ? "scene"
+              : rawAsset.kind === "character"
+                ? "character"
+                : existingHit?.kind === "scene"
+                  ? "scene"
+                  : "character";
+          const originAssetId =
+            typeof existingHit?.originAssetId === "string" && existingHit.originAssetId
+              ? existingHit.originAssetId
+              : storyboardAssetId(resolvedKind, assetName);
           const assetId =
             existingHit && typeof existingHit.id === "string"
               ? existingHit.id
               : typeof rawAsset.id === "string" && rawAsset.id
                 ? rawAsset.id
-                : `asset-${randomUUID().slice(0, 8)}`;
-          const desc =
-            typeof rawAsset.description === "string"
-              ? rawAsset.description
-              : typeof existingHit?.description === "string"
-                ? existingHit.description
-                : "";
-          const rawImagePath =
-            typeof rawAsset.imagePath === "string" && rawAsset.imagePath.trim()
-              ? rawAsset.imagePath.trim()
-              : typeof existingHit?.imagePath === "string"
-                ? existingHit.imagePath
-                : "";
+                : `storyboard-asset:${encodeURIComponent(id)}:${encodeURIComponent(originAssetId)}`;
           const rawAppearance =
             typeof rawAsset.appearance === "string" && rawAsset.appearance.trim()
               ? rawAsset.appearance.trim()
               : typeof existingHit?.appearance === "string"
                 ? existingHit.appearance
                 : "";
+          const desc =
+            typeof rawAsset.description === "string" && rawAsset.description.trim()
+              ? rawAsset.description.trim()
+              : rawAppearance ||
+                (typeof existingHit?.description === "string" ? existingHit.description : "");
+          const rawImagePath =
+            typeof rawAsset.referencePath === "string" && rawAsset.referencePath.trim()
+              ? rawAsset.referencePath.trim()
+              : typeof rawAsset.imagePath === "string" && rawAsset.imagePath.trim()
+                ? rawAsset.imagePath.trim()
+                : "";
           const prevRev = typeof existingHit?.revision === "number" ? existingHit.revision : 0;
+          const existingVariants = Array.isArray(existingHit?.variants)
+            ? existingHit.variants.filter((v): v is LoomCanvasRecord => isDynamicRecord(v))
+            : [];
+          const targetVariantId =
+            (typeof existingHit?.activeVariantId === "string" && existingHit.activeVariantId) ||
+            (typeof existingVariants[0]?.id === "string" ? existingVariants[0].id : "default");
+          const nextVariants: LoomCanvasRecord[] =
+            existingVariants.length > 0
+              ? existingVariants.map((variant, idx) => {
+                  const isTarget =
+                    variant.id === targetVariantId ||
+                    (idx === 0 && !existingVariants.some((v) => v.id === targetVariantId));
+                  if (!isTarget) return variant;
+                  const prevHistory = Array.isArray(variant.history)
+                    ? variant.history.filter((h): h is LoomCanvasRecord => isDynamicRecord(h))
+                    : [];
+                  const nextHistory =
+                    rawImagePath && !prevHistory.some((h) => h.path === rawImagePath)
+                      ? [
+                          ...prevHistory,
+                          { id: `hist-${randomUUID().slice(0, 6)}`, path: rawImagePath },
+                        ]
+                      : prevHistory;
+                  return {
+                    ...variant,
+                    ...(desc ? { description: desc } : {}),
+                    ...(rawImagePath
+                      ? {
+                          referencePath: rawImagePath,
+                          imagePath: rawImagePath,
+                          history: nextHistory,
+                        }
+                      : {}),
+                  };
+                })
+              : [
+                  {
+                    id: "default",
+                    name: defaultVariantName,
+                    description: desc,
+                    ...(rawImagePath
+                      ? {
+                          referencePath: rawImagePath,
+                          imagePath: rawImagePath,
+                          history: [{ id: `hist-${randomUUID().slice(0, 6)}`, path: rawImagePath }],
+                        }
+                      : {}),
+                  },
+                ];
           const nextAsset: LoomCanvasRecord = {
             ...(existingHit ?? {}),
             id: assetId,
-            kind:
-              rawAsset.kind === "scene"
-                ? "scene"
-                : existingHit?.kind === "scene"
-                  ? "scene"
-                  : "character",
+            ownerStoryboardId: id,
+            originAssetId,
+            kind: resolvedKind,
             name: assetName,
             description: desc,
             ...(rawImagePath ? { imagePath: rawImagePath } : {}),
             ...(rawAppearance ? { appearance: rawAppearance } : {}),
             revision: prevRev + 1,
-            variants:
-              Array.isArray(existingHit?.variants) && existingHit.variants.length > 0
-                ? existingHit.variants
-                : [
-                    {
-                      id: `var-${randomUUID().slice(0, 6)}`,
-                      name: defaultVariantName,
-                      description: desc,
-                      ...(rawImagePath ? { imagePath: rawImagePath } : {}),
-                    },
-                  ],
+            variants: nextVariants,
           };
-          nextSb.assets = [...existingAssets.filter((a) => a.id !== assetId), nextAsset];
+          nextSb.assets = existingAssets.some((a) => a.id === assetId)
+            ? existingAssets.map((a) => (a.id === assetId ? nextAsset : a))
+            : [...existingAssets, nextAsset];
           const globalBase = updatedGlobalAssets ?? [];
-          updatedGlobalAssets = [...globalBase.filter((a) => a.id !== assetId), nextAsset];
+          updatedGlobalAssets = globalBase.some((a) => a.id === assetId)
+            ? globalBase.map((a) => (a.id === assetId ? nextAsset : a))
+            : [...globalBase, nextAsset];
           changed = true;
         }
       }
@@ -3127,10 +3388,19 @@ export function applyQueuedOp(
     });
 
     if (!changed) return null;
+    const nextWorkbenchImages = isDynamicRecord(rawOp.workbenchImage)
+      ? (() => {
+          const incoming = toCanvasRecord(rawOp.workbenchImage);
+          const incomingId = typeof incoming.id === "string" ? incoming.id : "";
+          const filteredImgs = incomingId ? images.filter((img) => img.id !== incomingId) : images;
+          return [...filteredImgs, incoming];
+        })()
+      : null;
     return stampAiTouched(
       {
         ...state,
         workbenchBasicNodes: nextNodes,
+        ...(nextWorkbenchImages ? { workbenchImages: nextWorkbenchImages } : {}),
         ...(updatedGlobalAssets ? { workbenchStoryboardAssets: updatedGlobalAssets } : {}),
       },
       [id],
@@ -3512,6 +3782,19 @@ export function applyQueuedOp(
   if (opType === "add-clip") {
     const status = resolveOpCardStatus(rawOp);
     const file = typeof rawOp.file === "string" ? sanitizeWorkspaceRelativePath(rawOp.file) : null;
+    const isTimelineJson = Boolean(file && /\.json$/i.test(file));
+    const exportedFile =
+      typeof rawOp.exportedFile === "string"
+        ? sanitizeWorkspaceRelativePath(rawOp.exportedFile)
+        : !isTimelineJson
+          ? file
+          : null;
+    const timelineFile =
+      typeof rawOp.timelineFilePath === "string"
+        ? sanitizeWorkspaceRelativePath(rawOp.timelineFilePath)
+        : isTimelineJson
+          ? file
+          : null;
     const clipTimeline = isDynamicRecord(rawOp.clipTimeline)
       ? toCanvasRecord(rawOp.clipTimeline)
       : typeof rawOp.text === "string" && rawOp.text.trim()
@@ -3541,7 +3824,8 @@ export function applyQueuedOp(
         typeof rawOp.title === "string" && rawOp.title
           ? rawOp.title
           : pickLoomText(locale, "剪辑工程", "Video Clip"),
-      ...(file ? { projectFilePath: file, sourceMime: "application/json" } : {}),
+      ...(timelineFile ? { timelineFilePath: timelineFile } : {}),
+      ...(exportedFile ? { projectFilePath: exportedFile, sourceMime: "video/mp4" } : {}),
       clipTimeline,
       ...(status === "generating"
         ? {
@@ -4307,6 +4591,19 @@ export function applyQueuedOp(
     const id = typeof rawOp.id === "string" ? rawOp.id : "";
     if (!id) return null;
     const file = typeof rawOp.file === "string" ? sanitizeWorkspaceRelativePath(rawOp.file) : null;
+    const isTimelineJson = Boolean(file && /\.json$/i.test(file));
+    const exportedFile =
+      typeof rawOp.exportedFile === "string"
+        ? sanitizeWorkspaceRelativePath(rawOp.exportedFile)
+        : !isTimelineJson
+          ? file
+          : null;
+    const timelineFile =
+      typeof rawOp.timelineFilePath === "string"
+        ? sanitizeWorkspaceRelativePath(rawOp.timelineFilePath)
+        : isTimelineJson
+          ? file
+          : null;
     const parsedClip = isDynamicRecord(rawOp.clipTimeline)
       ? toCanvasRecord(rawOp.clipTimeline)
       : typeof rawOp.text === "string" && rawOp.text.trim()
@@ -4322,9 +4619,22 @@ export function applyQueuedOp(
           ? { title: rawOp.title.trim() }
           : {}),
         ...(parsedClip ? { clipTimeline: parsedClip } : {}),
-        ...(file ? { projectFilePath: file, sourceMime: "application/json" } : {}),
+        ...(timelineFile ? { timelineFilePath: timelineFile } : {}),
+        ...(exportedFile
+          ? {
+              projectFilePath: exportedFile,
+              sourceMime: inferMimeType(exportedFile),
+              ...(typeof rawOp.clipExportKey === "string" && rawOp.clipExportKey
+                ? { clipExportKey: rawOp.clipExportKey }
+                : {}),
+            }
+          : {}),
         status: "done",
       };
+      if (parsedClip && !exportedFile) {
+        nextNode = omitRecordKey(nextNode, "projectFilePath");
+        nextNode = omitRecordKey(nextNode, "clipExportKey");
+      }
       nextNode = omitRecordKey(nextNode, "generation");
       return nextNode;
     });
@@ -5223,9 +5533,11 @@ export class LoomCanvasStore {
 
   getThumbnailFileName(relPath: string, mtimeMs: number, variant?: string): string {
     const clean = sanitizeWorkspaceRelativePath(relPath) ?? relPath.replaceAll("\\", "/");
-    const cleanVariant = variant?.trim() ? `::${variant.trim()}` : "";
+    const trimmedVariant = variant?.trim() ?? "";
+    const cleanVariant = trimmedVariant ? `::${trimmedVariant}` : "";
+    const cacheVersion = trimmedVariant === "presentation" ? "v4" : "v3";
     const hash = createHash("sha1")
-      .update(`v3::${clean}${cleanVariant}`)
+      .update(`${cacheVersion}::${clean}${cleanVariant}`)
       .digest("hex")
       .slice(0, 16);
     const stamp = Math.max(0, Math.floor(Number.isFinite(mtimeMs) ? mtimeMs : 0));

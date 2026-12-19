@@ -6,10 +6,7 @@
  */
 
 export type { ViewName } from "./app/router";
-export type {
-  CanvasWorkbenchSurfaceProps,
-  CanvasWorkflowPendingRequest,
-} from "./CanvasWorkbenchSurface";
+export type { CanvasWorkbenchSurfaceProps } from "./CanvasWorkbenchSurface";
 export { CanvasWorkbenchSurface, default } from "./CanvasWorkbenchSurface";
 export { localizeDaemonMessage } from "./locales/daemon-messages";
 export type {
@@ -25,7 +22,6 @@ export {
 export { type CanvasTransport, setCanvasTransport } from "./platform/api-base";
 export type {
   ArtifactOpener,
-  TextDocumentChange,
   TextDocumentOpener,
   TextDocumentOpenRequest,
   TextDocumentOpenResult,
@@ -59,7 +55,6 @@ export {
   onLoomCanvasEvent,
 } from "./platform/canvas-event-bus";
 export type { ClipEditorHost, TimelineOpenRequest } from "./platform/clip-editor-host";
-export { clipEditorTabId, clipNodeIdFromTab } from "./platform/clip-editor-host";
 export { useCanvasImageModels, useCanvasMediaCatalog } from "./platform/media-catalog";
 export type { CanvasObjectPreview, CanvasObjectReference } from "./platform/object-bridge";
 export {
@@ -209,7 +204,6 @@ export {
   REFERENCE_IMAGE_PROMPT,
 } from "./workbench/reference-image-prompt";
 export { TextGenerationOptionControls } from "./workbench/TextGenerationOptionControls";
-export { VideoGenerationOptionControls } from "./workbench/VideoGenerationOptionControls";
 export type { CanvasWebpageGenerationIntent } from "./workbench/webpage-generation-launch";
 export {
   createWebpageGenerationTask,

@@ -168,7 +168,9 @@ describe("web markdown diagrams", () => {
     });
     await act(async () => {
       root.render(
-        <ChatMarkdown onSendToCanvas={onSendToCanvas}>{`\`\`\`diagram\n${spec}\n\`\`\``}</ChatMarkdown>,
+        <ChatMarkdown
+          onSendToCanvas={onSendToCanvas}
+        >{`\`\`\`diagram\n${spec}\n\`\`\``}</ChatMarkdown>,
       );
     });
 
@@ -177,7 +179,9 @@ describe("web markdown diagrams", () => {
     const img = wrap?.querySelector("img");
     expect(img?.getAttribute("src")).toMatch(/^data:image\/svg\+xml;charset=utf-8,/);
 
-    const sendBtn = wrap?.querySelector<HTMLButtonElement>('[data-testid="chat-send-to-canvas-btn"]');
+    const sendBtn = wrap?.querySelector<HTMLButtonElement>(
+      '[data-testid="chat-send-to-canvas-btn"]',
+    );
     expect(sendBtn).not.toBeNull();
     await act(async () => {
       sendBtn!.click();
@@ -194,8 +198,63 @@ describe("web markdown diagrams", () => {
     expect(payload.kind).toBe("whiteboard");
     expect(payload.title).toBe("产品能力树");
     expect(payload.svg).toContain('data-diagram="tree"');
-    const wb = JSON.parse(payload.whiteboardJson) as { format: string; stats: { mindmaps: number } };
+    const wb = JSON.parse(payload.whiteboardJson) as {
+      format: string;
+      stats: { mindmaps: number };
+    };
     expect(wb.format).toBe("loom-whiteboard-v3");
     expect(wb.stats.mindmaps).toBe(1);
+  });
+
+  it("streams structured OpenUI line diagrams progressively while streaming=true and unlocks actions on finish", async () => {
+    const partialLineDsl = [
+      "```diagram",
+      'Diagram("architecture", "实时流式架构", "LR")',
+      'Group("g1", "接入层")',
+      'Node("n1", "客户端", "g1")',
+      'Node("n2", "网关", "g1")',
+      'Edge("n1", "n2", "请求")',
+      'Node("n3", "尚未写完',
+    ].join("\n");
+
+    await render(partialLineDsl, true);
+
+    const streamingWrap = container.querySelector(
+      '[data-testid="chat-structured-diagram-preview"]',
+    );
+    expect(streamingWrap?.getAttribute("data-streaming")).toBe("true");
+    expect(
+      container.querySelector('[data-testid="chat-structured-diagram-streaming-badge"]')
+        ?.textContent,
+    ).toContain("2");
+    expect(container.querySelector('[data-testid="chat-send-to-canvas-btn"]')).toBeNull();
+
+    const completedLineDsl = [
+      "```diagram",
+      'Diagram("architecture", "实时流式架构", "LR")',
+      'Group("g1", "接入层")',
+      'Node("n1", "客户端", "g1")',
+      'Node("n2", "网关", "g1")',
+      'Node("n3", "服务层", "g1")',
+      'Edge("n1", "n2", "请求")',
+      'Edge("n2", "n3", "转发")',
+      "```",
+    ].join("\n");
+
+    const onSendToCanvas = vi.fn();
+    await act(async () => {
+      root.render(
+        <ChatMarkdown streaming={false} onSendToCanvas={onSendToCanvas}>
+          {completedLineDsl}
+        </ChatMarkdown>,
+      );
+    });
+
+    const finalWrap = container.querySelector('[data-testid="chat-structured-diagram-preview"]');
+    expect(finalWrap?.getAttribute("data-streaming")).toBe("false");
+    expect(
+      container.querySelector('[data-testid="chat-structured-diagram-streaming-badge"]'),
+    ).toBeNull();
+    expect(container.querySelector('[data-testid="chat-send-to-canvas-btn"]')).not.toBeNull();
   });
 });

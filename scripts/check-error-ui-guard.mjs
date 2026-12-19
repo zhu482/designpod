@@ -8,7 +8,6 @@ const SCAN_DIRS = [
   "apps/web/src",
   "packages/loom-canvas-workbench/src",
   "packages/loom-canvas-host/src",
-  "packages/loom-workbench-ui/src",
 ];
 
 const EXEMPT_FILES = new Set([

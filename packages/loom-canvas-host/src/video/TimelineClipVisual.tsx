@@ -44,10 +44,15 @@ export function areTimelineProjectsVisuallyEqual(
       a.path !== b.path ||
       a.start !== b.start ||
       a.duration !== b.duration ||
+      a.sourceIn !== b.sourceIn ||
+      a.sourceDuration !== b.sourceDuration ||
+      a.loop !== b.loop ||
       a.playbackRate !== b.playbackRate ||
       a.muted !== b.muted ||
       a.transitionIn !== b.transitionIn ||
       a.transitionInDuration !== b.transitionInDuration ||
+      a.transitionOut !== b.transitionOut ||
+      a.transitionOutDuration !== b.transitionOutDuration ||
       a.textStyle?.text !== b.textStyle?.text
     ) {
       return false;

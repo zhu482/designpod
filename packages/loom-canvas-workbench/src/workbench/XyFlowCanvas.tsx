@@ -46,7 +46,6 @@ import {
   ReactFlow,
   ReactFlowProvider,
   SelectionMode,
-  useNodeConnections,
   useNodesState,
   useReactFlow,
   useStore,
@@ -102,12 +101,31 @@ import {
   planDownstreamCascade,
   useRegisterCascadeRunner,
 } from "./canvas-cascade-refresh";
-import {
-  CANVAS_CLIPBOARD_MARKER,
-  type CanvasClipboardSnapshot,
-  captureCanvasClipboardSnapshot,
-} from "./canvas-clipboard";
+import type { CanvasClipboardSnapshot } from "./canvas-clipboard";
+import { CANVAS_CLIPBOARD_MARKER, captureCanvasClipboardSnapshot } from "./canvas-clipboard";
 import { buildCanvasContextMenuItems } from "./canvas-context-menu-items";
+import { canvasEdgeNodeStates } from "./canvas-edge-geometry";
+import {
+  canvasConnectionError,
+  isDataFlowCanvasEdge,
+  isProvenanceCanvasEdge,
+  isStructuralCanvasEdge,
+  resolveCanvasEdgeKind,
+  stableCanvasHandleId,
+} from "./canvas-edge-rules";
+import {
+  classifyImportableFile,
+  clipboardImageFiles,
+  pasteImageReferences,
+} from "./canvas-file-import";
+import {
+  CANVAS_INPUT_SELECTOR,
+  CANVAS_OVERLAY_SELECTOR,
+  releaseCanvasInputFocus,
+} from "./canvas-interaction";
+import { linkedAttachmentsFingerprint, reorderAttachmentPaths } from "./canvas-linked-attachments";
+import type { CanvasNodeCreationKind } from "./canvas-node-catalog";
+import { excludedCanvasDownstreamKinds } from "./canvas-node-catalog";
 import {
   executeCanvasNodeDeletion,
   executeCanvasNodeDuplication,
@@ -119,26 +137,6 @@ import {
   isCanvasWorkflowSaveableNode,
   resolveCanvasNodeSummary,
 } from "./canvas-node-operations";
-import type { TaskDraft } from "./model/canvas-domain";
-import { canvasEdgeNodeStates } from "./canvas-edge-geometry";
-import {
-  canvasConnectionError,
-  isDataFlowCanvasEdge,
-  isProvenanceCanvasEdge,
-  isStructuralCanvasEdge,
-  resolveCanvasEdgeKind,
-  stableCanvasHandleId,
-} from "./canvas-edge-rules";
-import { classifyImportableFile, clipboardImageFiles, pasteImageReferences } from "./canvas-file-import";
-import {
-  CANVAS_INPUT_SELECTOR,
-  CANVAS_OVERLAY_SELECTOR,
-  releaseCanvasInputFocus,
-} from "./canvas-interaction";
-import { canInnerCanvasElementScroll } from "./canvas-scroll-policy";
-import { linkedAttachmentsFingerprint, reorderAttachmentPaths } from "./canvas-linked-attachments";
-import type { CanvasNodeCreationKind } from "./canvas-node-catalog";
-import { excludedCanvasDownstreamKinds } from "./canvas-node-catalog";
 import type { CanvasAlignMode, CanvasAlignmentGuide, CanvasNodeBox } from "./canvas-power-ops";
 import {
   computeAlignedNodePositions,
@@ -146,14 +144,19 @@ import {
   computeLineageHighlight,
   computeNudgedPositions,
 } from "./canvas-power-ops";
+import { canInnerCanvasElementScroll } from "./canvas-scroll-policy";
 import { countSourceCardImageTasks } from "./image-generation-lineage";
+import type { TaskDraft } from "./model/canvas-domain";
 import { didParentRebase, fitStoryboardDragBounds } from "./storyboard-drag";
 import { createStoryboardStackSignature } from "./storyboard-stack-state";
 import { resolveVisualModelSelection } from "./visual-model-routing";
-import { WorkflowQuestionNode, WorkflowRunGroupNode } from "./WorkflowRunGroupNode";
 import "@xyflow/react/dist/style.css";
 import { canvasSelectionChrome } from "../locales/chrome";
-import { useCanvasHistory, useCanvasInteractionActivity, useCanvasState } from "../platform/canvas-compat";
+import {
+  useCanvasHistory,
+  useCanvasInteractionActivity,
+  useCanvasState,
+} from "../platform/canvas-compat";
 import { useCanvasIdleWork } from "../platform/canvas-idle-work";
 import { useCanvasLocale } from "../platform/canvas-locale";
 import type { BasicCanvasNodeData } from "./BasicCanvasNode";
@@ -162,22 +165,21 @@ import { CanvasCardComposer } from "./CanvasCardComposer";
 import { CanvasCollabCardBadges } from "./CanvasCollabCardBadges";
 import { CanvasCollabLiveLayer } from "./CanvasCollabLiveLayer";
 import { CanvasComposerFocusProvider } from "./CanvasComposerChrome";
-import { useInlineAttachmentEditor } from "./useInlineCanvasTokens";
 import { CanvasFailedState } from "./CanvasFailedState";
-import { CanvasEmptyCardSurface } from "./CanvasNodeStarter";
 import { CanvasFormCard } from "./CanvasFormCard";
 import { CanvasNodeActions } from "./CanvasNodeActions";
 import { CanvasNodeSourceHandle, CanvasSourceMenuRequest } from "./CanvasNodeSourceHandle";
+import { CanvasEmptyCardSurface } from "./CanvasNodeStarter";
 import { CanvasRenderPolicyProvider } from "./CanvasRenderPolicy";
 import { CanvasSelectionToolbar } from "./CanvasSelectionToolbar";
 import { CanvasShortcutsOverlay } from "./CanvasShortcutsOverlay";
 import { CanvasWorkflowFlowFrame } from "./CanvasWorkflowFlowFrame";
 import { CompositionSafeTextarea } from "./CompositionSafeField";
+import type { GpuDragSession } from "./canvas-gpu-drag";
 import {
   cleanupGpuDragSession,
   createGpuDragSession,
   updateGpuDragSession,
-  type GpuDragSession,
 } from "./canvas-gpu-drag";
 import type { GroupMemberGeometry } from "./canvas-group-operations";
 import {
@@ -206,22 +208,6 @@ import { ImageGenerationOptionControls } from "./ImageGenerationOptionControls";
 import { ImageGroupNode } from "./ImageGroupNode";
 import type { ReferenceImageAsset } from "./ImageReferenceResourcePicker";
 import { ImageReferenceResourcePicker } from "./ImageReferenceResourcePicker";
-import { formatNodeTimestamp } from "./node-timestamp";
-import type { OrganizationGroupData } from "./OrganizationGroupNode";
-import { OrganizationGroupNode } from "./OrganizationGroupNode";
-import { PromptCardNode } from "./PromptCardNode";
-import { mergeReferenceImagePrompt } from "./reference-image-prompt";
-import { RotateCornerTriggers } from "./rotate/RotateCornerTriggers";
-import RotateEditor from "./rotate/RotateEditor";
-import type { InitialRotateDrag } from "./rotate/rotate-geometry";
-import { StoryboardAssetGroupNode } from "./StoryboardAssetGroupNode";
-import { StoryboardGalleryNode } from "./StoryboardGalleryNode";
-import { StoryboardImageStackNode } from "./StoryboardImageStackNode";
-import { WorkflowStageCard } from "./WorkflowStageCard";
-
-export type { WorkflowStageInteraction } from "./WorkflowStageCard";
-export { workflowResultItemHandleId } from "./WorkflowStageCard";
-
 import {
   computeSelectionTidyPositions,
   computeTidyPositions,
@@ -233,6 +219,18 @@ import {
   projectFileNodeIds,
   projectFileReferences,
 } from "./model/project-file-locator";
+import { formatNodeTimestamp } from "./node-timestamp";
+import type { OrganizationGroupData } from "./OrganizationGroupNode";
+import { OrganizationGroupNode } from "./OrganizationGroupNode";
+import { PromptCardNode } from "./PromptCardNode";
+import { mergeReferenceImagePrompt } from "./reference-image-prompt";
+import { RotateCornerTriggers } from "./rotate/RotateCornerTriggers";
+import RotateEditor from "./rotate/RotateEditor";
+import type { InitialRotateDrag } from "./rotate/rotate-geometry";
+import { StoryboardAssetGroupNode } from "./StoryboardAssetGroupNode";
+import { StoryboardGalleryNode } from "./StoryboardGalleryNode";
+import { StoryboardImageStackNode } from "./StoryboardImageStackNode";
+import { useInlineAttachmentEditor } from "./useInlineCanvasTokens";
 import { focusedNodeViewport } from "./viewport-card-placement";
 
 export { pickLatestEvaluation } from "./model/canvas-data";
@@ -246,16 +244,12 @@ export {
   type BuildCardNodeArgs,
   buildArticleNode,
   buildCardNode,
-  buildWorkflowPendingNode,
-  buildWorkflowStageNode,
   creativeNodeId,
   evaluationNodeId,
   processFlowNodeId,
   processKnowledgeNodeId,
   productNodeId,
   topicNodeId,
-  workflowPendingNodeId,
-  workflowStageNodeId,
 } from "./model/canvas-node-builders";
 export { projectFileNodeId } from "./model/project-file-locator";
 
@@ -265,13 +259,10 @@ import type {
   CanvasLayoutPosition,
   CanvasViewport,
   FlowCanvasApi,
-  StageEvaluation,
   VisualModel,
   VisualRatio,
   VisualResolution,
   WorkbenchCardData,
-  WorkflowPendingData,
-  WorkflowStageData,
 } from "./model/canvas-domain";
 
 export type { BasicCanvasNodeData, CanvasBasicNode, CanvasBasicNodeKind } from "./BasicCanvasNode";
@@ -326,8 +317,6 @@ export {
   type TopicRound,
   type VisualDirectionOption,
   type VisualPhase,
-  type WorkflowPendingData,
-  type WorkflowStageData,
 } from "./model/canvas-domain";
 export type { PromptCardData, WorkbenchPromptCard } from "./PromptCardNode";
 export { buildPromptCardNode } from "./PromptCardNode";
@@ -491,11 +480,19 @@ function MiniMaxImageGeneratorNode({
   const submit = () => {
     const latestText = visualInlineEditor.flushPendingTextChange();
     const effectiveDraft = latestText === draft.text ? draft : { ...draft, text: latestText };
-    if (generating || (!latestText.trim() && !(imageReady && Boolean(primaryImage?.path)) && effectiveDraft.attachments.length === 0)) return;
+    if (
+      generating ||
+      (!latestText.trim() &&
+        !(imageReady && Boolean(primaryImage?.path)) &&
+        effectiveDraft.attachments.length === 0)
+    )
+      return;
     // 把卡面此刻的草稿直接交给提交链路，避免 React Flow 节点 data 的回调闭包
     // 落后一个 render，出现“按钮已亮但提交读到旧空草稿”的假点击。
     if (imageReady && primaryImage?.path) {
-      const byPath = new Map(effectiveDraft.attachments.map((attachment) => [attachment.path, attachment]));
+      const byPath = new Map(
+        effectiveDraft.attachments.map((attachment) => [attachment.path, attachment]),
+      );
       byPath.set(primaryImage.path, {
         name: primaryImage.name || "reference.png",
         path: primaryImage.path,
@@ -603,11 +600,18 @@ function MiniMaxImageGeneratorNode({
     (file) => !file.sourceNodeId && !file.validationError && file.mimeType.startsWith("image/"),
   );
   const preview = localImages.length === 1 ? localImages[0] : undefined;
-  const referenceHint = localImages.length > 1
-    ? (isZh ? `已添加 ${localImages.length} 张参考图` : `${localImages.length} reference images added`)
-    : linkedDraftAttachments.length
-      ? (isZh ? "已连接素材，输入提示词生成" : "Inputs linked. Enter a prompt to generate")
-      : (isZh ? "拖入图片，或点击输入提示词生成" : "Drop an image or enter a prompt below");
+  const referenceHint =
+    localImages.length > 1
+      ? isZh
+        ? `已添加 ${localImages.length} 张参考图`
+        : `${localImages.length} reference images added`
+      : linkedDraftAttachments.length
+        ? isZh
+          ? "已连接素材，输入提示词生成"
+          : "Inputs linked. Enter a prompt to generate"
+        : isZh
+          ? "拖入图片，或点击输入提示词生成"
+          : "Drop an image or enter a prompt below";
 
   const canDropReference = !generating && !cropping && !adjusting && !annotating && !rotating;
   const selectWholeImageCard = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -1304,324 +1308,11 @@ function OtherWorkbenchCardNode({ data, selected }: NodeProps<Node<WorkbenchCard
   );
 }
 
-/**
- * 内联评测小卡：跟随每个创意轮次尾部展示该轮的独立评测。
- * 视觉与创意评审卡对齐（细边框 / 圆角 / 中性），通过=墨绿、待改=中性、载入=紫。
- */
-function ProcessRoundEvaluation({
-  evaluation,
-  isLatest = false,
-  onRequest,
-  disabled = false,
-}: {
-  evaluation?: StageEvaluation;
-  isLatest?: boolean;
-  onRequest?: () => void;
-  disabled?: boolean;
-}) {
-  if (!evaluation) {
-    if (!isLatest || !onRequest) return null;
-    return (
-      <div className="process-eval process-eval-empty">
-        <span>{xy().notEvaluated}</span>
-        <Button variant="ghost" disabled={disabled} onClick={onRequest}>
-          {xy().startEval}
-        </Button>
-      </div>
-    );
-  }
-
-  const loading = evaluation.status === "running";
-  if (loading) {
-    return (
-      <div className="process-eval is-running" aria-live="polite">
-        <div className="process-eval-loading">
-          <span className="process-eval-spinner" aria-hidden="true" />
-          <div className="process-eval-loading-copy">
-            <strong>{xy().generatingEval}</strong>
-            <span>{xy().auditorWorking}</span>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (evaluation.status === "error" || evaluation.status === "failed") {
-    return (
-      <div className="process-eval is-error" aria-live="polite">
-        <div className="process-eval-loading">
-          <div className="process-eval-loading-copy">
-            <strong>{xy().evalFailed}</strong>
-            <span>{evaluation.error || xy().autoReviewMissed}</span>
-          </div>
-          {isLatest && onRequest && (
-            <Button
-              variant="ghost"
-              className="process-eval-retry"
-              disabled={disabled}
-              onClick={onRequest}
-            >
-              {xy().reEvaluate}
-            </Button>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  if (evaluation.status === "canceled") {
-    return (
-      <div className="process-eval is-error" aria-live="polite">
-        <div className="process-eval-loading">
-          <div className="process-eval-loading-copy">
-            <strong>{xy().evalCancelled}</strong>
-            <span>{evaluation.cancel_reason || xy().evalStopped}</span>
-          </div>
-          {isLatest && onRequest && (
-            <Button
-              variant="ghost"
-              className="process-eval-retry"
-              disabled={disabled}
-              onClick={onRequest}
-            >
-              {xy().reEvaluate}
-            </Button>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  const dimensions = [...(evaluation.dimensions || [])].sort(
-    (left, right) => left.score - right.score,
-  );
-  const score = evaluation.score ?? 0;
-  const passed = Boolean(evaluation.passed);
-  const threshold = evaluation.threshold || 80;
-  return (
-    <details
-      className={`process-eval nodrag nopan${passed ? " is-passed" : " is-revision"}${evaluation.stale ? " is-stale" : ""}`}
-    >
-      <summary className="process-eval-head">
-        <span className="process-eval-kind">
-          <i className="process-eval-dot" />
-          {xy().thisRoundEval}
-        </span>
-        <span className={`process-eval-tag${passed ? " is-passed" : " is-revision"}`}>
-          {evaluation.stale ? xy().pendingRetest : passed ? xy().humanReady : xy().needsEdits}
-        </span>
-        <span className="process-eval-score" aria-label={xy().evalScore(score)}>
-          <strong>{score}</strong>
-          <span>/ 100</span>
-        </span>
-        <i className="process-eval-caret" aria-hidden="true" />
-      </summary>
-      <div className="process-eval-body">
-        <div className={`process-eval-verdict${passed ? " is-passed" : " is-revision"}`}>
-          <strong>
-            {evaluation.stale
-              ? xy().contentUpdated
-              : passed
-                ? xy().canHumanReview
-                : xy().editBeforeHuman}
-          </strong>
-          <span>
-            {passed
-              ? xy().reachedThreshold(threshold)
-              : xy().shortOfThreshold(Math.max(0, Math.round((threshold - score) * 10) / 10))}
-          </span>
-        </div>
-        {evaluation.cap_triggered && (
-          <p className="process-eval-cap">
-            {xy().triggerCap}
-            {evaluation.cap_reason}
-          </p>
-        )}
-        {(evaluation.major_problems || []).length > 0 && (
-          <div className="process-eval-block">
-            <h4>{xy().mainIssues}</h4>
-            {(evaluation.major_problems || []).map((item, index) => (
-              <p key={`${item}-${index}`}>{item}</p>
-            ))}
-          </div>
-        )}
-        {dimensions.length > 0 && (
-          <div className="process-eval-dims">
-            {dimensions.map((item) => (
-              <details key={item.id} open={item.score < 80}>
-                <summary>
-                  <span>{item.label}</span>
-                  <i>
-                    <b style={{ width: `${Math.max(4, item.score)}%` }} />
-                  </i>
-                  <strong>{item.score}</strong>
-                </summary>
-                <p>{item.reason}</p>
-                {item.improvement && (
-                  <small>
-                    <b>{xy().suggestions}</b>
-                    {item.improvement}
-                  </small>
-                )}
-              </details>
-            ))}
-          </div>
-        )}
-        {(evaluation.revision_priority || []).length > 0 && (
-          <div className="process-eval-block is-priority">
-            <h4>{xy().prioritize}</h4>
-            {(evaluation.revision_priority || []).map((item, index) => (
-              <p key={`${item}-${index}`}>
-                <b>{index + 1}</b>
-                {item}
-              </p>
-            ))}
-          </div>
-        )}
-      </div>
-    </details>
-  );
-}
-
-/**
- * 轮次意见回显：只显示「人工方向意见」。
- * 评测自动修改触发的意见（以「关联评测」开头）内容与下方评测卡完全重复，
- * 这里直接不显示，详情看本轮评测卡即可，避免画布冗余。
- */
-const WorkflowStageNode = React.memo(
-  function WorkflowStageNode({ id, data }: NodeProps<Node<WorkflowStageData>>) {
-  const connections = useNodeConnections({ id, handleType: "source" });
-  const connectedSourceHandles = connections.flatMap((connection) =>
-    connection.sourceHandle ? [connection.sourceHandle] : [],
-  );
-  const updateNodeInternals = useUpdateNodeInternals();
-  const cardRef = React.useRef<HTMLElement>(null);
-  const itemLayoutSignature = (data.artifact.items ?? [])
-    .map((item) => `${item.id}:${item.title}:${item.summary ?? ""}`)
-    .join("|");
-
-  React.useLayoutEffect(() => {
-    const card = cardRef.current;
-    if (!card) return undefined;
-
-    let frame = 0;
-    const syncHandles = () => {
-      window.cancelAnimationFrame(frame);
-      frame = window.requestAnimationFrame(() => updateNodeInternals(id));
-    };
-
-    // React Flow 会跟踪节点外框，但子卡正文换行后，多个自定义 Handle 的内部
-    // y 坐标仍可能停留在旧布局。节点和每张子卡任一尺寸变化时都重新测量。
-    syncHandles();
-    const observer = new ResizeObserver(syncHandles);
-    observer.observe(card);
-    card
-      .querySelectorAll<HTMLElement>(".process-result-item, .workflow-result-item-handle")
-      .forEach((item) => observer.observe(item));
-    return () => {
-      window.cancelAnimationFrame(frame);
-      observer.disconnect();
-    };
-  }, [id, itemLayoutSignature, updateNodeInternals]);
-
-  /*
-   * 评测入口复用已有的 ProcessRoundEvaluation（旧结果卡那条评测小卡），不另做一套：
-   * 用户要的是「位置挪一下」，不是新视觉语言。
-   *
-   * 触发走 artifact.actions 里 capability 为 evaluate 的那个动作——找不到就没有评测
-   * 能力（流程 MD 写了 `- 支持评测：否`），此时 onRequest 为空，卡片也不会渲染评测条。
-   */
-  const evaluateAction = data.artifact.actions.find((action) => action.capability === "evaluate");
-  const requestEval = evaluateAction
-    ? () => {
-        void data.onInteract({
-          actionId: evaluateAction.id,
-          selectedIds: data.artifact.selectedIds ?? [],
-          feedback: "",
-        });
-      }
-    : undefined;
-  return (
-    <>
-      <WorkflowStageCard
-        connectedSourceHandles={connectedSourceHandles}
-        artifact={data.artifact}
-        busy={data.busy}
-        rootRef={cardRef}
-        evaluation={
-          <ProcessRoundEvaluation
-            {...(data.evaluation ? { evaluation: data.evaluation } : {})}
-            isLatest
-            {...(requestEval ? { onRequest: requestEval } : {})}
-            disabled={data.busy}
-          />
-        }
-        onInteract={data.onInteract}
-      />
-      <CanvasNodeActions onRemove={data.onRemove} removeLabel={xy().deletePlanCard} />
-    </>
-  );
-  },
-  (previous, next) =>
-    previous.id === next.id &&
-    previous.data === next.data &&
-    previous.selected === next.selected,
-);
-
-/**
- * 生成中的占位卡：骨架屏 + 一句在等什么。
- *
- * 复用画板本地结果卡的外壳和骨架样式，
- * 这样它和随后顶替它的真结果卡是同一个外形，切换时不会突然换一张卡。
- * 没有任何按钮——这个阶段用户没什么可操作的，给按钮只会让人点了没反应。
- */
-const WorkflowPendingNode = React.memo(
-  function WorkflowPendingNode({ data }: NodeProps<Node<WorkflowPendingData>>) {
-  const failed = data.status === "failed";
-  return (
-    <article className={`canvas-node workflow-pending-card status-${failed ? "failed" : "review"}`}>
-      <Handle type="target" position={Position.Left} className="node-handle" />
-      <Handle type="source" position={Position.Right} className="node-handle" />
-      <div className="node-inner">
-        <div className="node-drag-surface">
-          <div className="node-title-row">
-            <h2>{data.title}</h2>
-            <span className="workflow-pending-meta">
-              {failed ? xy().genFailed : xy().generating}
-            </span>
-          </div>
-          {/*
-           * hint 只做无障碍播报，不上卡面。
-           *
-           * 标题右边已经有「生成中」，正文再来一句「创意生成中」就是同一件事说两遍，
-           * 还白占一行把骨架屏往下推。屏幕阅读器仍能从 loading 区的 aria-label 拿到它。
-           */}
-        </div>
-        {failed ? (
-          <CanvasFailedState kind="generic" error={data.hint} />
-        ) : (
-          <div className="canvas-result-loading-wave-shell">
-            <CanvasGeneratingWave variant="create" label={data.hint} />
-          </div>
-        )}
-      </div>
-    </article>
-  );
-  },
-  (previous, next) => previous.data === next.data && previous.selected === next.selected,
-);
-
 const nodeTypes = {
   workbenchCard: WorkbenchCardNode,
-  // 创意、话题、产品句三阶段共用同一个过程结果节点。
-  workflowStage: WorkflowStageNode,
-  // 结果还没落盘时的占位（骨架屏），第一份 artifact 一到就被顶掉。
-  workflowPending: WorkflowPendingNode,
   imageAsset: ImageAssetNode,
   imageGroup: ImageGroupNode,
   organizationGroup: OrganizationGroupNode,
-  workflowRunGroup: WorkflowRunGroupNode,
-  workflowQuestion: WorkflowQuestionNode,
   storyboardAssetGroup: StoryboardAssetGroupNode,
   storyboardGallery: StoryboardGalleryNode,
   storyboardImageStack: StoryboardImageStackNode,
@@ -1726,10 +1417,7 @@ type CanvasSurfaceProps = {
     payload: ParsedFigmaClipboardPayload & { fallbackImageFile?: File },
     flowPosition: { x: number; y: number },
   ) => void;
-  onPasteFigmaUrl?: (
-    parsed: ParsedFigmaShareUrl,
-    flowPosition: { x: number; y: number },
-  ) => void;
+  onPasteFigmaUrl?: (parsed: ParsedFigmaShareUrl, flowPosition: { x: number; y: number }) => void;
   getTaskDraft?: (instanceId: string) => TaskDraft | undefined;
   onPasteClipboard?: (
     snapshot: CanvasClipboardSnapshot,
@@ -1948,9 +1636,10 @@ function CanvasSurface({
     [],
   );
   const gpuDragSessionRef = React.useRef<GpuDragSession | null>(null);
-  const lastCommittedGpuDragPositionsRef = React.useRef<Map<string, { x: number; y: number }> | null>(
-    null,
-  );
+  const lastCommittedGpuDragPositionsRef = React.useRef<Map<
+    string,
+    { x: number; y: number }
+  > | null>(null);
   const lastPersistedViewportRef = React.useRef<CanvasViewport | null>(null);
   const [contextMenu, setContextMenu] = React.useState<{
     open: boolean;
@@ -2147,8 +1836,6 @@ function CanvasSurface({
   React.useEffect(() => {
     priorLayoutRef.current = priorLayout ?? null;
   }, [priorLayout]);
-  // 已完成「首次居中」的派生卡 id：处理过的卡永不再被自动移动，从根上杜绝拖动联动
-  const centeredRef = React.useRef<Set<string>>(new Set());
   const promptCollisionRef = React.useRef<Set<string>>(new Set());
 
   const focusNodesById = React.useCallback(
@@ -2228,9 +1915,7 @@ function CanvasSurface({
       }
       setNodes((current) =>
         current.map((node) =>
-          node.selected === wanted.has(node.id)
-            ? node
-            : { ...node, selected: wanted.has(node.id) },
+          node.selected === wanted.has(node.id) ? node : { ...node, selected: wanted.has(node.id) },
         ),
       );
       return true;
@@ -2385,7 +2070,10 @@ function CanvasSurface({
   const hasSettledInitialNodesRef = React.useRef(false);
   const autoFollowedAtRef = React.useRef<Map<string, number>>(new Map());
   const scheduleFitToNodeIds = React.useCallback(
-    (nodeIds: readonly string[], options: { padding: number; minZoom: number; maxZoom: number; duration: number }) => {
+    (
+      nodeIds: readonly string[],
+      options: { padding: number; minZoom: number; maxZoom: number; duration: number },
+    ) => {
       const targetRefs = nodeIds.map((id) => ({ id }));
       // Wait two animation frames so React Flow commits the new nodes and ResizeObserver measures them.
       window.requestAnimationFrame(() => {
@@ -2417,9 +2105,7 @@ function CanvasSurface({
       } else {
         const idSet = new Set(pendingFollow.ids);
         const targets = nodes.filter((node) => idSet.has(node.id));
-        const hasDimensions = targets.some(
-          (node) => (node.measured?.width ?? node.width ?? 0) > 0,
-        );
+        const hasDimensions = targets.some((node) => (node.measured?.width ?? node.width ?? 0) > 0);
         if (targets.length > 0 && (hasDimensions || now - pendingFollow.requestedAt >= 350)) {
           pendingAutoFollowRef.current = null;
           const targetIds = targets.map((item) => item.id);
@@ -2517,8 +2203,7 @@ function CanvasSurface({
           ? detail.nodeIds.filter((id) => !seenCanvasNodeIdsRef.current.has(id))
           : [];
         const shouldAutoFollow =
-          !interactionActiveRef.current &&
-          (detail.phase === "creating" || brandNewIds.length > 0);
+          !interactionActiveRef.current && (detail.phase === "creating" || brandNewIds.length > 0);
         if (shouldAutoFollow) {
           const candidateIds = detail.phase === "creating" ? detail.nodeIds : brandNewIds;
           const followIds = candidateIds.filter((id) => {
@@ -3185,9 +2870,7 @@ function CanvasSurface({
     if (!previous) return;
     const currentRoots = new Set(
       nodes
-        .filter(
-          (node) => !node.parentId || !nodes.some((parent) => parent.id === node.parentId),
-        )
+        .filter((node) => !node.parentId || !nodes.some((parent) => parent.id === node.parentId))
         .map((node) => node.id),
     );
     const restorable = previous.filter(
@@ -3279,55 +2962,10 @@ function CanvasSurface({
   // user's camera. Keep pan/zoom unchanged; explicit navigation commands and
   // the one-time visibility recovery above own viewport fitting.
 
-  // 派生卡「首次出现」时做一次居中：对齐到根方案卡水平中心线，然后把结果持久化
-  // （写回 positionsRef → 下次 build 时 autoCenter=false）。一旦居中并记入 centeredRef，
-  // 该卡永不再被自动移动 —— 从根上杜绝「拖前面的，后面跟着动」的联动。
-  React.useEffect(() => {
-    if (draggingRef.current || selectingRef.current) return;
-    const DERIVED = new Set(["workflowStage", "workflowPending", "resultCard"]);
-    const byId = new Map(nodes.map((n) => [n.id, n]));
-    const rootOf = (node: Node): Node | undefined => {
-      let cur: Node | undefined = node;
-      const seen = new Set<string>();
-      while (cur && !seen.has(cur.id)) {
-        seen.add(cur.id);
-        if (cur.type === "workbenchCard") return cur;
-        const parentId = (cur.data as { parentId?: string } | undefined)?.parentId;
-        if (!parentId) return undefined;
-        cur = byId.get(parentId);
-      }
-      return undefined;
-    };
-
-    let patched: Array<{ id: string; x: number; y: number }> | null = null;
-    for (const node of nodes) {
-      if (!DERIVED.has(node.type || "") || node.parentId?.startsWith("workflow-run-group-"))
-        continue;
-      const data = node.data as { autoCenter?: boolean; parentId?: string };
-      // 用户已定位（autoCenter=false）或本会话已居中过的卡，一律不再自动动
-      if (!data.autoCenter || centeredRef.current.has(node.id)) continue;
-      const childH = node.measured?.height;
-      const root = rootOf(node);
-      const rootH = root?.measured?.height;
-      if (!childH || !rootH || !root) continue; // 尺寸还没测出来，等下一帧再处理（暂不标记）
-      const targetY = root.position.y + rootH / 2 - childH / 2;
-      centeredRef.current.add(node.id); // 尺寸就绪，标记为已处理，之后不再触碰
-      (patched ??= []).push({ id: node.id, x: node.position.x, y: targetY });
-    }
-    if (patched) {
-      const map = new Map(patched.map((p) => [p.id, p]));
-      setNodes((current) =>
-        current.map((n) => {
-          const p = map.get(n.id);
-          return p ? { ...n, position: { x: p.x, y: p.y } } : n;
-        }),
-      );
-      // 持久化居中结果：写回 positionsRef，desiredNodes 不会再把它重置回顶部
-      onNodePositionsCommit(patched.map((p) => ({ id: p.id, x: p.x, y: p.y })));
-    }
-  }, [nodes, setNodes, onNodePositionsCommit]);
-
-  const flushGpuDragSession = React.useCallback((): Map<string, { x: number; y: number }> | null => {
+  const flushGpuDragSession = React.useCallback((): Map<
+    string,
+    { x: number; y: number }
+  > | null => {
     const session = gpuDragSessionRef.current;
     if (!session) return null;
     gpuDragSessionRef.current = null;
@@ -3521,7 +3159,7 @@ function CanvasSurface({
             if (snap.dx !== 0 || snap.dy !== 0) {
               const activeSet = new Set(activePosChanges);
               adjustedChanges = safe.map((change) =>
-                activeSet.has(change as typeof activePosChanges[number]) &&
+                activeSet.has(change as (typeof activePosChanges)[number]) &&
                 change.type === "position" &&
                 change.position
                   ? {
@@ -3752,7 +3390,15 @@ function CanvasSurface({
     };
     window.addEventListener("keydown", handleDeleteKey);
     return () => window.removeEventListener("keydown", handleDeleteKey);
-  }, [history, isChineseLocale, nodes, onEdgesChangePersist, persistNodeDeletion, setEdges, showQuickNotice]);
+  }, [
+    history,
+    isChineseLocale,
+    nodes,
+    onEdgesChangePersist,
+    persistNodeDeletion,
+    setEdges,
+    showQuickNotice,
+  ]);
 
   const persistEdges = React.useCallback(
     (next: Edge[]) => {
@@ -4276,9 +3922,10 @@ function CanvasSurface({
         (file) => classifyImportableFile(file.type, file.name) !== null,
       );
       if (!files.length) return;
-      const frame = event.target instanceof Element
-        ? event.target.closest<HTMLElement>("[data-image-drop-target]")
-        : null;
+      const frame =
+        event.target instanceof Element
+          ? event.target.closest<HTMLElement>("[data-image-drop-target]")
+          : null;
       onFilesDrop(files, flow, frame?.dataset.imageDropTarget);
     },
     [onFilesDrop, onProjectFileDrop, screenToFlowPosition],
@@ -4365,9 +4012,9 @@ function CanvasSurface({
       // correctly (but confusingly) refuses to delete the newly selected card.
       const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const target = event.target instanceof globalThis.Node ? event.target : null;
-      const activeNodeEl = active?.closest('.react-flow__node') ?? null;
-      const targetEl = target instanceof Element ? target : target?.parentElement ?? null;
-      const targetNodeEl = targetEl?.closest('.react-flow__node') ?? null;
+      const activeNodeEl = active?.closest(".react-flow__node") ?? null;
+      const targetEl = target instanceof Element ? target : (target?.parentElement ?? null);
+      const targetNodeEl = targetEl?.closest(".react-flow__node") ?? null;
       const isSameNodeControl = Boolean(
         activeNodeEl &&
           targetNodeEl &&
@@ -4830,9 +4477,7 @@ function CanvasSurface({
       }
       const candidates = (draggedNodes.length > 0 ? draggedNodes : [node]).filter(
         (item) =>
-          !item.parentId &&
-          item.type !== "promptCard" &&
-          !lockedNodeIdsRef.current.has(item.id),
+          !item.parentId && item.type !== "promptCard" && !lockedNodeIdsRef.current.has(item.id),
       );
       if (candidates.length === 0) return;
       const snapshot = captureCanvasClipboardSnapshot(candidates, "copy", {
@@ -4901,7 +4546,10 @@ function CanvasSurface({
           return next ? { ...node, position: { x: next.x, y: next.y } } : node;
         }),
       );
-      const nudgeKey = `nudge:${nextPositions.map((pos) => pos.id).sort().join(",")}`;
+      const nudgeKey = `nudge:${nextPositions
+        .map((pos) => pos.id)
+        .sort()
+        .join(",")}`;
       history.run(() => onNodePositionsCommit(nextPositions), {
         mergeKey: nudgeKey,
         mergeWindowMs: 800,
@@ -4992,8 +4640,7 @@ function CanvasSurface({
       const groupedMemberIds = selectedNodes
         .filter(
           (node) =>
-            node.parentId &&
-            nodes.some((p) => p.id === node.parentId && isCanvasUserGroupNode(p)),
+            node.parentId && nodes.some((p) => p.id === node.parentId && isCanvasUserGroupNode(p)),
         )
         .map((node) => node.id);
       if (groupedMemberIds.length > 0) {
@@ -5843,7 +5490,9 @@ function CanvasSurface({
           data-testid="canvas-tidy-review-bar"
           onPointerDown={(event) => event.stopPropagation()}
         >
-          <span>{isChineseLocale ? "已整理画布，是否保留结果？" : "Canvas arranged — keep layout?"}</span>
+          <span>
+            {isChineseLocale ? "已整理画布，是否保留结果？" : "Canvas arranged — keep layout?"}
+          </span>
           <div className="canvas-tidy-review-actions">
             <button
               type="button"
@@ -5880,8 +5529,7 @@ function CanvasSurface({
           emitLoomCanvasEvent("loom:canvas-send-selection-to-chat", { nodes: payload });
         }}
         onSaveAsWorkflow={
-          onSaveAsWorkflow &&
-          selectedNodes.filter(isCanvasWorkflowSaveableNode).length >= 1
+          onSaveAsWorkflow && selectedNodes.filter(isCanvasWorkflowSaveableNode).length >= 1
             ? () => onSaveAsWorkflow(selectedNodes)
             : undefined
         }

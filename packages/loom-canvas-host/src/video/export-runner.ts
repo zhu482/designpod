@@ -26,6 +26,13 @@ export interface VideoExportPortLike {
     serverId?: string | undefined;
     jobId: string;
   }): Promise<LoomVideoExportJobStatus>;
+  subscribeVideoExportJob?(input: {
+    agentId: string;
+    serverId?: string | undefined;
+    jobId: string;
+    signal?: AbortSignal | undefined;
+    onUpdate: (status: LoomVideoExportJobStatus) => void;
+  }): Promise<LoomVideoExportJobStatus>;
 }
 
 export function buildIncrementalVideoExportPath(
@@ -106,7 +113,7 @@ export async function executeVideoExport(params: {
     options.format === "png" ? "image/png" : options.format === "webm" ? "video/webm" : "video/mp4";
   const displayTitle =
     params.timelineTitle ||
-    fileName.replace(/(\.timeline\.json|\.[^.]+)$/i, "") ||
+    fileName.replace(/(\.(?:timeline|clip|video-edit)\.json|\.[^.]+)$/i, "") ||
     videoDisplayName(filePath, locale);
   const outputPath = buildIncrementalVideoExportPath(
     filePath,
@@ -117,12 +124,18 @@ export async function executeVideoExport(params: {
   const textOverlays: Record<string, string> = {};
   for (const clip of project.clips) {
     if (clip.kind === "text") {
-      const b64 = renderTextClipToPngBase64(clip, options.width, options.height);
+      const b64 = renderTextClipToPngBase64(
+        clip,
+        options.width,
+        options.height,
+        project.settings.width,
+      );
       if (b64) textOverlays[clip.id] = b64;
     }
   }
 
-  const finalizeExportedFile = async (exportedPath: string) => {
+  const finalizeExportedFile = async (exportedPath: string, overrideMimeType?: string) => {
+    const resolvedMimeType = overrideMimeType ?? mimeType;
     if (mode === "canvas") {
       const leafTitle =
         exportedPath
@@ -136,13 +149,21 @@ export async function executeVideoExport(params: {
         ...(params.sourceNodeId ? { sourceNodeId: params.sourceNodeId } : {}),
         exportedPath,
         title: leafTitle,
-        mimeType,
+        mimeType: resolvedMimeType,
         width: options.width,
         height: options.height,
         createdAt: Date.now(),
       });
       params.onSaved?.();
-      params.toast?.success?.(isEn ? "Saved edited video to canvas" : "已将剪辑成品存回画布");
+      params.toast?.success?.(
+        resolvedMimeType.startsWith("image/")
+          ? isEn
+            ? "Saved frame snapshot to canvas"
+            : "已将当前帧存回画布"
+          : isEn
+            ? "Saved edited video to canvas"
+            : "已将剪辑成品存回画布",
+      );
     } else {
       const url = buildLoomFileUrl(agentId, exportedPath, serverId);
       const a = document.createElement("a");
@@ -165,9 +186,44 @@ export async function executeVideoExport(params: {
       });
       params.onJobId(jobId);
 
+      if (params.videoPort.subscribeVideoExportJob) {
+        try {
+          const finalStatus = await params.videoPort.subscribeVideoExportJob({
+            agentId,
+            ...(serverId !== undefined ? { serverId } : {}),
+            jobId,
+            signal: params.abortController.signal,
+            onUpdate: (snap) => {
+              if (snap.status === "running" || snap.status === "queued") {
+                params.onProgress(snap.progress || 0.05);
+              }
+            },
+          });
+          if (params.abortController.signal.aborted || finalStatus.status === "cancelled") {
+            return "cancelled";
+          }
+          if (finalStatus.status === "failed") {
+            throw new Error(finalStatus.error || "FFmpeg export failed");
+          }
+          if (finalStatus.status === "complete") {
+            await finalizeExportedFile(finalStatus.exportedPath || outputPath);
+            return "done";
+          }
+        } catch (sseErr) {
+          if (
+            params.abortController.signal.aborted ||
+            (sseErr instanceof DOMException && sseErr.name === "AbortError")
+          ) {
+            return "cancelled";
+          }
+          // Fall through to polling if SSE drops mid-stream.
+        }
+      }
+
       while (true) {
         if (params.abortController.signal.aborted) return "cancelled";
         await new Promise((r) => window.setTimeout(r, 350));
+        if (params.abortController.signal.aborted) return "cancelled";
         const status = await params.videoPort.getVideoExportJob({
           agentId,
           ...(serverId !== undefined ? { serverId } : {}),
@@ -184,6 +240,12 @@ export async function executeVideoExport(params: {
         params.onProgress(status.progress || 0.05);
       }
     } catch (err) {
+      if (
+        params.abortController.signal.aborted ||
+        (err instanceof DOMException && err.name === "AbortError")
+      ) {
+        return "cancelled";
+      }
       const msg = err instanceof Error ? err.message : String(err);
       if (!/FFMPEG_UNAVAILABLE|not available/i.test(msg)) {
         throw err;
@@ -213,7 +275,15 @@ export async function executeVideoExport(params: {
       path: fallbackPath,
       base64: b64,
     });
-    await finalizeExportedFile(fallbackPath);
+    await finalizeExportedFile(
+      fallbackPath,
+      result.blob.type ||
+        (result.extension === "png"
+          ? "image/png"
+          : result.extension === "webm"
+            ? "video/webm"
+            : "video/mp4"),
+    );
   } else {
     const dlUrl = URL.createObjectURL(result.blob);
     const a = document.createElement("a");

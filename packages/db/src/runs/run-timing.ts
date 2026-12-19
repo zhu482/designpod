@@ -10,6 +10,7 @@ const RESPONSE_BLOCK_KINDS = new Set<string>([
   "app_connect",
   "feedback_receipt",
   "tool_question",
+  "workflow_approval",
   "connect",
   "computer",
   "voice_call",

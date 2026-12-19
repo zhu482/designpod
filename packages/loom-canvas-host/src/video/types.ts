@@ -163,6 +163,7 @@ export interface LoomVideoProject {
   tracks: LoomVideoTrack[];
   clips: LoomVideoClip[];
   timelineFingerprint?: string | undefined;
+  manifestClipIds?: readonly string[] | undefined;
 }
 
 export type LoomVideoExportFormat = "mp4" | "webm" | "png";

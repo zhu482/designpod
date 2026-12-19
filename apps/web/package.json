@@ -25,8 +25,6 @@
     "@designpod/canvas-workbench": "workspace:*",
     "@designpod/canvas-components": "workspace:*",
     "@designpod/canvas-contracts": "workspace:*",
-    "@designpod/workbench-core": "workspace:*",
-    "@designpod/workbench-ui": "workspace:*",
     "@orpc/client": "1.16.2",
     "@orpc/contract": "1.16.2",
     "@orpc/tanstack-query": "1.16.2",

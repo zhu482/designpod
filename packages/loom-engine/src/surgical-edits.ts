@@ -612,6 +612,7 @@ export interface ClipTimelineDoc {
   height?: number;
   exportFormat?: "mp4" | "webm" | "mov";
   markers?: ClipTimelineMarker[];
+  [key: string]: unknown;
 }
 
 export type EditClipTimelineAction =
@@ -667,6 +668,7 @@ function normalizeTimelineDoc(raw: unknown): ClipTimelineDoc {
           Boolean(item && typeof item === "object"),
         )
         .map((c, idx) => ({
+          ...c,
           id: typeof c.id === "string" && c.id ? c.id : `clip-${idx + 1}`,
           kind: (c.kind === "audio" || c.kind === "image" ? c.kind : "video") as
             | "video"
@@ -684,15 +686,25 @@ function normalizeTimelineDoc(raw: unknown): ClipTimelineDoc {
             typeof c.duration === "number" && Number.isFinite(c.duration) && c.duration > 0
               ? Math.max(0.25, c.duration)
               : 5,
-          ...(typeof c.track === "number" ? { track: Math.max(0, Math.trunc(c.track)) } : {}),
-          ...(typeof c.volume === "number" ? { volume: c.volume } : {}),
+          ...(typeof c.track === "number" && Number.isFinite(c.track)
+            ? { track: Math.max(0, Math.trunc(c.track)) }
+            : {}),
+          ...(typeof c.volume === "number" && Number.isFinite(c.volume)
+            ? { volume: Math.min(2, Math.max(0, c.volume)) }
+            : {}),
           ...(typeof c.muted === "boolean" ? { muted: c.muted } : {}),
           ...(c.fit === "contain" || c.fit === "cover"
             ? { fit: c.fit as "contain" | "cover" }
             : {}),
-          ...(typeof c.fadeIn === "number" ? { fadeIn: c.fadeIn } : {}),
-          ...(typeof c.fadeOut === "number" ? { fadeOut: c.fadeOut } : {}),
-          ...(typeof c.playbackRate === "number" ? { playbackRate: c.playbackRate } : {}),
+          ...(typeof c.fadeIn === "number" && Number.isFinite(c.fadeIn)
+            ? { fadeIn: Math.max(0, c.fadeIn) }
+            : {}),
+          ...(typeof c.fadeOut === "number" && Number.isFinite(c.fadeOut)
+            ? { fadeOut: Math.max(0, c.fadeOut) }
+            : {}),
+          ...(typeof c.playbackRate === "number" && Number.isFinite(c.playbackRate)
+            ? { playbackRate: Math.min(4, Math.max(0.25, c.playbackRate)) }
+            : {}),
           ...(typeof c.loop === "boolean" ? { loop: c.loop } : {}),
         }))
     : [];
@@ -706,6 +718,7 @@ function normalizeTimelineDoc(raw: unknown): ClipTimelineDoc {
         }))
     : undefined;
   return {
+    ...rec,
     version: 1,
     clips,
     playhead:
@@ -713,8 +726,12 @@ function normalizeTimelineDoc(raw: unknown): ClipTimelineDoc {
         ? Math.max(0, rec.playhead)
         : 0,
     ...(typeof rec.selectedClipId === "string" ? { selectedClipId: rec.selectedClipId } : {}),
-    ...(typeof rec.width === "number" ? { width: rec.width } : {}),
-    ...(typeof rec.height === "number" ? { height: rec.height } : {}),
+    ...(typeof rec.width === "number" && Number.isFinite(rec.width) && rec.width > 0
+      ? { width: Math.round(rec.width) }
+      : {}),
+    ...(typeof rec.height === "number" && Number.isFinite(rec.height) && rec.height > 0
+      ? { height: Math.round(rec.height) }
+      : {}),
     ...(rec.exportFormat === "mp4" || rec.exportFormat === "webm" || rec.exportFormat === "mov"
       ? { exportFormat: rec.exportFormat }
       : {}),
@@ -814,7 +831,14 @@ export function editClipTimeline(
         return {
           ...c,
           ...(input.name?.trim() ? { name: input.name.trim() } : {}),
-          ...(input.path?.trim() ? { path: input.path.trim() } : {}),
+          ...(input.path?.trim()
+            ? {
+                path: input.path.trim(),
+                mimeType: input.mimeType?.trim() || inferMimeForClip(c.kind, input.path.trim()),
+              }
+            : input.mimeType?.trim()
+              ? { mimeType: input.mimeType.trim() }
+              : {}),
           ...(typeof input.start === "number" && Number.isFinite(input.start)
             ? { start: Math.max(0, input.start) }
             : {}),
@@ -826,15 +850,23 @@ export function editClipTimeline(
           input.duration > 0
             ? { duration: Math.max(0.25, input.duration) }
             : {}),
-          ...(typeof input.track === "number"
+          ...(typeof input.track === "number" && Number.isFinite(input.track)
             ? { track: Math.max(0, Math.trunc(input.track)) }
             : {}),
-          ...(typeof input.volume === "number" ? { volume: input.volume } : {}),
+          ...(typeof input.volume === "number" && Number.isFinite(input.volume)
+            ? { volume: Math.min(2, Math.max(0, input.volume)) }
+            : {}),
           ...(typeof input.muted === "boolean" ? { muted: input.muted } : {}),
           ...(input.fit ? { fit: input.fit } : {}),
-          ...(typeof input.fadeIn === "number" ? { fadeIn: input.fadeIn } : {}),
-          ...(typeof input.fadeOut === "number" ? { fadeOut: input.fadeOut } : {}),
-          ...(typeof input.playbackRate === "number" ? { playbackRate: input.playbackRate } : {}),
+          ...(typeof input.fadeIn === "number" && Number.isFinite(input.fadeIn)
+            ? { fadeIn: Math.max(0, input.fadeIn) }
+            : {}),
+          ...(typeof input.fadeOut === "number" && Number.isFinite(input.fadeOut)
+            ? { fadeOut: Math.max(0, input.fadeOut) }
+            : {}),
+          ...(typeof input.playbackRate === "number" && Number.isFinite(input.playbackRate)
+            ? { playbackRate: Math.min(4, Math.max(0.25, input.playbackRate)) }
+            : {}),
           ...(typeof input.loop === "boolean" ? { loop: input.loop } : {}),
         };
       });
@@ -861,6 +893,7 @@ export function editClipTimeline(
       const ordered: ClipTimelineItem[] = [];
       const seen = new Set<string>();
       for (const id of ids) {
+        if (seen.has(id)) continue;
         const clip = byId.get(id);
         if (!clip) throw new Error(`Clip '${id}' not found on timeline.`);
         ordered.push(clip);

@@ -219,4 +219,133 @@ describe("loom_canvas_query unified active-project canvas reader", () => {
     expect(textOnlyResult.kind).toBeUndefined();
     expect(textOnlyResult.card?.id).toBe(imageCardId);
   });
+
+  it("returns structured storyboard and clipTimeline payloads in get_card and keeps unexported clip timelineFilePath separate", async () => {
+    const dataDir = makeDataDir();
+    const ctx = fakeContext(dataDir);
+
+    const sbCreated = (await runTool("loom_storyboard", ctx, {
+      action: "create",
+      title: "雨夜追逐分镜",
+      aspect_ratio: "16:9",
+      visual_style: "neo-noir",
+      shots: [
+        {
+          title: "开场雨巷",
+          description: "霓虹倒影中的脚步声",
+          shotSize: "全景",
+          cameraMovement: "推镜",
+          durationSec: 4,
+        },
+      ],
+    })) as { cardId?: string; nodeId?: string; touchedNodeIds?: string[] };
+    const sbCardId = sbCreated.cardId ?? sbCreated.nodeId ?? sbCreated.touchedNodeIds?.[0] ?? "";
+    expect(sbCardId).toBeTruthy();
+
+    const sbCard = (await runTool("loom_canvas_query", ctx, {
+      action: "get_card",
+      card_id: sbCardId,
+    })) as {
+      card?: {
+        id?: string;
+        kind?: string;
+        storyboard?: {
+          aspectRatio?: string;
+          visualStyle?: string;
+          shots?: Array<{ title?: string; shotSize?: string; cameraMovement?: string }>;
+        };
+      };
+    };
+    expect(sbCard.card?.kind).toBe("storyboard");
+    expect(sbCard.card?.storyboard?.aspectRatio).toBe("16:9");
+    expect(sbCard.card?.storyboard?.shots?.[0]?.title).toBe("开场雨巷");
+    expect(sbCard.card?.storyboard?.shots?.[0]?.shotSize).toBe("全景");
+
+    const clipCreated = (await runTool("loom_clip", ctx, {
+      action: "create",
+      title: "主预告剪辑",
+      clips: [
+        {
+          kind: "video",
+          name: "镜头1",
+          path: "outputs/videos/shot1.mp4",
+          duration: 4,
+          source_in: 1,
+        },
+      ],
+    })) as { cardId?: string; filePath?: string };
+    expect(clipCreated.cardId).toBeTruthy();
+
+    const clipCard = (await runTool("loom_canvas_query", ctx, {
+      action: "get_card",
+      card_id: clipCreated.cardId,
+    })) as {
+      card?: {
+        kind?: string;
+        filePath?: string;
+        timelineFilePath?: string;
+        clipTimeline?: { clips?: Array<{ name?: string; sourceIn?: number }> };
+      };
+    };
+    expect(clipCard.card?.kind).toBe("clip");
+    // Unexported clip card must store timeline JSON under timelineFilePath, not projectFilePath
+    expect(clipCard.card?.timelineFilePath).toBe(clipCreated.filePath);
+    expect(clipCard.card?.filePath).toBeUndefined();
+    expect(clipCard.card?.clipTimeline?.clips?.[0]?.name).toBe("镜头1");
+    expect(clipCard.card?.clipTimeline?.clips?.[0]?.sourceIn).toBe(1);
+  });
+
+  it("normalizes storyboard string refs to owner-scoped assetIds, keeps same-name character/scene distinct, and returns 1-based shot index", async () => {
+    const dataDir = makeDataDir();
+    const ctx = fakeContext(dataDir);
+
+    const created = (await runTool("loom_storyboard", ctx, {
+      action: "create",
+      title: "资产映射测试",
+      assets: [
+        { kind: "character", name: "Nova", description: "主角" },
+        { kind: "scene", name: "Nova", description: "同名咖啡馆" },
+      ],
+      shots: [
+        {
+          title: "首镜",
+          description: "走进店里",
+          characters: ["Nova"],
+          scene: "Nova",
+        },
+      ],
+    })) as { cardId?: string; nodeId?: string; touchedNodeIds?: string[] };
+    const cardId = created.cardId ?? created.nodeId ?? created.touchedNodeIds?.[0] ?? "";
+    expect(cardId).toBeTruthy();
+
+    const card = (await runTool("loom_canvas_query", ctx, {
+      action: "get_card",
+      card_id: cardId,
+    })) as {
+      card?: {
+        storyboard?: {
+          assets?: Array<{ id: string; kind: string; name: string }>;
+          shots?: Array<{
+            index: number;
+            shotIndex0: number;
+            characters?: Array<{ assetId: string }>;
+            scene?: { assetId: string };
+          }>;
+        };
+      };
+    };
+
+    const assets = card.card?.storyboard?.assets ?? [];
+    const charAsset = assets.find((a) => a.kind === "character" && a.name === "Nova");
+    const sceneAsset = assets.find((a) => a.kind === "scene" && a.name === "Nova");
+    expect(charAsset).toBeDefined();
+    expect(sceneAsset).toBeDefined();
+    expect(charAsset?.id).not.toBe(sceneAsset?.id);
+
+    const shot = card.card?.storyboard?.shots?.[0];
+    expect(shot?.index).toBe(1);
+    expect(shot?.shotIndex0).toBe(0);
+    expect(shot?.characters?.[0]?.assetId).toBe(charAsset?.id);
+    expect(shot?.scene?.assetId).toBe(sceneAsset?.id);
+  });
 });

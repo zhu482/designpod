@@ -19,6 +19,9 @@
     "./decoding": "./src/decoding/index.ts",
     "./chat": "./src/chat/index.ts",
     "./library": "./src/library/index.ts",
+    "./office-file-parser": "./src/library/office-file-parser.ts",
+    "./text": "./src/text/index.ts",
+    "./workflow-canvas-convert": "./src/workflow-canvas-convert.ts",
     "./workflow-graph": "./src/workflow-graph.ts"
   },
   "scripts": {

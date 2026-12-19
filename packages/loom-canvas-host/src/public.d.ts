@@ -794,6 +794,7 @@ export interface LoomPanelMountHandle<TProps> {
 }
 
 export interface LoomPanelToastAdapter {
+  info?: (message: string) => void;
   success?: (message: string) => void;
   error?: (message: string) => void;
 }
@@ -943,6 +944,8 @@ export interface LoomDocumentDetailWorkspaceProps {
   filePath: string;
   fileName: string;
   initialMarkdown: string;
+  isActive?: boolean | undefined;
+  syncOrigin?: "self" | "external" | undefined;
   locale?: string | undefined;
   allowExternalOpen?: boolean | undefined;
   rawMode?: boolean | undefined;
@@ -992,6 +995,13 @@ export interface LoomReasoningWritePort extends LoomWorkspaceFileSyncPort {
     agentId: string;
     serverId?: string | undefined;
     jobId: string;
+  }): Promise<LoomVideoExportJobStatus>;
+  subscribeVideoExportJob?(input: {
+    agentId: string;
+    serverId?: string | undefined;
+    jobId: string;
+    signal?: AbortSignal | undefined;
+    onUpdate: (status: LoomVideoExportJobStatus) => void;
   }): Promise<LoomVideoExportJobStatus>;
   cancelVideoExportJob?(input: {
     agentId: string;
@@ -1089,6 +1099,13 @@ export interface LoomVideoWorkspacePort extends LoomWorkspaceFileSyncPort {
     agentId: string;
     serverId?: string | undefined;
     jobId: string;
+  }): Promise<LoomVideoExportJobStatus>;
+  subscribeVideoExportJob?(input: {
+    agentId: string;
+    serverId?: string | undefined;
+    jobId: string;
+    signal?: AbortSignal | undefined;
+    onUpdate: (status: LoomVideoExportJobStatus) => void;
   }): Promise<LoomVideoExportJobStatus>;
   cancelVideoExportJob?(input: {
     agentId: string;

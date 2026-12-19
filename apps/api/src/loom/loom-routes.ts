@@ -1,9 +1,18 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  createHmac,
+  randomBytes,
+  randomUUID,
+  timingSafeEqual,
+} from "node:crypto";
 import {
   createReadStream,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
@@ -11,7 +20,8 @@ import {
 } from "node:fs";
 import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import type { IncomingMessage } from "node:http";
-import { basename, dirname, extname, join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { dirname, extname, join, resolve } from "node:path";
 import type { Duplex } from "node:stream";
 import { Readable } from "node:stream";
 import type { JobPublisher, RealtimeFanout, SecretStore } from "@designpod/adapter-kit";
@@ -41,12 +51,16 @@ import type {
   LoomMediaTestInput,
   LoomPersonalAssetAnalysisKind,
   LoomPersonalAssetCreateInput,
+  LoomPersonalAssetKind,
   LoomPersonalAssetPatchInput,
   LoomProjectMetaPatchInput,
 } from "@designpod/canvas-contracts/ipc";
-import type {
-  LibraryGraphCanvasLineage,
-  LibraryGraphLineageData,
+import type { LibraryGraphLineageData } from "@designpod/canvas-contracts/library";
+import {
+  inferPersonalAssetKind,
+  isPersonalAssetPendingAutoSummary,
+  personalAssetThumbnailCacheKey,
+  personalAssetThumbnailFileName,
 } from "@designpod/canvas-contracts/library";
 import type {
   LoomNotificationChannelCreateInput,
@@ -63,6 +77,7 @@ import {
 } from "@designpod/contracts";
 import type { CuratedAppCatalogEntry } from "@designpod/core";
 import { setRuntimeCuratedAppCatalog } from "@designpod/core";
+import { compileMarkdownToWhiteboardJson } from "@designpod/core/diagram";
 import type { PrismaClient, ThreadEvents } from "@designpod/db";
 import { createRepos, runAsSystem, runAsTenant } from "@designpod/db";
 import { bestEffort } from "@designpod/logging";
@@ -74,6 +89,7 @@ import {
   resolveRequestLocale,
 } from "@designpod/studio-engine";
 import { LoomAppCliManager } from "@designpod/studio-engine/app-cli-manager";
+import { exportHtmlOrMarkdownToPdf } from "@designpod/studio-engine/artifact-export";
 import {
   listArtifactVersions,
   restoreArtifactVersion,
@@ -104,19 +120,17 @@ import {
   writeLoomBotDisabledSkillsSync,
 } from "@designpod/studio-engine/lifecycle-cleanup";
 import { probeLocalModelServers } from "@designpod/studio-engine/local-model-probe";
-import { createLoomMcpServer } from "@designpod/studio-engine/mcp-server";
 import type { LoomMediaSecretCipher } from "@designpod/studio-engine/media/config-store";
 import { createLocalCliMediaAdapter } from "@designpod/studio-engine/media/local-cli-adapter";
 import { LoomMediaService } from "@designpod/studio-engine/media/media-service";
-import {
-  isAutoSummarizableAssetKind,
-  LoomPersonalAssetAnalysisService,
-} from "@designpod/studio-engine/personal-asset-analysis";
+import { LoomPersonalAssetAnalysisService } from "@designpod/studio-engine/personal-asset-analysis";
 import { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
 import type { StartVideoExportInput } from "@designpod/studio-engine/video-export";
 import {
   FfmpegUnavailableError,
   LoomVideoExportManager,
+  VideoExportBusyError,
+  VideoExportValidationError,
 } from "@designpod/studio-engine/video-export";
 import { inlineLocalHtmlAssets } from "@designpod/studio-engine/web-design/inline-html-assets";
 import type { ThumbnailRenderPriority } from "@designpod/studio-engine/web-design/render-html-thumbnail";
@@ -124,15 +138,21 @@ import {
   disposeThumbnailWorkers,
   renderHtmlThumbnailsToBuffers,
 } from "@designpod/studio-engine/web-design/render-html-thumbnail";
-import type { LoomWorkflowRunnerDeps } from "@designpod/studio-engine/workflows/workflow-runner";
-import {
-  collectWorkflowLineageFromStore,
+import { matchWorkflowsByIntent } from "@designpod/studio-engine/workflows/workflow-match";
+import type {
   LoomWorkflowRunner,
+  LoomWorkflowRunnerDeps,
 } from "@designpod/studio-engine/workflows/workflow-runner";
+import { collectWorkflowLineageFromStore } from "@designpod/studio-engine/workflows/workflow-runner";
+import { createLoomWorkflowRunner } from "@designpod/studio-engine/workflows/workflow-runner-factory";
 import { LoomWorkflowScheduler } from "@designpod/studio-engine/workflows/workflow-scheduler";
-import { LoomWorkflowStore } from "@designpod/studio-engine/workflows/workflow-store";
+import {
+  LoomWorkflowError,
+  LoomWorkflowStore,
+} from "@designpod/studio-engine/workflows/workflow-store";
 import { readWorkspaceMediaOverrides } from "@designpod/studio-engine/workspace-settings-reader";
 import type { Context, Hono } from "hono";
+import { requestBodyLimit } from "../http/request-body-limit.js";
 import {
   ensurePreinstalledFigmaMcp,
   PREINSTALLED_FIGMA_MCP_ENDPOINT,
@@ -148,6 +168,7 @@ import {
 import { LoomCanvasCollabHub } from "./loom-canvas-collab.js";
 import { executeCanvasTextGeneration } from "./loom-canvas-text-jobs.js";
 import { mountLoomDesignSystemRoutes } from "./loom-design-system-routes.js";
+import { mountLoomExternalDocRoutes } from "./loom-external-doc-routes.js";
 import { LoomFigmaTokenStore, mountLoomFigmaRoutes } from "./loom-figma-routes.js";
 import type { LoomLocalShareManager } from "./loom-local-share.js";
 import {
@@ -156,7 +177,6 @@ import {
 } from "./loom-notification-channels.js";
 import { createOfficialSkillsMirror } from "./loom-official-skills-mirror.js";
 import { getPdfInfo, renderPdfPage } from "./loom-pdf-renderer.js";
-import { mountLoomPreflightRoutes } from "./loom-preflight-routes.js";
 import {
   collectWorkspaceStorageSnapshot,
   formatWorkspacePersonalityPrompt,
@@ -164,6 +184,7 @@ import {
   LoomWorkspaceSettingsStore,
   mergePersonalityIntoInstructions,
 } from "./loom-workspace-settings.js";
+import { PersonalAssetLineageCache } from "./personal-asset-lineage-cache.js";
 
 export interface MountLoomRoutesDeps {
   readonly dataDir: string;
@@ -194,6 +215,7 @@ export interface MountLoomRoutesDeps {
       reasoning?: "off" | "low" | "medium" | "high" | undefined;
       maxTokens?: number | undefined;
       timeoutMs?: number | undefined;
+      signal?: AbortSignal | undefined;
     },
   ) => Promise<string>;
   readonly generateWorkflowMedia?: LoomWorkflowRunnerDeps["generateMedia"];
@@ -310,7 +332,7 @@ function mapLoomErrorStatus(error: unknown): 400 | 403 | 404 | 500 {
   return 500;
 }
 
-function jsonError(c: Context, error: unknown, fallbackStatus?: 400 | 401 | 403 | 404 | 500) {
+function jsonError(c: Context, error: unknown, fallbackStatus?: 400 | 401 | 403 | 404 | 409 | 500) {
   const status = fallbackStatus ?? mapLoomErrorStatus(error);
   const message = error instanceof Error ? error.message : String(error);
   return c.json({ ok: false, error: message }, status);
@@ -450,6 +472,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
 
   const personalAssetStores = new Map<string, LoomPersonalAssetStore>();
   const personalAssetAnalyzers = new Map<string, LoomPersonalAssetAnalysisService>();
+  const personalAssetLineageCache = new PersonalAssetLineageCache();
   const latestSpaceActorUserId = new Map<string, string>();
   let onPersonalAssetAnalyzedHook: ((spaceId: string, projectId?: string) => void) | null = null;
   const getPersonalAssetStore = (spaceId: string): LoomPersonalAssetStore => {
@@ -461,6 +484,11 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     }
     return store;
   };
+  const notifyPersonalAssetsChanged = (spaceId: string) => {
+    const publish = deps.events?.publishSpaceChange;
+    if (!publish) return;
+    void bestEffort("publish personal assets space change", publish(spaceId, "personalAssets"));
+  };
   const getPersonalAssetAnalyzer = (spaceId: string): LoomPersonalAssetAnalysisService | null => {
     if (!deps.runPersonalAssetPrompt) return null;
     const key = sanitizeSegment(spaceId) ?? "default";
@@ -469,6 +497,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       const store = getPersonalAssetStore(spaceId);
       analyzer = new LoomPersonalAssetAnalysisService({
         store,
+        onChanged: () => notifyPersonalAssetsChanged(spaceId),
         onAssetAnalyzed: (asset) => {
           onPersonalAssetAnalyzedHook?.(spaceId, asset.source?.projectId);
         },
@@ -476,11 +505,9 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
         extractPalette: extractDominantColors,
         renderVisualPreview: async (asset, payload) => {
           // 1. Reuse existing rendered thumbnail on disk if already captured.
-          const thumbFile = personalAssetThumbFileName(asset.id, asset.revision);
-          if (thumbFile) {
-            const existing = await readFile(join(personalAssetThumbDir(spaceId), thumbFile)).catch(
-              () => null,
-            );
+          const thumbDir = personalAssetThumbDir(spaceId);
+          for (const candidate of personalAssetThumbCandidates(asset)) {
+            const existing = await readFile(join(thumbDir, candidate)).catch(() => null);
             if (existing && existing.byteLength > 0) {
               return { bytes: existing, mime: "image/jpeg" };
             }
@@ -522,18 +549,117 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     return analyzer;
   };
 
+  const LOOM_WORKFLOW_CANCEL_TOPIC = "loom:workflow-cancel";
+  const MAX_WORKFLOW_WEBHOOK_BODY_BYTES = 1024 * 1024;
   const workflowStores = new Map<string, LoomWorkflowStore>();
   const workflowRunners = new Map<string, LoomWorkflowRunner>();
+  const workflowWebhookSpaceCache = new Map<string, { spaceKey: string; workflowId: string }>();
   const workflowLocaleStorage = new AsyncLocalStorage<LoomLocale>();
   const getWorkflowLocale = (): LoomLocale => workflowLocaleStorage.getStore() ?? "zh-CN";
+  const notifyWorkflowsChanged = (spaceId: string) => {
+    const publish = deps.events?.publishSpaceChange;
+    if (!publish) return;
+    void bestEffort("publish loom workflows space change", publish(spaceId, "loomWorkflows"));
+  };
   const getWorkflowStore = (spaceId: string): LoomWorkflowStore => {
     const key = sanitizeSegment(spaceId) ?? "default";
     let store = workflowStores.get(key);
     if (!store) {
-      store = new LoomWorkflowStore(join(engineDataRoot, "workflows", key));
+      store = new LoomWorkflowStore(join(engineDataRoot, "workflows", key), {
+        cipher,
+        onChanged: () => notifyWorkflowsChanged(spaceId),
+      });
       workflowStores.set(key, store);
     }
     return store;
+  };
+  const workflowErrorStatus = (
+    error: unknown,
+    fallback: 400 | 404 | 500 = 400,
+  ): 400 | 404 | 409 | 500 => {
+    if (error instanceof LoomWorkflowError) {
+      if (error.kind === "NOT_FOUND") return 404;
+      if (error.kind === "CONFLICT") return 409;
+      return 400;
+    }
+    return fallback;
+  };
+  const timingSafeStringEqual = (a: string, b: string): boolean => {
+    const digestA = createHash("sha256").update(a, "utf8").digest();
+    const digestB = createHash("sha256").update(b, "utf8").digest();
+    return timingSafeEqual(digestA, digestB);
+  };
+  const verifyWorkflowWebhookSecret = (
+    c: Context,
+    rawBody: string,
+    expectedSecret: string,
+    parsedBody: unknown,
+    allowBodySecret: boolean,
+  ): "ok" | "missing" | "invalid" => {
+    const sigHeader =
+      c.req.header("x-loom-webhook-signature")?.trim() ||
+      c.req.header("x-hub-signature-256")?.trim();
+    if (sigHeader) {
+      const normalized = sigHeader.startsWith("sha256=") ? sigHeader.slice(7).trim() : sigHeader;
+      const expectedHex = createHmac("sha256", expectedSecret)
+        .update(rawBody, "utf8")
+        .digest("hex");
+      return timingSafeStringEqual(normalized.toLowerCase(), expectedHex.toLowerCase())
+        ? "ok"
+        : "invalid";
+    }
+    const authHeader = c.req.header("authorization")?.trim();
+    const bearer =
+      authHeader && /^bearer\s+/i.test(authHeader)
+        ? authHeader.replace(/^bearer\s+/i, "").trim()
+        : "";
+    const headerSecret = c.req.header("x-loom-webhook-secret")?.trim() || "";
+    const bodySecret =
+      allowBodySecret && isPlainObject(parsedBody) && typeof parsedBody.secret === "string"
+        ? parsedBody.secret.trim()
+        : "";
+    const provided = bearer || headerSecret || bodySecret;
+    if (!provided) return "missing";
+    return timingSafeStringEqual(provided, expectedSecret) ? "ok" : "invalid";
+  };
+  const resolveWebhookTarget = (
+    webhookId: string,
+  ): { spaceKey: string; workflowId: string; store: LoomWorkflowStore } | null => {
+    const cached = workflowWebhookSpaceCache.get(webhookId);
+    if (cached) {
+      const store = getWorkflowStore(cached.spaceKey);
+      const found = store.findWorkflowByWebhookId(webhookId);
+      if (found) {
+        return { spaceKey: cached.spaceKey, workflowId: found.workflowId, store };
+      }
+      workflowWebhookSpaceCache.delete(webhookId);
+    }
+    for (const [spaceKey, store] of workflowStores.entries()) {
+      const found = store.findWorkflowByWebhookId(webhookId);
+      if (found) {
+        workflowWebhookSpaceCache.set(webhookId, { spaceKey, workflowId: found.workflowId });
+        return { spaceKey, workflowId: found.workflowId, store };
+      }
+    }
+    const workflowsRoot = join(engineDataRoot, "workflows");
+    if (existsSync(workflowsRoot)) {
+      for (const entry of readdirSync(workflowsRoot, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue;
+        const spaceKey = entry.name;
+        if (workflowStores.has(spaceKey)) continue;
+        try {
+          const store = getWorkflowStore(spaceKey);
+          const found = store.findWorkflowByWebhookId(webhookId);
+          if (found) {
+            workflowWebhookSpaceCache.set(webhookId, { spaceKey, workflowId: found.workflowId });
+            return { spaceKey, workflowId: found.workflowId, store };
+          }
+        } catch {
+          // Skip unreadable space directory.
+        }
+      }
+    }
+    return null;
   };
   const resolveActorUserIdForSpace = async (spaceId: string): Promise<string | undefined> => {
     const key = sanitizeSegment(spaceId) ?? "default";
@@ -564,8 +690,19 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     if (!runner) {
       const store = getWorkflowStore(spaceId);
       const assetStore = getPersonalAssetStore(spaceId);
-      runner = new LoomWorkflowRunner({
+      runner = createLoomWorkflowRunner({
+        dataDir: deps.dataDir,
+        engineDataRoot,
+        spaceId,
+        spaceKey: key,
         store,
+        assetStore,
+        canvasStore,
+        notificationChannelStore,
+        mediaService,
+        mediaReady,
+        getLocale: getWorkflowLocale,
+        compileWhiteboardJson: compileMarkdownToWhiteboardJson,
         runLlmPrompt: async (prompt, imagePaths, options) => {
           const userId = await resolveActorUserIdForSpace(spaceId);
           if (!userId || !deps.runPersonalAssetPrompt) {
@@ -579,727 +716,28 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
           }
           return deps.runPersonalAssetPrompt({ userId, spaceId }, prompt, imagePaths, options);
         },
-        readCanvasContext: async (ctxInput) => {
-          const cleanAgent = sanitizeSegment(ctxInput.agentId) ?? "default";
-          const compositeKey = `${key}::${cleanAgent}`;
-          const snap = await canvasStore
-            .getCanvasState(compositeKey, ctxInput.projectId)
-            .catch(() => null);
-          const state = snap?.state ?? {};
-          const lines: string[] = [];
-
-          const basicNodes = Array.isArray(state.workbenchBasicNodes)
-            ? (state.workbenchBasicNodes as Array<Record<string, unknown>>)
-            : [];
-          for (const node of basicNodes.slice(0, 12)) {
-            if (!isPlainObject(node)) continue;
-            const kindLabel = typeof node.kind === "string" && node.kind ? node.kind : "card";
-            const label =
-              (typeof node.title === "string" && node.title.trim()) ||
-              pickLoomText(getWorkflowLocale(), `画布${kindLabel}卡`, `Canvas ${kindLabel} card`);
-            const snippet =
-              typeof node.text === "string" && node.text.trim()
-                ? node.text.trim().slice(0, 160)
-                : typeof node.projectFilePath === "string" && node.projectFilePath.trim()
-                  ? pickLoomText(
-                      getWorkflowLocale(),
-                      `文件：${node.projectFilePath.trim()}`,
-                      `File: ${node.projectFilePath.trim()}`,
-                    )
-                  : "";
-            lines.push(`- [${kindLabel}] ${label}${snippet ? `: ${snippet}` : ""}`);
-          }
-
-          const wbImages = Array.isArray(state.workbenchImages)
-            ? (state.workbenchImages as Array<Record<string, unknown>>)
-            : [];
-          for (const img of wbImages.slice(0, 8)) {
-            if (!isPlainObject(img)) continue;
-            const name =
-              (typeof img.name === "string" && img.name.trim()) ||
-              pickLoomText(getWorkflowLocale(), "画布图片", "Canvas image");
-            const prompt = typeof img.prompt === "string" ? img.prompt.trim().slice(0, 120) : "";
-            const filePath = typeof img.path === "string" ? img.path.trim() : "";
-            const detail = [
-              prompt,
-              filePath
-                ? pickLoomText(getWorkflowLocale(), `文件：${filePath}`, `File: ${filePath}`)
-                : "",
-            ]
-              .filter(Boolean)
-              .join(" · ");
-            lines.push(`- [image] ${name}${detail ? `: ${detail}` : ""}`);
-          }
-
-          const rawNodes = lines.length === 0 && Array.isArray(state.nodes) ? state.nodes : [];
-          for (const rawNode of rawNodes.slice(0, 15)) {
-            if (!isPlainObject(rawNode)) continue;
-            const data = isPlainObject(rawNode.data) ? rawNode.data : null;
-            const label =
-              (typeof data?.title === "string" && data.title.trim()) ||
-              (typeof data?.label === "string" && data.label.trim()) ||
-              (typeof rawNode.type === "string"
-                ? rawNode.type
-                : pickLoomText(getWorkflowLocale(), "画布卡片", "Canvas card"));
-            const kindLabel =
-              (typeof data?.kind === "string" && data.kind) ||
-              (typeof rawNode.type === "string" && rawNode.type) ||
-              "card";
-            const snippet =
-              typeof data?.text === "string" && data.text.trim()
-                ? data.text.trim().slice(0, 140)
-                : typeof data?.content === "string" && data.content.trim()
-                  ? data.content.trim().slice(0, 140)
-                  : typeof data?.path === "string" && data.path.trim()
-                    ? pickLoomText(
-                        getWorkflowLocale(),
-                        `文件：${data.path.trim()}`,
-                        `File: ${data.path.trim()}`,
-                      )
-                    : "";
-            lines.push(`- [${kindLabel}] ${label}${snippet ? `: ${snippet}` : ""}`);
-          }
-          return lines.length > 0 ? lines.join("\n") : null;
+        onAssetSaved: (savedLib) => {
+          getPersonalAssetAnalyzer(spaceId)?.onAssetSaved(savedLib as never);
+          notifyPersonalAssetsChanged(spaceId);
         },
-        readAsset: (assetId) => {
-          try {
-            const a = assetStore.read(assetId);
-            if (a.deletedAt) return null;
-            const latestVer = a.versions.at(-1);
-            let textContent: string | undefined;
-            let imagePath: string | undefined;
-            const mime = (latestVer?.mime || "").toLowerCase();
-
-            if (
-              a.kind === "text" ||
-              a.kind === "webpage" ||
-              mime.startsWith("text/") ||
-              mime === "application/json"
-            ) {
-              try {
-                const { bytes } = assetStore.content(a.id, latestVer?.id);
-                textContent = bytes.toString("utf8").slice(0, 4000);
-              } catch {
-                // Non-fatal if blob missing
-              }
-            } else if (a.kind === "image" && latestVer) {
-              try {
-                const cacheDir = join(engineDataRoot, "workflow-asset-cache", key);
-                mkdirSync(cacheDir, { recursive: true });
-                const ext =
-                  extname(latestVer.filename || "") ||
-                  (mime.includes("png")
-                    ? ".png"
-                    : mime.includes("webp")
-                      ? ".webp"
-                      : mime.includes("gif")
-                        ? ".gif"
-                        : ".jpg");
-                const targetPath = join(cacheDir, `${a.id}-${latestVer.hash}${ext}`);
-                if (!existsSync(targetPath)) {
-                  const { bytes } = assetStore.content(a.id, latestVer.id);
-                  writeFileSync(targetPath, bytes);
-                }
-                imagePath = targetPath;
-              } catch {
-                // Non-fatal if image blob missing
-              }
-            }
-
-            return {
-              id: a.id,
-              name: a.name,
-              kind: a.kind,
-              description: a.description,
-              ...(textContent ? { textContent } : {}),
-              style: a.style,
-              tags: [...a.tags, ...(a.aiTags ?? [])],
-              ...(imagePath ? { imagePath } : {}),
-            };
-          } catch {
-            return null;
-          }
-        },
-        generateMedia:
-          deps.generateWorkflowMedia ??
-          (async (input) => {
-            await mediaReady;
-            const cleanAgent = sanitizeSegment(input.agentId) ?? "default";
-            const compositeKey = `${key}::${cleanAgent}`;
-            const task = await mediaService.generate({
-              agentId: compositeKey,
-              surface: input.surface,
-              prompt: input.prompt,
-              ...(input.aspect ? { aspect: input.aspect } : {}),
-              ...(input.model ? { model: input.model } : {}),
-              ...(input.resolution ? { resolution: input.resolution } : {}),
-              ...(input.length ? { length: input.length } : {}),
-              ...(input.images && input.images.length > 0 ? { images: input.images } : {}),
-              ...(input.projectId ? { projectId: input.projectId } : {}),
-            });
-            const deadline = Date.now() + 240_000;
-            let finalTask = task;
-            while (
-              (finalTask.status === "queued" || finalTask.status === "running") &&
-              Date.now() < deadline
-            ) {
-              await new Promise((r) => setTimeout(r, 800));
-              const listed = await mediaService.listTasks({
-                agentId: compositeKey,
-                taskIds: [task.taskId],
-                includeDone: true,
-              });
-              if (listed.tasks[0]) finalTask = listed.tasks[0];
-            }
-            if (finalTask.status === "failed" || finalTask.status === "interrupted") {
-              throw new Error(
-                finalTask.error ||
-                  pickLoomText(getWorkflowLocale(), "媒体生成失败", "Media generation failed"),
-              );
-            }
-            if (finalTask.status !== "done") {
-              throw new Error(
-                finalTask.error ||
-                  pickLoomText(
-                    getWorkflowLocale(),
-                    "媒体生成超时，请重试或切换更快的模型",
-                    "Media generation timed out. Please retry or switch to a faster model.",
-                  ),
-              );
-            }
-            const outPath = finalTask.file?.path;
-            if (!outPath) {
-              throw new Error(
-                pickLoomText(
-                  getWorkflowLocale(),
-                  "媒体生成完成但未返回有效文件路径",
-                  "Media generation completed without returning a valid file path",
-                ),
-              );
-            }
-            return {
-              id: finalTask.taskId,
-              ...(outPath ? { outputPath: outPath } : {}),
-              ...(outPath
-                ? {
-                    previewUrl: `/api/loom/files/agent/${encodeURIComponent(cleanAgent)}/${outPath
-                      .split("/")
-                      .map(encodeURIComponent)
-                      .join("/")}`,
-                  }
-                : {}),
-            };
-          }),
-        saveArtifactToCanvas: async (input) => {
-          const cleanAgent = sanitizeSegment(input.agentId) ?? "default";
-          const compositeKey = `${key}::${cleanAgent}`;
-          const safeSlug =
-            input.title.replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "") ||
-            "workflow-output";
-          const ext = input.kind === "webpage" ? ".html" : ".md";
-          const relPath =
-            input.imagePath || `workflows/${safeSlug}-${Date.now().toString(36)}${ext}`;
-          if (!input.imagePath && input.content !== undefined) {
-            await canvasStore.writeFile({
-              agentId: compositeKey,
-              path: relPath,
-              text: input.content,
-            });
-          }
-          const savedLib = await assetStore
-            .saveFromWorkspaceFile(canvasStore, {
-              agentId: compositeKey,
-              path: relPath,
-              name: input.title,
-            })
-            .catch(() => null);
-          if (savedLib) {
-            getPersonalAssetAnalyzer(spaceId)?.onAssetSaved(savedLib);
-          }
-
-          let cardId: string | undefined;
-          if (input.deliverToCanvas !== false) {
-            cardId = `wf-card-${randomUUID().slice(0, 8)}`;
-            const fileUrl = `/api/loom/files/agent/${encodeURIComponent(cleanAgent)}/${relPath
-              .split("/")
-              .map(encodeURIComponent)
-              .join("/")}`;
-
-            let imgWidth = 1024;
-            let imgHeight = 1024;
-            if (input.kind === "image") {
-              try {
-                const absImgPath = await canvasStore.resolveSafeFilePath(compositeKey, relPath);
-                const imgBytes = await readFile(absImgPath);
-                const probed = imageSizeOfBytes(imgBytes);
-                if (probed && probed.width > 0 && probed.height > 0) {
-                  imgWidth = probed.width;
-                  imgHeight = probed.height;
-                }
-              } catch {
-                // Keep 1024x1024 fallback dimensions.
-              }
-            }
-
-            const patchRealCanvasCard = async (retry: boolean): Promise<void> => {
-              const snap = await canvasStore.getCanvasState(compositeKey, input.projectId);
-              const state = snap.state ?? {};
-              const existingImages = Array.isArray(state.workbenchImages)
-                ? (state.workbenchImages as Array<Record<string, unknown>>)
-                : [];
-              const existingBasicNodes = Array.isArray(state.workbenchBasicNodes)
-                ? (state.workbenchBasicNodes as Array<Record<string, unknown>>)
-                : [];
-              const existingFlows = Array.isArray(state.workbenchWorkflowFlows)
-                ? (state.workbenchWorkflowFlows as Array<Record<string, unknown>>)
-                : [];
-              const existingForms = Array.isArray(state.workbenchFormNodes)
-                ? (state.workbenchFormNodes as Array<Record<string, unknown>>)
-                : [];
-              const placementObstacles: Array<Record<string, unknown>> = [
-                ...existingBasicNodes,
-                ...existingFlows.map((flow) => ({
-                  x: typeof flow.x === "number" ? flow.x : 0,
-                  y: typeof flow.y === "number" ? flow.y : 0,
-                  width:
-                    typeof flow.w === "number"
-                      ? flow.w
-                      : typeof flow.width === "number"
-                        ? flow.width
-                        : 1200,
-                  height:
-                    typeof flow.h === "number"
-                      ? flow.h
-                      : typeof flow.height === "number"
-                        ? flow.height
-                        : 620,
-                })),
-                ...existingForms.map((form) => ({
-                  x: typeof form.x === "number" ? form.x : 0,
-                  y: typeof form.y === "number" ? form.y : 0,
-                  width: typeof form.width === "number" ? form.width : 340,
-                  height: typeof form.height === "number" ? form.height : 260,
-                })),
-              ];
-
-              let changes: Record<string, unknown>;
-              if (input.kind === "image") {
-                const scale = Math.min(1, 462 / imgWidth, 360 / imgHeight);
-                const cardW = Math.round(imgWidth * scale);
-                const cardH = Math.round(imgHeight * scale);
-                const { x: posX, y: posY } = computeMoodboardPlacement(
-                  { images: existingImages, basicNodes: placementObstacles },
-                  { width: cardW, height: cardH },
-                );
-                const nextImages = [
-                  ...existingImages,
-                  {
-                    id: cardId,
-                    name: input.title.slice(0, 64),
-                    path: relPath,
-                    src: fileUrl,
-                    x: posX,
-                    y: posY,
-                    naturalWidth: imgWidth,
-                    naturalHeight: imgHeight,
-                    status: "ready",
-                    assetKind: "generated",
-                  },
-                ];
-                changes = { workbenchImages: nextImages };
-              } else {
-                const isVideo = input.kind === "video";
-                const isWebpage = input.kind === "webpage";
-                const isSlides = input.kind === "slides";
-                const isWhiteboard = input.kind === "whiteboard";
-                const width = isVideo ? 384 : isWebpage || isSlides ? 480 : 420;
-                const height = isVideo ? 260 : isWebpage || isSlides ? 340 : 320;
-                const { x: posX, y: posY } = computeMoodboardPlacement(
-                  { images: existingImages, basicNodes: placementObstacles },
-                  { width, height },
-                );
-                const basicCard: Record<string, unknown> = isVideo
-                  ? {
-                      id: cardId,
-                      kind: "video",
-                      title: input.title.slice(0, 64),
-                      x: posX,
-                      y: posY,
-                      width,
-                      height,
-                      projectFilePath: relPath,
-                      sourceMime: "video/mp4",
-                      activeVideoResultId: cardId,
-                      videoTask: {
-                        id: cardId,
-                        status: "done",
-                        path: fileUrl,
-                        createdAt: Date.now(),
-                      },
-                      videoResults: [
-                        {
-                          id: cardId,
-                          path: fileUrl,
-                          createdAt: Date.now(),
-                          model: "workflow",
-                          aspect: "16:9",
-                          length: 5,
-                          resolution: "720p",
-                        },
-                      ],
-                    }
-                  : isWebpage || isSlides
-                    ? {
-                        id: cardId,
-                        kind: "page",
-                        artifactFormat: isSlides ? "presentation" : "html",
-                        title: input.title.slice(0, 64),
-                        x: posX,
-                        y: posY,
-                        width,
-                        height,
-                        projectFilePath: relPath,
-                        text: input.content ?? "",
-                      }
-                    : isWhiteboard
-                      ? {
-                          id: cardId,
-                          kind: "sketch",
-                          title: input.title.slice(0, 64),
-                          x: posX,
-                          y: posY,
-                          width,
-                          height,
-                          projectFilePath: relPath,
-                          text: input.content ?? "",
-                        }
-                      : {
-                          id: cardId,
-                          kind: "text",
-                          title: input.title.slice(0, 64),
-                          x: posX,
-                          y: posY,
-                          width,
-                          height,
-                          projectFilePath: relPath,
-                          text: input.content ?? "",
-                          textEntryMode: "edit",
-                        };
-                changes = { workbenchBasicNodes: [...existingBasicNodes, basicCard] };
-              }
-
-              try {
-                await canvasStore.patchCanvasState({
-                  agentId: compositeKey,
-                  ...(input.projectId ? { projectId: input.projectId } : {}),
-                  changes: changes as never,
-                  base: state,
-                  expectedRevision: snap.revision,
-                });
-              } catch (err) {
-                if (retry) {
-                  await patchRealCanvasCard(false);
-                } else {
-                  throw err;
-                }
-              }
-            };
-
-            await patchRealCanvasCard(true);
-          }
-          return {
-            path: relPath,
-            ...(savedLib?.id ? { assetId: savedLib.id } : {}),
-            ...(cardId ? { cardId } : {}),
-          };
-        },
-        writeWorkspaceFile: async (input) => {
-          const cleanAgent = sanitizeSegment(input.agentId) ?? "default";
-          const compositeKey = `${key}::${cleanAgent}`;
-          await canvasStore.writeFile({
-            agentId: compositeKey,
-            path: input.path,
-            text: input.content,
-          });
-          const savedLib = await assetStore
-            .saveFromWorkspaceFile(canvasStore, {
-              agentId: compositeKey,
-              path: input.path,
-              name: input.title || basename(input.path),
-            })
-            .catch(() => null);
-          if (savedLib) {
-            getPersonalAssetAnalyzer(spaceId)?.onAssetSaved(savedLib);
-          }
-          return { path: input.path, ...(savedLib?.id ? { assetId: savedLib.id } : {}) };
-        },
-        deliverChannelMessage:
-          deps.deliverWorkflowChannelMessage ??
-          (async (input) => {
-            const locale = getWorkflowLocale();
-            const cleanAgent = sanitizeSegment(input.targetBotId) ?? "default";
-            const compositeKey = `${key}::${cleanAgent}`;
-            const logRel = `workflows/channel-inbox-${Date.now().toString(36)}.md`;
-            await canvasStore.writeFile({
-              agentId: compositeKey,
-              path: logRel,
-              text: pickLoomText(
-                locale,
-                `# 来自工作流「${input.workflowName}」的同步消息\n\n${input.message}`,
-                `# Synced message from workflow "${input.workflowName}"\n\n${input.message}`,
-              ),
-            });
-            return {
-              delivered: true,
-              summary: pickLoomText(
-                locale,
-                `已同步发送给助手「${cleanAgent}」（留档：${logRel}）`,
-                `Synced message sent to assistant "${cleanAgent}" (saved to ${logRel})`,
-              ),
-            };
-          }),
-        deliverNotificationChannels: async (input) => {
-          const locale = getWorkflowLocale();
-          const summaries: string[] = [];
-          const errors: string[] = [];
-          for (const channelId of input.channelIds) {
-            const channel = notificationChannelStore.getDecrypted(key, channelId);
-            if (!channel) {
-              errors.push(
-                pickLoomText(locale, `找不到渠道 ${channelId}`, `Channel ${channelId} not found`),
-              );
-              continue;
-            }
-            if (!channel.enabled) {
-              errors.push(
-                pickLoomText(
-                  locale,
-                  `渠道「${channel.name}」已停用`,
-                  `Channel "${channel.name}" is disabled`,
-                ),
-              );
-              continue;
-            }
-            try {
-              const res = await deliverToNotificationChannel(
-                channel,
-                {
-                  title: input.title,
-                  message: input.message,
-                  workflowName: input.workflowName,
-                  runId: input.runId,
-                },
-                deps.notificationFetch,
-                locale,
-              );
-              summaries.push(res.summary);
-            } catch (err) {
-              const sep = pickLoomText(locale, "：", ": ");
-              errors.push(
-                `${channel.name}${sep}${err instanceof Error ? err.message : String(err)}`,
-              );
-            }
-          }
-          const sep = pickLoomText(locale, "；", "; ");
-          const summaryParts = [...summaries];
-          if (errors.length > 0 && summaries.length > 0) {
-            summaryParts.push(
-              pickLoomText(
-                locale,
-                `部分失败（${errors.join(sep)}）`,
-                `Partial failure (${errors.join(sep)})`,
-              ),
-            );
-          }
-          return {
-            deliveredCount: summaries.length,
-            summary:
-              summaryParts.join(sep) ||
-              errors.join(sep) ||
-              pickLoomText(locale, "未发送任何消息", "No messages sent"),
-            ...(errors.length > 0 ? { errors } : {}),
-          };
-        },
-        getDisabledSkillsForAgent: (agentId) =>
-          readLoomBotDisabledSkillsSync(deps.dataDir, spaceId, agentId),
-        runBrowserAction: async (input) => {
-          const browserService = getSharedLoomBrowserService(engineDataRoot);
-          const sessionId = `wf-browser-${randomUUID().slice(0, 8)}`;
-          try {
-            const locale = getWorkflowLocale();
-            if (input.url) {
-              await browserService.navigate(
-                sessionId,
-                { action: "load", url: input.url },
-                "desktop",
-                spaceId,
-                { actor: "ai", locale },
-              );
-            }
-            const action = input.action ?? "extract";
-            if (action === "snapshot") {
-              const snap = await browserService.snapshot(sessionId, { actor: "ai", locale });
-              return {
-                text:
-                  snap.snapshot ||
-                  pickLoomText(
-                    locale,
-                    `已打开 ${snap.url} (${Object.keys(snap.refs).length} 个交互元素)`,
-                    `Opened ${snap.url} (${Object.keys(snap.refs).length} interactive elements)`,
-                  ),
-                url: snap.url,
-              };
-            }
-            if (action === "screenshot") {
-              const shot = await browserService.captureScreenshot(sessionId, {
-                actor: "ai",
-                locale,
-              });
-              const cleanAgent = sanitizeSegment(input.agentId) ?? "default";
-              const compositeKey = `${key}::${cleanAgent}`;
-              const relPath = `workflows/screenshots/wf-shot-${Date.now().toString(36)}.png`;
-              await canvasStore.writeFile({
-                agentId: compositeKey,
-                path: relPath,
-                base64: shot.bytes.toString("base64"),
-              });
-              return {
-                text: pickLoomText(
-                  locale,
-                  `已截取网页画面：${shot.title} (${shot.url})`,
-                  `Captured webpage screenshot: ${shot.title} (${shot.url})`,
-                ),
-                url: shot.url,
-                screenshotPath: relPath,
-              };
-            }
-            if (action === "open") {
-              return {
-                text: input.url
-                  ? pickLoomText(locale, `已打开网页：${input.url}`, `Opened webpage: ${input.url}`)
-                  : pickLoomText(locale, "浏览器会话已就绪", "Browser session ready"),
-                ...(input.url ? { url: input.url } : {}),
-              };
-            }
-            const page = await browserService.extractPageContent(sessionId, {
-              actor: "ai",
-              locale,
-            });
-            return {
-              text: `# ${page.title}\nURL: ${page.url}\n\n${page.text.slice(0, 4000)}`,
-              url: page.url,
-            };
-          } finally {
-            await browserService.closeSession(sessionId).catch(() => undefined);
-          }
-        },
-        invokeTool: async (input) => {
-          const locale = getWorkflowLocale();
-          if (input.toolName === "loom_workflow") {
-            throw new Error(
-              pickLoomText(
-                locale,
-                "工作流 tool 节点禁止调用 loom_workflow，请改用 subworkflow 节点。",
-                "Workflow tool nodes cannot invoke loom_workflow; use a subworkflow node instead.",
-              ),
-            );
-          }
-          const mcp = createLoomMcpServer({
-            dataDir: deps.dataDir,
-            spaceId,
-            agentId: sanitizeSegment(input.agentId) ?? "default",
-          });
-          const res = await mcp.callTool(input.toolName, input.args);
-          const text = res.content
-            .map((c) => c.text)
-            .join("\n")
-            .trim();
-          if (res.isError) {
-            throw new Error(
-              text ||
-                pickLoomText(
-                  locale,
-                  `工具 ${input.toolName} 执行失败`,
-                  `Tool ${input.toolName} failed`,
-                ),
-            );
-          }
-          return {
-            text:
-              text ||
-              pickLoomText(
-                locale,
-                `工具 ${input.toolName} 执行完成`,
-                `Tool ${input.toolName} completed`,
-              ),
-            data: res.structuredContent,
-          };
-        },
-        executeCanvasOp: async (input) => {
-          const locale = getWorkflowLocale();
-          const cleanAgent = sanitizeSegment(input.agentId) ?? "default";
-          const compositeKey = `${key}::${cleanAgent}`;
-          const snap = await canvasStore.getCanvasState(compositeKey, input.projectId);
-          const state = snap.state ?? {};
-          const existingBasic = Array.isArray(state.workbenchBasicNodes)
-            ? (state.workbenchBasicNodes as Array<Record<string, unknown>>)
-            : [];
-          const targetId =
-            (typeof input.args.cardId === "string" && input.args.cardId.trim()) ||
-            `wf-card-${randomUUID().slice(0, 8)}`;
-          const title =
-            (typeof input.args.title === "string" && input.args.title.trim()) ||
-            pickLoomText(locale, "工作流画布卡片", "Workflow canvas card");
-          const content = typeof input.args.content === "string" ? input.args.content : "";
-          const relPath =
-            typeof input.args.filePath === "string" && input.args.filePath.trim()
-              ? input.args.filePath.trim()
-              : undefined;
-          if (relPath && content) {
-            await canvasStore.writeFile({ agentId: compositeKey, path: relPath, text: content });
-          }
-          const idx = existingBasic.findIndex((n) => isPlainObject(n) && n.id === targetId);
-          const nextCard: Record<string, unknown> =
-            idx >= 0
-              ? {
-                  ...existingBasic[idx],
-                  title: title.slice(0, 64),
-                  ...(content ? { text: content } : {}),
-                  ...(relPath ? { projectFilePath: relPath } : {}),
-                  updatedAt: Date.now(),
-                }
-              : {
-                  id: targetId,
-                  kind: typeof input.args.kind === "string" ? input.args.kind : "text",
-                  title: title.slice(0, 64),
-                  x: 160,
-                  y: 160,
-                  width: 420,
-                  height: 300,
-                  text: content,
-                  ...(relPath ? { projectFilePath: relPath } : {}),
-                };
-          const nextNodes =
-            idx >= 0
-              ? existingBasic.map((n, i) => (i === idx ? nextCard : n))
-              : [...existingBasic, nextCard];
-          await canvasStore.patchCanvasState({
-            agentId: compositeKey,
-            ...(input.projectId ? { projectId: input.projectId } : {}),
-            changes: { workbenchBasicNodes: nextNodes } as never,
-            base: state,
-            expectedRevision: snap.revision,
-          });
-          return {
-            text: pickLoomText(
-              locale,
-              `已写入画布卡片「${title}」(${targetId})`,
-              `Wrote canvas card "${title}" (${targetId})`,
+        notificationFetch: deps.notificationFetch,
+        onRunCancelled: (runId) => {
+          if (!deps.realtime) return;
+          void bestEffort(
+            "publish loom workflow cancel",
+            deps.realtime.publish(
+              LOOM_WORKFLOW_CANCEL_TOPIC,
+              JSON.stringify({ spaceKey: key, runId }),
             ),
-            cardId: targetId,
-          };
+          );
         },
-        ...(deps.sendWorkflowWebhook ? { sendWebhook: deps.sendWorkflowWebhook } : {}),
+        ...(deps.generateWorkflowMedia
+          ? { generateMediaOverride: deps.generateWorkflowMedia }
+          : {}),
+        ...(deps.deliverWorkflowChannelMessage
+          ? { deliverChannelMessageOverride: deps.deliverWorkflowChannelMessage }
+          : {}),
+        ...(deps.sendWorkflowWebhook ? { sendWebhookOverride: deps.sendWorkflowWebhook } : {}),
       });
       workflowRunners.set(key, runner);
     }
@@ -1378,6 +816,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
 
   let collabClosed = false;
   let unsubscribeRealtimeCanvas: (() => Promise<void>) | undefined;
+  let unsubscribeRealtimeWorkflowCancel: (() => Promise<void>) | undefined;
   if (deps.realtime) {
     void deps.realtime
       .subscribe(LOOM_CANVAS_REVISION_TOPIC, (payload) => {
@@ -1408,6 +847,32 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
           return;
         }
         unsubscribeRealtimeCanvas = unsub;
+      })
+      .catch(() => undefined);
+
+    void deps.realtime
+      .subscribe(LOOM_WORKFLOW_CANCEL_TOPIC, (payload) => {
+        if (!payload || collabClosed) return;
+        try {
+          const parsed = JSON.parse(payload) as { spaceKey?: unknown; runId?: unknown };
+          if (typeof parsed?.runId !== "string") return;
+          if (typeof parsed.spaceKey === "string") {
+            workflowRunners.get(parsed.spaceKey)?.handleExternalCancel(parsed.runId);
+          } else {
+            for (const runner of workflowRunners.values()) {
+              runner.handleExternalCancel(parsed.runId);
+            }
+          }
+        } catch {
+          // Ignore malformed cross-process workflow cancel payloads.
+        }
+      })
+      .then((unsub) => {
+        if (collabClosed) {
+          void unsub().catch(() => undefined);
+          return;
+        }
+        unsubscribeRealtimeWorkflowCancel = unsub;
       })
       .catch(() => undefined);
   }
@@ -1655,6 +1120,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
         engineDataRoot,
         actor,
         cleanAgent,
+        locale,
         prompt,
         outputKind,
         rawImages,
@@ -2281,6 +1747,57 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   app.get("/api/loom/agents/:agentId/thumbnails/render", serveRenderedThumbnail);
   app.get("/api/loom/spaces/:spaceId/agents/:agentId/thumbnails/render", serveRenderedThumbnail);
 
+  const exportHtmlToPdfHandler = async (c: Context) => {
+    const actor = await requireBrowserSpaceActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    let body: { html?: unknown; title?: unknown; landscape?: unknown };
+    try {
+      body = (await c.req.json()) as { html?: unknown; title?: unknown; landscape?: unknown };
+    } catch {
+      return c.json({ ok: false, error: "Invalid JSON payload" }, 400);
+    }
+    const html = typeof body.html === "string" ? body.html.trim() : "";
+    if (!html) {
+      return c.json({ ok: false, error: "html is required" }, 400);
+    }
+    if (html.length > 30 * 1024 * 1024) {
+      return c.json({ ok: false, error: "HTML payload exceeds 30MB export limit" }, 413);
+    }
+    const title = typeof body.title === "string" ? body.title.trim() : undefined;
+    const landscape = typeof body.landscape === "boolean" ? body.landscape : undefined;
+    const tempDir = mkdtempSync(join(tmpdir(), "loom-api-pdf-"));
+    const outPdf = join(tempDir, "export.pdf");
+    try {
+      await exportHtmlOrMarkdownToPdf(html, {
+        format: "html",
+        outputPath: outPdf,
+        ...(title ? { title } : {}),
+        ...(landscape !== undefined ? { landscape } : {}),
+      });
+      const bytes = readFileSync(outPdf);
+      return new Response(new Uint8Array(bytes), {
+        status: 200,
+        headers: {
+          "content-type": "application/pdf",
+          "content-length": String(bytes.byteLength),
+          "cache-control": "no-store",
+        },
+      });
+    } catch (error) {
+      return c.json(
+        {
+          ok: false,
+          error: error instanceof Error ? error.message : "PDF export failed",
+        },
+        500,
+      );
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  };
+  app.post("/api/loom/export/pdf", exportHtmlToPdfHandler);
+  app.post("/api/loom/spaces/:spaceId/export/pdf", exportHtmlToPdfHandler);
+
   const serveCachedThumbnail = async (c: Context) => {
     const actor = await requireBrowserSpaceActor(c);
     if (!actor) return c.text("Unauthorized", 401);
@@ -2468,6 +1985,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       if (
         !body ||
         !isPlainObject(body.project) ||
+        !isPlainObject(body.project.settings) ||
         !Array.isArray(body.project.tracks) ||
         !Array.isArray(body.project.clips) ||
         typeof body.outputPath !== "string" ||
@@ -2482,6 +2000,12 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       if (error instanceof FfmpegUnavailableError) {
         return c.json({ ok: false, code: error.code, error: error.message }, 503);
       }
+      if (error instanceof VideoExportValidationError) {
+        return c.json({ ok: false, code: error.code, error: error.message }, 400);
+      }
+      if (error instanceof VideoExportBusyError) {
+        return c.json({ ok: false, code: error.code, error: error.message }, 429);
+      }
       return jsonError(c, error);
     }
   });
@@ -2495,6 +2019,95 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     const job = videoExportManager.getJob(key, jobId);
     if (!job) return c.json({ ok: false, error: "Export job not found" }, 404);
     return c.json(job);
+  });
+
+  app.get("/api/loom/agents/:agentId/video/export-jobs/:jobId/events", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const key = scopedAgentKey(actor, c.req.param("agentId"));
+    if (!key) return c.json({ ok: false, error: "Invalid agentId" }, 400);
+    const jobId = c.req.param("jobId") ?? "";
+    const existing = videoExportManager.getJob(key, jobId);
+    if (!existing) return c.json({ ok: false, error: "Export job not found" }, 404);
+
+    const encoder = new TextEncoder();
+    let unsubscribe: (() => void) | null = null;
+    let keepaliveTimer: ReturnType<typeof setInterval> | null = null;
+    let closed = false;
+    let onAbort: (() => void) | null = null;
+    const cleanup = () => {
+      if (keepaliveTimer) {
+        clearInterval(keepaliveTimer);
+        keepaliveTimer = null;
+      }
+      if (onAbort) {
+        c.req.raw.signal.removeEventListener("abort", onAbort);
+        onAbort = null;
+      }
+      unsubscribe?.();
+      unsubscribe = null;
+    };
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        const finish = () => {
+          if (closed) return;
+          closed = true;
+          cleanup();
+          try {
+            controller.close();
+          } catch {
+            // Stream already closed by client.
+          }
+        };
+        const unsub = videoExportManager.subscribeJob(key, jobId, (snap) => {
+          if (closed) return;
+          try {
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify(snap)}\n\n`));
+          } catch {
+            finish();
+            return;
+          }
+          if (
+            snap.status === "complete" ||
+            snap.status === "failed" ||
+            snap.status === "cancelled"
+          ) {
+            finish();
+          }
+        });
+        if (!unsub) {
+          finish();
+          return;
+        }
+        if (closed) {
+          unsub();
+          return;
+        }
+        unsubscribe = unsub;
+        onAbort = finish;
+        c.req.raw.signal.addEventListener("abort", finish, { once: true });
+        keepaliveTimer = setInterval(() => {
+          if (closed) return;
+          try {
+            controller.enqueue(encoder.encode(": keepalive\n\n"));
+          } catch {
+            finish();
+          }
+        }, 15_000);
+      },
+      cancel() {
+        closed = true;
+        cleanup();
+      },
+    });
+    return new Response(stream, {
+      status: 200,
+      headers: {
+        "content-type": "text/event-stream; charset=utf-8",
+        "cache-control": "no-cache, no-transform",
+        connection: "keep-alive",
+      },
+    });
   });
 
   app.delete("/api/loom/agents/:agentId/video/export-jobs/:jobId", async (c) => {
@@ -2788,6 +2401,14 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       if (!body?.provider) {
         return c.json({ ok: false, message: "provider is required" }, 400);
       }
+      if (typeof body.baseUrl === "string" && body.baseUrl.trim()) {
+        if (!(await canManageLocalCli(actor))) {
+          return c.json(
+            { ok: false, message: "Only deployment owner can test a custom media endpoint URL" },
+            403,
+          );
+        }
+      }
       const result = await runAsTenant(actor, () =>
         mediaActorUserIdStorage.run(actor.userId, () => mediaService.testProvider(body, locale)),
       );
@@ -2981,12 +2602,55 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
     await mediaReady;
     try {
-      const body = (await c.req.json()) as LoomMediaGenerateInput;
+      const rawBody = await c.req.json();
+      if (!isPlainObject(rawBody)) {
+        return c.json({ ok: false, error: "Invalid media generate payload" }, 400);
+      }
+      const body = rawBody as unknown as LoomMediaGenerateInput;
+      const validVideoModes = new Set(["t2v", "i2v", "firstlast", "omni"]);
+      const isStringArray = (val: unknown): boolean =>
+        val === undefined || (Array.isArray(val) && val.every((item) => typeof item === "string"));
+      const isValidReferenceMedia = (val: unknown): boolean =>
+        val === undefined ||
+        (Array.isArray(val) &&
+          val.every(
+            (item) =>
+              isPlainObject(item) &&
+              (item.kind === "video" || item.kind === "audio") &&
+              typeof item.url === "string" &&
+              item.url.trim().length > 0,
+          ));
+      if (
+        typeof body.agentId !== "string" ||
+        !body.agentId.trim() ||
+        (body.surface !== undefined &&
+          body.surface !== "image" &&
+          body.surface !== "video" &&
+          body.surface !== "music") ||
+        (body.prompt !== undefined && typeof body.prompt !== "string") ||
+        (body.clientRequestId !== undefined && typeof body.clientRequestId !== "string") ||
+        (body.videoMode !== undefined &&
+          (typeof body.videoMode !== "string" || !validVideoModes.has(body.videoMode))) ||
+        !isStringArray(body.images) ||
+        !isStringArray(body.imageUrls) ||
+        !isStringArray(body.fallbackModels) ||
+        !isValidReferenceMedia(body.referenceMedia)
+      ) {
+        return c.json({ ok: false, error: "Invalid media generate payload" }, 400);
+      }
+      const maxLengthSec = body.surface === "music" ? 180 : 120;
+      if (
+        body.length !== undefined &&
+        (!Number.isFinite(body.length) || body.length <= 0 || body.length > maxLengthSec)
+      ) {
+        return c.json({ ok: false, error: "Invalid media length" }, 400);
+      }
       const key = scopedAgentKey(actor, body.agentId || "");
       if (!key) return c.json({ ok: false, error: "Invalid agentId" }, 400);
+      const locale = resolveRequestLocale(c.req.raw.headers);
       const task = await runAsTenant(actor, () =>
         mediaActorUserIdStorage.run(actor.userId, () =>
-          mediaService.generate({ ...body, agentId: key }),
+          mediaService.generate({ ...body, agentId: key }, locale),
         ),
       );
       return c.json({ ...task, agentId: body.agentId }, 202);
@@ -3022,16 +2686,60 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     }
   });
 
+  app.post("/api/loom/media/tasks/:taskId/cancel", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    await mediaReady;
+    const taskId = c.req.param("taskId")?.trim() || "";
+    const body = await c.req.json().catch(() => ({}));
+    const rawAgentId =
+      (isPlainObject(body) && typeof body.agentId === "string" ? body.agentId : "") ||
+      c.req.query("agentId") ||
+      "";
+    const key = scopedAgentKey(actor, rawAgentId);
+    if (!key || !taskId) return c.json({ ok: false, error: "Invalid agentId or taskId" }, 400);
+    try {
+      const locale = resolveRequestLocale(c.req.raw.headers);
+      const cancelled = await mediaService.cancelTask(key, taskId, locale);
+      if (!cancelled) return c.json({ ok: false, error: "Task not found" }, 404);
+      return c.json({ ok: true, task: { ...cancelled, agentId: rawAgentId } });
+    } catch (error) {
+      return jsonError(c, error);
+    }
+  });
+
   // --- Personal Assets ---
   const personalAssetThumbDir = (spaceId: string): string => {
     const safeSpace = sanitizeSegment(spaceId) ?? "default";
     return join(engineDataRoot, "personal-asset-thumbs", safeSpace);
   };
-  const personalAssetThumbFileName = (assetId: string, revision: number): string | null => {
-    const safeId = sanitizeSegment(assetId);
-    if (!safeId) return null;
-    const rev = Math.max(0, Math.floor(Number.isFinite(revision) ? revision : 0));
-    return `${safeId}-r${rev}.jpg`;
+  const personalAssetThumbCandidates = (asset: {
+    readonly id: string;
+    readonly versions: readonly { readonly id: string }[];
+    readonly revision: number;
+  }): string[] => {
+    const out: string[] = [];
+    const contentFile = personalAssetThumbnailFileName(
+      asset.id,
+      personalAssetThumbnailCacheKey(asset),
+    );
+    if (contentFile) out.push(contentFile);
+    const legacyRevFile = personalAssetThumbnailFileName(asset.id, asset.revision);
+    if (legacyRevFile && !out.includes(legacyRevFile)) out.push(legacyRevFile);
+    return out;
+  };
+  const resolveExistingPersonalAssetThumb = (
+    asset: {
+      readonly id: string;
+      readonly versions: readonly { readonly id: string }[];
+      readonly revision: number;
+    },
+    existingThumbs: ReadonlySet<string>,
+  ): string | null => {
+    for (const candidate of personalAssetThumbCandidates(asset)) {
+      if (existingThumbs.has(candidate)) return candidate;
+    }
+    return null;
   };
 
   app.get("/api/loom/personal-assets", async (c) => {
@@ -3039,7 +2747,13 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
     const locale = resolveRequestLocale(c.req.raw.headers);
     try {
+      const spaceKey = sanitizeSegment(actor.spaceId) ?? "default";
+      latestSpaceActorUserId.set(spaceKey, actor.userId);
       const store = getPersonalAssetStore(actor.spaceId);
+      // Resume any jobs left queued/running before a server restart.
+      if (store.hasUnfinishedAnalysisJobs()) {
+        getPersonalAssetAnalyzer(actor.spaceId);
+      }
       const analysisStates = store.listAnalysisStates();
       const thumbDir = personalAssetThumbDir(actor.spaceId);
       const thumbNames = await readdir(thumbDir).catch(() => [] as string[]);
@@ -3048,8 +2762,8 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       const assets =
         existingThumbs.size > 0
           ? rawAssets.map((asset) => {
-              const fileName = personalAssetThumbFileName(asset.id, asset.revision);
-              if (!fileName || !existingThumbs.has(fileName)) return asset;
+              const fileName = resolveExistingPersonalAssetThumb(asset, existingThumbs);
+              if (!fileName) return asset;
               return {
                 ...asset,
                 thumbnailUrl: spaceScopedLoomPath(
@@ -3077,7 +2791,12 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     const actor = await requireBrowserSpaceActor(c);
     if (!actor) return c.text("Unauthorized", 401);
     const filename = c.req.param("filename") ?? "";
-    if (!/^[a-zA-Z0-9._-]+-r\d+\.jpg$/.test(filename)) return c.text("Not Found", 404);
+    if (
+      filename.includes("..") ||
+      !/^[a-zA-Z0-9._-]+-(?:ver-[a-zA-Z0-9._-]+|r\d+)\.jpg$/.test(filename)
+    ) {
+      return c.text("Not Found", 404);
+    }
     const target = join(personalAssetThumbDir(actor.spaceId), filename);
     try {
       const bytes = await readFile(target);
@@ -3108,16 +2827,40 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       if (!isPlainObject(body)) return c.json({ ok: false, error: "Invalid body" }, 400);
       const bytes = decodeJpegDataUrl(body.dataUrl);
       if (!bytes) return c.json({ ok: false, error: "Invalid thumbnail dataUrl" }, 400);
-      const revision =
-        typeof body.revision === "number" && Number.isFinite(body.revision) ? body.revision : 1;
-      const fileName = personalAssetThumbFileName(assetId, revision);
+      const store = getPersonalAssetStore(actor.spaceId);
+      const asset = (() => {
+        try {
+          return store.read(assetId);
+        } catch {
+          return null;
+        }
+      })();
+      const explicitCacheKey =
+        typeof body.cacheKey === "string" && /^(?:ver-[a-zA-Z0-9._-]+|r\d+)$/.test(body.cacheKey)
+          ? body.cacheKey
+          : null;
+      const cacheKeyOrRevision: string | number =
+        explicitCacheKey ??
+        (asset
+          ? personalAssetThumbnailCacheKey(asset)
+          : typeof body.revision === "number" && Number.isFinite(body.revision)
+            ? body.revision
+            : 1);
+      const fileName = personalAssetThumbnailFileName(assetId, cacheKeyOrRevision);
       if (!fileName) return c.json({ ok: false, error: "Invalid assetId" }, 400);
       const dir = personalAssetThumbDir(actor.spaceId);
       mkdirSync(dir, { recursive: true });
       writeFileSync(join(dir, fileName), bytes);
-      const prefix = `${sanitizeSegment(assetId)}-r`;
+      const safeId = sanitizeSegment(assetId);
+      const legacyPrefix = safeId ? `${safeId}-r` : null;
+      const verPrefix = safeId ? `${safeId}-ver-` : null;
       for (const other of readdirSync(dir)) {
-        if (other !== fileName && other.startsWith(prefix) && other.endsWith(".jpg")) {
+        if (
+          other !== fileName &&
+          other.endsWith(".jpg") &&
+          ((legacyPrefix && other.startsWith(legacyPrefix)) ||
+            (verPrefix && other.startsWith(verPrefix)))
+        ) {
           try {
             rmSync(join(dir, other), { force: true });
           } catch {
@@ -3149,6 +2892,88 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       if (body.skipAutoAnalyze !== true) {
         getPersonalAssetAnalyzer(actor.spaceId)?.onAssetSaved(asset);
       }
+      notifyPersonalAssetsChanged(actor.spaceId);
+      return c.json(asset, 201);
+    } catch (error) {
+      return jsonError(c, error);
+    }
+  });
+
+  app.post("/api/loom/personal-assets/upload", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const locale = resolveRequestLocale(c.req.raw.headers);
+    try {
+      const spaceKey = sanitizeSegment(actor.spaceId) ?? "default";
+      latestSpaceActorUserId.set(spaceKey, actor.userId);
+      const form = await c.req.formData();
+      const fileEntry = form.get("file");
+      if (!fileEntry || typeof fileEntry === "string") {
+        return c.json({ ok: false, error: "file field is required" }, 400);
+      }
+      const bytes = Buffer.from(await fileEntry.arrayBuffer());
+      const filename =
+        (typeof form.get("filename") === "string" ? String(form.get("filename")).trim() : "") ||
+        fileEntry.name ||
+        "asset";
+      const mime =
+        (typeof form.get("mime") === "string" ? String(form.get("mime")).trim() : "") ||
+        fileEntry.type ||
+        "application/octet-stream";
+      const rawKind = typeof form.get("kind") === "string" ? String(form.get("kind")).trim() : "";
+      const kind = (rawKind || inferPersonalAssetKind(filename, mime)) as LoomPersonalAssetKind;
+      const name =
+        (typeof form.get("name") === "string" ? String(form.get("name")).trim() : "") || filename;
+      const spaceId =
+        typeof form.get("spaceId") === "string" ? String(form.get("spaceId")).trim() : undefined;
+      const projectId =
+        typeof form.get("projectId") === "string"
+          ? String(form.get("projectId")).trim()
+          : undefined;
+      const description =
+        typeof form.get("description") === "string"
+          ? String(form.get("description")).trim()
+          : undefined;
+      const rawTags = typeof form.get("tags") === "string" ? String(form.get("tags")).trim() : "";
+      const tags = rawTags
+        ? (() => {
+            try {
+              const parsed = JSON.parse(rawTags);
+              if (Array.isArray(parsed)) {
+                return parsed.filter((item): item is string => typeof item === "string");
+              }
+            } catch {
+              // Fall back to comma-separated tags.
+            }
+            return rawTags
+              .split(",")
+              .map((tag) => tag.trim())
+              .filter(Boolean);
+          })()
+        : undefined;
+      const skipAutoAnalyze = String(form.get("skipAutoAnalyze") ?? "").toLowerCase() === "true";
+
+      const store = getPersonalAssetStore(actor.spaceId);
+      const asset = store.create(
+        {
+          name,
+          kind,
+          ...(spaceId ? { spaceId } : {}),
+          ...(description ? { description } : {}),
+          ...(tags && tags.length > 0 ? { tags } : {}),
+          source: {
+            filename,
+            ...(projectId ? { projectId } : {}),
+          },
+          skipAutoAnalyze,
+        },
+        { bytes, filename, mime },
+        locale,
+      );
+      if (!skipAutoAnalyze) {
+        getPersonalAssetAnalyzer(actor.spaceId)?.onAssetSaved(asset);
+      }
+      notifyPersonalAssetsChanged(actor.spaceId);
       return c.json(asset, 201);
     } catch (error) {
       return jsonError(c, error);
@@ -3165,6 +2990,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       }
       const store = getPersonalAssetStore(actor.spaceId);
       const settings = store.updateSettings({ autoAnalyzeOnSave: body.autoAnalyzeOnSave });
+      notifyPersonalAssetsChanged(actor.spaceId);
       return c.json({ settings });
     } catch (error) {
       return jsonError(c, error, 400);
@@ -3179,6 +3005,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       const body = (await c.req.json()) as LoomPersonalAssetPatchInput;
       const store = getPersonalAssetStore(actor.spaceId);
       const asset = store.patch(c.req.param("id"), body, locale);
+      notifyPersonalAssetsChanged(actor.spaceId);
       return c.json(asset);
     } catch (error) {
       return jsonError(c, error);
@@ -3197,6 +3024,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
           : [];
       const store = getPersonalAssetStore(actor.spaceId);
       const deleted = store.remove(ids, locale);
+      if (deleted.length > 0) notifyPersonalAssetsChanged(actor.spaceId);
       return c.json({ deleted });
     } catch (error) {
       return jsonError(c, error);
@@ -3235,6 +3063,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       if (body.skipAutoAnalyze !== true) {
         getPersonalAssetAnalyzer(actor.spaceId)?.onAssetSaved(asset);
       }
+      notifyPersonalAssetsChanged(actor.spaceId);
       return c.json(asset);
     } catch (error) {
       return jsonError(c, error);
@@ -3289,6 +3118,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
         },
         locale,
       );
+      notifyPersonalAssetsChanged(actor.spaceId);
       return c.json({ spaces });
     } catch (error) {
       return jsonError(c, error);
@@ -3302,6 +3132,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     try {
       const store = getPersonalAssetStore(actor.spaceId);
       const spaces = store.deleteSpace(c.req.param("id"), locale);
+      notifyPersonalAssetsChanged(actor.spaceId);
       return c.json({ spaces });
     } catch (error) {
       return jsonError(c, error);
@@ -3325,14 +3156,23 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
           503,
         );
       }
+      const body = await c.req.json().catch(() => ({}));
+      const mode = isPlainObject(body) && body.mode === "failed" ? "failed" : "pending";
       const store = getPersonalAssetStore(actor.spaceId);
+      const states = store.listAnalysisStates();
       let queued = 0;
       for (const asset of store.list()) {
         if (asset.deletedAt) continue;
-        if (!isAutoSummarizableAssetKind(asset.kind)) continue;
-        const hasSummary = Boolean(asset.description?.trim());
-        const hasAiTags = Boolean(asset.aiTags && asset.aiTags.length > 0);
-        if (!hasSummary && !hasAiTags) {
+        const st = states[asset.id];
+        if (st?.metadataStatus === "queued" || st?.metadataStatus === "running") continue;
+        if (mode === "failed") {
+          if (st?.metadataStatus === "failed") {
+            analyzer.enqueue(asset.id, "metadata", { overwriteExisting: false });
+            queued += 1;
+          }
+          continue;
+        }
+        if (isPersonalAssetPendingAutoSummary(asset)) {
           analyzer.enqueue(asset.id, "metadata", { overwriteExisting: false });
           queued += 1;
         }
@@ -3380,147 +3220,13 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       const activeAssets = store
         .list()
         .filter((asset) => !asset.deletedAt && asset.kind !== "folder");
-      const assetIdSet = new Set(activeAssets.map((a) => a.id));
-      const assetByFilename = new Map<string, string>();
-      for (const asset of activeAssets) {
-        const latestName = asset.versions.at(-1)?.filename?.trim().toLowerCase();
-        if (latestName && !assetByFilename.has(latestName)) {
-          assetByFilename.set(latestName, asset.id);
-        }
-        const displayName = asset.name.trim().toLowerCase();
-        if (displayName && !assetByFilename.has(displayName)) {
-          assetByFilename.set(displayName, asset.id);
-        }
-      }
-
-      const canvases: LibraryGraphCanvasLineage[] = [];
-      const spaceDir = join(workspacesRoot, spaceKey);
-      const entries = await readdir(spaceDir, { withFileTypes: true }).catch(() => []);
-      const projectJobs: Array<{
-        agentKey: string;
-        compositeKey: string;
-        projId: string;
-        projTitle: string;
-      }> = [];
-      for (const entry of entries) {
-        if (!entry.isDirectory()) continue;
-        const agentKey = sanitizeSegment(entry.name);
-        if (!agentKey) continue;
-        const compositeKey = `${spaceKey}::${agentKey}`;
-        const summaries = listProjectSummaries(join(spaceDir, agentKey));
-        for (const proj of summaries) {
-          projectJobs.push({
-            agentKey,
-            compositeKey,
-            projId: proj.id,
-            projTitle: proj.title || proj.id,
-          });
-        }
-      }
-
-      const snapshots = await Promise.all(
-        projectJobs.map(async (job) => ({
-          job,
-          snap: await canvasStore.getCanvasState(job.compositeKey, job.projId).catch(() => null),
-        })),
-      );
-
-      for (const { job, snap } of snapshots) {
-        const state = isPlainObject(snap?.state) ? snap.state : null;
-        const basicNodes = Array.isArray(state?.workbenchBasicNodes)
-          ? state.workbenchBasicNodes
-          : [];
-        const imageNodes = Array.isArray(state?.workbenchImages) ? state.workbenchImages : [];
-        const instanceNodes = Array.isArray(state?.workbenchInstances)
-          ? state.workbenchInstances
-          : [];
-        const legacyNodes = Array.isArray(state?.nodes) ? state.nodes : [];
-        const rawNodes = [...basicNodes, ...imageNodes, ...instanceNodes, ...legacyNodes];
-        const rawEdges = [
-          ...(Array.isArray(state?.workbenchEdges) ? state.workbenchEdges : []),
-          ...(Array.isArray(state?.edges) ? state.edges : []),
-        ];
-        const nodeToAssetId = new Map<string, string>();
-        const fileIds = new Set<string>();
-
-        for (const rawNode of rawNodes) {
-          if (!isPlainObject(rawNode) || typeof rawNode.id !== "string") continue;
-          const data = isPlainObject(rawNode.data) ? rawNode.data : rawNode;
-          let matchedId: string | undefined;
-          const explicitAssetId =
-            typeof data.assetId === "string"
-              ? data.assetId
-              : typeof data.libraryAssetId === "string"
-                ? data.libraryAssetId
-                : undefined;
-          if (explicitAssetId && assetIdSet.has(explicitAssetId)) {
-            matchedId = explicitAssetId;
-          } else {
-            const candidates = [
-              typeof data.path === "string" ? basename(data.path) : "",
-              typeof data.filePath === "string" ? basename(data.filePath) : "",
-              typeof data.src === "string" ? basename(data.src.split("?")[0] ?? "") : "",
-              typeof data.title === "string" ? data.title : "",
-              typeof data.label === "string" ? data.label : "",
-              typeof data.name === "string" ? data.name : "",
-            ];
-            for (const rawName of candidates) {
-              const key = rawName.trim().toLowerCase();
-              if (key && assetByFilename.has(key)) {
-                matchedId = assetByFilename.get(key);
-                break;
-              }
-            }
-          }
-          if (matchedId) {
-            nodeToAssetId.set(rawNode.id, matchedId);
-            fileIds.add(matchedId);
-          }
-        }
-
-        const edges: Array<{ fromFileId: string; toFileId: string; label: string }> = [];
-        for (const rawEdge of rawEdges) {
-          if (!isPlainObject(rawEdge)) continue;
-          const srcNodeId =
-            typeof rawEdge.source === "string"
-              ? rawEdge.source
-              : typeof rawEdge.from === "string"
-                ? rawEdge.from
-                : typeof rawEdge.sourceId === "string"
-                  ? rawEdge.sourceId
-                  : undefined;
-          const dstNodeId =
-            typeof rawEdge.target === "string"
-              ? rawEdge.target
-              : typeof rawEdge.to === "string"
-                ? rawEdge.to
-                : typeof rawEdge.targetId === "string"
-                  ? rawEdge.targetId
-                  : undefined;
-          const src = srcNodeId ? nodeToAssetId.get(srcNodeId) : undefined;
-          const dst = dstNodeId ? nodeToAssetId.get(dstNodeId) : undefined;
-          if (!src || !dst || src === dst) continue;
-          const label =
-            typeof rawEdge.label === "string" && rawEdge.label.trim()
-              ? rawEdge.label.trim()
-              : isPlainObject(rawEdge.data) &&
-                  typeof rawEdge.data.label === "string" &&
-                  rawEdge.data.label.trim()
-                ? rawEdge.data.label.trim()
-                : pickLoomText(locale, "画布关联", "Canvas link");
-          edges.push({ fromFileId: src, toFileId: dst, label });
-        }
-
-        if (fileIds.size >= 2 || edges.length > 0) {
-          canvases.push({
-            projectId: `${job.agentKey}:${job.projId}`,
-            projectName: job.projTitle,
-            fileIds: [...fileIds],
-            edges,
-          });
-        }
-      }
-
+      const canvases = await personalAssetLineageCache.collectCanvasLineage({
+        workspacesRoot,
+        spaceKey,
+        activeAssets,
+        canvasStore,
+        defaultEdgeLabel: pickLoomText(locale, "画布关联", "Canvas link"),
+      });
       const workflows = collectWorkflowLineageFromStore(getWorkflowStore(actor.spaceId));
       const lineage: LibraryGraphLineageData = { workflows, canvases };
       return c.json({ ok: true, lineage });
@@ -5472,57 +5178,9 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     try {
       const body = await c.req.json().catch(() => ({}));
       const message =
-        isPlainObject(body) && typeof body.message === "string"
-          ? body.message.trim().toLowerCase()
-          : "";
+        isPlainObject(body) && typeof body.message === "string" ? body.message.trim() : "";
       const store = getWorkflowStore(actor.spaceId);
-      const matches: Array<{ workflowId: string; name: string; scenario: string; score: number }> =
-        [];
-
-      const tokenizeMatchTerms = (raw: string): Set<string> => {
-        const lower = raw.toLowerCase();
-        const terms = new Set<string>();
-        for (const word of lower.split(/[\s,，。！？、；;:/()（）【】]+/)) {
-          const w = word.trim();
-          if (w.length >= 2) terms.add(w);
-          // Generate 2-char shingles for CJK-heavy Chinese phrases without whitespace.
-          if (w.length >= 2) {
-            for (let i = 0; i <= w.length - 2; i++) {
-              terms.add(w.slice(i, i + 2));
-            }
-          }
-        }
-        return terms;
-      };
-
-      if (message) {
-        const msgTerms = tokenizeMatchTerms(message);
-        for (const wf of store.list(locale)) {
-          const trigger = wf.nodes.find((n) => n.kind === "trigger");
-          if (!trigger || trigger.config.triggerType !== "chat") continue;
-          const scenario =
-            typeof trigger.config.scenario === "string" ? trigger.config.scenario.trim() : "";
-          if (!scenario) continue;
-          const haystack = `${scenario} ${wf.name} ${wf.description}`.toLowerCase();
-          let score = 0;
-          if (haystack.includes(message)) score += 10;
-          if (message.includes(wf.name.toLowerCase())) score += 8;
-          const scenarioTerms = tokenizeMatchTerms(`${scenario} ${wf.name}`);
-          let overlapCount = 0;
-          for (const term of msgTerms) {
-            if (scenarioTerms.has(term) || haystack.includes(term)) {
-              overlapCount += 1;
-            }
-          }
-          if (overlapCount >= 2) {
-            score += overlapCount;
-          }
-          if (score > 0) {
-            matches.push({ workflowId: wf.id, name: wf.name, scenario, score });
-          }
-        }
-        matches.sort((a, b) => b.score - a.score);
-      }
+      const matches = message ? matchWorkflowsByIntent(store.list(locale), message) : [];
       return c.json({ ok: true, matches });
     } catch (error) {
       return jsonError(c, error);
@@ -5551,7 +5209,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       const run = workflowLocaleStorage.run(locale, () => runner.cancelRun(c.req.param("runId")));
       return c.json({ run });
     } catch (error) {
-      return jsonError(c, error, 404);
+      return jsonError(c, error, workflowErrorStatus(error, 404));
     }
   });
 
@@ -5566,11 +5224,11 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       const cascade = isPlainObject(body) && body.cascade === false ? false : true;
       const runner = getWorkflowRunner(actor.spaceId);
       const run = workflowLocaleStorage.run(locale, () =>
-        runner.rerunStep(c.req.param("runId"), c.req.param("nodeId"), cascade),
+        runner.rerunStep(c.req.param("runId"), c.req.param("nodeId"), cascade, locale),
       );
       return c.json({ run });
     } catch (error) {
-      return jsonError(c, error, 400);
+      return jsonError(c, error, workflowErrorStatus(error, 400));
     }
   });
 
@@ -5584,11 +5242,11 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       const body = (await c.req.json().catch(() => ({}))) as LoomWorkflowApprovalSubmitInput;
       const runner = getWorkflowRunner(actor.spaceId);
       const run = workflowLocaleStorage.run(locale, () =>
-        runner.submitApproval(c.req.param("runId"), c.req.param("nodeId"), body),
+        runner.submitApproval(c.req.param("runId"), c.req.param("nodeId"), body, locale),
       );
       return c.json({ run });
     } catch (error) {
-      return jsonError(c, error, 400);
+      return jsonError(c, error, workflowErrorStatus(error, 400));
     }
   });
 
@@ -5617,7 +5275,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       const workflow = store.update(c.req.param("id"), body, locale);
       return c.json({ workflow });
     } catch (error) {
-      return jsonError(c, error, 404);
+      return jsonError(c, error, workflowErrorStatus(error, 400));
     }
   });
 
@@ -5627,8 +5285,33 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     try {
       const workflowId = c.req.param("id");
       const store = getWorkflowStore(actor.spaceId);
+      const spaceKey = sanitizeSegment(actor.spaceId) ?? "default";
+      const runner = workflowRunners.get(spaceKey);
+      for (const activeRun of store.listRuns(workflowId, 25)) {
+        if (activeRun.status === "running" || activeRun.status === "waiting") {
+          try {
+            runner?.cancelRun(activeRun.id);
+          } catch {
+            // Continue deletion even if run was already terminated.
+          }
+          if (deps.realtime && !runner) {
+            void bestEffort(
+              "publish loom workflow cancel on delete",
+              deps.realtime.publish(
+                LOOM_WORKFLOW_CANCEL_TOPIC,
+                JSON.stringify({ spaceKey, runId: activeRun.id }),
+              ),
+            );
+          }
+        }
+      }
       const deleted = store.delete(workflowId);
       if (!deleted) return c.json({ ok: false, error: "Workflow not found" }, 404);
+      for (const [whkId, entry] of workflowWebhookSpaceCache.entries()) {
+        if (entry.workflowId === workflowId) {
+          workflowWebhookSpaceCache.delete(whkId);
+        }
+      }
       cleanupLoomWorkflowReferences(deps.dataDir, workflowId);
       return c.json({ ok: true, deleted: true });
     } catch (error) {
@@ -5656,66 +5339,169 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       latestSpaceActorUserId.set(spaceKey, actor.userId);
       const body = (await c.req.json().catch(() => ({}))) as LoomWorkflowRunStartInput;
       const runner = getWorkflowRunner(actor.spaceId);
-      const run = workflowLocaleStorage.run(locale, () => runner.startRun(c.req.param("id"), body));
+      const run = workflowLocaleStorage.run(locale, () =>
+        runner.startRun(c.req.param("id"), body, locale),
+      );
       return c.json({ run }, 201);
     } catch (error) {
-      return jsonError(c, error, 404);
+      return jsonError(c, error, workflowErrorStatus(error, 400));
     }
   });
 
-  app.post("/api/loom/workflows/:id/webhook", async (c) => {
-    const actor = await requireActor(c);
-    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
-    const locale = resolveRequestLocale(c.req.raw.headers);
-    try {
-      const store = getWorkflowStore(actor.spaceId);
-      const workflow = store.get(c.req.param("id"));
-      if (!workflow) return c.json({ ok: false, error: "Workflow not found" }, 404);
+  // External sessionless workflow webhook ingress (listed in INBOUND_DELIVERY_ROUTES).
+  // Authenticates callers by the workflow's encrypted webhook secret (Bearer token,
+  // x-loom-webhook-secret header, or HMAC-SHA256 body signature). Never requires a login cookie.
+  app.post(
+    "/api/loom/webhook/workflows/:webhookId",
+    requestBodyLimit(MAX_WORKFLOW_WEBHOOK_BODY_BYTES, "Payload too large"),
+    async (c) => {
+      const webhookId = c.req.param("webhookId")?.trim();
+      if (!webhookId) return c.json({ ok: false, error: "Unauthorized" }, 401);
 
-      const body = await c.req.json().catch(() => ({}));
-      const triggerNode = workflow.nodes.find((n) => n.kind === "trigger");
-      const expectedSecret =
-        typeof triggerNode?.config.webhookSecret === "string"
-          ? triggerNode.config.webhookSecret.trim()
-          : "";
-      if (expectedSecret) {
-        const providedSecret =
-          c.req.header("x-loom-webhook-secret")?.trim() ||
-          (isPlainObject(body) && typeof body.secret === "string" ? body.secret.trim() : "");
-        if (providedSecret !== expectedSecret) {
-          return c.json({ ok: false, error: "Invalid webhook secret" }, 403);
+      const target = resolveWebhookTarget(webhookId);
+      if (!target) {
+        return c.json({ ok: false, error: "Unauthorized" }, 401);
+      }
+      const targetWorkflow = target.store.get(target.workflowId);
+      const hasActiveWebhookTrigger = Boolean(
+        targetWorkflow?.nodes.some(
+          (n) =>
+            n.kind === "trigger" &&
+            n.config.triggerType === "webhook" &&
+            n.config.enabled !== false,
+        ),
+      );
+      if (!hasActiveWebhookTrigger) {
+        return c.json({ ok: false, error: "Unauthorized" }, 401);
+      }
+      const expectedSecret = target.store.getWebhookSecret(target.workflowId);
+      if (!expectedSecret) {
+        return c.json({ ok: false, error: "Webhook secret is not configured" }, 401);
+      }
+
+      const rawBody = await c.req.text();
+      if (Buffer.byteLength(rawBody, "utf8") > MAX_WORKFLOW_WEBHOOK_BODY_BYTES) {
+        return c.json({ ok: false, error: "Payload too large" }, 413);
+      }
+
+      let body: unknown = {};
+      if (rawBody.trim()) {
+        try {
+          body = JSON.parse(rawBody);
+        } catch {
+          body = { text: rawBody };
         }
       }
 
-      const spaceKey = sanitizeSegment(actor.spaceId) ?? "default";
-      latestSpaceActorUserId.set(spaceKey, actor.userId);
-      const triggerInput =
-        isPlainObject(body) && typeof body.input === "string"
-          ? body.input
-          : isPlainObject(body) && typeof body.message === "string"
-            ? body.message
-            : isPlainObject(body) && typeof body.text === "string"
-              ? body.text
-              : isPlainObject(body) && Object.keys(body).length > 0
-                ? JSON.stringify(body)
-                : undefined;
+      const authResult = verifyWorkflowWebhookSecret(c, rawBody, expectedSecret, body, false);
+      if (authResult === "missing") {
+        return c.json({ ok: false, error: "Missing webhook credentials" }, 401);
+      }
+      if (authResult === "invalid") {
+        return c.json({ ok: false, error: "Invalid webhook secret" }, 403);
+      }
 
-      const runner = getWorkflowRunner(actor.spaceId);
-      const run = workflowLocaleStorage.run(locale, () =>
-        runner.startRun(workflow.id, {
-          ...(triggerInput ? { triggerInput } : {}),
-          agentId:
-            isPlainObject(body) && typeof body.agentId === "string" ? body.agentId : "default",
-          ...(isPlainObject(body) && typeof body.projectId === "string"
-            ? { projectId: body.projectId }
-            : {}),
-        }),
-      );
-      return c.json({ ok: true, run }, 201);
-    } catch (error) {
-      return jsonError(c, error, 400);
-    }
-  });
+      const locale = resolveRequestLocale(c.req.raw.headers);
+      try {
+        const triggerInput =
+          isPlainObject(body) && typeof body.input === "string"
+            ? body.input
+            : isPlainObject(body) && typeof body.message === "string"
+              ? body.message
+              : isPlainObject(body) && typeof body.text === "string"
+                ? body.text
+                : isPlainObject(body) && Object.keys(body).length > 0
+                  ? JSON.stringify(body)
+                  : undefined;
+
+        const runner = getWorkflowRunner(target.spaceKey);
+        const run = workflowLocaleStorage.run(locale, () =>
+          runner.startRun(
+            target.workflowId,
+            {
+              ...(triggerInput ? { triggerInput } : {}),
+              agentId:
+                isPlainObject(body) && typeof body.agentId === "string" ? body.agentId : "default",
+              ...(isPlainObject(body) && typeof body.projectId === "string"
+                ? { projectId: body.projectId }
+                : {}),
+            },
+            locale,
+          ),
+        );
+        return c.json({ ok: true, run }, 201);
+      } catch (error) {
+        return jsonError(c, error, workflowErrorStatus(error, 400));
+      }
+    },
+  );
+
+  app.post(
+    "/api/loom/workflows/:id/webhook",
+    requestBodyLimit(MAX_WORKFLOW_WEBHOOK_BODY_BYTES, "Payload too large"),
+    async (c) => {
+      const actor = await requireActor(c);
+      if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+      const locale = resolveRequestLocale(c.req.raw.headers);
+      try {
+        const store = getWorkflowStore(actor.spaceId);
+        const workflow = store.get(c.req.param("id"));
+        if (!workflow) return c.json({ ok: false, error: "Workflow not found" }, 404);
+
+        const rawBody = await c.req.text();
+        if (Buffer.byteLength(rawBody, "utf8") > MAX_WORKFLOW_WEBHOOK_BODY_BYTES) {
+          return c.json({ ok: false, error: "Payload too large" }, 413);
+        }
+        let body: unknown = {};
+        if (rawBody.trim()) {
+          try {
+            body = JSON.parse(rawBody);
+          } catch {
+            body = {};
+          }
+        }
+        const expectedSecret = store.getWebhookSecret(workflow.id) ?? "";
+        if (expectedSecret) {
+          const authResult = verifyWorkflowWebhookSecret(c, rawBody, expectedSecret, body, true);
+          if (authResult !== "ok") {
+            return c.json({ ok: false, error: "Invalid webhook secret" }, 403);
+          }
+        }
+
+        const spaceKey = sanitizeSegment(actor.spaceId) ?? "default";
+        latestSpaceActorUserId.set(spaceKey, actor.userId);
+        const triggerInput =
+          isPlainObject(body) && typeof body.input === "string"
+            ? body.input
+            : isPlainObject(body) && typeof body.message === "string"
+              ? body.message
+              : isPlainObject(body) && typeof body.text === "string"
+                ? body.text
+                : isPlainObject(body) && Object.keys(body).length > 0
+                  ? JSON.stringify(body)
+                  : undefined;
+
+        const runner = getWorkflowRunner(actor.spaceId);
+        const run = workflowLocaleStorage.run(locale, () =>
+          runner.startRun(
+            workflow.id,
+            {
+              ...(triggerInput ? { triggerInput } : {}),
+              agentId:
+                isPlainObject(body) && typeof body.agentId === "string" ? body.agentId : "default",
+              ...(isPlainObject(body) && typeof body.projectId === "string"
+                ? { projectId: body.projectId }
+                : {}),
+            },
+            locale,
+          ),
+        );
+        return c.json({ ok: true, run }, 201);
+      } catch (error) {
+        return jsonError(c, error, workflowErrorStatus(error, 400));
+      }
+    },
+  );
 
   // --- Notification & Messaging Channels ---
   app.get("/api/loom/notification-channels", async (c) => {
@@ -6040,6 +5826,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     getPersonalAssetStore,
     onPersonalAssetSaved: (spaceId, asset) => {
       getPersonalAssetAnalyzer(spaceId)?.onAssetSaved(asset);
+      notifyPersonalAssetsChanged(spaceId);
     },
     requireActor,
     scopedAgentKey,
@@ -6112,14 +5899,6 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     requireActor,
     findCanvasReferences: findDesignSystemCanvasReferences,
     ...(deps.runPersonalAssetPrompt ? { runPersonalAssetPrompt: deps.runPersonalAssetPrompt } : {}),
-  });
-
-  mountLoomPreflightRoutes(app, {
-    engineDataRoot,
-    canvasStore,
-    requireActor,
-    prisma: deps.prisma,
-    events: deps.events,
   });
 
   const getCanvasDesignSystemsForBot = async (spaceId: string, botId: string) => {
@@ -6254,6 +6033,13 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     mcpAllowPrivateEndpoint: deps.mcpAllowPrivateEndpoint,
   });
 
+  mountLoomExternalDocRoutes(app, {
+    dataDir: deps.dataDir,
+    canvasStore,
+    appCliManager,
+    requireActor,
+  });
+
   const workflowScheduler = new LoomWorkflowScheduler({
     workflowsRootDir: join(engineDataRoot, "workflows"),
     getWorkflowStore,
@@ -6275,11 +6061,16 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       if (!store.get(input.workflowId)) return null;
       latestSpaceActorUserId.set(spaceKey, input.userId);
       const runner = getWorkflowRunner(input.spaceId);
-      const wfRun = workflowLocaleStorage.run(input.locale ?? "zh-CN", () =>
-        runner.startRun(input.workflowId, {
-          ...(input.triggerInput ? { triggerInput: input.triggerInput } : {}),
-          ...(input.agentId ? { agentId: input.agentId } : {}),
-        }),
+      const runLocale = input.locale ?? "zh-CN";
+      const wfRun = workflowLocaleStorage.run(runLocale, () =>
+        runner.startRun(
+          input.workflowId,
+          {
+            ...(input.triggerInput ? { triggerInput: input.triggerInput } : {}),
+            ...(input.agentId ? { agentId: input.agentId } : {}),
+          },
+          runLocale,
+        ),
       );
       return { id: wfRun.id };
     },
@@ -6288,6 +6079,11 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       if (unsubscribeRealtimeCanvas) {
         const unsub = unsubscribeRealtimeCanvas;
         unsubscribeRealtimeCanvas = undefined;
+        void unsub().catch(() => undefined);
+      }
+      if (unsubscribeRealtimeWorkflowCancel) {
+        const unsub = unsubscribeRealtimeWorkflowCancel;
+        unsubscribeRealtimeWorkflowCancel = undefined;
         void unsub().catch(() => undefined);
       }
       stopFilePrewarm();
@@ -6314,11 +6110,15 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
         store.close();
       }
       personalAssetStores.clear();
+      for (const wfRunner of workflowRunners.values()) {
+        wfRunner.dispose();
+      }
+      workflowRunners.clear();
       for (const wfStore of workflowStores.values()) {
         wfStore.close();
       }
       workflowStores.clear();
-      workflowRunners.clear();
+      workflowWebhookSpaceCache.clear();
     },
   };
 }

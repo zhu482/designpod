@@ -134,6 +134,7 @@ export const PreviewStage = React.memo(function PreviewStage(props: PreviewStage
   // Imperative 60fps clock subscription: syncs timecode, <video>/<audio> media, and transitions.
   React.useEffect(() => {
     let lastActiveSignature = "";
+    let lastPrewarmBucket = -1;
     const unsubState = props.clock.subscribeState((nextPlaying) => {
       setPlaying(nextPlaying);
     });
@@ -144,8 +145,10 @@ export const PreviewStage = React.memo(function PreviewStage(props: PreviewStage
       const proj = projectRef.current;
       const active = getActiveClipsAtTime(proj, time);
       const sig = active.map((c) => c.id).join("|");
-      if (sig !== lastActiveSignature) {
+      const prewarmBucket = Math.floor(time);
+      if (!isPlayingNow || sig !== lastActiveSignature || prewarmBucket !== lastPrewarmBucket) {
         lastActiveSignature = sig;
+        lastPrewarmBucket = prewarmBucket;
         setRenderTime(time);
       }
 
@@ -332,6 +335,15 @@ export const PreviewStage = React.memo(function PreviewStage(props: PreviewStage
 
   const stageScaleFactor = stageBox.width / Math.max(1, props.project.settings.width);
 
+  const activeGestureCleanupRef = React.useRef<(() => void) | null>(null);
+  React.useEffect(
+    () => () => {
+      activeGestureCleanupRef.current?.();
+      activeGestureCleanupRef.current = null;
+    },
+    [],
+  );
+
   // 120fps GPU-compositor drag: mutates layer & selection overlay directly via rAF, commits ONCE on pointerup.
   const beginDragMove = (ev: React.PointerEvent<HTMLDivElement>, clip: LoomVideoClip) => {
     if (editingTextId === clip.id) return;
@@ -384,7 +396,7 @@ export const PreviewStage = React.memo(function PreviewStage(props: PreviewStage
         rafId = window.requestAnimationFrame(flushFrame);
       }
     };
-    const onUp = () => {
+    const detachDrag = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
@@ -392,12 +404,18 @@ export const PreviewStage = React.memo(function PreviewStage(props: PreviewStage
         window.cancelAnimationFrame(rafId);
         rafId = null;
       }
+    };
+    const onUp = () => {
+      activeGestureCleanupRef.current = null;
+      detachDrag();
       if (snapXRef.current) snapXRef.current.style.opacity = "0";
       if (snapYRef.current) snapYRef.current.style.opacity = "0";
       if (moved && (nextX !== baseX || nextY !== baseY)) {
         props.onTransformClip(clip.id, { x: nextX, y: nextY });
       }
     };
+    activeGestureCleanupRef.current?.();
+    activeGestureCleanupRef.current = detachDrag;
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onUp);
@@ -461,7 +479,7 @@ export const PreviewStage = React.memo(function PreviewStage(props: PreviewStage
         rafId = window.requestAnimationFrame(flushFrame);
       }
     };
-    const onUp = () => {
+    const detachScale = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
@@ -469,11 +487,17 @@ export const PreviewStage = React.memo(function PreviewStage(props: PreviewStage
         window.cancelAnimationFrame(rafId);
         rafId = null;
       }
+    };
+    const onUp = () => {
+      activeGestureCleanupRef.current = null;
+      detachScale();
       if (selBadgeRef.current) selBadgeRef.current.style.opacity = "0";
       if (moved && nextScale !== baseScale) {
         props.onTransformClip(clip.id, { scale: nextScale });
       }
     };
+    activeGestureCleanupRef.current?.();
+    activeGestureCleanupRef.current = detachScale;
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onUp);
@@ -653,6 +677,19 @@ export const PreviewStage = React.memo(function PreviewStage(props: PreviewStage
                   ev.currentTarget.videoHeight,
                 )
               }
+              onLoadedData={(ev) => {
+                const nowTime = props.clock.getTime();
+                if (nowTime >= clip.start && nowTime < clip.start + clip.duration) {
+                  const targetSource = computeClipSourceTime(clip, nowTime);
+                  if (Math.abs(ev.currentTarget.currentTime - targetSource) > 0.05) {
+                    try {
+                      ev.currentTarget.currentTime = targetSource;
+                    } catch {
+                      // Ignore seek errors while media is still buffering.
+                    }
+                  }
+                }
+              }}
               onSeeked={(ev) => {
                 const queued = pendingVideoSeekRef.current.get(clip.id);
                 if (queued === undefined) return;

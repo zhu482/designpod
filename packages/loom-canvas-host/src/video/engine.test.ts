@@ -3,6 +3,7 @@ import {
   addClipToProject,
   applyFilterPreset,
   applyQuickLayout,
+  clearCrossfadeWithPrevious,
   computeClipCssFilter,
   computeTimelineFingerprint,
   createProjectFromManifest,
@@ -268,5 +269,112 @@ describe("video engine", () => {
     });
     expect(appended.clip.trackId).toBe(baseClip.trackId);
     expect(appended.clip.start).toBe(6);
+  });
+
+  it("maps higher canvas track indices above lower tracks and preserves studio-added clips on manifest reconcile", () => {
+    const manifest: LoomTimelineManifest = {
+      kind: "loom-timeline-manifest",
+      version: 1,
+      nodeId: "clip-zorder",
+      title: "ZOrder",
+      width: 1280,
+      height: 720,
+      clips: [
+        {
+          id: "base",
+          kind: "video",
+          name: "Base",
+          path: "base.mp4",
+          mimeType: "video/mp4",
+          start: 0,
+          sourceIn: 0,
+          duration: 5,
+          track: 0,
+        },
+        {
+          id: "pip",
+          kind: "image",
+          name: "PiP",
+          path: "pip.png",
+          mimeType: "image/png",
+          start: 1,
+          sourceIn: 0,
+          duration: 3,
+          track: 1,
+        },
+      ],
+    };
+
+    const project = createProjectFromManifest(
+      "p-z",
+      manifest,
+      computeTimelineFingerprint(manifest),
+    );
+    const activeAt2 = getActiveClipsAtTime(project, 2);
+    expect(activeAt2.map((c) => c.id)).toEqual(["base", "pip"]);
+
+    // Add a studio-only B-roll clip and verify reconciling a modified manifest keeps it intact.
+    const withStudioClip = addClipToProject(project, {
+      kind: "audio",
+      name: "Studio BGM",
+      path: "bgm.mp3",
+      start: 0,
+      duration: 5,
+    }).project;
+    const updatedManifest: LoomTimelineManifest = {
+      ...manifest,
+      clips: [
+        ...manifest.clips,
+        {
+          id: "base-2",
+          kind: "video",
+          name: "Base 2",
+          path: "base2.mp4",
+          mimeType: "video/mp4",
+          start: 5,
+          sourceIn: 0,
+          duration: 4,
+          track: 0,
+        },
+      ],
+    };
+    const reconciled = reconcileProjectWithManifest(
+      withStudioClip,
+      updatedManifest,
+      computeTimelineFingerprint(updatedManifest),
+    );
+    expect(reconciled.clips.some((c) => c.path === "bgm.mp3" && c.kind === "audio")).toBe(true);
+    expect(reconciled.clips.some((c) => c.id === "base-2")).toBe(true);
+  });
+
+  it("clearCrossfadeWithPrevious clears both transition sides and restores abutting start", () => {
+    const p0 = createSingleVideoProject("p-cf", "Base", "a.mp4", {
+      duration: 4,
+      width: 1280,
+      height: 720,
+      mimeType: "video/mp4",
+    });
+    const added = addClipToProject(p0, {
+      kind: "video",
+      name: "Second",
+      path: "b.mp4",
+      start: 4,
+      duration: 4,
+    });
+    const crossed = crossfadeWithPrevious(added.project, added.clip.id);
+    const prevCrossed = crossed.clips.find((c) => c.id === p0.clips[0]!.id)!;
+    const nextCrossed = crossed.clips.find((c) => c.id === added.clip.id)!;
+    expect(prevCrossed.transitionOut).toBe("dissolve");
+    expect(nextCrossed.transitionIn).toBe("dissolve");
+    expect(nextCrossed.start).toBeLessThan(4);
+
+    const cleared = clearCrossfadeWithPrevious(crossed, added.clip.id);
+    const prevCleared = cleared.clips.find((c) => c.id === p0.clips[0]!.id)!;
+    const nextCleared = cleared.clips.find((c) => c.id === added.clip.id)!;
+    expect(prevCleared.transitionOut).toBe("none");
+    expect(prevCleared.transitionOutDuration).toBe(0);
+    expect(nextCleared.transitionIn).toBe("none");
+    expect(nextCleared.transitionInDuration).toBe(0);
+    expect(nextCleared.start).toBe(4);
   });
 });

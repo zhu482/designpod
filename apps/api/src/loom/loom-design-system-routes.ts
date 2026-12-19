@@ -12,6 +12,7 @@ import { pickLoomText, resolveRequestLocale } from "@designpod/studio-engine";
 import {
   DesignSystemReferencedError,
   extractDesignSystemAsset,
+  findSimilarDesignSystems,
   LoomDesignSystemStore,
   localizeDesignSystemAsset,
   localizeDesignSystemSummary,
@@ -238,6 +239,21 @@ export function mountLoomDesignSystemRoutes(
     const asset = await store.getWithMirror(c.req.param("id"));
     if (!asset) return c.json({ ok: false, error: "Design system not found" }, 404);
     return c.json({ ok: true, asset: localizeDesignSystemAsset(asset, locale) });
+  });
+
+  app.get("/api/loom/design-systems/:id/similar", async (c) => {
+    const actor = await deps.requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const locale = resolveRequestLocale(c.req.raw.headers);
+    const id = c.req.param("id");
+    const rawLimit = Number.parseInt(c.req.query("limit") ?? "12", 10);
+    const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(24, rawLimit)) : 12;
+    const store = getStore(actor.spaceId);
+    const result = await store.listWithMirror();
+    const items = findSimilarDesignSystems(result.assets, { seedId: id, limit }).map((item) =>
+      localizeDesignSystemSummary(item, locale),
+    );
+    return c.json({ ok: true, items });
   });
 
   app.get("/api/loom/design-systems/:id/export", async (c) => {

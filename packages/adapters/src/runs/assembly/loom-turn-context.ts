@@ -343,7 +343,7 @@ export function buildLoomWorkflowHint(
   if (cached && cached.expiresAt > now) {
     workflows = cached.workflows;
   } else {
-    if (!existsSync(workflowDir)) {
+    if (!existsSync(join(workflowDir, "loom-workflows.sqlite"))) {
       workflowSummaryCache.set(cacheKey, {
         expiresAt: now + LIBRARY_SUMMARY_CACHE_TTL_MS,
         workflows: [],
@@ -351,8 +351,12 @@ export function buildLoomWorkflowHint(
       return undefined;
     }
     try {
-      const store = new LoomWorkflowStore(workflowDir);
-      workflows = store.list();
+      const store = new LoomWorkflowStore(workflowDir, { recoverOnOpen: false });
+      try {
+        workflows = store.list();
+      } finally {
+        store.close();
+      }
       workflowSummaryCache.set(cacheKey, {
         expiresAt: now + LIBRARY_SUMMARY_CACHE_TTL_MS,
         workflows,

@@ -85,6 +85,7 @@ import {
 export type LoomArtifactFormat = "webpage" | "presentation" | "document";
 
 export { resolveDesignSystemFromCanvasState } from "../run-tools-loom-canvas-query.js";
+export { upsertNodeOnCanvas } from "../run-tools-loom-shared.js";
 export {
   computeMoodboardGroupGeometry,
   computeUpstreamProcessLayout,
@@ -141,18 +142,6 @@ export {
   type SlideOutline,
 } from "./slide-outline.js";
 export type { PersonalVisualAssetCandidate } from "./streaming-image-slots.js";
-export type {
-  EvaluateWebpagePreflightInput,
-  EvaluateWebpagePreflightResult,
-  WebpagePreflightSkipReason,
-} from "./webpage-preflight.js";
-export {
-  buildLockedPreflightPrompt,
-  evaluateWebpagePreflight,
-  extractCanvasDesignSystemIds,
-  isOpenUiPreflightExperimentActive,
-  OPENUI_PREFLIGHT_EXPERIMENT_KEY,
-} from "./webpage-preflight.js";
 export {
   formatWebpageBlueprintMarkdown,
   formatWebpageBlueprintPromptBlock,

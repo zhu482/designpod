@@ -81,13 +81,14 @@ describe.skipIf(!agentBrowserAvailable())("auditAndPolishRenderedArtifact (decks
       expect(result.repaired).toBe(true);
       expect(result.html).toContain("font-size:16px");
       expect(result.blockingErrors).toEqual([]);
-      expect(calls).toEqual({ evaluator: 1, repair: 1 });
+      // Default converged L5 runs deterministic P0 gate only (0 subjective LLM evaluator calls)
+      expect(calls).toEqual({ evaluator: 0, repair: 1 });
     } finally {
       rmSync(workspace, { recursive: true, force: true });
     }
   }, 90_000);
 
-  it("runs a second merged round when blocking errors survive the first", async () => {
+  it("caps deck P0 repair at 1 targeted pass without recursive multi-round rewrites", async () => {
     const workspace = mkdtempSync(join(tmpdir(), "deck-loop-"));
     try {
       const html = deck(
@@ -96,11 +97,13 @@ describe.skipIf(!agentBrowserAvailable())("auditAndPolishRenderedArtifact (decks
           `<p style="position:absolute;left:70px;top:526px;margin:0;font-size:30px">被盖住的另一行文字</p>`,
       );
       const { runtime, calls } = fakeRuntime([
-        '<<<SEARCH\n<p style="font-size:10px;margin:0">十像素的小字</p>\n===\n<p style="font-size:16px;margin:0">十像素的小字</p>\n>>>REPLACE',
-        "<<<SEARCH\ntop:526px;margin:0;font-size:30px\n===\ntop:600px;margin:0;font-size:30px\n>>>REPLACE",
+        [
+          '<<<SEARCH\n<p style="font-size:10px;margin:0">十像素的小字</p>\n===\n<p style="font-size:16px;margin:0">十像素的小字</p>\n>>>REPLACE',
+          "<<<SEARCH\ntop:526px;margin:0;font-size:30px\n===\ntop:600px;margin:0;font-size:30px\n>>>REPLACE",
+        ].join("\n\n"),
       ]);
       const result = await auditAndPolishRenderedArtifact(baseInput(html, workspace, runtime));
-      expect(calls.repair).toBe(2);
+      expect(calls).toEqual({ evaluator: 0, repair: 1 });
       expect(result.html).toContain("font-size:16px");
       expect(result.html).toContain("top:600px");
       expect(result.blockingErrors).toEqual([]);
@@ -109,7 +112,7 @@ describe.skipIf(!agentBrowserAvailable())("auditAndPolishRenderedArtifact (decks
     }
   }, 120_000);
 
-  it("returns a clean deck untouched without calling the repair model", async () => {
+  it("returns a clean deck untouched with 0 LLM calls", async () => {
     const workspace = mkdtempSync(join(tmpdir(), "deck-loop-"));
     try {
       const { runtime, calls } = fakeRuntime([]);
@@ -118,7 +121,7 @@ describe.skipIf(!agentBrowserAvailable())("auditAndPolishRenderedArtifact (decks
       );
       expect(result.passedWithoutRepair).toBe(true);
       expect(result.repaired).toBe(false);
-      expect(calls.repair).toBe(0);
+      expect(calls).toEqual({ evaluator: 0, repair: 0 });
     } finally {
       rmSync(workspace, { recursive: true, force: true });
     }
@@ -165,7 +168,7 @@ describe.skipIf(!agentBrowserAvailable())("auditAndPolishRenderedArtifact (webpa
     }
   }, 90_000);
 
-  it("triggers webpage polish when 2+ actionable typography/layout warnings co-occur", async () => {
+  it("skips soft typography warnings by default (0 LLM calls) and only polishes them when subjective review is explicitly enabled", async () => {
     const workspace = mkdtempSync(join(tmpdir(), "web-warn-loop-"));
     try {
       const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>看板</title><style>
@@ -183,7 +186,18 @@ describe.skipIf(!agentBrowserAvailable())("auditAndPolishRenderedArtifact (webpa
           <tr><td>1,238</td><td>+12.4%</td><td>42ms</td><td>98.5%</td></tr>
         </tbody></table>
       </body></html>`;
-      const { runtime, calls } = fakeRuntime([
+      // 1. Default converged L5: 0 blocking P0 defects -> 0 LLM calls, file stays untouched
+      const defaultRun = fakeRuntime([]);
+      const defaultRes = await auditAndPolishRenderedArtifact({
+        ...baseInput(html, workspace, defaultRun.runtime),
+        format: "webpage",
+      });
+      expect(defaultRun.calls).toEqual({ evaluator: 0, repair: 0 });
+      expect(defaultRes.passedWithoutRepair).toBe(true);
+      expect(defaultRes.repaired).toBe(false);
+
+      // 2. Opt-in subjective visual review explicitly enabled -> polishes actionable warnings
+      const optInRun = fakeRuntime([
         [
           "<<<SEARCH",
           "        table td { padding: 8px 12px; font-size: 14px; }",
@@ -192,13 +206,14 @@ describe.skipIf(!agentBrowserAvailable())("auditAndPolishRenderedArtifact (webpa
           ">>>REPLACE",
         ].join("\n"),
       ]);
-      const result = await auditAndPolishRenderedArtifact({
-        ...baseInput(html, workspace, runtime),
+      const optInRes = await auditAndPolishRenderedArtifact({
+        ...baseInput(html, workspace, optInRun.runtime),
         format: "webpage",
+        enableSubjectiveVisualReview: true,
       });
-      expect(calls.repair).toBe(1);
-      expect(result.repaired).toBe(true);
-      expect(result.html).toContain("font-variant-numeric: tabular-nums");
+      expect(optInRun.calls.repair).toBe(1);
+      expect(optInRes.repaired).toBe(true);
+      expect(optInRes.html).toContain("font-variant-numeric: tabular-nums");
     } finally {
       rmSync(workspace, { recursive: true, force: true });
     }

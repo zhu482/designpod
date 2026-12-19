@@ -109,6 +109,8 @@ export function createBaseClip(input: {
   fit?: "contain" | "cover" | undefined;
   playbackRate?: number | undefined;
   loop?: boolean | undefined;
+  fadeIn?: number | undefined;
+  fadeOut?: number | undefined;
   textStyle?: LoomVideoTextStyle | undefined;
 }): LoomVideoClip {
   return {
@@ -128,8 +130,8 @@ export function createBaseClip(input: {
     loop: Boolean(input.loop),
     volume: clampNumber(input.volume ?? 1, 0, 2),
     muted: Boolean(input.muted),
-    fadeIn: 0,
-    fadeOut: 0,
+    fadeIn: Math.max(0, input.fadeIn ?? 0),
+    fadeOut: Math.max(0, input.fadeOut ?? 0),
     transform: {
       ...DEFAULT_TRANSFORM,
       fit: input.fit ?? "contain",
@@ -216,9 +218,16 @@ export function createProjectFromManifest(
   const visualTrackMap = new Map<number, string>();
   const audioTrackMap = new Map<number, string>();
 
-  const ensureVisualTrack = (idx: number): string => {
-    const existing = visualTrackMap.get(idx);
-    if (existing) return existing;
+  const visualIndices = new Set<number>([0]);
+  const audioIndices = new Set<number>([0]);
+  for (const mc of manifest.clips || []) {
+    const trackIdx = Math.max(0, mc.track ?? 0);
+    if (mc.kind === "audio") audioIndices.add(trackIdx);
+    else visualIndices.add(trackIdx);
+  }
+  // Canvas clips treat higher `track` indices as upper layers, whereas LoomVideoProject
+  // places top-most video tracks earlier in the `tracks` array. Sort descending so Z-order matches.
+  for (const idx of [...visualIndices].sort((a, b) => b - a)) {
     const trackId = idx === 0 ? "track-video-1" : `track-video-${idx + 1}`;
     const state = manifest.trackStates?.find((s) => s.kind === "visual" && s.index === idx);
     tracks.push({
@@ -232,12 +241,8 @@ export function createProjectFromManifest(
       solo: Boolean(state?.solo),
     });
     visualTrackMap.set(idx, trackId);
-    return trackId;
-  };
-
-  const ensureAudioTrack = (idx: number): string => {
-    const existing = audioTrackMap.get(idx);
-    if (existing) return existing;
+  }
+  for (const idx of [...audioIndices].sort((a, b) => a - b)) {
     const trackId = idx === 0 ? "track-audio-1" : `track-audio-${idx + 1}`;
     const state = manifest.trackStates?.find((s) => s.kind === "audio" && s.index === idx);
     tracks.push({
@@ -250,16 +255,15 @@ export function createProjectFromManifest(
       solo: Boolean(state?.solo),
     });
     audioTrackMap.set(idx, trackId);
-    return trackId;
-  };
-
-  ensureVisualTrack(0);
-  ensureAudioTrack(0);
+  }
 
   const clips: LoomVideoClip[] = [];
   for (const mc of manifest.clips || []) {
     const trackIdx = Math.max(0, mc.track ?? 0);
-    const trackId = mc.kind === "audio" ? ensureAudioTrack(trackIdx) : ensureVisualTrack(trackIdx);
+    const trackId =
+      mc.kind === "audio"
+        ? (audioTrackMap.get(trackIdx) ?? "track-audio-1")
+        : (visualTrackMap.get(trackIdx) ?? "track-video-1");
     clips.push(
       createBaseClip({
         id: mc.id || nextVideoId("clip"),
@@ -277,6 +281,8 @@ export function createProjectFromManifest(
         fit: mc.fit,
         playbackRate: mc.playbackRate,
         loop: mc.loop,
+        fadeIn: mc.fadeIn,
+        fadeOut: mc.fadeOut,
       }),
     );
   }
@@ -289,6 +295,7 @@ export function createProjectFromManifest(
     tracks: sortTracksOrder(tracks),
     clips,
     timelineFingerprint: fingerprint,
+    manifestClipIds: clips.map((c) => c.id),
   };
 }
 
@@ -302,11 +309,41 @@ export function reconcileProjectWithManifest(
   }
   const fresh = createProjectFromManifest(saved.id, manifest, fingerprint);
   const savedById = new Map(saved.clips.map((c) => [c.id, c]));
+  const freshIds = new Set(fresh.clips.map((c) => c.id));
+  const prevManifestIds = new Set(saved.manifestClipIds ?? []);
+
+  // Preserve user-authored studio clips (text overlays, split segments, added B-roll/audio)
+  // while dropping clips that were part of the previous manifest and deleted on the canvas.
+  const preservedStudioClips = saved.clips.filter((c) => {
+    if (freshIds.has(c.id)) return false;
+    if (prevManifestIds.size > 0 && prevManifestIds.has(c.id)) return false;
+    return true;
+  });
+
   const mergedBaseClips = fresh.clips.map((clip) => {
     const prev = savedById.get(clip.id);
     if (!prev) return clip;
+    // If studio previously split this manifest clip into `prev` + a preserved right-hand sibling
+    // with the same source path on the same track, keep `prev`'s split bounds so they don't overlap.
+    const hasSplitSibling =
+      prev.path === clip.path &&
+      prev.duration < clip.duration - 0.05 &&
+      preservedStudioClips.some(
+        (sibling) =>
+          sibling.path === prev.path &&
+          sibling.trackId === prev.trackId &&
+          Math.abs(sibling.start - (prev.start + prev.duration)) <= 0.15,
+      );
     return {
       ...clip,
+      ...(hasSplitSibling
+        ? {
+            start: prev.start,
+            sourceIn: prev.sourceIn,
+            duration: prev.duration,
+            trackId: prev.trackId,
+          }
+        : {}),
       intrinsicWidth: prev.intrinsicWidth ?? clip.intrinsicWidth,
       intrinsicHeight: prev.intrinsicHeight ?? clip.intrinsicHeight,
       transform: prev.transform,
@@ -321,9 +358,21 @@ export function reconcileProjectWithManifest(
       fadeOut: prev.fadeOut,
     };
   });
-  const preservedTextClips = saved.clips.filter((c) => c.kind === "text");
-  const existingTrackIds = new Set(fresh.tracks.map((t) => t.id));
-  const extraTracks = saved.tracks.filter((t) => t.kind === "text" && !existingTrackIds.has(t.id));
+
+  const savedTracksById = new Map(saved.tracks.map((t) => [t.id, t]));
+  const mergedFreshTracks = fresh.tracks.map((t) => {
+    const prevTrack = savedTracksById.get(t.id);
+    if (!prevTrack) return t;
+    return {
+      ...t,
+      hidden: prevTrack.hidden,
+    };
+  });
+  const preservedTrackIds = new Set(preservedStudioClips.map((c) => c.trackId));
+  const existingTrackIds = new Set(mergedFreshTracks.map((t) => t.id));
+  const extraTracks = saved.tracks.filter(
+    (t) => !existingTrackIds.has(t.id) && (t.kind === "text" || preservedTrackIds.has(t.id)),
+  );
   return {
     ...fresh,
     settings: {
@@ -332,8 +381,9 @@ export function reconcileProjectWithManifest(
       backgroundColor: saved.settings.backgroundColor,
       guide: saved.settings.guide,
     },
-    tracks: sortTracksOrder([...fresh.tracks, ...extraTracks]),
-    clips: [...mergedBaseClips, ...preservedTextClips],
+    tracks: sortTracksOrder([...mergedFreshTracks, ...extraTracks]),
+    clips: [...mergedBaseClips, ...preservedStudioClips],
+    manifestClipIds: [...freshIds],
   };
 }
 

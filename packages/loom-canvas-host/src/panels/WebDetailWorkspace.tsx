@@ -71,13 +71,15 @@ export function buildWebPageScopedPrompt(input: {
   locale?: string | null;
 }): string {
   const zh = isZhLocale(input.locale);
+  const hasSelections = Boolean(input.selections && input.selections.length > 0);
+  const firstSelector = input.selections?.[0]?.path?.trim() || "";
   const sections: string[] = [
     zh
-      ? `[当前网页编辑指令 · 仅修改当前页面：${input.fileName} (${input.filePath})]`
-      : `[Webpage Edit Instruction · Current page only: ${input.fileName} (${input.filePath})]`,
+      ? `[当前网页局部编辑指令 · 仅修改当前页面：${input.fileName} (${input.filePath})]`
+      : `[Webpage Targeted Edit · Current page only: ${input.fileName} (${input.filePath})]`,
     zh
-      ? "作用域要求：请仅针对当前这一个网页文件进行修改和回写，保持页面整体风格与其余区块协调；务必将更新后的完整 HTML 直接写回该文件路径（add_to_canvas=false），不要新建其他页面或改动其他画布卡片。"
-      : "Scope: Modify and write back ONLY this webpage file while preserving overall style and other sections. Write the complete updated HTML directly to this path (add_to_canvas=false); do not create new pages or alter other canvas cards.",
+      ? `执行铁律（指哪打哪，严禁重绘整页）：请仅原地修改当前网页 "${input.filePath}"${hasSelections ? "中下方选中的区块/元素" : ""}，其余未涉及区块 100% 保持原样，不要新建卡片。简单文案/样式微调直接用 \`loom_webpage(action="patch", file_path="${input.filePath}", ...)\`；结构或视觉局部调整调用 \`loom_webpage(action="generate", output_path="${input.filePath}", edit_mode="patch"${firstSelector ? `, target_selector="${firstSelector}"` : ""})\`，并在 prompt 中完整保留下方选中区块的 DOM 路径与 HTML 片段。严禁推倒重画或用 \`write_file\` 覆盖整页。`
+      : `Execution rule (surgical edit only, NEVER redraw the whole page): Modify ONLY${hasSelections ? " the selected block/element below in" : ""} "${input.filePath}" and keep all untouched sections 100% verbatim; never create a new card. Use \`loom_webpage(action="patch", file_path="${input.filePath}", ...)\` for direct text/style tweaks, or \`loom_webpage(action="generate", output_path="${input.filePath}", edit_mode="patch"${firstSelector ? `, target_selector="${firstSelector}"` : ""})\` preserving the selected DOM path & HTML snippet below. Never rewrite from scratch.`,
   ];
   if (input.selections && input.selections.length > 0) {
     const blocks = input.selections.map((sel, index) => {

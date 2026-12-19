@@ -1196,8 +1196,8 @@ it("renders visual option cards with images and color swatches and submits selec
 
   const grid = container.querySelector('[data-testid="ask-visual-options"]');
   expect(grid).not.toBeNull();
-  expect(grid?.className).toContain("flex-col");
-  expect(grid?.className).not.toContain("sm:grid-cols-2");
+  expect(grid?.className).toContain("grid");
+  expect(grid?.className).toContain("@[320px]:grid-cols-2");
   expect(grid?.querySelector("img")?.getAttribute("src")).toBe("https://example.test/mist.png");
   expect(container.textContent).toContain("高透白卡 + 低对比中性灰");
 
@@ -1308,4 +1308,93 @@ it("highlights multiple selections and displays answered assets summary", async 
   const summary = container.querySelector('[data-testid="ask-answered-multimodal"]');
   expect(summary?.textContent).toContain("[画布 · 图片] 首图草稿");
   expect(summary?.textContent).toContain("Additional notes: 主色调偏暖一点");
+});
+
+it("renders interactive editable outline inside AskCard and submits edited, reordered, toggled pages", async () => {
+  const onAnswer = vi.fn(async () => undefined);
+  await render(
+    {
+      kind: "ask",
+      text: "先确认这版路演 PPT 大纲骨架？",
+      status: "pending",
+      outline: [
+        { id: "s1", title: "封面 | DesignPod", note: "品牌定位" },
+        { id: "s2", title: "行业痛点" },
+        { id: "s3", title: "核心能力" },
+      ],
+    },
+    async () => undefined,
+    onAnswer,
+  );
+
+  expect(container.querySelector('[data-testid="ask-outline-editor"]')).not.toBeNull();
+
+  // Edit page 1 title inline (leading numeric prefix stripped when paired with P1 badge)
+  const p1Input = container.querySelector<HTMLTextAreaElement>(
+    'textarea[aria-label="Page 1 title"]',
+  )!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
+      p1Input,
+      "封面 | DesignPod 2026",
+    );
+    p1Input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
+  // Move page 3 up to position 2
+  const moveUp3 = container.querySelector<HTMLButtonElement>(
+    'button[aria-label="Move page 3 up"]',
+  )!;
+  await act(async () => moveUp3.click());
+
+  // Click Confirm outline (3)
+  const confirmBtn = [...container.querySelectorAll("button")].find((b) =>
+    b.textContent?.includes("Confirm outline"),
+  )!;
+  await act(async () => confirmBtn.click());
+
+  expect(onAnswer).toHaveBeenCalledTimes(1);
+  const submitted = String((onAnswer.mock.calls[0] as unknown[] | undefined)?.[0] ?? "");
+  expect(submitted).toContain("1. 封面 | DesignPod 2026 (品牌定位)");
+  expect(submitted).toContain("2. 核心能力");
+  expect(submitted).toContain("3. 行业痛点");
+});
+
+it("preserves year/range titles in outline rows, strips pasted newlines, and avoids Confirm outline (0)", async () => {
+  await render({
+    kind: "ask",
+    text: "请确认年度路线图大纲",
+    status: "pending",
+    allowCustomInput: true,
+    outline: [
+      { id: "s1", title: "1. 封面 | 开场" },
+      { id: "s2", title: "2026-Q1 增长复盘" },
+      { id: "s3", title: "3-5年产品路线图" },
+    ],
+  });
+
+  const p1 = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Page 1 title"]')!;
+  const p2 = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Page 2 title"]')!;
+  const p3 = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Page 3 title"]')!;
+  expect(p1.value).toBe("封面 | 开场");
+  expect(p2.value).toBe("2026-Q1 增长复盘");
+  expect(p3.value).toBe("3-5年产品路线图");
+
+  // Pasted newline is normalized into a single line
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
+      p1,
+      "第一行\n第二行",
+    );
+    p1.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(p1.value).toBe("第一行 第二行");
+
+  // Unchecking all rows switches button label away from "Confirm outline (0)" to "Submit"
+  const checkboxes = [...container.querySelectorAll<HTMLButtonElement>('[role="checkbox"]')];
+  for (const cb of checkboxes) {
+    await act(async () => cb.click());
+  }
+  expect(container.textContent).not.toContain("Confirm outline (0)");
+  expect(container.textContent).toContain("Submit");
 });

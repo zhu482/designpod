@@ -49,10 +49,14 @@ const READS: Record<ReadChangeKind, readonly Procedure[]> = {
     ["pageReviews", "draft"],
   ],
   loomProjects: [],
+  loomWorkflows: [],
+  personalAssets: [],
   composerQueue: [],
 };
 
 const loomProjectListeners = new Set<() => void>();
+const loomWorkflowListeners = new Set<() => void>();
+const personalAssetsListeners = new Set<() => void>();
 const composerQueueListeners = new Set<() => void>();
 
 /** Subscribes active Canvas views to remote project list changes pushed over `notifications.subscribe`. */
@@ -60,6 +64,22 @@ export function subscribeLoomProjectsChanged(listener: () => void): () => void {
   loomProjectListeners.add(listener);
   return () => {
     loomProjectListeners.delete(listener);
+  };
+}
+
+/** Subscribes active Workflow & Canvas views to remote workflow/run changes pushed over `notifications.subscribe`. */
+export function subscribeLoomWorkflowsChanged(listener: () => void): () => void {
+  loomWorkflowListeners.add(listener);
+  return () => {
+    loomWorkflowListeners.delete(listener);
+  };
+}
+
+/** Subscribes active Library views to personal asset and analysis changes pushed over `notifications.subscribe`. */
+export function subscribePersonalAssetsChanged(listener: () => void): () => void {
+  personalAssetsListeners.add(listener);
+  return () => {
+    personalAssetsListeners.delete(listener);
   };
 }
 
@@ -78,6 +98,14 @@ export const isReadChangeKind = (kind: string): kind is ReadChangeKind =>
 export function spaceChanged(kind: ReadChangeKind, client = queryClient): Promise<void> {
   if (kind === "loomProjects") {
     for (const listener of loomProjectListeners) listener();
+    return Promise.resolve();
+  }
+  if (kind === "loomWorkflows") {
+    for (const listener of loomWorkflowListeners) listener();
+    return Promise.resolve();
+  }
+  if (kind === "personalAssets") {
+    for (const listener of personalAssetsListeners) listener();
     return Promise.resolve();
   }
   if (kind === "composerQueue") {

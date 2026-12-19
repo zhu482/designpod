@@ -166,6 +166,8 @@ export const SpaceChangeKind = z.enum([
   "preferences",
   "integrations",
   "loomProjects",
+  "loomWorkflows",
+  "personalAssets",
   "composerQueue",
 ]);
 export type SpaceChangeKind = z.infer<typeof SpaceChangeKind>;

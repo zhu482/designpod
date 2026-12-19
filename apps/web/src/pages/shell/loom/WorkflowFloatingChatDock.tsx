@@ -1,11 +1,4 @@
-import { useLingui } from "@lingui/react/macro";
-import type {
-  Bot,
-  ComputerStatus,
-  Me,
-  ProductEvent,
-  ThreadSnapshot,
-} from "@designpod/contracts";
+import type { Bot, ComputerStatus, Me, ProductEvent, ThreadSnapshot } from "@designpod/contracts";
 import {
   chatUserBubbleColors,
   createRefreshCoalescer,
@@ -20,6 +13,7 @@ import {
 } from "@designpod/core";
 import { bestEffort } from "@designpod/logging/best-effort";
 import { BotAvatar, Spinner, toast } from "@designpod/ui-web";
+import { useLingui } from "@lingui/react/macro";
 import { ChevronDown, PanelBottom, PanelRight, Trash2, Workflow } from "lucide-react";
 import type { ComponentProps } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -33,11 +27,8 @@ import type { SpaceQueries } from "../../../lib/query/query";
 import { queryClient } from "../../../lib/query/query";
 import type { RpcClient } from "../../../lib/query/rpc";
 import { errorText } from "../../../lib/query/user-error";
-import {
-  FloatingCanvasDock,
-  type FloatingDrawerController,
-  useFloatingChatPlacement,
-} from "../chat/chat-column";
+import type { FloatingDrawerController } from "../chat/chat-column";
+import { FloatingCanvasDock, useFloatingChatPlacement } from "../chat/chat-column";
 import { Transcript } from "../chat/transcript";
 import { useThreadState } from "../chat/use-thread-state";
 import { useTranscriptView } from "../chat/use-transcript-view";
@@ -97,7 +88,7 @@ export function WorkflowFloatingChatDock({
   onAddRoutine,
 }: WorkflowFloatingChatDockProps) {
   const { t } = useLingui();
-  const cacheKey = spaceId ?? "default";
+  const cacheKey = `${userId ?? "anon"}::${spaceId ?? "default"}`;
   const [workflowBot, setWorkflowBot] = useState<Bot | undefined>(() =>
     copilotCacheBySpace.get(cacheKey),
   );
@@ -115,6 +106,8 @@ export function WorkflowFloatingChatDock({
 
   const activeBotIdRef = useRef<string | undefined>(workflowBot?.id);
   activeBotIdRef.current = workflowBot?.id;
+  const cacheKeyRef = useRef(cacheKey);
+  cacheKeyRef.current = cacheKey;
   const activeGroupIdRef = useRef<string | undefined>(undefined);
   const botsList = useMemo(() => (workflowBot ? [workflowBot] : EMPTY_BOTS), [workflowBot]);
   const botsRef = useRef<Bot[]>(botsList);
@@ -134,6 +127,7 @@ export function WorkflowFloatingChatDock({
       return;
     }
     let cancelled = false;
+    setWorkflowBot(undefined);
     setCopilotLoading(true);
     setCopilotError(null);
     void loomWorkflowsApi
@@ -175,25 +169,27 @@ export function WorkflowFloatingChatDock({
     [commitSnapshot, queries, rpc, snapshotRef],
   );
 
-  const refreshThreadRef = useRef<(id: string) => Promise<ThreadSnapshot>>((id) =>
-    refreshThread(id),
+  const refreshThreadRef = useRef<(id: string, signal?: AbortSignal) => Promise<ThreadSnapshot>>(
+    (id, signal) => refreshThread(id, signal),
   );
-  refreshThreadRef.current = (id) => refreshThread(id);
+  refreshThreadRef.current = (id, signal) => refreshThread(id, signal);
   const refreshGroupThreadRef = useRef<(id: string) => Promise<ThreadSnapshot>>(async () => {
     throw new Error("Group threads are not supported in workflow copilot");
   });
 
   const refreshCopilotBot = useCallback(async () => {
     const botId = activeBotIdRef.current;
+    const targetCacheKey = cacheKeyRef.current;
     if (!botId) return;
     try {
       const latest = await rpc.bots.get({ botId });
-      copilotCacheBySpace.set(cacheKey, latest);
+      if (activeBotIdRef.current !== botId || cacheKeyRef.current !== targetCacheKey) return;
+      copilotCacheBySpace.set(targetCacheKey, latest);
       setWorkflowBot(latest);
     } catch {
       // Keep current bot metadata on transient fetch error.
     }
-  }, [cacheKey, rpc]);
+  }, [rpc]);
 
   // Dedicated live SSE subscription strictly for the Workflow Copilot thread.
   useEffect(() => {
@@ -204,7 +200,7 @@ export function WorkflowFloatingChatDock({
     if (cachedThread && snapshotRef.current?.botId !== botId) {
       commitSnapshot(cachedThread);
     }
-    const snapshotRefresh = createRefreshCoalescer(() => refreshThread(botId));
+    const snapshotRefresh = createRefreshCoalescer(() => refreshThreadRef.current(botId));
     const abort = new AbortController();
 
     const applyEvent = (event: ProductEvent) => {
@@ -216,9 +212,9 @@ export function WorkflowFloatingChatDock({
 
     void runThreadSubscription({
       signal: abort.signal,
-      loadInitial: () => refreshThread(botId, abort.signal),
+      loadInitial: () => refreshThreadRef.current(botId, abort.signal),
       loadHead: () => rpc.threads.head({ botId }, { signal: abort.signal }),
-      refresh: () => refreshThread(botId, abort.signal),
+      refresh: () => refreshThreadRef.current(botId, abort.signal),
       currentSnapshot: () => snapshotRef.current,
       subscribe: (cursor, signal) => rpc.threads.subscribe({ botId, cursor }, { signal }),
       applyEvent,
@@ -241,7 +237,7 @@ export function WorkflowFloatingChatDock({
         queryClient.setQueryData(threadKey, left);
       }
     };
-  }, [commitSnapshot, queries, refreshThread, rpc, snapshotRef, workflowBot?.id]);
+  }, [commitSnapshot, queries, rpc, snapshotRef, workflowBot?.id]);
 
   const view = useTranscriptView({
     snapshot,
@@ -290,15 +286,23 @@ export function WorkflowFloatingChatDock({
 
   // Live-sync Workflow canvas whenever the copilot invokes workflow tools mid-turn or finishes a run.
   const prevRunningRef = useRef(false);
+  const hydratedToolSigRef = useRef(false);
   const toolSigRef = useRef("");
   const transcriptMessages =
     composer.transcriptProps.transcript?.messages ?? view.transcriptProps.transcript?.messages;
+
+  useEffect(() => {
+    prevRunningRef.current = false;
+    hydratedToolSigRef.current = false;
+    toolSigRef.current = "";
+  }, [workflowBot?.id]);
 
   useEffect(() => {
     const runningNow = composerRunning || view.transcriptProps.running;
     const wasRunning = prevRunningRef.current;
     prevRunningRef.current = runningNow;
 
+    const snapshotReady = Boolean(workflowBot?.id && activeSnapshot?.botId === workflowBot.id);
     const recent = (transcriptMessages ?? []).slice(-6);
     const sigParts: string[] = [];
     for (const msg of recent) {
@@ -311,6 +315,13 @@ export function WorkflowFloatingChatDock({
       }
     }
     const nextSig = sigParts.join("|");
+    if (!hydratedToolSigRef.current) {
+      if (snapshotReady) {
+        hydratedToolSigRef.current = true;
+        toolSigRef.current = nextSig;
+      }
+      return;
+    }
     const stepProgressed = Boolean(nextSig && nextSig !== toolSigRef.current);
     if (nextSig) {
       toolSigRef.current = nextSig;
@@ -319,7 +330,13 @@ export function WorkflowFloatingChatDock({
     if (stepProgressed || (wasRunning && !runningNow)) {
       emitLoomWorkflowsChanged();
     }
-  }, [composerRunning, transcriptMessages, view.transcriptProps.running]);
+  }, [
+    activeSnapshot?.botId,
+    composerRunning,
+    transcriptMessages,
+    view.transcriptProps.running,
+    workflowBot?.id,
+  ]);
 
   const hasMessages = (transcriptMessages?.length ?? 0) > 0;
   const userBubble = useMemo(

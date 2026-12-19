@@ -138,9 +138,6 @@ export interface CanvasModelIconProps {
 export type CanvasModelIconRenderer = (props: CanvasModelIconProps) => React.ReactNode;
 
 export interface CanvasUiHost {
-  renderWorkflowQuestion?: (
-    snapshot: import("@designpod/canvas-contracts").WorkflowCanvasRun,
-  ) => React.ReactNode;
   /** Read at submission only. Never store this result in canvas or workflow state. */
   getExecutionSnapshot?: () => ExecutionSnapshot;
   openExecutionSettings?: () => void;
@@ -211,6 +208,14 @@ export interface CanvasUiHost {
     kind?: "text" | "script" | "slides" | "webpage" | "motion";
   }) => Promise<boolean | void>;
   downloadResource?: (input: { url: string; fileName: string; nodeId?: string }) => Promise<void>;
+  /** Export a file-backed HTML presentation deck directly from the canvas card toolbar. */
+  exportPresentation?: (input: {
+    path: string;
+    title: string;
+    format: "pptx" | "pdf" | "html";
+  }) => Promise<void>;
+  /** Export a file-backed reasoning/whiteboard sketch directly from the canvas card toolbar. */
+  exportSketch?: (input: { path: string; title: string; format: "png" | "svg" }) => Promise<void>;
   /** Product-owned image template catalogue capability. */
   imageTemplatesEnabled?: boolean;
   renderTextEditor?: (props: {
@@ -218,6 +223,13 @@ export interface CanvasUiHost {
     onChange: (value: string) => void;
     onOpenDetail: () => void;
     renderToolbar: (toolbar: React.ReactNode) => React.ReactNode;
+  }) => React.ReactNode;
+  renderPdfPreview?: (props: {
+    filePath: string;
+    title: string;
+    selected?: boolean;
+    nearby?: boolean;
+    onPageCount?: (count: number) => void;
   }) => React.ReactNode;
   renderPopover: CanvasPopoverRenderer;
   renderHoverCard: CanvasHoverCardRenderer;

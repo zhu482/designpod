@@ -17,6 +17,10 @@ export function chatAppAskText(block: MessageBlock, appUrl?: string): string | u
   const lines = isQuestionAskBlock(block)
     ? [
         block.detail?.trim(),
+        ...(block.outline ?? []).map((item, index) => {
+          const note = item.note?.trim() ? ` (${item.note.trim()})` : "";
+          return `${index + 1}. ${item.title.trim()}${note}`;
+        }),
         ...(block.actions ?? []).map((action, index) => `${index + 1}. ${action.label}`),
       ]
     : [];

@@ -1,5 +1,13 @@
 import { randomUUID } from "node:crypto";
 import type {
+  AgentRuntimeEvent,
+  AgentUsage,
+  ModelBilling,
+  ModelCallObserver,
+  UsageOperationKind,
+} from "@designpod/adapter-kit";
+import { getLogger } from "@designpod/logging";
+import type {
   Api,
   AssistantMessage,
   Context,
@@ -9,14 +17,6 @@ import type {
   Usage,
 } from "@earendil-works/pi-ai";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
-import type {
-  AgentRuntimeEvent,
-  AgentUsage,
-  ModelBilling,
-  ModelCallObserver,
-  UsageOperationKind,
-} from "@designpod/adapter-kit";
-import { getLogger } from "@designpod/logging";
 import { withDataRetentionPayload } from "../../../models/endpoints/data-retention.js";
 import { withGoogleToolHistory } from "../../../models/endpoints/google-tool-history.js";
 import { openRouterInferenceFetch } from "../../../models/endpoints/openrouter-usage.js";
@@ -364,6 +364,17 @@ export function observedPiStream(
     /** Provider failures only; excludes context, reservations and usage settlement. */
     onProviderError?: (message: AssistantMessage) => void;
     onRejectedRequest?: (rejection: RejectedProviderRequest | undefined, model: Model<Api>) => void;
+    buildStepTelemetry?: (
+      preparedContext: Context,
+      model: Model<Api>,
+      usage: AgentUsage,
+      timing: {
+        ttftMs: number | null;
+        modelDurationMs: number;
+        tokensPerSec: number | null;
+        streaming: boolean;
+      },
+    ) => AgentUsage["telemetry"];
   },
 ) {
   const stream = createAssistantMessageEventStream();
@@ -493,6 +504,9 @@ export function observedPiStream(
             )
           : historyOptions;
         let upstream: ReturnType<Models["streamSimple"]>;
+        const requestStartedAt = Date.now();
+        let firstTokenAt: number | null = null;
+        let sawStreamingDelta = false;
         try {
           const reportRequestId = (id: string) =>
             reservation !== undefined ? observer?.onRequestId?.(reservation, id) : undefined;
@@ -541,6 +555,18 @@ export function observedPiStream(
             })()
           : upstream;
         for await (const event of events) {
+          if (
+            firstTokenAt === null &&
+            (event.type === "text_delta" ||
+              event.type === "thinking_delta" ||
+              event.type === "toolcall_delta" ||
+              event.type === "text_start" ||
+              event.type === "thinking_start" ||
+              event.type === "toolcall_start")
+          ) {
+            firstTokenAt = Date.now();
+            sawStreamingDelta = true;
+          }
           // A terminal error can arrive with empty content after a partial answer streamed.
           const received = partialMessage;
           partialMessage =
@@ -580,9 +606,35 @@ export function observedPiStream(
               if (priced) normalized = priced;
               settled = true;
             }
-            await emitUsage(normalized, operationKind);
+            const finishedAt = Date.now();
+            const modelDurationMs = Math.max(0, finishedAt - requestStartedAt);
+            const ttftMs =
+              firstTokenAt !== null
+                ? Math.max(0, firstTokenAt - requestStartedAt)
+                : event.type === "done"
+                  ? modelDurationMs
+                  : null;
+            const generationDurationMs =
+              firstTokenAt !== null
+                ? Math.max(1, finishedAt - firstTokenAt)
+                : Math.max(1, modelDurationMs);
+            const outputTokens = normalized.outputTokens;
+            const tokensPerSec =
+              outputTokens !== null && outputTokens > 0 && generationDurationMs > 0
+                ? Math.round((outputTokens / (generationDurationMs / 1000)) * 10) / 10
+                : null;
+            const stepTelemetry = hooks?.buildStepTelemetry?.(preparedContext, model, normalized, {
+              ttftMs,
+              modelDurationMs,
+              tokensPerSec,
+              streaming: sawStreamingDelta,
+            });
+            const telemetryUsage = stepTelemetry
+              ? { ...normalized, telemetry: stepTelemetry }
+              : normalized;
+            await emitUsage(telemetryUsage, operationKind);
             try {
-              hooks?.onUsage?.(normalized);
+              hooks?.onUsage?.(telemetryUsage);
             } catch {
               /* Cache telemetry cannot discard accounted spend. */
             }

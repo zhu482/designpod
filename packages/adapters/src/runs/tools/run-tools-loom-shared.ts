@@ -3,6 +3,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { LoomCanvasRecord, LoomJsonValue } from "@designpod/canvas-contracts/ipc";
+import { isBackgroundRunTrigger, redactSecrets } from "@designpod/core";
 import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
 import { pickLoomText, resolveLoomLocale } from "@designpod/studio-engine";
 import { getSharedLoomBrowserService } from "@designpod/studio-engine/browser/agent-browser-service";
@@ -27,6 +28,7 @@ import { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets
 import { LoomWorkflowStore } from "@designpod/studio-engine/workflows/workflow-store";
 import { readWorkspaceMediaOverrides } from "@designpod/studio-engine/workspace-settings-reader";
 import type { PrecreatedCanvasCard, RunContext } from "../assembly/run-context.js";
+import { isStreamingDiagramBackendEnabled } from "../chat-visual-features.js";
 import type { StreamableLoomCardPreview } from "./loom-card-stream-preview.js";
 import { defaultGeneratingStatusText, inferArtifactKind } from "./loom-card-stream-preview.js";
 import { UPSTREAM_PROCESS_RESERVE_WIDTH } from "./loom-design/canvas-process-artifacts.js";
@@ -270,7 +272,7 @@ export function getLoomServices(dataDir: string): LoomToolServices {
     const key = sanitizeSegment(spaceId) ?? "default";
     let store = workflowStores.get(key);
     if (!store) {
-      store = new LoomWorkflowStore(join(engineDataRoot, "workflows", key));
+      store = new LoomWorkflowStore(join(engineDataRoot, "workflows", key), { cipher });
       workflowStores.set(key, store);
     }
     return store;
@@ -347,8 +349,21 @@ export function getLoomServices(dataDir: string): LoomToolServices {
   return created;
 }
 
+const preDisposeHooks = new Set<() => void>();
+
+export function registerLoomServicesDisposeHook(hook: () => void): void {
+  preDisposeHooks.add(hook);
+}
+
 /** Disposes cached Loom tool services (SQLite handles, browser sessions, media bridge) on shutdown. */
 export async function disposeLoomServices(): Promise<void> {
+  for (const hook of preDisposeHooks) {
+    try {
+      hook();
+    } catch {
+      // Best-effort cleanup before closing stores
+    }
+  }
   const active = [...servicesByDataDir.values()];
   servicesByDataDir.clear();
   await Promise.allSettled(active.map((svc) => svc.dispose()));
@@ -411,6 +426,7 @@ export function findExistingCardIdByPath(
       const candidates = [
         typeof resource?.path === "string" ? resource.path : undefined,
         typeof rec.projectFilePath === "string" ? rec.projectFilePath : undefined,
+        typeof rec.timelineFilePath === "string" ? rec.timelineFilePath : undefined,
         typeof rec.file === "string" ? rec.file : undefined,
         typeof rec.filePath === "string" ? rec.filePath : undefined,
         typeof rec.sourcePath === "string" ? rec.sourcePath : undefined,
@@ -885,7 +901,7 @@ function buildUpsertCanvasOp(
   }
   if (options.kind === "webpage" || options.kind === "presentation") {
     const shouldReserveUpstreamCorridor =
-      options.reserveUpstreamCorridor !== false &&
+      options.reserveUpstreamCorridor === true &&
       options.status === "generating" &&
       !options.upstreamNodeId &&
       typeof options.x !== "number";
@@ -1134,8 +1150,14 @@ export async function precreateLoomCanvasCardForStream(
   const preview = asPreviewPayload(event.args, locale);
   if (!preview) return;
 
-  const cards = (ctx.state.precreatedCanvasCards ??= new Map());
-  const pendingMap = (ctx.state.pendingPrecreatePromises ??= new Map());
+  if (!ctx.state.precreatedCanvasCards) {
+    ctx.state.precreatedCanvasCards = new Map();
+  }
+  if (!ctx.state.pendingPrecreatePromises) {
+    ctx.state.pendingPrecreatePromises = new Map();
+  }
+  const cards = ctx.state.precreatedCanvasCards;
+  const pendingMap = ctx.state.pendingPrecreatePromises;
   if (cards.has(event.executionId) || pendingMap.has(event.executionId)) return;
 
   const promise = (async (): Promise<PrecreatedCanvasCard | undefined> => {
@@ -1192,6 +1214,39 @@ export async function streamLoomCanvasCardProgress(
   event: { executionId: string; name: string; args: Record<string, unknown> },
 ): Promise<void> {
   if (!ctx.state) return;
+  const chatDiagramMarkdown =
+    typeof event.args.chatDiagramMarkdown === "string" && event.args.chatDiagramMarkdown.trim()
+      ? event.args.chatDiagramMarkdown
+      : undefined;
+  const suppressesTransientProgress =
+    ctx.run.trigger === "routine" ||
+    ctx.run.trigger === "webhook" ||
+    isBackgroundRunTrigger(ctx.run.trigger) ||
+    (ctx.allowSilentEmptyRun && ctx.run.trigger === "follow_up");
+  if (
+    chatDiagramMarkdown &&
+    isStreamingDiagramBackendEnabled() &&
+    !ctx.scripted &&
+    !suppressesTransientProgress
+  ) {
+    const prior = ctx.state.reply.assembled.trimEnd();
+    const combinedText = prior ? `${prior}\n\n${chatDiagramMarkdown}` : chatDiagramMarkdown;
+    const safeCombined = redactSecrets(combinedText, ctx.secrets);
+    try {
+      await ctx.deps.events.append({
+        spaceId: ctx.run.spaceId,
+        threadId: ctx.thread.id,
+        botId: ctx.bot.id,
+        type: "thread.progress",
+        runId: ctx.runId,
+        payload: {
+          text: safeCombined,
+        },
+      });
+    } catch {
+      // Ephemeral preview write: ignore transient or superseded run-history write errors.
+    }
+  }
   const entry = ctx.state.precreatedCanvasCards?.get(event.executionId);
   if (!entry) return;
   const statusText =

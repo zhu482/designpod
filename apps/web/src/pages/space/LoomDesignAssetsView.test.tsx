@@ -15,6 +15,7 @@ vi.mock("../../lib/loom/loom-api-client", () => ({
   loomDesignSystemsApi: {
     list: vi.fn(),
     get: vi.fn(),
+    similar: vi.fn(),
     extract: vi.fn(),
     importMarkdown: vi.fn(),
     patch: vi.fn(),
@@ -56,6 +57,7 @@ const sampleDetail: DesignSystemAsset = {
   name: sampleSummary.name,
   description: sampleSummary.description,
   source: sampleSummary.source,
+  liveUrl: "https://example.com/",
   modality: "preset",
   density: "airy",
   confidence: 0.98,
@@ -199,6 +201,10 @@ describe("LoomDesignAssetsView", () => {
       ok: true,
       asset: sampleDetail,
     });
+    vi.mocked(loomDesignSystemsApi.similar).mockResolvedValue({
+      ok: true,
+      items: [],
+    });
     vi.mocked(loomDesignSystemsApi.importMarkdown).mockResolvedValue({
       ok: true,
       asset: { ...sampleDetail, id: "ds-imported-1", name: "Imported Studio", isPreset: false },
@@ -212,35 +218,38 @@ describe("LoomDesignAssetsView", () => {
     container.remove();
   });
 
-  it("renders Refero-style specimen cards, opens editorial detail view, and switches Preview/DESIGN.md", async () => {
+  it("opens unified detail modal with top-right Visit site icon, hides delete for presets, and switches Preview/Tokens/DESIGN.md", async () => {
     await act(async () => {
       root.render(<LoomDesignAssetsView />);
     });
     expect(container.textContent).toContain("Ethereal Mist & Sculpted Obsidian Studio");
     expect(container.textContent).toContain("Aa");
-    expect(container.textContent).not.toContain("设为默认");
 
     await act(async () => {
       findButtonByText(container, "Ethereal Mist & Sculpted Obsidian Studio").click();
     });
-    expect(container.textContent).toContain("Brand");
-    expect(container.textContent).toContain("Materials & Surface Craft");
-    expect(container.textContent).toContain("Components");
-    expect(container.textContent).not.toContain("设为项目默认");
-    expect(container.textContent).not.toContain("调色微调");
-    expect(container.querySelector('button[aria-label="Switch to dark preview"]')).toBeTruthy();
-    expect(container.querySelector('button[aria-label="Copy DESIGN.md"]')).toBeTruthy();
-    expect(container.querySelector('button[aria-label="Download DESIGN.md"]')).toBeTruthy();
-    expect(container.querySelector('button[aria-label="Delete design system"]')).toBeTruthy();
+
+    const dialog = document.body.querySelector('[role="dialog"]') as HTMLElement | null;
+    expect(dialog).toBeTruthy();
+    expect(dialog?.querySelector('button[aria-label="Visit live site: https://example.com/"]')).toBeTruthy();
+    expect(dialog?.querySelector('button[aria-label="Copy DESIGN.md"]')).toBeTruthy();
+    expect(dialog?.querySelector('button[aria-label="Download DESIGN.md"]')).toBeTruthy();
+    expect(dialog?.querySelector('button[aria-label="Delete design system"]')).toBeNull();
 
     await act(async () => {
-      findButtonByText(container, "DESIGN.md").click();
+      findButtonByText(dialog!, "Tokens").click();
     });
-    expect(container.textContent).toContain("Copy full DESIGN.md");
-    const pre = container.querySelector("pre");
+    expect(dialog?.textContent).toContain("Brand");
+    expect(dialog?.textContent).toContain("Materials & Surface Craft");
+    expect(dialog?.textContent).toContain("Components");
+    expect(dialog?.querySelector('button[aria-label="Switch to dark preview"]')).toBeTruthy();
+
+    await act(async () => {
+      findButtonByText(dialog!, "DESIGN.md").click();
+    });
+    expect(dialog?.textContent).toContain("Copy full DESIGN.md");
+    const pre = dialog?.querySelector("pre");
     expect(pre).toBeTruthy();
-    expect(pre?.className).not.toContain("max-h-");
-    expect(pre?.className).not.toContain("h-[420px]");
   });
 
   it("opens + 新建设计规范 modal and imports DESIGN.md", async () => {
@@ -315,7 +324,7 @@ describe("LoomDesignAssetsView", () => {
     expect(loomDesignSystemsApi.importMarkdown).toHaveBeenCalledTimes(1);
   });
 
-  it("preserves scroll position when opening detail view and returning via button or Escape", async () => {
+  it("keeps gallery scroll position untouched when opening detail modal and closing via button or Escape", async () => {
     const scrollHost = document.createElement("div");
     scrollHost.className = "rk-scroll";
     container.appendChild(scrollHost);
@@ -329,29 +338,37 @@ describe("LoomDesignAssetsView", () => {
       // Simulate user scrolling deep down the gallery
       scrollHost.scrollTop = 1480;
 
-      // Open detail view -> detail starts cleanly at top
+      // Open detail modal -> gallery stays mounted at the exact scroll position
       await act(async () => {
         findButtonByText(scrollHost, "Ethereal Mist & Sculpted Obsidian Studio").click();
       });
-      expect(scrollHost.textContent).toContain("Back to design system market");
-      expect(scrollHost.scrollTop).toBe(0);
-
-      // Click back button -> exact previous scrollTop is restored
-      await act(async () => {
-        findButtonByText(scrollHost, "Back to design system market").click();
-      });
+      const dialog = document.body.querySelector('[role="dialog"]') as HTMLElement | null;
+      expect(dialog).toBeTruthy();
+      expect(dialog?.querySelector('button[aria-label="Delete design system"]')).toBeNull();
       expect(scrollHost.scrollTop).toBe(1480);
 
-      // Scroll further, reopen detail, and return via Escape key
+      // Click close button -> modal closes and scrollTop remains unchanged
+      await act(async () => {
+        const closeBtn = dialog?.querySelector<HTMLButtonElement>(
+          'button[aria-label="Close details (Esc)"]',
+        );
+        closeBtn?.click();
+      });
+      expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+      expect(scrollHost.scrollTop).toBe(1480);
+
+      // Reopen modal and close via Escape key
       scrollHost.scrollTop = 2640;
       await act(async () => {
         findButtonByText(scrollHost, "Ethereal Mist & Sculpted Obsidian Studio").click();
       });
-      expect(scrollHost.scrollTop).toBe(0);
+      expect(document.body.querySelector('[role="dialog"]')).toBeTruthy();
+      expect(scrollHost.scrollTop).toBe(2640);
 
       await act(async () => {
         window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       });
+      expect(document.body.querySelector('[role="dialog"]')).toBeNull();
       expect(scrollHost.scrollTop).toBe(2640);
     } finally {
       act(() => {

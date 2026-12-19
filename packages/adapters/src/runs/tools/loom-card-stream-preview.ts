@@ -1,3 +1,4 @@
+import { normalizeDiagramSpec, parseStreamingDiagramSpec } from "@designpod/core/diagram";
 import { pickLoomText } from "@designpod/studio-engine";
 
 export interface StreamableLoomCardPreview {
@@ -84,8 +85,6 @@ export function defaultGeneratingStatusText(kind: string, locale?: string | null
       return pickLoomText(locale, "正在准备音频素材…", "Preparing audio…");
     case "clip":
       return pickLoomText(locale, "正在整理剪辑工程…", "Preparing video timeline…");
-    case "note":
-    case "document":
     default:
       return pickLoomText(locale, "正在撰写文档…", "Writing document…");
   }
@@ -125,11 +124,7 @@ function unwrapStreamToolCall(
     return { name: toolName, args: partialArgs, rawJson: rawArgsJson };
   }
   const innerName = trimmedString(partialArgs.name);
-  if (
-    !innerName ||
-    !innerName.startsWith("loom_") ||
-    !isJsonStringPropClosed(rawArgsJson, "name")
-  ) {
+  if (!innerName?.startsWith("loom_") || !isJsonStringPropClosed(rawArgsJson, "name")) {
     return null;
   }
   if (!isObjectRecord(partialArgs.arguments)) return null;
@@ -148,6 +143,7 @@ function unwrapStreamToolCall(
 export interface StreamableLoomCardDelta {
   readonly statusText?: string;
   readonly partialText?: string;
+  readonly chatDiagramMarkdown?: string;
   readonly partialTableData?: {
     readonly columns: readonly string[];
     readonly rows: readonly (readonly string[])[];
@@ -428,6 +424,63 @@ export function extractStreamingLoomCardDelta(
     };
   }
 
+  if (name === "loom_whiteboard" && args.action === "draw") {
+    const title = trimmedString(args.title);
+    let spec = args.diagram ? normalizeDiagramSpec(args.diagram) : null;
+    if (!spec && args.mindmap) {
+      spec = normalizeDiagramSpec({
+        type: "tree",
+        ...(title ? { title } : {}),
+        root: args.mindmap,
+      });
+    }
+    if (!spec && (Array.isArray(args.nodes) || args.root)) {
+      spec = normalizeDiagramSpec({
+        ...(typeof args.diagram_type === "string" ? { type: args.diagram_type } : {}),
+        ...(typeof args.type === "string" ? { type: args.type } : {}),
+        ...(title ? { title } : {}),
+        ...(Array.isArray(args.groups) ? { groups: args.groups } : {}),
+        ...(Array.isArray(args.nodes) ? { nodes: args.nodes } : {}),
+        ...(Array.isArray(args.edges) ? { edges: args.edges } : {}),
+        ...(args.root ? { root: args.root } : {}),
+      });
+    }
+    if (!spec) {
+      const diagramKeyMatch = unwrapped.rawJson.match(/"(?:diagram|mindmap)"\s*:\s*/);
+      if (diagramKeyMatch && diagramKeyMatch.index !== undefined) {
+        const slice = unwrapped.rawJson.slice(diagramKeyMatch.index + diagramKeyMatch[0].length);
+        spec = parseStreamingDiagramSpec(slice);
+      }
+    }
+    if (!spec) return null;
+    const withTitle = title && !spec.title ? { ...spec, title } : spec;
+    const countTreeNodes = (node: {
+      readonly children: readonly { readonly children: readonly unknown[] }[];
+    }): number => {
+      let total = 1;
+      for (const child of node.children) {
+        total += countTreeNodes(child as typeof node);
+      }
+      return total;
+    };
+    const nodeCount =
+      withTitle.type === "tree" && withTitle.root
+        ? countTreeNodes(withTitle.root)
+        : withTitle.nodes.length;
+    const edgeCount = withTitle.edges.length;
+    if (nodeCount <= 0) return null;
+    const serialized = JSON.stringify(withTitle);
+    return {
+      statusText: pickLoomText(
+        locale,
+        `正在绘制白板（${nodeCount} 节点${edgeCount > 0 ? `，${edgeCount} 连线` : ""}）…`,
+        `Drawing whiteboard (${nodeCount} nodes${edgeCount > 0 ? `, ${edgeCount} edges` : ""})…`,
+      ),
+      chatDiagramMarkdown: `\`\`\`diagram\n${serialized}\n\`\`\``,
+      charsGenerated: nodeCount * 1000 + edgeCount * 100 + serialized.length,
+    };
+  }
+
   if (name === "loom_storyboard" && args.action === "create") {
     const shots = Array.isArray(args.shots) ? args.shots.length : 0;
     if (shots <= 0) return null;
@@ -460,11 +513,13 @@ export function extractStreamableLoomCardPreview(
     if (args.add_to_canvas === false) return null;
     const path = trimmedString(args.path) ?? trimmedString(args.file_path);
     const pathClosed = Boolean(
-      path && (isJsonStringPropClosed(rawJson, "path") || isJsonStringPropClosed(rawJson, "file_path")),
+      path &&
+        (isJsonStringPropClosed(rawJson, "path") || isJsonStringPropClosed(rawJson, "file_path")),
     );
     const titleClosed =
       isJsonStringPropClosed(rawJson, "card_title") || isJsonStringPropClosed(rawJson, "title");
-    const textStarted = hasJsonPropStarted(rawJson, "text") || hasJsonPropStarted(rawJson, "content");
+    const textStarted =
+      hasJsonPropStarted(rawJson, "text") || hasJsonPropStarted(rawJson, "content");
     const partialText =
       typeof args.text === "string"
         ? args.text

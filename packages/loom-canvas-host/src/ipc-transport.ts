@@ -363,20 +363,33 @@ export function createIpcCanvasTransport(
         }
       }
 
-      if (cleanPath.startsWith("/media/edit/")) {
-        return jsonResponse(
-          {
-            ok: false,
-            error: {
-              code: "STAGE_4_PENDING",
-              message: stage4PendingMessage,
+      const cancelMediaMatch = cleanPath.match(/^\/media\/tasks\/([^/]+)\/cancel$/);
+      if (cancelMediaMatch && method === "POST") {
+        if (!backend.cancelMediaTask) {
+          return jsonResponse(
+            { ok: false, error: { code: "NOT_IMPLEMENTED", message: "Cancel not supported" } },
+            501,
+          );
+        }
+        try {
+          const taskId = decodeURIComponent(cancelMediaMatch[1] ?? "");
+          const result = await backend.cancelMediaTask({ agentId, taskId });
+          return jsonResponse(toJsonValue(result), 200);
+        } catch (error) {
+          return jsonResponse(
+            {
+              ok: false,
+              error: {
+                code: "MEDIA_CANCEL_FAILED",
+                message: error instanceof Error ? error.message : String(error),
+              },
             },
-          },
-          400,
-        );
+            400,
+          );
+        }
       }
 
-      if (cleanPath.startsWith("/media/tasks")) {
+      if (cleanPath === "/media/tasks" && method === "GET") {
         if (!backend.listMediaTasks) {
           return jsonResponse({ ok: true, tasks: [] });
         }
