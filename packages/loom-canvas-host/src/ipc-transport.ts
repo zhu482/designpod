@@ -408,6 +408,57 @@ export function createIpcCanvasTransport(
         return jsonResponse({ ok: true, tasks: result.tasks.map((task) => toJsonValue(task)) });
       }
 
+      if (cleanPath === "/video/bake-html" && method === "POST") {
+        if (!backend.bakeHtmlVideo) {
+          return jsonResponse(
+            {
+              ok: false,
+              error: {
+                code: "NOT_IMPLEMENTED",
+                message: pickLocaleText(
+                  locale,
+                  "当前环境暂不支持网页自动渲染为视频",
+                  "HTML-to-video baking is unavailable in this host",
+                ),
+              },
+            },
+            501,
+          );
+        }
+        const body = parseJsonBody(init?.body);
+        const htmlPath = typeof body?.htmlPath === "string" ? body.htmlPath.trim() : "";
+        if (!htmlPath) {
+          return jsonResponse(
+            { ok: false, error: { code: "INVALID_INPUT", message: "htmlPath is required" } },
+            400,
+          );
+        }
+        try {
+          const result = await backend.bakeHtmlVideo({
+            agentId,
+            htmlPath,
+            ...(typeof body?.durationSec === "number" ? { durationSec: body.durationSec } : {}),
+            ...(typeof body?.fps === "number" ? { fps: body.fps } : {}),
+            ...(typeof body?.width === "number" ? { width: body.width } : {}),
+            ...(typeof body?.height === "number" ? { height: body.height } : {}),
+            ...(typeof body?.transparent === "boolean" ? { transparent: body.transparent } : {}),
+            ...(init?.signal ? { signal: init.signal } : {}),
+          });
+          return jsonResponse(toJsonValue(result));
+        } catch (err) {
+          return jsonResponse(
+            {
+              ok: false,
+              error: {
+                code: "BAKE_HTML_FAILED",
+                message: err instanceof Error ? err.message : String(err),
+              },
+            },
+            500,
+          );
+        }
+      }
+
       if (cleanPath === "/system/open-external" && method === "POST") {
         const body = parseJsonBody(init?.body);
         const url = typeof body?.url === "string" ? body.url : "";

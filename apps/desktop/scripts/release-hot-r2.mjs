@@ -12,6 +12,7 @@ import fs from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { parse } from "yaml";
 import { buildSlimServerEntrypoints } from "../../../scripts/build-server.mjs";
 
 const desktopRoot = path.resolve(import.meta.dirname, "..");
@@ -46,6 +47,58 @@ const ENTRYPOINTS = {
 };
 
 const SKIP_STATIC_AT_RUNTIME = /\.map$|\.d\.[cm]?ts$/;
+const SEMVER_RE = /^(\d+)\.(\d+)\.(\d+)$/;
+
+function compareSemver(a, b) {
+  const ma = typeof a === "string" ? SEMVER_RE.exec(a.trim()) : null;
+  const mb = typeof b === "string" ? SEMVER_RE.exec(b.trim()) : null;
+  if (!ma || !mb) return null;
+  for (let i = 1; i <= 3; i++) {
+    const na = Number(ma[i]);
+    const nb = Number(mb[i]);
+    if (na < nb) return -1;
+    if (na > nb) return 1;
+  }
+  return 0;
+}
+
+async function assertHotVersionNotBehindShellFeed(hotVersion) {
+  const shellFeedUrl = `${feedUrl}/latest-mac.yml?t=${Date.now()}`;
+  let response;
+  try {
+    response = await fetch(shellFeedUrl);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    if (!dryRun) {
+      throw new Error(
+        `Could not check live shell feed (${shellFeedUrl}) before publishing hot update: ${detail}`,
+      );
+    }
+    process.stderr.write(
+      `[release-hot-r2] Warning: could not check live shell feed (${shellFeedUrl}) during dry run: ${detail}\n`,
+    );
+    return;
+  }
+  if (response.status === 404) return;
+  if (!response.ok) {
+    if (!dryRun) {
+      throw new Error(
+        `Could not check live shell feed (${shellFeedUrl}) before publishing hot update: HTTP ${response.status}`,
+      );
+    }
+    process.stderr.write(
+      `[release-hot-r2] Warning: live shell feed check returned HTTP ${response.status} during dry run.\n`,
+    );
+    return;
+  }
+  const liveShell = parse(await response.text());
+  const cmp = compareSemver(hotVersion, liveShell?.version);
+  if (cmp !== null && cmp < 0) {
+    throw new Error(
+      `Refusing to publish hot update v${hotVersion}: it is behind live shell feed v${liveShell.version} (${feedUrl}/latest-mac.yml).`,
+    );
+  }
+}
 
 function extractPublicKeyPem() {
   const source = fs.readFileSync(publicKeySourcePath, "utf8");
@@ -183,6 +236,17 @@ function verifyHotStage(stageDir, baseServerDir, stagedEntrypoints) {
 
 const version = JSON.parse(fs.readFileSync(pkgPath, "utf8")).version;
 const minShellVersion = minShellArg || version;
+
+const versionVsMinShell = compareSemver(version, minShellVersion);
+if (versionVsMinShell === null) {
+  throw new Error(
+    `Invalid semver version or minShellVersion (version=${String(version)}, minShellVersion=${String(minShellVersion)}). Expected X.Y.Z.`,
+  );
+}
+if (versionVsMinShell < 0) {
+  throw new Error(`Hot-update version v${version} must be >= minShellVersion v${minShellVersion}.`);
+}
+await assertHotVersionNotBehindShellFeed(version);
 
 if (!fs.existsSync(privateKeyPath)) {
   throw new Error(

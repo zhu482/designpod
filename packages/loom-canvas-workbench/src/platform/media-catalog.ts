@@ -1,3 +1,4 @@
+import type { LoomMediaSpeechCapability } from "@designpod/canvas-contracts/ipc";
 import { useEffect, useSyncExternalStore } from "react";
 import { cr } from "../locales/canvas-remainder";
 import { platformFetch } from "./api-base";
@@ -29,6 +30,7 @@ type Catalog = {
   image?: CanvasMediaModel[];
   video?: CanvasMediaModel[];
   music?: CanvasMediaModel[];
+  speech?: LoomMediaSpeechCapability;
   providers?: Array<{ id: string; label?: string; integrated?: boolean; capabilities?: string[] }>;
 };
 type Config = {
@@ -51,6 +53,7 @@ export type CanvasMediaSnapshot = {
   image: CanvasMediaModel[];
   video: CanvasMediaModel[];
   music?: CanvasMediaModel[];
+  speech?: LoomMediaSpeechCapability;
   ready: boolean;
 };
 
@@ -190,6 +193,7 @@ export function configuredCanvasModels(
     ],
     video: videos,
     music,
+    ...(catalog.speech ? { speech: catalog.speech } : {}),
     ready: true,
     ...(catalog.aspects ? { aspects: catalog.aspects } : {}),
     ...(catalog.videoLengthsSec ? { videoLengthsSec: catalog.videoLengthsSec } : {}),

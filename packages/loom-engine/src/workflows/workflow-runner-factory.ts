@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
 import { computeMoodboardPlacement } from "@designpod/canvas-contracts/canvas-layout";
+import { findCanvasWorkflowMappedCardId } from "@designpod/canvas-contracts/workflow-graph";
 import { getSharedLoomBrowserService } from "../browser/agent-browser-service.js";
 import type { LoomCanvasStore } from "../canvas-store.js";
 import { imageSizeOfBytes } from "../image-size.js";
@@ -13,6 +14,7 @@ import { createLoomMcpServer } from "../mcp-server.js";
 import type { LoomNotificationChannelStore } from "../notification-channels.js";
 import { deliverToNotificationChannel } from "../notification-channels.js";
 import type { LoomPersonalAssetStore } from "../personal-assets-store.js";
+import { readWorkflowCanvasCards, readWorkflowCanvasContext } from "./runner/canvas-readers.js";
 import { LoomWorkflowRunner } from "./runner/engine.js";
 import type { LoomWorkflowRunnerDeps } from "./runner/types.js";
 import type { LoomWorkflowStore } from "./workflow-store.js";
@@ -84,6 +86,8 @@ export interface LoomWorkflowRuntimeHost {
   readonly onAssetSaved?: ((asset: unknown) => void) | undefined;
   readonly notificationFetch?: typeof fetch | undefined;
   readonly onRunCancelled?: ((runId: string) => void) | undefined;
+  readonly onRunUpdated?: LoomWorkflowRunnerDeps["onRunUpdated"] | undefined;
+  readonly onRunEvent?: LoomWorkflowRunnerDeps["onRunEvent"] | undefined;
 }
 
 async function waitWithSignal(ms: number, signal?: AbortSignal): Promise<void> {
@@ -110,85 +114,25 @@ export function createLoomWorkflowRunner(host: LoomWorkflowRuntimeHost): LoomWor
   const defaultAgent = sanitizeWorkflowSegment(host.defaultAgentId) ?? "default";
   const getLocale = () => host.getLocale?.();
 
-  const defaultReadCanvasContext: NonNullable<LoomWorkflowRunnerDeps["readCanvasContext"]> = async (
+  const defaultReadCanvasContext: NonNullable<LoomWorkflowRunnerDeps["readCanvasContext"]> = (
     ctxInput,
-  ) => {
-    const cleanAgent = sanitizeWorkflowSegment(ctxInput.agentId) ?? defaultAgent;
-    const compositeKey = `${host.spaceKey}::${cleanAgent}`;
-    const snap = await host.canvasStore
-      .getCanvasState(compositeKey, ctxInput.projectId)
-      .catch(() => null);
-    const state = snap?.state ?? {};
-    const locale = getLocale();
-    const lines: string[] = [];
+  ) =>
+    readWorkflowCanvasContext({
+      canvasStore: host.canvasStore,
+      compositeKey: `${host.spaceKey}::${sanitizeWorkflowSegment(ctxInput.agentId) ?? defaultAgent}`,
+      projectId: ctxInput.projectId,
+      locale: getLocale(),
+    });
 
-    const basicNodes = Array.isArray(state.workbenchBasicNodes)
-      ? (state.workbenchBasicNodes as Array<Record<string, unknown>>)
-      : [];
-    for (const node of basicNodes.slice(0, 12)) {
-      if (!isPlainRecord(node)) continue;
-      const kindLabel = typeof node.kind === "string" && node.kind ? node.kind : "card";
-      const label =
-        (typeof node.title === "string" && node.title.trim()) ||
-        pickLoomText(locale, `画布${kindLabel}卡`, `Canvas ${kindLabel} card`);
-      const snippet =
-        typeof node.text === "string" && node.text.trim()
-          ? node.text.trim().slice(0, 160)
-          : typeof node.projectFilePath === "string" && node.projectFilePath.trim()
-            ? pickLoomText(
-                locale,
-                `文件：${node.projectFilePath.trim()}`,
-                `File: ${node.projectFilePath.trim()}`,
-              )
-            : "";
-      lines.push(`- [${kindLabel}] ${label}${snippet ? `: ${snippet}` : ""}`);
-    }
-
-    const wbImages = Array.isArray(state.workbenchImages)
-      ? (state.workbenchImages as Array<Record<string, unknown>>)
-      : [];
-    for (const img of wbImages.slice(0, 8)) {
-      if (!isPlainRecord(img)) continue;
-      const name =
-        (typeof img.name === "string" && img.name.trim()) ||
-        pickLoomText(locale, "画布图片", "Canvas image");
-      const prompt = typeof img.prompt === "string" ? img.prompt.trim().slice(0, 120) : "";
-      const filePath = typeof img.path === "string" ? img.path.trim() : "";
-      const detail = [
-        prompt,
-        filePath ? pickLoomText(locale, `文件：${filePath}`, `File: ${filePath}`) : "",
-      ]
-        .filter(Boolean)
-        .join(" · ");
-      lines.push(`- [image] ${name}${detail ? `: ${detail}` : ""}`);
-    }
-
-    const rawNodes = lines.length === 0 && Array.isArray(state.nodes) ? state.nodes : [];
-    for (const rawNode of rawNodes.slice(0, 15)) {
-      if (!isPlainRecord(rawNode)) continue;
-      const data = isPlainRecord(rawNode.data) ? rawNode.data : null;
-      const label =
-        (typeof data?.title === "string" && data.title.trim()) ||
-        (typeof data?.label === "string" && data.label.trim()) ||
-        (typeof rawNode.type === "string"
-          ? rawNode.type
-          : pickLoomText(locale, "画布卡片", "Canvas card"));
-      const kindLabel =
-        (typeof data?.kind === "string" && data.kind) ||
-        (typeof rawNode.type === "string" && rawNode.type) ||
-        "card";
-      const snippet =
-        typeof data?.text === "string" && data.text.trim()
-          ? data.text.trim().slice(0, 140)
-          : typeof data?.content === "string" && data.content.trim()
-            ? data.content.trim().slice(0, 140)
-            : typeof data?.path === "string" && data.path.trim()
-              ? pickLoomText(locale, `文件：${data.path.trim()}`, `File: ${data.path.trim()}`)
-              : "";
-      lines.push(`- [${kindLabel}] ${label}${snippet ? `: ${snippet}` : ""}`);
-    }
-    return lines.length > 0 ? lines.join("\n") : null;
-  };
+  const defaultReadCanvasCards: NonNullable<LoomWorkflowRunnerDeps["readCanvasCards"]> = (
+    ctxInput,
+  ) =>
+    readWorkflowCanvasCards({
+      canvasStore: host.canvasStore,
+      compositeKey: `${host.spaceKey}::${sanitizeWorkflowSegment(ctxInput.agentId) ?? defaultAgent}`,
+      projectId: ctxInput.projectId,
+      cardIds: ctxInput.cardIds,
+    });
 
   const defaultGenerateMedia: NonNullable<LoomWorkflowRunnerDeps["generateMedia"]> = async (
     input,
@@ -365,6 +309,15 @@ export function createLoomWorkflowRunner(host: LoomWorkflowRuntimeHost): LoomWor
       const patchRealCanvasCard = async (retry: boolean): Promise<void> => {
         const snap = await host.canvasStore.getCanvasState(compositeKey, input.projectId);
         const state = snap.state ?? {};
+        const existingFlowCardId = findCanvasWorkflowMappedCardId(state, {
+          workflowId: input.workflowId,
+          runId: input.runId,
+          nodeId: input.nodeId,
+        });
+        if (existingFlowCardId) {
+          cardId = existingFlowCardId;
+          return;
+        }
         const existingImages = Array.isArray(state.workbenchImages)
           ? (state.workbenchImages as Array<Record<string, unknown>>)
           : [];
@@ -920,7 +873,10 @@ export function createLoomWorkflowRunner(host: LoomWorkflowRuntimeHost): LoomWor
       }
     },
     executeCanvasOp: host.executeCanvasOpOverride ?? defaultExecuteCanvasOp,
+    readCanvasCards: defaultReadCanvasCards,
     ...(host.onRunCancelled ? { onRunCancelled: host.onRunCancelled } : {}),
+    ...(host.onRunUpdated ? { onRunUpdated: host.onRunUpdated } : {}),
+    ...(host.onRunEvent ? { onRunEvent: host.onRunEvent } : {}),
     sendWebhook:
       host.sendWebhookOverride ??
       (async (input) => {

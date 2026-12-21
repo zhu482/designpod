@@ -1,14 +1,6 @@
-import type {
-  ReportStoryboardRequirements,
-  StoryboardAsset,
-  StoryboardAssetRef,
-} from "@designpod/canvas-contracts";
+import type { StoryboardAsset, StoryboardAssetRef } from "@designpod/canvas-contracts";
+import { sc } from "../locales/storyboard-card-copy";
 import type { StoryboardCameraMovement, StoryboardShotSize } from "../locales/storyboard-enums";
-import { storyboardAssetDescription, storyboardReferenceContext } from "./storyboard-assets";
-
-export type { StoryboardCameraMovement, StoryboardShotSize };
-
-import { buildStoryboardShotPromptLocalized, sc } from "../locales/storyboard-card-copy";
 import {
   CAMERA_MOVEMENT_STATIC,
   SHOT_SIZE_MEDIUM,
@@ -22,6 +14,8 @@ import {
   VIDEO_CAMERA_SPEEDS,
   videoCameraMoveSummary,
 } from "./video-camera-move";
+
+export type { StoryboardCameraMovement, StoryboardShotSize };
 
 export type StoryboardAspectRatio = "16:9" | "9:16" | "1:1" | "4:3" | "3:4";
 export type StoryboardReferenceRole = "character" | "scene" | "style" | "prop";
@@ -297,11 +291,20 @@ export function removeStoryboardShot(plan: StoryboardPlan, shotId: string): Stor
   return { ...plan, shots: plan.shots.filter((shot) => shot.id !== shotId) };
 }
 
-export function buildStoryboardShotPrompt(plan: StoryboardPlan, shot: StoryboardShot): string {
-  return buildStoryboardShotPromptLocalized(plan, shot);
+function legacyStoryboardReferenceText(shot: StoryboardShot, assets: StoryboardAsset[]): string {
+  const names: string[] = [];
+  for (const ref of shot.characters || []) {
+    const asset = assets.find((item) => item.id === ref.assetId);
+    if (asset?.name) names.push(asset.name);
+  }
+  if (shot.scene) {
+    const scene = assets.find((item) => item.id === shot.scene?.assetId);
+    if (scene?.name) names.push(scene.name);
+  }
+  return names.length ? names.join(", ") : "";
 }
 
-/** Turn an editable storyboard into plain context that downstream cards can consume. */
+/** Turn a legacy saved storyboard into plain context that downstream cards can consume. */
 export function storyboardPlanToText(plan: StoryboardPlan): string {
   const copy = sc();
   return [
@@ -316,7 +319,7 @@ export function storyboardPlanToText(plan: StoryboardPlan): string {
           shot.durationSec,
         ),
         shot.description.trim() || copy.descriptionPending,
-        storyboardReferenceContext(shot, plan.assets || []),
+        legacyStoryboardReferenceText(shot, plan.assets || []),
         shot.lighting?.trim() ? copy.lightingLine(shot.lighting.trim()) : "",
         shot.dialogue.trim() ? copy.dialogueLine(shot.dialogue.trim()) : "",
         shot.sound?.trim() ? copy.soundLine(shot.sound.trim()) : "",
@@ -333,54 +336,6 @@ const CAMERA_MOVEMENTS = STORYBOARD_CAMERA_MOVEMENTS;
 
 function isOneOf<T extends string>(value: unknown, options: readonly T[]): value is T {
   return typeof value === "string" && options.includes(value as T);
-}
-
-/** Build a strict, attachment-driven task for the host Agent. */
-export function buildStoryboardGenerationPrompt(
-  plan: StoryboardPlan,
-  supplemental = "",
-  generationType: StoryboardGenerationType = "general",
-  assets: StoryboardAsset[] = [],
-  requirements?: ReportStoryboardRequirements,
-): string {
-  const copy = sc();
-  const requestedAspectRatio = generationType === "short-drama" ? "9:16" : plan.aspectRatio;
-  const prompt = [
-    copy.readBrief,
-    ...(generationType === "short-drama" ? [copy.shortDramaSkill] : []),
-    copy.requirementsLabel,
-    requirements
-      ? copy.reqTier(requirements.tier, requirements.shotCount, requirements.totalDurationSec)
-      : generationType === "short-drama"
-        ? copy.reqShortDrama
-        : copy.reqGeneral,
-    copy.req2,
-    copy.req3,
-    copy.req4,
-    copy.req5(requestedAspectRatio),
-    copy.shotSizeEnumLine,
-    copy.cameraEnumLine,
-    requirements ? copy.req8Strict : copy.req8,
-    copy.req9,
-    copy.existingAssets(
-      JSON.stringify(
-        assets.map((asset) => ({
-          kind: asset.kind,
-          name: asset.name,
-          description: storyboardAssetDescription(
-            asset,
-            asset.activeVariantId || asset.variants[0]?.id || "",
-          ),
-        })),
-      ),
-    ),
-    copy.jsonOnly,
-    copy.jsonExample,
-  ];
-  if (supplemental.trim()) {
-    prompt.splice(1, 0, copy.userSupplemental(supplemental.trim()));
-  }
-  return prompt.join("\n");
 }
 
 // The daemon and canvas share the same result parser.

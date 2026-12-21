@@ -1,5 +1,6 @@
 [
   ".agents/skills/pr-watch/pr-digest.test.ts",
+  "apps/api/src/loom/loom-bake-html-route.test.ts",
   "infra/sandboxes/supervisor/src/computer-spec.test.ts",
   "infra/sandboxes/supervisor/src/egress-probe.test.ts",
   "infra/sandboxes/supervisor/src/focus-or-launch.test.ts",
@@ -14,6 +15,7 @@
   "packages/adapters/src/storage/workspace-save-policy.test.ts",
   "packages/core/src/node/desktop-runtime.test.ts",
   "packages/logging/src/redaction.test.ts",
+  "packages/loom-engine/src/video/code-video-renderer.test.ts",
   "packages/loom-engine/src/web-design/deck-audit.test.ts",
   "packages/testkit/src/evals/cli.test.ts",
   "packages/testkit/src/evals/compare.test.ts",

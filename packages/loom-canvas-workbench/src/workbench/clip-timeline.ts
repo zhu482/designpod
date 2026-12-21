@@ -10,6 +10,12 @@ export type CanvasTimelineClip = {
   path: string;
   mimeType: string;
   sourceNodeId?: string;
+  /** Individual member id when synced from an image group. */
+  sourceMemberId?: string;
+  /** Originating HTML workspace path when baked from a webpage / motion card. */
+  sourceHtmlPath?: string;
+  /** Signature of the last baked HTML source (path + updatedAt) for live re-bake detection. */
+  bakedSourceSignature?: string;
   /** Position on the composition timeline, in seconds. */
   start: number;
   /** In-point inside the source media, in seconds. Images always use zero. */
@@ -375,4 +381,132 @@ export function editClipGesture(
   )
     snap = undefined;
   return { timeline: next, snap };
+}
+
+export interface TimelineLinkedMediaInput {
+  kind: CanvasClipMediaKind;
+  name: string;
+  path: string;
+  mimeType: string;
+  sourceNodeId: string;
+  sourceMemberId?: string;
+}
+
+export function timelineSourceSyncKey(item: {
+  sourceNodeId?: string;
+  sourceMemberId?: string;
+}): string | null {
+  const key = item.sourceMemberId?.trim() || item.sourceNodeId?.trim();
+  return key || null;
+}
+
+/**
+ * Reconciles a canvas timeline card against its currently wired upstream media attachments:
+ * - Preserves clips when their source card updates its output path (hot-swapping in place so
+ *   position, duration, split slices, volume, and playbackRate survive v1 -> v2 updates).
+ * - Keeps baked HTML clips intact while their originating HTML sourceNodeId remains wired.
+ * - Removes clips only when their originating sourceNodeId/sourceMemberId is disconnected.
+ * - Appends newly wired attachments that are not yet represented on the timeline.
+ */
+export function syncTimelineWithLinkedAttachments(
+  timeline: CanvasClipTimeline,
+  mediaInputs: readonly TimelineLinkedMediaInput[],
+  options?: {
+    connectedHtmlSourceIds?: ReadonlySet<string>;
+    createId?: () => string;
+  },
+): { timeline: CanvasClipTimeline; changed: boolean } {
+  const createId =
+    options?.createId ??
+    (() => `clip-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
+  const htmlIds = options?.connectedHtmlSourceIds ?? new Set<string>();
+
+  const bySyncKey = new Map<string, TimelineLinkedMediaInput>();
+  for (const input of mediaInputs) {
+    const syncKey = timelineSourceSyncKey(input);
+    if (syncKey && !bySyncKey.has(syncKey)) {
+      bySyncKey.set(syncKey, input);
+    }
+  }
+
+  let changed = false;
+  const matchedKeys = new Set<string>();
+  const keptClips: CanvasTimelineClip[] = [];
+
+  for (const clip of timeline.clips) {
+    const clipKey = timelineSourceSyncKey(clip);
+    if (!clipKey) {
+      keptClips.push(clip);
+      continue;
+    }
+
+    // HTML-baked clips are managed by the bake pipeline while their source page stays connected.
+    if (clip.sourceHtmlPath) {
+      if (htmlIds.has(clipKey) || (clip.sourceNodeId && htmlIds.has(clip.sourceNodeId))) {
+        keptClips.push(clip);
+      } else {
+        changed = true;
+      }
+      continue;
+    }
+
+    const incoming = bySyncKey.get(clipKey);
+    if (!incoming) {
+      changed = true;
+      continue;
+    }
+
+    matchedKeys.add(clipKey);
+    const pathChanged = clip.path !== incoming.path;
+    const kindChanged = clip.kind !== incoming.kind;
+    const metaChanged =
+      pathChanged ||
+      kindChanged ||
+      clip.mimeType !== incoming.mimeType ||
+      clip.name !== incoming.name ||
+      clip.sourceNodeId !== incoming.sourceNodeId ||
+      clip.sourceMemberId !== incoming.sourceMemberId;
+
+    if (!metaChanged) {
+      keptClips.push(clip);
+      continue;
+    }
+
+    changed = true;
+    const nextClip: CanvasTimelineClip = {
+      ...clip,
+      kind: incoming.kind,
+      name: incoming.name,
+      path: incoming.path,
+      mimeType: incoming.mimeType,
+      sourceNodeId: incoming.sourceNodeId,
+      ...(incoming.sourceMemberId ? { sourceMemberId: incoming.sourceMemberId } : {}),
+      // Reset sourceDuration on path/kind change so metadata duration re-probes cleanly.
+      ...(pathChanged || kindChanged ? { sourceDuration: undefined } : {}),
+      // Switching to an image always uses sourceIn = 0.
+      ...(incoming.kind === "image" ? { sourceIn: 0 } : {}),
+    };
+    keptClips.push(nextClip);
+  }
+
+  let next: CanvasClipTimeline = changed ? { ...timeline, clips: keptClips } : timeline;
+
+  for (const input of mediaInputs) {
+    const syncKey = timelineSourceSyncKey(input);
+    if (!syncKey || matchedKeys.has(syncKey)) continue;
+    matchedKeys.add(syncKey);
+    next = appendClip(next, {
+      id: createId(),
+      kind: input.kind,
+      name: input.name,
+      path: input.path,
+      mimeType: input.mimeType,
+      sourceNodeId: input.sourceNodeId,
+      ...(input.sourceMemberId ? { sourceMemberId: input.sourceMemberId } : {}),
+      duration: input.kind === "image" ? CLIP_DEFAULT_IMAGE_DURATION : CLIP_DEFAULT_MEDIA_DURATION,
+    });
+    changed = true;
+  }
+
+  return { timeline: next, changed };
 }

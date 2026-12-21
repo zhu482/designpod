@@ -18,6 +18,10 @@ export type CanvasLinkedAttachment = {
   mimeType: string;
   /** The edge source that contributed this attachment. */
   sourceNodeId: string;
+  /** Individual member node id when resolved from a multi-item group. */
+  sourceMemberId?: string;
+  /** Upstream card revision timestamp when known (used to trigger live re-sync / HTML re-bake). */
+  sourceUpdatedAt?: string | number;
   /** Original image dimensions, used by downstream media nodes to follow the source ratio. */
   naturalWidth?: number;
   naturalHeight?: number;
@@ -57,6 +61,7 @@ type BasicArtifactSource = {
   sourceMime?: string;
   tableData?: CanvasTableData;
   artifactFormat?: "html" | "presentation";
+  updatedAt?: string | number;
 };
 
 type ImageArtifactSource = {
@@ -356,7 +361,18 @@ export function resolveCanvasSourceAttachments(args: {
         },
       ];
     const resolved = members.flat();
-    return [...new Map(resolved.map((item) => [item.path, { ...item, sourceNodeId }])).values()];
+    return [
+      ...new Map(
+        resolved.map((item) => [
+          item.path,
+          {
+            ...item,
+            sourceMemberId: item.sourceMemberId ?? item.sourceNodeId,
+            sourceNodeId,
+          },
+        ]),
+      ).values(),
+    ];
   }
   const basic = basicNodes.find((node) => node.id === sourceNodeId);
   if (basic) {
@@ -422,6 +438,7 @@ export function resolveCanvasSourceAttachments(args: {
         size: 0,
         mimeType: basicMime(basic, path),
         sourceNodeId,
+        ...(basic.updatedAt !== undefined ? { sourceUpdatedAt: basic.updatedAt } : {}),
         ...(content ? { content } : {}),
       },
     ];
@@ -442,6 +459,7 @@ export function resolveCanvasSourceAttachments(args: {
       size: 0,
       mimeType: imageMime(image.path),
       sourceNodeId,
+      ...(image.id !== sourceNodeId ? { sourceMemberId: image.id } : {}),
       ...(image.naturalWidth ? { naturalWidth: image.naturalWidth } : {}),
       ...(image.naturalHeight ? { naturalHeight: image.naturalHeight } : {}),
     });

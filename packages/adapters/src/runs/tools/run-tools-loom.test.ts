@@ -300,18 +300,6 @@ describe("loomToolHandlers canvas schema alignment", () => {
       status: "generating",
     });
 
-    const storyboardExecId = JSON.stringify(["pi-tool", "main", "call-sb-1"]);
-    await precreateLoomCanvasCardForStream(ctx, {
-      executionId: storyboardExecId,
-      name: "loom_storyboard",
-      args: {
-        action: "create",
-        kind: "storyboard",
-        title: "分镜占位",
-        statusText: "正在规划分镜脚本…",
-      },
-    });
-
     const abortedExecId = JSON.stringify(["pi-tool", "main", "call-aborted-1"]);
     await precreateLoomCanvasCardForStream(ctx, {
       executionId: abortedExecId,
@@ -323,18 +311,6 @@ describe("loomToolHandlers canvas schema alignment", () => {
         filePath: "sources/text/aborted.md",
       },
     });
-
-    const sbDone = await runTool(
-      "loom_storyboard",
-      ctx,
-      {
-        action: "create",
-        title: "完整分镜",
-        shots: [{ description: "开场全景" }],
-      },
-      storyboardExecId,
-    );
-    expect(sbDone.ok).toBe(true);
 
     await cleanupUnresolvedPrecreatedCanvasCards(ctx, "连接断开");
 
@@ -361,9 +337,6 @@ describe("loomToolHandlers canvas schema alignment", () => {
       kind: "sketch",
       generation: { status: "running" },
     });
-    expect(
-      state.workbenchBasicNodes.find((n) => n.title === "完整分镜")?.generation,
-    ).toBeUndefined();
     expect(state.workbenchBasicNodes.find((n) => n.title === "中断文档")).toMatchObject({
       generation: { status: "failed", error: "连接断开" },
     });
@@ -660,7 +633,7 @@ describe("loomToolHandlers canvas schema alignment", () => {
     expect(nodes.find((n) => n.kind === "clip")).toMatchObject({
       kind: "clip",
       title: "产品宣传片粗剪",
-      projectFilePath: "outputs/clips/promo.timeline.json",
+      timelineFilePath: "outputs/clips/promo.timeline.json",
     });
   });
 

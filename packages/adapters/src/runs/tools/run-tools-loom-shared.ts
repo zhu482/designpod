@@ -23,6 +23,7 @@ import type {
   LoomMediaSecretCipher,
 } from "@designpod/studio-engine/media/config-store";
 import { createLocalCliMediaAdapter } from "@designpod/studio-engine/media/local-cli-adapter";
+import type { LoomMediaSpeechBridge } from "@designpod/studio-engine/media/media-service";
 import { LoomMediaService } from "@designpod/studio-engine/media/media-service";
 import { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
 import { LoomWorkflowStore } from "@designpod/studio-engine/workflows/workflow-store";
@@ -180,6 +181,7 @@ export interface LoomCanvasRevisionBroadcast {
 
 const servicesByDataDir = new Map<string, LoomToolServices>();
 const externalCredResolvers = new Map<string, ExternalMediaCredResolver>();
+const speechBridges = new Map<string, LoomMediaSpeechBridge>();
 const canvasChangePublishers = new Map<string, (event: LoomCanvasRevisionBroadcast) => void>();
 
 /**
@@ -191,6 +193,14 @@ export function registerLoomMediaCredentialResolver(
   resolver: ExternalMediaCredResolver,
 ): void {
   externalCredResolvers.set(resolve(dataDir), resolver);
+}
+
+/**
+ * Registers a process-level speech synthesis bridge (dedicated Voice + account LLM fallback)
+ * for the shared `LoomMediaService` keyed by `dataDir`.
+ */
+export function registerLoomSpeechBridge(dataDir: string, bridge: LoomMediaSpeechBridge): void {
+  speechBridges.set(resolve(dataDir), bridge);
 }
 
 /**
@@ -253,6 +263,24 @@ export function getLoomServices(dataDir: string): LoomToolServices {
     }),
     resolveSpaceMediaOverrides: (spaceId) => readWorkspaceMediaOverrides(root, spaceId),
     resolveExternalCredentials: () => externalCredResolvers.get(root)?.() ?? Promise.resolve({}),
+    speechBridge: {
+      inspectCapabilities: () =>
+        speechBridges.get(root)?.inspectCapabilities() ??
+        Promise.resolve({
+          ready: false,
+          provider: null,
+          source: "none" as const,
+          voices: [],
+          availableProviders: [],
+        }),
+      synthesize: (req) => {
+        const bridge = speechBridges.get(root);
+        if (!bridge) {
+          throw new Error("Speech synthesis bridge is not configured in this process.");
+        }
+        return bridge.synthesize(req);
+      },
+    },
   });
   const mediaReady = mediaService.init().catch(() => undefined);
 

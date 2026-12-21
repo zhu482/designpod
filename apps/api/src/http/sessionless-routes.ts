@@ -7,6 +7,10 @@ export const INBOUND_DELIVERY_ROUTES = {
   "POST /api/v1/bots/:botId/github": "a body signature made with the bot's webhook secret",
   "POST /api/loom/webhook/workflows/:webhookId":
     "the workflow's webhook secret as a bearer token, secret header, or HMAC-SHA256 body signature",
+  "GET /api/loom/public/workflow-approval/:token":
+    "a signed expiring HMAC-SHA256 token bound to one space, workflow run, and approval node",
+  "POST /api/loom/public/workflow-approval/:token":
+    "a signed expiring HMAC-SHA256 token bound to one space, workflow run, and approval node",
   "POST /api/meetings/calendar/webhook": "the calendar provider’s timestamped body signature",
   "POST /api/meetings/events": "the meeting provider’s timestamped body signature",
   "POST /api/v1/email/inbound": "the mail relay's shared secret as a bearer token",
@@ -36,6 +40,8 @@ export const SESSIONLESS_ROUTES: Readonly<Record<string, string>> = {
   "DELETE /api/auth/scim/v2/*": "the directory's bearer token",
   "GET /api/v1/email/unsubscribe": "a signed token in the link, bound to one user",
   "POST /api/v1/email/unsubscribe": "a signed token in the link, bound to one user",
+  "POST /api/internal/loom/routines/handoff-workflow":
+    "a timestamped domain-separated HMAC-SHA256 signature from the internal routine worker",
   "GET /api/meetings/media": "public: static meeting camera page, no session data",
   "GET /api/meetings/media/tile.css": "public: static camera tile styles",
   "GET /api/meetings/media/mark.webp": "public: static camera tile mark",

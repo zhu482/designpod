@@ -1,5 +1,6 @@
 export * from "./types";
 
+import type { VideoStorylineProject } from "@designpod/canvas-contracts";
 import type {
   LoomCanvasFileEntry,
   LoomCanvasFileListResult,
@@ -415,6 +416,7 @@ export interface LoomTimelineManifest {
     solo?: boolean;
   }>;
   autoAction?: "export" | "saveToCanvas";
+  storyline?: VideoStorylineProject;
 }
 
 export interface LoomProjectMediaItem {
@@ -914,11 +916,13 @@ export interface LoomStoryboardDetailWorkspaceProps {
   filePath: string;
   fileName: string;
   initialRawContent: string;
+  theme?: "light" | "dark" | undefined;
   locale?: string | undefined;
   allowExternalOpen?: boolean | undefined;
   rawMode?: boolean | undefined;
   onRawModeChange?: ((rawMode: boolean) => void) | undefined;
   fileSyncPort: Pick<LoomWorkspaceFileSyncPort, "writeFile">;
+  videoPort?: LoomVideoWorkspacePort | undefined;
   onOpenExternally: () => void;
   onReveal?: (() => void) | undefined;
   onBackToCanvas?: (() => void) | undefined;

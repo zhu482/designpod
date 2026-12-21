@@ -1,4 +1,3 @@
-import { createHmac } from "node:crypto";
 import {
   DEFAULT_CONTEXT_STRATEGY,
   historyCompactJob,
@@ -12,7 +11,6 @@ import {
   redactSecrets,
   withoutLastToolStepNotes,
 } from "@designpod/core";
-import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
 import type { Prisma } from "@designpod/db";
 import {
   appendEventInTransaction,
@@ -36,6 +34,7 @@ import {
   readRoutineExtras,
   recordRoutineDelivery,
 } from "../../routines/routine-extras-store.js";
+import { dispatchRoutineWorkflow } from "../../routines/routine-workflow-dispatch.js";
 import { isStrategicInitiativeRun } from "../../routines/strategic-initiative.js";
 import {
   COMPACTION_BATCH_SIZE,
@@ -336,9 +335,7 @@ async function finalReply(ctx: RunContext) {
   // A member a group message named nobody for may end silently with the sentinel, a placeholder
   // such as a lone dot, or nothing at all, as long as it did no work: tool steps or a posted
   // message are still shown.
-  const pendingAppConnectBlocks = ctx.state.handedOff
-    ? []
-    : (reply.pendingAppConnectBlocks ?? []);
+  const pendingAppConnectBlocks = ctx.state.handedOff ? [] : (reply.pendingAppConnectBlocks ?? []);
   const hasPendingAppConnect = pendingAppConnectBlocks.length > 0;
   const groupSilentEnd =
     ctx.groupReplyOptional &&
@@ -602,10 +599,7 @@ async function runRoutineDeliveryAndHandoff(
       );
     }
   } else if (handoff?.kind === "workflow" && handoff.workflowId) {
-    const apiBase = (
-      process.env.API_URL || `http://127.0.0.1:${process.env.API_PORT || process.env.PORT || 3100}`
-    ).replace(/\/+$/, "");
-    const body = JSON.stringify({
+    const dispatched = await dispatchRoutineWorkflow({
       spaceId: input.spaceId,
       userId: input.userId,
       botId: input.botId,
@@ -614,41 +608,21 @@ async function runRoutineDeliveryAndHandoff(
       runId: input.runId,
       text: input.text,
       instruction: handoff.instruction,
+      originKind: "routine",
     });
-    const secret =
-      resolveEncryptionKey(process.env) || process.env.AUTH_SECRET || "loom-internal-secret";
-    const sig = createHmac("sha256", secret).update(body).digest("hex");
-    try {
-      const res = await fetch(`${apiBase}/api/internal/loom/routines/handoff-workflow`, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-loom-handoff-signature": sig,
-        },
-        body,
-        signal: AbortSignal.timeout(8_000),
-      });
-      appendRoutineActivity(
-        input.routineId,
-        {
-          kind: "handoff",
-          at: nowIso,
-          reason: res.ok ? "已触发工作流接力" : `工作流接力失败 (${res.status})`,
-          detail: handoff.workflowId,
-        },
-        deps.dataDir,
-      );
-    } catch (error) {
-      appendRoutineActivity(
-        input.routineId,
-        {
-          kind: "handoff",
-          at: nowIso,
-          reason: "工作流接力请求失败",
-          detail: error instanceof Error ? error.message : "network error",
-        },
-        deps.dataDir,
-      );
-    }
+    appendRoutineActivity(
+      input.routineId,
+      {
+        kind: "handoff",
+        at: nowIso,
+        reason: dispatched.ok
+          ? "已触发工作流接力"
+          : dispatched.status
+            ? `工作流接力失败 (${dispatched.status})`
+            : "工作流接力请求失败",
+        detail: dispatched.ok ? handoff.workflowId : (dispatched.error ?? handoff.workflowId),
+      },
+      deps.dataDir,
+    );
   }
 }

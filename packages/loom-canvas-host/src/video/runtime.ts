@@ -1,3 +1,4 @@
+import type { VideoStorylineProject } from "@designpod/canvas-contracts";
 import { pickLocaleText } from "../locale-utils";
 
 export function isVideoFilePath(filePath: string): boolean {
@@ -59,6 +60,9 @@ export interface LoomTimelineManifestClip {
   name: string;
   path: string;
   mimeType: string;
+  sourceNodeId?: string;
+  sourceMemberId?: string;
+  sourceHtmlPath?: string;
   start: number;
   sourceIn: number;
   duration: number;
@@ -89,6 +93,8 @@ export interface LoomTimelineManifest {
     solo?: boolean;
   }>;
   autoAction?: "export" | "saveToCanvas";
+  /** Unified v2 storyline embedded alongside manifest clips for lossless round-trip editing. */
+  storyline?: VideoStorylineProject;
 }
 
 export interface LoomProjectMediaItem {
@@ -118,5 +124,26 @@ export function dispatchVideoExportedToCanvas(detail: LoomVideoExportedDetail): 
   if (typeof window === "undefined") return;
   window.dispatchEvent(
     new CustomEvent<LoomVideoExportedDetail>(DESIGNPOD_VIDEO_EXPORTED_EVENT, { detail }),
+  );
+}
+
+export const DESIGNPOD_TIMELINE_SAVED_EVENT = "loom:timeline-saved";
+
+export interface LoomTimelineSavedDetail {
+  agentId: string;
+  filePath: string;
+  nodeId?: string;
+  title: string;
+  width: number;
+  height: number;
+  clips: LoomTimelineManifestClip[];
+  trackStates?: LoomTimelineManifest["trackStates"];
+  savedAt: number;
+}
+
+export function dispatchTimelineSavedToCanvas(detail: LoomTimelineSavedDetail): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent<LoomTimelineSavedDetail>(DESIGNPOD_TIMELINE_SAVED_EVENT, { detail }),
   );
 }

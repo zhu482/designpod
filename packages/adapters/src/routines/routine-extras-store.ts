@@ -1,13 +1,13 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
+import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
 import { withAdvisoryFileLockSync } from "@designpod/studio-engine/atomic-fs";
 import { assertOutboundHttpUrl } from "@designpod/studio-engine/inspiration/public-fetch";
 import {
   deliverToNotificationChannel,
   LoomNotificationChannelStore,
 } from "@designpod/studio-engine/notification-channels";
-import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
 import { createAesSecretCipher } from "../runs/tools/run-tools-loom-shared.js";
 
 export type RoutineWebhookFilterRule = {
@@ -52,6 +52,12 @@ export type RoutineHandoffConfig =
       instruction: string;
     };
 
+export type RoutineExecutionTarget = {
+  kind: "workflow";
+  workflowId: string;
+  triggerInput?: string;
+};
+
 export type RoutineExtrasConfig = {
   webhookFilter?: RoutineWebhookFilterConfig | null;
   missedPolicy?: RoutineMissedPolicy;
@@ -59,6 +65,24 @@ export type RoutineExtrasConfig = {
   quietNoUpdate?: boolean;
   deliveryTarget?: RoutineDeliveryTarget | null;
   handoff?: RoutineHandoffConfig | null;
+  /** First-class direct execution target. When set to `workflow`, skips the bot LLM turn. */
+  executionTarget?: RoutineExecutionTarget | null;
+};
+
+export type RoutineWorkflowRunStatus = "running" | "waiting" | "succeeded" | "failed" | "cancelled";
+
+export type RoutineWorkflowRunRecord = {
+  workflowRunId: string;
+  workflowId: string;
+  workflowName: string;
+  status: RoutineWorkflowRunStatus;
+  startedAt: string;
+  updatedAt: string;
+  finishedAt?: string | null;
+  waitingNodeTitle?: string | null;
+  summary?: string | null;
+  error?: string | null;
+  scheduledFor?: string | null;
 };
 
 export type RoutineDeliveryRecord = {
@@ -84,6 +108,7 @@ export type RoutineExtrasEntry = {
   config: RoutineExtrasConfig;
   deliveries: RoutineDeliveryRecord[];
   activity: RoutineActivityRecord[];
+  workflowRuns?: RoutineWorkflowRunRecord[];
 };
 
 export type RoutineFeedRecord = {
@@ -96,6 +121,7 @@ export type RoutineFeedRecord = {
 
 const MAX_DELIVERIES = 30;
 const MAX_ACTIVITY = 50;
+const MAX_WORKFLOW_RUNS = 30;
 
 function findWorkspaceRoot(): string {
   let cursor = dirname(new URL(import.meta.url).pathname);
@@ -133,6 +159,7 @@ function emptyEntry(): RoutineExtrasEntry {
     config: {},
     deliveries: [],
     activity: [],
+    workflowRuns: [],
   };
 }
 
@@ -170,13 +197,7 @@ function readExtrasStore(dataDir?: string): Record<string, RoutineExtrasEntry> {
 
 export function readRoutineExtras(routineId: string, dataDir?: string): RoutineExtrasEntry {
   const all = readExtrasStore(dataDir);
-  const found = all[routineId];
-  if (!found) return emptyEntry();
-  return {
-    config: found.config && typeof found.config === "object" ? found.config : {},
-    deliveries: Array.isArray(found.deliveries) ? found.deliveries : [],
-    activity: Array.isArray(found.activity) ? found.activity : [],
-  };
+  return normalizeEntry(all[routineId]);
 }
 
 export function readAllRoutineExtras(
@@ -188,11 +209,7 @@ export function readAllRoutineExtras(
   for (const id of routineIds) {
     const found = all[id];
     if (!found) continue;
-    result[id] = {
-      config: found.config && typeof found.config === "object" ? found.config : {},
-      deliveries: Array.isArray(found.deliveries) ? found.deliveries : [],
-      activity: Array.isArray(found.activity) ? found.activity : [],
-    };
+    result[id] = normalizeEntry(found);
   }
   return result;
 }
@@ -218,6 +235,7 @@ function normalizeEntry(found: RoutineExtrasEntry | undefined): RoutineExtrasEnt
     config: found.config && typeof found.config === "object" ? found.config : {},
     deliveries: Array.isArray(found.deliveries) ? found.deliveries : [],
     activity: Array.isArray(found.activity) ? found.activity : [],
+    workflowRuns: Array.isArray(found.workflowRuns) ? found.workflowRuns : [],
   };
 }
 
@@ -280,6 +298,30 @@ export function recordRoutineDelivery(
       deliveries: [record, ...rest].slice(0, MAX_DELIVERIES),
     };
     return { changed: true, result: record };
+  });
+}
+
+export function upsertRoutineWorkflowRun(
+  routineId: string,
+  record: RoutineWorkflowRunRecord,
+  dataDir?: string,
+): RoutineWorkflowRunRecord {
+  return mutateExtrasStoreLocked(dataDir, (all) => {
+    const existing = normalizeEntry(all[routineId]);
+    const currentList = existing.workflowRuns ?? [];
+    const prev = currentList.find((item) => item.workflowRunId === record.workflowRunId);
+    const merged: RoutineWorkflowRunRecord = {
+      ...prev,
+      ...record,
+      startedAt: prev?.startedAt || record.startedAt,
+      scheduledFor: record.scheduledFor ?? prev?.scheduledFor ?? null,
+    };
+    const rest = currentList.filter((item) => item.workflowRunId !== record.workflowRunId);
+    all[routineId] = {
+      ...existing,
+      workflowRuns: [merged, ...rest].slice(0, MAX_WORKFLOW_RUNS),
+    };
+    return { changed: true, result: merged };
   });
 }
 

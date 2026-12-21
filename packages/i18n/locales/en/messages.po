@@ -24463,3 +24463,11 @@ msgstr "Cache hit rate"
 #: apps/web/src/components/messages/AskOutlineEditor.tsx
 msgid "Empty titles are skipped"
 msgstr "Empty titles are skipped"
+
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Timeline"
+msgstr "Timeline"
+
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "New Timeline"
+msgstr "New Timeline"

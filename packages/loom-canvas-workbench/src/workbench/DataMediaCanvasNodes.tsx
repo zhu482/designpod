@@ -1,7 +1,8 @@
-'use client';
+"use client";
 
-import React from 'react';
-import { Handle, NodeResizer, Position } from '@xyflow/react';
+import type { CanvasTableData, CanvasTableSheet } from "@designpod/canvas-contracts";
+import { isBinarySpreadsheetFile } from "@designpod/canvas-contracts";
+import { Handle, NodeResizer, Position } from "@xyflow/react";
 import {
   ArrowUpDown,
   BarChart3,
@@ -9,29 +10,25 @@ import {
   Copy,
   Download,
   Maximize2,
-  Music2,
   Search,
   Table2,
   X,
-} from 'lucide-react';
-import {
-  isBinarySpreadsheetFile,
-  type CanvasTableData,
-  type CanvasTableSheet,
-} from '@designpod/canvas-contracts';
-import { projectFileUrl } from '../platform/api-base';
-import { openArtifact } from '../platform/artifact-bridge';
-import { emitLoomCanvasEvent } from '../platform/canvas-event-bus';
-import { useCanvasLocale } from '../platform/canvas-locale';
-import { CanvasSendToChatButton, type CanvasBasicNode } from './BasicCanvasNode';
-import { CanvasCardMoreMenu } from './CanvasCardMoreMenu';
-import { CanvasEditableTitle, handleCanvasCardKeyDown } from './CanvasCardPrimitives';
-import { CanvasFailedState } from './CanvasFailedState';
-import { CanvasGeneratingWave } from './CanvasGeneratingWave';
-import { excludedCanvasDownstreamKinds } from './canvas-node-catalog';
-import { CanvasNodeSourceHandle } from './CanvasNodeSourceHandle';
-import { CanvasSaveAssetButton } from './CanvasSaveAssetButton';
-import type { ImageConnectedNodeKind, ImageConnectedNodeOrigin } from './ImageAssetNode';
+} from "lucide-react";
+import React from "react";
+import { projectFileUrl } from "../platform/api-base";
+import { openArtifact } from "../platform/artifact-bridge";
+import { emitLoomCanvasEvent } from "../platform/canvas-event-bus";
+import { useCanvasLocale } from "../platform/canvas-locale";
+import type { CanvasBasicNode } from "./BasicCanvasNode";
+import { CanvasSendToChatButton } from "./BasicCanvasNode";
+import { CanvasCardMoreMenu } from "./CanvasCardMoreMenu";
+import { CanvasEditableTitle, handleCanvasCardKeyDown } from "./CanvasCardPrimitives";
+import { CanvasFailedState } from "./CanvasFailedState";
+import { CanvasGeneratingWave } from "./CanvasGeneratingWave";
+import { CanvasNodeSourceHandle } from "./CanvasNodeSourceHandle";
+import { CanvasSaveAssetButton } from "./CanvasSaveAssetButton";
+import { excludedCanvasDownstreamKinds } from "./canvas-node-catalog";
+import type { ImageConnectedNodeKind, ImageConnectedNodeOrigin } from "./ImageAssetNode";
 
 export type { CanvasTableData, CanvasTableSheet };
 
@@ -49,21 +46,21 @@ function escapeCsvCell(value: string): string {
 }
 
 function buildCsvText(columns: readonly string[], rows: readonly (readonly string[])[]): string {
-  const header = columns.map(escapeCsvCell).join(',');
-  const body = rows.map((row) => columns.map((_, idx) => escapeCsvCell(row[idx] ?? '')).join(','));
-  return [header, ...body].join('\n');
+  const header = columns.map(escapeCsvCell).join(",");
+  const body = rows.map((row) => columns.map((_, idx) => escapeCsvCell(row[idx] ?? "")).join(","));
+  return [header, ...body].join("\n");
 }
 
 function buildTsvText(columns: readonly string[], rows: readonly (readonly string[])[]): string {
-  const clean = (cell: string) => cell.replace(/[\t\r\n]+/g, ' ');
-  const header = columns.map(clean).join('\t');
-  const body = rows.map((row) => columns.map((_, idx) => clean(row[idx] ?? '')).join('\t'));
-  return [header, ...body].join('\n');
+  const clean = (cell: string) => cell.replace(/[\t\r\n]+/g, " ");
+  const header = columns.map(clean).join("\t");
+  const body = rows.map((row) => columns.map((_, idx) => clean(row[idx] ?? "")).join("\t"));
+  return [header, ...body].join("\n");
 }
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
+  const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = filename;
   anchor.click();
@@ -75,11 +72,11 @@ function sanitizeSvgToDataUrl(rawSvg: string | undefined): string | null {
   const match = /<svg\b[^>]*>[\s\S]*<\/svg>/i.exec(rawSvg);
   if (!match) return null;
   let svg = match[0]
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>|<script\b[^>]*\/>/gi, '')
-    .replace(/<foreignObject\b[^>]*>[\s\S]*?<\/foreignObject\s*>|<foreignObject\b[^>]*\/>/gi, '')
-    .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>|<script\b[^>]*\/>/gi, "")
+    .replace(/<foreignObject\b[^>]*>[\s\S]*?<\/foreignObject\s*>|<foreignObject\b[^>]*\/>/gi, "")
+    .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "");
   const open = /<svg\b([^>]*)>/i.exec(svg);
-  if (open && !/\bxmlns\s*=/i.test(open[1] ?? '')) {
+  if (open && !/\bxmlns\s*=/i.test(open[1] ?? "")) {
     svg = svg.replace(/<svg\b([^>]*)>/i, '<svg xmlns="http://www.w3.org/2000/svg"$1>');
   }
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
@@ -117,10 +114,10 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
   const activeTotalRows = activeSheet?.totalRows ?? tableData.totalRows;
   const activeTruncated = Boolean(activeSheet?.truncated ?? tableData.truncated);
 
-  const [query, setQuery] = React.useState('');
+  const [query, setQuery] = React.useState("");
   const [filterOpen, setFilterOpen] = React.useState(false);
   const filterInputRef = React.useRef<HTMLInputElement | null>(null);
-  const [sort, setSort] = React.useState<{ col: number; dir: 'asc' | 'desc' } | null>(null);
+  const [sort, setSort] = React.useState<{ col: number; dir: "asc" | "desc" } | null>(null);
   const [copied, setCopied] = React.useState(false);
 
   React.useEffect(() => {
@@ -131,7 +128,7 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
 
   const originalFileUrl = React.useMemo(() => {
     if (!node.projectFilePath) return undefined;
-    if (!isBinarySpreadsheetFile(node.sourceMime || '', node.projectFilePath)) return undefined;
+    if (!isBinarySpreadsheetFile(node.sourceMime || "", node.projectFilePath)) return undefined;
     try {
       return projectFileUrl(node.projectFilePath);
     } catch {
@@ -140,8 +137,8 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
   }, [node.projectFilePath, node.sourceMime]);
 
   const originalDownloadName = React.useMemo(() => {
-    if (!node.projectFilePath) return 'spreadsheet.xlsx';
-    return node.projectFilePath.split('/').pop() || 'spreadsheet.xlsx';
+    if (!node.projectFilePath) return "spreadsheet.xlsx";
+    return node.projectFilePath.split("/").pop() || "spreadsheet.xlsx";
   }, [node.projectFilePath]);
 
   const filteredRows = React.useMemo(() => {
@@ -152,24 +149,24 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
     if (!sort) return base;
     const { col, dir } = sort;
     return [...base].sort((a, b) => {
-      const av = (a[col] ?? '').trim();
-      const bv = (b[col] ?? '').trim();
-      const an = Number(av.replace(/,/g, ''));
-      const bn = Number(bv.replace(/,/g, ''));
+      const av = (a[col] ?? "").trim();
+      const bv = (b[col] ?? "").trim();
+      const an = Number(av.replace(/,/g, ""));
+      const bn = Number(bv.replace(/,/g, ""));
       let cmp = 0;
-      if (av !== '' && bv !== '' && Number.isFinite(an) && Number.isFinite(bn)) {
+      if (av !== "" && bv !== "" && Number.isFinite(an) && Number.isFinite(bn)) {
         cmp = an - bn;
       } else {
-        cmp = av.localeCompare(bv, undefined, { numeric: true, sensitivity: 'base' });
+        cmp = av.localeCompare(bv, undefined, { numeric: true, sensitivity: "base" });
       }
-      return dir === 'asc' ? cmp : -cmp;
+      return dir === "asc" ? cmp : -cmp;
     });
   }, [activeRows, query, sort]);
 
   const handleSort = (colIdx: number) => {
     setSort((current) => {
-      if (!current || current.col !== colIdx) return { col: colIdx, dir: 'asc' };
-      if (current.dir === 'asc') return { col: colIdx, dir: 'desc' };
+      if (!current || current.col !== colIdx) return { col: colIdx, dir: "asc" };
+      if (current.dir === "asc") return { col: colIdx, dir: "desc" };
       return null;
     });
   };
@@ -201,25 +198,29 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
 
   const handleExportCsv = () => {
     const csv = `\uFEFF${buildCsvText(activeColumns, filteredRows)}`;
-    const safeBase = (node.title || 'table').replace(/[\\/:*?"<>|]+/g, '') || 'table';
-    const sheetSuffix = sheets && sheets.length > 1 && activeSheet?.name
-      ? `-${activeSheet.name.replace(/[\\/:*?"<>|]+/g, '')}`
-      : '';
-    downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `${safeBase}${sheetSuffix}.csv`);
+    const safeBase = (node.title || "table").replace(/[\\/:*?"<>|]+/g, "") || "table";
+    const sheetSuffix =
+      sheets && sheets.length > 1 && activeSheet?.name
+        ? `-${activeSheet.name.replace(/[\\/:*?"<>|]+/g, "")}`
+        : "";
+    downloadBlob(
+      new Blob([csv], { type: "text/csv;charset=utf-8" }),
+      `${safeBase}${sheetSuffix}.csv`,
+    );
   };
 
-  const isZh = useCanvasLocale() === 'zh-CN';
-  const defaultTableTitle = isZh ? '数据表' : 'Table';
+  const isZh = useCanvasLocale() === "zh-CN";
+  const defaultTableTitle = isZh ? "数据表" : "Table";
   const openDetail = React.useCallback(() => {
     if (node.projectFilePath) {
       void openArtifact({
-        kind: 'project-file',
+        kind: "project-file",
         path: node.projectFilePath,
         ...(node.sourceMime ? { mimeType: node.sourceMime } : {}),
       });
       return;
     }
-    emitLoomCanvasEvent('loom:open-table-detail', {
+    emitLoomCanvasEvent("loom:open-table-detail", {
       nodeId: node.id,
       title: node.title || defaultTableTitle,
       tableData,
@@ -229,26 +230,26 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
   const displayedTotalCount = activeTotalRows ?? activeRows.length;
   const rowCountLabel =
     query.trim() || activeTruncated
-      ? `${filteredRows.length} / ${displayedTotalCount} ${isZh ? '行' : 'rows'}`
-      : `${filteredRows.length} ${isZh ? '行' : 'rows'}`;
+      ? `${filteredRows.length} / ${displayedTotalCount} ${isZh ? "行" : "rows"}`
+      : `${filteredRows.length} ${isZh ? "行" : "rows"}`;
   const hasClippedDisplay = filteredRows.length > MAX_RENDERED_TABLE_ROWS || activeTruncated;
   const showFilterBar = filterOpen || query.length > 0;
   const showBottomBar = Boolean((sheets && sheets.length > 1) || hasClippedDisplay);
   const metaBadgeLabel =
     sheets && sheets.length > 1
-      ? `${sheets.length} ${isZh ? '表' : 'sheets'} · ${rowCountLabel}`
-      : `${rowCountLabel} · ${activeColumns.length} ${isZh ? '列' : 'cols'}`;
+      ? `${sheets.length} ${isZh ? "表" : "sheets"} · ${rowCountLabel}`
+      : `${rowCountLabel} · ${activeColumns.length} ${isZh ? "列" : "cols"}`;
 
-  const running = node.generation?.status === 'running';
-  const failed = !running && node.generation?.status === 'failed';
+  const running = node.generation?.status === "running";
+  const failed = !running && node.generation?.status === "failed";
   const hasTableContent = activeRows.some((row) => row.some((cell) => cell.trim().length > 0));
 
   return (
     <article
       data-canvas-node-surface
       data-testid="canvas-table-node"
-      data-generating={running ? 'true' : undefined}
-      className={`basic-table-artifact-node${selected ? ' is-selected' : ''}`}
+      data-generating={running ? "true" : undefined}
+      className={`basic-table-artifact-node${selected ? " is-selected" : ""}`}
       tabIndex={0}
       onKeyDown={(e) => handleCanvasCardKeyDown(e, { onRemove: () => onRemove(node.id) })}
     >
@@ -258,7 +259,9 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
         minHeight={200}
         lineClassName="basic-node-resizer-line"
         handleClassName="basic-node-resizer-handle"
-        onResizeEnd={(_, params) => onPatch(node.id, { width: params.width, height: params.height })}
+        onResizeEnd={(_, params) =>
+          onPatch(node.id, { width: params.width, height: params.height })
+        }
       />
 
       <div className="basic-canvas-label node-drag-surface">
@@ -276,30 +279,30 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
         <div
           className="minimax-image-upload basic-output-edit basic-output-primary-actions nodrag nopan"
           role="group"
-          aria-label={isZh ? '表格操作' : 'Table actions'}
+          aria-label={isZh ? "表格操作" : "Table actions"}
           onPointerDown={(e) => e.stopPropagation()}
           onDoubleClick={(e) => e.stopPropagation()}
         >
           <button
             type="button"
             className="basic-output-open"
-            title={isZh ? '进入表格详情模式' : 'Open table detail'}
+            title={isZh ? "进入表格详情模式" : "Open table detail"}
             onClick={(e) => {
               e.stopPropagation();
               openDetail();
             }}
           >
             <Maximize2 size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span>{isZh ? '预览' : 'Preview'}</span>
+            <span>{isZh ? "预览" : "Preview"}</span>
           </button>
           <button
             type="button"
-            className={`basic-output-open${showFilterBar ? ' is-active' : ''}`}
-            title={isZh ? '筛选表格' : 'Filter table'}
+            className={`basic-output-open${showFilterBar ? " is-active" : ""}`}
+            title={isZh ? "筛选表格" : "Filter table"}
             onClick={(e) => {
               e.stopPropagation();
               if (showFilterBar) {
-                setQuery('');
+                setQuery("");
                 setFilterOpen(false);
               } else {
                 setFilterOpen(true);
@@ -307,24 +310,28 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
             }}
           >
             <Search size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span>{isZh ? '筛选' : 'Filter'}</span>
+            <span>{isZh ? "筛选" : "Filter"}</span>
           </button>
           <button
             type="button"
             className="basic-output-open"
-            title={isZh ? '复制表格 (TSV)' : 'Copy table (TSV)'}
+            title={isZh ? "复制表格 (TSV)" : "Copy table (TSV)"}
             onClick={(e) => {
               e.stopPropagation();
               handleCopyTsv();
             }}
           >
-            {copied ? <Check size={14} strokeWidth={1.75} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
-            <span>{copied ? (isZh ? '已复制' : 'Copied') : (isZh ? '复制' : 'Copy')}</span>
+            {copied ? (
+              <Check size={14} strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <Copy size={14} strokeWidth={1.75} aria-hidden="true" />
+            )}
+            <span>{copied ? (isZh ? "已复制" : "Copied") : isZh ? "复制" : "Copy"}</span>
           </button>
           <button
             type="button"
             className="basic-output-open"
-            title={isZh ? '导出 CSV' : 'Export CSV'}
+            title={isZh ? "导出 CSV" : "Export CSV"}
             onClick={(e) => {
               e.stopPropagation();
               handleExportCsv();
@@ -337,12 +344,16 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
             <a
               href={originalFileUrl}
               download={originalDownloadName}
-              title={isZh ? `下载原文件 (${originalDownloadName})` : `Download original (${originalDownloadName})`}
+              title={
+                isZh
+                  ? `下载原文件 (${originalDownloadName})`
+                  : `Download original (${originalDownloadName})`
+              }
               onClick={(e) => e.stopPropagation()}
               className="basic-output-open"
             >
               <Download size={14} strokeWidth={1.75} aria-hidden="true" />
-              <span>{isZh ? '原文件' : 'Original'}</span>
+              <span>{isZh ? "原文件" : "Original"}</span>
             </a>
           ) : null}
           <span className="basic-output-primary-divider" aria-hidden="true" />
@@ -360,7 +371,7 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
         className="basic-table-surface relative flex h-full w-full flex-col overflow-hidden"
         onDoubleClick={(e) => {
           const target = e.target as HTMLElement | null;
-          if (target?.closest('button, a, input, [data-table-no-detail]')) return;
+          if (target?.closest("button, a, input, [data-table-no-detail]")) return;
           e.stopPropagation();
           openDetail();
         }}
@@ -377,15 +388,15 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder={isZh ? '筛选表格内容…' : 'Filter table rows…'}
+              placeholder={isZh ? "筛选表格内容…" : "Filter table rows…"}
               className="h-6 min-w-0 flex-1 bg-transparent text-[12px] text-foreground outline-none placeholder:text-muted-foreground/70"
             />
             <button
               type="button"
-              aria-label={isZh ? '关闭筛选' : 'Close filter'}
+              aria-label={isZh ? "关闭筛选" : "Close filter"}
               onClick={(e) => {
                 e.stopPropagation();
-                setQuery('');
+                setQuery("");
                 setFilterOpen(false);
               }}
               className="grid size-5 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-black/[0.06] hover:text-foreground dark:hover:bg-white/[0.1]"
@@ -396,14 +407,14 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
         ) : null}
 
         <div
-          className={`canvas-table-scroll min-h-0 flex-1 overflow-auto ${selected ? 'nodrag nowheel' : 'node-drag-surface'}`}
+          className={`canvas-table-scroll min-h-0 flex-1 overflow-auto ${selected ? "nodrag nowheel" : "node-drag-surface"}`}
           onPointerDown={(e) => {
             if (selected) e.stopPropagation();
           }}
         >
           {activeColumns.length === 0 ? (
             <div className="grid h-full place-items-center p-6 text-[12.5px] text-muted-foreground">
-              {isZh ? '暂无表格数据' : 'No table data'}
+              {isZh ? "暂无表格数据" : "No table data"}
             </div>
           ) : (
             <table className="w-full border-collapse text-left text-[12px]">
@@ -439,9 +450,9 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
                       <td
                         key={colIdx}
                         className="max-w-[240px] truncate border-r border-black/[0.05] px-3 py-1.5 tabular-nums text-foreground/85 last:border-r-0 dark:border-white/[0.06]"
-                        title={row[colIdx] ?? ''}
+                        title={row[colIdx] ?? ""}
                       >
-                        {row[colIdx] ?? ''}
+                        {row[colIdx] ?? ""}
                       </td>
                     ))}
                   </tr>
@@ -471,8 +482,8 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
                       }}
                       className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] transition-colors ${
                         active
-                          ? 'bg-foreground font-medium text-background'
-                          : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                          ? "bg-foreground font-medium text-background"
+                          : "text-muted-foreground hover:bg-muted hover:text-foreground"
                       }`}
                     >
                       {sheet.name}
@@ -480,7 +491,9 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
                   );
                 })}
               </div>
-            ) : <span />}
+            ) : (
+              <span />
+            )}
             {hasClippedDisplay ? (
               <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
                 {isZh
@@ -492,8 +505,11 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
         ) : null}
         {running ? (
           <CanvasGeneratingWave
-            variant={hasTableContent ? 'revise' : 'create'}
-            label={(node.generation as { detail?: string } | undefined)?.detail || (isZh ? '正在整理数据表格…' : 'Preparing table…')}
+            variant={hasTableContent ? "revise" : "create"}
+            label={
+              (node.generation as { detail?: string } | undefined)?.detail ||
+              (isZh ? "正在整理数据表格…" : "Preparing table…")
+            }
           />
         ) : failed ? (
           <CanvasFailedState
@@ -504,10 +520,14 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
         ) : null}
       </div>
 
-      <Handle type="target" position={Position.Left} className="basic-node-handle basic-node-handle-target" />
+      <Handle
+        type="target"
+        position={Position.Left}
+        className="basic-node-handle basic-node-handle-target"
+      />
       {onAddConnectedNode ? (
         <CanvasNodeSourceHandle
-          excludedKinds={excludedCanvasDownstreamKinds('text')}
+          excludedKinds={excludedCanvasDownstreamKinds("text")}
           onAddNode={(kind) =>
             onAddConnectedNode(node.id, kind, {
               x: node.x,
@@ -518,7 +538,11 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
           }
         />
       ) : (
-        <Handle type="source" position={Position.Right} className="basic-node-handle basic-node-handle-source" />
+        <Handle
+          type="source"
+          position={Position.Right}
+          className="basic-node-handle basic-node-handle-source"
+        />
       )}
     </article>
   );
@@ -547,16 +571,14 @@ export const ChartCanvasNode = React.memo(function ChartCanvasNode({
   const rawSvg = chartData?.svgMarkup ?? chartData?.svg;
   const svgUrl = React.useMemo(() => sanitizeSvgToDataUrl(rawSvg), [rawSvg]);
   const [exporting, setExporting] = React.useState(false);
-  const running = node.generation?.status === 'running';
-  const failed = !running && node.generation?.status === 'failed';
+  const running = node.generation?.status === "running";
+  const failed = !running && node.generation?.status === "failed";
 
   const handleExportSvg = () => {
     if (!rawSvg) return;
-    const safeName = (node.title || chartData?.name || 'chart').replace(/[\\/:*?"<>|]+/g, '') || 'chart';
-    downloadBlob(
-      new Blob([rawSvg], { type: 'image/svg+xml;charset=utf-8' }),
-      `${safeName}.svg`,
-    );
+    const safeName =
+      (node.title || chartData?.name || "chart").replace(/[\\/:*?"<>|]+/g, "") || "chart";
+    downloadBlob(new Blob([rawSvg], { type: "image/svg+xml;charset=utf-8" }), `${safeName}.svg`);
   };
 
   const handleExportPng = async () => {
@@ -572,32 +594,33 @@ export const ChartCanvasNode = React.memo(function ChartCanvasNode({
       if (!loaded) return;
       const w = Math.max(400, img.naturalWidth || 640) * 2;
       const h = Math.max(240, img.naturalHeight || 400) * 2;
-      const canvas = document.createElement('canvas');
+      const canvas = document.createElement("canvas");
       canvas.width = w;
       canvas.height = h;
-      const ctx = canvas.getContext('2d');
+      const ctx = canvas.getContext("2d");
       if (!ctx) return;
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, w, h);
       ctx.drawImage(img, 0, 0, w, h);
-      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
       if (!blob) return;
-      const safeName = (node.title || chartData?.name || 'chart').replace(/[\\/:*?"<>|]+/g, '') || 'chart';
+      const safeName =
+        (node.title || chartData?.name || "chart").replace(/[\\/:*?"<>|]+/g, "") || "chart";
       downloadBlob(blob, `${safeName}.png`);
     } finally {
       setExporting(false);
     }
   };
 
-  const isZh = useCanvasLocale() === 'zh-CN';
-  const displayTitle = node.title || chartData?.name || (isZh ? '图表' : 'Chart');
+  const isZh = useCanvasLocale() === "zh-CN";
+  const displayTitle = node.title || chartData?.name || (isZh ? "图表" : "Chart");
 
   return (
     <article
       data-canvas-node-surface
       data-testid="canvas-chart-node"
-      data-generating={running ? 'true' : undefined}
-      className={`basic-chart-artifact-node${selected ? ' is-selected' : ''}`}
+      data-generating={running ? "true" : undefined}
+      className={`basic-chart-artifact-node${selected ? " is-selected" : ""}`}
       tabIndex={0}
       onKeyDown={(e) => handleCanvasCardKeyDown(e, { onRemove: () => onRemove(node.id) })}
     >
@@ -607,7 +630,9 @@ export const ChartCanvasNode = React.memo(function ChartCanvasNode({
         minHeight={200}
         lineClassName="basic-node-resizer-line"
         handleClassName="basic-node-resizer-handle"
-        onResizeEnd={(_, params) => onPatch(node.id, { width: params.width, height: params.height })}
+        onResizeEnd={(_, params) =>
+          onPatch(node.id, { width: params.width, height: params.height })
+        }
       />
 
       <div className="basic-canvas-label node-drag-surface">
@@ -624,14 +649,14 @@ export const ChartCanvasNode = React.memo(function ChartCanvasNode({
         <div
           className="minimax-image-upload basic-output-edit basic-output-primary-actions nodrag nopan"
           role="group"
-          aria-label={isZh ? '图表操作' : 'Chart actions'}
+          aria-label={isZh ? "图表操作" : "Chart actions"}
           onPointerDown={(e) => e.stopPropagation()}
         >
           {rawSvg ? (
             <>
               <button
                 type="button"
-                title={isZh ? '导出 SVG' : 'Export SVG'}
+                title={isZh ? "导出 SVG" : "Export SVG"}
                 onClick={(e) => {
                   e.stopPropagation();
                   handleExportSvg();
@@ -643,7 +668,7 @@ export const ChartCanvasNode = React.memo(function ChartCanvasNode({
               </button>
               <button
                 type="button"
-                title={isZh ? '导出 PNG' : 'Export PNG'}
+                title={isZh ? "导出 PNG" : "Export PNG"}
                 disabled={exporting}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -678,14 +703,21 @@ export const ChartCanvasNode = React.memo(function ChartCanvasNode({
         ) : (
           <div className="text-center text-[12px] text-muted-foreground">
             {chartData?.data
-              ? (isZh ? `图表数据（${chartData.data.length} 条）` : `Chart data (${chartData.data.length} items)`)
-              : (isZh ? '暂无图表预览' : 'No chart preview')}
+              ? isZh
+                ? `图表数据（${chartData.data.length} 条）`
+                : `Chart data (${chartData.data.length} items)`
+              : isZh
+                ? "暂无图表预览"
+                : "No chart preview"}
           </div>
         )}
         {running ? (
           <CanvasGeneratingWave
-            variant={svgUrl ? 'revise' : 'create'}
-            label={(node.generation as { detail?: string } | undefined)?.detail || (isZh ? '正在生成图表…' : 'Generating chart…')}
+            variant={svgUrl ? "revise" : "create"}
+            label={
+              (node.generation as { detail?: string } | undefined)?.detail ||
+              (isZh ? "正在生成图表…" : "Generating chart…")
+            }
           />
         ) : failed ? (
           <CanvasFailedState
@@ -696,10 +728,14 @@ export const ChartCanvasNode = React.memo(function ChartCanvasNode({
         ) : null}
       </div>
 
-      <Handle type="target" position={Position.Left} className="basic-node-handle basic-node-handle-target" />
+      <Handle
+        type="target"
+        position={Position.Left}
+        className="basic-node-handle basic-node-handle-target"
+      />
       {onAddConnectedNode ? (
         <CanvasNodeSourceHandle
-          excludedKinds={excludedCanvasDownstreamKinds('image')}
+          excludedKinds={excludedCanvasDownstreamKinds("image")}
           onAddNode={(kind) =>
             onAddConnectedNode(node.id, kind, {
               x: node.x,
@@ -710,169 +746,11 @@ export const ChartCanvasNode = React.memo(function ChartCanvasNode({
           }
         />
       ) : (
-        <Handle type="source" position={Position.Right} className="basic-node-handle basic-node-handle-source" />
-      )}
-    </article>
-  );
-});
-
-export const AudioCanvasNode = React.memo(function AudioCanvasNode({
-  node,
-  selected,
-  onPatch,
-  onDuplicate,
-  onRemove,
-  onAddConnectedNode,
-}: {
-  node: CanvasBasicNode;
-  selected: boolean;
-  onPatch?: (id: string, patch: Partial<CanvasBasicNode>) => void;
-  onDuplicate: (id: string) => void;
-  onRemove: (id: string) => void;
-  onAddConnectedNode?: (
-    sourceId: string,
-    kind: ImageConnectedNodeKind,
-    origin: ImageConnectedNodeOrigin,
-  ) => void;
-}) {
-  const src = React.useMemo(() => {
-    if (!node.projectFilePath) return undefined;
-    try {
-      return projectFileUrl(node.projectFilePath);
-    } catch {
-      return undefined;
-    }
-  }, [node.projectFilePath]);
-  const extLabel =
-    node.projectFilePath?.split('.').pop()?.toUpperCase() ||
-    node.sourceMime?.split('/').pop()?.toUpperCase() ||
-    'AUDIO';
-
-  const isZh = useCanvasLocale() === 'zh-CN';
-  const running = node.generation?.status === 'running';
-  const failed = !running && node.generation?.status === 'failed';
-  const displayTitle = node.title || (isZh ? '音频素材' : 'Audio');
-
-  return (
-    <article
-      data-canvas-node-surface
-      data-testid="canvas-audio-node"
-      data-generating={running ? 'true' : undefined}
-      className={`basic-audio-artifact-node${selected ? ' is-selected' : ''}`}
-      tabIndex={0}
-      onKeyDown={(e) => handleCanvasCardKeyDown(e, { onRemove: () => onRemove(node.id) })}
-    >
-      {onPatch ? (
-        <NodeResizer
-          isVisible={selected}
-          minWidth={280}
-          minHeight={132}
-          lineClassName="basic-node-resizer-line"
-          handleClassName="basic-node-resizer-handle"
-          onResizeEnd={(_, params) => onPatch(node.id, { width: params.width, height: params.height })}
+        <Handle
+          type="source"
+          position={Position.Right}
+          className="basic-node-handle basic-node-handle-source"
         />
-      ) : null}
-
-      <div className="basic-canvas-label node-drag-surface">
-        <span className="basic-node-kind-icon" aria-hidden="true">
-          <Music2 size={14} strokeWidth={1.75} />
-        </span>
-        <CanvasEditableTitle
-          title={displayTitle}
-          onRename={onPatch ? (title) => onPatch(node.id, { title }) : undefined}
-        />
-        <span className="basic-text-char-count">{extLabel}</span>
-      </div>
-
-      {selected ? (
-        <div
-          className="minimax-image-upload basic-output-edit basic-output-primary-actions nodrag nopan"
-          role="group"
-          aria-label={isZh ? '音频操作' : 'Audio actions'}
-          onPointerDown={(e) => e.stopPropagation()}
-        >
-          {src ? (
-            <>
-              <a
-                href={src}
-                download={displayTitle}
-                title={isZh ? '下载音频' : 'Download audio'}
-                aria-label={isZh ? '下载音频' : 'Download audio'}
-                onClick={(e) => e.stopPropagation()}
-                className="basic-output-open"
-              >
-                <Download size={14} strokeWidth={1.75} aria-hidden="true" />
-                <span>{isZh ? '下载' : 'Download'}</span>
-              </a>
-              <span className="basic-output-primary-divider" aria-hidden="true" />
-            </>
-          ) : null}
-          <CanvasSendToChatButton node={node} />
-          <CanvasSaveAssetButton nodeId={node.id} />
-          <span className="basic-output-primary-divider" aria-hidden="true" />
-          <CanvasCardMoreMenu
-            onDuplicate={() => onDuplicate(node.id)}
-            onRemove={() => onRemove(node.id)}
-          />
-        </div>
-      ) : null}
-
-      <div className="basic-audio-surface node-drag-surface relative flex h-full w-full flex-col justify-center gap-2.5 px-4 py-3">
-        <div className="flex items-center gap-2.5">
-          <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-muted text-foreground">
-            <Music2 size={16} aria-hidden="true" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-[13px] font-semibold text-foreground">
-              {displayTitle}
-            </div>
-            <div className="text-[11px] text-muted-foreground">{extLabel}</div>
-          </div>
-        </div>
-
-        {src ? (
-          // biome-ignore lint/a11y/useMediaCaption: Canvas audio clip player does not have subtitle tracks.
-          <audio
-            src={src}
-            controls
-            preload="metadata"
-            className="nodrag nopan h-9 w-full"
-            onPointerDown={(e) => e.stopPropagation()}
-          />
-        ) : (
-          <div className="text-[12px] text-muted-foreground">
-            {isZh ? '音频文件未就绪' : 'Audio file not ready'}
-          </div>
-        )}
-        {running ? (
-          <CanvasGeneratingWave
-            variant={src ? 'revise' : 'create'}
-            label={(node.generation as { detail?: string } | undefined)?.detail || (isZh ? '正在准备音频素材…' : 'Preparing audio…')}
-          />
-        ) : failed ? (
-          <CanvasFailedState
-            compact={Boolean(src)}
-            kind="generic"
-            error={node.generation?.error}
-          />
-        ) : null}
-      </div>
-
-      <Handle type="target" position={Position.Left} className="basic-node-handle basic-node-handle-target" />
-      {onAddConnectedNode ? (
-        <CanvasNodeSourceHandle
-          excludedKinds={excludedCanvasDownstreamKinds('video')}
-          onAddNode={(kind) =>
-            onAddConnectedNode(node.id, kind, {
-              x: node.x,
-              y: node.y,
-              width: node.width || 340,
-              height: node.height || 168,
-            })
-          }
-        />
-      ) : (
-        <Handle type="source" position={Position.Right} className="basic-node-handle basic-node-handle-source" />
       )}
     </article>
   );

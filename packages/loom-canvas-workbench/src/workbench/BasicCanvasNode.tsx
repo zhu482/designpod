@@ -20,6 +20,11 @@ import {
   PROJECT_LAYOUT,
   projectLayoutPath,
 } from "@designpod/canvas-contracts";
+import type {
+  LoomMediaAudioMode,
+  LoomMediaAudioRouteReason,
+  LoomMediaAudioRouteSource,
+} from "@designpod/canvas-contracts/ipc";
 import type { Node, NodeProps } from "@xyflow/react";
 import { Handle, NodeResizer, Position } from "@xyflow/react";
 import {
@@ -41,7 +46,6 @@ import {
   Monitor,
   MousePointer2,
   Palette,
-  Pencil,
   Pointer,
   Presentation,
   Printer,
@@ -60,10 +64,12 @@ import { openArtifact } from "../platform/artifact-bridge";
 import { useCanvasFlush, useCanvasInteractionStatus } from "../platform/canvas-compat";
 import { emitLoomCanvasEvent, onLoomCanvasEvent } from "../platform/canvas-event-bus";
 import { useCanvasLocale } from "../platform/canvas-locale";
+import { ClipEditorHostContext } from "../platform/clip-editor-host";
 import { canvasObjectReference, stageCanvasObject } from "../platform/object-bridge";
 import { useCanvasUiHost } from "../platform/ui-host";
 import type { IconName } from "../ui/Icon";
 import { Icon } from "../ui/Icon";
+import { AudioCanvasNode } from "./audio/AudioCanvasNode";
 import {
   BROWSER_CARD_DEFAULT_HEIGHT,
   BROWSER_CARD_DEFAULT_WIDTH,
@@ -100,7 +106,7 @@ import {
 import { excludedCanvasDownstreamKinds } from "./canvas-node-catalog";
 import type { CanvasClipTimeline } from "./clip-timeline";
 import type { CanvasChartData, CanvasTableData } from "./DataMediaCanvasNodes";
-import { AudioCanvasNode, ChartCanvasNode, TableCanvasNode } from "./DataMediaCanvasNodes";
+import { ChartCanvasNode, TableCanvasNode } from "./DataMediaCanvasNodes";
 import type { DesignSystemCardSnapshot } from "./DesignSystemCanvasNode";
 import { DesignSystemCanvasNode } from "./DesignSystemCanvasNode";
 import type { CanvasFigmaSource } from "./figma-canvas-card";
@@ -125,25 +131,7 @@ import {
 } from "./presentation-generation-launch";
 import { progressiveHtmlStreamStore } from "./progressive-html-morph";
 import { ResultCard } from "./ResultCard";
-import type { StoryboardEntryMode } from "./StoryboardCanvasNode";
-import {
-  StoryboardCanvasBody,
-  StoryboardEntryBody,
-  StoryboardGenerationComposer,
-} from "./StoryboardCanvasNode";
-import {
-  storyboardReferenceContext,
-  storyboardReferenceImage,
-  storyboardReferenceImageLabels,
-  storyboardShotReferences,
-} from "./storyboard-assets";
 import type { StoryboardGenerationType, StoryboardPlan } from "./storyboard-card";
-import {
-  buildStoryboardGenerationPrompt,
-  buildStoryboardShotPrompt,
-  createDefaultStoryboardPlan,
-} from "./storyboard-card";
-import { selectedStoryboardShotImage } from "./storyboard-shot-images";
 import { TEXT_CARD_DEFAULT_HEIGHT, TEXT_CARD_DEFAULT_WIDTH, TextArtifactNode } from "./text";
 import type { InlineCanvasAttachmentItem } from "./useInlineCanvasTokens";
 import { useInlineAttachmentEditor } from "./useInlineCanvasTokens";
@@ -207,6 +195,20 @@ export function storyboardEditorHeight(shotCount: number): number {
 }
 
 export const STORYBOARD_SOURCE_EXAMPLE = bn().sampleScript;
+
+export type CanvasAudioResult = {
+  id: string;
+  path: string;
+  mime?: string;
+  createdAt: number;
+  mode: LoomMediaAudioMode;
+  model: string;
+  provider: string;
+  voiceId?: string;
+  length?: number;
+  routeReason?: LoomMediaAudioRouteReason;
+  routeSource?: LoomMediaAudioRouteSource;
+};
 
 export type CanvasVideoResult = {
   id: string;
@@ -275,6 +277,28 @@ export type CanvasBasicNode = {
   videoResults?: CanvasVideoResult[];
   activeVideoResultId?: string;
   videoPrompt?: string;
+  audioMode?: LoomMediaAudioMode;
+  audioModel?: string;
+  audioLength?: number;
+  audioVoiceId?: string;
+  audioTask?: {
+    backendOwned?: boolean;
+    id: string;
+    status: "running" | "done" | "failed" | "cancelled";
+    mode?: LoomMediaAudioMode;
+    path?: string;
+    error?: string;
+    progress?: string[];
+    model?: string;
+    provider?: string;
+    voiceId?: string;
+    length?: number;
+    routeReason?: LoomMediaAudioRouteReason;
+    routeSource?: LoomMediaAudioRouteSource;
+    createdAt?: number;
+  };
+  audioResults?: CanvasAudioResult[];
+  activeAudioResultId?: string;
   clipTimeline?: CanvasClipTimeline;
   /** Workspace path of the clip timeline JSON project file (distinct from exported video projectFilePath). */
   timelineFilePath?: string;
@@ -324,18 +348,13 @@ export type CanvasBasicNode = {
   dismissedProcessRoles?: Array<"insight" | "moodboard" | "design-spec" | "blueprint">;
   /** Deterministic fingerprint of linked inputs when this card last generated. */
   lastGeneratedInputsHash?: string;
-  /** Canvas-native shot order and generation intent. Media remains in image/video nodes. */
+  /** Legacy storyboard field kept read-only for backward compatibility with older saved canvases. */
   storyboard?: StoryboardPlan;
-  /** Empty storyboard cards choose generation or direct editing before materializing shots. */
-  storyboardEntryMode?: StoryboardEntryMode;
-  /** User-authored context layered on top of connected text when generating shots. */
+  storyboardEntryMode?: "choose" | "generate" | "edit";
   storyboardPrompt?: string;
   storyboardRequirements?: import("@designpod/canvas-contracts").ReportStoryboardRequirements;
-  /** First delivery only; manual movement is never continuously constrained. */
   storyboardInitialLayoutPending?: boolean;
-  /** One-time marker after Plan A (Text → Assets → Storyboard) alignment has been applied. */
   storyboardFlowAligned?: boolean;
-  /** Planner profile selected in the storyboard generation composer. */
   storyboardGenerationType?: StoryboardGenerationType;
   source?: {
     workflowRunId: string;
@@ -360,7 +379,6 @@ export type CanvasBasicNode = {
 };
 
 export type BasicCanvasNodeData = {
-  storyboardLibrary?: import("./storyboard-assets").StoryboardAssetLibrary;
   onSelect?: (id: string) => void;
   onFocus?: (id: string) => void;
   node: CanvasBasicNode;
@@ -380,7 +398,6 @@ export type BasicCanvasNodeData = {
     origin: ImageConnectedNodeOrigin,
   ) => string | void;
   onAddUpstreamTextNode?: (targetId: string, origin: ImageConnectedNodeOrigin) => void;
-  onSendStoryboardToTimeline?: (nodeId: string) => void;
   workflowStepBadge?: CanvasWorkflowStepBadgeInfo;
 };
 
@@ -3193,246 +3210,86 @@ function StoryboardArtifactNode({
   selected,
 }: Pick<NodeProps<Node<BasicCanvasNodeData>>, "data" | "selected">) {
   const isZh = useCanvasLocale() === "zh-CN";
+  const editorHost = React.useContext(ClipEditorHostContext);
   const item = data.node;
-  const allLinkedSources = mergeCanvasAttachments(
-    item.linkedAttachments,
-    item.localAttachments,
-    item.linkedAttachmentOrder,
-  ).filter((attachment) => !attachment.validationError);
-  const sourceDocuments = allLinkedSources.filter(
-    (attachment) => !attachment.mimeType.startsWith("image/"),
-  );
-  const sourceImages = allLinkedSources.filter((attachment) =>
-    attachment.mimeType.startsWith("image/"),
-  );
-  const lastStoryboardPromptRef = React.useRef("");
-  const running = item.generation?.status === "running";
-  const editorWidth = item.storyboard
-    ? (item.width || 0) < STORYBOARD_EDITOR_MIN_WIDTH
-      ? STORYBOARD_EDITOR_DEFAULT_WIDTH
-      : item.width!
-    : item.width || STORYBOARD_CARD_DEFAULT_WIDTH;
-  const editorHeight = item.storyboard
-    ? item.height || storyboardEditorHeight(item.storyboard.shots.length)
-    : item.height || STORYBOARD_CARD_DEFAULT_HEIGHT;
+  const shots = item.storyboard?.shots ?? [];
+  const totalSec = shots.reduce((acc, s) => acc + (s.durationSec || 4), 0);
+  const width = item.width || 360;
+  const height = item.height || 220;
 
-  React.useEffect(() => {
-    if (!item.storyboard) return;
-    const patch: Partial<CanvasBasicNode> = {};
-    if ((item.width || 0) < STORYBOARD_EDITOR_MIN_WIDTH)
-      patch.width = STORYBOARD_EDITOR_DEFAULT_WIDTH;
-    if (item.height !== editorHeight) patch.height = editorHeight;
-    if (Object.keys(patch).length > 0) data.onPatch(item.id, patch);
-  }, [data, editorHeight, item.height, item.id, item.storyboard, item.width]);
-
-  async function generateStoryboardScript(overridePrompt?: string, useLastPrompt = false) {
-    const supplemental = (
-      overridePrompt ??
-      (item.storyboardPrompt || (useLastPrompt ? lastStoryboardPromptRef.current : ""))
-    ).trim();
-    if ((allLinkedSources.length === 0 && !supplemental) || running) return;
-    if (supplemental) {
-      lastStoryboardPromptRef.current = supplemental;
-    }
-    const requestId = globalThis.crypto.randomUUID();
-    const plan = item.storyboard || createDefaultStoryboardPlan();
-    const inputsHash = linkedAttachmentsFingerprint(item.linkedAttachments);
-    const shouldSpawnDerived =
-      !useLastPrompt && Boolean(item.storyboard?.shots.length) && Boolean(data.onSpawnDerivedNode);
-    const targetNodeId = shouldSpawnDerived
-      ? (data.onSpawnDerivedNode!(item.id, {
-          storyboard: undefined,
-          storyboardPrompt: "",
-          storyboardEntryMode: "generate",
-          storyboardInitialLayoutPending: true,
-          generation: {
-            requestId,
-            status: "running",
-            baseStoryboard: JSON.stringify(null),
-          },
-        }) ?? item.id)
-      : item.id;
-    if (shouldSpawnDerived) {
-      if (overridePrompt?.trim() || item.storyboardPrompt)
-        data.onPatch(item.id, { storyboardPrompt: "" });
-    } else {
-      data.onPatch(item.id, {
-        ...(!item.storyboard ? { storyboardInitialLayoutPending: true } : {}),
-        ...(inputsHash ? { lastGeneratedInputsHash: inputsHash } : {}),
-        ...(overridePrompt?.trim() || item.storyboardPrompt ? { storyboardPrompt: "" } : {}),
-        generation: {
-          requestId,
-          status: "running",
-          baseStoryboard: JSON.stringify(item.storyboard ?? null),
-        },
-      });
-    }
-    try {
-      const files = await Promise.all(allLinkedSources.map(loadLinkedAttachmentFile));
-      const basePrompt = buildStoryboardGenerationPrompt(
-        plan,
-        supplemental,
-        item.storyboardGenerationType || "general",
-        data.storyboardLibrary?.assets || [],
-        item.storyboardRequirements,
-      );
-      const visualRefHint =
-        sourceImages.length > 0
-          ? isZh
-            ? `\n\n【上游视觉参考图】已附带 ${sourceImages.length} 张参考图片（${sourceImages.map((img) => img.name).join("、")}），请在分镜景别、光线色调、场景氛围与角色造型描述中保持与参考图一致。`
-            : `\n\n[Upstream visual references] ${sourceImages.length} reference image(s) attached (${sourceImages.map((img) => img.name).join(", ")}). Keep shot framing, lighting, color palette, atmosphere, and character appearance consistent with these references.`
-          : "";
-      await submitAgentTask(
-        `${basePrompt}${visualRefHint}`,
-        {
-          kind: "instruction-card",
-          title: bn().actions.generateVideoStoryboard,
-          visiblePrompt:
-            supplemental ||
-            (allLinkedSources.length
-              ? bn().prompts.storyboardFromDoc(allLinkedSources[0]!.name)
-              : bn().actions.generateStoryboardScript),
-          canvasTextGeneration: { requestId, nodeId: targetNodeId, outputKind: "storyboard" },
-          taskContext: {
-            targetLabel: bn().labels.storyboardCard,
-            baseVersionKind: "target-snapshot",
-            baseVersionSource: JSON.stringify({
-              storyboard: plan,
-              supplemental,
-              generationType: item.storyboardGenerationType || "general",
-              sources: allLinkedSources.map((source) => ({ name: source.name, path: source.path })),
-            }),
-          },
-        },
-        files,
-      );
-    } catch (error) {
-      data.onPatch(targetNodeId, {
-        generation: {
-          requestId,
-          status: "failed",
-          error: error instanceof Error ? error.message : bn().status.chatUnavailable,
-        },
-      });
-    }
-  }
-
-  function chooseTextGeneration() {
-    if (allLinkedSources.length > 0 || !data.onAddUpstreamTextNode) {
-      data.onPatch(item.id, { storyboardEntryMode: "generate" });
+  const openInStorylinePlayer = React.useCallback(() => {
+    if (item.projectFilePath && editorHost.onOpen) {
+      void editorHost.onOpen(item.projectFilePath);
       return;
     }
-    data.onAddUpstreamTextNode(item.id, {
-      x: item.x,
-      y: item.y,
-      width: item.width || STORYBOARD_CARD_DEFAULT_WIDTH,
-      height: item.height || STORYBOARD_CARD_DEFAULT_HEIGHT,
-    });
-  }
-
-  function enterManualStoryboardEdit() {
-    data.onPatch(item.id, {
-      storyboardEntryMode: "edit",
-      storyboard: createDefaultStoryboardPlan(),
-      storyboardInitialLayoutPending: true,
-      generation: undefined,
-      width: STORYBOARD_EDITOR_DEFAULT_WIDTH,
-      height: STORYBOARD_EDITOR_MIN_HEIGHT,
-    });
-  }
-
-  const upstreamUpdated = isBasicNodeUpstreamUpdated(item, Boolean(item.storyboard?.shots.length));
-  const storyboardFailed = item.generation?.status === "failed";
-  const canGenerateStoryboard =
-    allLinkedSources.length > 0 || Boolean(item.storyboardPrompt?.trim());
-  const canRetryStoryboard = canGenerateStoryboard || Boolean(lastStoryboardPromptRef.current);
-  const linkedSummaryLabel = (() => {
-    const parts: string[] = [];
-    if (sourceDocuments.length > 0)
-      parts.push(`${sourceDocuments.length} ${isZh ? "文本" : "text"}`);
-    if (sourceImages.length > 0) parts.push(`${sourceImages.length} ${isZh ? "图" : "img"}`);
-    return parts.length > 0
-      ? isZh
-        ? `已连 ${parts.join(" · ")}`
-        : `Linked ${parts.join(" · ")}`
-      : "";
-  })();
-  useRegisterCascadeRunner(item.id, {
-    title: () => item.title || bn().labels.storyboardScript,
-    trigger: () => generateStoryboardScript(undefined, true),
-    isRunning: () => running,
-    isStale: () => upstreamUpdated,
-    canRun: () => !running && canRetryStoryboard,
-  });
+    if (editorHost.onOpenTimeline) {
+      let cursor = 0;
+      const clips = shots
+        .map((shot, idx) => {
+          const duration = Math.max(0.4, shot.durationSec || 4);
+          const start = cursor;
+          cursor += duration;
+          const path = shot.selectedImagePath;
+          if (!path) return null;
+          return {
+            id: shot.id || `shot-${idx + 1}`,
+            kind: "image" as const,
+            name: shot.description?.slice(0, 24) || `#${idx + 1}`,
+            path,
+            mimeType: "image/png",
+            start,
+            sourceIn: 0,
+            duration,
+            track: 0,
+          };
+        })
+        .filter((c): c is NonNullable<typeof c> => Boolean(c));
+      void editorHost.onOpenTimeline({
+        nodeId: item.id,
+        title: item.title || (isZh ? "时间轴" : "Timeline"),
+        timeline: { version: 1, clips, playhead: 0, width: 1920, height: 1080 },
+      });
+    }
+  }, [editorHost, isZh, item.id, item.projectFilePath, item.title, shots]);
 
   return (
     <CanvasOutputNode
-      className={`storyboard-output-generator${item.storyboard ? " is-expanded" : " is-collapsed"}`}
-      excludedNodeKinds={excludedCanvasDownstreamKinds("storyboard")}
+      className="storyboard-output-generator is-collapsed"
+      excludedNodeKinds={excludedCanvasDownstreamKinds("clip")}
       icon={<Clapperboard size={15} strokeWidth={1.75} aria-hidden="true" />}
-      title={item.title || bn().labels.storyboardScript}
-      titleRight={
-        !item.storyboard && linkedSummaryLabel ? (
-          <span className="basic-output-meta-badge">{linkedSummaryLabel}</span>
-        ) : undefined
-      }
+      title={item.title || (isZh ? "历史分镜" : "Legacy Storyboard")}
       hideNodeActions
-      upstreamUpdated={upstreamUpdated}
-      onRefreshStale={() => {
-        void generateStoryboardScript(undefined, true);
-      }}
-      minWidth={item.storyboard ? STORYBOARD_EDITOR_MIN_WIDTH : STORYBOARD_CARD_DEFAULT_WIDTH}
-      minHeight={item.storyboard ? editorHeight : STORYBOARD_CARD_DEFAULT_HEIGHT}
-      maxHeight={item.storyboard ? editorHeight : undefined}
+      minWidth={280}
+      minHeight={160}
       selected={selected}
       onRenameTitle={(title) => data.onPatch(item.id, { title })}
-      sourceOrigin={{
-        x: item.x,
-        y: item.y,
-        width: editorWidth,
-        height: editorHeight,
-      }}
+      sourceOrigin={{ x: item.x, y: item.y, width, height }}
       onRemove={() => data.onRemove(item.id)}
       onDuplicate={() => data.onDuplicate(item.id)}
-      extraActions={
-        item.storyboard?.shots.length ? <CanvasSaveAssetButton nodeId={item.id} /> : undefined
-      }
-      onResizeEnd={(width, height) =>
-        data.onPatch(item.id, {
-          width,
-          height: item.storyboard ? editorHeight : height,
-        })
-      }
+      onResizeEnd={(w, h) => data.onPatch(item.id, { width: w, height: h })}
       onAddConnectedNode={(kind, origin) => data.onAddConnectedNode(item.id, kind, origin)}
     >
-      {selected && !running && !storyboardFailed ? (
+      {selected ? (
         <div
           className="minimax-image-upload basic-output-edit basic-output-primary-actions nodrag nopan"
           role="group"
-          aria-label={bn().labels.storyboardCard}
+          aria-label={isZh ? "时间轴" : "Timeline"}
           onPointerDown={(event) => event.stopPropagation()}
         >
-          {!item.storyboard ? (
-            <>
-              <Button
-                type="button"
-                variant="ghost"
-                className="basic-output-open loom-tooltip"
-                data-tooltip={isZh ? "手动编写分镜" : "Write shots manually"}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  enterManualStoryboardEdit();
-                }}
-              >
-                <Pencil size={14.5} strokeWidth={1.75} aria-hidden="true" />
-                <span>{isZh ? "自由编辑" : "Edit"}</span>
-              </Button>
-              <span className="basic-output-primary-divider" aria-hidden="true" />
-            </>
-          ) : null}
+          <Button
+            type="button"
+            variant="ghost"
+            className="basic-output-open"
+            onClick={(event) => {
+              event.stopPropagation();
+              openInStorylinePlayer();
+            }}
+          >
+            <span>{isZh ? "进入详情" : "Open Detail"}</span>
+          </Button>
+          <span className="basic-output-primary-divider" aria-hidden="true" />
           <CanvasSendToChatButton node={item} />
-          {item.storyboard?.shots.length ? <CanvasSaveAssetButton nodeId={item.id} /> : null}
-          {item.storyboard?.shots.length ? (
+          {shots.length > 0 && item.storyboard ? (
             <CanvasExportButton
               testId="storyboard-card-export-btn"
               tooltip={isZh ? "导出分镜脚本 (.md)" : "Export storyboard (.md)"}
@@ -3454,233 +3311,34 @@ function StoryboardArtifactNode({
           />
         </div>
       ) : null}
-      <CanvasOutputFrame
-        state={
-          running
-            ? "generating"
-            : item.storyboard
-              ? "preview"
-              : storyboardFailed
-                ? "failed"
-                : "empty"
-        }
-        hasContent={Boolean(item.storyboard)}
-        generatingLabel={
-          (item.generation as { detail?: string } | undefined)?.detail ||
-          bn().status.readingForShots
-        }
+      <div
+        className="flex h-full w-full cursor-pointer flex-col items-center justify-center gap-2 p-5 text-center"
+        onDoubleClick={(event) => {
+          event.stopPropagation();
+          openInStorylinePlayer();
+        }}
       >
-        {item.storyboard ? (
-          <>
-            <StoryboardCanvasBody
-              selected={selected}
-              onHeightChange={(height) => {
-                if (item.height !== height) data.onPatch(item.id, { height });
-              }}
-              library={data.storyboardLibrary}
-              plan={item.storyboard}
-              isGeneratingScript={running}
-              scriptPrompt={item.storyboardPrompt || ""}
-              onRefineScript={(instruction) => {
-                void generateStoryboardScript(instruction);
-              }}
-              onSendToTimeline={
-                data.onSendStoryboardToTimeline
-                  ? () => data.onSendStoryboardToTimeline?.(item.id)
-                  : undefined
-              }
-              onChange={(storyboard) =>
-                data.onPatch(item.id, {
-                  storyboard,
-                  height: storyboardEditorHeight(storyboard.shots.length),
-                })
-              }
-              onCreateImageNode={(shot) => {
-                const plan = item.storyboard!;
-                const assets = data.storyboardLibrary?.assets || [];
-                const refs = storyboardShotReferences(shot, assets);
-                const references = refs.map(({ asset, variant }) => ({
-                  assetId: asset.id,
-                  name: asset.name,
-                  path:
-                    variant?.referencePath ||
-                    storyboardReferenceImage(variant, data.storyboardLibrary?.images || [])?.path,
-                }));
-                const prompt = [
-                  buildStoryboardShotPrompt(plan, shot),
-                  storyboardReferenceContext(shot, assets),
-                  storyboardReferenceImageLabels(references, assets),
-                ]
-                  .filter(Boolean)
-                  .join("\n\n");
-                const attachments = refs.flatMap(({ asset, variant }) => {
-                  const image = storyboardReferenceImage(
-                    variant,
-                    data.storyboardLibrary?.images || [],
-                  );
-                  const path = variant?.referencePath || image?.path;
-                  return path
-                    ? [
-                        {
-                          name: bn().prompts.refImage(asset.name),
-                          path,
-                          mimeType: "image/png",
-                          size: 0,
-                        },
-                      ]
-                    : [];
-                });
-                const imageInputSignature = JSON.stringify({
-                  prompt,
-                  attachments,
-                  ratio: plan.aspectRatio,
-                });
-                if (
-                  shot.imageNodeId &&
-                  shot.imageInputSignature === imageInputSignature &&
-                  data.storyboardLibrary?.imageNodeIds?.includes(shot.imageNodeId)
-                ) {
-                  data.onSelect?.(shot.imageNodeId);
-                  return;
-                }
-                const imageNodeId = data.onAddConnectedNode(item.id, "image", {
-                  skipSourceContext: true,
-                  x: item.x,
-                  y: item.y,
-                  width: editorWidth,
-                  height: editorHeight,
-                  prompt,
-                  attachments,
-                  imageRatio: plan.aspectRatio,
-                });
-                if (imageNodeId)
-                  data.onPatch(item.id, {
-                    storyboard: {
-                      ...plan,
-                      shots: plan.shots.map((s) =>
-                        s.id === shot.id
-                          ? {
-                              ...s,
-                              imageNodeId,
-                              imageInputSignature,
-                              selectedImagePath: selectedStoryboardShotImage(
-                                s,
-                                data.storyboardLibrary?.images || [],
-                              )?.path,
-                              imageSources: {
-                                ...s.imageSources,
-                                [imageNodeId]: {
-                                  prompt,
-                                  references: refs.map(({ asset, variant }) => ({
-                                    assetId: asset.id,
-                                    name: asset.name,
-                                    path: variant?.referencePath,
-                                    revision: asset.revision,
-                                  })),
-                                },
-                              },
-                              imageNodeHistoryIds: [
-                                ...new Set([
-                                  ...(s.imageNodeHistoryIds || []),
-                                  ...(s.imageNodeId ? [s.imageNodeId] : []),
-                                ]),
-                              ],
-                              imageAssetRevisions: Object.fromEntries(
-                                refs.map(({ asset }) => [asset.id, asset.revision]),
-                              ),
-                            }
-                          : s,
-                      ),
-                    },
-                  });
-              }}
-            />
-            {storyboardFailed ? (
-              <CanvasFailedState
-                compact
-                kind="storyboard"
-                error={item.generation?.error}
-                onRetry={
-                  canRetryStoryboard
-                    ? () => {
-                        void generateStoryboardScript(undefined, true);
-                      }
-                    : undefined
-                }
-              />
-            ) : null}
-          </>
-        ) : running ? (
-          <CanvasOutputStatus
-            detail={
-              (item.generation as { detail?: string } | undefined)?.detail ||
-              bn().status.readingForShots
-            }
-          />
-        ) : storyboardFailed ? (
-          <CanvasFailedState
-            kind="storyboard"
-            error={item.generation?.error}
-            onRetry={
-              canRetryStoryboard
-                ? () => {
-                    void generateStoryboardScript(undefined, true);
-                  }
-                : undefined
-            }
-          />
-        ) : item.storyboardEntryMode === "generate" ? (
-          <CanvasEmptyCardSurface
-            interactive={false}
-            icon={<Clapperboard size={22} strokeWidth={1.75} />}
-            hint={
-              allLinkedSources.length > 0
-                ? isZh
-                  ? `已连入「${allLinkedSources[0]!.name}」${allLinkedSources.length > 1 ? `等 ${allLinkedSources.length} 项素材` : ""}，在下方补充风格或直接生成`
-                  : `Linked "${allLinkedSources[0]!.name}"${allLinkedSources.length > 1 ? ` (+${allLinkedSources.length - 1})` : ""} — add style notes or generate below`
-                : isZh
-                  ? "连入脚本文本或参考图，或在下方输入剧情一键拆解分镜"
-                  : "Connect a script or reference image, or describe your story below"
-            }
-          />
-        ) : (
-          <StoryboardEntryBody
-            onChooseGenerate={chooseTextGeneration}
-            onChooseEdit={enterManualStoryboardEdit}
-          />
-        )}
-      </CanvasOutputFrame>
-      {selected && !item.storyboard ? (
-        <StoryboardGenerationComposer
-          ownerId={item.id}
-          generationType={item.storyboardGenerationType || "general"}
-          prompt={item.storyboardPrompt || ""}
-          linkedAttachments={allLinkedSources}
-          generation={
-            item.generation && item.generation.status !== "awaiting_confirmation"
-              ? { ...item.generation, status: item.generation.status }
-              : undefined
-          }
-          onGenerationTypeChange={(storyboardGenerationType) =>
-            data.onPatch(item.id, { storyboardGenerationType })
-          }
-          onPromptChange={(storyboardPrompt) => data.onPatch(item.id, { storyboardPrompt })}
-          onRemoveReference={data.onRemoveReference}
-          onRemoveLocalAttachment={(path) =>
-            data.onPatch(item.id, {
-              localAttachments: (item.localAttachments ?? []).filter(
-                (entry) => entry.path !== path,
-              ),
-            })
-          }
-          onReorderReferences={(linkedAttachmentOrder) =>
-            data.onPatch(item.id, { linkedAttachmentOrder })
-          }
-          onGenerate={(latestPrompt) => {
-            void generateStoryboardScript(latestPrompt);
+        <div className="text-sm font-medium text-foreground">
+          {shots.length > 0
+            ? isZh
+              ? `${shots.length} 个镜头 · ${totalSec.toFixed(0)}s`
+              : `${shots.length} shots · ${totalSec.toFixed(0)}s`
+            : isZh
+              ? "历史分镜卡片"
+              : "Legacy Storyboard"}
+        </div>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={(event) => {
+            event.stopPropagation();
+            openInStorylinePlayer();
           }}
-        />
-      ) : null}
+        >
+          {isZh ? "在时间轴详情中打开" : "Open in Timeline"}
+        </Button>
+      </div>
     </CanvasOutputNode>
   );
 }
@@ -3881,17 +3539,7 @@ function BasicCanvasNodeComponent({ data, selected }: NodeProps<Node<BasicCanvas
         onAddConnectedNode={data.onAddConnectedNode}
       />
     );
-  if (item.kind === "audio")
-    return (
-      <AudioCanvasNode
-        node={item}
-        selected={selected}
-        onPatch={data.onPatch}
-        onDuplicate={data.onDuplicate}
-        onRemove={data.onRemove}
-        onAddConnectedNode={data.onAddConnectedNode}
-      />
-    );
+  if (item.kind === "audio") return <AudioCanvasNode data={data} selected={selected} />;
   if (item.kind === "artifact") return <CanvasArtifactNode data={data} selected={selected} />;
   if (item.kind === "page") return <PageCanvasNode data={data} selected={selected} />;
   if (item.kind === "storyboard") return <StoryboardArtifactNode data={data} selected={selected} />;
@@ -4033,7 +3681,6 @@ export function createCanvasArtifactNode(args: {
 }
 
 export function buildBasicCanvasNode(args: {
-  storyboardLibrary?: BasicCanvasNodeData["storyboardLibrary"];
   onSelect?: BasicCanvasNodeData["onSelect"];
   onFocus?: BasicCanvasNodeData["onFocus"];
   node: CanvasBasicNode;
@@ -4049,7 +3696,6 @@ export function buildBasicCanvasNode(args: {
   canvasMediaResources?: CanvasReferenceResource[];
   onAddConnectedNode: BasicCanvasNodeData["onAddConnectedNode"];
   onAddUpstreamTextNode?: BasicCanvasNodeData["onAddUpstreamTextNode"];
-  onSendStoryboardToTimeline?: BasicCanvasNodeData["onSendStoryboardToTimeline"];
   workflowStepBadge?: CanvasWorkflowStepBadgeInfo;
 }): Node<BasicCanvasNodeData> {
   const isHtmlPage = args.node.kind === "page";
@@ -4131,7 +3777,6 @@ export function buildBasicCanvasNode(args: {
     draggable: true,
     dragHandle: ".node-drag-surface",
     data: {
-      storyboardLibrary: args.storyboardLibrary,
       onSelect: args.onSelect,
       onFocus: args.onFocus,
       node: args.node,
@@ -4146,7 +3791,6 @@ export function buildBasicCanvasNode(args: {
       canvasMediaResources: args.canvasMediaResources,
       onAddConnectedNode: args.onAddConnectedNode,
       onAddUpstreamTextNode: args.onAddUpstreamTextNode,
-      onSendStoryboardToTimeline: args.onSendStoryboardToTimeline,
       ...(args.workflowStepBadge ? { workflowStepBadge: args.workflowStepBadge } : {}),
     },
   };

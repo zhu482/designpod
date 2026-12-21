@@ -22,6 +22,7 @@ import { downloadFileResumable } from "./resumable-downloader.js";
 const execFileAsync = promisify(execFile);
 
 export const HOT_UPDATE_FEED_FILENAME = "hot-update-mac.json";
+export const SHELL_UPDATE_FEED_FILENAME = "latest-mac.yml";
 const SEMVER_RE = /^(\d+)\.(\d+)\.(\d+)$/;
 const SHA256_HEX_RE = /^[a-f0-9]{64}$/;
 const STATE_FILE_NAME = "state.json";
@@ -96,6 +97,26 @@ export function compareSemver(a: string, b: string): -1 | 0 | 1 | null {
   return 0;
 }
 
+/** Extracts a strict top-level `version:` triple from `latest-mac.yml`, or `null` if absent/invalid. */
+export function parseShellFeedVersion(yamlText: string): string | null {
+  for (const rawLine of yamlText.split(/\r?\n/)) {
+    if (/^\s/.test(rawLine)) continue;
+    const trimmed = rawLine.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const match = /^version:\s*(.+)$/.exec(trimmed);
+    if (!match) continue;
+    let value = match[1]!.trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1).trim();
+    }
+    return SEMVER_RE.test(value) ? value : null;
+  }
+  return null;
+}
+
 export function canonicalManifestPayload(manifest: Omit<HotUpdateManifest, "signature">): string {
   return JSON.stringify({
     depsHash: manifest.depsHash,
@@ -155,16 +176,7 @@ function parseHotUpdateManifest(
 ): HotUpdateManifest | null {
   if (typeof raw !== "object" || raw === null) return null;
   const record = raw as Record<string, unknown>;
-  const {
-    version,
-    minShellVersion,
-    depsHash,
-    url,
-    sha512,
-    size,
-    releaseDate,
-    signature,
-  } = record;
+  const { version, minShellVersion, depsHash, url, sha512, size, releaseDate, signature } = record;
   if (
     typeof version !== "string" ||
     !SEMVER_RE.test(version) ||
@@ -266,7 +278,10 @@ export class HotUpdateManager {
 
   private async readStateFile(): Promise<HotUpdateStateFile> {
     try {
-      const raw = JSON.parse(await readFile(this.stateFilePath(), "utf8")) as Record<string, unknown>;
+      const raw = JSON.parse(await readFile(this.stateFilePath(), "utf8")) as Record<
+        string,
+        unknown
+      >;
       return {
         activeVersion:
           typeof raw.activeVersion === "string" && SEMVER_RE.test(raw.activeVersion)
@@ -278,7 +293,9 @@ export class HotUpdateManager {
             : null,
         pendingBootVerification: raw.pendingBootVerification === true,
         failedVersions: Array.isArray(raw.failedVersions)
-          ? raw.failedVersions.filter((v): v is string => typeof v === "string" && SEMVER_RE.test(v))
+          ? raw.failedVersions.filter(
+              (v): v is string => typeof v === "string" && SEMVER_RE.test(v),
+            )
           : [],
       };
     } catch {
@@ -419,6 +436,18 @@ export class HotUpdateManager {
     await this.pruneOldVersionDirs();
   }
 
+  private async fetchLiveShellFeedVersion(base: string): Promise<string | null> {
+    try {
+      const response = await this.fetchFn(`${base}${SHELL_UPDATE_FEED_FILENAME}`, {
+        headers: { "Cache-Control": "no-cache" },
+      });
+      if (!response.ok) return null;
+      return parseShellFeedVersion(await response.text());
+    } catch {
+      return null;
+    }
+  }
+
   async checkForHotUpdate(): Promise<HotUpdateCheckResult> {
     if (!isAllowedFeedUrl(this.options.feedUrl, this.allowLocalhostHttp)) return null;
     const base = this.options.feedUrl.endsWith("/")
@@ -450,6 +479,11 @@ export class HotUpdateManager {
       !this.options.bundledDepsHash ||
       manifest.depsHash !== this.options.bundledDepsHash
     ) {
+      return { kind: "shell-required" };
+    }
+
+    const shellFeedVersion = await this.fetchLiveShellFeedVersion(base);
+    if (shellFeedVersion !== null && compareSemver(shellFeedVersion, manifest.version) === 1) {
       return { kind: "shell-required" };
     }
 

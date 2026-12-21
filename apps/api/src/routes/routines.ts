@@ -1,5 +1,3 @@
-import { ORPCError } from "@orpc/server";
-import { type LoomLocale, pickLoomText } from "@designpod/studio-engine";
 import { routineJobKey, routineWakeupJob } from "@designpod/adapter-kit";
 import {
   botEventRoutines,
@@ -14,6 +12,7 @@ import {
   parseRoutineWatch,
   postRoutineNotice,
   RoutineWatchError,
+  readRoutineExtras,
   routineComputerFingerprint,
   routineEditChange,
   routineEdited,
@@ -22,6 +21,7 @@ import {
   routineEndInZone,
   runBeforeEnd,
   stableStringify,
+  upsertRoutineWorkflowRun,
   validateRoutineWatch,
   wakeRun,
 } from "@designpod/adapters";
@@ -35,6 +35,9 @@ import {
 } from "@designpod/core";
 import type { PrismaClient } from "@designpod/db";
 import { IsolationError, isRecordNotFound, Prisma } from "@designpod/db";
+import type { LoomLocale } from "@designpod/studio-engine";
+import { pickLoomText } from "@designpod/studio-engine";
+import { ORPCError } from "@orpc/server";
 import { assertRoutineModel } from "../bots/model-pins.js";
 import { assertEmailTrigger } from "../email/bot-email-address.js";
 import { listRoutineRuns } from "../routines/routine-runs.js";
@@ -619,6 +622,56 @@ export function routinesRoutes(ctx: RouterContext) {
           context.actor,
           input.routineId,
         );
+        const extras = readRoutineExtras(target.routine.id, deps.dataDir);
+        const directWorkflow =
+          extras.config.executionTarget?.kind === "workflow" &&
+          extras.config.executionTarget.workflowId.trim()
+            ? {
+                workflowId: extras.config.executionTarget.workflowId.trim(),
+                triggerInput: extras.config.executionTarget.triggerInput?.trim() || undefined,
+              }
+            : null;
+        if (directWorkflow && deps.startWorkflowRun) {
+          const started = deps.startWorkflowRun({
+            spaceId: context.actor.spaceId,
+            userId: context.actor.userId,
+            workflowId: directWorkflow.workflowId,
+            agentId: target.botId,
+            ...(directWorkflow.triggerInput ? { triggerInput: directWorkflow.triggerInput } : {}),
+            origin: {
+              kind: "routine",
+              routineId: target.routine.id,
+              threadId: target.threadId,
+              botId: target.botId,
+            },
+          });
+          if (!started) {
+            throw new ClientError("NOT_FOUND", "Target workflow not found.");
+          }
+          const nowIso = new Date().toISOString();
+          upsertRoutineWorkflowRun(
+            target.routine.id,
+            {
+              workflowRunId: started.id,
+              workflowId: directWorkflow.workflowId,
+              workflowName: started.workflowName,
+              status: "running",
+              startedAt: nowIso,
+              updatedAt: nowIso,
+            },
+            deps.dataDir,
+          );
+          const threadRow = await deps.prisma.thread.findUnique({
+            where: { id: target.threadId },
+            select: { groupId: true },
+          });
+          await deps.prisma.routine.updateMany({
+            where: { id: target.routine.id, spaceId: context.actor.spaceId },
+            data: { lastRunAt: new Date() },
+          });
+          await deps.events.publishSpaceChange?.(context.actor.spaceId, "routines");
+          return { runId: started.id, groupId: threadRow?.groupId ?? null };
+        }
         // The group chat a run went to, so the client can follow it there.
         const runResult = (run: { id: string; thread: { groupId: string | null } }) => ({
           runId: run.id,

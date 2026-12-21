@@ -1,6 +1,3 @@
-import type { MessageDescriptor } from "@lingui/core";
-import { i18n } from "@lingui/core";
-import { msg, t } from "@lingui/core/macro";
 import type { Routine, RoutineRun } from "@designpod/contracts";
 import {
   formatCron,
@@ -10,6 +7,10 @@ import {
   wallClock,
   zonedDateTime,
 } from "@designpod/core";
+import type { MessageDescriptor } from "@lingui/core";
+import { i18n } from "@lingui/core";
+import { msg, t } from "@lingui/core/macro";
+import type { RoutineWorkflowRunRecord, ScheduledWorkflowProjection } from "./routine-extras-api";
 
 export type CalendarViewMode = "day" | "week" | "month";
 
@@ -53,6 +54,7 @@ export type CalendarEntry = {
   groupId?: string | null;
   error?: string | null;
   lateSince?: string | null;
+  scheduledWorkflow?: ScheduledWorkflowProjection | null;
 };
 
 export type UpcomingScheduleEntry = {
@@ -65,6 +67,7 @@ export type UpcomingScheduleEntry = {
   timeLabel: string;
   relativeLabel: string;
   scheduleLabel: string;
+  scheduledWorkflow?: ScheduledWorkflowProjection | null;
 };
 
 export type MonthGridCell = {
@@ -85,9 +88,7 @@ export const WEEKDAY_SHORT_DESCRIPTORS: readonly MessageDescriptor[] = [
 ];
 
 function translateDescriptor(descriptor: MessageDescriptor): string {
-  return i18n.locale
-    ? i18n._(descriptor)
-    : (descriptor.message ?? String(descriptor.id ?? ""));
+  return i18n.locale ? i18n._(descriptor) : (descriptor.message ?? String(descriptor.id ?? ""));
 }
 
 export function getWeekdayShortLabels(): string[] {
@@ -276,12 +277,7 @@ export function formatRangeTitle(
       first.day,
       first.year !== currentYear,
     );
-    const lastPart = formatMonthDayParts(
-      last.year,
-      last.month,
-      last.day,
-      last.year !== first.year,
-    );
+    const lastPart = formatMonthDayParts(last.year, last.month, last.day, last.year !== first.year);
     return `${firstPart} – ${lastPart}`;
   }
 
@@ -591,9 +587,51 @@ function mapRunStatusToEntryStatus(run: RoutineRun): CalendarEntryStatus {
   }
 }
 
+function mapWorkflowRunStatusToEntryStatus(status: string): CalendarEntryStatus {
+  if (status === "succeeded") return "completed";
+  if (status === "failed" || status === "cancelled") return "failed";
+  return "running";
+}
+
+function scheduledWorkflowToVirtualRoutine(
+  wf: ScheduledWorkflowProjection,
+  fallbackZone: string,
+): Routine {
+  const crons = wf.cron ? [wf.cron] : wf.scheduleMode === "once" ? ["@once"] : [];
+  return {
+    id: `wf:${wf.workflowId}`,
+    botId: "",
+    groupId: null,
+    name: wf.name,
+    prompt: wf.description,
+    crons,
+    timezone: wf.scheduleTimezone || fallbackZone,
+    active: true,
+    notify: false,
+    inChat: false,
+    webhookEnabled: false,
+    githubEnabled: false,
+    messageProvider: null,
+    emailSenders: null,
+    modelProvider: null,
+    modelId: null,
+    thinkingLevel: null,
+    watch: null,
+    lastRunAt: wf.latestRun?.startedAt ?? null,
+    nextRunAt: wf.nextRunAt,
+    endsAt: null,
+    createdAt: wf.latestRun?.startedAt ?? new Date().toISOString(),
+    editable: false,
+    runsAs: null,
+    scheduleDelayed: false,
+  } as Routine;
+}
+
 export function projectCalendarEntries({
   routines,
   runsByRoutineId,
+  workflowRunsByRoutineId,
+  scheduledWorkflows = [],
   rangeStart,
   rangeEnd,
   visibleDateKeys,
@@ -602,6 +640,8 @@ export function projectCalendarEntries({
 }: {
   routines: readonly Routine[];
   runsByRoutineId: ReadonlyMap<string, readonly RoutineRun[]>;
+  workflowRunsByRoutineId?: ReadonlyMap<string, readonly RoutineWorkflowRunRecord[]>;
+  scheduledWorkflows?: readonly ScheduledWorkflowProjection[];
   rangeStart: Date;
   rangeEnd: Date;
   visibleDateKeys: ReadonlySet<string>;
@@ -611,6 +651,7 @@ export function projectCalendarEntries({
   const zone = validTimezoneOrUtc(viewerTimeZone);
   const byDay = new Map<string, CalendarEntry[]>();
   const actualRunTimesByRoutine = new Map<string, number[]>();
+  const workflowByVirtualId = new Map<string, ScheduledWorkflowProjection>();
 
   function pushEntry(entry: CalendarEntry) {
     if (!visibleDateKeys.has(entry.dateKey)) return;
@@ -619,8 +660,24 @@ export function projectCalendarEntries({
     else byDay.set(entry.dateKey, [entry]);
   }
 
-  for (const routine of routines) {
-    const runs = runsByRoutineId.get(routine.id) ?? [];
+  const allRoutines: Routine[] = [...routines];
+  const routineOwnedWorkflowRunIds = new Set<string>();
+  if (workflowRunsByRoutineId) {
+    for (const wfRuns of workflowRunsByRoutineId.values()) {
+      for (const item of wfRuns) {
+        routineOwnedWorkflowRunIds.add(item.workflowRunId);
+      }
+    }
+  }
+  for (const wf of scheduledWorkflows) {
+    const virtual = scheduledWorkflowToVirtualRoutine(wf, zone);
+    workflowByVirtualId.set(virtual.id, wf);
+    allRoutines.push(virtual);
+  }
+
+  for (const routine of allRoutines) {
+    const projectedWorkflow = workflowByVirtualId.get(routine.id) ?? null;
+    const runs = projectedWorkflow ? [] : (runsByRoutineId.get(routine.id) ?? []);
     for (const run of runs) {
       const atIso = run.startedAt ?? run.createdAt;
       const at = new Date(atIso);
@@ -651,6 +708,48 @@ export function projectCalendarEntries({
       });
     }
 
+    const wfRuns = projectedWorkflow
+      ? projectedWorkflow.latestRun &&
+        !routineOwnedWorkflowRunIds.has(projectedWorkflow.latestRun.id)
+        ? [
+            {
+              workflowRunId: projectedWorkflow.latestRun.id,
+              workflowId: projectedWorkflow.workflowId,
+              workflowName: projectedWorkflow.name,
+              status: projectedWorkflow.latestRun.status as RoutineWorkflowRunRecord["status"],
+              startedAt: projectedWorkflow.latestRun.startedAt,
+              updatedAt:
+                projectedWorkflow.latestRun.finishedAt ?? projectedWorkflow.latestRun.startedAt,
+              error: projectedWorkflow.latestRun.error,
+            },
+          ]
+        : []
+      : (workflowRunsByRoutineId?.get(routine.id) ?? []);
+
+    for (const wfRun of wfRuns) {
+      const at = new Date(wfRun.startedAt);
+      const ms = at.getTime();
+      if (!Number.isFinite(ms) || ms < rangeStart.getTime() || ms > rangeEnd.getTime()) continue;
+      const dateKey = toDateKey(at, zone);
+      const times = actualRunTimesByRoutine.get(routine.id) ?? [];
+      times.push(ms);
+      actualRunTimesByRoutine.set(routine.id, times);
+      pushEntry({
+        id: `wfrun:${routine.id}:${wfRun.workflowRunId}`,
+        routineId: routine.id,
+        routine,
+        botId: routine.botId,
+        at,
+        dateKey,
+        timeLabel: formatClockHHMM(at, zone),
+        status: mapWorkflowRunStatusToEntryStatus(wfRun.status),
+        isPastRun: true,
+        runId: wfRun.workflowRunId,
+        error: wfRun.error,
+        scheduledWorkflow: projectedWorkflow,
+      });
+    }
+
     if (routine.crons.length === 0) continue;
 
     if (isOneShotRoutineCrons(routine.crons)) {
@@ -672,6 +771,7 @@ export function projectCalendarEntries({
         timeLabel: formatClockHHMM(at, zone),
         status: routine.active ? "planned" : "paused",
         isPastRun: false,
+        scheduledWorkflow: projectedWorkflow,
       });
       continue;
     }
@@ -704,7 +804,6 @@ export function projectCalendarEntries({
         const dateKey = toDateKey(next, zone);
         const dayCount = seenDatesCount.get(dateKey) ?? 0;
         if (dayCount >= MAX_OCCURRENCES_PER_DAY) {
-          // Jump cursor ahead slightly or stop scanning dense minute crons on this day
           continue;
         }
         seenDatesCount.set(dateKey, dayCount + 1);
@@ -720,6 +819,7 @@ export function projectCalendarEntries({
           timeLabel: formatClockHHMM(next, zone),
           status: routine.active ? "planned" : "paused",
           isPastRun: false,
+          scheduledWorkflow: projectedWorkflow,
         });
       }
     }
@@ -746,14 +846,23 @@ export function buildUpcomingEntries(
   now: Date,
   viewerTimeZone: string,
   limit = 12,
+  scheduledWorkflows: readonly ScheduledWorkflowProjection[] = [],
 ): UpcomingScheduleEntry[] {
   const zone = validTimezoneOrUtc(viewerTimeZone);
   const todayKey = toDateKey(now, zone);
   const horizonEndMs = now.getTime() + 14 * 86_400_000;
   const items: UpcomingScheduleEntry[] = [];
+  const workflowByVirtualId = new Map<string, ScheduledWorkflowProjection>();
+  const allRoutines: Routine[] = [...routines];
+  for (const wf of scheduledWorkflows) {
+    const virtual = scheduledWorkflowToVirtualRoutine(wf, zone);
+    workflowByVirtualId.set(virtual.id, wf);
+    allRoutines.push(virtual);
+  }
 
-  for (const routine of routines) {
+  for (const routine of allRoutines) {
     if (!routine.active) continue;
+    const projectedWorkflow = workflowByVirtualId.get(routine.id) ?? null;
     const scheduleLabel = formatRoutineSchedule(routine);
 
     if (isOneShotRoutineCrons(routine.crons)) {
@@ -772,6 +881,7 @@ export function buildUpcomingEntries(
         timeLabel,
         relativeLabel: `${formatRelativeDate(dateKey, todayKey)} ${timeLabel}`,
         scheduleLabel,
+        scheduledWorkflow: projectedWorkflow,
       });
       continue;
     }
@@ -826,6 +936,7 @@ export function buildUpcomingEntries(
         timeLabel,
         relativeLabel: `${formatRelativeDate(dateKey, todayKey)} ${timeLabel}`,
         scheduleLabel,
+        scheduledWorkflow: projectedWorkflow,
       });
     }
   }

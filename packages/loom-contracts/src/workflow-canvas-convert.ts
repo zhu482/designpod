@@ -38,6 +38,8 @@ export interface ConvertCanvasToWorkflowResult {
   readonly nodes: LoomWorkflowNode[];
   readonly edges: LoomWorkflowEdge[];
   readonly mappedCount: number;
+  /** Exact 1:1 mapping from generated workflow nodeId -> source canvas card id. */
+  readonly cardIdByNodeId: Record<string, string>;
 }
 
 const SUPPORTED_ASPECTS = new Set(["1:1", "4:3", "3:4", "16:9", "9:16", "4:5", "5:4"]);
@@ -819,11 +821,17 @@ export function convertNormalizedCanvasCardsToWorkflowGraph(
           )
         : pickText(isZh, "画布转化工作流", "Canvas Workflow"));
 
+  const cardIdByNodeId: Record<string, string> = {};
+  for (const [cardId, nodeId] of oldToNewId.entries()) {
+    cardIdByNodeId[nodeId] = cardId;
+  }
+
   return {
     title,
     nodes,
     edges,
     mappedCount: eligible.length,
+    cardIdByNodeId,
   };
 }
 

@@ -46,11 +46,34 @@ const CanvasHistoryContext = React.createContext<CanvasHistoryApi | null>(null);
 
 async function request<T>(context: CanvasHostContext, url: string, init?: RequestInit): Promise<T> {
   const response = await canvasFetchForContext(context, url, init);
-  const payload = await response.json();
-  if (!response.ok || payload.ok === false) {
-    throw new Error(apiErrorMessage(payload.error, cr().requestFailedStatus(response.status)));
+  let payload: Record<string, unknown> | null = null;
+  try {
+    payload = (await response.json()) as Record<string, unknown>;
+  } catch {
+    payload = null;
   }
-  return payload;
+  if (!response.ok || payload?.ok === false) {
+    const error = Object.assign(
+      new Error(apiErrorMessage(payload?.error, cr().requestFailedStatus(response.status))),
+      { status: response.status },
+    );
+    throw error;
+  }
+  return payload as T;
+}
+
+const TRANSIENT_SAVE_STATUSES = new Set([408, 502, 503, 504]);
+
+function isTransientSaveError(error: unknown): boolean {
+  if (error instanceof TypeError) return true;
+  if (error && typeof error === "object" && "status" in error) {
+    const status = Number((error as { status?: unknown }).status);
+    if (TRANSIENT_SAVE_STATUSES.has(status)) return true;
+  }
+  const msg = error instanceof Error ? error.message : String(error ?? "");
+  return /failed to fetch|network|econnrefused|econnreset|load failed|temporarily interrupted/i.test(
+    msg,
+  );
 }
 
 function stableStringify(value: unknown): string {
@@ -422,7 +445,7 @@ export function CanvasCompatProvider({
     stateRef.current = nextState;
     for (const [key, subscribers] of listeners.current) {
       if (!Object.is(previous[key], nextState[key])) {
-        subscribers.forEach((notify) => notify());
+        for (const notify of subscribers) notify();
       }
     }
   }, []);
@@ -451,6 +474,7 @@ export function CanvasCompatProvider({
   const dirtyVersionsRef = React.useRef(new Map<string, number>());
   const savedVersionsRef = React.useRef(new Map<string, number>());
   const saveErrorRef = React.useRef<unknown>(undefined);
+  const consecutiveSaveFailuresRef = React.useRef(0);
   const [hasSaveError, setHasSaveError] = React.useState(false);
   const pendingChangesRef = React.useRef(new Map<string, PendingCanvasChange>());
   const inFlightChangesRef = React.useRef(new Map<string, PendingCanvasChange>());
@@ -480,6 +504,13 @@ export function CanvasCompatProvider({
   const isInteractionActive = React.useCallback(() => interactionActiveRef.current, []);
 
   React.useEffect(() => {
+    saveErrorRef.current = undefined;
+    consecutiveSaveFailuresRef.current = 0;
+    setHasSaveError(false);
+    if (retryTimerRef.current !== undefined) {
+      window.clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = undefined;
+    }
     let alive = true;
     let loading = false;
     let revisionPollTimer: number | undefined;
@@ -848,7 +879,14 @@ export function CanvasCompatProvider({
     }
     if (retryTimerRef.current !== undefined) return saveQueueRef.current;
     if (saveInFlightRef.current) return saveQueueRef.current;
-    if (!pendingChangesRef.current.size) return saveQueueRef.current;
+    if (!pendingChangesRef.current.size) {
+      if (saveErrorRef.current !== undefined || consecutiveSaveFailuresRef.current > 0) {
+        saveErrorRef.current = undefined;
+        consecutiveSaveFailuresRef.current = 0;
+        setHasSaveError(false);
+      }
+      return saveQueueRef.current;
+    }
     saveInFlightRef.current = true;
     const batch = new Map(pendingChangesRef.current);
     pendingChangesRef.current.clear();
@@ -875,6 +913,7 @@ export function CanvasCompatProvider({
           );
           revisionRef.current = Math.max(revisionRef.current, payload.revision);
           saveErrorRef.current = undefined;
+          consecutiveSaveFailuresRef.current = 0;
           setHasSaveError(false);
           for (const [key, entry] of batch) {
             savedVersionsRef.current.set(key, entry.version);
@@ -911,25 +950,39 @@ export function CanvasCompatProvider({
           }
         } catch (error) {
           saveErrorRef.current = error;
-          setHasSaveError(true);
+          consecutiveSaveFailuresRef.current += 1;
+          const transient = isTransientSaveError(error);
+          if (!transient || consecutiveSaveFailuresRef.current >= 2) {
+            setHasSaveError(true);
+          }
           for (const [key, entry] of batch) {
-            if (dirtyVersionsRef.current.get(key) !== entry.version) continue;
+            const currentDirtyVersion = dirtyVersionsRef.current.get(key);
+            if (currentDirtyVersion === undefined) continue;
             const pending = pendingChangesRef.current.get(key);
-            if (!pending || pending.version < entry.version) {
+            if (
+              currentDirtyVersion === entry.version &&
+              (!pending || pending.version < entry.version)
+            ) {
               pendingChangesRef.current.set(key, entry);
-            } else {
+            } else if (pending && pending.version > entry.version) {
               // A newer local mutation was queued while this request was in
               // flight. If the request failed, its earlier base must travel
               // with that newer value or the retry would lose the first delta.
               pendingChangesRef.current.set(key, { ...pending, baseValue: entry.baseValue });
             }
           }
-          console.error(cr().compatSaveFail, error);
-          if (retryTimerRef.current === undefined) {
+          if (!transient || consecutiveSaveFailuresRef.current >= 2) {
+            console.error(cr().compatSaveFail, error);
+          }
+          if (pendingChangesRef.current.size > 0 && retryTimerRef.current === undefined) {
+            const retryDelayMs = Math.min(
+              10_000,
+              1_500 * 2 ** Math.min(consecutiveSaveFailuresRef.current - 1, 3),
+            );
             retryTimerRef.current = window.setTimeout(() => {
               retryTimerRef.current = undefined;
               void flushChanges();
-            }, 1500);
+            }, retryDelayMs);
           }
         }
       })

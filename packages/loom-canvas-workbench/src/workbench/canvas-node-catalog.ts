@@ -76,7 +76,7 @@ export function canvasNodeIconName(kind: CanvasNodeCreationKind): CanvasNodeCrea
 
 export const CANVAS_NODE_MENU_GROUPS: readonly (readonly CanvasNodeCreationKind[])[] = [
   ["image", "text", "sketch"],
-  ["storyboard", "video", "clip"],
+  ["video", "audio", "clip"],
   ["page", "presentation", "browser"],
 ];
 
@@ -115,16 +115,6 @@ const NON_CONSUMING_TARGET_KINDS: readonly CanvasNodeCreationKind[] = [
   "browser",
   "design-system",
 ];
-const CLIP_COMPATIBLE_SOURCES = new Set<string>([
-  "image",
-  "video",
-  "audio",
-  "clip",
-  "imageAsset",
-  "visual",
-  "imageGroup",
-  "organizationGroup",
-]);
 
 const CANVAS_NODE_DOWNSTREAM_EXCLUSIONS: Partial<
   Record<CanvasNodeCreationKind, readonly CanvasNodeCreationKind[]>
@@ -132,16 +122,16 @@ const CANVAS_NODE_DOWNSTREAM_EXCLUSIONS: Partial<
   image: NON_CONSUMING_TARGET_KINDS,
   video: NON_CONSUMING_TARGET_KINDS,
   clip: NON_CONSUMING_TARGET_KINDS,
-  text: [...NON_CONSUMING_TARGET_KINDS, "clip"],
-  sketch: [...NON_CONSUMING_TARGET_KINDS, "clip"],
-  page: [...NON_CONSUMING_TARGET_KINDS, "clip"],
-  presentation: [...NON_CONSUMING_TARGET_KINDS, "clip"],
-  browser: [...NON_CONSUMING_TARGET_KINDS, "clip"],
-  "design-system": [...NON_CONSUMING_TARGET_KINDS, "clip"],
-  table: [...NON_CONSUMING_TARGET_KINDS, "clip"],
-  chart: [...NON_CONSUMING_TARGET_KINDS, "clip"],
+  text: NON_CONSUMING_TARGET_KINDS,
+  sketch: NON_CONSUMING_TARGET_KINDS,
+  page: NON_CONSUMING_TARGET_KINDS,
+  presentation: NON_CONSUMING_TARGET_KINDS,
+  browser: NON_CONSUMING_TARGET_KINDS,
+  "design-system": NON_CONSUMING_TARGET_KINDS,
+  table: NON_CONSUMING_TARGET_KINDS,
+  chart: NON_CONSUMING_TARGET_KINDS,
   audio: NON_CONSUMING_TARGET_KINDS,
-  storyboard: ["storyboard", ...NON_CONSUMING_TARGET_KINDS, "clip"],
+  storyboard: ["storyboard", ...NON_CONSUMING_TARGET_KINDS],
 };
 
 /** Node kinds that must not be created or connected downstream of a source kind. */
@@ -177,11 +167,6 @@ export function canvasConnectionRejectionReason(
     return isZh
       ? "镜头脚本暂不支持连入另一张镜头脚本"
       : "Storyboard cards cannot connect to another storyboard";
-  }
-  if (targetKind === "clip" && !CLIP_COMPATIBLE_SOURCES.has(sourceKind)) {
-    return isZh
-      ? "剪辑时间线仅支持连入图片、视频、音频或剪辑成片"
-      : "Timeline only accepts images, videos, audio, or exported clips";
   }
   return null;
 }

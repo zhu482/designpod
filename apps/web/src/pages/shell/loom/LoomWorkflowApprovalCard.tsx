@@ -43,14 +43,21 @@ const QUESTION_TYPES: ReadonlyArray<{
 ];
 const MAX_Q_COUNTS = [1, 2, 3, 4, 5] as const;
 
+const STARTER_QUESTION_TITLE = msg`Who is the target audience?`;
+const STARTER_QUESTION_OPTIONS = [
+  msg`Enterprise clients`,
+  msg`Individual creators`,
+  msg`Internal team`,
+] as const;
+
 function getStarterQuestion(
-  t: (strings: TemplateStringsArray) => string,
+  translate: (descriptor: MessageDescriptor) => string,
 ): EditableApprovalQuestion {
   return {
     id: "q1",
     type: "single",
-    title: t`Who is the target audience?`,
-    options: [t`Enterprise clients`, t`Individual creators`, t`Internal team`],
+    title: translate(STARTER_QUESTION_TITLE),
+    options: STARTER_QUESTION_OPTIONS.map((descriptor) => translate(descriptor)),
     allowOther: true,
     required: true,
   };
@@ -195,7 +202,9 @@ export function LoomWorkflowApprovalCard({
       return stepRun.approvalQuestions;
     }
     if (approvalMode === "custom") {
-      return configuredQuestions.length > 0 ? configuredQuestions : [getStarterQuestion(t)];
+      return configuredQuestions.length > 0
+        ? configuredQuestions
+        : [getStarterQuestion((descriptor) => i18n._(descriptor))];
     }
     return [
       {
@@ -230,6 +239,7 @@ export function LoomWorkflowApprovalCard({
     configuredQuestions,
     allowedTypes,
     maxQuestions,
+    i18n,
     t,
   ]);
 
@@ -271,7 +281,7 @@ export function LoomWorkflowApprovalCard({
         config: {
           ...node.config,
           mode: "custom",
-          questions: [getStarterQuestion(t)],
+          questions: [getStarterQuestion((descriptor) => i18n._(descriptor))],
         },
       });
       return;
@@ -283,7 +293,10 @@ export function LoomWorkflowApprovalCard({
 
   const handleAddQuestion = () => {
     if (lockedView) return;
-    const base = configuredQuestions.length > 0 ? configuredQuestions : [getStarterQuestion(t)];
+    const base =
+      configuredQuestions.length > 0
+        ? configuredQuestions
+        : [getStarterQuestion((descriptor) => i18n._(descriptor))];
     saveQuestions([
       ...base,
       {
@@ -347,7 +360,10 @@ export function LoomWorkflowApprovalCard({
       ? node.subtitle
       : t`Canvas · Form Card (Approval)`;
 
-  const customList = configuredQuestions.length > 0 ? configuredQuestions : [getStarterQuestion(t)];
+  const customList =
+    configuredQuestions.length > 0
+      ? configuredQuestions
+      : [getStarterQuestion((descriptor) => i18n._(descriptor))];
 
   const cardRingClass = isWaitingApproval
     ? "border-foreground ring-[4px] ring-[#C7BEDB]/45 shadow-[0_14px_34px_rgba(20,21,24,0.12)]"

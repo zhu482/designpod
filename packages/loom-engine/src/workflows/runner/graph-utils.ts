@@ -57,6 +57,12 @@ export function resolveWorkflowTemplate(
       );
     }
   }
+  if (resolved.includes("{{trigger.input}}")) {
+    const triggerNode = workflow.nodes.find((n) => n.kind === "trigger");
+    const triggerOut =
+      (triggerNode ? stepRuns[triggerNode.id]?.outputText?.trim() : "") || fallbackInput;
+    resolved = resolved.replaceAll("{{trigger.input}}", triggerOut);
+  }
   if (resolved.includes("{{prev}}")) {
     resolved = resolved.replaceAll("{{prev}}", fallbackInput);
   }
@@ -205,9 +211,18 @@ export function formatUpstreamContext(
       parts.push(`【来自「${srcNode.title}」】\n${trimmed}`);
       rawParts.push(trimmed);
     }
+    if (srcRun.outputImagePaths?.length) {
+      for (const imgPath of srcRun.outputImagePaths) {
+        if (imgPath && !imagePaths.includes(imgPath)) {
+          imagePaths.push(imgPath);
+        }
+      }
+    }
     if (srcRun.outputPath) {
-      if (/\.(png|jpe?g|webp|gif)$/i.test(srcRun.outputPath)) {
-        imagePaths.push(srcRun.outputPath);
+      if (/\.(png|jpe?g|webp|gif|avif)$/i.test(srcRun.outputPath)) {
+        if (!imagePaths.includes(srcRun.outputPath)) {
+          imagePaths.push(srcRun.outputPath);
+        }
       } else {
         parts.push(`【产出于「${srcNode.title}」文件路径】${srcRun.outputPath}`);
       }

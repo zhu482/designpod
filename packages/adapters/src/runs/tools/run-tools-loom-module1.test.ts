@@ -271,9 +271,9 @@ describe("Module 1: Infinite Canvas & 8 Detail Editors end-to-end", () => {
     });
     vi.spyOn(mediaService, "waitForTask").mockImplementation(async (taskId) => {
       const name =
-        taskId === "mock-task-2"
+        taskId === "mock-task-1"
           ? "outputs/images/cutout-1.png"
-          : taskId === "mock-task-3"
+          : taskId === "mock-task-2"
             ? "outputs/music/theme.mp3"
             : "outputs/images/shot-1.png";
       return {
@@ -288,33 +288,6 @@ describe("Module 1: Infinite Canvas & 8 Detail Editors end-to-end", () => {
         updatedAt: new Date().toISOString(),
       } as never;
     });
-
-    // Storyboard create -> bind_assets -> generate_shots
-    const sb = await runTool("loom_storyboard", ctx, {
-      action: "create",
-      title: "新品短片分镜",
-      shots: [{ id: "s1", title: "主角登场", prompt: "霓虹雨夜回头" }],
-    });
-    expect(sb.ok).toBe(true);
-    const sbId = String((sb.touchedNodeIds as string[])[0]);
-
-    const bound = await runTool("loom_storyboard", ctx, {
-      action: "bind_assets",
-      card_id: sbId,
-      assets: [
-        { id: "char-1", kind: "character", name: "主角小夏", imagePath: "inputs/char-hero.png" },
-      ],
-    });
-    expect(bound.ok).toBe(true);
-    expect(bound.boundCount).toBe(1);
-
-    const generatedShots = await runTool("loom_storyboard", ctx, {
-      action: "generate_shots",
-      card_id: sbId,
-      shot_indices: [0],
-    });
-    expect(generatedShots.ok).toBe(true);
-    expect(generatedShots.succeededCount).toBe(1);
 
     // Image edit_image (AI cutout)
     const imgCard = await runTool("loom_canvas", ctx, {
@@ -394,23 +367,6 @@ describe("Module 1: Infinite Canvas & 8 Detail Editors end-to-end", () => {
     expect(placedDs.ok).toBe(true);
 
     // Verify persisted storyboard assets & shot imagePath, audio card, and design-system wiring
-    const canvasSnap = await runTool("loom_canvas_query", ctx, {
-      action: "overview",
-      include_raw_state: true,
-    });
-    const state = canvasSnap.state as {
-      workbenchBasicNodes: Array<Record<string, unknown>>;
-      workbenchEdges: Array<Record<string, unknown>>;
-    };
-    const sbCard = state.workbenchBasicNodes.find((n) => n.id === sbId);
-    const sbData = sbCard?.storyboard as {
-      assets?: Array<{ imagePath?: string }>;
-      shots?: Array<{ imagePath?: string; images?: string[] }>;
-    };
-    expect(sbData?.assets?.[0]?.imagePath).toBe("inputs/char-hero.png");
-    expect(sbData?.shots?.[0]?.imagePath).toBe("outputs/images/shot-1.png");
-    expect(sbData?.shots?.[0]?.images).toContain("outputs/images/shot-1.png");
-
     // Verify local ffmpeg rotate edit if ffmpeg binary is available on this machine
     if (await resolveFfmpegBinary()) {
       const rotated = await runTool("loom_media", ctx, {
@@ -425,6 +381,14 @@ describe("Module 1: Infinite Canvas & 8 Detail Editors end-to-end", () => {
       expect(existsSync(absRot)).toBe(true);
     }
 
+    const canvasSnap = await runTool("loom_canvas_query", ctx, {
+      action: "overview",
+      include_raw_state: true,
+    });
+    const state = canvasSnap.state as {
+      workbenchBasicNodes: Array<Record<string, unknown>>;
+      workbenchEdges: Array<Record<string, unknown>>;
+    };
     const audioCard = state.workbenchBasicNodes.find((n) => n.id === audioNodeId);
     expect(audioCard?.kind).toBe("audio");
     expect(audioCard?.sourceMime).toBe("audio/mpeg");
@@ -448,14 +412,13 @@ describe("Module 1: Infinite Canvas & 8 Detail Editors end-to-end", () => {
     expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("图像与视频创作");
     expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("outputs/pages/*.html");
     expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("[卡片标题](canvas:");
-    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("分镜脚本");
-    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("视频剪辑时间轴");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("视频时间轴编排");
+    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("render_code_video");
     expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_canvas");
     expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_webpage");
     expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_slides");
     expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_doc");
     expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_media");
-    expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_storyboard");
     expect(DESIGNPOD_STUDIO_SYSTEM_PROMPT).toContain("loom_clip");
   });
 });

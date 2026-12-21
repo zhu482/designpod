@@ -1,3 +1,4 @@
+import type { Node } from "@xyflow/react";
 import { cr } from "../locales/canvas-remainder";
 import { canvasConnectionError } from "./canvas-edge-rules";
 
@@ -204,6 +205,82 @@ export function groupCandidateReason(node: GroupCandidate): string | null {
   )
     return null;
   if (node.type === "imageGroup") return cr().noNestedGroups;
-  if (node.type === "storyboardAssetGroup") return cr().roleSceneNeedAdapter;
   return cr().noSafeGroupYet;
+}
+
+export function didParentRebase(
+  parentId: string | undefined,
+  before: Map<string, { x: number; y: number }>,
+  after: Map<string, { x: number; y: number }>,
+) {
+  const previous = parentId ? before.get(parentId) : undefined;
+  const next = parentId ? after.get(parentId) : undefined;
+  return Boolean(previous && next && (previous.x !== next.x || previous.y !== next.y));
+}
+
+/** Fit actual measured children of organization groups & workflow frames on drag frames. */
+export function fitGroupDragBounds(nodes: Node[]): Node[] {
+  const changes = new Map<string, Node>();
+  for (const group of nodes) {
+    const isOrgGroup = group.type === "organizationGroup";
+    const isWorkflowGroup =
+      group.type === "workflowFlowFrame" &&
+      !(group.data as { flow?: { collapsed?: boolean } } | undefined)?.flow?.collapsed;
+    if (!isOrgGroup && !isWorkflowGroup) continue;
+    const children = nodes.filter((n) => n.parentId === group.id && !n.hidden);
+    if (!children.length) continue;
+    const measuredChildren = children.map((n) => {
+      const styleW =
+        typeof n.style?.width === "number" ? n.style.width : Number(n.style?.width || 0);
+      const styleH =
+        typeof n.style?.height === "number" ? n.style.height : Number(n.style?.height || 0);
+      const videoNode =
+        n.type === "basicCanvas"
+          ? (n.data as { node?: { kind?: string; videoResults?: unknown[] } } | undefined)?.node
+          : undefined;
+      const videoVersionExtraH =
+        videoNode?.kind === "video" && (videoNode.videoResults?.length || 0) > 1 ? 54 : 0;
+      const width = Math.max(n.measured?.width ?? 0, n.width ?? 0, styleW);
+      const height = Math.max(n.measured?.height ?? 0, n.height ?? 0, styleH) + videoVersionExtraH;
+      return { ...n.position, id: n.id, width, height };
+    });
+    if (measuredChildren.some((child) => child.width <= 0 || child.height <= 0)) continue;
+    const bounds = fitGroupBounds(measuredChildren, 16);
+    if (!bounds) continue;
+    const curW =
+      typeof group.style?.width === "number"
+        ? group.style.width
+        : Number(group.style?.width || group.width || 0);
+    const curH =
+      typeof group.style?.height === "number"
+        ? group.style.height
+        : Number(group.style?.height || group.height || 0);
+    if (
+      bounds.x === 0 &&
+      bounds.y === 0 &&
+      curW === bounds.width &&
+      curH === bounds.height &&
+      group.width === bounds.width &&
+      group.height === bounds.height
+    ) {
+      continue;
+    }
+    changes.set(group.id, {
+      ...group,
+      position: { x: group.position.x + bounds.x, y: group.position.y + bounds.y },
+      style: { ...group.style, width: bounds.width, height: bounds.height },
+      width: bounds.width,
+      height: bounds.height,
+      measured: { width: bounds.width, height: bounds.height },
+    });
+    if (bounds.x !== 0 || bounds.y !== 0) {
+      for (const child of children) {
+        changes.set(child.id, {
+          ...child,
+          position: { x: child.position.x - bounds.x, y: child.position.y - bounds.y },
+        });
+      }
+    }
+  }
+  return changes.size ? nodes.map((n) => changes.get(n.id) || n) : nodes;
 }

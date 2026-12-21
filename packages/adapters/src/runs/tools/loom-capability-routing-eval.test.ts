@@ -213,15 +213,14 @@ describe("Module 11 (#64): 50-Case AI Capability Routing & Anti-Regression Evalu
     expect(listedNames.has("generate_image")).toBe(false);
     expect(listedNames.has("generate_video")).toBe(false);
     expect(CORE_BUILTIN_TOOL_NAMES.size).toBeGreaterThan(20);
-    expect(DESIGNPOD_TOOL_NAMES.length).toBeGreaterThanOrEqual(18);
+    expect(DESIGNPOD_TOOL_NAMES.length).toBeGreaterThanOrEqual(17);
     expect(loomTools.length).toBe(DESIGNPOD_TOOL_NAMES.length);
   });
 
   const TOOL_ROUTING_CASES: Array<[label: string, query: string, expectedTool: string]> = [
     ["Video clip timeline edit", "视频剪辑时间轴裁剪字幕 clip", "loom_clip"],
     ["Pure ZH video clip edit", "视频剪辑 时间轴 成片导出", "loom_clip"],
-    ["Storyboard planning & shots", "分镜脚本角色绑定批量出图 storyboard", "loom_storyboard"],
-    ["Pure ZH storyboard", "分镜脚本 批量出图", "loom_storyboard"],
+    ["Code motion video render", "HTML 代码动效 逐帧渲染 render_code_video", "loom_clip"],
     ["Bot skill assignment", "给助手分配开关本地技能 bot skills", "loom_skills"],
     ["Official skill marketplace", "搜索预览并安装官方技能市场 skill marketplace", "loom_skills"],
     ["Pure ZH official skill market", "官方技能市场 搜索 安装", "loom_skills"],

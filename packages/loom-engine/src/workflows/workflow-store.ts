@@ -18,6 +18,12 @@ import { pickLoomText } from "../locale-utils.js";
 import type { LoomMediaSecretCipher } from "../media/config-store.js";
 import { computeWorkflowScheduleIndex } from "./schedule-math.js";
 import { localizePresetWorkflow } from "./workflow-presets.js";
+import {
+  parseStoreJson,
+  rowToWorkflowRun,
+  serializeRunOrigin,
+  serializeTriggerAttachments,
+} from "./workflow-store-rows.js";
 
 export type LoomWorkflowErrorKind = "NOT_FOUND" | "CONFLICT" | "BAD_REQUEST";
 
@@ -77,15 +83,6 @@ export interface WorkflowWebhookLookup {
 }
 
 const activeStoreInstanceIds = new Set<string>();
-
-function parseJson<T>(raw: string | null | undefined, fallback: T): T {
-  if (!raw) return fallback;
-  try {
-    return JSON.parse(raw) as T;
-  } catch {
-    return fallback;
-  }
-}
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -149,6 +146,8 @@ export class LoomWorkflowStore {
         workflow_id TEXT NOT NULL,
         status TEXT NOT NULL,
         trigger_input TEXT,
+        trigger_attachments_json TEXT,
+        origin_json TEXT,
         agent_id TEXT,
         project_id TEXT,
         locale TEXT,
@@ -210,7 +209,7 @@ export class LoomWorkflowStore {
       for (const row of legacyRows) {
         if (typeof row.id !== "string" || typeof row.nodes_json !== "string") continue;
         const idx = computeWorkflowScheduleIndex(
-          parseJson<LoomWorkflowNode[]>(row.nodes_json, []),
+          parseStoreJson<LoomWorkflowNode[]>(row.nodes_json, []),
           nowDate,
         );
         updateStmt.run(idx.hasSchedule ? 1 : 0, idx.nextRunAt, row.id);
@@ -224,6 +223,8 @@ export class LoomWorkflowStore {
       ["revision", "revision INTEGER NOT NULL DEFAULT 1"],
       ["run_number", "run_number INTEGER NOT NULL DEFAULT 0"],
       ["locale", "locale TEXT"],
+      ["trigger_attachments_json", "trigger_attachments_json TEXT"],
+      ["origin_json", "origin_json TEXT"],
     ]);
   }
 
@@ -440,7 +441,7 @@ export class LoomWorkflowStore {
       | { nodes_json?: unknown }
       | undefined;
     if (!row || typeof row.nodes_json !== "string") return null;
-    const nodes = parseJson<LoomWorkflowNode[]>(row.nodes_json, []);
+    const nodes = parseStoreJson<LoomWorkflowNode[]>(row.nodes_json, []);
     const trigger = nodes.find((n) => n.kind === "trigger");
     if (
       trigger &&
@@ -487,6 +488,14 @@ export class LoomWorkflowStore {
          ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
       )
       .run(key, value);
+  }
+
+  /** Atomically claims a one-time notification key across processes; returns false if already claimed. */
+  claimNotificationKey(key: string): boolean {
+    const res = this.#db
+      .prepare("INSERT OR IGNORE INTO workflow_meta (key, value) VALUES (?, ?)")
+      .run(key, String(Date.now()));
+    return Number(res.changes) > 0;
   }
 
   markInterruptedRunsOnStartup(reason?: string, locale?: string | null): number {
@@ -550,7 +559,7 @@ export class LoomWorkflowStore {
 
   #rowToWorkflow(row: Record<string, unknown>): LoomWorkflowDefinition {
     const id = String(row.id);
-    const rawNodes = parseJson<LoomWorkflowNode[]>(row.nodes_json as string, []);
+    const rawNodes = parseStoreJson<LoomWorkflowNode[]>(row.nodes_json as string, []);
     const nodes = this.#sanitizeNodesOnRead(id, rawNodes);
     const revision = typeof row.revision === "number" && row.revision > 0 ? row.revision : 1;
     return {
@@ -561,35 +570,14 @@ export class LoomWorkflowStore {
       description: String(row.description ?? ""),
       ...(typeof row.icon === "string" && row.icon ? { icon: row.icon } : {}),
       nodes,
-      edges: parseJson<LoomWorkflowEdge[]>(row.edges_json as string, []),
+      edges: parseStoreJson<LoomWorkflowEdge[]>(row.edges_json as string, []),
       createdAt: Number(row.created_at),
       updatedAt: Number(row.updated_at),
     };
   }
 
   #rowToRun(row: Record<string, unknown>): LoomWorkflowRun {
-    const runNumber =
-      typeof row.run_number === "number" && row.run_number > 0 ? row.run_number : undefined;
-    const revision = typeof row.revision === "number" && row.revision > 0 ? row.revision : 1;
-    return {
-      id: String(row.id),
-      ...(runNumber !== undefined ? { runNumber } : {}),
-      revision,
-      workflowId: String(row.workflow_id),
-      status: row.status as LoomWorkflowRunStatus,
-      ...(typeof row.trigger_input === "string" ? { triggerInput: row.trigger_input } : {}),
-      ...(typeof row.agent_id === "string" ? { agentId: row.agent_id } : {}),
-      ...(typeof row.project_id === "string" ? { projectId: row.project_id } : {}),
-      ...(typeof row.locale === "string" && row.locale ? { locale: row.locale } : {}),
-      ...(Number(row.skip_canvas_delivery) === 1 ? { skipCanvasDelivery: true } : {}),
-      ...(row.waiting_node_id !== null && row.waiting_node_id !== undefined
-        ? { waitingNodeId: String(row.waiting_node_id) }
-        : { waitingNodeId: null }),
-      stepRuns: parseJson<Record<string, LoomWorkflowStepRun>>(row.step_runs_json as string, {}),
-      startedAt: Number(row.started_at),
-      ...(typeof row.finished_at === "number" ? { finishedAt: row.finished_at } : {}),
-      ...(typeof row.error === "string" && row.error ? { error: row.error } : {}),
-    };
+    return rowToWorkflowRun(row);
   }
 
   list(locale?: string | null): LoomWorkflowDefinition[] {
@@ -834,6 +822,7 @@ export class LoomWorkflowStore {
           .prepare(
             `UPDATE workflow_runs
              SET revision = ?, run_number = ?, workflow_id = ?, status = ?, trigger_input = ?,
+                 trigger_attachments_json = ?, origin_json = ?,
                  agent_id = ?, project_id = ?, locale = ?, skip_canvas_delivery = ?,
                  waiting_node_id = ?, step_runs_json = ?, started_at = ?, finished_at = ?,
                  error = ?, owner_pid = ?, owner_instance_id = ?
@@ -845,6 +834,8 @@ export class LoomWorkflowStore {
             run.workflowId,
             run.status,
             run.triggerInput ?? null,
+            serializeTriggerAttachments(run),
+            serializeRunOrigin(run.origin),
             run.agentId ?? null,
             run.projectId ?? null,
             run.locale ?? null,
@@ -894,10 +885,10 @@ export class LoomWorkflowStore {
       this.#db
         .prepare(
           `INSERT INTO workflow_runs
-           (id, run_number, revision, workflow_id, status, trigger_input, agent_id, project_id, locale,
-            skip_canvas_delivery, waiting_node_id, step_runs_json, started_at, finished_at, error,
-            owner_pid, owner_instance_id)
-           VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           (id, run_number, revision, workflow_id, status, trigger_input, trigger_attachments_json, origin_json,
+            agent_id, project_id, locale, skip_canvas_delivery, waiting_node_id, step_runs_json, started_at,
+            finished_at, error, owner_pid, owner_instance_id)
+           VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           run.id,
@@ -905,6 +896,8 @@ export class LoomWorkflowStore {
           run.workflowId,
           run.status,
           run.triggerInput ?? null,
+          serializeTriggerAttachments(run),
+          serializeRunOrigin(run.origin),
           run.agentId ?? null,
           run.projectId ?? null,
           run.locale ?? null,

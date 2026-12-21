@@ -1,7 +1,7 @@
-import type { MessageDescriptor } from "@lingui/core";
-import { msg } from "@lingui/core/macro";
-import { useLingui } from "@lingui/react/macro";
-import type { LoomNotificationChannel, LoomWorkflowSummary } from "@designpod/canvas-contracts/workflow-graph";
+import type {
+  LoomNotificationChannel,
+  LoomWorkflowSummary,
+} from "@designpod/canvas-contracts/workflow-graph";
 import type {
   Bot,
   Group,
@@ -32,6 +32,9 @@ import {
   Switch,
   Textarea,
 } from "@designpod/ui-web";
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import {
   CalendarClock,
@@ -224,6 +227,7 @@ export function LoomScheduleTaskModal({
   const [handoffBotId, setHandoffBotId] = useState("");
   const [handoffWorkflowId, setHandoffWorkflowId] = useState("");
   const [handoffInstruction, setHandoffInstruction] = useState("");
+  const [executionWorkflowId, setExecutionWorkflowId] = useState("");
   const [workflows, setWorkflows] = useState<LoomWorkflowSummary[]>([]);
   const [workflowsLoaded, setWorkflowsLoaded] = useState(false);
 
@@ -352,6 +356,9 @@ export function LoomScheduleTaskModal({
         setHandoffWorkflowId("");
         setHandoffInstruction("");
       }
+      setExecutionWorkflowId(
+        cfg?.executionTarget?.kind === "workflow" ? cfg.executionTarget.workflowId : "",
+      );
       setAdvancedOpen(hasAdv);
       return;
     }
@@ -372,6 +379,7 @@ export function LoomScheduleTaskModal({
     setQuietNoUpdate(false);
     setEndsOn("");
     setHasSchedule(true);
+    setExecutionWorkflowId("");
     setSchedule(defaultConfigForDate(defaultDateKey));
     setWebhookEnabled(false);
     setWebhookFilterEventType("");
@@ -438,6 +446,9 @@ export function LoomScheduleTaskModal({
       setHandoffWorkflowId(cfg.handoff.workflowId);
       setHandoffInstruction(cfg.handoff.instruction);
     }
+    setExecutionWorkflowId(
+      cfg.executionTarget?.kind === "workflow" ? cfg.executionTarget.workflowId : "",
+    );
   }, [open, editingRoutine, extras]);
 
   useEffect(() => {
@@ -464,7 +475,7 @@ export function LoomScheduleTaskModal({
   }, [open]);
 
   useEffect(() => {
-    if (!open || !advancedOpen || workflowsLoaded) return;
+    if (!open || workflowsLoaded) return;
     let cancelled = false;
     void loomWorkflowsApi
       .list()
@@ -477,7 +488,7 @@ export function LoomScheduleTaskModal({
     return () => {
       cancelled = true;
     };
-  }, [advancedOpen, open, workflowsLoaded]);
+  }, [open, workflowsLoaded]);
 
   useEffect(() => {
     if (!open || !advancedOpen || channelsLoaded) return;
@@ -759,6 +770,13 @@ export function LoomScheduleTaskModal({
           watch,
           deliveryTarget: builtDeliveryTarget,
           handoff: builtHandoff,
+          executionTarget: executionWorkflowId
+            ? {
+                kind: "workflow",
+                workflowId: executionWorkflowId,
+                ...(prompt.trim() ? { triggerInput: prompt.trim() } : {}),
+              }
+            : null,
           modelKey,
           thinkingLevel,
           useComputer: groupId ? false : useComputer,
@@ -992,6 +1010,44 @@ export function LoomScheduleTaskModal({
                   className="resize-none rounded-xl border-border/60 bg-card px-3.5 py-2.5 text-body-sm"
                 />
               </div>
+
+              {/* 3.5 Workflow Selector (optional direct workflow execution) */}
+              {workflows.length > 0 || Boolean(executionWorkflowId) ? (
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor={`${fieldId}-workflow`}
+                    className="block text-label font-medium text-muted-foreground"
+                  >
+                    {t`Workflow`}
+                  </label>
+                  <OptionSelect
+                    id={`${fieldId}-workflow`}
+                    aria-label={t`Workflow`}
+                    disabled={readOnly}
+                    value={executionWorkflowId || "__none__"}
+                    options={[
+                      { value: "__none__", label: t`None` },
+                      ...(executionWorkflowId &&
+                      !workflows.some((w) => w.workflow.id === executionWorkflowId)
+                        ? [{ value: executionWorkflowId, label: t`Unavailable workflow` }]
+                        : []),
+                      ...workflows.map((item) => ({
+                        value: item.workflow.id,
+                        label: item.workflow.name,
+                      })),
+                    ]}
+                    onValueChange={(next) => {
+                      const wfId = next === "__none__" ? "" : next;
+                      setExecutionWorkflowId(wfId);
+                      if (wfId && !name.trim()) {
+                        const matched = workflows.find((w) => w.workflow.id === wfId);
+                        if (matched) setName(matched.workflow.name);
+                      }
+                    }}
+                    className="h-10 rounded-xl border-border/60 bg-card px-3.5 text-body-sm"
+                  />
+                </div>
+              ) : null}
 
               {/* 4. Cadence (Soft Recessed Card) */}
               {watch ? (
@@ -2106,11 +2162,7 @@ export function LoomScheduleTaskModal({
                       disabled={saving || deleting || !botId}
                       className="rounded-full bg-primary px-5 py-2 text-body-sm font-medium text-primary-foreground shadow-[0_4px_12px_rgba(20,21,24,0.16)] transition-opacity hover:opacity-90 disabled:opacity-45"
                     >
-                      {saving
-                        ? t`Saving…`
-                        : editingRoutine
-                          ? t`Save Changes`
-                          : t`Create Schedule`}
+                      {saving ? t`Saving…` : editingRoutine ? t`Save Changes` : t`Create Schedule`}
                     </button>
                   ) : null}
                 </div>

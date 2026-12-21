@@ -39,6 +39,75 @@ export interface LoomWorkflowApprovalQuestion {
   readonly allowOther?: boolean | undefined;
 }
 
+export interface NormalizeApprovalQuestionsOptions {
+  readonly defaultAllowOther?: boolean | undefined;
+  readonly defaultType?: "single" | "multiple" | "text" | undefined;
+  readonly maxQuestions?: number | undefined;
+  readonly maxOptions?: number | undefined;
+}
+
+/**
+ * Strips blank titles/options and drops empty placeholder questions so neither the workflow
+ * runner nor downstream chat/remote approval surfaces ever emit or render blank A/B/C rows.
+ */
+export function normalizeWorkflowApprovalQuestions(
+  raw: unknown,
+  opts?: NormalizeApprovalQuestionsOptions,
+): LoomWorkflowApprovalQuestion[] {
+  if (!Array.isArray(raw)) return [];
+  const defaultType = opts?.defaultType ?? "single";
+  const maxQuestions = opts?.maxQuestions ?? 12;
+  const maxOptions = opts?.maxOptions ?? 24;
+  const out: LoomWorkflowApprovalQuestion[] = [];
+
+  for (let idx = 0; idx < raw.length && out.length < maxQuestions; idx++) {
+    const item = raw[idx];
+    if (!item || typeof item !== "object") continue;
+    const record = item as Record<string, unknown>;
+    const title = typeof record.title === "string" ? record.title.trim() : "";
+    if (!title) continue;
+
+    const rawType =
+      record.type === "multiple" || record.type === "text" || record.type === "single"
+        ? record.type
+        : defaultType;
+    const rawOptions = Array.isArray(record.options) ? record.options : [];
+    const options: string[] = [];
+    const seen = new Set<string>();
+    for (const candidate of rawOptions) {
+      if (typeof candidate !== "string") continue;
+      const trimmed = candidate.trim();
+      if (!trimmed || seen.has(trimmed)) continue;
+      seen.add(trimmed);
+      options.push(trimmed);
+      if (options.length >= maxOptions) break;
+    }
+
+    if (rawType !== "text" && options.length === 0) continue;
+
+    const id =
+      typeof record.id === "string" && record.id.trim() ? record.id.trim() : `q-${out.length + 1}`;
+    const selected =
+      typeof record.selected === "string" && record.selected.trim()
+        ? record.selected.trim()
+        : undefined;
+    const resolvedAllowOther =
+      typeof record.allowOther === "boolean" ? record.allowOther : opts?.defaultAllowOther;
+
+    out.push({
+      id,
+      title,
+      type: rawType,
+      options: rawType === "text" ? [] : options,
+      ...(selected ? { selected } : {}),
+      ...(typeof record.allowCustom === "boolean" ? { allowCustom: record.allowCustom } : {}),
+      ...(resolvedAllowOther !== undefined ? { allowOther: resolvedAllowOther } : {}),
+    });
+  }
+
+  return out;
+}
+
 export interface LoomWorkflowNode {
   readonly id: string;
   readonly kind: LoomWorkflowNodeKind;
@@ -87,7 +156,7 @@ export interface LoomWorkflowStepRun {
   readonly error?: string | undefined;
 }
 
-export type LoomWorkflowRunOriginKind = "chat" | "routine" | "webhook" | "manual";
+export type LoomWorkflowRunOriginKind = "chat" | "routine" | "schedule" | "webhook" | "manual";
 
 export interface LoomWorkflowRunOrigin {
   readonly kind: LoomWorkflowRunOriginKind;
@@ -96,6 +165,7 @@ export interface LoomWorkflowRunOrigin {
   readonly chatRunId?: string | undefined;
   readonly routineId?: string | undefined;
   readonly routineRunId?: string | undefined;
+  readonly scheduledFor?: string | undefined;
 }
 
 export interface LoomWorkflowRun {
@@ -216,4 +286,38 @@ export interface LoomNotificationChannelTestResult {
   readonly summary?: string | undefined;
   readonly error?: string | undefined;
   readonly channel: LoomNotificationChannel;
+}
+
+/**
+ * Looks up whether a persisted canvas state already contains a materialized workflow flow frame
+ * mapping `nodeId` to a live native canvas card (preferring exact `runId` match over `workflowId`).
+ * Used by artifact delivery to avoid spawning a duplicate loose card outside the workflow frame.
+ */
+export function findCanvasWorkflowMappedCardId(
+  canvasState: Record<string, unknown> | null | undefined,
+  ref: {
+    readonly workflowId?: string | undefined;
+    readonly runId?: string | undefined;
+    readonly nodeId?: string | undefined;
+  },
+): string | null {
+  if (!canvasState || !ref.nodeId) return null;
+  const flows = canvasState.workbenchWorkflowFlows;
+  if (!Array.isArray(flows)) return null;
+  let workflowMatch: string | null = null;
+  for (const raw of flows) {
+    if (!raw || typeof raw !== "object") continue;
+    const flow = raw as {
+      workflowId?: unknown;
+      lastRunId?: unknown;
+      nodeMap?: Record<string, unknown>;
+    };
+    const mapped = flow.nodeMap?.[ref.nodeId];
+    if (typeof mapped !== "string" || !mapped.trim()) continue;
+    if (ref.runId && flow.lastRunId === ref.runId) return mapped.trim();
+    if (ref.workflowId && flow.workflowId === ref.workflowId && !workflowMatch) {
+      workflowMatch = mapped.trim();
+    }
+  }
+  return workflowMatch;
 }

@@ -86,8 +86,13 @@ describe("classifyUpdaterFailure", () => {
       "getaddrinfo ENOTFOUND github.com",
       "net::ERR_INTERNET_DISCONNECTED",
       "HttpError: 618 \nData:\n<title>618 jwt:expired</title>",
+      "Download stalled after 30000ms",
+      "Incomplete download: received 10 of 100 bytes",
+      "fetch failed",
+      "socket hang up",
+      "The request timed out.",
     ]) {
-      expect(classifyUpdaterFailure(new Error(message))).toEqual({
+      expect(classifyUpdaterFailure(new Error(message)), message).toEqual({
         kind: "offline",
         message: null,
       });
@@ -130,11 +135,17 @@ describe("classifyUpdaterFailure", () => {
   });
 
   it("tells the user how to fix a read-only install or a full disk", () => {
-    expect(
-      classifyUpdaterFailure(
-        new Error("Cannot update while running on a read-only volume. The application is on a…"),
-      ),
-    ).toEqual({ kind: "read-only", message: "Move DesignPod to Applications to install updates." });
+    for (const message of [
+      "Cannot update while running on a read-only volume. The application is on a…",
+      "Cannot update inside AppTranslocation/ABCD/d/DesignPod.app",
+      "Could not create staging directory",
+      "EACCES: permission denied, rename '/Applications/DesignPod.app'",
+    ]) {
+      expect(classifyUpdaterFailure(new Error(message)), message).toEqual({
+        kind: "read-only",
+        message: "Move DesignPod to Applications to install updates.",
+      });
+    }
     for (const message of [
       "ditto: /private/update/DesignPod.app/x.js.map: No space left on device\nditto: Couldn't read pkzip signature.",
       "未能完成该操作。设备上无剩余空间: 设备上无剩余空间",
@@ -145,6 +156,26 @@ describe("classifyUpdaterFailure", () => {
         message: "Free up disk space to install updates.",
       });
     }
+  });
+
+  it("classifies missing architecture packages as unsupported-arch", () => {
+    for (const message of ["ZIP file not provided: []", "ERR_UPDATER_ZIP_FILE_NOT_FOUND"]) {
+      expect(classifyUpdaterFailure(new Error(message)), message).toEqual({
+        kind: "unsupported-arch",
+        message:
+          "This update is not available for this Mac architecture. Download the latest build manually.",
+      });
+    }
+    expect(
+      apply([
+        { type: "check-start" },
+        { type: "failed", error: new Error("ZIP file not provided: []"), userInitiated: true },
+      ]),
+    ).toMatchObject({
+      phase: "unsupported",
+      message:
+        "This update is not available for this Mac architecture. Download the latest build manually.",
+    });
   });
 
   it("keeps unclassified updater detail out of the renderer bridge", () => {
@@ -301,6 +332,15 @@ describe("shouldCheck", () => {
     ]) {
       expect(shouldCheck(state, 10_000_000, 0)).toBe(false);
     }
+  });
+
+  it("lets a manual check retry immediately after an error while throttling background checks", () => {
+    const errored = apply([
+      { type: "check-start" },
+      { type: "failed", error: new Error("unexpected boom"), userInitiated: true },
+    ]);
+    expect(shouldCheck(errored, 1_000, 1_000, { userInitiated: true })).toBe(true);
+    expect(shouldCheck(errored, 1_000, 1_000, { userInitiated: false })).toBe(false);
   });
 
   it("lets a manual check retry after an empty feed when the install supports updates", () => {
@@ -1060,12 +1100,9 @@ describe("DesktopUpdateController", () => {
       await vi.waitFor(() => expect(controller.state().phase).toBe("ready"));
 
       expect(stageDownload).toHaveBeenNthCalledWith(1, { version: "0.2.0" }, expect.any(Function));
-      expect(stageDownload).toHaveBeenNthCalledWith(
-        2,
-        { version: "0.2.0" },
-        expect.any(Function),
-        { forceResumable: true },
-      );
+      expect(stageDownload).toHaveBeenNthCalledWith(2, { version: "0.2.0" }, expect.any(Function), {
+        forceResumable: true,
+      });
       expect(fake.updater.downloadUpdate).toHaveBeenCalledTimes(2);
       expect(phases).toContain("downloading:55");
       expect(phases.some((p) => p.startsWith("error:") || p.startsWith("idle:"))).toBe(false);
@@ -1087,7 +1124,11 @@ describe("DesktopUpdateController", () => {
       };
       const hotUpdater = {
         effectiveVersion: () => activeVersion,
-        check: vi.fn(async () => ({ kind: "hot" as const, version: "0.16.2", manifest: hotManifest })),
+        check: vi.fn(async () => ({
+          kind: "hot" as const,
+          version: "0.16.2",
+          manifest: hotManifest,
+        })),
         downloadAndStage: vi.fn(async (_manifest, onProgress: (p: number) => void) => {
           onProgress(42);
           onProgress(100);
@@ -1165,6 +1206,146 @@ describe("DesktopUpdateController", () => {
       expect(fake.updater.checkForUpdates).toHaveBeenCalledTimes(1);
       expect(fake.updater.autoInstallOnAppQuit).toBe(true);
       expect(controller.state().availableVersion).toBe("0.17.0");
+    });
+
+    it("ignores shell updates at or below the active hot-update version and installs newer ones", async () => {
+      for (const offeredVersion of ["0.16.18", "0.16.20"]) {
+        let fake: ReturnType<typeof fakeUpdater>;
+        fake = fakeUpdater({
+          checkForUpdates: vi.fn(async () => {
+            fake.emit("checking-for-update");
+            fake.emit("update-available", { version: offeredVersion });
+          }),
+        });
+        const hotUpdater = {
+          effectiveVersion: () => "0.16.20",
+          check: vi.fn(async () => ({ kind: "shell-required" as const })),
+          downloadAndStage: vi.fn(),
+          apply: vi.fn(),
+        };
+        const controller = new DesktopUpdateController(
+          { packaged: true, version: "0.16.14" },
+          async () => fake.updater,
+          clock,
+          undefined,
+          undefined,
+          undefined,
+          hotUpdater,
+        );
+
+        await controller.check(false);
+        expect(controller.state()).toMatchObject({
+          phase: "idle",
+          currentVersion: "0.16.20",
+          availableVersion: null,
+        });
+        expect(fake.updater.downloadUpdate).not.toHaveBeenCalled();
+      }
+
+      let fakeNewer: ReturnType<typeof fakeUpdater>;
+      fakeNewer = fakeUpdater({
+        checkForUpdates: vi.fn(async () => {
+          fakeNewer.emit("checking-for-update");
+          fakeNewer.emit("update-available", { version: "0.16.23" });
+        }),
+        downloadUpdate: vi.fn(async () => {
+          fakeNewer.emit("update-downloaded", { version: "0.16.23" });
+        }),
+      });
+      const hotUpdater = {
+        effectiveVersion: () => "0.16.20",
+        check: vi.fn(async () => ({ kind: "shell-required" as const })),
+        downloadAndStage: vi.fn(),
+        apply: vi.fn(),
+      };
+      const controller = new DesktopUpdateController(
+        { packaged: true, version: "0.16.14" },
+        async () => fakeNewer.updater,
+        clock,
+        undefined,
+        undefined,
+        undefined,
+        hotUpdater,
+      );
+
+      await controller.check(false);
+      await vi.waitFor(() => expect(controller.state().phase).toBe("ready"));
+      expect(fakeNewer.updater.downloadUpdate).toHaveBeenCalledTimes(1);
+      expect(controller.state().availableVersion).toBe("0.16.23");
+    });
+
+    it("falls back to resumable staging when blockmap diff fails with a checksum mismatch and logs raw errors", async () => {
+      let fake: ReturnType<typeof fakeUpdater>;
+      const downloadAttempts: number[] = [];
+      fake = fakeUpdater({
+        checkForUpdates: vi.fn(async () => {
+          fake.emit("checking-for-update");
+          fake.emit("update-available", { version: "0.2.0" });
+        }),
+        downloadUpdate: vi.fn(async () => {
+          downloadAttempts.push(downloadAttempts.length + 1);
+          if (downloadAttempts.length === 1) {
+            const diffErr = Object.assign(new Error("sha512 checksum mismatch"), {
+              code: "ERR_CHECKSUM_MISMATCH",
+            });
+            fake.emit("error", diffErr);
+            throw diffErr;
+          }
+          fake.emit("update-downloaded", { version: "0.2.0" });
+        }),
+      });
+      const stageDownload = vi
+        .fn()
+        .mockResolvedValueOnce("use-updater" as const)
+        .mockImplementationOnce(async (_payload, onProgress) => {
+          onProgress(100);
+          return "staged" as const;
+        });
+
+      const logged: Array<{ kind: string; error: unknown }> = [];
+      const controller = new DesktopUpdateController(
+        packaged,
+        async () => fake.updater,
+        clock,
+        undefined,
+        undefined,
+        stageDownload,
+        undefined,
+        (entry) => logged.push({ kind: entry.kind, error: entry.error }),
+      );
+
+      await controller.check(false);
+      await vi.waitFor(() => expect(controller.state().phase).toBe("ready"));
+      expect(stageDownload).toHaveBeenNthCalledWith(2, { version: "0.2.0" }, expect.any(Function), {
+        forceResumable: true,
+      });
+
+      // A hard failure triggers onFailureLog with the raw error and allows immediate manual retry.
+      const fatalError = new Error("unexpected updater crash");
+      vi.mocked(fake.updater.checkForUpdates).mockImplementationOnce(async () => {
+        fake.emit("checking-for-update");
+        fake.emit("error", fatalError);
+      });
+      const failingController = new DesktopUpdateController(
+        packaged,
+        async () => fake.updater,
+        clock,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        (entry) => logged.push({ kind: entry.kind, error: entry.error }),
+      );
+      await failingController.check(true);
+      expect(failingController.state().phase).toBe("error");
+      expect(logged).toEqual([{ kind: "other", error: fatalError }]);
+
+      vi.mocked(fake.updater.checkForUpdates).mockImplementationOnce(async () => {
+        fake.emit("checking-for-update");
+        fake.emit("update-not-available");
+      });
+      await failingController.check(true);
+      expect(failingController.state().phase).toBe("idle");
     });
   });
 });

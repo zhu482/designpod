@@ -1,8 +1,8 @@
 import type {
-  LoomWorkflowApprovalQuestion,
   LoomWorkflowBranch,
   LoomWorkflowStepRun,
 } from "@designpod/canvas-contracts/workflow-graph";
+import { normalizeWorkflowApprovalQuestions } from "@designpod/canvas-contracts/workflow-graph";
 import { pickLoomText } from "../../../locale-utils.js";
 import {
   asString,
@@ -21,7 +21,79 @@ export async function executeTriggerNode(
     (canvasPayload ? canvasPayload.brief : run.triggerInput?.trim()) ||
     asString(node.config.defaultInput).trim() ||
     pickLoomText(locale, "手动触发工作流", "Manual workflow trigger");
-  let fullText = baseText;
+  const extraSections: string[] = [];
+  const imagePaths: string[] = [];
+  const resolvedAssetIds: string[] = [];
+
+  const pushImagePath = (rawPath: string | undefined) => {
+    const trimmed = rawPath?.trim();
+    if (trimmed && !imagePaths.includes(trimmed)) {
+      imagePaths.push(trimmed);
+    }
+  };
+
+  if (run.triggerImagePaths?.length) {
+    for (const imgPath of run.triggerImagePaths) {
+      pushImagePath(imgPath);
+    }
+  }
+
+  if (run.triggerAssetIds?.length && deps.readAsset) {
+    const assetLines: string[] = [];
+    let imgIdx = 0;
+    let fileIdx = 0;
+    for (const assetId of run.triggerAssetIds) {
+      const info = deps.readAsset(assetId);
+      if (!info) continue;
+      if (!resolvedAssetIds.includes(info.id)) resolvedAssetIds.push(info.id);
+      const isImg = info.kind === "image" || Boolean(info.imagePath);
+      const alias = isImg ? `图${++imgIdx}` : `文件${++fileIdx}`;
+      assetLines.push(
+        [
+          `[${alias}] ${info.name}`,
+          info.description ? `${pickLoomText(locale, "摘要", "Summary")}: ${info.description}` : "",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      );
+      if (info.textContent?.trim()) {
+        assetLines.push(info.textContent.trim());
+      }
+      pushImagePath(info.imagePath);
+    }
+    if (assetLines.length > 0) {
+      extraSections.push(
+        `${pickLoomText(locale, "【附带资料库资产】", "[Attached Library Assets]")}\n${assetLines.join("\n")}`,
+      );
+    }
+  }
+
+  if (run.triggerCanvasCardIds?.length && deps.readCanvasCards) {
+    const cards = await deps
+      .readCanvasCards({
+        agentId: run.agentId || "default",
+        ...(run.projectId ? { projectId: run.projectId } : {}),
+        cardIds: run.triggerCanvasCardIds,
+        signal,
+      })
+      .catch(() => []);
+    if (signal.aborted) {
+      return { nodeId: node.id, status: "cancelled", startedAt, finishedAt: Date.now() };
+    }
+    const cardLines: string[] = [];
+    for (const card of cards) {
+      const snippet = card.text?.trim() ? `\n${card.text.trim().slice(0, 2000)}` : "";
+      const fileHint = card.filePath?.trim() ? ` (${card.filePath.trim()})` : "";
+      cardLines.push(`- [${card.kind}] ${card.title}${fileHint}${snippet}`);
+      pushImagePath(card.imagePath);
+    }
+    if (cardLines.length > 0) {
+      extraSections.push(
+        `${pickLoomText(locale, "【附带画布卡片】", "[Attached Canvas Cards]")}\n${cardLines.join("\n")}`,
+      );
+    }
+  }
+
   if (node.config.includeCanvasContext === true && deps.readCanvasContext) {
     const canvasCtx = await deps
       .readCanvasContext({
@@ -34,15 +106,20 @@ export async function executeTriggerNode(
       return { nodeId: node.id, status: "cancelled", startedAt, finishedAt: Date.now() };
     }
     if (canvasCtx && canvasCtx.trim()) {
-      fullText = `${baseText}\n\n【当前项目画布上下文】\n${canvasCtx.trim()}`;
+      extraSections.push(`【当前项目画布上下文】\n${canvasCtx.trim()}`);
     }
   }
+
+  const fullText = [baseText, ...extraSections].filter(Boolean).join("\n\n");
   return {
     nodeId: node.id,
     status: "succeeded",
     startedAt,
     finishedAt: Date.now(),
     outputText: fullText,
+    ...(resolvedAssetIds.length > 0 ? { outputAssetIds: resolvedAssetIds } : {}),
+    ...(imagePaths[0] ? { outputPath: imagePaths[0] } : {}),
+    ...(imagePaths.length > 0 ? { outputImagePaths: imagePaths } : {}),
   };
 }
 
@@ -110,6 +187,7 @@ export function executeAssetNode(ctx: WorkflowNodeExecutionContext): LoomWorkflo
       pickLoomText(locale, "参考素材节点已就绪", "Reference asset node ready"),
     ...(resolvedIds.length > 0 ? { outputAssetIds: resolvedIds } : {}),
     ...(imagePaths[0] ? { outputPath: imagePaths[0] } : {}),
+    ...(imagePaths.length > 0 ? { outputImagePaths: imagePaths } : {}),
   };
 }
 
@@ -212,7 +290,8 @@ export async function executeLlmNode(
 export async function executeConditionNode(
   ctx: WorkflowNodeExecutionContext,
 ): Promise<LoomWorkflowStepRun> {
-  const { deps, node, upstream, startedAt, locale, signal } = ctx;
+  const { deps, node, run, upstream, startedAt, locale, signal } = ctx;
+  const targetAgentId = asString(node.config.agentId).trim() || run.agentId;
   const targetModel = asString(node.config.model).trim() || undefined;
   const reasoning: "low" | "medium" | "high" | undefined =
     node.config.reasoning === "low" ||
@@ -221,8 +300,9 @@ export async function executeConditionNode(
       ? node.config.reasoning
       : undefined;
   const llmOpts =
-    targetModel || reasoning
+    targetAgentId || targetModel || reasoning
       ? {
+          ...(targetAgentId ? { agentId: targetAgentId } : {}),
           ...(targetModel ? { model: targetModel } : {}),
           ...(reasoning ? { reasoning } : {}),
         }
@@ -304,7 +384,9 @@ export async function executeConditionNode(
 export async function executeApprovalNode(
   ctx: WorkflowNodeExecutionContext,
 ): Promise<LoomWorkflowStepRun> {
-  const { deps, node, upstream, startedAt, locale, signal } = ctx;
+  const { deps, node, run, upstream, startedAt, locale, signal } = ctx;
+  const targetAgentId = asString(node.config.agentId).trim() || run.agentId;
+  const targetModel = asString(node.config.model).trim() || undefined;
   const mode = node.config.mode === "custom" ? "custom" : "ai";
   const maxQuestions =
     typeof node.config.maxQuestions === "number"
@@ -320,27 +402,31 @@ export async function executeApprovalNode(
   const typeList =
     allowedTypes.length > 0 ? allowedTypes : (["single", "multiple", "text"] as const);
 
-  let questions: LoomWorkflowApprovalQuestion[] = Array.isArray(node.config.questions)
-    ? (node.config.questions as LoomWorkflowApprovalQuestion[])
-        .filter((q) => q && typeof q.title === "string" && Array.isArray(q.options))
-        .map((q) => {
-          const resolvedAllowOther = q.allowOther ?? allowOther;
-          return {
-            ...q,
-            ...(resolvedAllowOther ? { allowOther: true } : { allowOther: false }),
-          };
-        })
-    : [];
+  let questions = normalizeWorkflowApprovalQuestions(node.config.questions, {
+    defaultAllowOther: allowOther,
+    defaultType: typeList[0],
+    maxQuestions: mode === "custom" ? 12 : maxQuestions,
+    maxOptions: 24,
+  });
 
-  if (mode === "ai" && upstream.text) {
+  const questionPrompt = asString(node.config.questionPrompt).trim();
+  const shouldGenerateWithAi =
+    Boolean(upstream.text) &&
+    (mode === "ai" || (questions.length === 0 && questionPrompt.length > 0));
+
+  if (shouldGenerateWithAi) {
     const genPrompt = [
       `你是一个工作流人工拍板助手。请根据上游产出的内容，生成最多 ${maxQuestions} 个精炼的问题让用户拍板决策。`,
       `允许题型：${typeList.join(" / ")}。严格只输出 JSON 数组，例如：[{"id":"q1","title":"1. 主方向选哪套？","type":"single","options":["方向 A","方向 B","方向 C"]}]`,
-      `参考要求：${asString(node.config.questionPrompt).trim() || "提炼关键视觉/内容拍板点"}`,
+      `参考要求：${questionPrompt || "提炼关键视觉/内容拍板点"}`,
       `上游内容：\n${upstream.text}`,
     ].join("\n\n");
     try {
-      const rawQ = await deps.runLlmPrompt(genPrompt, undefined, { signal });
+      const rawQ = await deps.runLlmPrompt(genPrompt, undefined, {
+        ...(targetAgentId ? { agentId: targetAgentId } : {}),
+        ...(targetModel ? { model: targetModel } : {}),
+        signal,
+      });
       if (signal.aborted) {
         return { nodeId: node.id, status: "cancelled", startedAt, finishedAt: Date.now() };
       }
@@ -348,31 +434,13 @@ export async function executeApprovalNode(
         parseJsonObject<Array<{ id?: string; title?: string; type?: string; options?: unknown[] }>>(
           rawQ,
         );
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        const valid = parsed
-          .filter((q) => typeof q?.title === "string")
-          .slice(0, maxQuestions)
-          .map((q, idx) => {
-            const rawType =
-              q.type === "multiple" || q.type === "text" || q.type === "single"
-                ? q.type
-                : typeList[0]!;
-            const opts = Array.isArray(q.options)
-              ? q.options
-                  .filter((o): o is string => typeof o === "string" && o.trim().length > 0)
-                  .slice(0, 6)
-              : [];
-            return {
-              id: q.id?.trim() || `q-${idx + 1}`,
-              title: q.title!.trim(),
-              type: rawType,
-              options: opts,
-              ...(allowOther ? { allowOther: true } : {}),
-            };
-          })
-          .filter((q) => q.type === "text" || q.options.length > 0);
-        if (valid.length > 0) questions = valid;
-      }
+      const valid = normalizeWorkflowApprovalQuestions(parsed, {
+        defaultAllowOther: allowOther ? true : undefined,
+        defaultType: typeList[0],
+        maxQuestions,
+        maxOptions: 6,
+      });
+      if (valid.length > 0) questions = valid;
     } catch {
       // Keep preset/fallback questions if LLM generation fails.
     }

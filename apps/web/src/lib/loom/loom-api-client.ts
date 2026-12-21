@@ -2176,18 +2176,22 @@ export function createOdbLoomBackend(options: {
       return loomJsonFetch(`/api/loom/agents/${encodeURIComponent(agentId)}/canvas/revision${q}`);
     },
     patchCanvasState: (input) =>
-      loomJsonFetch(`/api/loom/agents/${encodeURIComponent(input.agentId)}/canvas/state`, {
-        method: "PATCH",
-        headers: {
-          "x-loom-client-id": getLoomCollabClientId(),
+      loomJsonFetch(
+        `/api/loom/agents/${encodeURIComponent(input.agentId)}/canvas/state`,
+        {
+          method: "PATCH",
+          headers: {
+            "x-loom-client-id": getLoomCollabClientId(),
+          },
+          body: JSON.stringify({
+            ...(input.projectId ? { projectId: input.projectId } : {}),
+            changes: input.changes,
+            base: input.base,
+            expectedRevision: input.expectedRevision,
+          }),
         },
-        body: JSON.stringify({
-          ...(input.projectId ? { projectId: input.projectId } : {}),
-          changes: input.changes,
-          base: input.base,
-          expectedRevision: input.expectedRevision,
-        }),
-      }),
+        { retryTransientGateway: true, retryDelayMs: 900 },
+      ),
     listFiles: async (agentId) => {
       const res = await loomJsonFetch<{ files: LoomCanvasFileInfo[] }>(
         `/api/loom/agents/${encodeURIComponent(agentId)}/files`,
@@ -2408,6 +2412,29 @@ export function createOdbLoomBackend(options: {
         window.removeEventListener(DESIGNPOD_PERSONAL_ASSETS_CHANGED_EVENT, listener);
       };
     },
+    bakeHtmlVideo: (input) =>
+      loomJsonFetch<{
+        ok: true;
+        outputPath: string;
+        mimeType: string;
+        durationSec: number;
+        width: number;
+        height: number;
+        fps: number;
+        cached: boolean;
+        hash: string;
+      }>(`/api/loom/agents/${encodeURIComponent(input.agentId)}/video/bake-html`, {
+        method: "POST",
+        body: JSON.stringify({
+          htmlPath: input.htmlPath,
+          ...(input.durationSec !== undefined ? { durationSec: input.durationSec } : {}),
+          ...(input.fps !== undefined ? { fps: input.fps } : {}),
+          ...(input.width !== undefined ? { width: input.width } : {}),
+          ...(input.height !== undefined ? { height: input.height } : {}),
+          ...(input.transparent !== undefined ? { transparent: input.transparent } : {}),
+        }),
+        ...(input.signal ? { signal: input.signal } : {}),
+      }),
     ...collectorBridge,
   };
 }
@@ -2604,6 +2631,57 @@ export const loomWorkflowsApi = {
       body: JSON.stringify(input),
     });
     invalidateLoomCache("workflows");
+    return res;
+  },
+  async distill(input: {
+    source: "canvas" | "chat";
+    canvasState?: Record<string, unknown>;
+    agentId?: string;
+    projectId?: string;
+    nodeIds?: string[];
+    threadId?: string;
+    name?: string;
+    description?: string;
+    goal?: string;
+    parameterize?: boolean;
+    includeApprovalGates?: boolean;
+    save?: boolean;
+  }): Promise<{
+    ok: boolean;
+    saved: boolean;
+    source: "canvas" | "chat";
+    parameterized: boolean;
+    mappedCount: number;
+    cardIdByNodeId?: Record<string, string>;
+    workflow?: LoomWorkflowDefinition;
+    draft?: {
+      name: string;
+      description: string;
+      nodes: LoomWorkflowDefinition["nodes"];
+      edges: LoomWorkflowDefinition["edges"];
+    };
+    warnings?: string[];
+  }> {
+    const res = await loomJsonFetch<{
+      ok: boolean;
+      saved: boolean;
+      source: "canvas" | "chat";
+      parameterized: boolean;
+      mappedCount: number;
+      cardIdByNodeId?: Record<string, string>;
+      workflow?: LoomWorkflowDefinition;
+      draft?: {
+        name: string;
+        description: string;
+        nodes: LoomWorkflowDefinition["nodes"];
+        edges: LoomWorkflowDefinition["edges"];
+      };
+      warnings?: string[];
+    }>("/api/loom/workflows/distill", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+    if (res.saved) invalidateLoomCache("workflows");
     return res;
   },
   async update(

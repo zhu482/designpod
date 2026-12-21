@@ -120,6 +120,10 @@ export class LoomWorkflowScheduler {
                 : undefined;
             const run = runner.startRun(wf.id, {
               ...(defaultInput ? { triggerInput: defaultInput } : {}),
+              origin: {
+                kind: "schedule",
+                scheduledFor: now.toISOString(),
+              },
             });
             if (evalResult.isOnce) {
               store.setMeta(onceMetaKey, evalResult.stamp);

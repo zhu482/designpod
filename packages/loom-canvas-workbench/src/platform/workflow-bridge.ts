@@ -1,6 +1,6 @@
-'use client';
+"use client";
 
-import React from 'react';
+import React from "react";
 
 export type CanvasWorkflowFieldValue = string | number | boolean;
 
@@ -15,7 +15,7 @@ export type CanvasWorkflowGraphEdge = {
   id: string;
   from: string;
   to: string;
-  type: 'text' | 'image' | 'file';
+  type: "text" | "image" | "file";
   branch?: string;
 };
 
@@ -45,8 +45,20 @@ export type CanvasWorkflowDetail = {
   revision: number;
 };
 
-export type CanvasWorkflowStepStatus = 'running' | 'approval' | 'done' | 'failed' | 'stopped' | 'skipped';
-export type CanvasWorkflowRunStatus = 'running' | 'approval' | 'stopping' | 'done' | 'failed' | 'stopped';
+export type CanvasWorkflowStepStatus =
+  | "running"
+  | "approval"
+  | "done"
+  | "failed"
+  | "stopped"
+  | "skipped";
+export type CanvasWorkflowRunStatus =
+  | "running"
+  | "approval"
+  | "stopping"
+  | "done"
+  | "failed"
+  | "stopped";
 
 export type CanvasWorkflowStep = {
   id: string;
@@ -76,19 +88,61 @@ export type CanvasWorkflowRunDetail = {
   steps: CanvasWorkflowStep[];
 };
 
+export type CanvasWorkflowDistillResult = {
+  detail: CanvasWorkflowDetail;
+  cardIdByNodeId: Record<string, string>;
+  parameterized: boolean;
+  warnings?: string[];
+};
+
+export type CanvasWorkflowUpdateResult =
+  | { ok: true; detail: CanvasWorkflowDetail }
+  | { ok: false; conflict: true; latest: CanvasWorkflowDetail | null };
+
+export type CanvasWorkflowActiveChatRun = {
+  workflowId: string;
+  workflowTitle: string;
+  runId: string;
+  status: CanvasWorkflowRunStatus;
+  startedAtMs: number;
+  triggerInput?: string;
+};
+
 export type CanvasWorkflowBridge = {
   listWorkflows: () => Promise<CanvasWorkflowSummary[]>;
+  listActiveChatRuns?: () => Promise<CanvasWorkflowActiveChatRun[]>;
   getWorkflow: (workflowId: string) => Promise<CanvasWorkflowDetail | null>;
-  createWorkflow: (input: { title: string; graph: CanvasWorkflowGraph }) => Promise<{ id: string; title: string }>;
-  startRun: (input: { workflowId: string; requestId: string; payload?: string; fromNodeId?: string }) => Promise<CanvasWorkflowRunDetail>;
+  createWorkflow: (input: {
+    title: string;
+    graph: CanvasWorkflowGraph;
+  }) => Promise<{ id: string; title: string }>;
+  distillFromCanvas?: (input: {
+    canvasState: Record<string, unknown>;
+    title?: string;
+    parameterize?: boolean;
+  }) => Promise<CanvasWorkflowDistillResult>;
+  updateWorkflow?: (input: {
+    workflowId: string;
+    title?: string;
+    graph: CanvasWorkflowGraph;
+    expectedRevision?: number;
+  }) => Promise<CanvasWorkflowUpdateResult>;
+  startRun: (input: {
+    workflowId: string;
+    requestId: string;
+    payload?: string;
+    imagePaths?: string[];
+    fromNodeId?: string;
+  }) => Promise<CanvasWorkflowRunDetail>;
   getRun: (runId: string) => Promise<CanvasWorkflowRunDetail | null>;
   stopRun: (runId: string) => Promise<void>;
   retryStep: (input: { stepId: string; requestId: string }) => Promise<void>;
   decideStep: (input: { stepId: string; approved: boolean; response?: string }) => Promise<void>;
   openWorkflowEditor: (workflowId?: string) => void;
-  mediaUrl: (attachmentId: string, kind: 'image' | 'video') => string;
+  mediaUrl: (attachmentId: string, kind: "image" | "video") => string;
   subscribeChanged?: (listener: (workflowId: string | null) => void) => () => void;
   notifySavedAsWorkflow?: (workflowId: string, title: string) => void;
+  notifyWorkflowSynced?: (kind: "pulled" | "pushed" | "conflict", title: string) => void;
 };
 
 const CanvasWorkflowBridgeContext = React.createContext<CanvasWorkflowBridge | null>(null);

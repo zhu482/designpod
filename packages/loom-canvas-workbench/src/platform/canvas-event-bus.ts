@@ -247,6 +247,17 @@ export interface LoomCanvasEventMap {
   };
   "loom:presentation-saved": { path?: string; [key: string]: unknown };
   "loom:webpage-saved": { path?: string; [key: string]: unknown };
+  "loom:timeline-saved": {
+    agentId?: string;
+    filePath?: string;
+    nodeId?: string;
+    title?: string;
+    width?: number;
+    height?: number;
+    clips?: Array<Record<string, unknown>>;
+    trackStates?: Array<Record<string, unknown>>;
+    savedAt?: number;
+  };
   "loom:video-exported-to-canvas": Record<string, unknown>;
   "loom:open-routine": { routineId: string };
   "loom:trigger-screenshot": Record<string, unknown> | undefined;

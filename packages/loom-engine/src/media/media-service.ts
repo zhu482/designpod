@@ -16,6 +16,9 @@ import {
 import type {
   LoomCanvasJsonValue,
   LoomCanvasRecord,
+  LoomMediaAudioMode,
+  LoomMediaAudioRouteReason,
+  LoomMediaAudioRouteSource,
   LoomMediaCliProviderId,
   LoomMediaConfigSaveInput,
   LoomMediaConfigSnapshot,
@@ -24,6 +27,7 @@ import type {
   LoomMediaModelsResult,
   LoomMediaProviderId,
   LoomMediaProviderSpec,
+  LoomMediaSpeechCapability,
   LoomMediaTaskRecord,
   LoomMediaTasksQueryInput,
   LoomMediaTasksResult,
@@ -179,6 +183,12 @@ import {
   renderApiVideo,
   testApiProviderConnection,
 } from "./api-providers.js";
+import {
+  isExplicitAudioModelId,
+  normalizeLoomAudioMode,
+  rankMusicOrSfxModels,
+  resolveSpeechRoute,
+} from "./audio-router.js";
 import type {
   LoomMediaCliAdapter,
   LoomMediaCliProbeResult,
@@ -361,11 +371,55 @@ main().catch((error) => {
 });
 `;
 
+export interface LoomMediaSpeechBridgeOptions {
+  readonly resolveMediaApiKey?: (voiceProviderId: string) => Promise<string | null>;
+}
+
+export interface LoomMediaSpeechSynthesisRequest {
+  readonly text: string;
+  readonly voiceId?: string | undefined;
+  readonly requestedModel?: string | undefined;
+  readonly instruction?: string | undefined;
+  readonly locale?: string | null | undefined;
+  readonly signal?: AbortSignal | undefined;
+  readonly resolveMediaApiKey?: ((voiceProviderId: string) => Promise<string | null>) | undefined;
+}
+
+export interface LoomMediaSpeechSynthesisResult {
+  readonly bytes: Buffer;
+  readonly suggestedExt: string;
+  readonly mime: string;
+  readonly model: string;
+  readonly provider: string;
+  readonly voiceId?: string | undefined;
+  readonly routeReason: LoomMediaAudioRouteReason;
+  readonly routeSource: "voice" | "llm";
+  readonly providerNote: string;
+}
+
+export interface LoomMediaSpeechBridge {
+  readonly inspectCapabilities: (
+    options?: LoomMediaSpeechBridgeOptions,
+  ) => Promise<LoomMediaSpeechCapability>;
+  readonly synthesize: (
+    req: LoomMediaSpeechSynthesisRequest,
+  ) => Promise<LoomMediaSpeechSynthesisResult>;
+}
+
+const EMPTY_SPEECH_CAPABILITY: LoomMediaSpeechCapability = {
+  ready: false,
+  provider: null,
+  source: "none",
+  voices: [],
+  availableProviders: [],
+};
+
 export interface LoomMediaServiceDependencies {
   /** Host callback that marks API keys as secrets. Falls back to the runtime default. */
   readonly host?: Pick<LoomEngineHost, "registerSecretValue">;
   /** OpenBot (or another host) supplies Codex and Grok CLI calls through this plug. */
   readonly cliAdapter?: LoomMediaCliAdapter;
+  readonly speechBridge?: LoomMediaSpeechBridge;
   readonly probeCli?: (force?: boolean) => Promise<LoomMediaCliProbeResult>;
   readonly renderCodexCli?: (input: LoomMediaCliRenderInput) => Promise<LoomMediaCliRenderResult>;
   readonly renderGrokCli?: (input: LoomMediaCliRenderInput) => Promise<LoomMediaCliRenderResult>;
@@ -498,13 +552,33 @@ function parsePersistedTaskRecord(value: unknown): LoomMediaTaskRecord | null {
   ) {
     return null;
   }
-  const provider = parseMediaProviderIdOrUndefined(value.provider);
+  const rawAudioMode: LoomMediaAudioMode | undefined =
+    value.audioMode === "music" || value.audioMode === "sfx" || value.audioMode === "speech"
+      ? value.audioMode
+      : undefined;
+  const provider =
+    parseMediaProviderIdOrUndefined(value.provider) ??
+    (rawAudioMode === "speech" && typeof value.provider === "string" && value.provider.trim()
+      ? (value.provider.trim() as LoomMediaProviderId)
+      : undefined);
   const status = parseTaskStatus(value.status);
   if (!provider || !status) return null;
   if (typeof value.createdAt !== "string" || typeof value.updatedAt !== "string") return null;
   const surface =
     value.surface === "video" || value.surface === "image" || value.surface === "music"
       ? value.surface
+      : undefined;
+  const routeReason: LoomMediaAudioRouteReason | undefined =
+    value.routeReason === "user_specified" ||
+    value.routeReason === "dedicated_music" ||
+    value.routeReason === "dedicated_voice" ||
+    value.routeReason === "llm_fallback" ||
+    value.routeReason === "fallback_chain"
+      ? value.routeReason
+      : undefined;
+  const routeSource: LoomMediaAudioRouteSource | undefined =
+    value.routeSource === "music" || value.routeSource === "voice" || value.routeSource === "llm"
+      ? value.routeSource
       : undefined;
   const progress = Array.isArray(value.progress)
     ? value.progress.filter((item): item is string => typeof item === "string")
@@ -551,6 +625,10 @@ function parsePersistedTaskRecord(value: unknown): LoomMediaTaskRecord | null {
       ? { clientRequestId: value.clientRequestId }
       : {}),
     ...(surface ? { surface } : {}),
+    ...(rawAudioMode ? { audioMode: rawAudioMode } : {}),
+    ...(typeof value.voiceId === "string" ? { voiceId: value.voiceId } : {}),
+    ...(routeReason ? { routeReason } : {}),
+    ...(routeSource ? { routeSource } : {}),
     status,
     model: value.model,
     provider,
@@ -594,9 +672,14 @@ export class LoomMediaService {
   readonly #deps: Required<
     Omit<
       LoomMediaServiceDependencies,
-      "host" | "cliAdapter" | "resolveSpaceMediaOverrides" | "resolveExternalCredentials"
+      | "host"
+      | "cliAdapter"
+      | "speechBridge"
+      | "resolveSpaceMediaOverrides"
+      | "resolveExternalCredentials"
     >
   >;
+  readonly #speechBridge?: LoomMediaSpeechBridge;
   readonly #resolveSpaceMediaOverrides?: LoomMediaServiceDependencies["resolveSpaceMediaOverrides"];
   readonly #resolveExternalCredentials?: LoomMediaServiceDependencies["resolveExternalCredentials"];
   readonly #bridgeToken = randomBytes(32).toString("hex");
@@ -675,8 +758,40 @@ export class LoomMediaService {
       renderApiMusic: deps.renderApiMusic ?? renderApiMusic,
       testApi: deps.testApi ?? testApiProviderConnection,
     };
+    this.#speechBridge = deps.speechBridge;
     this.#resolveSpaceMediaOverrides = deps.resolveSpaceMediaOverrides;
     this.#resolveExternalCredentials = deps.resolveExternalCredentials;
+  }
+
+  async #resolveSpeechMediaApiKey(voiceProviderId: string): Promise<string | null> {
+    const map: Readonly<Record<string, LoomMediaProviderId>> = {
+      google: "nanobanana",
+      openai: "openai",
+      openrouter: "openrouter",
+      xai: "grok",
+    };
+    const mediaProvider = map[voiceProviderId.trim().toLowerCase()];
+    if (!mediaProvider) return null;
+    try {
+      await this.#configStore.ensureLoaded();
+      return await this.#withExternalCredentials(async () => {
+        const creds = this.#configStore.resolveCredentials(mediaProvider);
+        return creds.apiKey?.trim() || null;
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  async getSpeechCapabilities(): Promise<LoomMediaSpeechCapability> {
+    if (!this.#speechBridge) return EMPTY_SPEECH_CAPABILITY;
+    try {
+      return await this.#speechBridge.inspectCapabilities({
+        resolveMediaApiKey: (id) => this.#resolveSpeechMediaApiKey(id),
+      });
+    } catch {
+      return EMPTY_SPEECH_CAPABILITY;
+    }
   }
 
   async #resolveExternalCredSnapshot(): Promise<
@@ -938,14 +1053,21 @@ export class LoomMediaService {
         return existing;
       }
 
-      const canonicalRequested = canonicalizeLoomMediaModelId(input.model);
+      const rawInputModel =
+        typeof input.model === "string" && input.model.trim().toLowerCase() === "auto"
+          ? undefined
+          : input.model;
+      const canonicalRequested = canonicalizeLoomMediaModelId(rawInputModel);
       const requestedCustomModality = canonicalRequested
         ? getCustomMediaProviderModality(canonicalRequested)
         : null;
       const surface: "image" | "video" | "music" =
         input.surface === "music" ||
+        input.audioMode !== undefined ||
+        input.canvasDelivery?.kind === "audio" ||
         requestedCustomModality === "music" ||
-        (canonicalRequested ? Boolean(findLoomMusicModel(canonicalRequested)) : false)
+        (canonicalRequested ? Boolean(findLoomMusicModel(canonicalRequested)) : false) ||
+        (canonicalRequested?.toLowerCase().startsWith("speech:") ?? false)
           ? "music"
           : input.surface === "video" ||
               input.canvasDelivery?.kind === "video" ||
@@ -954,9 +1076,134 @@ export class LoomMediaService {
             ? "video"
             : "image";
 
-      let effectiveModel = input.model;
+      const requestedMusicSpec =
+        surface === "music" && canonicalRequested
+          ? findLoomMusicModel(canonicalRequested)
+          : undefined;
+      const audioMode: LoomMediaAudioMode | undefined =
+        surface === "music"
+          ? normalizeLoomAudioMode({
+              audioMode: input.audioMode,
+              model: canonicalRequested,
+              modelCaps: requestedMusicSpec?.caps,
+            })
+          : undefined;
+
+      if (surface === "music" && audioMode === "speech") {
+        if (!this.#speechBridge) {
+          throw new Error(
+            pickLoomText(
+              resolvedLocale,
+              "当前环境未接入语音合成服务，无法生成人声配音。",
+              "Speech synthesis bridge is not configured in this environment.",
+            ),
+          );
+        }
+        const speechCap = await this.#speechBridge.inspectCapabilities({
+          resolveMediaApiKey: (id) => this.#resolveSpeechMediaApiKey(id),
+        });
+        const route = resolveSpeechRoute({
+          requestedModel: rawInputModel,
+          capability: speechCap,
+        });
+        if (!route.ok) {
+          throw new Error(pickLoomText(resolvedLocale, route.errorZh, route.errorEn));
+        }
+        const resolvedVoiceId = input.voiceId?.trim() || route.provider.defaultVoiceId || undefined;
+        const resolvedSpeechModel =
+          route.modelOverride || route.provider.model || route.provider.id;
+        const uniqueStamp = `${Date.now()}-${taskId.replace(/[^a-zA-Z0-9]/g, "").slice(-8) || randomUUID().slice(0, 8)}`;
+        const requestedOutput = input.output
+          ? sanitizeWorkspaceRelativePath(input.output)
+          : `outputs/audio/${uniqueStamp}-${slugPrompt(input.prompt, "speech")}.mp3`;
+        if (!requestedOutput) {
+          throw new Error(
+            pickLoomText(
+              resolvedLocale,
+              "无效的输出文件路径，必须位于当前助手工作区内。",
+              "Invalid output file path; it must stay inside the current assistant workspace.",
+            ),
+          );
+        }
+        await this.#canvas.resolveSafeFilePath(input.agentId, requestedOutput);
+
+        const now = new Date().toISOString();
+        const initialProgress = [
+          pickLoomText(resolvedLocale, "已提交人声配音任务", "Speech synthesis task submitted"),
+        ];
+        const record: LoomMediaTaskRecord = {
+          taskId,
+          agentId: input.agentId,
+          ...(input.projectId ? { projectId: input.projectId } : {}),
+          ...(input.clientRequestId ? { clientRequestId: input.clientRequestId } : {}),
+          surface: "music",
+          audioMode: "speech",
+          ...(resolvedVoiceId ? { voiceId: resolvedVoiceId } : {}),
+          routeReason: route.routeReason,
+          routeSource: route.routeSource,
+          status: "running",
+          model: resolvedSpeechModel,
+          provider: route.provider.id,
+          ...(input.prompt ? { prompt: input.prompt } : {}),
+          createdAt: now,
+          updatedAt: now,
+          progress: initialProgress,
+          ...(input.canvasDelivery
+            ? {
+                canvasDeliveryOwned: true,
+                canvasDelivery: { nodeId: input.canvasDelivery.nodeId, status: "pending" as const },
+              }
+            : {}),
+        };
+        await this.#putTask(record);
+        if (input.canvasDelivery?.kind === "audio") {
+          await this.#markCanvasAudioNodeRunning(
+            input.agentId,
+            input.projectId,
+            taskId,
+            input.canvasDelivery.nodeId,
+            {
+              mode: "speech",
+              model: resolvedSpeechModel,
+              provider: route.provider.id,
+              voiceId: resolvedVoiceId,
+              routeReason: route.routeReason,
+              routeSource: route.routeSource,
+              progress: initialProgress,
+            },
+          );
+        }
+        const abortController = new AbortController();
+        this.#inflightControllers.set(taskId, abortController);
+        const jobPromise = this.#executeSpeechJob(
+          record,
+          requestedOutput,
+          input,
+          resolvedVoiceId,
+          rawInputModel,
+          resolvedLocale,
+          abortController.signal,
+        ).catch((err) => {
+          if (abortController.signal.aborted) {
+            const existingTask = this.#tasks.get(record.taskId);
+            if (existingTask?.status === "cancelled") return existingTask;
+          }
+          const message = err instanceof Error ? err.message : String(err);
+          return this.#finishTaskFailed(record.taskId, input, message);
+        });
+        this.#inflightJobs.set(taskId, jobPromise);
+        void jobPromise.finally(() => {
+          this.#inflightJobs.delete(taskId);
+          this.#inflightControllers.delete(taskId);
+        });
+        return record;
+      }
+
+      let effectiveModel = rawInputModel;
       let effectiveFallbacks = input.fallbackModels;
       let isSpaceOverrideDefault = false;
+      const isUserSpecifiedMusicModel =
+        surface === "music" && isExplicitAudioModelId(rawInputModel);
       if (!effectiveModel && this.#resolveSpaceMediaOverrides) {
         const sepIdx = input.agentId.indexOf("::");
         const spaceId = sepIdx > 0 ? input.agentId.slice(0, sepIdx) : undefined;
@@ -1015,6 +1262,7 @@ export class LoomMediaService {
         resolvedLocale,
         hasReferenceImages,
         effectiveVideoMode,
+        audioMode,
       );
       const modelSpec = candidateChain[0]!;
 
@@ -1042,13 +1290,36 @@ export class LoomMediaService {
       const initialProgress =
         surface === "video"
           ? [pickLoomText(resolvedLocale, "已提交视频生成任务", "Video generation task submitted")]
-          : [];
+          : surface === "music"
+            ? [
+                audioMode === "sfx"
+                  ? pickLoomText(
+                      resolvedLocale,
+                      "已提交音效生成任务",
+                      "SFX generation task submitted",
+                    )
+                  : pickLoomText(
+                      resolvedLocale,
+                      "已提交配乐生成任务",
+                      "Music generation task submitted",
+                    ),
+              ]
+            : [];
+      const initialRouteReason: LoomMediaAudioRouteReason | undefined =
+        surface === "music"
+          ? isUserSpecifiedMusicModel
+            ? "user_specified"
+            : "dedicated_music"
+          : undefined;
       const record: LoomMediaTaskRecord = {
         taskId,
         agentId: input.agentId,
         ...(input.projectId ? { projectId: input.projectId } : {}),
         ...(input.clientRequestId ? { clientRequestId: input.clientRequestId } : {}),
         surface,
+        ...(audioMode ? { audioMode } : {}),
+        ...(initialRouteReason ? { routeReason: initialRouteReason } : {}),
+        ...(surface === "music" ? { routeSource: "music" as const } : {}),
         status: "running",
         model: modelSpec.id,
         provider: modelSpec.provider,
@@ -1059,7 +1330,7 @@ export class LoomMediaService {
         ...(input.operation ? { operation: input.operation } : {}),
         createdAt: now,
         updatedAt: now,
-        ...(surface === "video" ? { progress: initialProgress } : {}),
+        ...(surface === "video" || surface === "music" ? { progress: initialProgress } : {}),
         ...(input.canvasDelivery
           ? {
               canvasDeliveryOwned: true,
@@ -1081,6 +1352,22 @@ export class LoomMediaService {
             aspect: input.aspect ?? "16:9",
             length: input.length ?? 5,
             resolution: input.resolution ?? "720p",
+            progress: initialProgress,
+          },
+        );
+      } else if (surface === "music" && input.canvasDelivery?.kind === "audio") {
+        await this.#markCanvasAudioNodeRunning(
+          input.agentId,
+          input.projectId,
+          taskId,
+          input.canvasDelivery.nodeId,
+          {
+            mode: audioMode ?? "music",
+            model: modelSpec.id,
+            provider: modelSpec.provider,
+            length: input.length,
+            routeReason: initialRouteReason,
+            routeSource: "music",
             progress: initialProgress,
           },
         );
@@ -1157,6 +1444,15 @@ export class LoomMediaService {
         taskId,
         existing.canvasDelivery.nodeId,
         cancelReason,
+      );
+    } else if (existing.surface === "music" && existing.canvasDelivery?.nodeId) {
+      await this.#markCanvasAudioNodeFailed(
+        existing.agentId,
+        existing.projectId,
+        taskId,
+        existing.canvasDelivery.nodeId,
+        cancelReason,
+        true,
       );
     }
     return cancelled;
@@ -1667,6 +1963,7 @@ export class LoomMediaService {
     locale?: string | null,
     hasReferenceImages = false,
     videoMode?: LoomMediaVideoMode,
+    audioMode?: LoomMediaAudioMode,
   ): Promise<LoomMediaModelSpec[]> {
     const fallbackPool = [
       ...(overrideFallbacks ?? []),
@@ -1727,6 +2024,7 @@ export class LoomMediaService {
             operation,
             hasReferenceImages,
             videoMode,
+            audioMode,
           ));
       }
     } else {
@@ -1737,6 +2035,7 @@ export class LoomMediaService {
         operation,
         hasReferenceImages,
         videoMode,
+        audioMode,
       );
     }
 
@@ -1813,6 +2112,7 @@ export class LoomMediaService {
     operation?: "generate" | "edit" | "cutout",
     hasReferenceImages = false,
     videoMode?: LoomMediaVideoMode,
+    audioMode?: LoomMediaAudioMode,
   ): Promise<LoomMediaModelSpec> {
     const explicitId = canonicalizeLoomMediaModelId(requestedModel);
     if (explicitId) {
@@ -1880,7 +2180,11 @@ export class LoomMediaService {
 
     if (surface === "music") {
       let degradedCandidate: LoomMediaModelSpec | null = null;
-      const musicCatalog = this.getModels(locale).music ?? DESIGNPOD_MUSIC_MODELS;
+      const baseCatalog = this.getModels(locale).music ?? DESIGNPOD_MUSIC_MODELS;
+      const musicCatalog =
+        audioMode === "sfx" || audioMode === "music"
+          ? rankMusicOrSfxModels(baseCatalog, audioMode)
+          : baseCatalog;
       for (const candidate of musicCatalog) {
         if (!(await this.#isModelReady(candidate))) continue;
         if (!this.#health.isDegraded(candidate.provider)) return candidate;
@@ -2126,6 +2430,14 @@ export class LoomMediaService {
     if (!afterPut || (afterPut.status !== "queued" && afterPut.status !== "running")) return;
     if (input.canvasDelivery?.kind === "video") {
       await this.#patchCanvasVideoNodeProgress(
+        input.agentId,
+        input.projectId,
+        taskId,
+        input.canvasDelivery.nodeId,
+        nextProgress,
+      );
+    } else if (input.canvasDelivery?.kind === "audio") {
+      await this.#patchCanvasAudioNodeProgress(
         input.agentId,
         input.projectId,
         taskId,
@@ -2419,6 +2731,30 @@ export class LoomMediaService {
         },
         locale,
       );
+    } else if (input.canvasDelivery?.kind === "audio") {
+      const latestProgress = this.#tasks.get(initial.taskId)?.progress ?? initial.progress ?? [];
+      const finalRouteReason: LoomMediaAudioRouteReason =
+        activeModelSpec.id !== primarySpec.id
+          ? "fallback_chain"
+          : (initial.routeReason ?? "dedicated_music");
+      deliveryError = await this.#deliverToCanvasAudioNode(
+        input.agentId,
+        input.projectId,
+        initial.taskId,
+        input.canvasDelivery.nodeId,
+        saved.path,
+        mime,
+        {
+          mode: initial.audioMode ?? "music",
+          model: activeModelSpec.id,
+          provider: activeModelSpec.provider,
+          length: input.length,
+          routeReason: finalRouteReason,
+          routeSource: "music",
+          progress: latestProgress,
+        },
+        locale,
+      );
     } else if (input.canvasDelivery) {
       deliveryError = await this.#deliverToCanvasImageNode(
         input.agentId,
@@ -2437,10 +2773,17 @@ export class LoomMediaService {
     if (signal?.aborted || latest.status === "cancelled") {
       return latest;
     }
+    const finalRouteReason: LoomMediaAudioRouteReason | undefined =
+      surface === "music"
+        ? activeModelSpec.id !== primarySpec.id
+          ? "fallback_chain"
+          : initial.routeReason
+        : initial.routeReason;
     const completed: LoomMediaTaskRecord = {
       ...latest,
       model: activeModelSpec.id,
       provider: activeModelSpec.provider,
+      ...(finalRouteReason ? { routeReason: finalRouteReason } : {}),
       status: deliveryError ? "failed" : "done",
       updatedAt: new Date().toISOString(),
       file: {
@@ -2854,6 +3197,396 @@ export class LoomMediaService {
     }
   }
 
+  async #executeSpeechJob(
+    initial: LoomMediaTaskRecord,
+    requestedOutput: string,
+    input: LoomMediaGenerateInput,
+    voiceId: string | undefined,
+    requestedModel: string | undefined,
+    locale: string | null | undefined,
+    signal: AbortSignal,
+  ): Promise<LoomMediaTaskRecord> {
+    if (!this.#speechBridge) {
+      throw new Error(
+        pickLoomText(
+          locale,
+          "当前环境未接入语音合成服务。",
+          "Speech synthesis bridge is not configured.",
+        ),
+      );
+    }
+    const text = input.prompt?.trim() ?? "";
+    if (!text) {
+      throw new Error(
+        pickLoomText(locale, "请输入要合成的配音文案。", "Text is required for speech."),
+      );
+    }
+    const synthesized = await this.#speechBridge.synthesize({
+      text,
+      ...(voiceId ? { voiceId } : {}),
+      ...(requestedModel ? { requestedModel } : {}),
+      ...(input.voiceInstruction ? { instruction: input.voiceInstruction } : {}),
+      ...(locale != null ? { locale } : {}),
+      signal,
+      resolveMediaApiKey: (id) => this.#resolveSpeechMediaApiKey(id),
+    });
+    if (signal.aborted || this.#tasks.get(initial.taskId)?.status === "cancelled") {
+      return (
+        this.#tasks.get(initial.taskId) ?? {
+          ...initial,
+          status: "cancelled",
+          updatedAt: new Date().toISOString(),
+        }
+      );
+    }
+    const finalPath = this.#applySuggestedExtension(requestedOutput, synthesized.suggestedExt);
+    const saved = await this.#canvas.writeFile({
+      agentId: input.agentId,
+      path: finalPath,
+      base64: synthesized.bytes.toString("base64"),
+    });
+    const mime =
+      synthesized.mime || MIME_BY_EXT[path.extname(saved.path).toLowerCase()] || "audio/mpeg";
+    if (signal.aborted || this.#tasks.get(initial.taskId)?.status === "cancelled") {
+      return (
+        this.#tasks.get(initial.taskId) ?? {
+          ...initial,
+          status: "cancelled",
+          updatedAt: new Date().toISOString(),
+        }
+      );
+    }
+
+    let deliveryError: string | undefined;
+    if (input.canvasDelivery?.kind === "audio") {
+      const latestProgress = this.#tasks.get(initial.taskId)?.progress ?? initial.progress ?? [];
+      deliveryError = await this.#deliverToCanvasAudioNode(
+        input.agentId,
+        input.projectId,
+        initial.taskId,
+        input.canvasDelivery.nodeId,
+        saved.path,
+        mime,
+        {
+          mode: "speech",
+          model: synthesized.model,
+          provider: synthesized.provider,
+          voiceId: synthesized.voiceId ?? voiceId,
+          routeReason: synthesized.routeReason,
+          routeSource: synthesized.routeSource,
+          progress: latestProgress,
+        },
+        locale,
+      );
+    }
+
+    const latest = this.#tasks.get(initial.taskId) ?? initial;
+    if (signal.aborted || latest.status === "cancelled") {
+      return latest;
+    }
+    const completed: LoomMediaTaskRecord = {
+      ...latest,
+      model: synthesized.model,
+      provider: synthesized.provider,
+      ...(synthesized.voiceId || voiceId ? { voiceId: synthesized.voiceId ?? voiceId } : {}),
+      routeReason: synthesized.routeReason,
+      routeSource: synthesized.routeSource,
+      status: deliveryError ? "failed" : "done",
+      updatedAt: new Date().toISOString(),
+      file: {
+        name: saved.path,
+        path: saved.path,
+        mime,
+        bytes: synthesized.bytes.length,
+      },
+      providerNote: synthesized.providerNote,
+      ...(deliveryError ? { error: deliveryError } : {}),
+      ...(input.canvasDelivery
+        ? {
+            canvasDelivery: {
+              nodeId: input.canvasDelivery.nodeId,
+              status: deliveryError ? "failed" : "done",
+              ...(deliveryError ? { error: deliveryError } : {}),
+            },
+          }
+        : {}),
+    };
+    await this.#putTask(completed);
+    return completed;
+  }
+
+  async #markCanvasAudioNodeRunning(
+    agentId: string,
+    projectId: string | undefined,
+    taskId: string,
+    nodeId: string,
+    meta: {
+      mode: LoomMediaAudioMode;
+      model: string;
+      provider: string;
+      voiceId?: string | undefined;
+      length?: number | undefined;
+      routeReason?: LoomMediaAudioRouteReason | undefined;
+      routeSource?: LoomMediaAudioRouteSource | undefined;
+      progress: readonly string[];
+    },
+  ): Promise<void> {
+    try {
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const current = await this.#canvas.getCanvasState(agentId, projectId);
+        const basicNodes = asLoomList(current.state.workbenchBasicNodes);
+        if (!basicNodes.some((item) => item.id === nodeId)) return;
+        const nextNodes = basicNodes.map((item) => {
+          if (item.id !== nodeId) return item;
+          return {
+            ...item,
+            audioMode: meta.mode,
+            ...(typeof meta.length === "number" ? { audioLength: meta.length } : {}),
+            ...(meta.voiceId ? { audioVoiceId: meta.voiceId } : {}),
+            audioTask: {
+              id: taskId,
+              status: "running",
+              backendOwned: true,
+              mode: meta.mode,
+              model: meta.model,
+              provider: meta.provider,
+              ...(meta.voiceId ? { voiceId: meta.voiceId } : {}),
+              ...(typeof meta.length === "number" ? { length: meta.length } : {}),
+              ...(meta.routeReason ? { routeReason: meta.routeReason } : {}),
+              ...(meta.routeSource ? { routeSource: meta.routeSource } : {}),
+              createdAt: Date.now(),
+              progress: [...meta.progress],
+            },
+          };
+        });
+        try {
+          await this.#canvas.patchCanvasState({
+            agentId,
+            projectId,
+            changes: { workbenchBasicNodes: nextNodes },
+            base: { workbenchBasicNodes: basicNodes },
+            expectedRevision: current.revision,
+          });
+          return;
+        } catch (patchErr) {
+          const isRevisionConflict =
+            patchErr instanceof Error && /revision|conflict|409/i.test(patchErr.message);
+          if (!isRevisionConflict || attempt === 2) throw patchErr;
+        }
+      }
+    } catch {
+      // Best-effort initial running status write.
+    }
+  }
+
+  async #patchCanvasAudioNodeProgress(
+    agentId: string,
+    projectId: string | undefined,
+    taskId: string,
+    nodeId: string,
+    progress: readonly string[],
+  ): Promise<void> {
+    try {
+      const current = await this.#canvas.getCanvasState(agentId, projectId);
+      const basicNodes = asLoomList(current.state.workbenchBasicNodes);
+      const target = basicNodes.find((item) => item.id === nodeId);
+      const targetTask = target?.audioTask ?? null;
+      if (!target || !isLoomCanvasRecord(targetTask) || targetTask.id !== taskId) return;
+      if (targetTask.status !== "running") return;
+      const nextNodes = basicNodes.map((item) => {
+        const itemTask = item.audioTask ?? null;
+        if (item.id !== nodeId || !isLoomCanvasRecord(itemTask)) return item;
+        return {
+          ...item,
+          audioTask: {
+            ...itemTask,
+            progress: [...progress],
+          },
+        };
+      });
+      await this.#canvas.patchCanvasState({
+        agentId,
+        projectId,
+        changes: { workbenchBasicNodes: nextNodes },
+        base: { workbenchBasicNodes: basicNodes },
+        expectedRevision: current.revision,
+      });
+    } catch {
+      // Best-effort progress write.
+    }
+  }
+
+  async #deliverToCanvasAudioNode(
+    agentId: string,
+    projectId: string | undefined,
+    taskId: string,
+    nodeId: string,
+    outputPath: string,
+    mime: string,
+    meta: {
+      mode: LoomMediaAudioMode;
+      model: string;
+      provider: string;
+      voiceId?: string | undefined;
+      length?: number | undefined;
+      routeReason?: LoomMediaAudioRouteReason | undefined;
+      routeSource?: LoomMediaAudioRouteSource | undefined;
+      progress: readonly string[];
+    },
+    locale?: string | null,
+  ): Promise<string | undefined> {
+    try {
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const current = await this.#canvas.getCanvasState(agentId, projectId);
+        const basicNodes = asLoomList(current.state.workbenchBasicNodes);
+        const targetNode = basicNodes.find((item) => item.id === nodeId);
+        if (!targetNode) {
+          return pickLoomText(
+            locale,
+            "画布音频卡片已被删除，生成音频已保存在项目文件中",
+            "Target canvas audio card was deleted; the generated audio was saved in project files",
+          );
+        }
+        const rawExistingTask = targetNode.audioTask ?? null;
+        const existingTask = isLoomCanvasRecord(rawExistingTask) ? rawExistingTask : undefined;
+        if (
+          typeof existingTask?.id === "string" &&
+          existingTask.id.length > 0 &&
+          existingTask.id !== taskId
+        ) {
+          return undefined;
+        }
+        if (existingTask?.status === "cancelled") {
+          return undefined;
+        }
+        const createdAt =
+          typeof existingTask?.createdAt === "number" ? existingTask.createdAt : Date.now();
+        const existingResults = asLoomList(targetNode.audioResults).filter(
+          (entry) => entry.id !== taskId,
+        );
+        const newResult: LoomCanvasRecord = {
+          id: taskId,
+          path: outputPath,
+          mime,
+          createdAt,
+          mode: meta.mode,
+          model: meta.model,
+          provider: meta.provider,
+          ...(meta.voiceId ? { voiceId: meta.voiceId } : {}),
+          ...(typeof meta.length === "number" ? { length: meta.length } : {}),
+          ...(meta.routeReason ? { routeReason: meta.routeReason } : {}),
+          ...(meta.routeSource ? { routeSource: meta.routeSource } : {}),
+        };
+        const nextNodes = basicNodes.map((item) => {
+          if (item.id !== nodeId) return item;
+          const rest = { ...item };
+          delete rest.generation;
+          return {
+            ...rest,
+            audioMode: meta.mode,
+            projectFilePath: outputPath,
+            sourceMime: mime,
+            activeAudioResultId: taskId,
+            audioResults: [...existingResults, newResult],
+            audioTask: {
+              id: taskId,
+              status: "done",
+              backendOwned: true,
+              mode: meta.mode,
+              path: outputPath,
+              model: meta.model,
+              provider: meta.provider,
+              ...(meta.voiceId ? { voiceId: meta.voiceId } : {}),
+              ...(typeof meta.length === "number" ? { length: meta.length } : {}),
+              ...(meta.routeReason ? { routeReason: meta.routeReason } : {}),
+              ...(meta.routeSource ? { routeSource: meta.routeSource } : {}),
+              createdAt,
+              progress: [...meta.progress],
+            },
+          };
+        });
+        try {
+          await this.#canvas.patchCanvasState({
+            agentId,
+            projectId,
+            changes: { workbenchBasicNodes: nextNodes },
+            base: { workbenchBasicNodes: basicNodes },
+            expectedRevision: current.revision,
+          });
+          return undefined;
+        } catch (patchErr) {
+          const isRevisionConflict =
+            patchErr instanceof Error && /revision|conflict|409/i.test(patchErr.message);
+          if (!isRevisionConflict || attempt === 2) throw patchErr;
+        }
+      }
+      return undefined;
+    } catch (error) {
+      return error instanceof Error
+        ? error.message
+        : pickLoomText(locale, "写入音频画布卡片失败", "Failed to write audio canvas card");
+    }
+  }
+
+  async #markCanvasAudioNodeFailed(
+    agentId: string,
+    projectId: string | undefined,
+    taskId: string,
+    nodeId: string,
+    message: string,
+    cancelled = false,
+  ): Promise<void> {
+    try {
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const current = await this.#canvas.getCanvasState(agentId, projectId);
+        const basicNodes = asLoomList(current.state.workbenchBasicNodes);
+        const target = basicNodes.find((item) => item.id === nodeId);
+        if (!target) return;
+        const rawTargetTask = target.audioTask ?? null;
+        const targetTask = isLoomCanvasRecord(rawTargetTask) ? rawTargetTask : undefined;
+        if (
+          typeof targetTask?.id === "string" &&
+          targetTask.id.length > 0 &&
+          targetTask.id !== taskId
+        ) {
+          return;
+        }
+        if (!cancelled && targetTask?.status === "cancelled") return;
+        const nextNodes = basicNodes.map((item) => {
+          if (item.id !== nodeId) return item;
+          const rawPrevTask = item.audioTask ?? null;
+          const prevTask = isLoomCanvasRecord(rawPrevTask) ? rawPrevTask : {};
+          return {
+            ...item,
+            audioTask: {
+              ...prevTask,
+              id: taskId,
+              status: cancelled ? "cancelled" : "failed",
+              backendOwned: true,
+              error: message,
+            },
+          };
+        });
+        try {
+          await this.#canvas.patchCanvasState({
+            agentId,
+            projectId,
+            changes: { workbenchBasicNodes: nextNodes },
+            base: { workbenchBasicNodes: basicNodes },
+            expectedRevision: current.revision,
+          });
+          return;
+        } catch (patchErr) {
+          const isRevisionConflict =
+            patchErr instanceof Error && /revision|conflict|409/i.test(patchErr.message);
+          if (!isRevisionConflict || attempt === 2) throw patchErr;
+        }
+      }
+    } catch {
+      // Best-effort canvas state update on failure.
+    }
+  }
+
   async #finishTaskFailed(
     taskId: string,
     input: LoomMediaGenerateInput,
@@ -2865,6 +3598,14 @@ export class LoomMediaService {
     }
     if (input.canvasDelivery?.kind === "video") {
       await this.#markCanvasVideoNodeFailed(
+        input.agentId,
+        input.projectId,
+        taskId,
+        input.canvasDelivery.nodeId,
+        message,
+      );
+    } else if (input.canvasDelivery?.kind === "audio") {
+      await this.#markCanvasAudioNodeFailed(
         input.agentId,
         input.projectId,
         taskId,

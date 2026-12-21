@@ -14,6 +14,7 @@ import {
   recordRoutineDelivery,
   rotateRoutineFeed,
   updateRoutineExtrasConfig,
+  upsertRoutineWorkflowRun,
 } from "./routine-extras-store.js";
 
 const tempDirs: string[] = [];
@@ -122,5 +123,63 @@ describe("routine-extras-store", () => {
 
     disableRoutineFeed({ userId: "u1", spaceId: "s1" }, dir);
     expect(findRoutineFeedByToken(rotated.token, dir)).toBeNull();
+  });
+
+  it("persists executionTarget and upserts workflow run receipts preserving startedAt and scheduledFor", () => {
+    const dir = createTempDataDir();
+    updateRoutineExtrasConfig(
+      "r-wf",
+      {
+        executionTarget: {
+          kind: "workflow",
+          workflowId: "wf-daily",
+          triggerInput: "Daily brief",
+        },
+      },
+      dir,
+    );
+
+    upsertRoutineWorkflowRun(
+      "r-wf",
+      {
+        workflowRunId: "wfr-1",
+        workflowId: "wf-daily",
+        workflowName: "Daily Digest",
+        status: "running",
+        startedAt: "2026-12-19T09:00:00.000Z",
+        updatedAt: "2026-12-19T09:00:00.000Z",
+        scheduledFor: "2026-12-19T09:00:00.000Z",
+      },
+      dir,
+    );
+    upsertRoutineWorkflowRun(
+      "r-wf",
+      {
+        workflowRunId: "wfr-1",
+        workflowId: "wf-daily",
+        workflowName: "Daily Digest",
+        status: "succeeded",
+        startedAt: "2026-12-19T09:00:05.000Z",
+        updatedAt: "2026-12-19T09:00:05.000Z",
+        finishedAt: "2026-12-19T09:00:05.000Z",
+        summary: "Digest delivered",
+      },
+      dir,
+    );
+
+    const read = readRoutineExtras("r-wf", dir);
+    expect(read.config.executionTarget).toEqual({
+      kind: "workflow",
+      workflowId: "wf-daily",
+      triggerInput: "Daily brief",
+    });
+    expect(read.workflowRuns).toHaveLength(1);
+    expect(read.workflowRuns?.[0]).toMatchObject({
+      workflowRunId: "wfr-1",
+      status: "succeeded",
+      startedAt: "2026-12-19T09:00:00.000Z",
+      scheduledFor: "2026-12-19T09:00:00.000Z",
+      summary: "Digest delivered",
+    });
   });
 });

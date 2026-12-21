@@ -306,6 +306,28 @@ export const LoomCanvasHost = React.memo(function LoomCanvasHost(props: LoomCanv
   const handleOpenTimeline = React.useCallback(
     async (request: TimelineOpenRequest): Promise<void> => {
       const manifestPath = timelineManifestPathForNode(request.nodeId);
+      // Preserve any previously saved v2 storyline embedded in the manifest so re-opening
+      // detail mode from the canvas card never drops story text, subtitles, gaps, or music BPM.
+      let existingStoryline: LoomTimelineManifest["storyline"];
+      try {
+        const stat = await props.backend.statFile(props.agentId, manifestPath);
+        if (stat.exists) {
+          const existing = await props.backend.readTextFile(props.agentId, manifestPath);
+          const parsed: unknown = JSON.parse(existing.content);
+          if (
+            typeof parsed === "object" &&
+            parsed !== null &&
+            "storyline" in parsed &&
+            typeof (parsed as { storyline?: unknown }).storyline === "object" &&
+            (parsed as { storyline?: unknown }).storyline !== null
+          ) {
+            existingStoryline = (parsed as { storyline: LoomTimelineManifest["storyline"] })
+              .storyline;
+          }
+        }
+      } catch {
+        // Ignore unreadable/corrupt prior manifest and rebuild from canvas clips.
+      }
       const manifest: LoomTimelineManifest = {
         kind: "loom-timeline-manifest",
         version: 1,
@@ -319,6 +341,9 @@ export const LoomCanvasHost = React.memo(function LoomCanvasHost(props: LoomCanv
           name: clip.name,
           path: clip.path,
           mimeType: clip.mimeType,
+          ...(clip.sourceNodeId ? { sourceNodeId: clip.sourceNodeId } : {}),
+          ...(clip.sourceMemberId ? { sourceMemberId: clip.sourceMemberId } : {}),
+          ...(clip.sourceHtmlPath ? { sourceHtmlPath: clip.sourceHtmlPath } : {}),
           start: clip.start,
           sourceIn: clip.sourceIn,
           duration: clip.duration,
@@ -334,6 +359,7 @@ export const LoomCanvasHost = React.memo(function LoomCanvasHost(props: LoomCanv
         })),
         ...(request.timeline.trackStates ? { trackStates: request.timeline.trackStates } : {}),
         ...(request.autoAction ? { autoAction: request.autoAction } : {}),
+        ...(existingStoryline ? { storyline: existingStoryline } : {}),
       };
       await props.backend.writeFile({
         agentId: props.agentId,

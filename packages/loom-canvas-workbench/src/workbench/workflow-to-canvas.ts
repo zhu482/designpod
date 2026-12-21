@@ -5,6 +5,7 @@ import type { CanvasFormCardNode, CanvasFormCardRole } from "./CanvasFormCard";
 import type { CanvasWorkflowFlowInstance } from "./CanvasWorkflowFlowFrame";
 import type { WorkbenchImage } from "./ImageAssetNode";
 import type { CanvasEdge } from "./model/canvas-domain";
+import { computeCanvasFlowLocalFingerprint } from "./workflow-canvas-sync";
 
 const ANNOTATION_KINDS = new Set(["text", "note", "shape"]);
 const FORM_ROLES = new Set<string>([
@@ -339,6 +340,7 @@ export function buildSpreadWorkflowFlow(
           kind: "video",
           title,
           text: prompt,
+          videoPrompt: prompt,
           x: absX,
           y: absY,
           width: box.width,
@@ -354,6 +356,7 @@ export function buildSpreadWorkflowFlow(
           artifactFormat: artifact === "presentation" ? "presentation" : "html",
           title,
           text: prompt,
+          textInstruction: prompt,
           x: absX,
           y: absY,
           width: box.width,
@@ -365,6 +368,7 @@ export function buildSpreadWorkflowFlow(
           kind: "sketch",
           title,
           text: prompt,
+          textInstruction: prompt,
           x: absX,
           y: absY,
           width: box.width,
@@ -458,11 +462,20 @@ export function buildSpreadWorkflowFlow(
     },
   }));
 
+  const syncedFingerprint = computeCanvasFlowLocalFingerprint({
+    nodeMap,
+    nodeKinds,
+    basicNodes,
+    images,
+    canvasForms: formCards,
+  });
+
   const flow: CanvasWorkflowFlowInstance = {
     id: instanceId,
     workflowId: detail.summary.id,
     title: detail.summary.title,
     syncedRevision: detail.revision,
+    syncedFingerprint,
     nodeMap,
     stepOrder,
     nodeKinds,

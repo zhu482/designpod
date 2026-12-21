@@ -3,7 +3,7 @@ import type {
   LoomWorkflowApprovalSubmitInput,
   LoomWorkflowRun,
 } from "@designpod/canvas-contracts/workflow-graph";
-import { abortableDelay } from "@designpod/core";
+import { findCanvasWorkflowMappedCardId } from "@designpod/canvas-contracts/workflow-graph";
 import { resolveEncryptionKey } from "@designpod/core/node/secrets-guard";
 import { bestEffort } from "@designpod/logging";
 import { pickLoomText } from "@designpod/studio-engine";
@@ -17,6 +17,7 @@ import type { LoomWorkflowRunner } from "@designpod/studio-engine/workflows/work
 import { createLoomWorkflowRunner } from "@designpod/studio-engine/workflows/workflow-runner-factory";
 import { runOneShotModelPrompt } from "../../models/model-oneshot.js";
 import type { RunContext } from "../assembly/run-context.js";
+import { loomDistillWorkflow } from "./loom-workflow/distill-tool.js";
 import {
   applyIncrementalWorkflowPatch,
   buildWorkflowCapabilitiesPayload,
@@ -26,13 +27,26 @@ import {
   isRecord,
   normalizeAndValidateGraph,
 } from "./loom-workflow/graph-ops.js";
+import {
+  deliverWorkflowOriginEvent,
+  markChatRunAwaitingWorkflow,
+  resolveWorkflowStartAttachments,
+} from "./loom-workflow/index.js";
+import {
+  cacheWorkflowRunner,
+  DEFAULT_WORKFLOW_WAIT_MS,
+  dropCachedWorkflowRunner,
+  getCachedWorkflowRunner,
+  isTerminalWorkflowRunStatus,
+  MAX_WORKFLOW_WAIT_MS,
+  waitForWorkflowWindow,
+} from "./loom-workflow/runner-cache.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import {
   applyCanvasOpOnProject,
   createAesSecretCipher,
   getLoomServices,
   getRunLocale,
-  registerLoomServicesDisposeHook,
   resolveLoomWorkspacePathForRun,
   resolveRunLocale,
   resolveTargetProjectId,
@@ -40,61 +54,6 @@ import {
   scopedKeyForRun,
   upsertNodeOnCanvas,
 } from "./run-tools-loom-shared.js";
-
-const DEFAULT_WAIT_MS = 12_000;
-const MAX_WAIT_MS = 25_000;
-const MAX_CACHED_RUNNERS = 40;
-const RUNNER_IDLE_TTL_MS = 30 * 60_000;
-
-interface CachedRunnerEntry {
-  readonly runner: LoomWorkflowRunner;
-  touchedAt: number;
-}
-
-const activeRunnersByRunId = new Map<string, CachedRunnerEntry>();
-
-registerLoomServicesDisposeHook(() => {
-  for (const entry of activeRunnersByRunId.values()) {
-    entry.runner.dispose();
-  }
-  activeRunnersByRunId.clear();
-});
-
-function pruneStaleRunners(): void {
-  const cutoff = Date.now() - RUNNER_IDLE_TTL_MS;
-  for (const [id, entry] of activeRunnersByRunId) {
-    if (entry.runner.hasActiveExecution(id)) continue;
-    if (entry.touchedAt < cutoff) {
-      entry.runner.dispose();
-      activeRunnersByRunId.delete(id);
-    }
-  }
-  if (activeRunnersByRunId.size > MAX_CACHED_RUNNERS) {
-    for (const [id, entry] of activeRunnersByRunId) {
-      if (activeRunnersByRunId.size <= MAX_CACHED_RUNNERS) break;
-      if (entry.runner.hasActiveExecution(id)) continue;
-      entry.runner.dispose();
-      activeRunnersByRunId.delete(id);
-    }
-  }
-}
-
-function getCachedRunner(runId: string): LoomWorkflowRunner | undefined {
-  const entry = activeRunnersByRunId.get(runId);
-  if (!entry) return undefined;
-  entry.touchedAt = Date.now();
-  return entry.runner;
-}
-
-function cacheRunner(runId: string, runner: LoomWorkflowRunner): void {
-  activeRunnersByRunId.delete(runId);
-  activeRunnersByRunId.set(runId, { runner, touchedAt: Date.now() });
-  pruneStaleRunners();
-}
-
-function isTerminalRunStatus(status: LoomWorkflowRun["status"]): boolean {
-  return status === "succeeded" || status === "failed" || status === "cancelled";
-}
 
 function buildWorkflowRunner(
   ctx: RunContext,
@@ -126,6 +85,22 @@ function buildWorkflowRunner(
     mediaReady: services.mediaReady,
     getLocale: () => locale,
     compileWhiteboardJson: compileWorkflowWhiteboardJson,
+    onRunUpdated: () => {
+      notifyLoomWorkflowsSpaceChanged(ctx);
+    },
+    onRunEvent: async (event) => {
+      await deliverWorkflowOriginEvent(
+        {
+          spaceId: ctx.run.spaceId,
+          store,
+          prisma: ctx.deps.prisma,
+          events: ctx.deps.events,
+          dataDir: ctx.deps.dataDir,
+          locale,
+        },
+        event,
+      );
+    },
     runLlmPrompt: async (prompt, imagePaths, options) => {
       if (!ctx.runModel) {
         throw new Error(
@@ -213,28 +188,40 @@ function buildWorkflowRunner(
       if (input.deliverToCanvas !== false) {
         const targetProjectId =
           input.projectId || (await resolveTargetProjectId(services.canvasStore, compositeKey));
-        const nodeKind =
-          input.kind === "image"
-            ? "image"
-            : input.kind === "video"
-              ? "video"
-              : input.kind === "slides"
-                ? "presentation"
-                : input.kind === "webpage"
-                  ? "webpage"
-                  : isWhiteboard
-                    ? "reasoning"
-                    : "document";
-        const upserted = await upsertNodeOnCanvas(services.canvasStore, compositeKey, {
-          projectId: targetProjectId,
-          kind: nodeKind,
-          title: input.title,
-          filePath: relPath,
-          ...(typeof input.content === "string" && !isHtml && !isWhiteboard
-            ? { content: input.content.slice(0, 2000) }
-            : {}),
-        }).catch(() => null);
-        cardId = upserted?.nodeId;
+        const existingCanvasSnap = await services.canvasStore
+          .getCanvasState(compositeKey, targetProjectId)
+          .catch(() => null);
+        const mappedFlowCardId = findCanvasWorkflowMappedCardId(existingCanvasSnap?.state, {
+          workflowId: input.workflowId,
+          runId: input.runId,
+          nodeId: input.nodeId,
+        });
+        if (mappedFlowCardId) {
+          cardId = mappedFlowCardId;
+        } else {
+          const nodeKind =
+            input.kind === "image"
+              ? "image"
+              : input.kind === "video"
+                ? "video"
+                : input.kind === "slides"
+                  ? "presentation"
+                  : input.kind === "webpage"
+                    ? "webpage"
+                    : isWhiteboard
+                      ? "reasoning"
+                      : "document";
+          const upserted = await upsertNodeOnCanvas(services.canvasStore, compositeKey, {
+            projectId: targetProjectId,
+            kind: nodeKind,
+            title: input.title,
+            filePath: relPath,
+            ...(typeof input.content === "string" && !isHtml && !isWhiteboard
+              ? { content: input.content.slice(0, 2000) }
+              : {}),
+          }).catch(() => null);
+          cardId = upserted?.nodeId;
+        }
       }
       return {
         path: relPath,
@@ -414,39 +401,6 @@ async function loomListWorkflows(ctx: RunContext, call: ToolCall) {
   }
 }
 
-async function waitForWorkflowWindow(
-  runner: LoomWorkflowRunner,
-  store: ReturnType<ReturnType<typeof getLoomServices>["getWorkflowStore"]>,
-  runId: string,
-  waitMs: number,
-  fallbackRun: LoomWorkflowRun,
-): Promise<LoomWorkflowRun> {
-  void runner.waitForIdle(runId).finally(() => {
-    const current = store.getRun(runId);
-    if (!current || isTerminalRunStatus(current.status)) {
-      if (activeRunnersByRunId.get(runId)?.runner === runner) {
-        activeRunnersByRunId.delete(runId);
-      }
-    }
-  });
-  if (waitMs > 0) {
-    const controller = new AbortController();
-    try {
-      await Promise.race([
-        runner.waitForIdle(runId),
-        abortableDelay(waitMs, controller.signal).catch(() => undefined),
-      ]);
-    } finally {
-      controller.abort();
-    }
-  }
-  const latest = store.getRun(runId) ?? fallbackRun;
-  if (isTerminalRunStatus(latest.status)) {
-    activeRunnersByRunId.delete(runId);
-  }
-  return latest;
-}
-
 async function loomRunWorkflow(ctx: RunContext, call: ToolCall) {
   const scoped = scopedKeyForRun(ctx);
   if (!scoped || !ctx.deps.dataDir) {
@@ -464,8 +418,8 @@ async function loomRunWorkflow(ctx: RunContext, call: ToolCall) {
   const rawWait =
     typeof call.args.wait_ms === "number" && Number.isFinite(call.args.wait_ms)
       ? Math.trunc(call.args.wait_ms)
-      : DEFAULT_WAIT_MS;
-  const waitMs = Math.max(0, Math.min(MAX_WAIT_MS, rawWait));
+      : DEFAULT_WORKFLOW_WAIT_MS;
+  const waitMs = Math.max(0, Math.min(MAX_WORKFLOW_WAIT_MS, rawWait));
 
   try {
     if (action === "get_status") {
@@ -518,14 +472,22 @@ async function loomRunWorkflow(ctx: RunContext, call: ToolCall) {
         ...(typeof call.args.custom_note === "string" ? { customNote: call.args.custom_note } : {}),
       };
 
-      const runner = getCachedRunner(runId) ?? buildWorkflowRunner(ctx, scoped.spaceKey, locale);
-      cacheRunner(runId, runner);
-      const updated = runner.submitApproval(runId, requestedNodeId, approvalInput, locale);
-      const latest = await waitForWorkflowWindow(runner, store, runId, waitMs, updated);
+      const runner =
+        getCachedWorkflowRunner(runId) ?? buildWorkflowRunner(ctx, scoped.spaceKey, locale);
+      cacheWorkflowRunner(runId, runner);
+      const releaseInline = markChatRunAwaitingWorkflow(ctx.run.id);
+      let latest: LoomWorkflowRun;
+      try {
+        const updated = runner.submitApproval(runId, requestedNodeId, approvalInput, locale);
+        latest = await waitForWorkflowWindow(runner, store, runId, waitMs, updated);
+      } finally {
+        releaseInline();
+      }
       return call.finish({
         ok: true,
         action: "approve_step",
-        completed: isTerminalRunStatus(latest.status),
+        completed: isTerminalWorkflowRunStatus(latest.status),
+        ...(latest.status === "waiting" ? { approvalCardPosted: true } : {}),
         run: formatRunSummary(latest),
       });
     }
@@ -537,14 +499,22 @@ async function loomRunWorkflow(ctx: RunContext, call: ToolCall) {
       if (!nodeId) return call.finish({ error: "node_id is required when action='rerun_step'." });
       const cascade = call.args.cascade !== false;
 
-      const runner = getCachedRunner(runId) ?? buildWorkflowRunner(ctx, scoped.spaceKey, locale);
-      cacheRunner(runId, runner);
-      const updated = runner.rerunStep(runId, nodeId, cascade, locale);
-      const latest = await waitForWorkflowWindow(runner, store, runId, waitMs, updated);
+      const runner =
+        getCachedWorkflowRunner(runId) ?? buildWorkflowRunner(ctx, scoped.spaceKey, locale);
+      cacheWorkflowRunner(runId, runner);
+      const releaseInline = markChatRunAwaitingWorkflow(ctx.run.id);
+      let latest: LoomWorkflowRun;
+      try {
+        const updated = runner.rerunStep(runId, nodeId, cascade, locale);
+        latest = await waitForWorkflowWindow(runner, store, runId, waitMs, updated);
+      } finally {
+        releaseInline();
+      }
       return call.finish({
         ok: true,
         action: "rerun_step",
-        completed: isTerminalRunStatus(latest.status),
+        completed: isTerminalWorkflowRunStatus(latest.status),
+        ...(latest.status === "waiting" ? { approvalCardPosted: true } : {}),
         run: formatRunSummary(latest),
       });
     }
@@ -552,9 +522,10 @@ async function loomRunWorkflow(ctx: RunContext, call: ToolCall) {
     if (action === "cancel") {
       const runId = typeof call.args.run_id === "string" ? call.args.run_id.trim() : "";
       if (!runId) return call.finish({ error: "run_id is required when action='cancel'." });
-      const runner = getCachedRunner(runId) ?? buildWorkflowRunner(ctx, scoped.spaceKey, locale);
+      const runner =
+        getCachedWorkflowRunner(runId) ?? buildWorkflowRunner(ctx, scoped.spaceKey, locale);
       const cancelled = runner.cancelRun(runId);
-      activeRunnersByRunId.delete(runId);
+      dropCachedWorkflowRunner(runId);
       return call.finish({
         ok: true,
         action: "cancel",
@@ -582,23 +553,43 @@ async function loomRunWorkflow(ctx: RunContext, call: ToolCall) {
       : undefined;
     const triggerInput =
       typeof call.args.trigger_input === "string" ? call.args.trigger_input : undefined;
+    const attachments = await resolveWorkflowStartAttachments({
+      args: call.args,
+      turnImages: ctx.state?.turnReferenceImages,
+      canvasStore: services.canvasStore,
+      compositeKey: scoped.key,
+    });
+    const origin = {
+      kind: "chat" as const,
+      threadId: ctx.run.threadId,
+      botId: ctx.bot.id,
+      chatRunId: ctx.run.id,
+    };
 
     const runner = buildWorkflowRunner(ctx, scoped.spaceKey, locale);
-    const started = runner.startRun(
-      workflowId,
-      {
-        ...(triggerInput !== undefined ? { triggerInput } : {}),
-        agentId: scoped.agentId,
-        ...(projectId ? { projectId } : {}),
-      },
-      locale,
-    );
-    cacheRunner(started.id, runner);
-
-    const latest = await waitForWorkflowWindow(runner, store, started.id, waitMs, started);
+    const releaseInline = markChatRunAwaitingWorkflow(ctx.run.id);
+    let latest: LoomWorkflowRun;
+    try {
+      const started = runner.startRun(
+        workflowId,
+        {
+          ...(triggerInput !== undefined ? { triggerInput } : {}),
+          ...attachments,
+          origin,
+          agentId: scoped.agentId,
+          ...(projectId ? { projectId } : {}),
+        },
+        locale,
+      );
+      cacheWorkflowRunner(started.id, runner);
+      latest = await waitForWorkflowWindow(runner, store, started.id, waitMs, started);
+    } finally {
+      releaseInline();
+    }
     return call.finish({
       ok: true,
-      completed: isTerminalRunStatus(latest.status),
+      completed: isTerminalWorkflowRunStatus(latest.status),
+      ...(latest.status === "waiting" ? { approvalCardPosted: true } : {}),
       run: formatRunSummary(latest),
     });
   } catch (error) {
@@ -669,14 +660,14 @@ async function loomSaveWorkflow(ctx: RunContext, call: ToolCall) {
       }
       for (const activeRun of store.listRuns(workflowId, 20)) {
         if (activeRun.status === "running" || activeRun.status === "waiting") {
-          const cached = getCachedRunner(activeRun.id);
+          const cached = getCachedWorkflowRunner(activeRun.id);
           if (cached) {
             try {
               cached.cancelRun(activeRun.id);
             } catch {
               // Ignore if already deleted/cancelled
             }
-            activeRunnersByRunId.delete(activeRun.id);
+            dropCachedWorkflowRunner(activeRun.id);
           }
         }
       }
@@ -940,6 +931,7 @@ const WORKFLOW_QUERY_ACTIONS = new Set([
   "capabilities",
 ]);
 const WORKFLOW_SAVE_ACTIONS = new Set(["save", "patch", "duplicate", "delete"]);
+const WORKFLOW_DISTILL_ACTIONS = new Set(["distill_from_chat", "distill_from_canvas"]);
 const WORKFLOW_RUN_ACTIONS = new Set([
   "start",
   "get_status",
@@ -969,6 +961,13 @@ async function loomWorkflow(ctx: RunContext, call: ToolCall) {
     notifyLoomWorkflowsSpaceChanged(ctx);
     return res;
   }
+  if (WORKFLOW_DISTILL_ACTIONS.has(action)) {
+    const res = await loomDistillWorkflow(ctx, call);
+    if (call.args.save !== false) {
+      notifyLoomWorkflowsSpaceChanged(ctx);
+    }
+    return res;
+  }
   if (WORKFLOW_RUN_ACTIONS.has(action)) {
     const res = await loomRunWorkflow(ctx, call);
     if (action !== "get_status" && action !== "status") {
@@ -977,7 +976,7 @@ async function loomWorkflow(ctx: RunContext, call: ToolCall) {
     return res;
   }
   return call.finish({
-    error: `Unsupported loom_workflow action: "${action || "(empty)"}". Use list, get, match_intent, list_presets, capabilities, save, patch, duplicate, delete, start, get_status, status, approve_step, rerun_step, or cancel.`,
+    error: `Unsupported loom_workflow action: "${action || "(empty)"}". Use list, get, match_intent, list_presets, capabilities, save, patch, duplicate, delete, distill_from_chat, distill_from_canvas, start, get_status, status, approve_step, rerun_step, or cancel.`,
   });
 }
 

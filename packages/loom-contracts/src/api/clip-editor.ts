@@ -1,13 +1,17 @@
-import type { ProjectFile } from './files.js';
+import type { ProjectFile } from "./files.js";
 
-export type ClipEditorMediaKind = 'image' | 'video' | 'audio';
+export type ClipEditorMediaKind = "image" | "video" | "audio";
 
 export interface ClipEditorVisual {
   /** Frame-relative percentages; rotation is around the box center. */
-  x?: number; y?: number; width?: number; height?: number; rotation?: number;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  rotation?: number;
   opacity?: number;
   crop?: { top: number; right: number; bottom: number; left: number };
-  animation?: 'none' | 'fade' | 'slide';
+  animation?: "none" | "fade" | "slide";
   animationDuration?: number;
   /** Non-destructive adjustments shared by browser preview and native export. */
   adjustments?: {
@@ -25,7 +29,7 @@ export interface ClipEditorMarker {
 }
 
 export interface ClipEditorTrackState {
-  kind: 'visual' | 'audio';
+  kind: "visual" | "audio";
   index: number;
   locked?: boolean;
   muted?: boolean;
@@ -38,13 +42,19 @@ export interface ClipEditorTimelineClip {
   name: string;
   path: string;
   mimeType: string;
+  /** Originating canvas node (or group) id when synced from a canvas wire. */
+  sourceNodeId?: string;
+  /** Originating member node id when synced from a multi-item canvas group. */
+  sourceMemberId?: string;
+  /** Originating workspace HTML path when baked from a webpage / motion card. */
+  sourceHtmlPath?: string;
   start: number;
   sourceIn: number;
   duration: number;
   sourceDuration?: number;
   volume?: number;
   muted?: boolean;
-  fit?: 'contain' | 'cover';
+  fit?: "contain" | "cover";
   track?: number;
   visual?: ClipEditorVisual;
   fadeIn?: number;
@@ -66,8 +76,8 @@ export interface ClipEditorTimeline {
   trackStates?: ClipEditorTrackState[];
 }
 
-export type ClipEditorExportFormat = 'mp4' | 'png' | 'webp';
-export type ClipEditorExportQuality = 'draft' | 'standard' | 'high';
+export type ClipEditorExportFormat = "mp4" | "png" | "webp";
+export type ClipEditorExportQuality = "draft" | "standard" | "high";
 
 export interface ClipEditorExportOptions {
   format: ClipEditorExportFormat;
@@ -97,7 +107,7 @@ export interface ClipEditorExportJobResponse {
 export interface ClipEditorExportJobStatusResponse {
   ok: true;
   jobId: string;
-  status: 'queued' | 'running' | 'complete' | 'failed' | 'cancelled';
+  status: "queued" | "running" | "complete" | "failed" | "cancelled";
   progress: number;
   file?: ProjectFile;
   duration?: number;

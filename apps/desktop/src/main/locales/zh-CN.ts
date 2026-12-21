@@ -50,10 +50,13 @@ export const ZH_CN_MESSAGES: Record<string, string> = {
   "Automatic updates are turned off for this install.": "此安装已关闭自动更新。",
   "Automatic updates only run in an installed build.": "自动更新仅在已安装的版本中运行。",
   "No desktop releases are published for this build yet.": "此版本尚未发布桌面版。",
-  "Move DesignPod to Applications to install updates.": "将 DesignPod 移到“应用程序”文件夹以安装更新。",
+  "Move DesignPod to Applications to install updates.":
+    "将 DesignPod 移到“应用程序”文件夹以安装更新。",
   "Free up disk space to install updates.": "释放磁盘空间以安装更新。",
   "This update could not be verified. Reinstall DesignPod from a trusted download.":
     "无法验证此更新。请从可信来源重新下载并安装 DesignPod。",
+  "This update is not available for this Mac architecture. Download the latest build manually.":
+    "当前 Mac 架构暂无可用自动更新，请手动下载最新版本。",
   "The update could not be completed. Try again later.": "无法完成更新。请稍后重试。",
   "Could not reach the update server.": "无法连接更新服务器。",
   "Allow local computer access?": "允许访问本地电脑？",
@@ -70,10 +73,10 @@ export const ZH_CN_MESSAGES: Record<string, string> = {
   "A sign-in attempt is already active. Cancel it and retry.": "已有登录正在进行。请取消后重试。",
   "Could not open browser sign-in. Close other sign-in attempts and retry.":
     "无法打开浏览器登录。请关闭其他登录尝试后重试。",
-  "Sign-in callback rejected. Return to DesignPod to retry.": "登录回调被拒绝。请返回 DesignPod 重试。",
+  "Sign-in callback rejected. Return to DesignPod to retry.":
+    "登录回调被拒绝。请返回 DesignPod 重试。",
   "You can close this tab and return to DesignPod.": "你可以关闭此标签页并返回 DesignPod。",
-  "DesignPod — Open-source local-first AI design studio":
-    "DesignPod — 开源本地优先的 AI 设计搭档",
+  "DesignPod — Open-source local-first AI design studio": "DesignPod — 开源本地优先的 AI 设计搭档",
   "Starting local creative studio": "正在启动本地创意工作室",
   "Starting local creative studio…": "正在启动本地创意工作室…",
   "Retry launch": "重试启动",
@@ -97,9 +100,11 @@ export const ZH_CN_MESSAGES: Record<string, string> = {
   "Could not connect to local studio": "无法连接到本地工作室",
   "Failed to connect to local studio. Please try again.": "连接本地工作室失败，请重试。",
   "Local service status check interrupted": "本地服务状态检查中断",
-  "Could not check local service status. Click retry to try again.": "无法获取本地服务状态，请点击重试。",
+  "Could not check local service status. Click retry to try again.":
+    "无法获取本地服务状态，请点击重试。",
   "Could not start local services. Click retry to try again.": "无法启动本地服务，请点击重试。",
-  "Startup bridge is unavailable. Please reopen DesignPod.": "启动桥接未就绪，请重新打开 DesignPod。",
+  "Startup bridge is unavailable. Please reopen DesignPod.":
+    "启动桥接未就绪，请重新打开 DesignPod。",
   "Local studio connection error": "本地工作室连接异常",
   "Local studio initialization failed": "本地工作室初始化失败",
   "Could not initialize local studio. Please quit and reopen DesignPod.":

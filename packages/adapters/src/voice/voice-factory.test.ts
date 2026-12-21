@@ -53,6 +53,7 @@ describe("createVoiceProvider", () => {
       "fish-audio",
       "xai",
       "openrouter",
+      "google",
       "openai-compatible",
     ]);
     expect(listVoiceCatalog().map((entry) => entry.id)).toEqual([
@@ -62,6 +63,7 @@ describe("createVoiceProvider", () => {
       "fish-audio",
       "xai",
       "openrouter",
+      "google",
     ]);
     expect(createVoiceProvider("elevenlabs").describe().id).toBe("elevenlabs");
     expect(createVoiceProvider("openai").describe().capabilities.transcribe).toBe(true);

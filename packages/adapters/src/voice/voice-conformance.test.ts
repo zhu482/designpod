@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CartesiaVoiceProvider } from "../providers/voice/cartesia/cartesia-voice.js";
 import { ElevenLabsVoiceProvider } from "../providers/voice/elevenlabs/elevenlabs-voice.js";
 import { FishAudioVoiceProvider } from "../providers/voice/fish-audio/fish-audio-voice.js";
+import { GoogleVoiceProvider } from "../providers/voice/google/google-voice.js";
 import type { SayRunner } from "../providers/voice/macos/macos-voice.js";
 import { MacOsVoiceProvider } from "../providers/voice/macos/macos-voice.js";
 import { OpenAIVoiceProvider } from "../providers/voice/openai/openai-voice.js";
@@ -213,6 +214,36 @@ const fixtures: Record<VoiceProviderId, VoiceConformanceFixture> = {
         answer: transcript,
         form: ["model", "file"],
       },
+    },
+  },
+  google: {
+    provider: () => new GoogleVoiceProvider(),
+    apiKey: TEST_KEY,
+    auth: { "x-goog-api-key": TEST_KEY },
+    routes: {
+      "GET https://generativelanguage.googleapis.com/v1beta/models": () =>
+        Response.json({ models: [] }),
+      "POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent":
+        {
+          answer: () =>
+            Response.json({
+              candidates: [
+                {
+                  content: {
+                    parts: [
+                      {
+                        inlineData: {
+                          mimeType: "audio/L16;codec=pcm;rate=24000",
+                          data: Buffer.from([1, 0, 2, 0, 3, 0, 4, 0]).toString("base64"),
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            }),
+          json: ["contents", "generationConfig"],
+        },
     },
   },
   "openai-compatible": {

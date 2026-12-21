@@ -118,6 +118,7 @@ import {
   clipboardImageFiles,
   pasteImageReferences,
 } from "./canvas-file-import";
+import { didParentRebase, fitGroupDragBounds } from "./canvas-group-operations";
 import {
   CANVAS_INPUT_SELECTOR,
   CANVAS_OVERLAY_SELECTOR,
@@ -147,8 +148,6 @@ import {
 import { canInnerCanvasElementScroll } from "./canvas-scroll-policy";
 import { countSourceCardImageTasks } from "./image-generation-lineage";
 import type { TaskDraft } from "./model/canvas-domain";
-import { didParentRebase, fitStoryboardDragBounds } from "./storyboard-drag";
-import { createStoryboardStackSignature } from "./storyboard-stack-state";
 import { resolveVisualModelSelection } from "./visual-model-routing";
 import "@xyflow/react/dist/style.css";
 import { canvasSelectionChrome } from "../locales/chrome";
@@ -227,9 +226,6 @@ import { mergeReferenceImagePrompt } from "./reference-image-prompt";
 import { RotateCornerTriggers } from "./rotate/RotateCornerTriggers";
 import RotateEditor from "./rotate/RotateEditor";
 import type { InitialRotateDrag } from "./rotate/rotate-geometry";
-import { StoryboardAssetGroupNode } from "./StoryboardAssetGroupNode";
-import { StoryboardGalleryNode } from "./StoryboardGalleryNode";
-import { StoryboardImageStackNode } from "./StoryboardImageStackNode";
 import { useInlineAttachmentEditor } from "./useInlineCanvasTokens";
 import { focusedNodeViewport } from "./viewport-card-placement";
 
@@ -1313,9 +1309,6 @@ const nodeTypes = {
   imageAsset: ImageAssetNode,
   imageGroup: ImageGroupNode,
   organizationGroup: OrganizationGroupNode,
-  storyboardAssetGroup: StoryboardAssetGroupNode,
-  storyboardGallery: StoryboardGalleryNode,
-  storyboardImageStack: StoryboardImageStackNode,
   promptCard: PromptCardNode,
   basicCanvas: BasicCanvasNode,
   canvasForm: CanvasFormCard,
@@ -1830,7 +1823,6 @@ function CanvasSurface({
     map: new WeakMap(),
     nextId: 1,
   });
-  const stackDataSignature = React.useRef(createStoryboardStackSignature());
   const priorLayoutRef = React.useRef<CanvasLayoutPosition[] | null>(priorLayout ?? null);
 
   React.useEffect(() => {
@@ -2452,22 +2444,18 @@ function CanvasSurface({
       "canvasResources",
       "canvasMediaResources",
       "referenceResources",
-      "storyboardLibrary",
     ]);
     const dataSignature = (data: Node["data"]) => {
       const object = data as object;
       const cached = nodeDataSignatureRef.current.get(object);
       if (cached !== undefined) return cached;
-      const signature =
-        data.editor && data.versions
-          ? stackDataSignature.current(data)
-          : JSON.stringify(data, (key, value) => {
-              if (typeof value === "function") return undefined;
-              if (value && typeof value === "object" && SHARED_BULK_KEYS.has(key)) {
-                return sharedObjectToken(value as object);
-              }
-              return value;
-            });
+      const signature = JSON.stringify(data, (key, value) => {
+        if (typeof value === "function") return undefined;
+        if (value && typeof value === "object" && SHARED_BULK_KEYS.has(key)) {
+          return sharedObjectToken(value as object);
+        }
+        return value;
+      });
       nodeDataSignatureRef.current.set(object, signature);
       return signature;
     };
@@ -2608,7 +2596,7 @@ function CanvasSurface({
         };
       });
       if (!changed) return currentNodes;
-      return fitStoryboardDragBounds(nextNodes);
+      return fitGroupDragBounds(nextNodes);
     });
   }, [desiredNodes, setNodes]);
 
@@ -3178,7 +3166,7 @@ function CanvasSurface({
         }
 
         let next = applyNodeChanges(adjustedChanges, current);
-        next = fitStoryboardDragBounds(next);
+        next = fitGroupDragBounds(next);
         liveDragNodes.current = next;
         return next;
       });
@@ -3270,7 +3258,6 @@ function CanvasSurface({
         const live = liveDragNodes.current;
         const touchedGroups = live.filter((n) => {
           const isAutoFitGroup =
-            n.type === "storyboardGallery" ||
             (n.type === "organizationGroup" &&
               !(n.data as { group?: { collapsed?: boolean } } | undefined)?.group?.collapsed) ||
             (n.type === "workflowFlowFrame" &&

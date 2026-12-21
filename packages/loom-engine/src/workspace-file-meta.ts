@@ -185,10 +185,7 @@ function stripMarkdownFrontmatter(raw: string): string {
   return endMatch ? raw.slice(endMatch[0].length) : raw;
 }
 
-function detectStarterHtmlDedupKey(
-  plainBody: string,
-  isPresentation: boolean,
-): string | undefined {
+function detectStarterHtmlDedupKey(plainBody: string, isPresentation: boolean): string | undefined {
   const compact = plainBody.replace(/\s+/g, "");
   if (!compact) return undefined;
   if (isPresentation) {
@@ -273,9 +270,7 @@ function extractHtmlMeta(
   };
 }
 
-function extractMarkdownOrTextMeta(
-  headText: string,
-): { title?: string; excerpt?: string } {
+function extractMarkdownOrTextMeta(headText: string): { title?: string; excerpt?: string } {
   const stripped = stripMarkdownFrontmatter(headText).replace(/\r\n/g, "\n");
   const rawLines = stripped.split("\n");
 
@@ -341,7 +336,8 @@ function extractMarkdownOrTextMeta(
     }
     const clean = inCodeFence ? rawLine : stripInlineMarkdown(rawLine);
     if (!clean) continue;
-    const clipped = clean.length > charBudget ? `${clean.slice(0, Math.max(12, charBudget - 1))}…` : clean;
+    const clipped =
+      clean.length > charBudget ? `${clean.slice(0, Math.max(12, charBudget - 1))}…` : clean;
     excerptLines.push(clipped);
     charBudget -= clipped.length + 1;
   }
@@ -353,9 +349,11 @@ function extractMarkdownOrTextMeta(
   };
 }
 
-function extractStructuredJsonMeta(
-  headText: string,
-): { title?: string; excerpt?: string; dedupKey?: string } {
+function extractStructuredJsonMeta(headText: string): {
+  title?: string;
+  excerpt?: string;
+  dedupKey?: string;
+} {
   let title: string | undefined;
   let excerpt: string | undefined;
   let dedupKey: string | undefined;
@@ -371,10 +369,17 @@ function extractStructuredJsonMeta(
     } else if (typeof parsed.summary === "string" && parsed.summary.trim()) {
       excerpt = parsed.summary.trim().slice(0, 220);
     }
+    const storylineSegments =
+      parsed.storyline &&
+      typeof parsed.storyline === "object" &&
+      Array.isArray((parsed.storyline as { segments?: unknown }).segments)
+        ? (parsed.storyline as { segments: unknown[] }).segments
+        : [];
     if (
       parsed.kind === "loom-timeline-manifest" &&
       Array.isArray(parsed.clips) &&
-      parsed.clips.length === 0
+      parsed.clips.length === 0 &&
+      storylineSegments.length === 0
     ) {
       dedupKey = "starter:timeline";
     }
@@ -422,7 +427,11 @@ export function extractFileTitleAndExcerpt(
   if (/\.html?$/i.test(lower) || mime === "text/html") {
     return extractHtmlMeta(relPath, headText);
   }
-  if (/\.(?:md|markdown|txt)$/i.test(lower) || mime.startsWith("text/markdown") || mime === "text/plain") {
+  if (
+    /\.(?:md|markdown|txt)$/i.test(lower) ||
+    mime.startsWith("text/markdown") ||
+    mime === "text/plain"
+  ) {
     return extractMarkdownOrTextMeta(headText);
   }
   if (/\.(?:reasoning|sketch|storyboard|timeline|video-edit)\.json$/i.test(lower)) {

@@ -168,29 +168,10 @@ describe("loom_slides, loom_webpage, and loom_whiteboard surgical file edits", (
   });
 });
 
-describe("loom_canvas spatial layout, viewport, view_settings, edges, loom_storyboard, and loom_media", () => {
-  it("supports storyboard, visual updates, move/resize/rename/duplicate/align/auto_layout, group, edges, viewport, view_settings, refresh, and delete", async () => {
+describe("loom_canvas spatial layout, viewport, view_settings, edges, and loom_media", () => {
+  it("supports visual updates, move/resize/rename/duplicate/align/auto_layout, group, edges, viewport, view_settings, refresh, and delete", async () => {
     const dataDir = makeDataDir();
     const ctx = fakeContext(dataDir);
-
-    const sb = await runTool("loom_storyboard", ctx, {
-      action: "create",
-      card_id: "sb-1",
-      title: "品牌短片分镜",
-      aspect_ratio: "16:9",
-      visual_style: "电影感暖调",
-      shots: [{ description: "全景晨光咖啡馆", durationSec: 4 }],
-      assets: [{ kind: "character", name: "主角", description: "亚麻衬衫" }],
-    });
-    expect(sb.ok).toBe(true);
-
-    const sbUpdated = await runTool("loom_storyboard", ctx, {
-      action: "update",
-      card_id: "sb-1",
-      storyboard_action: "add",
-      shot: { description: "特写手冲蒸汽", durationSec: 3 },
-    });
-    expect(sbUpdated.ok).toBe(true);
 
     const n1 = (
       await runTool("loom_canvas", ctx, {

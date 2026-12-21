@@ -2830,6 +2830,45 @@ export async function renderGeminiVideo(req: ApiVideoRenderRequest): Promise<Api
   };
 }
 
+function normalizeGeminiApiBaseUrl(raw?: string): string {
+  const suffixes = [/\/v1beta\/models\/[^/?#]+$/i, /\/v1beta\/models$/i, /\/v1beta$/i];
+  let base = (raw || "https://generativelanguage.googleapis.com").trim().replace(/\/+$/, "");
+  for (const suffix of suffixes) {
+    const stripped = base.replace(suffix, "").replace(/\/+$/, "");
+    if (stripped !== base) base = stripped;
+  }
+  return base || "https://generativelanguage.googleapis.com";
+}
+
+function wrapPcm16LeAsWav(pcm: Buffer, sampleRate: number, channels: number): Buffer {
+  const blockAlign = channels * 2;
+  const dataBytes = pcm.length - (pcm.length % blockAlign);
+  const header = Buffer.alloc(44);
+  header.write("RIFF", 0, "ascii");
+  header.writeUInt32LE(36 + dataBytes, 4);
+  header.write("WAVE", 8, "ascii");
+  header.write("fmt ", 12, "ascii");
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(channels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(sampleRate * blockAlign, 28);
+  header.writeUInt16LE(blockAlign, 32);
+  header.writeUInt16LE(16, 34);
+  header.write("data", 36, "ascii");
+  header.writeUInt32LE(dataBytes, 40);
+  return Buffer.concat([header, pcm.subarray(0, dataBytes)]);
+}
+
+function extFromAudioMime(mimeType: string, bytes: Buffer): string {
+  const base = mimeType.split(";")[0]?.trim().toLowerCase() ?? "";
+  if (base === "audio/mpeg" || base === "audio/mp3") return ".mp3";
+  if (base === "audio/wav" || base === "audio/x-wav") return ".wav";
+  if (base === "audio/ogg") return ".ogg";
+  if (base === "audio/flac") return ".flac";
+  return sniffAudioExt(bytes);
+}
+
 export async function renderGeminiMusic(req: ApiMusicRenderRequest): Promise<ApiImageRenderResult> {
   const apiKey = req.credentials.apiKey;
   if (!apiKey) {
@@ -2842,47 +2881,134 @@ export async function renderGeminiMusic(req: ApiMusicRenderRequest): Promise<Api
     );
   }
   const fetchImpl = fetchImplSafe(req.fetchImpl);
-  const baseUrl = (req.credentials.baseUrl || "https://generativelanguage.googleapis.com").replace(
-    /\/+$/,
-    "",
-  );
-  const wireModel = (req.model.id || "lyria-002").trim();
+  const baseUrl = normalizeGeminiApiBaseUrl(req.credentials.baseUrl);
+  const wireModel = (req.model.id || "lyria-3-clip-preview").trim();
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (usesGoogleKeyHeader(baseUrl)) headers["x-goog-api-key"] = apiKey;
   else headers.authorization = `Bearer ${apiKey}`;
 
+  // Legacy Vertex/gateway compatibility for lyria-002 (:predict)
+  if (wireModel === "lyria-002") {
+    const resp = await fetchWithRetry(
+      fetchImpl,
+      `${baseUrl}/v1beta/models/${encodeURIComponent(wireModel)}:predict`,
+      {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          instances: [{ prompt: req.prompt.trim() || "Warm acoustic studio theme" }],
+        }),
+        signal: AbortSignal.timeout(MUSIC_REQUEST_TIMEOUT_MS),
+      },
+      3,
+      req.locale,
+    );
+    const data = await parseJsonResponse(resp, "gemini-lyria", req.locale);
+    const predictions = asRecordList(data.predictions);
+    const b64 =
+      typeof predictions[0]?.bytesBase64Encoded === "string"
+        ? predictions[0].bytesBase64Encoded
+        : "";
+    if (!b64) {
+      throw new Error(
+        pickLoomText(
+          req.locale,
+          "Google Lyria 响应缺少音频数据 bytesBase64Encoded",
+          "Google Lyria response is missing audio bytesBase64Encoded",
+        ),
+      );
+    }
+    const bytes = Buffer.from(b64, "base64");
+    return {
+      bytes,
+      suggestedExt: sniffAudioExt(bytes),
+      providerNote: `gemini/${wireModel} · ${bytes.length} bytes`,
+    };
+  }
+
   const resp = await fetchWithRetry(
     fetchImpl,
-    `${baseUrl}/v1beta/models/${encodeURIComponent(wireModel)}:predict`,
+    `${baseUrl}/v1beta/models/${encodeURIComponent(wireModel)}:generateContent`,
     {
       method: "POST",
       headers,
       body: JSON.stringify({
-        instances: [{ prompt: req.prompt.trim() || "Warm acoustic studio theme" }],
+        contents: [
+          {
+            role: "user",
+            parts: [{ text: req.prompt.trim() || "Warm acoustic studio theme" }],
+          },
+        ],
+        generationConfig: {
+          responseModalities: ["AUDIO", "TEXT"],
+        },
       }),
-      signal: AbortSignal.timeout(MUSIC_REQUEST_TIMEOUT_MS),
+      signal: AbortSignal.timeout(Math.max(MUSIC_REQUEST_TIMEOUT_MS, 180_000)),
     },
     3,
     req.locale,
   );
   const data = await parseJsonResponse(resp, "gemini-lyria", req.locale);
-  const predictions = asRecordList(data.predictions);
-  const b64 =
-    typeof predictions[0]?.bytesBase64Encoded === "string" ? predictions[0].bytesBase64Encoded : "";
-  if (!b64) {
+  const candidates = asRecordList(data.candidates);
+  let fallbackInline: { b64: string; mimeType: string } | null = null;
+  let audioInline: { b64: string; mimeType: string } | null = null;
+
+  for (const candidate of candidates) {
+    const content = isDynamicRecord(candidate.content) ? candidate.content : undefined;
+    const parts = asRecordList(content?.parts);
+    for (const part of parts) {
+      const inline = isDynamicRecord(part.inlineData)
+        ? part.inlineData
+        : isDynamicRecord(part.inline_data)
+          ? part.inline_data
+          : undefined;
+      if (!inline || typeof inline.data !== "string" || !inline.data.trim()) continue;
+      const mimeType =
+        typeof inline.mimeType === "string"
+          ? inline.mimeType
+          : typeof inline.mime_type === "string"
+            ? inline.mime_type
+            : "";
+      if (mimeType.trim().toLowerCase().startsWith("audio/")) {
+        audioInline = { b64: inline.data, mimeType };
+        break;
+      }
+      if (!fallbackInline) fallbackInline = { b64: inline.data, mimeType };
+    }
+    if (audioInline) break;
+  }
+
+  const chosen = audioInline ?? fallbackInline;
+  if (!chosen) {
     throw new Error(
       pickLoomText(
         req.locale,
-        "Google Lyria 响应缺少音频数据 bytesBase64Encoded",
-        "Google Lyria response is missing audio bytesBase64Encoded",
+        `Google Lyria (${wireModel}) 响应缺少音频数据 inlineData`,
+        `Google Lyria (${wireModel}) response is missing audio inlineData`,
       ),
     );
   }
-  const bytes = Buffer.from(b64, "base64");
+  const rawBytes = Buffer.from(chosen.b64, "base64");
+  const lowerMime = chosen.mimeType.trim().toLowerCase();
+  const baseMime = lowerMime.split(";")[0]?.trim() ?? "";
+  if (baseMime === "audio/pcm" || baseMime === "audio/l16") {
+    const rateMatch = /rate=(\d+)/i.exec(lowerMime);
+    const chMatch = /channels=(\d+)/i.exec(lowerMime);
+    const sampleRate = rateMatch
+      ? Math.max(8_000, Math.min(192_000, Number(rateMatch[1])))
+      : 24_000;
+    const channels = chMatch ? Math.max(1, Math.min(8, Number(chMatch[1]))) : 1;
+    const wav = wrapPcm16LeAsWav(rawBytes, sampleRate, channels);
+    return {
+      bytes: wav,
+      suggestedExt: ".wav",
+      providerNote: `gemini/${wireModel} · ${wav.length} bytes`,
+    };
+  }
   return {
-    bytes,
-    suggestedExt: sniffAudioExt(bytes),
-    providerNote: `gemini/${wireModel} · ${bytes.length} bytes`,
+    bytes: rawBytes,
+    suggestedExt: extFromAudioMime(lowerMime, rawBytes),
+    providerNote: `gemini/${wireModel} · ${rawBytes.length} bytes`,
   };
 }
 

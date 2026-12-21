@@ -108,6 +108,10 @@ export * from "./mcp/mcp-server-tool.js";
 export * from "./mcp/mcp-transport.js";
 export * from "./mcp/remote-mcp.js";
 export * from "./media/inherited-media-credentials.js";
+export {
+  type CreateLoomSpeechBridgeDeps,
+  createLoomSpeechBridge,
+} from "./media/loom-speech-bridge.js";
 export * from "./media/media-generation-factory.js";
 export * from "./media/media-generation-provider.js";
 export * from "./media/media-model-choices.js";
@@ -232,6 +236,7 @@ export * from "./routines/routine-owner-computer.js";
 export { routineGroupThreadId } from "./routines/routine-thread.js";
 export * from "./routines/routine-triggers.js";
 export * from "./routines/routine-watch.js";
+export * from "./routines/routine-workflow-dispatch.js";
 export * from "./routines/strategic-initiative.js";
 export {
   CUT_REPLY_CONTINUATION_PROMPT,
@@ -253,6 +258,7 @@ export {
   type LoomCanvasRevisionBroadcast,
   registerLoomCanvasChangePublisher,
   registerLoomMediaCredentialResolver,
+  registerLoomSpeechBridge,
 } from "./runs/tools/run-tools-loom-shared.js";
 export * from "./runs/wakeups/background-job-handlers.js";
 export * from "./runs/wakeups/job-reconciler.js";

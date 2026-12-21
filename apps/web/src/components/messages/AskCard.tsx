@@ -24,6 +24,7 @@ import {
 import { t } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Check, Ellipsis as MoreHorizontal, Paperclip, Sparkles } from "lucide-react";
+import type { ReactNode } from "react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { loomProjectsApi } from "../../lib/loom/loom-api-client";
 import { useLoomCanvasContext } from "../../lib/loom/loom-canvas-navigation";
@@ -160,6 +161,12 @@ export type AskCardProps = {
   rpc?: RpcClient;
   /** Opens the agent import, for the option a first bot's opening question offers. */
   onOpenAgentImport?: () => void;
+  /** Optional override for `data-testid` on the outer card. */
+  testId?: string;
+  /** Optional subtle metadata header rendered above the prompt (e.g. workflow origin). */
+  headerMeta?: ReactNode;
+  /** Optional subtle footer actions rendered inside the card below options (e.g. workflow skip/regenerate). */
+  extraFooter?: ReactNode;
 };
 
 /** A question, approval or protected-input request from the bot. */
@@ -178,6 +185,9 @@ function PromptAskCard({
   onAnswer,
   rpc = selectedSpaceRpc,
   onOpenAgentImport,
+  testId,
+  headerMeta,
+  extraFooter,
 }: AskCardProps) {
   const { t } = useLingui();
   const idPrefix = useId();
@@ -436,13 +446,14 @@ function PromptAskCard({
   return (
     <BuiCard
       data-testid={
-        routineUpdate
+        testId ??
+        (routineUpdate
           ? "routine-approval-card"
           : block.instructionUpdate
             ? "instruction-approval-card"
             : isQuestionAskBlock(block)
               ? "question-card"
-              : undefined
+              : undefined)
       }
       className={cn(
         "@container w-full min-w-0 px-3.5 py-3.5 @[420px]:px-5 @[420px]:py-4",
@@ -450,6 +461,7 @@ function PromptAskCard({
         answeredQuestion && "opacity-50 [&_button:disabled]:opacity-100",
       )}
     >
+      {headerMeta ? <div className="mb-2">{headerMeta}</div> : null}
       <div
         className={cn(
           "text-body-lg leading-[1.5] text-foreground",
@@ -905,6 +917,7 @@ function PromptAskCard({
       ) : null}
 
       {error ? <p className="mt-3 text-body-sm text-destructive">{error}</p> : null}
+      {extraFooter}
     </BuiCard>
   );
 }

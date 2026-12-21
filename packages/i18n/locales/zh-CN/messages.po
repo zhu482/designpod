@@ -24594,3 +24594,11 @@ msgstr "缓存命中率"
 #: apps/web/src/components/messages/AskOutlineEditor.tsx
 msgid "Empty titles are skipped"
 msgstr "空标题将被跳过"
+
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Timeline"
+msgstr "时间轴"
+
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "New Timeline"
+msgstr "新建时间轴"

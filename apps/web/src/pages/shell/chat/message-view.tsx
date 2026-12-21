@@ -48,6 +48,7 @@ import {
   ToolSteps,
 } from "../../../components/messages/ToolActivityDisclosure";
 import { ToolQuestionCard } from "../../../components/messages/ToolQuestionCard";
+import { WorkflowApprovalMessageCard } from "../../../components/messages/WorkflowApprovalMessageCard";
 import { PageBlockCard } from "../../../components/pages/PageBlockCard";
 import { SkillDraftCard } from "../../../components/teach/SkillDraftCard";
 import {
@@ -609,6 +610,13 @@ export const MessageView = memo(function MessageView({
                   target={artifactTarget}
                   canAnswer={canAnswer}
                 />
+              </div>
+            );
+          }
+          if (block.kind === "workflow_approval") {
+            return (
+              <div key={i} className="flex justify-start">
+                <WorkflowApprovalMessageCard block={block} />
               </div>
             );
           }

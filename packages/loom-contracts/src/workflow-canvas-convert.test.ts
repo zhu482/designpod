@@ -84,6 +84,12 @@ describe("workflow-canvas-convert (unified Canvas -> Workflow converter)", () =>
     expect(condNode!.position.x).toBeGreaterThan(imgNode!.position.x);
     expect(apNode!.position.x).toBeGreaterThan(condNode!.position.x);
 
+    // Exact 1:1 workflow nodeId -> source canvas card id mapping preserved for in-place upgrade
+    expect(result!.cardIdByNodeId[triggers[0]!.id]).toBe("form-trig");
+    expect(result!.cardIdByNodeId[imgNode!.id]).toBe("img-hero");
+    expect(result!.cardIdByNodeId[condNode!.id]).toBe("form-cond");
+    expect(result!.cardIdByNodeId[apNode!.id]).toBe("form-ap");
+
     expect(normalizeCanvasAspect("3:4")).toBe("3:4");
     expect(normalizeCanvasAspect("invalid")).toBe("1:1");
   });

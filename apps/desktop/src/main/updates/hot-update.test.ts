@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   compareSemver,
   HotUpdateManager,
+  parseShellFeedVersion,
   signHotUpdateManifest,
   verifyHotUpdateManifestSignature,
 } from "./hot-update.js";
@@ -99,13 +100,16 @@ describe("HotUpdateManager", () => {
   });
 
   afterEach(async () => {
-    await Promise.all(
-      servers.map((s) => new Promise<void>((resolve) => s.close(() => resolve()))),
-    );
+    await Promise.all(servers.map((s) => new Promise<void>((resolve) => s.close(() => resolve()))));
     await rm(workDir, { recursive: true, force: true });
   });
 
-  async function startHotServer(routes: Record<string, Buffer | string | ((req: http.IncomingMessage, res: http.ServerResponse) => void)>) {
+  async function startHotServer(
+    routes: Record<
+      string,
+      Buffer | string | ((req: http.IncomingMessage, res: http.ServerResponse) => void)
+    >,
+  ) {
     const server = http.createServer((req, res) => {
       const handler = routes[req.url ?? "/"];
       if (!handler) {
@@ -125,7 +129,9 @@ describe("HotUpdateManager", () => {
         const match = /^bytes=(\d+)-(\d*)$/.exec(rangeHeader);
         if (match) {
           const start = Number(match[1]);
-          const end = match[2] ? Math.min(handler.length - 1, Number(match[2])) : handler.length - 1;
+          const end = match[2]
+            ? Math.min(handler.length - 1, Number(match[2]))
+            : handler.length - 1;
           const slice = handler.subarray(start, end + 1);
           res.writeHead(206, {
             "Content-Type": "application/gzip",
@@ -151,7 +157,11 @@ describe("HotUpdateManager", () => {
     return `http://127.0.0.1:${addr.port}`;
   }
 
-  function makeManager(feedUrl: string, shellVersion = "0.16.1", bundledDepsHash: string | null = DEPS_HASH) {
+  function makeManager(
+    feedUrl: string,
+    shellVersion = "0.16.1",
+    bundledDepsHash: string | null = DEPS_HASH,
+  ) {
     return new HotUpdateManager({
       hotUpdatesDir,
       shellVersion,
@@ -235,6 +245,68 @@ describe("HotUpdateManager", () => {
     });
     expect(await makeManager(url2, "0.16.1").checkForHotUpdate()).toEqual({
       kind: "shell-required",
+    });
+  });
+
+  it("parses strict top-level version values from latest-mac.yml", () => {
+    expect(parseShellFeedVersion("version: 0.16.23\nfiles:\n  - version: 9.9.9\n")).toBe("0.16.23");
+    expect(parseShellFeedVersion('version: "0.16.23"\n')).toBe("0.16.23");
+    expect(parseShellFeedVersion("version: '0.16.23'\n")).toBe("0.16.23");
+    expect(parseShellFeedVersion("# version: 0.16.23\nversion: 0.16.23-beta.1\n")).toBeNull();
+    expect(parseShellFeedVersion("  version: 0.16.23\n")).toBeNull();
+  });
+
+  it("returns shell-required when live latest-mac.yml is newer than the hot manifest", async () => {
+    const manifest = signHotUpdateManifest(
+      {
+        version: "0.16.20",
+        minShellVersion: "0.16.14",
+        depsHash: DEPS_HASH,
+        url: "http://127.0.0.1:9999/hot-update-0.16.20.tar.gz",
+        sha512: "abc",
+        size: 100,
+        releaseDate: "2026-12-18T00:00:00.000Z",
+      },
+      privateKeyPem,
+    );
+    const url = await startHotServer({
+      "/hot-update-mac.json": JSON.stringify(manifest),
+      "/latest-mac.yml": "version: 0.16.23\npath: DesignPod-0.16.23-arm64-mac.zip\n",
+    });
+    expect(await makeManager(url, "0.16.14").checkForHotUpdate()).toEqual({
+      kind: "shell-required",
+    });
+  });
+
+  it("allows hot updates when live latest-mac.yml matches or trails the hot manifest", async () => {
+    const manifest = signHotUpdateManifest(
+      {
+        version: "0.16.23",
+        minShellVersion: "0.16.14",
+        depsHash: DEPS_HASH,
+        url: "http://127.0.0.1:9999/hot-update-0.16.23.tar.gz",
+        sha512: "abc",
+        size: 100,
+        releaseDate: "2026-12-19T00:00:00.000Z",
+      },
+      privateKeyPem,
+    );
+    const sameUrl = await startHotServer({
+      "/hot-update-mac.json": JSON.stringify(manifest),
+      "/latest-mac.yml": "version: 0.16.23\n",
+    });
+    expect(await makeManager(sameUrl, "0.16.14").checkForHotUpdate()).toMatchObject({
+      kind: "hot",
+      version: "0.16.23",
+    });
+
+    const olderUrl = await startHotServer({
+      "/hot-update-mac.json": JSON.stringify(manifest),
+      "/latest-mac.yml": "version: 0.16.22\n",
+    });
+    expect(await makeManager(olderUrl, "0.16.14").checkForHotUpdate()).toMatchObject({
+      kind: "hot",
+      version: "0.16.23",
     });
   });
 

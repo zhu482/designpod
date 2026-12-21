@@ -2,6 +2,7 @@ import type { DesktopUpdateState } from "@designpod/contracts";
 import { t } from "../i18n.js";
 import { reportDesktopError } from "../system/monitoring.js";
 import type { HotUpdateBridge, HotUpdateManifest } from "./hot-update.js";
+import { compareSemver } from "./hot-update.js";
 import { SignatureUnreachableError } from "./linux-update-signature.js";
 
 /** Long enough that a cold launch is never competing with the update feed for bandwidth. */
@@ -65,7 +66,16 @@ export type UpdaterFailure =
   | { kind: "read-only"; message: string }
   | { kind: "disk-full"; message: string }
   | { kind: "signature"; message: string }
+  | { kind: "unsupported-arch"; message: string }
   | { kind: "other"; message: string };
+
+export interface UpdaterFailureLogEntry {
+  kind: UpdaterFailure["kind"];
+  phase: DesktopUpdateState["phase"];
+  error: unknown;
+  userInitiated: boolean;
+  installFailed: boolean;
+}
 
 const NO_RELEASES = [
   "404 not found",
@@ -85,9 +95,31 @@ const OFFLINE = [
   "getaddrinfo",
   // GitHub's release CDN refusing a signed download link that lapsed in transit.
   "jwt:expired",
+  "download stalled",
+  "incomplete download",
+  "socket hang up",
+  "fetch failed",
+  "econnaborted",
+  "epipe",
+  "ehostunreach",
+  "esockettimedout",
+  "client network socket disconnected",
+  "the request timed out",
+  "the internet connection appears to be offline",
 ];
-// Squirrel.Mac refuses to replace an app run from a disk image or a translocated download.
-const READ_ONLY = ["read-only volume"];
+// Squirrel.Mac refuses to replace an app run from a disk image, translocated download, or unwritable folder.
+const READ_ONLY = [
+  "read-only volume",
+  "apptranslocation",
+  "could not create staging directory",
+  "permission denied",
+  "operation not permitted",
+  "you don't have permission",
+  "doesn't have permission",
+  "doesn’t have permission",
+  "eacces",
+  "eperm",
+];
 // ShipIt's ditto prints the POSIX text; macOS localizes the same failure's description.
 const DISK_FULL = [
   "no space left on device",
@@ -96,6 +128,7 @@ const DISK_FULL = [
   "no queda espacio en el dispositivo",
 ];
 const SIGNATURE = ["code sign", "signature", "not signed", "notariz"];
+const UNSUPPORTED_ARCH = ["err_updater_zip_file_not_found", "zip file not provided"];
 
 /** Error text can contain local paths or URLs, so renderer-visible messages stay generic. */
 export function classifyUpdaterFailure(error: unknown): UpdaterFailure {
@@ -129,10 +162,28 @@ export function classifyUpdaterFailure(error: unknown): UpdaterFailure {
       message: t("This update could not be verified. Reinstall DesignPod from a trusted download."),
     };
   }
+  if (UNSUPPORTED_ARCH.some((needle) => text.includes(needle))) {
+    return {
+      kind: "unsupported-arch",
+      message: t(
+        "This update is not available for this Mac architecture. Download the latest build manually.",
+      ),
+    };
+  }
   return {
     kind: "other",
     message: t("The update could not be completed. Try again later."),
   };
+}
+
+function canFallbackToResumable(error: unknown): boolean {
+  const { kind } = classifyUpdaterFailure(error);
+  return (
+    kind !== "read-only" &&
+    kind !== "disk-full" &&
+    kind !== "signature" &&
+    kind !== "unsupported-arch"
+  );
 }
 
 function transientHttpStatus(error: unknown): boolean {
@@ -214,7 +265,7 @@ export function reduceUpdateState(
           message: failure.message ?? t("The update could not be completed. Try again later."),
         };
       }
-      if (failure.kind === "read-only") {
+      if (failure.kind === "read-only" || failure.kind === "unsupported-arch") {
         return {
           ...state,
           phase: "unsupported",
@@ -273,6 +324,7 @@ export function shouldCheck(
   if (state.phase === "unsupported") {
     return options.userInitiated === true && options.environmentSupportsUpdates === true;
   }
+  if (state.phase === "error" && options.userInitiated === true) return true;
   if (state.phase !== "idle" && state.phase !== "error") return false;
   return now - lastCheck >= MIN_CHECK_INTERVAL_MS || lastCheck === 0;
 }
@@ -367,6 +419,7 @@ export class DesktopUpdateController {
     private readonly verifyDownload?: DownloadVerifier,
     private readonly stageDownload?: DownloadStager,
     private readonly hotUpdater?: HotUpdateBridge,
+    private readonly onFailureLog?: (entry: UpdaterFailureLogEntry) => void,
   ) {
     this.current = initialUpdateState(environment, hotUpdater?.effectiveVersion());
   }
@@ -397,6 +450,17 @@ export class DesktopUpdateController {
     if (event.type === "failed") {
       const failure = classifyUpdaterFailure(event.error);
       this.lastCheckWasOffline = failure.kind === "offline";
+      try {
+        this.onFailureLog?.({
+          kind: failure.kind,
+          phase: this.current.phase,
+          error: event.error,
+          userInitiated: event.userInitiated,
+          installFailed: event.installFailed === true,
+        });
+      } catch {
+        // Logging failures must never interrupt the updater state machine.
+      }
       if (failure.kind === "signature" || failure.kind === "other")
         reportDesktopError(event.error, "desktop.update", { "update.failure": failure.kind });
     }
@@ -440,6 +504,14 @@ export class DesktopUpdateController {
             });
             return;
           }
+          if (this.hotUpdater !== undefined) {
+            const cmp = compareSemver(version, this.hotUpdater.effectiveVersion());
+            if (cmp !== null && cmp <= 0) {
+              this.availablePayload = null;
+              this.push({ type: "not-available" });
+              return;
+            }
+          }
           this.availablePayload = payload;
           this.push({ type: "available", version });
           // Automatically stage and download verified updates in the background so users only
@@ -477,7 +549,7 @@ export class DesktopUpdateController {
         });
         updater.on("error", (error) => {
           this.emittedCheckErrors?.add(error);
-          if (this.fallbackInProgress && classifyUpdaterFailure(error).kind === "offline") {
+          if (this.fallbackInProgress && canFallbackToResumable(error)) {
             return;
           }
           this.fail(error);
@@ -640,7 +712,7 @@ export class DesktopUpdateController {
             this.fallbackInProgress = false;
           }
           if (useUpdaterError !== null) {
-            if (classifyUpdaterFailure(useUpdaterError).kind === "offline") {
+            if (canFallbackToResumable(useUpdaterError)) {
               await this.stageDownload(this.availablePayload, onProgress, { forceResumable: true });
               await updater.downloadUpdate();
             } else {

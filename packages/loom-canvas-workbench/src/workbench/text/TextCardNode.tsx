@@ -481,7 +481,6 @@ export function TextArtifactNode({
       y: item.y,
       width: item.width || TEXT_CARD_DEFAULT_WIDTH,
       height: item.height || TEXT_CARD_DEFAULT_HEIGHT,
-      ...(kind === "storyboard" ? { storyboardEntryMode: "generate" as const } : {}),
     });
   }
 
@@ -527,11 +526,11 @@ export function TextArtifactNode({
           variant="ghost"
           onClick={(event) => {
             event.stopPropagation();
-            startConnected("storyboard");
+            startConnected("clip");
           }}
         >
           <Icon name="storyboard" size={15} />
-          <span>{bn().actions.splitStoryboard}</span>
+          <span>{isZh ? "时间轴" : "Timeline"}</span>
         </Button>
         <Button
           type="button"
@@ -773,11 +772,11 @@ export function TextArtifactNode({
                   variant="ghost"
                   onClick={(event) => {
                     event.stopPropagation();
-                    startConnected("storyboard");
+                    startConnected("clip");
                   }}
                 >
                   <Icon name="storyboard" size={16} />
-                  <span>{bn().actions.splitStoryboard}</span>
+                  <span>{isZh ? "时间轴" : "Timeline"}</span>
                 </Button>
                 <Button
                   type="button"

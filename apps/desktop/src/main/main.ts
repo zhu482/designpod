@@ -136,6 +136,7 @@ import {
   createGenericDownloadStager,
   parseAppUpdateConfig,
 } from "./updates/resumable-downloader.js";
+import { createUpdaterErrorLogger } from "./updates/updater-log.js";
 import { startAgentDock } from "./windows/agent-dock-window.js";
 import { applicationMenuInstaller, followUpdateState, installUpdate } from "./windows/app-menu.js";
 import { createAppOpener } from "./windows/app-opener.js";
@@ -747,6 +748,9 @@ app.whenReady().then(async () => {
         })
       : undefined,
     hotUpdateBridge,
+    createUpdaterErrorLogger(path.join(app.getPath("logs"), "updater.log"), () =>
+      activeEffectiveVersion(),
+    ),
   );
   app.on("browser-window-focus", () => {
     void desktop.desktopUpdater?.checkIfStale();

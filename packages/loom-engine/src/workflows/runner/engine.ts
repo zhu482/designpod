@@ -143,6 +143,14 @@ export class LoomWorkflowRunner {
       workflowId: workflow.id,
       status: "running",
       ...(input?.triggerInput !== undefined ? { triggerInput: input.triggerInput } : {}),
+      ...(input?.triggerAssetIds?.length ? { triggerAssetIds: [...input.triggerAssetIds] } : {}),
+      ...(input?.triggerImagePaths?.length
+        ? { triggerImagePaths: [...input.triggerImagePaths] }
+        : {}),
+      ...(input?.triggerCanvasCardIds?.length
+        ? { triggerCanvasCardIds: [...input.triggerCanvasCardIds] }
+        : {}),
+      ...(input?.origin ? { origin: input.origin } : {}),
       ...(input?.agentId !== undefined ? { agentId: input.agentId } : {}),
       ...(input?.projectId !== undefined ? { projectId: input.projectId } : {}),
       ...(typeof effectiveLocale === "string" && effectiveLocale.trim()
@@ -154,6 +162,7 @@ export class LoomWorkflowRunner {
       startedAt: now,
     };
     const saved = this.#deps.store.saveRun(run);
+    this.#deps.onRunUpdated?.(saved);
     this.#subworkflowTrails.set(saved.id, trail ?? { depth: 0, visited: new Set([workflow.id]) });
     if (locale !== undefined) {
       this.#runLocales.set(saved.id, locale);
@@ -239,6 +248,7 @@ export class LoomWorkflowRunner {
       error: undefined,
     };
     const saved = this.#deps.store.saveRun(updated);
+    this.#deps.onRunUpdated?.(saved);
     this.#launchExecution(runId, previousExec);
     return saved;
   }
@@ -349,6 +359,7 @@ export class LoomWorkflowRunner {
           "WORKFLOW_APPROVAL_CONFLICT",
         );
       }
+      this.#deps.onRunUpdated?.(cas.run);
       this.#launchExecution(runId, this.#activeExecutions.get(runId));
       return cas.run;
     }
@@ -440,6 +451,7 @@ export class LoomWorkflowRunner {
         "WORKFLOW_APPROVAL_CONFLICT",
       );
     }
+    this.#deps.onRunUpdated?.(cas.run);
     this.#launchExecution(runId, this.#activeExecutions.get(runId));
     return cas.run;
   }
@@ -471,6 +483,7 @@ export class LoomWorkflowRunner {
       finishedAt: now,
     };
     const saved = this.#deps.store.saveRun(cancelled);
+    this.#deps.onRunUpdated?.(saved);
     this.#skipCanvasDeliveryRuns.delete(runId);
     this.#subworkflowTrails.delete(runId);
     this.#runLocales.delete(runId);
@@ -582,6 +595,40 @@ export class LoomWorkflowRunner {
         return false;
       }
       expectedRevision = res.run.revision;
+      this.#deps.onRunUpdated?.(res.run);
+      if (this.#deps.onRunEvent) {
+        const savedRun = res.run;
+        const emit = () => {
+          if (status === "waiting" && savedRun.waitingNodeId) {
+            const waitingNode = nodeById.get(savedRun.waitingNodeId);
+            const waitingStep = savedRun.stepRuns[savedRun.waitingNodeId];
+            if (waitingNode && waitingStep) {
+              return this.#deps.onRunEvent?.({
+                type: "waiting_approval",
+                run: savedRun,
+                workflow,
+                node: waitingNode,
+                stepRun: waitingStep,
+              });
+            }
+          } else if (status === "succeeded") {
+            return this.#deps.onRunEvent?.({ type: "completed", run: savedRun, workflow });
+          } else if (status === "failed") {
+            return this.#deps.onRunEvent?.({
+              type: "failed",
+              run: savedRun,
+              workflow,
+              error: savedRun.error,
+            });
+          }
+          return undefined;
+        };
+        try {
+          void Promise.resolve(emit()).catch(() => undefined);
+        } catch {
+          // Host notification hook errors must never disrupt workflow execution.
+        }
+      }
       return true;
     };
 

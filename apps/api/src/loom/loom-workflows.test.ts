@@ -1289,4 +1289,216 @@ describe("Loom Workflows Engine & API (/api/loom/workflows/*)", () => {
       externalMounted.close();
     }
   });
+
+  it("distills canvas cards via POST /api/loom/workflows/distill in preview and save modes with 1:1 cardIdByNodeId mapping", async () => {
+    const canvasState = {
+      workbenchCanvasForms: [
+        {
+          id: "c-brief",
+          role: "trigger",
+          title: "新品需求",
+          textValue: "夏季冰滴咖啡壶海报",
+          x: 0,
+          y: 0,
+        },
+      ],
+      workbenchImages: [
+        {
+          id: "c-poster",
+          name: "主视觉图",
+          prompt: "冰滴咖啡壶棚拍光影",
+          ratio: "3:4",
+          x: 420,
+          y: 0,
+        },
+      ],
+      workbenchEdges: [{ id: "ce-1", source: "c-brief", target: "c-poster" }],
+    };
+
+    // Preview mode (save: false) does not persist to store
+    const previewRes = await app.request("/api/loom/workflows/distill", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        source: "canvas",
+        canvasState,
+        parameterize: false,
+        save: false,
+      }),
+    });
+    expect(previewRes.status).toBe(200);
+    const previewBody = (await previewRes.json()) as {
+      ok: boolean;
+      saved: boolean;
+      cardIdByNodeId: Record<string, string>;
+      draft: { name: string; nodes: Array<{ id: string; kind: string }> };
+    };
+    expect(previewBody.ok).toBe(true);
+    expect(previewBody.saved).toBe(false);
+    expect(Object.values(previewBody.cardIdByNodeId)).toContain("c-brief");
+    expect(Object.values(previewBody.cardIdByNodeId)).toContain("c-poster");
+
+    // Save mode persists and returns 201 + workflow
+    const saveRes = await app.request("/api/loom/workflows/distill", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        source: "canvas",
+        canvasState,
+        name: "画布蒸馏测试流",
+        parameterize: false,
+        save: true,
+      }),
+    });
+    expect(saveRes.status).toBe(201);
+    const saveBody = (await saveRes.json()) as {
+      ok: boolean;
+      saved: boolean;
+      workflow: LoomWorkflowDefinition;
+      cardIdByNodeId: Record<string, string>;
+    };
+    expect(saveBody.ok).toBe(true);
+    expect(saveBody.saved).toBe(true);
+    expect(saveBody.workflow.name).toBe("画布蒸馏测试流");
+    expect(saveBody.workflow.nodes.length).toBeGreaterThanOrEqual(2);
+    expect(Object.values(saveBody.cardIdByNodeId)).toContain("c-poster");
+
+    // Invalid source returns 400
+    const badRes = await app.request("/api/loom/workflows/distill", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ source: "invalid" }),
+    });
+    expect(badRes.status).toBe(400);
+  });
+
+  it("supports signed sessionless remote approvals (GET HTML, POST form resume, idempotent replay, tampered rejection)", async () => {
+    const wfRes = await app.request("/api/loom/workflows", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        name: "远程审批闭环测试流",
+        nodes: [
+          {
+            id: "t-1",
+            kind: "trigger",
+            title: "入口",
+            position: { x: 40, y: 180 },
+            config: { triggerType: "manual", defaultInput: "春季茶具海报" },
+          },
+          {
+            id: "ap-1",
+            kind: "approval",
+            title: "方向拍板",
+            position: { x: 340, y: 180 },
+            config: {
+              mode: "custom",
+              confirmType: "pick",
+              questions: [
+                {
+                  id: "q1",
+                  title: "主视觉方向？",
+                  type: "single",
+                  options: ["晨光棚拍", "户外自然"],
+                },
+              ],
+            },
+          },
+          {
+            id: "l-1",
+            kind: "llm",
+            title: "终稿总结",
+            position: { x: 640, y: 180 },
+            config: { prompt: "按拍板结果输出：{{ap-1.output}}" },
+          },
+        ],
+        edges: [
+          { id: "e1", source: "t-1", target: "ap-1" },
+          { id: "e2", source: "ap-1", target: "l-1" },
+        ],
+      }),
+    });
+    expect(wfRes.status).toBe(201);
+    const { workflow } = (await wfRes.json()) as { workflow: LoomWorkflowDefinition };
+
+    const startRes = await app.request(`/api/loom/workflows/${workflow.id}/runs`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ agentId: "bot-1" }),
+    });
+    expect(startRes.status).toBe(201);
+    const { run } = (await startRes.json()) as { run: LoomWorkflowRun };
+
+    const waiting = await waitForRunStatus(async () => {
+      const r = await app.request(`/api/loom/workflows/runs/${run.id}`);
+      return ((await r.json()) as { run: LoomWorkflowRun }).run;
+    }, ["waiting", "failed"]);
+    expect(waiting.status).toBe("waiting");
+
+    // Mint signed remote approval link while authenticated
+    const linkRes = await app.request(
+      `/api/loom/workflows/runs/${run.id}/steps/ap-1/approval-link`,
+      { method: "POST" },
+    );
+    expect(linkRes.status).toBe(200);
+    const { path: approvalPath } = (await linkRes.json()) as { token: string; path: string };
+
+    // Mount a completely unauthenticated app sharing the same dataDir & encryptionKey
+    const publicApp = new Hono();
+    const publicMounted = mountLoomRoutes(publicApp, {
+      dataDir: tmpDir,
+      encryptionKey: "test-encryption-key-32-bytes-long",
+      sessionActor: async () => null,
+      runPersonalAssetPrompt: async (_scope, prompt) => `已按确认生成：${prompt.slice(0, 60)}`,
+    });
+
+    try {
+      // 1. Tampered token rejected with 403
+      const badTok = await publicApp.request(`${approvalPath}tampered`, {
+        headers: { accept: "application/json" },
+      });
+      expect(badTok.status).toBe(403);
+
+      // 2. Valid GET renders secure HTML confirmation form without login cookie
+      const getPage = await publicApp.request(approvalPath);
+      expect(getPage.status).toBe(200);
+      expect(getPage.headers.get("x-frame-options")).toBe("DENY");
+      expect(getPage.headers.get("cache-control")).toBe("no-store");
+      const html = await getPage.text();
+      expect(html).toContain("远程审批闭环测试流");
+      expect(html).toContain("晨光棚拍");
+
+      // 3. Valid POST form submission resumes the workflow
+      const postRes = await publicApp.request(approvalPath, {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          decision: "approve",
+          "answer:q1": "晨光棚拍",
+          customNote: "手机端远程批准",
+        }).toString(),
+      });
+      expect(postRes.status).toBe(200);
+      const submittedHtml = await postRes.text();
+      expect(submittedHtml).toContain("已提交审批");
+
+      const finished = await waitForRunStatus(async () => {
+        const r = await app.request(`/api/loom/workflows/runs/${run.id}`);
+        return ((await r.json()) as { run: LoomWorkflowRun }).run;
+      }, ["succeeded", "failed"]);
+      expect(finished.status).toBe("succeeded");
+
+      // 4. Replay POST returns idempotent 200 already_resolved
+      const replayRes = await publicApp.request(approvalPath, {
+        method: "POST",
+        headers: { accept: "application/json", "content-type": "application/json" },
+        body: JSON.stringify({ customNote: "duplicate" }),
+      });
+      expect(replayRes.status).toBe(200);
+      const replayJson = (await replayRes.json()) as { ok: boolean; state: string };
+      expect(replayJson).toMatchObject({ ok: true, state: "already_resolved" });
+    } finally {
+      publicMounted.close();
+    }
+  });
 });

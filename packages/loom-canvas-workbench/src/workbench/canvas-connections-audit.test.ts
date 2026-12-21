@@ -13,11 +13,11 @@ import {
   mergeCanvasAttachments,
   resolveCanvasSourceAttachments,
 } from "./canvas-linked-attachments";
-import { deriveImageLineage } from "./image-generation-lineage";
 import {
   excludedCanvasDownstreamKinds,
   isCanvasNodeConnectionAllowed,
 } from "./canvas-node-catalog";
+import { deriveImageLineage } from "./image-generation-lineage";
 
 describe("extractReadableCanvasAttachmentText", () => {
   it("strips scripts/styles/tags from large HTML webpages and preserves readable copy", () => {
@@ -59,14 +59,15 @@ describe("extractReadableCanvasAttachmentText", () => {
 });
 
 describe("canvas connection rules", () => {
-  it("allows media sources into clip and rejects non-media sources with a clear reason", () => {
+  it("allows text, webpages, sketches, images, videos, audio, and clips into the unified timeline card", () => {
     expect(isCanvasNodeConnectionAllowed("image", "clip")).toBe(true);
     expect(isCanvasNodeConnectionAllowed("video", "clip")).toBe(true);
+    expect(isCanvasNodeConnectionAllowed("audio", "clip")).toBe(true);
     expect(isCanvasNodeConnectionAllowed("clip", "clip")).toBe(true);
-
-    const err = canvasConnectionError({ source: "t1", target: "c1" }, [], "text", "clip");
-    expect(err).toContain("剪辑时间线仅支持连入图片、视频或剪辑成片");
-    expect(excludedCanvasDownstreamKinds("text")).toContain("clip");
+    expect(isCanvasNodeConnectionAllowed("text", "clip")).toBe(true);
+    expect(isCanvasNodeConnectionAllowed("page", "clip")).toBe(true);
+    expect(isCanvasNodeConnectionAllowed("sketch", "clip")).toBe(true);
+    expect(excludedCanvasDownstreamKinds("text")).not.toContain("clip");
   });
 
   it("rejects incoming links into pure source nodes (sketch, browser, design-system) and storyboard -> storyboard", () => {
@@ -119,7 +120,10 @@ describe("canvas connection rules", () => {
 describe("unified 3-kind edge taxonomy & media classification", () => {
   it("classifies data, provenance, and structural edges consistently including legacy flags", () => {
     const dataEdge = { id: "e-a-b" };
-    const provEdge = { id: "edge-browser-img", data: { edgeKind: "provenance", skipSourceContext: true } };
+    const provEdge = {
+      id: "edge-browser-img",
+      data: { edgeKind: "provenance", skipSourceContext: true },
+    };
     const legacyProvEdge = { id: "e-legacy-skip", data: { skipSourceContext: true } };
     const legacyBrowserEdge = { id: "edge-basic-browser-abc-img-1" };
     const structEdge = { id: "chain-storyboard-1" };
@@ -138,7 +142,12 @@ describe("unified 3-kind edge taxonomy & media classification", () => {
     const result = linkedAttachmentsByTarget({
       edges: [
         { id: "e-data", source: "t1", target: "target-data" },
-        { id: "e-prov", source: "t1", target: "target-prov", data: { edgeKind: "provenance", skipSourceContext: true } },
+        {
+          id: "e-prov",
+          source: "t1",
+          target: "target-prov",
+          data: { edgeKind: "provenance", skipSourceContext: true },
+        },
         { id: "chain-1", source: "t1", target: "target-struct" },
         { id: "e-paused", source: "t1", target: "target-paused", data: { paused: true } },
       ],
@@ -153,11 +162,19 @@ describe("unified 3-kind edge taxonomy & media classification", () => {
   });
 
   it("classifies binary video/audio separately from text so they are never read as plain text", () => {
-    expect(classifyCanvasAttachmentMedia({ mimeType: "video/mp4", path: "videos/demo.mp4" })).toBe("video");
+    expect(classifyCanvasAttachmentMedia({ mimeType: "video/mp4", path: "videos/demo.mp4" })).toBe(
+      "video",
+    );
     expect(classifyCanvasAttachmentMedia({ mimeType: "", path: "clips/cut.mov" })).toBe("video");
-    expect(classifyCanvasAttachmentMedia({ mimeType: "audio/mpeg", path: "audio/bgm.mp3" })).toBe("audio");
-    expect(classifyCanvasAttachmentMedia({ mimeType: "image/png", path: "images/hero.png" })).toBe("image");
-    expect(classifyCanvasAttachmentMedia({ mimeType: "text/markdown", path: "docs/brief.md" })).toBe("text");
+    expect(classifyCanvasAttachmentMedia({ mimeType: "audio/mpeg", path: "audio/bgm.mp3" })).toBe(
+      "audio",
+    );
+    expect(classifyCanvasAttachmentMedia({ mimeType: "image/png", path: "images/hero.png" })).toBe(
+      "image",
+    );
+    expect(
+      classifyCanvasAttachmentMedia({ mimeType: "text/markdown", path: "docs/brief.md" }),
+    ).toBe("text");
   });
 
   it("derives provenance edges for all image derivatives (cutout, annotated, and generated follow-ups)", () => {
@@ -170,17 +187,46 @@ describe("unified 3-kind edge taxonomy & media classification", () => {
       ],
     });
     const byTarget = new Map(lineage.edges.map((e) => [e.target, e]));
-    expect(byTarget.get("cutout-1")?.data).toEqual({ edgeKind: "provenance", skipSourceContext: true });
-    expect(byTarget.get("img-annotated-1")?.data).toEqual({ edgeKind: "provenance", skipSourceContext: true });
-    expect(byTarget.get("img-child-1")?.data).toEqual({ edgeKind: "provenance", skipSourceContext: true });
+    expect(byTarget.get("cutout-1")?.data).toEqual({
+      edgeKind: "provenance",
+      skipSourceContext: true,
+    });
+    expect(byTarget.get("img-annotated-1")?.data).toEqual({
+      edgeKind: "provenance",
+      skipSourceContext: true,
+    });
+    expect(byTarget.get("img-child-1")?.data).toEqual({
+      edgeKind: "provenance",
+      skipSourceContext: true,
+    });
   });
 
   it("merges linked and local attachments cleanly with linked precedence", () => {
     const merged = mergeCanvasAttachments(
-      [{ sourceNodeId: "src-1", name: "shared.png", path: "inputs/shared.png", mimeType: "image/png", size: 100 }],
       [
-        { sourceNodeId: "", name: "shared.png", path: "inputs/shared.png", mimeType: "image/png", size: 100 },
-        { sourceNodeId: "", name: "extra.md", path: "inputs/extra.md", mimeType: "text/markdown", size: 50 },
+        {
+          sourceNodeId: "src-1",
+          name: "shared.png",
+          path: "inputs/shared.png",
+          mimeType: "image/png",
+          size: 100,
+        },
+      ],
+      [
+        {
+          sourceNodeId: "",
+          name: "shared.png",
+          path: "inputs/shared.png",
+          mimeType: "image/png",
+          size: 100,
+        },
+        {
+          sourceNodeId: "",
+          name: "extra.md",
+          path: "inputs/extra.md",
+          mimeType: "text/markdown",
+          size: 50,
+        },
       ],
     );
     expect(merged).toHaveLength(2);

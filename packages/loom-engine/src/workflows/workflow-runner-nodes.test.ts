@@ -1,6 +1,10 @@
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import {
+  findCanvasWorkflowMappedCardId,
+  normalizeWorkflowApprovalQuestions,
+} from "@designpod/canvas-contracts/workflow-graph";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LoomWorkflowRunner } from "./workflow-runner.js";
 import {
@@ -913,6 +917,296 @@ describe("Wave 1 hardening: store isolation, concurrency, cancel safety, branchi
 
     store.updateScheduleIndex(futureWf.id, false, null);
     expect(store.listDueScheduled(dueAtFuture)).toHaveLength(0);
+    store.close();
+  });
+
+  it("persists structured multimodal trigger inputs & origin, forwards multi-images downstream, and emits waiting_approval + completed lifecycle events", async () => {
+    const store = createTempStore();
+    const wf = store.create({
+      name: "Layer 1 Multimodal Approval Flow",
+      nodes: [
+        { id: "t1", kind: "trigger", title: "Start", position: { x: 0, y: 0 }, config: {} },
+        {
+          id: "llm1",
+          kind: "llm",
+          title: "Draft",
+          position: { x: 200, y: 0 },
+          config: { prompt: "Summarize {{input}}" },
+        },
+        {
+          id: "ap1",
+          kind: "approval",
+          title: "Pick Option",
+          position: { x: 400, y: 0 },
+          config: {
+            mode: "custom",
+            questions: [{ id: "q1", type: "single", title: "Proceed?", options: ["Yes", "No"] }],
+          },
+        },
+        {
+          id: "n1",
+          kind: "notify",
+          title: "Done",
+          position: { x: 600, y: 0 },
+          config: { target: "notify", message: "All done: {{input}}" },
+        },
+      ],
+      edges: [
+        { id: "e1", source: "t1", target: "llm1" },
+        { id: "e2", source: "llm1", target: "ap1" },
+        { id: "e3", source: "ap1", target: "n1" },
+      ],
+    });
+
+    const receivedImages: string[][] = [];
+    const events: string[] = [];
+    const runner = new LoomWorkflowRunner({
+      store,
+      readAsset: (id) =>
+        id === "asset-1"
+          ? {
+              id: "asset-1",
+              name: "Brand Logo",
+              kind: "image",
+              description: "Official logo",
+              tags: [],
+              imagePath: "/tmp/logo.png",
+            }
+          : null,
+      readCanvasCards: async ({ cardIds }) =>
+        cardIds.map((id) => ({
+          id,
+          kind: "image",
+          title: "Hero Shot",
+          text: "Warm lighting",
+          imagePath: "/tmp/hero.webp",
+        })),
+      runLlmPrompt: async (_prompt, imagePaths) => {
+        receivedImages.push([...(imagePaths ?? [])]);
+        return "Draft complete";
+      },
+      onRunEvent: (ev) => {
+        events.push(ev.type);
+      },
+    });
+
+    const started = runner.startRun(wf.id, {
+      triggerInput: "Make campaign",
+      triggerAssetIds: ["asset-1"],
+      triggerImagePaths: ["/tmp/upload.png"],
+      triggerCanvasCardIds: ["card-hero"],
+      origin: { kind: "chat", threadId: "th-1", botId: "bot-1", chatRunId: "crun-1" },
+    });
+    const waiting = await runner.waitForIdle(started.id);
+    expect(waiting?.status).toBe("waiting");
+    expect(waiting?.origin).toEqual({
+      kind: "chat",
+      threadId: "th-1",
+      botId: "bot-1",
+      chatRunId: "crun-1",
+    });
+    expect(waiting?.triggerAssetIds).toEqual(["asset-1"]);
+    expect(waiting?.triggerImagePaths).toEqual(["/tmp/upload.png"]);
+    expect(waiting?.triggerCanvasCardIds).toEqual(["card-hero"]);
+    // All 3 multimodal images (direct upload + library asset + canvas card) flowed downstream!
+    expect(receivedImages[0]).toEqual(["/tmp/upload.png", "/tmp/logo.png", "/tmp/hero.webp"]);
+    expect(events).toEqual(["waiting_approval"]);
+
+    // Atomic notification claim prevents duplicate delivery across callers/processes
+    expect(store.claimNotificationKey("wf_test_key_1")).toBe(true);
+    expect(store.claimNotificationKey("wf_test_key_1")).toBe(false);
+
+    runner.submitApproval(started.id, "ap1", { answers: { q1: "Yes" } });
+    const finished = await runner.waitForIdle(started.id);
+    expect(finished?.status).toBe("succeeded");
+    expect(events).toEqual(["waiting_approval", "completed"]);
+    store.close();
+  });
+
+  it("drops blank custom approval placeholders, falls back to AI generation when questionPrompt is configured, and trims/deduplicates options", async () => {
+    const store = createTempStore();
+    const wfWithPrompt = store.create({
+      name: "Blank Custom Approval Fallback To AI",
+      nodes: [
+        { id: "t1", kind: "trigger", title: "Start", position: { x: 0, y: 0 }, config: {} },
+        {
+          id: "ap1",
+          kind: "approval",
+          title: "Pick Direction",
+          position: { x: 200, y: 0 },
+          config: {
+            mode: "custom",
+            questionPrompt: "Pick between Option A and Option B",
+            questions: [
+              { id: "q1", title: "", type: "single", options: ["", "", ""], allowOther: true },
+            ],
+          },
+        },
+      ],
+      edges: [{ id: "e1", source: "t1", target: "ap1" }],
+    });
+
+    const wfNoPrompt = store.create({
+      name: "Blank Custom Approval Fallback To Default",
+      nodes: [
+        { id: "t1", kind: "trigger", title: "Start", position: { x: 0, y: 0 }, config: {} },
+        {
+          id: "ap1",
+          kind: "approval",
+          title: "Confirm",
+          position: { x: 200, y: 0 },
+          config: {
+            mode: "custom",
+            questions: [{ id: "q1", title: "  ", type: "single", options: ["", "  "] }],
+          },
+        },
+      ],
+      edges: [{ id: "e1", source: "t1", target: "ap1" }],
+    });
+
+    const wfMixed = store.create({
+      name: "Trimmed Custom Approval Options",
+      nodes: [
+        { id: "t1", kind: "trigger", title: "Start", position: { x: 0, y: 0 }, config: {} },
+        {
+          id: "ap1",
+          kind: "approval",
+          title: "Style",
+          position: { x: 200, y: 0 },
+          config: {
+            mode: "custom",
+            questions: [
+              {
+                id: "q1",
+                title: "  Pick style  ",
+                type: "single",
+                options: ["  Minimal  ", "", "Editorial", "Minimal"],
+              },
+            ],
+          },
+        },
+      ],
+      edges: [{ id: "e1", source: "t1", target: "ap1" }],
+    });
+
+    const seenAgentIds: Array<string | undefined> = [];
+    const runner = new LoomWorkflowRunner({
+      store,
+      runLlmPrompt: async (_prompt, _images, opts) => {
+        seenAgentIds.push(opts?.agentId);
+        return JSON.stringify([
+          {
+            id: "q-ai",
+            title: "Choose copy angle",
+            type: "single",
+            options: ["Lifestyle", "Specs"],
+          },
+        ]);
+      },
+    });
+
+    const run1 = runner.startRun(wfWithPrompt.id, {
+      agentId: "bot-xyz",
+      triggerInput: "Titanium travel mug",
+    });
+    const w1 = await runner.waitForIdle(run1.id);
+    expect(seenAgentIds).toEqual(["bot-xyz"]);
+    expect(w1?.stepRuns.ap1?.approvalQuestions).toEqual([
+      {
+        id: "q-ai",
+        title: "Choose copy angle",
+        type: "single",
+        options: ["Lifestyle", "Specs"],
+        allowOther: true,
+      },
+    ]);
+
+    const run2 = runner.startRun(wfNoPrompt.id, { triggerInput: "Titanium travel mug" });
+    const w2 = await runner.waitForIdle(run2.id);
+    expect(w2?.stepRuns.ap1?.approvalQuestions?.[0]?.title.trim().length).toBeGreaterThan(0);
+    expect(w2?.stepRuns.ap1?.approvalQuestions?.[0]?.options.length).toBeGreaterThan(0);
+
+    const run3 = runner.startRun(wfMixed.id, { triggerInput: "Titanium travel mug" });
+    const w3 = await runner.waitForIdle(run3.id);
+    expect(w3?.stepRuns.ap1?.approvalQuestions).toEqual([
+      {
+        id: "q1",
+        title: "Pick style",
+        type: "single",
+        options: ["Minimal", "Editorial"],
+        allowOther: true,
+      },
+    ]);
+
+    store.close();
+  });
+
+  it("emits onRunUpdated on start and step transitions and resolves mapped canvas workflow card ids to avoid duplicate artifact drops", async () => {
+    const store = createTempStore();
+    const wf = store.create({
+      name: "Live Signal And Mapped Card",
+      nodes: [
+        { id: "t1", kind: "trigger", title: "Start", position: { x: 0, y: 0 }, config: {} },
+        {
+          id: "art1",
+          kind: "artifact",
+          title: "Doc",
+          position: { x: 200, y: 0 },
+          config: { modality: "document", deliverToCanvas: true },
+        },
+      ],
+      edges: [{ id: "e1", source: "t1", target: "art1" }],
+    });
+
+    const updatedStatuses: string[] = [];
+    const savedRefs: Array<{ workflowId?: string; runId?: string; nodeId?: string }> = [];
+    const runner = new LoomWorkflowRunner({
+      store,
+      onRunUpdated: (run) => {
+        updatedStatuses.push(`${run.status}:${run.revision ?? 0}`);
+      },
+      saveArtifactToCanvas: async (input) => {
+        savedRefs.push({
+          workflowId: input.workflowId,
+          runId: input.runId,
+          nodeId: input.nodeId,
+        });
+        return { path: "workflows/out.md", cardId: "canvas-card-art1" };
+      },
+    });
+
+    const started = runner.startRun(wf.id, { triggerInput: "Brief" });
+    expect(updatedStatuses.length).toBeGreaterThanOrEqual(1);
+    const done = await runner.waitForIdle(started.id);
+    expect(done?.status).toBe("succeeded");
+    expect(updatedStatuses.some((s) => s.startsWith("succeeded:"))).toBe(true);
+    expect(savedRefs).toEqual([{ workflowId: wf.id, runId: started.id, nodeId: "art1" }]);
+
+    const canvasState = {
+      workbenchWorkflowFlows: [
+        { workflowId: wf.id, lastRunId: "old-run", nodeMap: { art1: "card-old" } },
+        { workflowId: wf.id, lastRunId: started.id, nodeMap: { art1: "card-active" } },
+      ],
+    };
+    expect(
+      findCanvasWorkflowMappedCardId(canvasState, {
+        workflowId: wf.id,
+        runId: started.id,
+        nodeId: "art1",
+      }),
+    ).toBe("card-active");
+    expect(
+      findCanvasWorkflowMappedCardId(canvasState, {
+        workflowId: wf.id,
+        runId: "unmatched-run",
+        nodeId: "art1",
+      }),
+    ).toBe("card-old");
+    expect(
+      findCanvasWorkflowMappedCardId({}, { workflowId: wf.id, runId: started.id, nodeId: "art1" }),
+    ).toBeNull();
+    expect(normalizeWorkflowApprovalQuestions([{ title: "", options: [""] }])).toEqual([]);
+
     store.close();
   });
 });

@@ -20,6 +20,7 @@ import { setCanvasHostContext } from "../platform/api-base";
 import { setArtifactOpener } from "../platform/artifact-bridge";
 import { CanvasCompatProvider } from "../platform/canvas-compat";
 import { CanvasLocaleProvider } from "../platform/canvas-locale";
+import { ClipEditorHostContext } from "../platform/clip-editor-host";
 import type { CanvasUiHost } from "../platform/ui-host";
 import { CanvasUiHostProvider } from "../platform/ui-host";
 import type { BasicCanvasNodeData, CanvasBasicNode } from "./BasicCanvasNode";
@@ -520,54 +521,94 @@ describe("All canvas card composers & silent submissions", () => {
     );
   });
 
-  it("Storyboard card shows unified CanvasCardComposer immediately on selection without requiring storyboardEntryMode and submits on Enter", async () => {
+  it("Legacy storyboard card renders safely as a fallback card and opens into the unified timeline player", async () => {
+    const onOpenTimeline = vi.fn();
     const storyboardNode: CanvasBasicNode = {
       id: "sb-1",
       kind: "storyboard",
       x: 0,
       y: 0,
-      width: 420,
-      height: 520,
-      title: "镜头脚本",
-      storyboardPrompt: "雨水夜景镜头，低机位推镜",
+      width: 360,
+      height: 220,
+      title: "历史镜头脚本",
+      storyboard: {
+        version: 1,
+        aspectRatio: "16:9",
+        visualStyle: "cinematic",
+        referenceRoles: {},
+        shots: [
+          {
+            id: "shot-1",
+            description: "雨水夜景镜头，低机位推镜",
+            shotSize: "中景",
+            cameraMovement: "固定",
+            durationSec: 4,
+            dialogue: "",
+            selectedImagePath: "outputs/images/shot-1.png",
+          },
+        ],
+      },
     };
-    const { onPatch } = await renderBasicNode(storyboardNode);
-
-    const starter = container.querySelector(".canvas-node-starter");
-    expect(starter).not.toBeNull();
-    expect(starter!.querySelector(".canvas-node-starter-title")?.textContent).toBe("空白镜头脚本");
-    // Single-clicking the ticket card header must NOT jump into blank manual storyboard editing.
-    const starterHead = starter!.querySelector<HTMLElement>(".canvas-node-starter-head")!;
-    await act(async () => {
-      starterHead.click();
+    const flowNode = buildBasicCanvasNode({
+      node: storyboardNode,
+      selected: true,
+      onPatch: vi.fn(),
+      onRemove: vi.fn(),
+      onDuplicate: vi.fn(),
+      onPickImage: vi.fn(),
+      onAddConnectedNode: vi.fn(),
     });
-    expect(onPatch).not.toHaveBeenCalledWith(
-      "sb-1",
-      expect.objectContaining({ storyboardEntryMode: "edit" }),
-    );
-
-    const composer = container.querySelector(
-      '[data-action-ui-id="storyboard-generation-composer"]',
-    );
-    expect(composer).not.toBeNull();
-    expect(composer!.classList.contains("loom-card-composer")).toBe(true);
-    const editor = container.querySelector<HTMLDivElement & { value?: string }>(
-      '[data-composer-input="true"][aria-label="分镜生成补充信息"]',
-    );
-    expect(editor).not.toBeNull();
-
     await act(async () => {
-      pressPlainEnter(editor!);
+      root.render(
+        <CanvasLocaleProvider locale="zh-CN">
+          <CanvasCompatProvider requestContext={{ projectId: "proj-test" }}>
+            <CanvasUiHostProvider value={createTestUiHost()}>
+              <ClipEditorHostContext.Provider value={{ onOpenTimeline }}>
+                <BasicCanvasNode
+                  id={flowNode.id}
+                  type="basicCanvas"
+                  data={flowNode.data}
+                  selected={true}
+                  draggable={true}
+                  selectable={true}
+                  deletable={true}
+                  dragging={false}
+                  zIndex={1}
+                  isConnectable={true}
+                  positionAbsoluteX={0}
+                  positionAbsoluteY={0}
+                />
+              </ClipEditorHostContext.Provider>
+            </CanvasUiHostProvider>
+          </CanvasCompatProvider>
+        </CanvasLocaleProvider>,
+      );
       await Promise.resolve();
     });
 
-    expect(submitSpy).toHaveBeenCalledTimes(1);
-    const [, display] = submitSpy.mock.calls[0]!;
-    expect(display.canvasTextGeneration).toMatchObject({
-      nodeId: "sb-1",
-      outputKind: "storyboard",
+    expect(container.textContent).toContain("1 个镜头");
+    const openBtn = container.querySelector<HTMLButtonElement>("button.basic-output-open");
+    expect(openBtn).not.toBeNull();
+    await act(async () => {
+      openBtn!.click();
+      await Promise.resolve();
     });
-    expect(onPatch).toHaveBeenCalledWith("sb-1", expect.objectContaining({ storyboardPrompt: "" }));
+    expect(onOpenTimeline).toHaveBeenCalledWith(
+      expect.objectContaining({
+        nodeId: "sb-1",
+        title: "历史镜头脚本",
+        timeline: expect.objectContaining({
+          clips: [
+            expect.objectContaining({
+              id: "shot-1",
+              kind: "image",
+              path: "outputs/images/shot-1.png",
+              duration: 4,
+            }),
+          ],
+        }),
+      }),
+    );
   });
 
   async function renderSelectedImage(

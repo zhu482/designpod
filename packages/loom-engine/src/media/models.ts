@@ -1356,12 +1356,20 @@ export const DESIGNPOD_MUSIC_MODELS: readonly LoomMediaModelSpec[] = [
     caps: ["t2m", "sfx"],
   },
   {
-    id: "lyria-002",
-    label: "Lyria 2 (Google Gemini)",
-    hint: "Google DeepMind · 高保真器乐与配乐创作",
+    id: "lyria-3-clip-preview",
+    label: "Lyria 3 Clip (Google Gemini)",
+    hint: "Google DeepMind · 30 秒高保真立体声配乐与片段",
     provider: "nanobanana",
     transport: "api",
-    caps: ["t2m", "instrumental"],
+    caps: ["t2m", "vocal", "instrumental"],
+  },
+  {
+    id: "lyria-3-pro-preview",
+    label: "Lyria 3 Pro (Google Gemini)",
+    hint: "Google DeepMind · 最长 3 分钟完整编曲与人声歌曲",
+    provider: "nanobanana",
+    transport: "api",
+    caps: ["t2m", "vocal", "instrumental"],
   },
   {
     id: "fal/minimax-music",
@@ -1989,8 +1997,11 @@ export const DESIGNPOD_MEDIA_MODEL_EN: Readonly<Record<string, LocalizedCopy>> =
   "elevenlabs/sound-effects-v2": {
     hint: "ElevenLabs · Foley, ambient soundscapes, and transition SFX",
   },
-  "lyria-002": {
-    hint: "Google DeepMind · High-fidelity instrumental and score creation",
+  "lyria-3-clip-preview": {
+    hint: "Google DeepMind · 30-second high-fidelity stereo music clips and loops",
+  },
+  "lyria-3-pro-preview": {
+    hint: "Google DeepMind · Full-length songs and arrangements up to 3 minutes",
   },
   "fal/minimax-music": {
     hint: "FAL.ai · Direct MiniMax vocal music without a separate account",

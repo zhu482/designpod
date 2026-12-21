@@ -308,6 +308,26 @@ export interface LoomCanvasBackend {
   readonly getBrowserCaptureStatus?: () => Promise<LoomBrowserCaptureBridgeStatus>;
   readonly openBrowserExtensionFolder?: () => Promise<boolean>;
   readonly subscribePersonalAssetsChanged?: (listener: () => void) => () => void;
+  readonly bakeHtmlVideo?: (input: {
+    agentId: string;
+    htmlPath: string;
+    durationSec?: number | undefined;
+    fps?: number | undefined;
+    width?: number | undefined;
+    height?: number | undefined;
+    transparent?: boolean | undefined;
+    signal?: AbortSignal | undefined;
+  }) => Promise<{
+    readonly ok: true;
+    readonly outputPath: string;
+    readonly mimeType: string;
+    readonly durationSec: number;
+    readonly width: number;
+    readonly height: number;
+    readonly fps: number;
+    readonly cached: boolean;
+    readonly hash: string;
+  }>;
   readonly collectorBrowserSetBounds?: (input: {
     visible: boolean;
     agentId?: string;
@@ -570,17 +590,50 @@ export interface LoomCanvasWorkflowRunDetail {
   steps: LoomCanvasWorkflowStep[];
 }
 
+export interface LoomCanvasWorkflowDistillResult {
+  detail: LoomCanvasWorkflowDetail;
+  cardIdByNodeId: Record<string, string>;
+  parameterized: boolean;
+  warnings?: string[];
+}
+
+export type LoomCanvasWorkflowUpdateResult =
+  | { ok: true; detail: LoomCanvasWorkflowDetail }
+  | { ok: false; conflict: true; latest: LoomCanvasWorkflowDetail | null };
+
+export interface LoomCanvasWorkflowActiveChatRun {
+  workflowId: string;
+  workflowTitle: string;
+  runId: string;
+  status: LoomCanvasWorkflowRunStatus;
+  startedAtMs: number;
+  triggerInput?: string;
+}
+
 export interface LoomCanvasWorkflowBridge {
   listWorkflows: () => Promise<LoomCanvasWorkflowSummary[]>;
+  listActiveChatRuns?: () => Promise<LoomCanvasWorkflowActiveChatRun[]>;
   getWorkflow: (workflowId: string) => Promise<LoomCanvasWorkflowDetail | null>;
   createWorkflow: (input: {
     title: string;
     graph: LoomCanvasWorkflowGraph;
   }) => Promise<{ id: string; title: string }>;
+  distillFromCanvas?: (input: {
+    canvasState: Record<string, unknown>;
+    title?: string;
+    parameterize?: boolean;
+  }) => Promise<LoomCanvasWorkflowDistillResult>;
+  updateWorkflow?: (input: {
+    workflowId: string;
+    title?: string;
+    graph: LoomCanvasWorkflowGraph;
+    expectedRevision?: number;
+  }) => Promise<LoomCanvasWorkflowUpdateResult>;
   startRun: (input: {
     workflowId: string;
     requestId: string;
     payload?: string;
+    imagePaths?: string[];
     fromNodeId?: string;
   }) => Promise<LoomCanvasWorkflowRunDetail>;
   getRun: (runId: string) => Promise<LoomCanvasWorkflowRunDetail | null>;
@@ -591,6 +644,7 @@ export interface LoomCanvasWorkflowBridge {
   mediaUrl: (attachmentId: string, kind: "image" | "video") => string;
   subscribeChanged?: (listener: (workflowId: string | null) => void) => () => void;
   notifySavedAsWorkflow?: (workflowId: string, title: string) => void;
+  notifyWorkflowSynced?: (kind: "pulled" | "pushed" | "conflict", title: string) => void;
 }
 
 export interface LoomCanvasModelIconProps {

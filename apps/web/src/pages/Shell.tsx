@@ -2217,6 +2217,11 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                         : `/app/g/${encodeURIComponent(targetGroupId)}`,
                     );
                   }}
+                  onOpenWorkflow={(workflowId) => {
+                    setScheduleOpen(false);
+                    setWorkflowsInitialId(workflowId);
+                    setWorkflowsOpen(true);
+                  }}
                   onBotUpdated={(targetBotId, patch) => {
                     setBots((current) =>
                       current.map((item) =>

@@ -12,6 +12,7 @@
     "./host-screen": "./src/computers/screens/host-screen.ts",
     "./loom-artifact-engine": "./src/runs/tools/loom-design/artifact-generation-engine.ts",
     "./loom-design-loop": "./src/runs/tools/loom-design/artifact-visual-loop.ts",
+    "./loom-workflow-callback": "./src/runs/tools/loom-workflow/index.ts",
     "./meeting-media": "./src/meetings/meeting-media-grant.ts",
     "./model-json": "./src/models/model-json.ts",
     "./personal-cli-runtime": "./src/cli-models/personal-cli-runtime.ts",

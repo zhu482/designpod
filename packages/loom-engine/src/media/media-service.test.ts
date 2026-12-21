@@ -862,4 +862,167 @@ describe("LoomMediaService multi-instance custom media APIs", () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+
+  it("delivers speech synthesis audio to canvas audio node with multi-version history and route metadata", async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "loom-media-audio-speech-")));
+    const workspacesRoot = join(root, "workspaces");
+    mkdirSync(workspacesRoot, { recursive: true });
+    try {
+      const store = new LoomCanvasStore(() => workspacesRoot);
+      const agentId = "spaceA::bot-audio";
+      const projectId = "default";
+      await store.patchCanvasState({
+        agentId,
+        projectId,
+        expectedRevision: 0,
+        base: {},
+        changes: {
+          workbenchBasicNodes: [
+            { id: "audio-node-1", kind: "audio", title: "Voiceover", x: 0, y: 0 },
+          ],
+        },
+      });
+      const fakeMp3 = Buffer.from("ID3-speech-bytes");
+      const service = new LoomMediaService(join(root, "data"), noopCipher, store, {
+        host: { registerSecretValue: () => undefined },
+        speechBridge: {
+          inspectCapabilities: async () => ({
+            ready: true,
+            provider: "elevenlabs",
+            providerLabel: "ElevenLabs",
+            source: "dedicated_voice",
+            defaultVoiceId: "rachel",
+            voices: [{ id: "rachel", label: "Rachel" }],
+            availableProviders: [
+              {
+                id: "elevenlabs",
+                label: "ElevenLabs",
+                source: "dedicated_voice",
+                defaultVoiceId: "rachel",
+                voices: [{ id: "rachel", label: "Rachel" }],
+              },
+            ],
+          }),
+          synthesize: async (req) => ({
+            bytes: fakeMp3,
+            suggestedExt: ".mp3",
+            mime: "audio/mpeg",
+            model: "eleven_multilingual_v2",
+            provider: "elevenlabs",
+            voiceId: req.voiceId ?? "rachel",
+            routeReason: "dedicated_voice",
+            routeSource: "voice",
+            providerNote: "elevenlabs/rachel",
+          }),
+        },
+      });
+
+      const first = await service.generate({
+        agentId,
+        projectId,
+        surface: "music",
+        audioMode: "speech",
+        prompt: "Welcome to DesignPod.",
+        canvasDelivery: {
+          nodeId: "audio-node-1",
+          kind: "audio",
+          basePath: "",
+          baseVersion: "",
+          fileUrl: "",
+        },
+      });
+      expect(first.audioMode).toBe("speech");
+      expect(first.routeReason).toBe("dedicated_voice");
+      expect(first.routeSource).toBe("voice");
+      const firstDone = await service.waitForTask(first.taskId, 5_000);
+      expect(firstDone.status).toBe("done");
+      expect(firstDone.file?.path).toMatch(/^outputs\/audio\/.+\.mp3$/);
+
+      const second = await service.generate({
+        agentId,
+        projectId,
+        surface: "music",
+        audioMode: "speech",
+        prompt: "Second take.",
+        canvasDelivery: {
+          nodeId: "audio-node-1",
+          kind: "audio",
+          basePath: "",
+          baseVersion: "",
+          fileUrl: "",
+        },
+      });
+      const secondDone = await service.waitForTask(second.taskId, 5_000);
+      expect(secondDone.status).toBe("done");
+
+      const state = await store.getCanvasState(agentId, projectId);
+      const nodes = state.state.workbenchBasicNodes as Array<Record<string, unknown>>;
+      const node = nodes.find((n) => n.id === "audio-node-1");
+      expect(node?.projectFilePath).toBe(secondDone.file?.path);
+      expect(node?.activeAudioResultId).toBe(second.taskId);
+      expect(Array.isArray(node?.audioResults)).toBe(true);
+      expect((node?.audioResults as Array<unknown>).length).toBe(2);
+      const audioTask = node?.audioTask as Record<string, unknown>;
+      expect(audioTask?.status).toBe("done");
+      expect(audioTask?.backendOwned).toBe(true);
+      expect(audioTask?.routeReason).toBe("dedicated_voice");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("ranks SFX-capable models first when audioMode is sfx and user did not lock a model", async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "loom-media-sfx-rank-")));
+    const workspacesRoot = join(root, "workspaces");
+    mkdirSync(workspacesRoot, { recursive: true });
+    try {
+      const store = new LoomCanvasStore(() => workspacesRoot);
+      const usedModels: string[] = [];
+      const service = new LoomMediaService(join(root, "data"), noopCipher, store, {
+        host: { registerSecretValue: () => undefined },
+        renderApiMusic: async (req) => {
+          usedModels.push(req.model.id);
+          return {
+            bytes: Buffer.from("ID3-sfx"),
+            suggestedExt: ".mp3",
+            providerNote: req.model.id,
+          };
+        },
+      });
+      await service.init();
+      await service.saveConfig({
+        providers: {
+          elevenlabs: { apiKey: "el-test-key-123456" },
+        },
+      });
+
+      const sfxTask = await service.generate({
+        agentId: "spaceA::bot-sfx",
+        projectId: "proj-sfx",
+        surface: "music",
+        audioMode: "sfx",
+        prompt: "rain hitting a glass window",
+      });
+      const done = await service.waitForTask(sfxTask.taskId, 5_000);
+      expect(done.status).toBe("done");
+      expect(done.audioMode).toBe("sfx");
+      expect(done.routeReason).toBe("dedicated_music");
+      expect(usedModels[0]).toBe("elevenlabs/sound-effects-v2");
+
+      const lockedTask = await service.generate({
+        agentId: "spaceA::bot-sfx",
+        projectId: "proj-sfx",
+        surface: "music",
+        audioMode: "sfx",
+        model: "elevenlabs/music-v1",
+        prompt: "rain hitting a glass window",
+      });
+      const lockedDone = await service.waitForTask(lockedTask.taskId, 5_000);
+      expect(lockedDone.status).toBe("done");
+      expect(lockedDone.routeReason).toBe("user_specified");
+      expect(usedModels[1]).toBe("elevenlabs/music-v1");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
 });

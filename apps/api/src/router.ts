@@ -1,5 +1,4 @@
 import { createHmac } from "node:crypto";
-import type { LoomCliRuntimeManager } from "@designpod/studio-engine/cli-runtime-manager";
 import type {
   AgentHomeStore,
   ArtifactStore,
@@ -45,9 +44,12 @@ import type {
 } from "@designpod/adapters";
 import { computerProviderRegistry, computerSignInClient } from "@designpod/adapters";
 import type { Auth } from "@designpod/auth";
-import { isLocalhostOrLoopbackIp } from "@designpod/contracts";
+import type { LoomWorkflowRunOrigin } from "@designpod/canvas-contracts/workflow-graph";
 import type { LabFeature, ModelCredential, NavLink } from "@designpod/contracts";
+import { isLocalhostOrLoopbackIp } from "@designpod/contracts";
 import type { BoardEvents, PrismaClient, ThreadEvents } from "@designpod/db";
+import type { LoomLocale } from "@designpod/studio-engine";
+import type { LoomCliRuntimeManager } from "@designpod/studio-engine/cli-runtime-manager";
 import type { BillingService } from "./billing/billing.js";
 import type { CreditCode } from "./billing/credit-codes.js";
 import { apiKeysRoutes } from "./bot-access/api-key-routes.js";
@@ -150,6 +152,16 @@ export interface RouterDeps {
   dataDir: string;
   /** Shared local CLI manager so active enabled CLIs appear in model pickers and role validation. */
   cliManager?: LoomCliRuntimeManager;
+  /** Shared API workflow runner entry for zero-LLM-turn direct-workflow routines. */
+  startWorkflowRun?: (input: {
+    spaceId: string;
+    userId: string;
+    workflowId: string;
+    triggerInput?: string;
+    agentId?: string;
+    origin?: LoomWorkflowRunOrigin;
+    locale?: LoomLocale;
+  }) => { id: string; workflowName: string } | null;
   messagingInstallations?: MessagingInstallations;
   /** Sends replies to the chat apps people message from; absent without one. */
   messagingDelivery?: MessagingDelivery;

@@ -29,11 +29,16 @@ import type { McpStdioPolicy } from "@designpod/adapters";
 import {
   agentCli,
   clearWarmAcpPool,
+  createLoomSpeechBridge,
   LOOM_CANVAS_REVISION_TOPIC,
   prewarmAcpAgent,
   resolveInheritedMediaCredentials,
   WebSocketServer,
 } from "@designpod/adapters";
+import {
+  deliverWorkflowOriginEvent,
+  loadChatTraceForDistillation,
+} from "@designpod/adapters/loom-workflow-callback";
 import {
   composeSlideDualPreview,
   composeVisualContactSheet,
@@ -67,7 +72,9 @@ import type {
   LoomNotificationChannelUpdateInput,
   LoomWorkflowApprovalSubmitInput,
   LoomWorkflowCreateInput,
+  LoomWorkflowRunOrigin,
   LoomWorkflowRunStartInput,
+  LoomWorkflowSummary,
   LoomWorkflowUpdateInput,
 } from "@designpod/canvas-contracts/workflow-graph";
 import type { Actor } from "@designpod/contracts";
@@ -125,6 +132,11 @@ import { createLocalCliMediaAdapter } from "@designpod/studio-engine/media/local
 import { LoomMediaService } from "@designpod/studio-engine/media/media-service";
 import { LoomPersonalAssetAnalysisService } from "@designpod/studio-engine/personal-asset-analysis";
 import { LoomPersonalAssetStore } from "@designpod/studio-engine/personal-assets-store";
+import {
+  ChromeUnavailableError,
+  CodeVideoValidationError,
+  renderCodeAnimationToVideo,
+} from "@designpod/studio-engine/video/code-video-renderer";
 import type { StartVideoExportInput } from "@designpod/studio-engine/video-export";
 import {
   FfmpegUnavailableError,
@@ -138,6 +150,16 @@ import {
   disposeThumbnailWorkers,
   renderHtmlThumbnailsToBuffers,
 } from "@designpod/studio-engine/web-design/render-html-thumbnail";
+import {
+  createRemoteApprovalToken,
+  renderRemoteApprovalHtml,
+  verifyRemoteApprovalToken,
+} from "@designpod/studio-engine/workflows/remote-approval-token";
+import type { WorkflowDistillResult } from "@designpod/studio-engine/workflows/workflow-distiller";
+import {
+  distillWorkflowFromCanvas,
+  distillWorkflowFromChatTrace,
+} from "@designpod/studio-engine/workflows/workflow-distiller";
 import { matchWorkflowsByIntent } from "@designpod/studio-engine/workflows/workflow-match";
 import type {
   LoomWorkflowRunner,
@@ -237,15 +259,18 @@ export interface MountedLoomHandles {
   readonly mediaReady: Promise<void>;
   /** Shared inspiration service for PPT slides anchors & dataviz structure references. */
   readonly inspirationService: LoomInspirationService;
-  /** Starts a workflow run using the full-capability API WorkflowRunner (shared by routine handoffs). */
+  /** Starts a workflow run using the full-capability API WorkflowRunner (shared by routines). */
   readonly startWorkflowRun: (input: {
     spaceId: string;
     userId: string;
     workflowId: string;
     triggerInput?: string;
     agentId?: string;
+    origin?: LoomWorkflowRunOrigin;
     locale?: LoomLocale;
-  }) => { id: string } | null;
+  }) => { id: string; workflowName: string } | null;
+  /** Lists workflows with an active `schedule` trigger in the given space (reuses cached store). */
+  readonly listScheduledWorkflows: (spaceId: string) => LoomWorkflowSummary[];
 }
 
 const MIME_BY_EXT: Readonly<Record<string, string>> = {
@@ -413,6 +438,13 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       cipher,
     });
   const mediaActorUserIdStorage = new AsyncLocalStorage<string>();
+  const speechBridge = createLoomSpeechBridge({
+    prisma: deps.prisma,
+    secrets: deps.secrets,
+    dataDir: deps.dataDir,
+    allowPrivateEndpoint: deps.mcpAllowPrivateEndpoint,
+    resolveUserId: () => mediaActorUserIdStorage.getStore(),
+  });
   const mediaService = new LoomMediaService(engineDataRoot, cipher, canvasStore, {
     cliAdapter: createLocalCliMediaAdapter({
       dataDir: deps.dataDir,
@@ -423,6 +455,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
             ? cliManager.getResolvedEnvForProvider("grok")
             : cliManager.getResolvedEnvForProvider(providerId),
     }),
+    speechBridge,
     resolveSpaceMediaOverrides: (spaceId) => readWorkspaceMediaOverrides(deps.dataDir, spaceId),
     resolveExternalCredentials: () =>
       resolveInheritedMediaCredentials(
@@ -729,6 +762,21 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
               LOOM_WORKFLOW_CANCEL_TOPIC,
               JSON.stringify({ spaceKey: key, runId }),
             ),
+          );
+        },
+        onRunEvent: (event) => {
+          void deliverWorkflowOriginEvent(
+            {
+              spaceId,
+              store,
+              prisma: deps.prisma,
+              events: deps.events,
+              dataDir: deps.dataDir,
+              encryptionKey: deps.encryptionKey,
+              actorUserId: latestSpaceActorUserId.get(key),
+              locale: getWorkflowLocale(),
+            },
+            event,
           );
         },
         ...(deps.generateWorkflowMedia
@@ -2121,6 +2169,150 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     return c.json(job);
   });
 
+  // In-process dedupe for concurrent HTML-to-video bakes of the same content hash.
+  const inflightHtmlBakes = new Map<
+    string,
+    Promise<{
+      ok: true;
+      outputPath: string;
+      mimeType: string;
+      durationSec: number;
+      width: number;
+      height: number;
+      fps: number;
+      cached: boolean;
+      hash: string;
+    }>
+  >();
+
+  app.post("/api/loom/agents/:agentId/video/bake-html", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const key = scopedAgentKey(actor, c.req.param("agentId"));
+    if (!key) return c.json({ ok: false, error: "Invalid agentId" }, 400);
+    try {
+      const body = (await c.req.json()) as {
+        htmlPath?: unknown;
+        durationSec?: unknown;
+        fps?: unknown;
+        width?: unknown;
+        height?: unknown;
+        transparent?: unknown;
+      } | null;
+      const htmlPath = typeof body?.htmlPath === "string" ? body.htmlPath.trim() : "";
+      if (!htmlPath || !/\.html?$/i.test(htmlPath)) {
+        return c.json(
+          { ok: false, error: "Invalid htmlPath: expected a workspace .html file" },
+          400,
+        );
+      }
+      const absHtml = await canvasStore.resolveSafeFilePath(key, htmlPath);
+      if (!existsSync(absHtml)) {
+        return c.json({ ok: false, error: `HTML file not found: ${htmlPath}` }, 404);
+      }
+
+      const durationSec =
+        typeof body?.durationSec === "number" && Number.isFinite(body.durationSec)
+          ? Math.max(0.5, Math.min(30, body.durationSec))
+          : 4;
+      const fps =
+        typeof body?.fps === "number" && Number.isFinite(body.fps)
+          ? Math.max(12, Math.min(60, Math.round(body.fps)))
+          : 30;
+      const rawWidth =
+        typeof body?.width === "number" && Number.isFinite(body.width)
+          ? Math.max(320, Math.min(3840, Math.round(body.width)))
+          : 1280;
+      const rawHeight =
+        typeof body?.height === "number" && Number.isFinite(body.height)
+          ? Math.max(240, Math.min(2160, Math.round(body.height)))
+          : 720;
+      const width = rawWidth - (rawWidth % 2);
+      const height = rawHeight - (rawHeight % 2);
+      const transparent = body?.transparent === true;
+      const ext = transparent ? "webm" : "mp4";
+      const mimeType = transparent ? "video/webm" : "video/mp4";
+
+      const htmlBytes = await readFile(absHtml);
+      const hash = createHash("sha256")
+        .update(htmlBytes)
+        .update(`|${durationSec}|${fps}|${width}x${height}|${transparent ? "alpha" : "opaque"}`)
+        .digest("hex")
+        .slice(0, 16);
+
+      const relOutput = `.loom/video-baked/html-${hash}.${ext}`;
+      const absOutput = await canvasStore.resolveSafeFilePath(key, relOutput);
+      const workspaceRoot = canvasStore.getAgentWorkspaceRoot(key);
+
+      if (existsSync(absOutput)) {
+        return c.json({
+          ok: true,
+          outputPath: relOutput,
+          mimeType,
+          durationSec,
+          width,
+          height,
+          fps,
+          cached: true,
+          hash,
+        });
+      }
+
+      const dedupeKey = `${key}::${relOutput}`;
+      let pending = inflightHtmlBakes.get(dedupeKey);
+      if (!pending) {
+        pending = (async () => {
+          const rendered = await renderCodeAnimationToVideo({
+            htmlPath: absHtml,
+            workspaceRoot,
+            outputPath: absOutput,
+            durationSec,
+            fps,
+            width,
+            height,
+            format: ext,
+            transparent,
+            quality: "high",
+          });
+          return {
+            ok: true as const,
+            outputPath: relOutput,
+            mimeType,
+            durationSec: rendered.durationSec,
+            width: rendered.width,
+            height: rendered.height,
+            fps: rendered.fps,
+            cached: false,
+            hash,
+          };
+        })();
+        inflightHtmlBakes.set(dedupeKey, pending);
+        pending.then(
+          () => {
+            inflightHtmlBakes.delete(dedupeKey);
+          },
+          () => {
+            inflightHtmlBakes.delete(dedupeKey);
+          },
+        );
+      }
+
+      const result = await pending;
+      return c.json(result);
+    } catch (error) {
+      if (error instanceof ChromeUnavailableError) {
+        return c.json({ ok: false, code: "CHROME_UNAVAILABLE", error: error.message }, 503);
+      }
+      if (error instanceof FfmpegUnavailableError) {
+        return c.json({ ok: false, code: error.code, error: error.message }, 503);
+      }
+      if (error instanceof CodeVideoValidationError) {
+        return c.json({ ok: false, code: "INVALID_CODE_VIDEO", error: error.message }, 400);
+      }
+      return jsonError(c, error);
+    }
+  });
+
   // --- Raw File Serving (GET & HEAD, replaces loom-file://agent/...) ---
   const serveAgentFile = async (c: Context, headOnly: boolean) => {
     const actor = await requireBrowserSpaceActor(c);
@@ -2351,7 +2543,12 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
     await mediaReady;
     await mediaService.ensureConfigLoaded();
-    return c.json(mediaService.getModels(resolveRequestLocale(c.req.raw.headers)));
+    const locale = resolveRequestLocale(c.req.raw.headers);
+    const catalog = mediaService.getModels(locale);
+    const speech = await runAsTenant(actor, () =>
+      mediaActorUserIdStorage.run(actor.userId, () => mediaService.getSpeechCapabilities()),
+    );
+    return c.json({ ...catalog, speech });
   });
 
   app.get("/api/loom/media/config", async (c) => {
@@ -2627,10 +2824,22 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
           body.surface !== "image" &&
           body.surface !== "video" &&
           body.surface !== "music") ||
+        (body.audioMode !== undefined &&
+          body.audioMode !== "music" &&
+          body.audioMode !== "sfx" &&
+          body.audioMode !== "speech") ||
+        (body.voiceId !== undefined && typeof body.voiceId !== "string") ||
+        (body.voiceInstruction !== undefined && typeof body.voiceInstruction !== "string") ||
         (body.prompt !== undefined && typeof body.prompt !== "string") ||
         (body.clientRequestId !== undefined && typeof body.clientRequestId !== "string") ||
         (body.videoMode !== undefined &&
           (typeof body.videoMode !== "string" || !validVideoModes.has(body.videoMode))) ||
+        (body.canvasDelivery !== undefined &&
+          (!isPlainObject(body.canvasDelivery) ||
+            typeof body.canvasDelivery.nodeId !== "string" ||
+            (body.canvasDelivery.kind !== "image" &&
+              body.canvasDelivery.kind !== "video" &&
+              body.canvasDelivery.kind !== "audio"))) ||
         !isStringArray(body.images) ||
         !isStringArray(body.imageUrls) ||
         !isStringArray(body.fallbackModels) ||
@@ -5187,6 +5396,176 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     }
   });
 
+  app.post(
+    "/api/loom/workflows/distill",
+    requestBodyLimit(2 * 1024 * 1024, "Payload too large"),
+    async (c) => {
+      const actor = await requireActor(c);
+      if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+      const locale = resolveRequestLocale(c.req.raw.headers);
+      try {
+        const body = await c.req.json().catch(() => ({}));
+        if (!isPlainObject(body)) {
+          return c.json({ ok: false, error: "Invalid request body" }, 400);
+        }
+        const source = body.source === "chat" ? "chat" : body.source === "canvas" ? "canvas" : null;
+        if (!source) {
+          return c.json({ ok: false, error: 'source must be "canvas" or "chat"' }, 400);
+        }
+
+        const name =
+          typeof body.name === "string" && body.name.trim() ? body.name.trim() : undefined;
+        const description =
+          typeof body.description === "string" && body.description.trim()
+            ? body.description.trim()
+            : undefined;
+        const goal =
+          typeof body.goal === "string" && body.goal.trim() ? body.goal.trim() : undefined;
+        const icon =
+          typeof body.icon === "string" && body.icon.trim() ? body.icon.trim() : undefined;
+        const parameterize = body.parameterize !== false;
+        const save = body.save !== false;
+        const includeApprovalGates = body.includeApprovalGates !== false;
+        const agentId =
+          typeof body.agentId === "string" && body.agentId.trim() ? body.agentId.trim() : undefined;
+
+        const runLlmPrompt =
+          parameterize && deps.runPersonalAssetPrompt
+            ? (prompt: string) =>
+                deps.runPersonalAssetPrompt!(
+                  { userId: actor.userId, spaceId: actor.spaceId },
+                  prompt,
+                  undefined,
+                  { agentId, maxTokens: 2048, timeoutMs: 30_000 },
+                )
+            : undefined;
+
+        let distilled: WorkflowDistillResult | null;
+        if (source === "canvas") {
+          const nodeIds = Array.isArray(body.nodeIds)
+            ? body.nodeIds.filter(
+                (id): id is string => typeof id === "string" && id.trim().length > 0,
+              )
+            : undefined;
+
+          let canvasState: LoomCanvasRecord | null = null;
+          if (isPlainObject(body.canvasState)) {
+            canvasState = body.canvasState as unknown as LoomCanvasRecord;
+          } else {
+            if (!agentId) {
+              return c.json(
+                { ok: false, error: "agentId or canvasState is required for canvas distillation" },
+                400,
+              );
+            }
+            const key = scopedAgentKey(actor, agentId);
+            if (!key) return c.json({ ok: false, error: "Invalid agentId" }, 400);
+            const projectId =
+              typeof body.projectId === "string" && body.projectId.trim()
+                ? body.projectId.trim()
+                : undefined;
+            const snap = await canvasStore.getCanvasState(key, projectId);
+            canvasState = snap.state;
+          }
+
+          distilled = await distillWorkflowFromCanvas(canvasState, {
+            ...(nodeIds?.length ? { nodeIds } : {}),
+            name,
+            description,
+            goal,
+            parameterize,
+            locale,
+            runLlmPrompt,
+          });
+          if (!distilled) {
+            return c.json({ ok: false, error: "No convertible canvas cards found" }, 400);
+          }
+        } else {
+          if (!deps.prisma) {
+            return c.json({ ok: false, error: "Database unavailable" }, 503);
+          }
+          const threadId =
+            typeof body.threadId === "string" && body.threadId.trim() ? body.threadId.trim() : "";
+          if (!threadId) {
+            return c.json({ ok: false, error: "threadId is required for chat distillation" }, 400);
+          }
+          const messageLimit =
+            typeof body.messageLimit === "number" && Number.isFinite(body.messageLimit)
+              ? Math.trunc(body.messageLimit)
+              : undefined;
+          const trace = await loadChatTraceForDistillation(deps.prisma, {
+            spaceId: actor.spaceId,
+            threadId,
+            limit: messageLimit,
+          });
+          if (!trace.found) {
+            return c.json({ ok: false, error: "Thread not found" }, 404);
+          }
+          distilled = await distillWorkflowFromChatTrace(trace.messages, {
+            name,
+            description,
+            goal,
+            parameterize,
+            includeApprovalGates,
+            locale,
+            runLlmPrompt,
+          });
+          if (!distilled) {
+            return c.json(
+              { ok: false, error: "No actionable conversation steps found to distill" },
+              400,
+            );
+          }
+        }
+
+        if (!save) {
+          return c.json({
+            ok: true,
+            saved: false,
+            source: distilled.source,
+            parameterized: distilled.parameterized,
+            mappedCount: distilled.mappedCount,
+            ...(distilled.cardIdByNodeId ? { cardIdByNodeId: distilled.cardIdByNodeId } : {}),
+            draft: {
+              name: distilled.name,
+              description: distilled.description,
+              nodes: distilled.nodes,
+              edges: distilled.edges,
+            },
+            warnings: distilled.warnings,
+          });
+        }
+
+        const store = getWorkflowStore(actor.spaceId);
+        const workflow = store.create(
+          {
+            name: distilled.name,
+            description: distilled.description,
+            ...(icon ? { icon } : {}),
+            nodes: distilled.nodes,
+            edges: distilled.edges,
+          },
+          locale,
+        );
+        return c.json(
+          {
+            ok: true,
+            saved: true,
+            source: distilled.source,
+            parameterized: distilled.parameterized,
+            mappedCount: distilled.mappedCount,
+            ...(distilled.cardIdByNodeId ? { cardIdByNodeId: distilled.cardIdByNodeId } : {}),
+            workflow,
+            warnings: distilled.warnings,
+          },
+          201,
+        );
+      } catch (error) {
+        return jsonError(c, error, 400);
+      }
+    },
+  );
+
   app.get("/api/loom/workflows/runs/:runId", async (c) => {
     const actor = await requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
@@ -5249,6 +5628,359 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       return jsonError(c, error, workflowErrorStatus(error, 400));
     }
   });
+
+  app.post("/api/loom/workflows/runs/:runId/steps/:nodeId/approval-link", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    try {
+      const runId = c.req.param("runId");
+      const nodeId = c.req.param("nodeId");
+      const store = getWorkflowStore(actor.spaceId);
+      const run = store.getRun(runId);
+      if (!run) return c.json({ ok: false, error: "Workflow run not found" }, 404);
+      const step = run.stepRuns[nodeId];
+      if (!step) return c.json({ ok: false, error: "Workflow step not found" }, 404);
+      const wf = store.getWorkflow(run.workflowId);
+      const node = wf?.nodes.find((n) => n.id === nodeId);
+      if (node?.kind !== "approval") {
+        return c.json({ ok: false, error: "Target step is not an approval node" }, 400);
+      }
+      if (step.status !== "waiting") {
+        return c.json({ ok: false, error: "Approval step is not waiting" }, 409);
+      }
+      const token = createRemoteApprovalToken(deps.encryptionKey, {
+        spaceId: actor.spaceId,
+        runId,
+        nodeId,
+        actorUserId: actor.userId,
+        ...(typeof step.startedAt === "number" ? { stepStartedAt: step.startedAt } : {}),
+      });
+      const reqUrl = new URL(c.req.url);
+      const path = `/api/loom/public/workflow-approval/${encodeURIComponent(token)}`;
+      return c.json({
+        ok: true,
+        token,
+        path,
+        url: `${reqUrl.origin}${path}`,
+      });
+    } catch (error) {
+      return jsonError(c, error, 400);
+    }
+  });
+
+  const REMOTE_APPROVAL_HTML_HEADERS = {
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "no-store",
+    "x-frame-options": "DENY",
+    "referrer-policy": "no-referrer",
+    "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'",
+  } as const;
+
+  const prefersJsonResponse = (c: { req: { header: (name: string) => string | undefined } }) => {
+    const accept = (c.req.header("accept") ?? "").toLowerCase();
+    const contentType = (c.req.header("content-type") ?? "").toLowerCase();
+    return (
+      (accept.includes("application/json") && !accept.includes("text/html")) ||
+      contentType.includes("application/json")
+    );
+  };
+
+  app.get("/api/loom/public/workflow-approval/:token", (c) => {
+    const locale = resolveRequestLocale(c.req.raw.headers);
+    const token = c.req.param("token");
+    const verified = verifyRemoteApprovalToken(deps.encryptionKey, token);
+    if (!verified.ok) {
+      const status = verified.reason === "expired" ? 410 : 403;
+      if (prefersJsonResponse(c)) {
+        return c.json({ ok: false, reason: verified.reason }, status);
+      }
+      return c.html(
+        renderRemoteApprovalHtml({
+          state: verified.reason === "expired" ? "expired" : "invalid",
+          locale,
+        }),
+        status,
+        REMOTE_APPROVAL_HTML_HEADERS,
+      );
+    }
+
+    const { spaceId, runId, nodeId, stepStartedAt } = verified.payload;
+    const store = getWorkflowStore(spaceId);
+    const run = store.getRun(runId);
+    const step = run?.stepRuns[nodeId];
+    if (!run || !step) {
+      if (prefersJsonResponse(c)) {
+        return c.json({ ok: false, reason: "not_found" }, 404);
+      }
+      return c.html(
+        renderRemoteApprovalHtml({ state: "not_found", locale }),
+        404,
+        REMOTE_APPROVAL_HTML_HEADERS,
+      );
+    }
+
+    const wf = store.getWorkflow(run.workflowId, locale);
+    const node = wf?.nodes.find((n) => n.id === nodeId);
+    const workflowName = wf?.name || run.workflowId;
+    const nodeTitle = node?.title || nodeId;
+    const allowRegenerate = node?.config.allowRegenerate !== false;
+    const attemptStale =
+      stepStartedAt !== undefined &&
+      typeof step.startedAt === "number" &&
+      step.startedAt !== stepStartedAt;
+
+    if (step.status !== "waiting" || attemptStale) {
+      if (prefersJsonResponse(c)) {
+        return c.json({
+          ok: true,
+          state: "already_resolved",
+          runStatus: run.status,
+          stepStatus: step.status,
+          workflowName,
+          nodeTitle,
+        });
+      }
+      return c.html(
+        renderRemoteApprovalHtml({
+          state: "already_resolved",
+          locale,
+          workflowName,
+          nodeTitle,
+        }),
+        200,
+        REMOTE_APPROVAL_HTML_HEADERS,
+      );
+    }
+
+    if (prefersJsonResponse(c)) {
+      return c.json({
+        ok: true,
+        state: "waiting",
+        runId,
+        nodeId,
+        workflowName,
+        nodeTitle,
+        allowRegenerate,
+        questions: step.approvalQuestions ?? [],
+      });
+    }
+
+    return c.html(
+      renderRemoteApprovalHtml({
+        state: "waiting",
+        locale,
+        workflowName,
+        nodeTitle,
+        questions: step.approvalQuestions ?? [],
+        allowRegenerate,
+        actionUrl: `/api/loom/public/workflow-approval/${encodeURIComponent(token)}`,
+      }),
+      200,
+      REMOTE_APPROVAL_HTML_HEADERS,
+    );
+  });
+
+  app.post(
+    "/api/loom/public/workflow-approval/:token",
+    requestBodyLimit(MAX_WORKFLOW_WEBHOOK_BODY_BYTES, "Payload too large"),
+    async (c) => {
+      const locale = resolveRequestLocale(c.req.raw.headers);
+      const token = c.req.param("token");
+      const wantJson = prefersJsonResponse(c);
+      const verified = verifyRemoteApprovalToken(deps.encryptionKey, token);
+      if (!verified.ok) {
+        const status = verified.reason === "expired" ? 410 : 403;
+        if (wantJson) return c.json({ ok: false, reason: verified.reason }, status);
+        return c.html(
+          renderRemoteApprovalHtml({
+            state: verified.reason === "expired" ? "expired" : "invalid",
+            locale,
+          }),
+          status,
+          REMOTE_APPROVAL_HTML_HEADERS,
+        );
+      }
+
+      const { spaceId, runId, nodeId, actorUserId, stepStartedAt } = verified.payload;
+      if (actorUserId) {
+        latestSpaceActorUserId.set(sanitizeSegment(spaceId) ?? "default", actorUserId);
+      }
+      const store = getWorkflowStore(spaceId);
+      const run = store.getRun(runId);
+      const step = run?.stepRuns[nodeId];
+      if (!run || !step) {
+        if (wantJson) return c.json({ ok: false, reason: "not_found" }, 404);
+        return c.html(
+          renderRemoteApprovalHtml({ state: "not_found", locale }),
+          404,
+          REMOTE_APPROVAL_HTML_HEADERS,
+        );
+      }
+
+      const wf = store.getWorkflow(run.workflowId, locale);
+      const node = wf?.nodes.find((n) => n.id === nodeId);
+      const workflowName = wf?.name || run.workflowId;
+      const nodeTitle = node?.title || nodeId;
+      const attemptStale =
+        stepStartedAt !== undefined &&
+        typeof step.startedAt === "number" &&
+        step.startedAt !== stepStartedAt;
+
+      // Idempotent guard: already resolved or superseded attempt never double-submits
+      if (step.status !== "waiting" || attemptStale) {
+        if (wantJson) {
+          return c.json({
+            ok: true,
+            state: "already_resolved",
+            runStatus: run.status,
+            stepStatus: step.status,
+          });
+        }
+        return c.html(
+          renderRemoteApprovalHtml({
+            state: "already_resolved",
+            locale,
+            workflowName,
+            nodeTitle,
+          }),
+          200,
+          REMOTE_APPROVAL_HTML_HEADERS,
+        );
+      }
+
+      const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+      const safeKey = (k: string) => k.length > 0 && k.length <= 120 && !FORBIDDEN_KEYS.has(k);
+      const cleanAnswers = Object.create(null) as Record<string, string>;
+      const cleanMultiAnswers = Object.create(null) as Record<string, string[]>;
+      let customNote: string | undefined;
+      let skipped = false;
+      let regenerate = false;
+
+      const contentType = (c.req.header("content-type") ?? "").toLowerCase();
+      if (contentType.includes("application/json")) {
+        const parsed = await c.req.json().catch(() => ({}));
+        if (isPlainObject(parsed)) {
+          if (isPlainObject(parsed.answers)) {
+            for (const [k, v] of Object.entries(parsed.answers)) {
+              if (safeKey(k) && typeof v === "string" && v.trim()) {
+                cleanAnswers[k] = v.trim().slice(0, 2000);
+              }
+            }
+          }
+          if (isPlainObject(parsed.multiAnswers)) {
+            for (const [k, v] of Object.entries(parsed.multiAnswers)) {
+              if (safeKey(k) && Array.isArray(v)) {
+                const items = v
+                  .filter((x): x is string => typeof x === "string" && x.trim().length > 0)
+                  .slice(0, 24)
+                  .map((x) => x.trim().slice(0, 500));
+                if (items.length > 0) cleanMultiAnswers[k] = items;
+              }
+            }
+          }
+          if (typeof parsed.customNote === "string" && parsed.customNote.trim()) {
+            customNote = parsed.customNote.trim().slice(0, 4000);
+          }
+          if (parsed.skipped === true) skipped = true;
+          if (parsed.regenerate === true) regenerate = true;
+        }
+      } else {
+        const rawText = await c.req.text();
+        const params = new URLSearchParams(rawText);
+        const decision = params.get("decision") || "approve";
+        for (const [k, v] of params.entries()) {
+          const val = v.trim();
+          if (!val) continue;
+          if (k.startsWith("answer:")) {
+            const qId = k.slice("answer:".length);
+            if (safeKey(qId)) cleanAnswers[qId] = val.slice(0, 2000);
+          } else if (k.startsWith("multi:")) {
+            const qId = k.slice("multi:".length);
+            if (safeKey(qId)) {
+              const prev = cleanMultiAnswers[qId] ?? [];
+              if (prev.length < 24) cleanMultiAnswers[qId] = [...prev, val.slice(0, 500)];
+            }
+          }
+        }
+        const noteRaw = params.get("customNote")?.trim();
+        if (noteRaw) customNote = noteRaw.slice(0, 4000);
+        if (decision === "skip") skipped = true;
+        if (decision === "regenerate") regenerate = true;
+      }
+
+      if (regenerate && node?.config.allowRegenerate === false) {
+        if (wantJson) {
+          return c.json(
+            { ok: false, error: "Regeneration is disabled on this approval step" },
+            400,
+          );
+        }
+        return c.html(
+          renderRemoteApprovalHtml({
+            state: "invalid",
+            locale,
+            workflowName,
+            nodeTitle,
+          }),
+          400,
+          REMOTE_APPROVAL_HTML_HEADERS,
+        );
+      }
+
+      const approvalInput: LoomWorkflowApprovalSubmitInput = {
+        ...(Object.keys(cleanAnswers).length > 0 ? { answers: { ...cleanAnswers } } : {}),
+        ...(Object.keys(cleanMultiAnswers).length > 0
+          ? { multiAnswers: { ...cleanMultiAnswers } }
+          : {}),
+        ...(customNote ? { customNote } : {}),
+        ...(skipped ? { skipped: true } : {}),
+        ...(regenerate ? { regenerate: true } : {}),
+      };
+
+      try {
+        const runner = getWorkflowRunner(spaceId);
+        const updatedRun = workflowLocaleStorage.run(locale, () =>
+          runner.submitApproval(runId, nodeId, approvalInput, locale),
+        );
+        if (wantJson) {
+          return c.json({ ok: true, state: "submitted", run: updatedRun });
+        }
+        return c.html(
+          renderRemoteApprovalHtml({
+            state: "submitted",
+            locale,
+            workflowName,
+            nodeTitle,
+          }),
+          200,
+          REMOTE_APPROVAL_HTML_HEADERS,
+        );
+      } catch (error) {
+        const fresh = store.getRun(runId);
+        if (fresh?.stepRuns[nodeId]?.status && fresh.stepRuns[nodeId].status !== "waiting") {
+          if (wantJson) {
+            return c.json({
+              ok: true,
+              state: "already_resolved",
+              runStatus: fresh.status,
+              stepStatus: fresh.stepRuns[nodeId].status,
+            });
+          }
+          return c.html(
+            renderRemoteApprovalHtml({
+              state: "already_resolved",
+              locale,
+              workflowName,
+              nodeTitle,
+            }),
+            200,
+            REMOTE_APPROVAL_HTML_HEADERS,
+          );
+        }
+        return jsonError(c, error, workflowErrorStatus(error, 400));
+      }
+    },
+  );
 
   app.get("/api/loom/workflows/:id", async (c) => {
     const actor = await requireActor(c);
@@ -5337,10 +6069,49 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     try {
       const spaceKey = sanitizeSegment(actor.spaceId) ?? "default";
       latestSpaceActorUserId.set(spaceKey, actor.userId);
-      const body = (await c.req.json().catch(() => ({}))) as LoomWorkflowRunStartInput;
+      const rawBody = (await c.req.json().catch(() => ({}))) as LoomWorkflowRunStartInput & {
+        imagePaths?: unknown;
+      };
+      // Never accept caller-forged `origin` from external HTTP, and strictly resolve any image paths
+      // inside the caller's workspace so arbitrary filesystem / cross-tenant paths are impossible.
+      const { origin: _untrustedOrigin, imagePaths: aliasImagePaths, ...restBody } = rawBody;
+      const rawPaths = [
+        ...(Array.isArray(restBody.triggerImagePaths) ? restBody.triggerImagePaths : []),
+        ...(Array.isArray(aliasImagePaths) ? aliasImagePaths : []),
+      ].filter(
+        (p): p is string =>
+          typeof p === "string" && p.trim().length > 0 && !p.trim().startsWith("/"),
+      );
+
+      let safeImagePaths: string[] | undefined;
+      if (rawPaths.length > 0) {
+        const agentKey = scopedAgentKey(actor, restBody.agentId?.trim() || "default");
+        if (agentKey) {
+          const resolved = (
+            await Promise.all(
+              rawPaths.slice(0, 12).map(async (rel) => {
+                try {
+                  return await canvasStore.resolveSafeFilePath(agentKey, rel.trim());
+                } catch {
+                  return null;
+                }
+              }),
+            )
+          ).filter((p): p is string => typeof p === "string" && p.length > 0);
+          if (resolved.length > 0) safeImagePaths = Array.from(new Set(resolved));
+        }
+      }
+
+      const sanitizedInput: LoomWorkflowRunStartInput = {
+        ...restBody,
+        ...(safeImagePaths
+          ? { triggerImagePaths: safeImagePaths }
+          : { triggerImagePaths: undefined }),
+      };
+
       const runner = getWorkflowRunner(actor.spaceId);
       const run = workflowLocaleStorage.run(locale, () =>
-        runner.startRun(c.req.param("id"), body, locale),
+        runner.startRun(c.req.param("id"), sanitizedInput, locale),
       );
       return c.json({ run }, 201);
     } catch (error) {
@@ -6058,7 +6829,8 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     startWorkflowRun: (input) => {
       const spaceKey = sanitizeSegment(input.spaceId) ?? "default";
       const store = getWorkflowStore(input.spaceId);
-      if (!store.get(input.workflowId)) return null;
+      const wf = store.get(input.workflowId);
+      if (!wf) return null;
       latestSpaceActorUserId.set(spaceKey, input.userId);
       const runner = getWorkflowRunner(input.spaceId);
       const runLocale = input.locale ?? "zh-CN";
@@ -6068,11 +6840,22 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
           {
             ...(input.triggerInput ? { triggerInput: input.triggerInput } : {}),
             ...(input.agentId ? { agentId: input.agentId } : {}),
+            ...(input.origin ? { origin: input.origin } : {}),
           },
           runLocale,
         ),
       );
-      return { id: wfRun.id };
+      return { id: wfRun.id, workflowName: wf.name };
+    },
+    listScheduledWorkflows: (spaceId) => {
+      const store = getWorkflowStore(spaceId);
+      return store
+        .listSummaries()
+        .filter((summary) =>
+          summary.workflow.nodes.some(
+            (node) => node.kind === "trigger" && node.config.triggerType === "schedule",
+          ),
+        );
     },
     close: () => {
       collabClosed = true;

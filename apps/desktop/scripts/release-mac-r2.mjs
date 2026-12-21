@@ -50,6 +50,21 @@ function run(cmd, cmdArgs, options = {}) {
   });
 }
 
+const SEMVER_RE = /^(\d+)\.(\d+)\.(\d+)$/;
+
+function compareSemver(a, b) {
+  const ma = typeof a === "string" ? SEMVER_RE.exec(a.trim()) : null;
+  const mb = typeof b === "string" ? SEMVER_RE.exec(b.trim()) : null;
+  if (!ma || !mb) return null;
+  for (let i = 1; i <= 3; i++) {
+    const na = Number(ma[i]);
+    const nb = Number(mb[i]);
+    if (na < nb) return -1;
+    if (na > nb) return 1;
+  }
+  return 0;
+}
+
 function log(message) {
   process.stdout.write(`\n==> ${message}\n`);
 }
@@ -222,6 +237,33 @@ function syncHomebrewTap(version) {
   }
 }
 
+async function pruneStaleHotUpdateManifest(version) {
+  const hotManifestUrl = `${feedUrl}/hot-update-mac.json?t=${Date.now()}`;
+  const response = await fetch(hotManifestUrl);
+  if (response.status === 404) {
+    process.stdout.write("No live hot-update-mac.json to prune.\n");
+    return;
+  }
+  if (!response.ok) {
+    throw new Error(`Failed to inspect live hot-update-mac.json: HTTP ${response.status}`);
+  }
+  const liveHot = await response.json();
+  const cmp = compareSemver(liveHot?.version, version);
+  if (cmp === null || cmp < 0) {
+    log(
+      `Pruning stale hot-update-mac.json (live: ${String(liveHot?.version ?? "invalid")}, shell: ${version})`,
+    );
+    run("rclone", ["deletefile", `${r2Dest}/hot-update-mac.json`]);
+    const verifyDeleted = await fetch(`${feedUrl}/hot-update-mac.json?t=${Date.now()}`);
+    if (verifyDeleted.status !== 404) {
+      throw new Error(
+        `Expected deleted hot-update-mac.json to return HTTP 404, got ${verifyDeleted.status}`,
+      );
+    }
+    process.stdout.write("Stale hot-update-mac.json deleted and verified HTTP 404.\n");
+  }
+}
+
 async function uploadToR2(version, latestMacPath) {
   const assets = collectUploadFiles(version);
   log(`Uploading ${assets.length} artifact(s) in parallel to ${r2Dest}`);
@@ -257,6 +299,7 @@ async function uploadToR2(version, latestMacPath) {
     throw new Error(`Live feed version mismatch: expected ${version}, got ${liveYaml?.version}`);
   }
   process.stdout.write(`Live feed verified: v${liveYaml.version} -> ${feedUrl}/latest-mac.yml\n`);
+  await pruneStaleHotUpdateManifest(version);
 }
 
 async function main() {

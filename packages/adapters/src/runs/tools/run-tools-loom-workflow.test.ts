@@ -120,7 +120,9 @@ describe("loom workflow tools", () => {
 
     const detail = await runTool("loom_workflow", ctx, { action: "get", workflow_id: simpleWf.id });
     expect(detail.ok).toBe(true);
-    const detailNodes = (detail.workflow as { nodes: Array<{ id: string; config?: Record<string, unknown> }> }).nodes;
+    const detailNodes = (
+      detail.workflow as { nodes: Array<{ id: string; config?: Record<string, unknown> }> }
+    ).nodes;
     expect(detailNodes).toHaveLength(2);
     expect(detailNodes[0]?.config?.triggerType).toBe("manual");
 
@@ -176,7 +178,11 @@ describe("loom workflow tools", () => {
           id: "n-trig",
           kind: "trigger",
           title: "需求入口",
-          config: { triggerType: "manual", defaultInput: "秋季新品手冲咖啡", includeCanvasContext: true },
+          config: {
+            triggerType: "manual",
+            defaultInput: "秋季新品手冲咖啡",
+            includeCanvasContext: true,
+          },
         },
         {
           id: "n-llm",
@@ -241,7 +247,12 @@ describe("loom workflow tools", () => {
       workflow_id: wf.id,
       name: "AI 搭建的新品策划流 v2",
       nodes: [
-        { id: "n-trig", kind: "trigger", title: "入口", config: { triggerType: "schedule", scheduleFreq: "每天", scheduleTime: "09:00" } },
+        {
+          id: "n-trig",
+          kind: "trigger",
+          title: "入口",
+          config: { triggerType: "schedule", scheduleFreq: "每天", scheduleTime: "09:00" },
+        },
         { id: "n-appr", kind: "approval", title: "人工拍板", config: { mode: "ai" } },
       ],
       edges: [{ source: "n-trig", target: "n-appr" }],
@@ -262,7 +273,15 @@ describe("loom workflow tools", () => {
     expect(caps.action).toBe("capabilities");
     const catalog = caps.nodeCatalog as Array<{ kind: string }>;
     expect(catalog.map((c) => c.kind)).toEqual(
-      expect.arrayContaining(["trigger", "asset", "llm", "condition", "approval", "artifact", "notify"]),
+      expect.arrayContaining([
+        "trigger",
+        "asset",
+        "llm",
+        "condition",
+        "approval",
+        "artifact",
+        "notify",
+      ]),
     );
     expect(Array.isArray(caps.notificationChannels)).toBe(true);
     expect(caps.librarySummary).toBeTruthy();
@@ -272,9 +291,24 @@ describe("loom workflow tools", () => {
       action: "save",
       name: "主视觉海报流",
       nodes: [
-        { id: "n-trig", kind: "trigger", title: "入口", config: { triggerType: "manual", defaultInput: "新品发布" } },
-        { id: "n-llm", kind: "llm", title: "创意策划", config: { executionMode: "model", model: "gpt-4o", prompt: "策划：{{input}}" } },
-        { id: "n-img", kind: "artifact", title: "生成海报", config: { kind: "image", aspect: "3:4", prompt: "{{input}}" } },
+        {
+          id: "n-trig",
+          kind: "trigger",
+          title: "入口",
+          config: { triggerType: "manual", defaultInput: "新品发布" },
+        },
+        {
+          id: "n-llm",
+          kind: "llm",
+          title: "创意策划",
+          config: { executionMode: "model", model: "gpt-4o", prompt: "策划：{{input}}" },
+        },
+        {
+          id: "n-img",
+          kind: "artifact",
+          title: "生成海报",
+          config: { kind: "image", aspect: "3:4", prompt: "{{input}}" },
+        },
       ],
       edges: [
         { source: "n-trig", target: "n-llm" },
@@ -291,9 +325,7 @@ describe("loom workflow tools", () => {
       patch_nodes: [
         { id: "n-llm", title: "资深创意策划", config: { prompt: "深度策划：{{input}}" } },
       ],
-      add_nodes: [
-        { id: "n-appr", kind: "approval", title: "风格拍板", config: { mode: "ai" } },
-      ],
+      add_nodes: [{ id: "n-appr", kind: "approval", title: "风格拍板", config: { mode: "ai" } }],
       remove_edge_ids: ["n-llm->n-img"],
       add_edges: [
         { source: "n-llm", target: "n-appr" },
@@ -338,6 +370,34 @@ describe("loom workflow tools", () => {
     const missing = await runTool("loom_workflow", ctx, { action: "get", workflow_id: dupId });
     expect(missing.error).toContain("Workflow not found");
   });
+
+  it("distills active canvas cards via loom_workflow(distill_from_canvas) with 1:1 cardIdByNodeId", async () => {
+    const dataDir = makeDataDir();
+    const ctx = fakeContext(dataDir);
+    // Seed a real canvas card via loom_canvas
+    const cardRes = await runTool("loom_canvas", ctx, {
+      action: "upsert_card",
+      kind: "document",
+      title: "主视觉创意说明",
+      content: "极简雾白咖啡杯棚拍方案",
+    });
+    expect(cardRes.ok).toBe(true);
+
+    const distilled = await runTool("loom_workflow", ctx, {
+      action: "distill_from_canvas",
+      name: "工具蒸馏画布测试流",
+      parameterize: false,
+      save: true,
+    });
+    expect(distilled.ok).toBe(true);
+    expect(distilled.action).toBe("distilled");
+    expect(distilled.saved).toBe(true);
+    expect(distilled.source).toBe("canvas");
+    expect((distilled.workflow as { name: string }).name).toBe("工具蒸馏画布测试流");
+    expect(
+      Object.keys((distilled.cardIdByNodeId as Record<string, string>) ?? {}).length,
+    ).toBeGreaterThanOrEqual(1);
+  });
 });
 
 describe("deferred Step 2 loom tools bridge", () => {
@@ -346,12 +406,7 @@ describe("deferred Step 2 loom tools bridge", () => {
     const listedNames = new Set(listed.map((tool) => tool.name));
     const deferredNames = new Set(deferred.map((tool) => tool.name));
 
-    const expectedDeferred = [
-      "loom_doc",
-      "loom_storyboard",
-      "loom_clip",
-      "loom_skills",
-    ];
+    const expectedDeferred = ["loom_doc", "loom_clip", "loom_skills"];
 
     for (const name of expectedDeferred) {
       expect(deferredNames.has(name)).toBe(true);

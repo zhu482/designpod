@@ -23,6 +23,7 @@ import {
   createConnectorRuntime,
   createDeadJobPruner,
   createLifecycleEmailSender,
+  createLoomSpeechBridge,
   createMediaGenerationProvider,
   createMeetingServices,
   createPaymentWalletProvider,
@@ -52,6 +53,7 @@ import {
   RunWorkerHost,
   registerLoomCanvasChangePublisher,
   registerLoomMediaCredentialResolver,
+  registerLoomSpeechBridge,
   resolveInheritedMediaCredentials,
   resolvePiSessionRoot,
   resolveSandboxProvider,
@@ -125,6 +127,15 @@ async function main() {
   const env = runRuntimeEnvFromProcess(process.env);
   registerLoomMediaCredentialResolver(env.dataDir, () =>
     resolveInheritedMediaCredentials(prisma, secrets, env.dataDir),
+  );
+  registerLoomSpeechBridge(
+    env.dataDir,
+    createLoomSpeechBridge({
+      prisma,
+      secrets,
+      dataDir: env.dataDir,
+      allowPrivateEndpoint: env.mcpAllowPrivateEndpoint,
+    }),
   );
   registerLoomCanvasChangePublisher(env.dataDir, (event) => {
     void realtime.publish(LOOM_CANVAS_REVISION_TOPIC, JSON.stringify(event)).catch(() => undefined);

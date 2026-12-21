@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import React, { act } from "react";
+import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -163,5 +163,167 @@ describe("CanvasProvider save-error visibility and beforeunload protection", () 
       height: 400,
       projectFilePath: "outputs/pages/final.html",
     });
+  });
+
+  it("retries a single transient 502 blip silently without flashing the banner, then surfaces on consecutive failures", async () => {
+    let patchAttempts = 0;
+    let failCount = 1;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (method === "GET" && url.includes("/canvas/state")) {
+        return new Response(
+          JSON.stringify({ ok: true, state: { testTitle: "initial" }, revision: 1 }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (method === "PATCH" && url.includes("/canvas/state")) {
+        patchAttempts += 1;
+        if (patchAttempts <= failCount) {
+          return new Response("Bad Gateway", { status: 502 });
+        }
+        return new Response(
+          JSON.stringify({ ok: true, state: { testTitle: "initial-edited" }, revision: 2 }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({ ok: true, revision: 1 }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    await act(async () => {
+      root.render(
+        <CanvasCompatProvider requestContext={{ agentId: "agent-1", projectId: "proj-1" }}>
+          <TestCanvasEditor />
+        </CanvasCompatProvider>,
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const mutateBtn = container.querySelector('[data-testid="mutate-btn"]') as HTMLButtonElement;
+    await act(async () => {
+      mutateBtn.click();
+    });
+    // Flush via beforeunload -> 1st PATCH returns 502 (transient) -> banner stays hidden!
+    await act(async () => {
+      window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(patchAttempts).toBe(1);
+    expect(container.querySelector('[data-testid="canvas-save-error-banner"]')).toBeNull();
+
+    // Trigger a 2nd consecutive 502 failure -> banner MUST appear now.
+    failCount = 2;
+    await act(async () => {
+      window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(patchAttempts).toBe(2);
+    expect(container.querySelector('[data-testid="canvas-save-error-banner"]')).not.toBeNull();
+
+    // 3rd attempt succeeds -> banner clears cleanly.
+    const retryBtn = container.querySelector(
+      '[data-testid="canvas-save-error-banner"] button',
+    ) as HTMLButtonElement;
+    await act(async () => {
+      retryBtn.click();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(patchAttempts).toBe(3);
+    expect(container.querySelector('[data-testid="canvas-save-error-banner"]')).toBeNull();
+  });
+
+  it("carries the earlier baseValue forward when a newer edit arrives during a failed PATCH", async () => {
+    const patchBodies: Array<{ base: Record<string, unknown>; changes: Record<string, unknown> }> =
+      [];
+    let resolveFirstPatch!: (resp: Response) => void;
+    let attempt = 0;
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (method === "GET" && url.includes("/canvas/state")) {
+        return new Response(
+          JSON.stringify({ ok: true, state: { testTitle: "initial" }, revision: 1 }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (method === "PATCH" && url.includes("/canvas/state")) {
+        attempt += 1;
+        const parsed = JSON.parse(String(init?.body ?? "{}")) as {
+          base: Record<string, unknown>;
+          changes: Record<string, unknown>;
+        };
+        patchBodies.push(parsed);
+        if (attempt === 1) {
+          return new Promise<Response>((resolve) => {
+            resolveFirstPatch = resolve;
+          });
+        }
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            state: { testTitle: parsed.changes.testTitle },
+            revision: 2,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({ ok: true, revision: 1 }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    await act(async () => {
+      root.render(
+        <CanvasCompatProvider requestContext={{ agentId: "agent-1", projectId: "proj-1" }}>
+          <TestCanvasEditor />
+        </CanvasCompatProvider>,
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const mutateBtn = container.querySelector('[data-testid="mutate-btn"]') as HTMLButtonElement;
+    // First edit -> start PATCH #1 (held open)
+    await act(async () => {
+      mutateBtn.click();
+    });
+    await act(async () => {
+      window.dispatchEvent(new Event("pagehide"));
+      await Promise.resolve();
+    });
+    expect(attempt).toBe(1);
+
+    // Second edit while PATCH #1 is still in flight
+    await act(async () => {
+      mutateBtn.click();
+    });
+
+    // Fail PATCH #1 with 500 -> retry must carry original base "initial" (not "initial-edited")
+    await act(async () => {
+      resolveFirstPatch(new Response(JSON.stringify({ error: "transient" }), { status: 500 }));
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    const retryBtn = container.querySelector(
+      '[data-testid="canvas-save-error-banner"] button',
+    ) as HTMLButtonElement;
+    await act(async () => {
+      retryBtn.click();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    expect(patchBodies).toHaveLength(2);
+    expect(patchBodies[1]?.base.testTitle).toBe("initial");
+    expect(patchBodies[1]?.changes.testTitle).toBe("initial-edited-edited");
   });
 });

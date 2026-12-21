@@ -52,6 +52,7 @@ import {
   removeClip,
   rippleRemoveClip,
   splitClip,
+  syncTimelineWithLinkedAttachments,
   timelineDuration,
 } from "./clip-timeline";
 import { ImageReferenceResourcePicker } from "./ImageReferenceResourcePicker";
@@ -89,8 +90,10 @@ export const ClipCanvasNode = React.memo(function ClipCanvasNode({
   };
   const clipUiHost = useCanvasUiHost();
   const [busy, setBusy] = React.useState(false);
+  const [bakingHtmlCount, setBakingHtmlCount] = React.useState(0);
   const [, refreshHistory] = React.useReducer((value) => value + 1, 0);
   const probedPathsRef = React.useRef(new Set<string>());
+  const inflightHtmlBakeRef = React.useRef(new Map<string, AbortController>());
   const timelineRef = React.useRef(timeline);
   timelineRef.current = timeline;
   const visibleTimeline = draft || timeline;
@@ -191,42 +194,177 @@ export const ClipCanvasNode = React.memo(function ClipCanvasNode({
       data.onPatch(item.id, { height: contentHeight });
   }, [contentHeight, data, item.height, item.id]);
 
+  // 1) Live source-card sync: hot-swap media clips in place when upstream cards update versions.
   React.useEffect(() => {
-    const supported = (item.linkedAttachments || [])
+    const linked = item.linkedAttachments || [];
+    const mediaInputs = linked
+      .filter((attachment) => !attachment.validationError && Boolean(attachment.path))
       .map((attachment) => ({ attachment, kind: mediaKind(attachment.mimeType) }))
       .filter((entry): entry is { attachment: CanvasLinkedAttachment; kind: CanvasClipMediaKind } =>
         Boolean(entry.kind),
-      );
-    const connectedKeys = new Set(
-      supported.map(({ attachment }) => `${attachment.sourceNodeId}:${attachment.path}`),
-    );
-    let next = {
-      ...timeline,
-      clips: timeline.clips.filter(
-        (clip) => !clip.sourceNodeId || connectedKeys.has(`${clip.sourceNodeId}:${clip.path}`),
-      ),
-    };
-    let changed = next.clips.length !== timeline.clips.length;
-    for (const { attachment, kind } of supported) {
-      if (
-        next.clips.some(
-          (clip) => clip.sourceNodeId === attachment.sourceNodeId && clip.path === attachment.path,
-        )
       )
-        continue;
-      next = appendClip(next, {
-        id: uid(),
+      .map(({ attachment, kind }) => ({
         kind,
         name: attachment.name,
         path: attachment.path,
         mimeType: attachment.mimeType,
         sourceNodeId: attachment.sourceNodeId,
-        duration: kind === "image" ? CLIP_DEFAULT_IMAGE_DURATION : CLIP_DEFAULT_MEDIA_DURATION,
-      });
-      changed = true;
+        ...(attachment.sourceMemberId ? { sourceMemberId: attachment.sourceMemberId } : {}),
+      }));
+    const connectedHtmlSourceIds = new Set(
+      linked
+        .filter(
+          (attachment) =>
+            !attachment.validationError &&
+            Boolean(attachment.path) &&
+            (attachment.mimeType === "text/html" || /\.html?$/i.test(attachment.path)),
+        )
+        .map((attachment) => attachment.sourceMemberId || attachment.sourceNodeId),
+    );
+    const { timeline: synced, changed } = syncTimelineWithLinkedAttachments(
+      timelineRef.current,
+      mediaInputs,
+      {
+        connectedHtmlSourceIds,
+        createId: uid,
+      },
+    );
+    if (changed) commit(synced);
+  }, [item.linkedAttachments, commit]);
+
+  // 2) Live webpage/HTML auto-bake: render wired .html cards into frame-accurate video clips and hot-swap on edit.
+  React.useEffect(() => {
+    const htmlAttachments = (item.linkedAttachments || []).filter(
+      (attachment) =>
+        !attachment.validationError &&
+        Boolean(attachment.path) &&
+        (attachment.mimeType === "text/html" || /\.html?$/i.test(attachment.path)),
+    );
+    const activeKeys = new Set<string>();
+    for (const attachment of htmlAttachments) {
+      const syncKey = attachment.sourceMemberId || attachment.sourceNodeId;
+      const signature = `${attachment.path}::${attachment.sourceUpdatedAt ?? ""}`;
+      const bakeKey = `${syncKey}::${signature}`;
+      activeKeys.add(bakeKey);
+
+      const existing = timelineRef.current.clips.find(
+        (clip) =>
+          (clip.sourceMemberId || clip.sourceNodeId) === syncKey && Boolean(clip.sourceHtmlPath),
+      );
+      if (existing && existing.bakedSourceSignature === signature) continue;
+      if (inflightHtmlBakeRef.current.has(bakeKey)) continue;
+
+      const controller = new AbortController();
+      inflightHtmlBakeRef.current.set(bakeKey, controller);
+      setBakingHtmlCount(inflightHtmlBakeRef.current.size);
+      setMessage(
+        isZh
+          ? `正在渲染网页动效：${attachment.name}…`
+          : `Baking webpage motion: ${attachment.name}…`,
+      );
+
+      void projectFetch("/video/bake-html", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          htmlPath: attachment.path,
+          durationSec: existing?.duration || 4,
+          width: timelineRef.current.width || 1280,
+          height: timelineRef.current.height || 720,
+          fps: 30,
+        }),
+        signal: controller.signal,
+      })
+        .then(async (res) => {
+          const payload = (await res.json().catch(() => null)) as {
+            ok?: boolean;
+            outputPath?: string;
+            mimeType?: string;
+            durationSec?: number;
+            error?: string | { message?: string };
+          } | null;
+          if (!res.ok || !payload?.ok || !payload.outputPath) {
+            const errMsg =
+              typeof payload?.error === "string"
+                ? payload.error
+                : payload?.error?.message || `HTTP ${res.status}`;
+            throw new Error(errMsg);
+          }
+          if (controller.signal.aborted) return;
+          const current = timelineRef.current;
+          const hasMatching = current.clips.some(
+            (clip) => (clip.sourceMemberId || clip.sourceNodeId) === syncKey,
+          );
+          const nextDuration = Math.max(CLIP_MIN_DURATION, payload.durationSec || 4);
+          const nextTimeline = hasMatching
+            ? {
+                ...current,
+                clips: current.clips.map((clip) =>
+                  (clip.sourceMemberId || clip.sourceNodeId) === syncKey
+                    ? {
+                        ...clip,
+                        kind: "video" as const,
+                        name: attachment.name,
+                        path: payload.outputPath!,
+                        mimeType: payload.mimeType || "video/mp4",
+                        sourceNodeId: attachment.sourceNodeId,
+                        ...(attachment.sourceMemberId
+                          ? { sourceMemberId: attachment.sourceMemberId }
+                          : {}),
+                        sourceHtmlPath: attachment.path,
+                        bakedSourceSignature: signature,
+                        sourceDuration: nextDuration,
+                      }
+                    : clip,
+                ),
+              }
+            : appendClip(current, {
+                id: uid(),
+                kind: "video",
+                name: attachment.name,
+                path: payload.outputPath,
+                mimeType: payload.mimeType || "video/mp4",
+                sourceNodeId: attachment.sourceNodeId,
+                ...(attachment.sourceMemberId ? { sourceMemberId: attachment.sourceMemberId } : {}),
+                sourceHtmlPath: attachment.path,
+                bakedSourceSignature: signature,
+                duration: nextDuration,
+                sourceDuration: nextDuration,
+              });
+          commit(nextTimeline);
+        })
+        .catch((err) => {
+          if (controller.signal.aborted) return;
+          const reason = err instanceof Error ? err.message : String(err);
+          setMessage(
+            isZh ? `网页动效渲染失败：${reason}` : `Failed to bake webpage motion: ${reason}`,
+          );
+        })
+        .finally(() => {
+          inflightHtmlBakeRef.current.delete(bakeKey);
+          setBakingHtmlCount(inflightHtmlBakeRef.current.size);
+        });
     }
-    if (changed) commit(next);
-  }, [item.linkedAttachments]);
+
+    // Abort stale bakes whose HTML source was disconnected or superseded by a newer edit.
+    for (const [key, ctrl] of inflightHtmlBakeRef.current.entries()) {
+      if (!activeKeys.has(key)) {
+        ctrl.abort();
+        inflightHtmlBakeRef.current.delete(key);
+      }
+    }
+    setBakingHtmlCount(inflightHtmlBakeRef.current.size);
+  }, [item.linkedAttachments, commit, isZh]);
+
+  React.useEffect(
+    () => () => {
+      for (const ctrl of inflightHtmlBakeRef.current.values()) {
+        ctrl.abort();
+      }
+      inflightHtmlBakeRef.current.clear();
+    },
+    [],
+  );
 
   React.useEffect(() => {
     const pending = timeline.clips.filter(
@@ -905,12 +1043,16 @@ export const ClipCanvasNode = React.memo(function ClipCanvasNode({
         onUseLibrary={(files) => addFiles(files)}
         onUpload={(files) => addFiles(Array.from(files || []))}
       />
-      {running ? (
+      {running || (bakingHtmlCount > 0 && visibleTimeline.clips.length === 0) ? (
         <CanvasGeneratingWave
           variant={visibleTimeline.clips.length > 0 ? "revise" : "create"}
           label={
-            (item.generation as { detail?: string } | undefined)?.detail ||
-            (isZh ? "正在整理剪辑工程…" : "Preparing timeline…")
+            bakingHtmlCount > 0 && !running
+              ? isZh
+                ? "正在将网页动效渲染为视频片段…"
+                : "Baking webpage motion into video…"
+              : (item.generation as { detail?: string } | undefined)?.detail ||
+                (isZh ? "正在整理剪辑工程…" : "Preparing timeline…")
           }
         />
       ) : item.generation?.status === "failed" ? (

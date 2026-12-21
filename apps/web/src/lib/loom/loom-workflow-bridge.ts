@@ -11,6 +11,7 @@ import type {
   LoomWorkflowSummary,
 } from "@designpod/canvas-contracts/workflow-graph";
 import type {
+  LoomCanvasWorkflowActiveChatRun,
   LoomCanvasWorkflowBridge,
   LoomCanvasWorkflowDetail,
   LoomCanvasWorkflowGraph,
@@ -619,6 +620,28 @@ export function createLoomWorkflowBridge(options: {
       return workflows.map(loomWorkflowSummaryToCanvasSummary);
     },
 
+    async listActiveChatRuns() {
+      const { workflows } = await loomWorkflowsApi.list();
+      const matches: LoomCanvasWorkflowActiveChatRun[] = [];
+      for (const s of workflows) {
+        workflowDefCache.set(s.workflow.id, s.workflow);
+        const run = s.latestRun;
+        if (run?.origin?.kind !== "chat") continue;
+        const runBotId = run.origin.botId?.trim() || run.agentId?.trim();
+        if (runBotId && runBotId !== agentId) continue;
+        if (run.projectId && projectId && run.projectId !== projectId) continue;
+        matches.push({
+          workflowId: s.workflow.id,
+          workflowTitle: s.workflow.name,
+          runId: run.id,
+          status: mapRunStatus(run.status),
+          startedAtMs: run.startedAt,
+          ...(run.triggerInput?.trim() ? { triggerInput: run.triggerInput.trim() } : {}),
+        });
+      }
+      return matches.sort((a, b) => b.startedAtMs - a.startedAtMs);
+    },
+
     async getWorkflow(workflowId) {
       try {
         const { workflow, runs } = await loomWorkflowsApi.get(workflowId);
@@ -637,9 +660,64 @@ export function createLoomWorkflowBridge(options: {
       return { id: workflow.id, title: workflow.name };
     },
 
-    async startRun({ workflowId, payload, fromNodeId }) {
+    async distillFromCanvas({ canvasState, title, parameterize = true }) {
+      const res = await loomWorkflowsApi.distill({
+        source: "canvas",
+        canvasState,
+        agentId,
+        ...(projectId ? { projectId } : {}),
+        ...(title ? { name: title } : {}),
+        parameterize,
+        save: true,
+      });
+      if (!res.workflow) {
+        throw new Error(t`Failed to distill workflow from selected canvas cards.`);
+      }
+      workflowDefCache.set(res.workflow.id, res.workflow);
+      emitLoomWorkflowsChanged(res.workflow.id);
+      return {
+        detail: loomWorkflowToCanvasDetail(res.workflow, null),
+        cardIdByNodeId: res.cardIdByNodeId ?? {},
+        parameterized: res.parameterized,
+        ...(res.warnings?.length ? { warnings: res.warnings } : {}),
+      };
+    },
+
+    async updateWorkflow({ workflowId, title, graph, expectedRevision }) {
+      const existing = await resolveWorkflowDef(workflowId);
+      const converted = canvasGraphToLoomWorkflowInput(
+        title?.trim() || existing?.name || t`Workflow`,
+        graph,
+      );
+      try {
+        const { workflow } = await loomWorkflowsApi.update(workflowId, {
+          ...(title?.trim() ? { name: title.trim() } : {}),
+          nodes: converted.nodes,
+          edges: converted.edges,
+          ...(expectedRevision !== undefined ? { expectedRevision } : {}),
+        });
+        workflowDefCache.set(workflow.id, workflow);
+        emitLoomWorkflowsChanged(workflow.id);
+        return { ok: true, detail: loomWorkflowToCanvasDetail(workflow, null) };
+      } catch (err) {
+        const status =
+          err && typeof err === "object" && "status" in err
+            ? (err as { status?: unknown }).status
+            : undefined;
+        if (status === 409) {
+          workflowDefCache.delete(workflowId);
+          const latest = await this.getWorkflow(workflowId);
+          return { ok: false, conflict: true, latest };
+        }
+        throw err;
+      }
+    },
+
+    async startRun({ workflowId, payload, imagePaths, fromNodeId }) {
+      const cleanImagePaths = (imagePaths ?? []).map((p) => p.trim()).filter(Boolean);
       const { run } = await loomWorkflowsApi.startRun(workflowId, {
         ...(payload !== undefined ? { triggerInput: payload } : {}),
+        ...(cleanImagePaths.length > 0 ? { imagePaths: cleanImagePaths } : {}),
         agentId,
         ...(projectId ? { projectId } : {}),
         ...(fromNodeId ? { fromNodeId } : {}),
@@ -760,6 +838,16 @@ export function createLoomWorkflowBridge(options: {
             }
           : undefined,
       });
+    },
+
+    notifyWorkflowSynced(kind, title) {
+      if (kind === "pulled") {
+        toast.success(t`Synced latest updates from "${title}"`);
+      } else if (kind === "pushed") {
+        toast.success(t`Saved canvas changes back to "${title}"`);
+      } else {
+        toast.error(t`"${title}" was updated elsewhere. Choose which version to keep.`);
+      }
     },
   };
 }

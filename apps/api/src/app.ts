@@ -38,6 +38,7 @@ import {
   createConnectorRuntime,
   createDubPartnerProgram,
   createLifecycleEmailSender,
+  createLoomSpeechBridge,
   createMediaGenerationProvider,
   createMeetingServices,
   createPaymentWalletProvider,
@@ -63,6 +64,7 @@ import {
   RunJobPublisher,
   RunStarter,
   registerLoomMediaCredentialResolver,
+  registerLoomSpeechBridge,
   resolveDeploymentModel,
   resolveInheritedMediaCredentials,
   runOneShotModelPrompt,
@@ -362,6 +364,15 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
   const home = createAgentHomeStore(env.dataDir, prisma, process.env, env.workspaceSaveLimits);
   registerLoomMediaCredentialResolver(env.dataDir, () =>
     resolveInheritedMediaCredentials(prisma, secrets, env.dataDir),
+  );
+  registerLoomSpeechBridge(
+    env.dataDir,
+    createLoomSpeechBridge({
+      prisma,
+      secrets,
+      dataDir: env.dataDir,
+      allowPrivateEndpoint: env.mcpAllowPrivateEndpoint,
+    }),
   );
   void home.removeStaleStaging().catch((error) => getLogger().error("home staging cleanup", error));
   const artifacts = createArtifactStore(env.dataDir, prisma);
@@ -712,6 +723,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
   if (!process.env.VITEST && process.env.NODE_ENV !== "test") {
     cliManager.warmUp();
   }
+  let startLoomWorkflowRun: RouterDeps["startWorkflowRun"];
   const routerDeps: RouterDeps = {
     organizationLoginBrowser: await organizationLoginBrowser(env.encryptionKey),
     // The server's own screen is independent of a routine's paired-computer approval.
@@ -787,6 +799,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     },
     env: routerEnv(env),
     resolveInviteOrigin: () => localShare.activeOrigin(),
+    startWorkflowRun: (input) => startLoomWorkflowRun?.(input) ?? null,
   };
   const router = createRouter(routerDeps);
   const app = new Hono();
@@ -1064,6 +1077,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     mediaReady: loomHandles.mediaReady,
     inspirationService: loomHandles.inspirationService,
   });
+  startLoomWorkflowRun = loomHandles.startWorkflowRun;
   mountRoutineExtrasRoutes(app, {
     prisma,
     events,
@@ -1073,6 +1087,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     publishedInboundOrigin: env.publishedInboundOrigin,
     sessionActor,
     startWorkflowRun: loomHandles.startWorkflowRun,
+    listScheduledWorkflows: loomHandles.listScheduledWorkflows,
     runLlmPrompt: async (scope, prompt, imagePaths) => {
       const model = await runAsTenant(scope, () => executor.resolveModel(scope));
       return runOneShotModelPrompt(model, { prompt, imagePaths, runtime, scope });

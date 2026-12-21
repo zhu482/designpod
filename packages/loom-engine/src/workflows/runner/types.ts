@@ -26,6 +26,35 @@ export type LoomWorkflowArtifactModality =
   | "webpage"
   | "slides";
 
+export interface LoomWorkflowCanvasCardInfo {
+  readonly id: string;
+  readonly kind: string;
+  readonly title: string;
+  readonly text?: string | undefined;
+  readonly imagePath?: string | undefined;
+  readonly filePath?: string | undefined;
+}
+
+export type LoomWorkflowRunEvent =
+  | {
+      readonly type: "waiting_approval";
+      readonly run: LoomWorkflowRun;
+      readonly workflow: LoomWorkflowDefinition;
+      readonly node: LoomWorkflowNode;
+      readonly stepRun: LoomWorkflowStepRun;
+    }
+  | {
+      readonly type: "completed";
+      readonly run: LoomWorkflowRun;
+      readonly workflow: LoomWorkflowDefinition;
+    }
+  | {
+      readonly type: "failed";
+      readonly run: LoomWorkflowRun;
+      readonly workflow: LoomWorkflowDefinition;
+      readonly error?: string | undefined;
+    };
+
 export interface LoomWorkflowRunnerDeps {
   readonly store: LoomWorkflowStore;
   readonly runLlmPrompt: (
@@ -46,6 +75,13 @@ export interface LoomWorkflowRunnerDeps {
     projectId?: string;
     signal?: AbortSignal | undefined;
   }) => Promise<string | null>;
+  /** Resolves explicit canvas card IDs passed at run start into text and/or image paths. */
+  readonly readCanvasCards?: (input: {
+    agentId: string;
+    projectId?: string;
+    cardIds: readonly string[];
+    signal?: AbortSignal | undefined;
+  }) => Promise<readonly LoomWorkflowCanvasCardInfo[]>;
   readonly generateMedia?: (input: {
     agentId: string;
     surface: "image" | "video";
@@ -63,6 +99,9 @@ export interface LoomWorkflowRunnerDeps {
   readonly saveArtifactToCanvas?: (input: {
     agentId: string;
     projectId?: string;
+    workflowId?: string;
+    runId?: string;
+    nodeId?: string;
     title: string;
     content?: string;
     imagePath?: string;
@@ -122,6 +161,10 @@ export interface LoomWorkflowRunnerDeps {
   readonly getDisabledSkillsForAgent?: (agentId: string) => ReadonlySet<string>;
   /** Optional callback invoked when a run is cancelled so hosts can fan out cross-process aborts. */
   readonly onRunCancelled?: (runId: string) => void;
+  /** Optional hook invoked after every persisted run state mutation so live canvases stay in sync. */
+  readonly onRunUpdated?: (run: LoomWorkflowRun) => void;
+  /** Optional lifecycle hook invoked after waiting_approval / completed / failed transitions commit. */
+  readonly onRunEvent?: (event: LoomWorkflowRunEvent) => void | Promise<void>;
   /** Optional concurrency cap for parallel ready nodes in one wave (default 4). */
   readonly maxParallelNodes?: number | undefined;
   readonly getLocale?: (() => string | null | undefined) | undefined;

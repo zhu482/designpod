@@ -80,9 +80,12 @@ async function loomListMediaModels(ctx: RunContext, call: ToolCall) {
   await mediaReady;
 
   try {
-    const [catalog, config] = await Promise.all([
+    const [catalog, config, speech] = await Promise.all([
       Promise.resolve(getLoomMediaModelsCatalog()),
       mediaService.getConfig(),
+      surface === "music" || surface === "all"
+        ? mediaService.getSpeechCapabilities()
+        : Promise.resolve(undefined),
     ]);
     const isProviderReady = (providerId: string): boolean =>
       isLoomMediaProviderReady(config, providerId);
@@ -216,6 +219,7 @@ async function loomListMediaModels(ctx: RunContext, call: ToolCall) {
         provider: m.provider,
         caps: m.caps,
       })),
+      ...(speech ? { speech } : {}),
       aspects: catalog.aspects,
       resolutions: catalog.resolutions,
       videoLengthsSec: catalog.videoLengthsSec ?? [3, 5, 8, 10, 15],
@@ -331,7 +335,27 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
   }
   const pre = await claimPrecreatedCanvasCard(ctx, call.executionId);
   const mediaKind: "image" | "video" | "music" =
-    call.args.kind === "music" ? "music" : call.args.kind === "video" ? "video" : "image";
+    call.args.kind === "music" || call.args.kind === "audio"
+      ? "music"
+      : call.args.kind === "video"
+        ? "video"
+        : "image";
+  const audioMode =
+    mediaKind === "music"
+      ? call.args.audio_mode === "sfx" || call.args.audio_mode === "speech"
+        ? call.args.audio_mode
+        : "music"
+      : undefined;
+  const voiceId =
+    mediaKind === "music" && typeof call.args.voice_id === "string" && call.args.voice_id.trim()
+      ? call.args.voice_id.trim()
+      : undefined;
+  const voiceInstruction =
+    mediaKind === "music" &&
+    typeof call.args.voice_instruction === "string" &&
+    call.args.voice_instruction.trim()
+      ? call.args.voice_instruction.trim()
+      : undefined;
   const kind: "image" | "video" | "audio" =
     mediaKind === "video" ? "video" : mediaKind === "music" ? "audio" : "image";
   const prompt = typeof call.args.prompt === "string" ? call.args.prompt.trim() : "";
@@ -592,6 +616,9 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
     const input: LoomMediaGenerateInput = {
       agentId: scoped.key,
       surface: mediaKind,
+      ...(audioMode ? { audioMode } : {}),
+      ...(voiceId ? { voiceId } : {}),
+      ...(voiceInstruction ? { voiceInstruction } : {}),
       prompt: effectivePrompt,
       ...(effectiveAspectRatio ? { aspect: effectiveAspectRatio } : {}),
       ...(typeof call.args.resolution === "string" && call.args.resolution.trim()
@@ -878,6 +905,8 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
       return call.finish({
         ok: true,
         task: { ...finalTask, agentId: scoped.agentId },
+        ...(finalTask.routeReason ? { routeReason: finalTask.routeReason } : {}),
+        ...(finalTask.routeSource ? { routeSource: finalTask.routeSource } : {}),
         ...(filePath ? { path: filePath } : {}),
         ...(canvasCard ? { canvasCard } : {}),
         ...(posterDirectorSummary ? { posterDirector: posterDirectorSummary } : {}),
@@ -892,6 +921,8 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
       pending: true,
       status: "generating",
       task: { ...task, agentId: scoped.agentId },
+      ...(task.routeReason ? { routeReason: task.routeReason } : {}),
+      ...(task.routeSource ? { routeSource: task.routeSource } : {}),
       ...(placeholderCardId && resolvedProjectId
         ? { canvasCard: { nodeId: placeholderCardId, projectId: resolvedProjectId } }
         : {}),

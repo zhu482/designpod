@@ -2,9 +2,6 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Api, Model, Models } from "@earendil-works/pi-ai";
-import { validateToolArguments } from "@earendil-works/pi-ai";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type {
   AdapterContext,
   AgentRunRequest,
@@ -13,6 +10,9 @@ import type {
 } from "@designpod/adapter-kit";
 import { abortableDelay, pollUntil } from "@designpod/core";
 import { bestEffort, getLogger } from "@designpod/logging";
+import type { Api, Model, Models } from "@earendil-works/pi-ai";
+import { validateToolArguments } from "@earendil-works/pi-ai";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { isTerminatingReplyResult, terminatingReplyText } from "../../approvals/approval-effect.js";
 import { cliEnv, privateFolder } from "../../cli-models/cli-process.js";
 import type { PersonalCliAccessCheck } from "../../cli-models/personal-access.js";
@@ -548,7 +548,7 @@ class TurnAborted extends Error {}
 
 const ACP_LOOM_DIRECTIVE = [
   "## Loom ACP Runtime Boundary",
-  "- Your working directory is an empty isolated folder. NEVER run built-in local coding/filesystem tools (`grep`, `glob`, `find`, `ls`, `bash`, `read_file`, `write`, `write_file`, `search_replace`) to search skills, specs, or Loom canvas files — all canvas cards and project files live ONLY in the `odb` MCP tools (`loom_canvas_query`, `loom_canvas`, `loom_webpage`, `loom_slides`, `loom_doc`, `loom_media`, `loom_library`, `loom_inspiration`, `loom_whiteboard`, `loom_workflow`, `loom_browser`, `loom_storyboard`, `loom_clip`).",
+  "- Your working directory is an empty isolated folder. NEVER run built-in local coding/filesystem tools (`grep`, `glob`, `find`, `ls`, `bash`, `read_file`, `write`, `write_file`, `search_replace`) to search skills, specs, or Loom canvas files — all canvas cards and project files live ONLY in the `odb` MCP tools (`loom_canvas_query`, `loom_canvas`, `loom_webpage`, `loom_slides`, `loom_doc`, `loom_media`, `loom_library`, `loom_inspiration`, `loom_whiteboard`, `loom_workflow`, `loom_browser`, `loom_clip`).",
   "- If `odb` MCP tools are behind a tool-search gate, query only the exact target tool name(s) in one search call and invoke them directly.",
 ].join("\n");
 
@@ -726,9 +726,7 @@ async function runAcpTurn(
     createHash("sha256").update(`${descriptor.id}\0${request.botId}`).digest("hex").slice(0, 24),
   );
   await mkdir(cwd, { recursive: true, mode: 0o700 });
-  const hasLoomTools = request.tools.some(
-    (tool) => tool.name === "loom_canvas",
-  );
+  const hasLoomTools = request.tools.some((tool) => tool.name === "loom_canvas");
   const baseInstructions = request.instructions || fallbackSystemPrompt(false);
   const instructionsText = hasLoomTools
     ? `${baseInstructions}\n\n${ACP_LOOM_DIRECTIVE}`

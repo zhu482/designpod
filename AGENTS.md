@@ -1,5 +1,15 @@
 # AGENTS.md
 
+## 项目最高优先级规则（前端改动审批与架构纪律）
+
+- **前端页面与交互修改必须先通知并获批**：凡涉及任何前端页面、布局、视觉样式、组件结构或用户可见交互的修改（含 Web / Desktop 渲染层 / Mobile），**动手改前端文件前必须先明确告知用户修改范围与实际影响，经用户明确允许后才能执行**；未经允许严禁擅自改动现有前端页面。
+- **代码质量与边界清晰**：代码边界一定要清晰，职责单一，代码写得要干净、易读、不留脏逻辑。
+- **全局架构思维，彻底杜绝打补丁**：所有改动必须从全局架构出发思考，**永远杜绝「打补丁」式局部凑合思路**，从根因与架构层一次收口。
+- **影响评估与不破坏现有能力**：修改前先评估上下游影响，改完必须验证确认对现有能力没有任何回归或破坏。
+- **基建复用与模块化打通**：优先复用现有基础设施、契约、存储与事件总线；能和现有体系打通的能力，必须从架构层面以模块化方式打通，不另起平行烟囱。
+
+---
+
 - This is a public repository: assume all tracked content and diffs are public. Never commit secrets, `.env` files, private URLs, personal/customer data, or real production data; use fake placeholders. Review `git status` and the staged diff before committing, and never force-add ignored files. If private data appears, stop and alert the maintainer.
 - DesignPod is one product across web, Electron desktop, and Expo mobile; Electron hosts the web UI. Put shared behavior, contracts, API logic, and reusable UI in packages. Keep only genuinely native navigation, storage, permissions, and interactions platform-specific. Core workflows must cover every applicable surface or degrade safely for an explicit reason.
 - Exact, the Rust version of DesignPod, is in alpha. Focus changes on the web app (including Electron) and the React Native app built with Expo, and update Exact only when explicitly required.

@@ -481,18 +481,6 @@ export function extractStreamingLoomCardDelta(
     };
   }
 
-  if (name === "loom_storyboard" && args.action === "create") {
-    const shots = Array.isArray(args.shots) ? args.shots.length : 0;
-    if (shots <= 0) return null;
-    return {
-      statusText: pickLoomText(
-        locale,
-        `正在规划第 ${shots} 个分镜镜头…`,
-        `Planning shot ${shots}…`,
-      ),
-    };
-  }
-
   return null;
 }
 
@@ -614,25 +602,6 @@ export function extractStreamableLoomCardPreview(
     };
   }
 
-  if (name === "loom_storyboard") {
-    if (args.action !== "create" || !isJsonStringPropClosed(rawJson, "action")) {
-      return null;
-    }
-    const ready =
-      isJsonStringPropClosed(rawJson, "title") ||
-      hasJsonPropStarted(rawJson, "shots") ||
-      hasJsonPropStarted(rawJson, "visual_style");
-    if (!ready) return null;
-    const title = trimmedString(args.title) ?? pickLoomText(locale, "分镜脚本", "Storyboard");
-    return {
-      kind: "storyboard",
-      title,
-      ...(cardId ? { cardId } : {}),
-      ...(projectId ? { projectId } : {}),
-      statusText: defaultGeneratingStatusText("storyboard", locale),
-    };
-  }
-
   if (name === "loom_webpage" || name === "loom_slides" || name === "loom_doc") {
     if (args.action !== "generate" || !isJsonStringPropClosed(rawJson, "action")) {
       return null;
@@ -672,7 +641,7 @@ export function extractStreamableLoomCardPreview(
         ? "video"
         : args.kind === "image"
           ? "image"
-          : args.kind === "music"
+          : args.kind === "music" || args.kind === "audio"
             ? "audio"
             : null;
     if (!mediaKind || !isJsonStringPropClosed(rawJson, "kind")) return null;

@@ -1,4 +1,6 @@
 import { buildPresentationScopedPrompt } from "@designpod/canvas-host/panels/presentation";
+import type { LoomTimelineDetailScope } from "@designpod/canvas-host/panels/storyboard";
+import { buildTimelineScopedPrompt } from "@designpod/canvas-host/panels/storyboard";
 import { buildWebPageScopedPrompt } from "@designpod/canvas-host/panels/webpage";
 import { onLoomCanvasEvent } from "@designpod/canvas-workbench/events";
 import type { AgentSkillCatalogEntry, Bot, Group, ThreadSnapshot } from "@designpod/contracts";
@@ -77,7 +79,7 @@ export interface CanvasDetailComposerSelection {
 }
 
 export interface CanvasDetailComposerScope {
-  kind: "webpage" | "presentation" | "document" | "reasoning";
+  kind: "webpage" | "presentation" | "document" | "reasoning" | "timeline";
   filePath: string;
   fileName: string;
   scopeLabel: string;
@@ -86,6 +88,7 @@ export interface CanvasDetailComposerScope {
   totalSlides?: number;
   slideTitle?: string;
   outline?: string;
+  timelineScope?: LoomTimelineDetailScope;
   selections: readonly CanvasDetailComposerSelection[];
   onRemoveSelection: (path: string) => void;
   onClearSelections: () => void;
@@ -706,35 +709,44 @@ export function ChatComposerArea({
                 "",
                 trimmed,
               ].join("\n")
-            : canvasDetailScope.kind === "reasoning"
-              ? [
-                  `[Active Whiteboard Detail: "${canvasDetailScope.fileName}" (path: ${canvasDetailScope.filePath})]`,
-                  "The user is currently viewing/editing this interactive whiteboard (`loom-whiteboard-v3`) inside the Whiteboard Detail editor. Any available toolset (search, library, design systems, image generation, files, skills, MCP) may be used as needed.",
-                  `When the user asks to inspect, draw, expand, reorganize, or edit this whiteboard, use \`loom_whiteboard\` targeting \`file_path: "${canvasDetailScope.filePath}"\`. Use \`action: "draw"\` with \`diagram: { type: "architecture" | "flow" | "tree", direction: "LR" | "TD", title, groups?, nodes?, edges?, root? }\` (or \`diagram_type: "matrix" | "timeline"\` / \`mermaid\`) in ONE single call (\`replace_board: true\` when redrawing, \`false\` when appending). Use \`action: "edit"\` for surgical element updates/deletes, standalone notes/images, or incremental mind map branch edits (\`append_to_topic\` / \`update_topic\` / \`delete_topic\` / \`add_summary\`). NEVER pass manual x/y coordinates, and do NOT loop on \`inspect\` / \`edit\` after layout succeeds. The open whiteboard hot-reloads automatically; reply concisely.`,
-                  ...(canvasDetailScope.selections.length > 0
-                    ? [
-                        "",
-                        "Focused whiteboard selection(s) referenced by the user (prioritize these node(s)/branch(es) when responding or editing):",
-                        ...canvasDetailScope.selections.map(
-                          (sel, idx) => `${idx + 1}. ${sel.label}:\n"""\n${sel.text}\n"""`,
-                        ),
-                      ]
-                    : []),
-                  "",
-                  trimmed,
-                ].join("\n")
-              : buildPresentationScopedPrompt({
+            : canvasDetailScope.kind === "timeline"
+              ? buildTimelineScopedPrompt({
                   filePath: canvasDetailScope.filePath,
                   fileName: canvasDetailScope.fileName,
-                  slideIndex: canvasDetailScope.slideIndex ?? 0,
-                  totalSlides: canvasDetailScope.totalSlides ?? 1,
-                  ...(canvasDetailScope.slideTitle
-                    ? { slideTitle: canvasDetailScope.slideTitle }
-                    : {}),
-                  ...(canvasDetailScope.outline ? { outline: canvasDetailScope.outline } : {}),
                   userPrompt: trimmed,
-                  selections: canvasDetailScope.selections,
-                });
+                  ...(canvasDetailScope.timelineScope
+                    ? { scope: canvasDetailScope.timelineScope }
+                    : {}),
+                })
+              : canvasDetailScope.kind === "reasoning"
+                ? [
+                    `[Active Whiteboard Detail: "${canvasDetailScope.fileName}" (path: ${canvasDetailScope.filePath})]`,
+                    "The user is currently viewing/editing this interactive whiteboard (`loom-whiteboard-v3`) inside the Whiteboard Detail editor. Any available toolset (search, library, design systems, image generation, files, skills, MCP) may be used as needed.",
+                    `When the user asks to inspect, draw, expand, reorganize, or edit this whiteboard, use \`loom_whiteboard\` targeting \`file_path: "${canvasDetailScope.filePath}"\`. Use \`action: "draw"\` with \`diagram: { type: "architecture" | "flow" | "tree", direction: "LR" | "TD", title, groups?, nodes?, edges?, root? }\` (or \`diagram_type: "matrix" | "timeline"\` / \`mermaid\`) in ONE single call (\`replace_board: true\` when redrawing, \`false\` when appending). Use \`action: "edit"\` for surgical element updates/deletes, standalone notes/images, or incremental mind map branch edits (\`append_to_topic\` / \`update_topic\` / \`delete_topic\` / \`add_summary\`). NEVER pass manual x/y coordinates, and do NOT loop on \`inspect\` / \`edit\` after layout succeeds. The open whiteboard hot-reloads automatically; reply concisely.`,
+                    ...(canvasDetailScope.selections.length > 0
+                      ? [
+                          "",
+                          "Focused whiteboard selection(s) referenced by the user (prioritize these node(s)/branch(es) when responding or editing):",
+                          ...canvasDetailScope.selections.map(
+                            (sel, idx) => `${idx + 1}. ${sel.label}:\n"""\n${sel.text}\n"""`,
+                          ),
+                        ]
+                      : []),
+                    "",
+                    trimmed,
+                  ].join("\n")
+                : buildPresentationScopedPrompt({
+                    filePath: canvasDetailScope.filePath,
+                    fileName: canvasDetailScope.fileName,
+                    slideIndex: canvasDetailScope.slideIndex ?? 0,
+                    totalSlides: canvasDetailScope.totalSlides ?? 1,
+                    ...(canvasDetailScope.slideTitle
+                      ? { slideTitle: canvasDetailScope.slideTitle }
+                      : {}),
+                    ...(canvasDetailScope.outline ? { outline: canvasDetailScope.outline } : {}),
+                    userPrompt: trimmed,
+                    selections: canvasDetailScope.selections,
+                  });
       const detailTags: UserMessageContextTag[] = [
         { kind: "scope", label: canvasDetailScope.scopeLabel },
         ...canvasDetailScope.selections.map((sel) => ({

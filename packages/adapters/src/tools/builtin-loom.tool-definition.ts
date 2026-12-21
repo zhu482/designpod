@@ -13,7 +13,6 @@ export const DESIGNPOD_TOOL_NAMES = [
   "loom_user_chrome",
   "loom_doc",
   "loom_clip",
-  "loom_storyboard",
   "loom_inspiration",
   "loom_skills",
   "loom_notification",
@@ -225,7 +224,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_media",
     description:
-      "Loom Media App (生图/视频/音乐/修图/诊断). Actions: generate(kind,title,prompt,aspect_ratio?,reference_images?,video_mode?); edit_image(card_id|file_path,edit_mode,prompt?); update_visual(card_id,prompt?,ratio?,models?,run?); list_models(surface?); list_tasks(limit?); get_task(task_id). Emit action, kind, title BEFORE prompt.",
+      "Loom Media App (生图/视频/音频/配乐/音效/配音/修图/诊断). Actions: generate(kind,title,prompt,audio_mode?,voice_id?,aspect_ratio?,reference_images?,video_mode?); edit_image(card_id|file_path,edit_mode,prompt?); update_visual(card_id,prompt?,ratio?,models?,run?); list_models(surface?); list_tasks(limit?); get_task(task_id). Emit action, kind, title BEFORE prompt.",
     inputSchema: {
       type: "object",
       properties: {
@@ -243,8 +242,21 @@ export const loomTools: ConnectorTool[] = [
         },
         kind: {
           type: "string",
-          enum: ["image", "video", "music"],
+          enum: ["image", "video", "music", "audio"],
           description: "Emit SECOND for generate.",
+        },
+        audio_mode: {
+          type: "string",
+          enum: ["music", "sfx", "speech"],
+          description: "Audio mode when kind is music or audio (default music).",
+        },
+        voice_id: {
+          type: "string",
+          description: "Optional voice ID when audio_mode is speech.",
+        },
+        voice_instruction: {
+          type: "string",
+          description: "Optional tone/pacing instruction when audio_mode is speech.",
         },
         title: { type: "string", description: "Emit THIRD for generate." },
         card_id: { type: "string", description: "Target card ID (edit_image, update_visual)." },
@@ -647,7 +659,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_workflow",
     description:
-      "Loom Workflow lifecycle (工作流查询/编排/运行). Actions: list|list_presets|capabilities(); get|delete(workflow_id); match_intent(intent); save(name,nodes,edges|from_canvas_project); patch(workflow_id,patch_nodes?|add_nodes?|remove_node_ids?|add_edges?|remove_edge_ids?); duplicate(workflow_id,name?); start(workflow_id,trigger_input?,asset_ids?,image_paths?,canvas_card_ids?,inherit_turn_images?,project_id?); get_status|status|cancel(run_id); approve_step(run_id,answers?|skipped?|regenerate?); rerun_step(run_id,node_id,cascade?).",
+      "Loom Workflow lifecycle (工作流查询/编排/蒸馏/运行). Actions: list|list_presets|capabilities(); get|delete(workflow_id); match_intent(intent); save(name,nodes,edges|from_canvas_project); patch(workflow_id,patch_nodes?|add_nodes?|remove_node_ids?|add_edges?|remove_edge_ids?); duplicate(workflow_id,name?); distill_from_chat(name?,goal?,parameterize?,include_approval_gates?,save?,thread_id?,message_limit?); distill_from_canvas(from_canvas_project?|project_id?,node_ids?,name?,goal?,parameterize?,save?); start(workflow_id,trigger_input?,asset_ids?,image_paths?,canvas_card_ids?,inherit_turn_images?,project_id?); get_status|status|cancel(run_id); approve_step(run_id,answers?|skipped?|regenerate?); rerun_step(run_id,node_id,cascade?).",
     inputSchema: {
       type: "object",
       properties: {
@@ -663,6 +675,8 @@ export const loomTools: ConnectorTool[] = [
             "patch",
             "duplicate",
             "delete",
+            "distill_from_chat",
+            "distill_from_canvas",
             "start",
             "get_status",
             "status",
@@ -751,6 +765,12 @@ export const loomTools: ConnectorTool[] = [
         canvas_card_ids: { type: "array", items: { type: "string" } },
         inherit_turn_images: { type: "boolean" },
         project_id: { type: "string" },
+        thread_id: { type: "string" },
+        goal: { type: "string" },
+        parameterize: { type: "boolean" },
+        include_approval_gates: { type: "boolean" },
+        save: { type: "boolean" },
+        message_limit: { type: "integer", minimum: 5, maximum: 80 },
         wait_ms: { type: "integer", minimum: 0, maximum: 25000 },
       },
       required: ["action"],
@@ -962,7 +982,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_clip",
     description:
-      "Create, inspect, edit, or export Loom timeline video-clip projects (视频剪辑时间线编辑与成片导出): manage clips, markers, frame rate/canvas settings, and render final video via ffmpeg.",
+      "Create, inspect, edit, render deterministic code-driven motion videos (HTML/CSS/SVG/Canvas/Three.js -> frame-accurate MP4/WebM), or export Loom timeline video-clip projects via ffmpeg (视频剪辑时间轴编排、HTML 代码动效逐帧渲染与成片导出).",
     inputSchema: {
       type: "object",
       properties: {
@@ -978,8 +998,10 @@ export const loomTools: ConnectorTool[] = [
             "remove_marker",
             "set_settings",
             "export_video",
+            "render_code_video",
           ],
-          description: "Clip timeline operation to perform.",
+          description:
+            "Clip timeline operation to perform. Use 'render_code_video' to render a single-file HTML/CSS/SVG/Canvas/Three.js animation (with window.__dpRenderAt(timeSec) or CSS keyframes) into a frame-accurate MP4 or transparent WebM video.",
         },
         card_id: {
           type: "string",
@@ -1058,52 +1080,44 @@ export const loomTools: ConnectorTool[] = [
           description: "Export video container format.",
         },
         playhead: { type: "number", description: "Current playhead position in seconds." },
-      },
-      required: ["action"],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "loom_storyboard",
-    description:
-      "Dedicated Storyboard App tool (分镜脚本与批量出图/视频): create (emit action & title BEFORE shots; specify framing/camera move, lighting, dialogue & duration per shot), update (update/add/delete shot or upsert-asset), bind_assets (bind character/scene/prop refs incl. personal-asset:<id>), generate_shots (batch render consistent shot keyframes), and generate_videos (batch render shot videos from keyframes).",
-    inputSchema: {
-      type: "object",
-      properties: {
-        action: {
+        html: {
           type: "string",
-          enum: ["create", "update", "bind_assets", "generate_shots", "generate_videos"],
-          description: "Emit FIRST.",
+          description:
+            "Inline single-file HTML animation source for action='render_code_video'. Expose window.__dpRenderAt(timeSec, meta) for deterministic frame rendering, or use CSS animations.",
         },
-        title: { type: "string", description: "Emit SECOND when creating." },
-        card_id: { type: "string" },
-        project_id: { type: "string" },
-        aspect_ratio: { type: "string", enum: ["16:9", "9:16", "1:1", "4:3", "3:4"] },
-        visual_style: { type: "string" },
-        shots: { type: "array", items: { type: "object" } },
-        assets: { type: "array", items: { type: "object" } },
-        storyboard_action: { type: "string", enum: ["update", "add", "delete", "upsert-asset"] },
-        shot_index: {
+        html_path: {
+          type: "string",
+          description:
+            "Workspace-relative HTML file path to render for action='render_code_video' (alternative to inline html).",
+        },
+        fps: {
           type: "integer",
           minimum: 1,
-          description: "1-based shot number (matches get_card shot.index).",
+          maximum: 60,
+          description: "Frames per second for action='render_code_video' (default 30).",
         },
-        shot_id: { type: "string" },
-        shot: { type: "object" },
-        asset: { type: "object" },
-        shot_indices: {
-          type: "array",
-          items: { type: "integer", minimum: 0 },
-          description: "0-based shot array indices (matches get_card shot.shotIndex0).",
+        transparent: {
+          type: "boolean",
+          description:
+            "Render transparent alpha-channel WebM overlay for action='render_code_video' (default false).",
         },
-        reference_images: { type: "array", items: { type: "string" } },
-        wait: { type: "boolean" },
-        model_id: { type: "string" },
-        length: { type: "integer", minimum: 1, maximum: 20 },
-        resolution: { type: "string" },
-        generate_audio: { type: "boolean" },
-        x: { type: "number" },
-        y: { type: "number" },
+        quality: {
+          type: "string",
+          enum: ["low", "medium", "high", "ultra"],
+          description: "Encoding quality preset for action='render_code_video' (default 'high').",
+        },
+        audio_path: {
+          type: "string",
+          description: "Optional workspace audio path to mux into action='render_code_video'.",
+        },
+        audio_offset: {
+          type: "number",
+          description: "Audio start offset in seconds for action='render_code_video'.",
+        },
+        audio_volume: {
+          type: "number",
+          description: "Audio volume multiplier (0..2) for action='render_code_video'.",
+        },
       },
       required: ["action"],
       additionalProperties: false,

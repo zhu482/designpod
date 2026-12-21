@@ -3,6 +3,7 @@
 import React from "react";
 import { useCanvasLocale } from "../platform/canvas-locale";
 import type {
+  CanvasWorkflowActiveChatRun,
   CanvasWorkflowBridge,
   CanvasWorkflowDetail,
   CanvasWorkflowRunDetail,
@@ -18,6 +19,13 @@ import type { CanvasWorkflowFlowInstance } from "./CanvasWorkflowFlowFrame";
 import type { CanvasWorkflowStepBadgeInfo } from "./CanvasWorkflowStepBadge";
 import type { WorkbenchImage } from "./ImageAssetNode";
 import type { CanvasEdge } from "./model/canvas-domain";
+import {
+  computeCanvasFlowLocalDirty,
+  computeCanvasFlowLocalFingerprint,
+  extractCanvasFlowPushGraph,
+  pullWorkflowUpdatesIntoCanvas,
+  selectActiveChatRunsToAttach,
+} from "./workflow-canvas-sync";
 
 export type WorkflowFlowLiveSnapshot = {
   detail: CanvasWorkflowDetail | null;
@@ -40,24 +48,43 @@ export function useCanvasWorkflowFlowRuns({
   flows,
   setFlows,
   canvasForms,
+  setCanvasForms,
   basicNodes,
   setBasicNodes,
   images,
   setImages,
   edges,
+  setEdges,
+  runInHistory,
+  claimedChatRunIdsRef,
+  onAttachActiveChatRun,
 }: {
   bridge: CanvasWorkflowBridge | null;
   flows: readonly CanvasWorkflowFlowInstance[];
   setFlows: React.Dispatch<React.SetStateAction<CanvasWorkflowFlowInstance[]>>;
   canvasForms: readonly CanvasFormCardNode[];
+  setCanvasForms?: React.Dispatch<React.SetStateAction<CanvasFormCardNode[]>>;
   basicNodes: readonly CanvasBasicNode[];
   setBasicNodes: React.Dispatch<React.SetStateAction<CanvasBasicNode[]>>;
   images: readonly WorkbenchImage[];
   setImages: React.Dispatch<React.SetStateAction<WorkbenchImage[]>>;
   edges: readonly CanvasEdge[];
+  setEdges?: React.Dispatch<React.SetStateAction<CanvasEdge[]>>;
+  runInHistory?: (fn: () => void) => void;
+  claimedChatRunIdsRef?: React.MutableRefObject<Set<string>>;
+  onAttachActiveChatRun?: (run: CanvasWorkflowActiveChatRun) => void | Promise<void>;
 }) {
   const isZh = useCanvasLocale() === "zh-CN";
   const [snapshots, setSnapshots] = React.useState<Record<string, WorkflowFlowLiveSnapshot>>({});
+  const [conflictFlowIds, setConflictFlowIds] = React.useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const [syncingFlowIds, setSyncingFlowIds] = React.useState<ReadonlySet<string>>(() => new Set());
+  const syncingFlowIdsRef = React.useRef(new Set<string>());
+  const [startingRunFlowIds, setStartingRunFlowIds] = React.useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const startingRunFlowIdsRef = React.useRef(new Set<string>());
   const flowsRef = React.useRef(flows);
   flowsRef.current = flows;
   const canvasFormsRef = React.useRef(canvasForms);
@@ -69,6 +96,33 @@ export function useCanvasWorkflowFlowRuns({
   const edgesRef = React.useRef(edges);
   edgesRef.current = edges;
   const requestSeqByFlowRef = React.useRef(new Map<string, number>());
+  const fallbackClaimedRunIdsRef = React.useRef(new Set<string>());
+  const effectiveClaimedRunIdsRef = claimedChatRunIdsRef ?? fallbackClaimedRunIdsRef;
+  const mountedAtMsRef = React.useRef(Date.now());
+  const onAttachActiveChatRunRef = React.useRef(onAttachActiveChatRun);
+  onAttachActiveChatRunRef.current = onAttachActiveChatRun;
+  const chatRunCheckSeqRef = React.useRef(0);
+
+  const syncActiveChatRuns = React.useCallback(async () => {
+    if (!bridge?.listActiveChatRuns || !onAttachActiveChatRunRef.current) return;
+    const seq = ++chatRunCheckSeqRef.current;
+    try {
+      const activeRuns = await bridge.listActiveChatRuns();
+      if (chatRunCheckSeqRef.current !== seq) return;
+      const toAttach = selectActiveChatRunsToAttach({
+        runs: activeRuns,
+        flows: flowsRef.current,
+        claimedRunIds: effectiveClaimedRunIdsRef.current,
+        mountedAtMs: mountedAtMsRef.current,
+      });
+      for (const run of toAttach) {
+        effectiveClaimedRunIdsRef.current.add(run.runId);
+        void onAttachActiveChatRunRef.current?.(run);
+      }
+    } catch {
+      // ignore transient errors
+    }
+  }, [bridge, effectiveClaimedRunIdsRef]);
 
   const refreshFlow = React.useCallback(
     async (flow: CanvasWorkflowFlowInstance, options?: { includeDefinition?: boolean }) => {
@@ -118,28 +172,26 @@ export function useCanvasWorkflowFlowRuns({
   }, [bridge, flowIdsKey, refreshFlow]);
 
   React.useEffect(() => {
-    if (!bridge?.subscribeChanged || flows.length === 0) return;
+    if (!bridge) return;
+    void syncActiveChatRuns();
+    if (!bridge.subscribeChanged) return;
     return bridge.subscribeChanged((changedWorkflowId) => {
       for (const flow of flowsRef.current) {
         if (changedWorkflowId === null || changedWorkflowId === flow.workflowId) {
           void refreshFlow(flow, { includeDefinition: true });
         }
       }
+      void syncActiveChatRuns();
     });
-  }, [bridge, flows.length, refreshFlow]);
+  }, [bridge, refreshFlow, syncActiveChatRuns]);
 
   const snapshotsRef = React.useRef(snapshots);
   snapshotsRef.current = snapshots;
 
-  const hasAnyActiveRun = flows.some((flow) => {
-    const st = snapshots[flow.id]?.runDetail?.run.status;
-    return st === "running" || st === "approval" || st === "stopping";
-  });
-
   // Event-driven catch-up on window focus (live updates arrive via bridge.subscribeChanged
   // backed by notifications.subscribe "loomWorkflows" — zero polling timers).
   React.useEffect(() => {
-    if (!bridge || !hasAnyActiveRun) return;
+    if (!bridge) return;
     const onFocus = () => {
       for (const flow of flowsRef.current) {
         const st = snapshotsRef.current[flow.id]?.runDetail?.run.status;
@@ -147,10 +199,11 @@ export function useCanvasWorkflowFlowRuns({
           void refreshFlow(flow, { includeDefinition: false });
         }
       }
+      void syncActiveChatRuns();
     };
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
-  }, [bridge, hasAnyActiveRun, refreshFlow]);
+  }, [bridge, refreshFlow, syncActiveChatRuns]);
 
   // Apply completed step outputs IN-PLACE onto pre-laid-out native canvas cards!
   React.useEffect(() => {
@@ -303,13 +356,14 @@ export function useCanvasWorkflowFlowRuns({
     }
   }, [bridge, isZh, snapshots, setBasicNodes, setImages, setFlows]);
 
-  const buildPayloadForFlow = React.useCallback(
-    (flow: CanvasWorkflowFlowInstance): string => {
+  const buildRunInputsForFlow = React.useCallback(
+    (flow: CanvasWorkflowFlowInstance): { payload: string; imagePaths: string[] } => {
       const fields: Record<string, string> = {};
       const briefParts: string[] = [];
+      const imagePathSet = new Set<string>();
       const memberSet = new Set(Object.values(flow.nodeMap));
 
-      const collectExternalWiredText = (canvasNodeId: string): string => {
+      const collectExternalWired = (canvasNodeId: string): string => {
         const incoming = edgesRef.current.filter(
           (e) => e.target === canvasNodeId && !memberSet.has(e.source),
         );
@@ -324,6 +378,7 @@ export function useCanvasWorkflowFlowRuns({
           }
           const img = imagesRef.current.find((n) => n.id === edge.source);
           if (img) {
+            if (img.path?.trim()) imagePathSet.add(img.path.trim());
             const imgTag = isZh ? `【参考图片 · ${img.name}】` : `[Reference Image · ${img.name}]`;
             parts.push(
               `${imgTag}${img.path ? ` (${img.path})` : ""}${img.prompt ? `\n${img.prompt}` : ""}`,
@@ -336,7 +391,7 @@ export function useCanvasWorkflowFlowRuns({
       for (const [wfNodeId, canvasNodeId] of Object.entries(flow.nodeMap)) {
         const form = canvasFormsRef.current.find((f) => f.id === canvasNodeId);
         if (!form) continue;
-        const wired = collectExternalWiredText(canvasNodeId);
+        const wired = collectExternalWired(canvasNodeId);
         const entered = (form.textValue ?? "").trim();
         const combined = [wired, entered].filter(Boolean).join("\n\n");
         if (form.role === "trigger") {
@@ -349,37 +404,51 @@ export function useCanvasWorkflowFlowRuns({
         }
       }
 
-      return JSON.stringify({
-        __canvasForm: true,
-        brief: briefParts.join("\n\n"),
-        fields,
-      });
+      return {
+        payload: JSON.stringify({
+          __canvasForm: true,
+          brief: briefParts.join("\n\n"),
+          fields,
+        }),
+        imagePaths: [...imagePathSet],
+      };
     },
     [isZh],
   );
 
   const runFlow = React.useCallback(
     async (flowId: string, fromNodeId?: string) => {
-      if (!bridge) return;
+      if (!bridge || startingRunFlowIdsRef.current.has(flowId)) return;
       const flow = flowsRef.current.find((f) => f.id === flowId);
       if (!flow) return;
-      const payload = buildPayloadForFlow(flow);
-      const started = await bridge.startRun({
-        workflowId: flow.workflowId,
-        requestId: `canvas-flow-${flow.id}-${Date.now().toString(36)}`,
-        payload,
-        ...(fromNodeId ? { fromNodeId } : {}),
-      });
-      requestSeqByFlowRef.current.set(flow.id, (requestSeqByFlowRef.current.get(flow.id) ?? 0) + 1);
-      setFlows((current) =>
-        current.map((f) => (f.id === flow.id ? { ...f, lastRunId: started.run.id } : f)),
-      );
-      setSnapshots((prev) => ({
-        ...prev,
-        [flow.id]: { detail: prev[flow.id]?.detail ?? null, runDetail: started },
-      }));
+      startingRunFlowIdsRef.current.add(flowId);
+      setStartingRunFlowIds(new Set(startingRunFlowIdsRef.current));
+      try {
+        const { payload, imagePaths } = buildRunInputsForFlow(flow);
+        const started = await bridge.startRun({
+          workflowId: flow.workflowId,
+          requestId: `canvas-flow-${flow.id}-${Date.now().toString(36)}`,
+          payload,
+          ...(imagePaths.length > 0 ? { imagePaths } : {}),
+          ...(fromNodeId ? { fromNodeId } : {}),
+        });
+        requestSeqByFlowRef.current.set(
+          flow.id,
+          (requestSeqByFlowRef.current.get(flow.id) ?? 0) + 1,
+        );
+        setFlows((current) =>
+          current.map((f) => (f.id === flow.id ? { ...f, lastRunId: started.run.id } : f)),
+        );
+        setSnapshots((prev) => ({
+          ...prev,
+          [flow.id]: { detail: prev[flow.id]?.detail ?? null, runDetail: started },
+        }));
+      } finally {
+        startingRunFlowIdsRef.current.delete(flowId);
+        setStartingRunFlowIds(new Set(startingRunFlowIdsRef.current));
+      }
     },
-    [bridge, buildPayloadForFlow, setFlows],
+    [bridge, buildRunInputsForFlow, setFlows],
   );
 
   const stopFlow = React.useCallback(
@@ -417,7 +486,7 @@ export function useCanvasWorkflowFlowRuns({
           // ignore if already stopped
         }
       }
-      const basePayload = buildPayloadForFlow(flow);
+      const { payload: basePayload, imagePaths } = buildRunInputsForFlow(flow);
       let payload = basePayload;
       if (feedback?.trim()) {
         const feedbackLabel = isZh ? "用户打回重做意见：" : "User redo feedback: ";
@@ -440,6 +509,7 @@ export function useCanvasWorkflowFlowRuns({
         requestId: `redo-up-${flow.id}-${upstreamNodeId}-${Date.now().toString(36)}`,
         fromNodeId: upstreamNodeId,
         payload,
+        ...(imagePaths.length > 0 ? { imagePaths } : {}),
       });
       requestSeqByFlowRef.current.set(flow.id, (requestSeqByFlowRef.current.get(flow.id) ?? 0) + 1);
       setFlows((current) =>
@@ -450,7 +520,170 @@ export function useCanvasWorkflowFlowRuns({
         [flow.id]: { detail: prev[flow.id]?.detail ?? null, runDetail: started },
       }));
     },
-    [bridge, buildPayloadForFlow, isZh, setFlows],
+    [bridge, buildRunInputsForFlow, isZh, setFlows],
+  );
+
+  const syncFromUpstream = React.useCallback(
+    async (flowId: string) => {
+      if (!bridge || syncingFlowIdsRef.current.has(flowId)) return;
+      const initialFlow = flowsRef.current.find((f) => f.id === flowId);
+      if (!initialFlow) return;
+      syncingFlowIdsRef.current.add(flowId);
+      setSyncingFlowIds(new Set(syncingFlowIdsRef.current));
+      try {
+        const freshDetail =
+          (await bridge.getWorkflow(initialFlow.workflowId)) ??
+          snapshotsRef.current[flowId]?.detail ??
+          null;
+        const latestFlow = flowsRef.current.find((f) => f.id === flowId);
+        if (!freshDetail || !latestFlow) return;
+        const pulled = pullWorkflowUpdatesIntoCanvas({
+          flow: latestFlow,
+          detail: freshDetail,
+          basicNodes: basicNodesRef.current,
+          images: imagesRef.current,
+          canvasForms: canvasFormsRef.current,
+          edges: edgesRef.current,
+        });
+
+        const commitPull = () => {
+          if (
+            setCanvasForms &&
+            (pulled.updatedForms.size > 0 || pulled.addedFormCards.length > 0)
+          ) {
+            setCanvasForms((current) => {
+              const next = (Array.isArray(current) ? current : []).map((f) => {
+                const patch = pulled.updatedForms.get(f.id);
+                return patch ? { ...f, ...patch } : f;
+              });
+              return [...next, ...pulled.addedFormCards];
+            });
+          }
+          if (pulled.updatedBasics.size > 0 || pulled.addedBasicNodes.length > 0) {
+            setBasicNodes((current) => {
+              const next = (Array.isArray(current) ? current : []).map((b) => {
+                const patch = pulled.updatedBasics.get(b.id);
+                return patch ? { ...b, ...patch } : b;
+              });
+              return [...next, ...pulled.addedBasicNodes];
+            });
+          }
+          if (pulled.updatedImages.size > 0 || pulled.addedImages.length > 0) {
+            setImages((current) => {
+              const next = (Array.isArray(current) ? current : []).map((img) => {
+                const patch = pulled.updatedImages.get(img.id);
+                return patch ? { ...img, ...patch } : img;
+              });
+              return [...next, ...pulled.addedImages];
+            });
+          }
+          if (setEdges && pulled.addedEdges.length > 0) {
+            setEdges((current) => [...current, ...pulled.addedEdges]);
+          }
+          setFlows((current) => current.map((f) => (f.id === flowId ? pulled.flow : f)));
+        };
+
+        if (runInHistory) runInHistory(commitPull);
+        else commitPull();
+
+        setSnapshots((prev) => ({
+          ...prev,
+          [flowId]: { detail: freshDetail, runDetail: prev[flowId]?.runDetail ?? null },
+        }));
+        setConflictFlowIds((prev) => {
+          if (!prev.has(flowId)) return prev;
+          const next = new Set(prev);
+          next.delete(flowId);
+          return next;
+        });
+        bridge.notifyWorkflowSynced?.("pulled", freshDetail.summary.title);
+      } finally {
+        syncingFlowIdsRef.current.delete(flowId);
+        setSyncingFlowIds(new Set(syncingFlowIdsRef.current));
+      }
+    },
+    [bridge, runInHistory, setBasicNodes, setCanvasForms, setEdges, setFlows, setImages],
+  );
+
+  const pushToWorkflow = React.useCallback(
+    async (flowId: string, options?: { force?: boolean }) => {
+      if (!bridge?.updateWorkflow || syncingFlowIdsRef.current.has(flowId)) return;
+      const initialFlow = flowsRef.current.find((f) => f.id === flowId);
+      if (!initialFlow) return;
+      syncingFlowIdsRef.current.add(flowId);
+      setSyncingFlowIds(new Set(syncingFlowIdsRef.current));
+      try {
+        const detail =
+          snapshotsRef.current[flowId]?.detail ??
+          (await bridge.getWorkflow(initialFlow.workflowId));
+        const flow = flowsRef.current.find((f) => f.id === flowId);
+        if (!detail || !flow) return;
+
+        const snapBasics = basicNodesRef.current;
+        const snapImages = imagesRef.current;
+        const snapForms = canvasFormsRef.current;
+        const snapEdges = edgesRef.current;
+        const pushedFingerprint = computeCanvasFlowLocalFingerprint({
+          nodeMap: flow.nodeMap,
+          nodeKinds: flow.nodeKinds,
+          basicNodes: snapBasics,
+          images: snapImages,
+          canvasForms: snapForms,
+        });
+        const nextGraph = extractCanvasFlowPushGraph({
+          flow,
+          detail,
+          basicNodes: snapBasics,
+          images: snapImages,
+          canvasForms: snapForms,
+          edges: snapEdges,
+        });
+        const res = await bridge.updateWorkflow({
+          workflowId: flow.workflowId,
+          title: flow.title,
+          graph: nextGraph,
+          ...(options?.force ? {} : { expectedRevision: flow.syncedRevision }),
+        });
+        if (!res.ok) {
+          if (res.latest) {
+            setSnapshots((prev) => ({
+              ...prev,
+              [flowId]: { detail: res.latest, runDetail: prev[flowId]?.runDetail ?? null },
+            }));
+          }
+          setConflictFlowIds((prev) => new Set(prev).add(flowId));
+          bridge.notifyWorkflowSynced?.("conflict", res.latest?.summary.title || flow.title);
+          return;
+        }
+        setFlows((current) =>
+          current.map((f) =>
+            f.id === flowId
+              ? {
+                  ...f,
+                  title: res.detail.summary.title,
+                  syncedRevision: res.detail.revision,
+                  syncedFingerprint: pushedFingerprint,
+                }
+              : f,
+          ),
+        );
+        setSnapshots((prev) => ({
+          ...prev,
+          [flowId]: { detail: res.detail, runDetail: prev[flowId]?.runDetail ?? null },
+        }));
+        setConflictFlowIds((prev) => {
+          if (!prev.has(flowId)) return prev;
+          const next = new Set(prev);
+          next.delete(flowId);
+          return next;
+        });
+        bridge.notifyWorkflowSynced?.("pushed", res.detail.summary.title);
+      } finally {
+        syncingFlowIdsRef.current.delete(flowId);
+        setSyncingFlowIds(new Set(syncingFlowIdsRef.current));
+      }
+    },
+    [bridge, setFlows],
   );
 
   const decideApproval = React.useCallback(
@@ -479,6 +712,8 @@ export function useCanvasWorkflowFlowRuns({
         doneCount: number;
         totalCount: number;
         hasUpstreamUpdate: boolean;
+        hasLocalChanges: boolean;
+        hasSyncConflict: boolean;
       }
     >();
 
@@ -680,31 +915,68 @@ export function useCanvasWorkflowFlowRuns({
         }
       }
 
+      const hasUpstreamUpdate = Boolean(
+        snap?.detail &&
+          flow.syncedRevision !== undefined &&
+          snap.detail.revision > flow.syncedRevision,
+      );
+      const hasLocalChanges = computeCanvasFlowLocalDirty({
+        flow,
+        detail: snap?.detail ?? null,
+        hasUpstreamUpdate,
+        basicNodes,
+        images,
+        canvasForms,
+      });
       flowSummaryById.set(flow.id, {
         liveTitle: snap?.detail?.summary.title || flow.title,
         runStatus,
         doneCount,
         totalCount: flow.stepOrder.length,
-        hasUpstreamUpdate: Boolean(
-          snap?.detail &&
-            flow.syncedRevision !== undefined &&
-            snap.detail.revision > flow.syncedRevision,
-        ),
+        hasUpstreamUpdate,
+        hasLocalChanges,
+        hasSyncConflict: conflictFlowIds.has(flow.id) || (hasUpstreamUpdate && hasLocalChanges),
       });
     }
 
     return { formLiveByCanvasId, nativeBadgeByCanvasId, flowSummaryById };
-  }, [bridge, flows, isZh, snapshots, retryStep, runFlow]);
+  }, [
+    basicNodes,
+    bridge,
+    canvasForms,
+    conflictFlowIds,
+    flows,
+    images,
+    isZh,
+    snapshots,
+    retryStep,
+    runFlow,
+  ]);
 
   return React.useMemo(
     () => ({
       ...derived,
+      syncingFlowIds,
+      startingRunFlowIds,
       runFlow,
       stopFlow,
       retryStep,
       retryUpstream,
       decideApproval,
+      syncFromUpstream,
+      pushToWorkflow,
     }),
-    [derived, runFlow, stopFlow, retryStep, retryUpstream, decideApproval],
+    [
+      derived,
+      syncingFlowIds,
+      startingRunFlowIds,
+      runFlow,
+      stopFlow,
+      retryStep,
+      retryUpstream,
+      decideApproval,
+      syncFromUpstream,
+      pushToWorkflow,
+    ],
   );
 }

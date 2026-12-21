@@ -108,6 +108,9 @@ export async function executeArtifactNode(
       const saved = await deps.saveArtifactToCanvas({
         agentId: run.agentId || "default",
         ...(run.projectId ? { projectId: run.projectId } : {}),
+        workflowId: run.workflowId,
+        runId: run.id,
+        nodeId: node.id,
         title,
         content: mediaText,
         imagePath: mediaOutputPath,
@@ -197,6 +200,9 @@ export async function executeArtifactNode(
   const saved = await deps.saveArtifactToCanvas({
     agentId: run.agentId || "default",
     ...(run.projectId ? { projectId: run.projectId } : {}),
+    workflowId: run.workflowId,
+    runId: run.id,
+    nodeId: node.id,
     title,
     content: finalContent,
     kind: modality,

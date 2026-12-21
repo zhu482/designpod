@@ -43,6 +43,48 @@ export type RoutineHandoffConfig =
       instruction: string;
     };
 
+export type RoutineExecutionTarget = {
+  kind: "workflow";
+  workflowId: string;
+  triggerInput?: string;
+};
+
+export type RoutineWorkflowRunStatus = "running" | "waiting" | "succeeded" | "failed" | "cancelled";
+
+export type RoutineWorkflowRunRecord = {
+  workflowRunId: string;
+  workflowId: string;
+  workflowName: string;
+  status: RoutineWorkflowRunStatus;
+  startedAt: string;
+  updatedAt: string;
+  finishedAt?: string | null;
+  waitingNodeTitle?: string | null;
+  summary?: string | null;
+  error?: string | null;
+  scheduledFor?: string | null;
+};
+
+export type ScheduledWorkflowProjection = {
+  workflowId: string;
+  name: string;
+  description: string;
+  icon: string | null;
+  scheduleMode: string;
+  scheduleTime: string;
+  scheduleTimezone: string | null;
+  scheduleDate: string | null;
+  cron: string | null;
+  nextRunAt: string | null;
+  latestRun: {
+    id: string;
+    status: string;
+    startedAt: string;
+    finishedAt: string | null;
+    error: string | null;
+  } | null;
+};
+
 export type RoutineExtrasConfig = {
   webhookFilter?: RoutineWebhookFilterConfig | null;
   missedPolicy?: RoutineMissedPolicy;
@@ -50,6 +92,7 @@ export type RoutineExtrasConfig = {
   quietNoUpdate?: boolean;
   deliveryTarget?: RoutineDeliveryTarget | null;
   handoff?: RoutineHandoffConfig | null;
+  executionTarget?: RoutineExecutionTarget | null;
 };
 
 export type RoutineDeliveryRecord = {
@@ -75,6 +118,7 @@ export type RoutineExtrasEntry = {
   config: RoutineExtrasConfig;
   deliveries: RoutineDeliveryRecord[];
   activity: RoutineActivityRecord[];
+  workflowRuns?: RoutineWorkflowRunRecord[];
 };
 
 export type RoutineFeedState = {
@@ -129,6 +173,13 @@ export const routineExtrasApi = {
       `/api/loom/routines/extras?ids=${encodeURIComponent(routineIds.join(","))}`,
     );
     return res.extras ?? {};
+  },
+
+  async listScheduledWorkflows(): Promise<ScheduledWorkflowProjection[]> {
+    const res = await extrasFetch<{ workflows?: ScheduledWorkflowProjection[] }>(
+      "/api/loom/routines/scheduled-workflows",
+    );
+    return res.workflows ?? [];
   },
 
   async patchRoutineExtras(

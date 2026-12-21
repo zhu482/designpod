@@ -159,7 +159,7 @@ export const CANVAS_CARD_DEFAULT_SIZES = {
   clip: { width: 760, height: 156 },
   table: { width: 460, height: 300 },
   chart: { width: 460, height: 300 },
-  audio: { width: 340, height: 168 },
+  audio: { width: 380, height: 188 },
   image: { width: 460, height: 300 },
   instance: { width: 340, height: 340 },
 } as const;

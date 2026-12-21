@@ -113,7 +113,7 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
     }
 
     // Demoted low-frequency specialty App/ops tools live in Tier-2 deferred
-    for (const tier2Name of ["loom_storyboard", "loom_clip", "loom_skills"]) {
+    for (const tier2Name of ["loom_clip", "loom_skills"]) {
       expect(deferredNames.has(tier2Name), `${tier2Name} should be Tier-2 deferred`).toBe(true);
     }
   });
@@ -780,7 +780,7 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
     expect(extractGeneratedArtifactHtml("plain prose only")).toBeNull();
   });
 
-  it("Scenario 6: Tier-1 loom_webpage(patch) and loom_storyboard(create) work directly", async () => {
+  it("Scenario 6: Tier-1 loom_webpage(patch) and loom_clip(create) work directly", async () => {
     const dataDir = makeDataDir();
     const events: Array<{ type: string; payload: Record<string, unknown> }> = [];
     const ctx = makeFakeContext({ dataDir, events });
@@ -808,16 +808,16 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
     });
     expect(String(readFile.content)).toContain("全新极速首页");
 
-    // Create storyboard directly via loom_storyboard
-    const sb = await runTool("loom_storyboard", ctx, {
+    // Create timeline directly via loom_clip
+    const tl = await runTool("loom_clip", ctx, {
       action: "create",
-      title: "咖啡广告 15 秒分镜",
-      shots: [
-        { title: "开场特写", description: "晨光洒在手冲咖啡壶上", duration_sec: 5 },
-        { title: "品牌定格", description: "产品包装与 Slogan", duration_sec: 5 },
+      title: "咖啡广告 15 秒时间轴",
+      clips: [
+        { kind: "image", name: "开场特写", path: "outputs/images/01.png", duration: 5 },
+        { kind: "image", name: "品牌定格", path: "outputs/images/02.png", duration: 5 },
       ],
     });
-    expect(sb.ok).toBe(true);
+    expect(tl.ok).toBe(true);
 
     // Verify story card written via loom_canvas(write_file) still carries full text body
     const story = await runTool("loom_canvas", ctx, {
@@ -833,7 +833,7 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
     });
     const nodes = (canvas.state as { workbenchBasicNodes: Array<Record<string, unknown>> })
       .workbenchBasicNodes;
-    expect(nodes.find((n) => n.kind === "storyboard")?.title).toBe("咖啡广告 15 秒分镜");
+    expect(nodes.find((n) => n.kind === "clip")?.title).toBe("咖啡广告 15 秒时间轴");
     expect(nodes.find((n) => n.kind === "text")).toMatchObject({
       title: "夜行巴士",
       text: "# 夜行巴士\n\n最后一班车穿过隧道，窗外亮起了海面的灯。",

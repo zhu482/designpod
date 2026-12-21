@@ -80,7 +80,6 @@ describe("built-in tool bridge", () => {
         "create_space",
         "generate_secret",
         "scratchpad_add",
-        "loom_storyboard",
         "loom_clip",
         "update_preferences",
       ]),

@@ -62,6 +62,7 @@ import {
   summarizeProjectMeta,
   writeProjectMetaFile,
 } from "./project-meta.js";
+import { buildUpsertedVideoStorylineNodes } from "./video/storyline-store.js";
 import {
   cleanDisplayFileName,
   enrichWorkspaceFiles,
@@ -2434,6 +2435,10 @@ export function applyQueuedOp(
     const status = resolveOpCardStatus(rawOp);
     const statusText = typeof rawOp.statusText === "string" ? rawOp.statusText : undefined;
     const errorText = typeof rawOp.error === "string" ? rawOp.error : undefined;
+    const promptText =
+      typeof rawOp.prompt === "string" && rawOp.prompt.trim()
+        ? rawOp.prompt.trim().slice(0, 2000)
+        : undefined;
     const node: LoomCanvasRecord = {
       id,
       kind: "text",
@@ -2443,6 +2448,7 @@ export function applyQueuedOp(
           ? rawOp.title
           : pickLoomText(locale, "文字卡片", "Text Card"),
       text: typeof rawOp.text === "string" ? rawOp.text : "",
+      ...(promptText ? { textInstruction: promptText } : {}),
       ...(file ? { projectFilePath: file, sourceMime: "text/markdown" } : {}),
       ...(status === "generating"
         ? {
@@ -2518,6 +2524,9 @@ export function applyQueuedOp(
         ...item,
         ...(typeof rawOp.title === "string" ? { title: rawOp.title } : {}),
         ...(typeof rawOp.text === "string" ? { text: rawOp.text } : {}),
+        ...(item.kind !== "video" && promptText && promptText.trim()
+          ? { textInstruction: promptText.trim().slice(0, 2000) }
+          : {}),
         ...(typeof rawOp.x === "number" && Number.isFinite(rawOp.x) ? { x: rawOp.x } : {}),
         ...(typeof rawOp.y === "number" && Number.isFinite(rawOp.y) ? { y: rawOp.y } : {}),
         ...(typeof rawOp.width === "number" && Number.isFinite(rawOp.width)
@@ -2966,6 +2975,9 @@ export function applyQueuedOp(
             ? pickLoomText(locale, "演示文稿", "Presentation")
             : pickLoomText(locale, "网页成果", "Webpage"),
       text: typeof rawOp.text === "string" ? rawOp.text : "",
+      ...(typeof rawOp.prompt === "string" && rawOp.prompt.trim()
+        ? { textInstruction: rawOp.prompt.trim().slice(0, 2000) }
+        : {}),
       ...(file && status !== "generating" ? { projectFilePath: file } : {}),
       ...(file && status !== "generating" && status !== "failed"
         ? { artifact: { status: "ready" } }
@@ -3407,6 +3419,51 @@ export function applyQueuedOp(
     );
   }
 
+  if (opType === "upsert-video-storyline") {
+    const id =
+      typeof rawOp.id === "string" && rawOp.id.trim()
+        ? rawOp.id.trim()
+        : `basic-storyboard-${randomUUID().slice(0, 8)}`;
+    const width = finiteNumber(rawOp.width, 480);
+    const height = finiteNumber(rawOp.height, 300);
+    const upstreamNodeId = resolveUpstreamNodeId(rawOp);
+    const fallbackPos = computeNextGridPosition(
+      basicNodes,
+      images,
+      instances,
+      { width, height },
+      {
+        edges,
+        ...groupOpts,
+        artifactGroup: "storyboard",
+        upstreamNodeId,
+        viewport,
+      },
+    );
+    const linkedFile =
+      typeof rawOp.file === "string" ? sanitizeWorkspaceRelativePath(rawOp.file) : null;
+    const upserted = buildUpsertedVideoStorylineNodes({
+      basicNodes,
+      rawOp,
+      locale,
+      id,
+      fallbackPos,
+      width,
+      height,
+      linkedFile,
+    });
+    if (!upserted) return null;
+    const nextEdges = withOptionalUpstreamEdge(edges, upstreamNodeId, id);
+    return stampAiTouched(
+      {
+        ...state,
+        workbenchBasicNodes: upserted.nextNodes,
+        ...(nextEdges ? { workbenchEdges: nextEdges } : {}),
+      },
+      [id],
+    );
+  }
+
   if (opType === "add-image") {
     const status = resolveOpCardStatus(rawOp);
     const file = typeof rawOp.file === "string" ? sanitizeWorkspaceRelativePath(rawOp.file) : null;
@@ -3622,6 +3679,9 @@ export function applyQueuedOp(
           ? rawOp.title
           : pickLoomText(locale, "思考白板", "Whiteboard"),
       ...(file ? { projectFilePath: file } : {}),
+      ...(typeof rawOp.prompt === "string" && rawOp.prompt.trim()
+        ? { textInstruction: rawOp.prompt.trim().slice(0, 2000) }
+        : {}),
       sourceMime: "application/json",
       updatedAt: new Date().toISOString(),
       ...(status === "generating"

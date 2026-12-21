@@ -143,19 +143,7 @@ describe("extractStreamableLoomCardPreview", () => {
     ).toBeNull();
   });
 
-  it("extracts storyboard preview from loom_storyboard(create) and note/card from loom_canvas(upsert_card)", () => {
-    expect(
-      extractStreamableLoomCardPreview(
-        "loom_storyboard",
-        { action: "create", title: "品牌宣传片分镜", shots: [] },
-        '{"action":"create","title":"品牌宣传片分镜","shots":[',
-      ),
-    ).toEqual({
-      kind: "storyboard",
-      title: "品牌宣传片分镜",
-      statusText: "正在规划分镜脚本…",
-    });
-
+  it("extracts note/card preview from loom_canvas(upsert_card)", () => {
     expect(
       extractStreamableLoomCardPreview(
         "loom_canvas",
@@ -181,15 +169,15 @@ describe("extractStreamableLoomCardPreview", () => {
       extractStreamableLoomCardPreview(
         "use_tool",
         {
-          name: "loom_storyboard",
-          arguments: { action: "create", title: "30秒广告分镜", shots: [] },
+          name: "loom_doc",
+          arguments: { action: "generate", title: "产品策划案", prompt: "写一份策划" },
         },
-        '{"name":"loom_storyboard","arguments":{"action":"create","title":"30秒广告分镜","shots":[',
+        '{"name":"loom_doc","arguments":{"action":"generate","title":"产品策划案","prompt":"写一份策划',
       ),
     ).toEqual({
-      kind: "storyboard",
-      title: "30秒广告分镜",
-      statusText: "正在规划分镜脚本…",
+      kind: "document",
+      title: "产品策划案",
+      statusText: "正在撰写文档…",
     });
   });
 
@@ -307,19 +295,6 @@ describe("extractStreamableLoomCardPreview", () => {
       title: "Pricing",
       filePath: "outputs/pages/pricing.html",
       statusText: "Designing webpage…",
-    });
-
-    expect(
-      extractStreamableLoomCardPreview(
-        "loom_storyboard",
-        { action: "create", shots: [] },
-        '{"action":"create","shots":[',
-        "en",
-      ),
-    ).toEqual({
-      kind: "storyboard",
-      title: "Storyboard",
-      statusText: "Planning storyboard…",
     });
 
     expect(

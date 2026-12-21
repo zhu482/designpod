@@ -20,7 +20,7 @@ import {
   SpaceDeletionInProgressError,
   spaceTakesWork,
 } from "@designpod/db";
-import { getLogger } from "@designpod/logging";
+import { bestEffort, getLogger } from "@designpod/logging";
 import { routineRunModelPin } from "../../models/model-selection.js";
 import { protectedComputerLifecycleRefusal } from "../../providers/computer/desktop/desktop-command-guard.js";
 import { findPendingRoutineTick, routineTimerNonce } from "../../routines/routine-coalescing.js";
@@ -30,13 +30,18 @@ import {
   endRoutinePastItsEnd,
   runBeforeEnd,
 } from "../../routines/routine-end.js";
-import { appendRoutineActivity, readRoutineExtras } from "../../routines/routine-extras-store.js";
+import {
+  appendRoutineActivity,
+  readRoutineExtras,
+  upsertRoutineWorkflowRun,
+} from "../../routines/routine-extras-store.js";
 import { routineGroupThreadId } from "../../routines/routine-thread.js";
 import {
   nextRoutineWatchAt,
   parseRoutineWatch,
   tickRoutineWatch,
 } from "../../routines/routine-watch.js";
+import { dispatchRoutineWorkflow } from "../../routines/routine-workflow-dispatch.js";
 import { listAgentSkillRecords } from "../../tools/skill-tools.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
 import { notifyRun } from "../lifecycle/run-notifications.js";
@@ -160,7 +165,15 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
     await endRoutinePastItsEnd(deps, routine, scheduledAt);
     return;
   }
-  const routineExtras = readRoutineExtras(routine.id);
+  const routineExtras = readRoutineExtras(routine.id, deps.dataDir);
+  const directWorkflow =
+    routineExtras.config.executionTarget?.kind === "workflow" &&
+    routineExtras.config.executionTarget.workflowId.trim()
+      ? {
+          workflowId: routineExtras.config.executionTarget.workflowId.trim(),
+          triggerInput: routineExtras.config.executionTarget.triggerInput?.trim() || undefined,
+        }
+      : null;
   const MISSED_SKIP_GRACE_MS = 5 * 60_000;
   if (
     routineExtras.config.missedPolicy === "skip" &&
@@ -284,6 +297,9 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
       // Retry the same wakeup so it reads the new connection or reports lost access.
       throw new Error("MCP event access changed during the routine check.");
     }
+    if (directWorkflow) {
+      return { directWorkflow: true as const };
+    }
     // The claim locks the row, so the prompt and the model are the versions
     // committed when it fired; a prompt edit that lands while the tick gathers
     // its context must not pair with the newer model. Skill expansion runs on
@@ -368,6 +384,68 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
         routineId: routine.id,
         userId: routine.userId,
       });
+    }
+    return;
+  }
+  if ("directWorkflow" in claimed) {
+    if (!directWorkflow) return;
+    const nowIso = new Date().toISOString();
+    const triggerInput = [directWorkflow.triggerInput, watchTick?.run ? watchTick.note.trim() : ""]
+      .filter(Boolean)
+      .join("\n\n");
+    const dispatched = await dispatchRoutineWorkflow({
+      spaceId: routine.spaceId,
+      userId: routine.userId,
+      botId: bot.id,
+      threadId: thread.id,
+      workflowId: directWorkflow.workflowId,
+      routineId: routine.id,
+      scheduledFor,
+      ...(triggerInput ? { triggerInput } : {}),
+      originKind: "routine",
+    });
+    if (!dispatched.ok) {
+      upsertRoutineWorkflowRun(
+        routine.id,
+        {
+          workflowRunId: `dispatch-err-${Date.now()}`,
+          workflowId: directWorkflow.workflowId,
+          workflowName: directWorkflow.workflowId,
+          status: "failed",
+          startedAt: nowIso,
+          updatedAt: nowIso,
+          finishedAt: nowIso,
+          error: dispatched.error || `HTTP ${dispatched.status ?? 0}`,
+          scheduledFor,
+        },
+        deps.dataDir,
+      );
+      appendRoutineActivity(
+        routine.id,
+        {
+          kind: "handoff",
+          at: nowIso,
+          reason: "直连工作流触发失败",
+          detail: dispatched.error || directWorkflow.workflowId,
+        },
+        deps.dataDir,
+      );
+    }
+    await bestEffort(
+      "publish routine direct workflow wakeup",
+      deps.events.publishSpaceChange?.(routine.spaceId, "routines"),
+    );
+    if (nextRunAt) {
+      await deps.jobs.enqueue(routineWakeupJob(routine.id, nextRunAt));
+    } else {
+      await bestEffort("cancel spent routine wakeup", deps.jobs.cancel(routineJobKey(routine.id)));
+      if (routine.endsAt || isOneShotRoutineCrons(routine.crons)) {
+        await deleteSpentRoutine(deps, {
+          spaceId: routine.spaceId,
+          routineId: routine.id,
+          userId: routine.userId,
+        });
+      }
     }
     return;
   }

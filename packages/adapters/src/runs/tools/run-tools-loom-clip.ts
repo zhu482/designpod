@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { basename } from "node:path";
+import { basename, dirname } from "node:path";
 import type { LoomCanvasRecord, LoomJsonValue } from "@designpod/canvas-contracts/ipc";
 import { pickLoomText } from "@designpod/studio-engine";
 import type {
@@ -7,6 +7,7 @@ import type {
   EditClipTimelineInput,
 } from "@designpod/studio-engine/surgical-edits";
 import { editClipTimeline } from "@designpod/studio-engine/surgical-edits";
+import { renderCodeAnimationToVideo } from "@designpod/studio-engine/video/code-video-renderer";
 import type {
   StartVideoExportInput,
   VideoExportClipInput,
@@ -330,6 +331,178 @@ async function loomEditClip(ctx: RunContext, call: ToolCall) {
         clipCount: doc.clips.length,
         totalDurationSec,
         timeline: doc,
+      });
+    }
+
+    if (action === "render_code_video") {
+      const inlineHtml = typeof call.args.html === "string" ? call.args.html : undefined;
+      const htmlRelPath = optString(call.args.html_path) ?? optString(call.args.htmlPath);
+      if (!inlineHtml?.trim() && !htmlRelPath) {
+        return call.finish({
+          error: "Either `html` or `html_path` is required for action='render_code_video'.",
+        });
+      }
+      const durationSec = optNumber(call.args.duration) ?? 5;
+      const fps = optNumber(call.args.fps) ?? 30;
+      const width = optNumber(call.args.width) ?? 1920;
+      const height = optNumber(call.args.height) ?? 1080;
+      const transparent = Boolean(call.args.transparent);
+      const format: "mp4" | "webm" =
+        transparent || call.args.export_format === "webm" ? "webm" : "mp4";
+      const quality =
+        call.args.quality === "low" ||
+        call.args.quality === "medium" ||
+        call.args.quality === "high" ||
+        call.args.quality === "ultra"
+          ? call.args.quality
+          : "high";
+      const title =
+        optString(call.args.title) || pickLoomText(locale, "代码动效视频", "Code Motion Video");
+      const stem = slugifyTitle(title);
+      const outPath = optString(call.args.output_path) || `outputs/videos/${stem}.${format}`;
+      const outputAbsPath = await canvasStore.resolveSafeFilePath(scoped.key, outPath);
+      const workspaceRoot = dirname(
+        await canvasStore.resolveSafeFilePath(scoped.key, ".loom-root-probe"),
+      );
+
+      let sourceHtmlPath = htmlRelPath;
+      if (inlineHtml?.trim() && !sourceHtmlPath) {
+        sourceHtmlPath = `outputs/videos/${stem}.motion.html`;
+        await canvasStore.writeFile({
+          agentId: scoped.key,
+          path: sourceHtmlPath,
+          text: inlineHtml,
+        });
+      }
+
+      const audioRelPath = optString(call.args.audio_path) ?? optString(call.args.audioPath);
+      const audioAbsPath = audioRelPath
+        ? await canvasStore.resolveSafeFilePath(scoped.key, audioRelPath)
+        : undefined;
+
+      const rendered = await renderCodeAnimationToVideo({
+        ...(inlineHtml?.trim() ? { html: inlineHtml } : { htmlPath: htmlRelPath }),
+        workspaceRoot,
+        outputPath: outputAbsPath,
+        durationSec,
+        fps,
+        width,
+        height,
+        format,
+        transparent,
+        quality,
+        ...(audioAbsPath ? { audioPath: audioAbsPath } : {}),
+        audioOffsetSec: optNumber(call.args.audio_offset),
+        audioVolume: optNumber(call.args.audio_volume),
+        audioFadeInSec: optNumber(call.args.fade_in),
+        audioFadeOutSec: optNumber(call.args.fade_out),
+      });
+
+      const placeOnCanvas = call.args.place_on_canvas !== false;
+      let canvasCard: { nodeId: string; projectId: string } | undefined;
+      if (placeOnCanvas) {
+        const placed = await upsertNodeOnCanvas(canvasStore, scoped.key, {
+          projectId,
+          title,
+          kind: "video",
+          filePath: outPath,
+          status: "done",
+          phase: "creating",
+        });
+        await notifyLoomCanvasUpdated(ctx, {
+          projectId: placed.projectId,
+          revision: placed.revision,
+          nodeIds: [placed.nodeId],
+          phase: "creating",
+          kind: "video",
+          title,
+          ...(placed.delta ? { delta: placed.delta } : {}),
+        });
+        canvasCard = { nodeId: placed.nodeId, projectId: placed.projectId };
+      }
+
+      // If a timeline card_id was also specified, append the rendered code clip onto that timeline.
+      let timelineUpdated:
+        | { cardId: string; clipCount: number; totalDurationSec: number }
+        | undefined;
+      const targetCardId = optString(call.args.card_id);
+      if (targetCardId) {
+        const snap = await canvasStore.getCanvasState(scoped.key, projectId);
+        const node = findClipCardNode((snap.state ?? {}) as LoomCanvasRecord, targetCardId);
+        if (node) {
+          const tlFilePath =
+            (typeof node.projectFilePath === "string" &&
+            /\.json$/i.test(node.projectFilePath.trim())
+              ? node.projectFilePath.trim()
+              : undefined) || `outputs/clips/${targetCardId}.clip.json`;
+          let existingTimeline: ClipTimelineDoc = { version: 1, clips: [], playhead: 0 };
+          try {
+            const readRes = await canvasStore.readTextFile(scoped.key, tlFilePath);
+            const parsed = JSON.parse(readRes.content) as ClipTimelineDoc;
+            if (parsed && Array.isArray(parsed.clips)) existingTimeline = parsed;
+          } catch {
+            if (node.clipTimeline && typeof node.clipTimeline === "object") {
+              const fromNode = node.clipTimeline as ClipTimelineDoc;
+              if (Array.isArray(fromNode.clips)) existingTimeline = fromNode;
+            }
+          }
+          const edited = editClipTimeline(existingTimeline, {
+            action: "add_clip",
+            kind: "video",
+            name: title,
+            path: outPath,
+            mimeType: format === "webm" ? "video/webm" : "video/mp4",
+            duration: rendered.durationSec,
+            start: optNumber(call.args.start),
+            track: optNumber(call.args.track),
+          });
+          await canvasStore.writeFile({
+            agentId: scoped.key,
+            path: tlFilePath,
+            text: `${JSON.stringify(edited.timeline, null, 2)}\n`,
+          });
+          const applied = await applyCanvasOpOnProject(canvasStore, scoped.key, projectId, {
+            type: "update-clip",
+            id: targetCardId,
+            file: tlFilePath,
+            clipTimeline: edited.timeline as unknown as LoomJsonValue,
+          });
+          await notifyLoomCanvasUpdated(ctx, {
+            projectId: applied.projectId,
+            revision: applied.revision,
+            nodeIds: [targetCardId],
+            phase: "updated",
+          });
+          timelineUpdated = {
+            cardId: targetCardId,
+            clipCount: edited.clipCount,
+            totalDurationSec: edited.totalDurationSec,
+          };
+        }
+      }
+
+      return call.finish({
+        ok: true,
+        action,
+        projectId,
+        outputPath: outPath,
+        ...(sourceHtmlPath ? { sourceHtmlPath } : {}),
+        format: rendered.format,
+        width: rendered.width,
+        height: rendered.height,
+        fps: rendered.fps,
+        durationSec: rendered.durationSec,
+        totalFrames: rendered.totalFrames,
+        bytes: rendered.bytes,
+        driveMode: rendered.driveMode,
+        transparent: rendered.transparent,
+        renderMs: rendered.renderMs,
+        downloadUrl: `/api/loom/files/agent/${encodeURIComponent(scoped.agentId)}/${outPath
+          .split("/")
+          .map((seg) => encodeURIComponent(seg))
+          .join("/")}`,
+        ...(canvasCard ? { canvasCard } : {}),
+        ...(timelineUpdated ? { timelineUpdated } : {}),
       });
     }
 

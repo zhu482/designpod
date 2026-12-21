@@ -1,6 +1,3 @@
-import type { MessageDescriptor } from "@lingui/core";
-import { msg, t as coreT } from "@lingui/core/macro";
-import { useLingui } from "@lingui/react/macro";
 import type { Bot, Group, Routine, RoutineRun } from "@designpod/contracts";
 import { formatRoutineRunAt, normalizeRunError, routineRunAt } from "@designpod/core";
 import { translateRunError } from "@designpod/i18n/run-error";
@@ -16,6 +13,9 @@ import {
   Spinner,
   toast,
 } from "@designpod/ui-web";
+import type { MessageDescriptor } from "@lingui/core";
+import { t as coreT, msg } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import {
   CalendarClock,
   CalendarPlus,
@@ -32,13 +32,20 @@ import {
   RefreshCw,
   RefreshCw as RotateCw,
   Users,
+  Workflow,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useConfirm } from "../../../components/ConfirmDialog";
+import { loomWorkflowsApi } from "../../../lib/loom/loom-api-client";
+import { emitLoomWorkflowsChanged } from "../../../lib/loom/loom-workflow-bridge";
 import type { createSpaceRpc } from "../../../lib/query/rpc";
 import { errorText } from "../../../lib/query/user-error";
-import type { RoutineFeedState } from "../../../lib/routines/routine-extras-api";
+import type {
+  RoutineFeedState,
+  RoutineWorkflowRunRecord,
+  ScheduledWorkflowProjection,
+} from "../../../lib/routines/routine-extras-api";
 import { routineExtrasApi } from "../../../lib/routines/routine-extras-api";
 import type {
   CalendarEntry,
@@ -135,6 +142,7 @@ export function LoomScheduleView({
   onConsumeInitialDraft,
   onOpenBotChat,
   onOpenGroupChat,
+  onOpenWorkflow,
   onBotUpdated,
   onRoutineMutated,
 }: {
@@ -151,6 +159,7 @@ export function LoomScheduleView({
   onConsumeInitialDraft?: () => void;
   onOpenBotChat: (botId: string, messageId?: string) => void;
   onOpenGroupChat: (groupId: string, messageId?: string) => void;
+  onOpenWorkflow?: (workflowId: string) => void;
   onBotUpdated?: (botId: string, patch: Partial<Bot>) => void;
   onRoutineMutated?: (botId: string) => void;
 }) {
@@ -159,6 +168,7 @@ export function LoomScheduleView({
   const {
     now,
     routines,
+    scheduledWorkflows,
     runsByRoutineId,
     extrasByRoutineId,
     isLoading,
@@ -179,6 +189,8 @@ export function LoomScheduleView({
   const [anchorKey, setAnchorKey] = useState<string>(() => todayKey);
   const [selectedDateKey, setSelectedDateKey] = useState<string>(() => todayKey);
   const [selectedRoutineId, setSelectedRoutineId] = useState<string | null>(null);
+  const [selectedWorkflowId, setSelectedWorkflowId] = useState<string | null>(null);
+  const [runningWorkflowId, setRunningWorkflowId] = useState<string | null>(null);
   const [inspectorTab, setInspectorTab] = useState<InspectorListTab>("upcoming");
   const [historyExpanded, setHistoryExpanded] = useState(false);
   const [resendingRunId, setResendingRunId] = useState<string | null>(null);
@@ -207,35 +219,69 @@ export function LoomScheduleView({
     [anchorKey, tz, viewMode],
   );
 
+  const workflowRunsByRoutineId = useMemo(() => {
+    const map = new Map<string, readonly RoutineWorkflowRunRecord[]>();
+    for (const [id, entry] of Object.entries(extrasByRoutineId)) {
+      if (entry.workflowRuns?.length) {
+        map.set(id, entry.workflowRuns);
+      }
+    }
+    return map;
+  }, [extrasByRoutineId]);
+
   const entriesByDay = useMemo(
     () =>
       projectCalendarEntries({
         routines,
         runsByRoutineId,
+        workflowRunsByRoutineId,
+        scheduledWorkflows,
         rangeStart: rangeBounds.start,
         rangeEnd: rangeBounds.end,
         visibleDateKeys: new Set(rangeBounds.dateKeys),
         now,
         viewerTimeZone: tz,
       }),
-    [routines, now, rangeBounds.dateKeys, rangeBounds.end, rangeBounds.start, runsByRoutineId, tz],
+    [
+      routines,
+      now,
+      rangeBounds.dateKeys,
+      rangeBounds.end,
+      rangeBounds.start,
+      runsByRoutineId,
+      scheduledWorkflows,
+      tz,
+      workflowRunsByRoutineId,
+    ],
   );
 
   const upcomingEntries = useMemo(
-    () => buildUpcomingEntries(routines, now, tz, 16),
-    [routines, now, tz, i18n.locale],
+    () => buildUpcomingEntries(routines, now, tz, 16, scheduledWorkflows),
+    [routines, now, tz, i18n.locale, scheduledWorkflows],
   );
 
+  const selectedWorkflow: ScheduledWorkflowProjection | null = useMemo(() => {
+    if (selectedWorkflowId) {
+      return scheduledWorkflows.find((wf) => wf.workflowId === selectedWorkflowId) ?? null;
+    }
+    if (!selectedRoutineId && routines.length === 0 && scheduledWorkflows[0]) {
+      return scheduledWorkflows[0];
+    }
+    return null;
+  }, [routines.length, scheduledWorkflows, selectedRoutineId, selectedWorkflowId]);
+
   const selectedRoutine = useMemo(() => {
+    if (selectedWorkflow) return null;
     if (selectedRoutineId) {
       const found = routines.find((r) => r.id === selectedRoutineId);
       if (found) return found;
     }
-    if (upcomingEntries[0]) {
-      return upcomingEntries[0].routine;
+    const firstUpcomingRoutine = upcomingEntries.find((item) => !item.scheduledWorkflow);
+    if (firstUpcomingRoutine) {
+      return firstUpcomingRoutine.routine;
     }
     return routines[0] ?? null;
-  }, [routines, selectedRoutineId, upcomingEntries]);
+  }, [routines, selectedRoutineId, selectedWorkflow, upcomingEntries]);
 
   const selectedRoutineRuns = useMemo(() => {
     if (!selectedRoutine) return [] as readonly RoutineRun[];
@@ -249,6 +295,7 @@ export function LoomScheduleView({
   const selectedHistoryItems = useMemo(() => {
     type TimelineItem =
       | { kind: "run"; atMs: number; run: RoutineRun }
+      | { kind: "workflow_run"; atMs: number; wfRun: RoutineWorkflowRunRecord }
       | {
           kind: "activity";
           atMs: number;
@@ -263,6 +310,11 @@ export function LoomScheduleView({
       atMs: Date.parse(routineRunAt(run)) || 0,
       run,
     }));
+    const wfRuns: TimelineItem[] = (selectedRoutineExtras?.workflowRuns ?? []).map((wfRun) => ({
+      kind: "workflow_run",
+      atMs: Date.parse(wfRun.startedAt) || 0,
+      wfRun,
+    }));
     const activities: TimelineItem[] = (selectedRoutineExtras?.activity ?? []).map((item) => ({
       kind: "activity",
       atMs: Date.parse(item.at) || 0,
@@ -272,8 +324,8 @@ export function LoomScheduleView({
       reason: item.reason,
       detail: item.detail,
     }));
-    return [...runs, ...activities].sort((a, b) => b.atMs - a.atMs);
-  }, [selectedRoutineExtras?.activity, selectedRoutineRuns]);
+    return [...runs, ...wfRuns, ...activities].sort((a, b) => b.atMs - a.atMs);
+  }, [selectedRoutineExtras?.activity, selectedRoutineExtras?.workflowRuns, selectedRoutineRuns]);
 
   const deliveryByRunId = useMemo(
     () => new Map((selectedRoutineExtras?.deliveries ?? []).map((d) => [d.runId, d])),
@@ -326,6 +378,7 @@ export function LoomScheduleView({
     if (!initialRoutineId || isLoading) return;
     const found = routines.find((r) => r.id === initialRoutineId);
     if (found) {
+      setSelectedWorkflowId(null);
       setSelectedRoutineId(found.id);
       if (found.nextRunAt) {
         const nextKey = toDateKey(new Date(found.nextRunAt), tz);
@@ -351,6 +404,7 @@ export function LoomScheduleView({
 
   async function handleModalSubmit(input: ScheduleTaskSubmitInput, editing: Routine | null) {
     const saved = editing ? await updateTask(editing, input) : await createTask(input);
+    setSelectedWorkflowId(null);
     setSelectedRoutineId(saved.id);
     if (saved.nextRunAt) {
       const nextKey = toDateKey(new Date(saved.nextRunAt), tz);
@@ -399,9 +453,7 @@ export function LoomScheduleView({
       if (updated.status === "sent") {
         toast.success(t`Redelivered to ${updated.targetLabel}`);
       } else {
-        toast.error(
-          updated.error ? t`Redelivery failed: ${updated.error}` : t`Redelivery failed`,
-        );
+        toast.error(updated.error ? t`Redelivery failed: ${updated.error}` : t`Redelivery failed`);
       }
     } catch (err) {
       setActionError(errorText(err, t`Failed to redeliver`));
@@ -423,6 +475,24 @@ export function LoomScheduleView({
     }
   }
 
+  async function handleRunWorkflowNow(wf: ScheduledWorkflowProjection) {
+    if (runningWorkflowId) return;
+    setRunningWorkflowId(wf.workflowId);
+    setActionError(null);
+    try {
+      await loomWorkflowsApi.startRun(wf.workflowId, {
+        ...(activeBotId ? { agentId: activeBotId } : {}),
+      });
+      emitLoomWorkflowsChanged(wf.workflowId);
+      refresh();
+      toast.success(t`Started workflow "${wf.name}"`);
+    } catch (err) {
+      setActionError(errorText(err, t`Failed to run now, please try again later`));
+    } finally {
+      setRunningWorkflowId(null);
+    }
+  }
+
   function handleSelectDay(dateKey: string) {
     setSelectedDateKey(dateKey);
     if (viewMode === "day") {
@@ -430,12 +500,24 @@ export function LoomScheduleView({
     }
     const firstOnDay = entriesByDay.get(dateKey)?.[0];
     if (firstOnDay) {
-      setSelectedRoutineId(firstOnDay.routineId);
+      if (firstOnDay.scheduledWorkflow) {
+        setSelectedRoutineId(null);
+        setSelectedWorkflowId(firstOnDay.scheduledWorkflow.workflowId);
+      } else {
+        setSelectedWorkflowId(null);
+        setSelectedRoutineId(firstOnDay.routineId);
+      }
     }
   }
 
   function handleSelectEntry(entry: CalendarEntry) {
     setSelectedDateKey(entry.dateKey);
+    if (entry.scheduledWorkflow) {
+      setSelectedRoutineId(null);
+      setSelectedWorkflowId(entry.scheduledWorkflow.workflowId);
+      return;
+    }
+    setSelectedWorkflowId(null);
     setSelectedRoutineId(entry.routineId);
     openEditModal(entry.routine);
   }
@@ -785,8 +867,15 @@ export function LoomScheduleView({
                       ) : (
                         dayList.map((entry) => {
                           const bot = botById.get(entry.botId);
+                          const isDirectWf =
+                            Boolean(entry.scheduledWorkflow) ||
+                            extrasByRoutineId[entry.routineId]?.config.executionTarget?.kind ===
+                              "workflow";
                           const isActiveEntry =
-                            isSelected && selectedRoutine?.id === entry.routineId;
+                            isSelected &&
+                            (entry.scheduledWorkflow
+                              ? selectedWorkflow?.workflowId === entry.scheduledWorkflow.workflowId
+                              : selectedRoutine?.id === entry.routineId);
                           const toneClass =
                             entry.status === "failed"
                               ? "border-destructive/25 bg-destructive/10 text-destructive"
@@ -810,14 +899,27 @@ export function LoomScheduleView({
                                   <EntryStatusIcon status={entry.status} />
                                   <span>{entry.timeLabel}</span>
                                 </span>
-                                {bot ? (
-                                  <BotAvatar
-                                    avatarSet={bot.avatarSet}
-                                    color={bot.color}
-                                    identity={bot.id}
-                                    status={bot.status}
-                                    size={16}
+                                {entry.scheduledWorkflow ? (
+                                  <Workflow
+                                    className="size-3.5 shrink-0 text-muted-foreground"
+                                    aria-hidden="true"
                                   />
+                                ) : bot ? (
+                                  <span className="inline-flex items-center gap-1">
+                                    {isDirectWf ? (
+                                      <Workflow
+                                        className="size-3 shrink-0 text-muted-foreground"
+                                        aria-hidden="true"
+                                      />
+                                    ) : null}
+                                    <BotAvatar
+                                      avatarSet={bot.avatarSet}
+                                      color={bot.color}
+                                      identity={bot.id}
+                                      status={bot.status}
+                                      size={16}
+                                    />
+                                  </span>
                                 ) : null}
                               </div>
                               <p className="line-clamp-2 text-label font-medium leading-snug">
@@ -876,7 +978,9 @@ export function LoomScheduleView({
                   <div className="rk-scroll flex-1 divide-y divide-border/45 overflow-y-auto pt-2">
                     {dayEntries.map((entry) => {
                       const bot = botById.get(entry.botId);
-                      const isSelectedEntry = selectedRoutine?.id === entry.routineId;
+                      const isSelectedEntry = entry.workflowId
+                        ? selectedWorkflow?.workflowId === entry.workflowId
+                        : selectedRoutine?.id === entry.routineId;
                       return (
                         <div
                           key={entry.id}
@@ -930,13 +1034,25 @@ export function LoomScheduleView({
                               type="button"
                               size="xs"
                               variant="outline"
-                              disabled={busyIds.has(entry.routineId)}
-                              onClick={() => void handleRunNow(entry.routine)}
+                              disabled={
+                                entry.scheduledWorkflow
+                                  ? runningWorkflowId === entry.scheduledWorkflow.workflowId
+                                  : busyIds.has(entry.routineId)
+                              }
+                              onClick={() =>
+                                entry.scheduledWorkflow
+                                  ? void handleRunWorkflowNow(entry.scheduledWorkflow)
+                                  : void handleRunNow(entry.routine)
+                              }
                               className="rounded-full text-label"
                             >
                               {t`Run Now`}
                             </Button>
-                            {bot ? (
+                            {entry.scheduledWorkflow ? (
+                              <span className="flex size-[26px] shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                                <Workflow className="size-3.5" aria-hidden="true" />
+                              </span>
+                            ) : bot ? (
                               <BotAvatar
                                 avatarSet={bot.avatarSet}
                                 color={bot.color}
@@ -1142,7 +1258,7 @@ export function LoomScheduleView({
                 >
                   <span>{t`All Tasks`}</span>
                   <span className="font-mono text-caption text-muted-foreground tabular-nums">
-                    {routines.length}
+                    {routines.length + scheduledWorkflows.length}
                   </span>
                 </button>
               </div>
@@ -1162,15 +1278,23 @@ export function LoomScheduleView({
                 ) : (
                   upcomingEntries.map((item) => {
                     const bot = botById.get(item.botId);
-                    const isSelectedItem = selectedRoutine?.id === item.routineId;
+                    const isSelectedItem = item.scheduledWorkflow
+                      ? selectedWorkflow?.workflowId === item.scheduledWorkflow.workflowId
+                      : selectedRoutine?.id === item.routineId;
                     return (
                       <button
                         key={item.id}
                         type="button"
                         onClick={() => {
-                          setSelectedRoutineId(item.routineId);
                           setSelectedDateKey(item.dateKey);
-                          openEditModal(item.routine);
+                          if (item.scheduledWorkflow) {
+                            setSelectedRoutineId(null);
+                            setSelectedWorkflowId(item.scheduledWorkflow.workflowId);
+                          } else {
+                            setSelectedWorkflowId(null);
+                            setSelectedRoutineId(item.routineId);
+                            openEditModal(item.routine);
+                          }
                         }}
                         className={`flex w-full items-center gap-2.5 rounded-xl p-2 text-start transition-colors ${
                           isSelectedItem
@@ -1178,7 +1302,11 @@ export function LoomScheduleView({
                             : "hover:bg-muted/50"
                         }`}
                       >
-                        {bot ? (
+                        {item.scheduledWorkflow ? (
+                          <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+                            <Workflow className="size-3.5" aria-hidden="true" />
+                          </span>
+                        ) : bot ? (
                           <BotAvatar
                             avatarSet={bot.avatarSet}
                             color={bot.color}
@@ -1203,7 +1331,7 @@ export function LoomScheduleView({
                     );
                   })
                 )
-              ) : routines.length === 0 ? (
+              ) : routines.length === 0 && scheduledWorkflows.length === 0 ? (
                 <div className="flex flex-col items-center justify-center gap-2 px-3 py-8 text-center">
                   <span className="flex size-9 items-center justify-center rounded-xl bg-muted text-muted-foreground">
                     <Clock className="size-4" aria-hidden="true" />
@@ -1213,50 +1341,86 @@ export function LoomScheduleView({
                   </p>
                 </div>
               ) : (
-                routines.map((routine) => {
-                  const bot = botById.get(routine.botId);
-                  const isSelectedItem = selectedRoutine?.id === routine.id;
-                  return (
-                    <button
-                      key={routine.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedRoutineId(routine.id);
-                        openEditModal(routine);
-                      }}
-                      className={`flex w-full items-center gap-2.5 rounded-xl p-2 text-start transition-colors ${
-                        isSelectedItem
-                          ? "bg-muted/80 ring-1 ring-inset ring-border"
-                          : "hover:bg-muted/50"
-                      }`}
-                    >
-                      {bot ? (
-                        <BotAvatar
-                          avatarSet={bot.avatarSet}
-                          color={bot.color}
-                          identity={bot.id}
-                          status={bot.status}
-                          size={24}
-                        />
-                      ) : null}
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-1.5">
-                          <p className="truncate text-label font-medium text-foreground">
-                            {routine.name}
-                          </p>
-                          <span
-                            className={`size-1.5 shrink-0 rounded-full ${
-                              routine.active ? "bg-success" : "bg-muted-foreground/45"
-                            }`}
+                <>
+                  {routines.map((routine) => {
+                    const bot = botById.get(routine.botId);
+                    const isSelectedItem = selectedRoutine?.id === routine.id;
+                    return (
+                      <button
+                        key={routine.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedWorkflowId(null);
+                          setSelectedRoutineId(routine.id);
+                          openEditModal(routine);
+                        }}
+                        className={`flex w-full items-center gap-2.5 rounded-xl p-2 text-start transition-colors ${
+                          isSelectedItem
+                            ? "bg-muted/80 ring-1 ring-inset ring-border"
+                            : "hover:bg-muted/50"
+                        }`}
+                      >
+                        {bot ? (
+                          <BotAvatar
+                            avatarSet={bot.avatarSet}
+                            color={bot.color}
+                            identity={bot.id}
+                            status={bot.status}
+                            size={24}
                           />
+                        ) : null}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-1.5">
+                            <p className="truncate text-label font-medium text-foreground">
+                              {routine.name}
+                            </p>
+                            <span
+                              className={`size-1.5 shrink-0 rounded-full ${
+                                routine.active ? "bg-success" : "bg-muted-foreground/45"
+                              }`}
+                            />
+                          </div>
+                          <p className="truncate font-mono text-caption text-muted-foreground">
+                            {formatRoutineSchedule(routine)}
+                          </p>
                         </div>
-                        <p className="truncate font-mono text-caption text-muted-foreground">
-                          {formatRoutineSchedule(routine)}
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })
+                      </button>
+                    );
+                  })}
+                  {scheduledWorkflows.map((wf) => {
+                    const isSelectedItem = selectedWorkflow?.workflowId === wf.workflowId;
+                    return (
+                      <button
+                        key={`wf:${wf.workflowId}`}
+                        type="button"
+                        onClick={() => {
+                          setSelectedRoutineId(null);
+                          setSelectedWorkflowId(wf.workflowId);
+                        }}
+                        className={`flex w-full items-center gap-2.5 rounded-xl p-2 text-start transition-colors ${
+                          isSelectedItem
+                            ? "bg-muted/80 ring-1 ring-inset ring-border"
+                            : "hover:bg-muted/50"
+                        }`}
+                      >
+                        <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+                          <Workflow className="size-3.5" aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-1.5">
+                            <p className="truncate text-label font-medium text-foreground">
+                              {wf.name}
+                            </p>
+                            <span className="size-1.5 shrink-0 rounded-full bg-success" />
+                          </div>
+                          <p className="truncate font-mono text-caption text-muted-foreground">
+                            {wf.scheduleTime} · {t`Workflow`}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </>
               )}
             </div>
           </div>
@@ -1349,6 +1513,21 @@ export function LoomScheduleView({
                       </button>
                     );
                   })()}
+                  {selectedRoutineExtras?.config.executionTarget?.kind === "workflow" ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onOpenWorkflow?.(
+                          selectedRoutineExtras.config.executionTarget?.workflowId ?? "",
+                        )
+                      }
+                      className="inline-flex max-w-full items-center gap-1 rounded-full bg-muted/60 px-2 py-0.5 text-caption text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    >
+                      <Workflow className="size-3 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{t`Workflow`}</span>
+                      <ExternalLink className="size-2.5 shrink-0" aria-hidden="true" />
+                    </button>
+                  ) : null}
                   {selectedRoutine.scheduleDelayed ? (
                     <span className="inline-flex items-center rounded-full bg-warning/15 px-2 py-0.5 text-caption font-medium text-warning">
                       {t`Delayed`}
@@ -1387,6 +1566,54 @@ export function LoomScheduleView({
                       ? selectedHistoryItems
                       : selectedHistoryItems.slice(0, 3)
                     ).map((item) => {
+                      if (item.kind === "workflow_run") {
+                        const wfRun = item.wfRun;
+                        const toneClass =
+                          wfRun.status === "succeeded"
+                            ? "text-success"
+                            : wfRun.status === "failed" || wfRun.status === "cancelled"
+                              ? "text-destructive"
+                              : "text-warning";
+                        const label =
+                          wfRun.status === "succeeded"
+                            ? t`Completed`
+                            : wfRun.status === "waiting"
+                              ? t`Awaiting confirmation`
+                              : wfRun.status === "failed"
+                                ? t`Failed`
+                                : wfRun.status === "cancelled"
+                                  ? t`Stopped`
+                                  : t`Running`;
+                        return (
+                          <button
+                            key={wfRun.workflowRunId}
+                            type="button"
+                            onClick={() => onOpenWorkflow?.(wfRun.workflowId)}
+                            className="flex w-full flex-col gap-0.5 rounded-lg px-1.5 py-1 text-start transition-colors hover:bg-card"
+                          >
+                            <div className="flex w-full items-center gap-1.5">
+                              <span className="truncate text-caption text-foreground">
+                                {new Date(wfRun.startedAt).toLocaleString(i18n.locale, {
+                                  month: "numeric",
+                                  day: "numeric",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}
+                              </span>
+                              <span className={`ms-auto shrink-0 text-caption ${toneClass}`}>
+                                {label}
+                              </span>
+                              <ChevronRight className="size-3 shrink-0 text-muted-foreground" />
+                            </div>
+                            {wfRun.waitingNodeTitle || wfRun.summary || wfRun.error ? (
+                              <p className="truncate text-caption text-muted-foreground/80">
+                                {wfRun.error || wfRun.waitingNodeTitle || wfRun.summary}
+                              </p>
+                            ) : null}
+                          </button>
+                        );
+                      }
+
                       if (item.kind === "activity") {
                         return (
                           <div key={item.id} className="space-y-0.5 rounded-lg px-1.5 py-1">
@@ -1526,6 +1753,89 @@ export function LoomScheduleView({
                     </>
                   )}
                 </button>
+              </div>
+            </div>
+          ) : selectedWorkflow ? (
+            <div className="shrink-0 space-y-3 border-t border-border/50 pt-3.5">
+              <div className="space-y-1.5">
+                <div className="flex w-full items-start justify-between gap-2">
+                  <h2 className="min-w-0 truncate text-body-sm font-semibold text-foreground">
+                    {selectedWorkflow.name}
+                  </h2>
+                  <span className="inline-flex shrink-0 items-center gap-1 text-caption font-medium text-foreground">
+                    <span className="size-1.5 rounded-full bg-success" />
+                    <span>{t`Workflow`}</span>
+                  </span>
+                </div>
+                <p className="font-mono text-caption text-muted-foreground">
+                  {selectedWorkflow.scheduleTime}
+                  {selectedWorkflow.nextRunAt
+                    ? ` · ${formatRelativeDate(toDateKey(new Date(selectedWorkflow.nextRunAt), tz), todayKey)}`
+                    : ""}
+                </p>
+                {selectedWorkflow.description ? (
+                  <p className="line-clamp-2 text-label leading-relaxed text-muted-foreground">
+                    {selectedWorkflow.description}
+                  </p>
+                ) : null}
+              </div>
+
+              {selectedWorkflow.latestRun ? (
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-muted/40 px-2.5 py-2 text-caption">
+                  <span className="truncate text-muted-foreground">
+                    {new Date(selectedWorkflow.latestRun.startedAt).toLocaleString(i18n.locale, {
+                      month: "numeric",
+                      day: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </span>
+                  <span
+                    className={
+                      selectedWorkflow.latestRun.status === "succeeded"
+                        ? "text-success"
+                        : selectedWorkflow.latestRun.status === "failed"
+                          ? "text-destructive"
+                          : selectedWorkflow.latestRun.status === "cancelled"
+                            ? "text-muted-foreground"
+                            : "text-warning"
+                    }
+                  >
+                    {selectedWorkflow.latestRun.status === "succeeded"
+                      ? t`Completed`
+                      : selectedWorkflow.latestRun.status === "failed"
+                        ? t`Failed`
+                        : selectedWorkflow.latestRun.status === "waiting"
+                          ? t`Awaiting confirmation`
+                          : selectedWorkflow.latestRun.status === "cancelled"
+                            ? t`Stopped`
+                            : t`Running`}
+                  </span>
+                </div>
+              ) : null}
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={runningWorkflowId === selectedWorkflow.workflowId}
+                  onClick={() => void handleRunWorkflowNow(selectedWorkflow)}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-primary py-1.5 text-label font-medium text-primary-foreground shadow-xs transition-opacity hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
+                >
+                  <Play className="size-3" aria-hidden="true" />
+                  <span>
+                    {runningWorkflowId === selectedWorkflow.workflowId ? t`Running…` : t`Run Now`}
+                  </span>
+                </button>
+                {onOpenWorkflow ? (
+                  <button
+                    type="button"
+                    onClick={() => onOpenWorkflow(selectedWorkflow.workflowId)}
+                    className="inline-flex items-center justify-center gap-1 rounded-full bg-muted px-3 py-1.5 text-label font-medium text-foreground transition-colors hover:bg-muted/80 whitespace-nowrap"
+                  >
+                    <ExternalLink className="size-3" aria-hidden="true" />
+                    <span>{t`Edit`}</span>
+                  </button>
+                ) : null}
               </div>
             </div>
           ) : (

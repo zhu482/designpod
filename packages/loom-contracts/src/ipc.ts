@@ -511,6 +511,43 @@ export interface LoomMediaConfigSnapshot {
   };
 }
 
+export type LoomMediaAudioMode = "music" | "sfx" | "speech";
+
+export type LoomMediaAudioRouteReason =
+  | "user_specified"
+  | "dedicated_music"
+  | "dedicated_voice"
+  | "llm_fallback"
+  | "fallback_chain";
+
+export type LoomMediaAudioRouteSource = "music" | "voice" | "llm";
+
+export interface LoomMediaSpeechVoiceOption {
+  readonly id: string;
+  readonly label: string;
+  readonly description?: string | undefined;
+}
+
+export interface LoomMediaSpeechProviderOption {
+  readonly id: string;
+  readonly label: string;
+  readonly source: "dedicated_voice" | "llm_fallback";
+  readonly model?: string | undefined;
+  readonly defaultVoiceId?: string | undefined;
+  readonly voices: readonly LoomMediaSpeechVoiceOption[];
+}
+
+export interface LoomMediaSpeechCapability {
+  readonly ready: boolean;
+  readonly provider: string | null;
+  readonly providerLabel?: string | undefined;
+  readonly model?: string | undefined;
+  readonly source: "dedicated_voice" | "llm_fallback" | "none";
+  readonly defaultVoiceId?: string | undefined;
+  readonly voices: readonly LoomMediaSpeechVoiceOption[];
+  readonly availableProviders?: readonly LoomMediaSpeechProviderOption[] | undefined;
+}
+
 export interface LoomMediaModelsResult {
   readonly aspects: readonly string[];
   readonly resolutions: readonly string[];
@@ -519,6 +556,7 @@ export interface LoomMediaModelsResult {
   readonly image: readonly LoomMediaModelSpec[];
   readonly video: readonly LoomMediaModelSpec[];
   readonly music?: readonly LoomMediaModelSpec[] | undefined;
+  readonly speech?: LoomMediaSpeechCapability | undefined;
   readonly providers: readonly LoomMediaProviderSpec[];
 }
 
@@ -559,7 +597,7 @@ export interface LoomMediaTestResult {
 
 export interface LoomMediaCanvasDeliveryTarget {
   readonly nodeId: string;
-  readonly kind: "image" | "video";
+  readonly kind: "image" | "video" | "audio";
   readonly basePath: string;
   readonly baseVersion: string;
   readonly fileUrl: string;
@@ -577,6 +615,9 @@ export interface LoomMediaGenerateInput {
   readonly agentId: string;
   readonly projectId?: string | undefined;
   readonly surface?: "image" | "video" | "music" | undefined;
+  readonly audioMode?: LoomMediaAudioMode | undefined;
+  readonly voiceId?: string | undefined;
+  readonly voiceInstruction?: string | undefined;
   readonly videoMode?: LoomMediaVideoMode | undefined;
   readonly model?: string | undefined;
   readonly fallbackModels?: readonly string[] | undefined;
@@ -619,6 +660,10 @@ export interface LoomMediaTaskRecord {
   readonly projectId?: string | undefined;
   readonly clientRequestId?: string | undefined;
   readonly surface?: "image" | "video" | "music" | undefined;
+  readonly audioMode?: LoomMediaAudioMode | undefined;
+  readonly voiceId?: string | undefined;
+  readonly routeReason?: LoomMediaAudioRouteReason | undefined;
+  readonly routeSource?: LoomMediaAudioRouteSource | undefined;
   readonly status: "queued" | "running" | "done" | "failed" | "interrupted" | "cancelled";
   readonly providerTaskId?: string | undefined;
   readonly model: string;

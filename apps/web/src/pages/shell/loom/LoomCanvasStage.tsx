@@ -32,6 +32,7 @@ import {
   LoomFigmaImportModalView,
   LoomTableDetailWorkspace,
 } from "@designpod/canvas-host/canvas";
+import type { LoomTimelineDetailScope } from "@designpod/canvas-host/panels/storyboard";
 import type { LoomWebSelectionContext } from "@designpod/canvas-host/panels/webpage";
 import { formatWebSelectionChipLabel } from "@designpod/canvas-host/panels/webpage";
 import type {
@@ -86,6 +87,7 @@ import {
   Minus,
   Monitor,
   MousePointer2,
+  Music2,
   Plus,
   Redo2,
   RotateCcw,
@@ -374,7 +376,9 @@ function friendlyTabName(filePath: string, content: string, kind: OpenFileTabKin
   if (kind === "reasoning") return translate`Reasoning Whiteboard`;
   if (kind === "webpage") return translate`Untitled Webpage`;
   if (kind === "presentation") return translate`Untitled Presentation`;
-  if (kind === "storyboard") return translate`Storyboard`;
+  if (kind === "storyboard") {
+    return isTimelineManifestPath(filePath) ? translate`Timeline` : translate`Storyboard`;
+  }
   if (kind === "video") return translate`Video`;
   if (kind === "table") return translate`Data Table`;
   return translate`Untitled File`;
@@ -393,12 +397,8 @@ function inferTabKind(filePath: string, content: string, mimeType?: string): Ope
   if (isReasoningFilePath(filePath) || /\.(?:reasoning|sketch)\.json$/i.test(lower)) {
     return "reasoning";
   }
-  if (/\.storyboard\.json$/i.test(lower)) return "storyboard";
-  if (
-    isTimelineManifestPath(filePath) ||
-    /\.(mp4|webm|mov|m4v)$/i.test(lower) ||
-    mimeType?.startsWith("video/")
-  ) {
+  if (/\.storyboard\.json$/i.test(lower) || isTimelineManifestPath(filePath)) return "storyboard";
+  if (/\.(mp4|webm|mov|m4v)$/i.test(lower) || mimeType?.startsWith("video/")) {
     return "video";
   }
   if (/\.(png|jpe?g|webp|gif|avif|svg)$/i.test(lower) || mimeType?.startsWith("image/")) {
@@ -562,22 +562,22 @@ const CREATE_NODE_GROUPS = [
     title: msg`Motion & Video`,
     items: [
       {
-        kind: "storyboard" as const,
-        label: msg`Storyboard`,
-        icon: <Clapperboard className="size-3.5 text-[#475569]" />,
-        badgeBg: "bg-[#F1F5F9] dark:bg-slate-500/15",
-      },
-      {
         kind: "video" as const,
         label: msg`Video`,
         icon: <Video className="size-3.5 text-[#BE185D]" />,
         badgeBg: "bg-[#FFF0F6] dark:bg-pink-500/15",
       },
       {
+        kind: "audio" as const,
+        label: msg`Audio`,
+        icon: <Music2 className="size-3.5 text-cyan-600 dark:text-cyan-400" />,
+        badgeBg: "bg-cyan-500/10 dark:bg-cyan-500/15",
+      },
+      {
         kind: "clip" as const,
-        label: msg`Clip`,
-        icon: <Scissors className="size-3.5 text-foreground dark:text-foreground" />,
-        badgeBg: "bg-muted dark:bg-muted",
+        label: msg`Timeline`,
+        icon: <Clapperboard className="size-3.5 text-[#475569]" />,
+        badgeBg: "bg-[#F1F5F9] dark:bg-slate-500/15",
       },
     ],
   },
@@ -1144,6 +1144,9 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
     outline: string;
     displayTitle: string;
   } | null>(null);
+  const [timelineDetailScope, setTimelineDetailScope] = useState<LoomTimelineDetailScope | null>(
+    null,
+  );
   const detailFlushSaveRef = useRef<(() => Promise<void>) | null>(null);
   const [rawModeByPath, setRawModeByPath] = useState<Record<string, boolean>>({});
   const [docImagePreview, setDocImagePreview] = useState<{
@@ -2281,7 +2284,8 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
         currentTab !== null &&
         (currentTab.kind === "webpage" ||
           currentTab.kind === "presentation" ||
-          currentTab.kind === "document") &&
+          currentTab.kind === "document" ||
+          currentTab.kind === "storyboard") &&
         !presentationPresentMode;
       if (!usesNativeCanvasComposer) {
         onSwitchToChat?.();
@@ -2771,12 +2775,45 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
       (activeTab.kind === "webpage" ||
         activeTab.kind === "presentation" ||
         activeTab.kind === "document" ||
-        activeTab.kind === "reasoning") &&
+        activeTab.kind === "reasoning" ||
+        activeTab.kind === "storyboard") &&
       !presentationPresentMode;
     onActiveTabChange?.(Boolean(activeTab) && !isNativeComposerDetail);
 
     if (!isNativeComposerDetail) {
       onDetailComposerScopeChange?.(null);
+      return;
+    }
+
+    if (activeTab.kind === "storyboard") {
+      const title =
+        timelineDetailScope?.displayTitle ||
+        activeTab.name.replace(/\.(?:storyboard|timeline|clip)\.json$/i, "") ||
+        activeTab.name;
+      const totalSegments = timelineDetailScope?.totalSegments ?? 0;
+      const segIndex = timelineDetailScope?.segmentIndex ?? -1;
+      const segNumber = segIndex >= 0 ? segIndex + 1 : 0;
+      const scopeLabel =
+        totalSegments > 0 && segNumber > 0
+          ? t`Timeline · ${title} · Shot ${segNumber}/${totalSegments}`
+          : t`Timeline · ${title}`;
+      onDetailComposerScopeChange?.({
+        kind: "timeline",
+        filePath: activeTab.path,
+        fileName: activeTab.name,
+        scopeLabel,
+        placeholder:
+          segNumber > 0
+            ? t`Describe changes for shot ${segNumber} or this timeline…`
+            : t`Ask AI to add shots, write storylines, or render code motion…`,
+        ...(timelineDetailScope ? { timelineScope: timelineDetailScope } : {}),
+        selections: detailSelections,
+        onRemoveSelection: handleRemoveDetailSelection,
+        onClearSelections: handleClearDetailSelections,
+        onBeforeSend: async () => {
+          await detailFlushSaveRef.current?.();
+        },
+      });
       return;
     }
 
@@ -2875,6 +2912,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
     onDetailComposerScopeChange,
     presentationPresentMode,
     presentationSlideScope,
+    timelineDetailScope,
     t,
   ]);
 
@@ -3183,7 +3221,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                   className="flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-body-sm text-foreground transition-colors hover:bg-muted/75"
                 >
                   <Scissors className="size-3.5 text-muted-foreground" />
-                  <span>{t`New Clip`}</span>
+                  <span>{t`New Timeline`}</span>
                 </button>
               </div>
             ) : null}
@@ -3653,11 +3691,13 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                     filePath={activeTab.path}
                     fileName={activeTab.name}
                     initialRawContent={activeTab.content}
+                    theme={editorTheme}
                     locale={activeLocale}
                     allowExternalOpen={false}
                     rawMode={Boolean(rawModeByPath[activeTab.path])}
                     onRawModeChange={handleActiveRawModeChange}
                     fileSyncPort={ports.fileSyncPort}
+                    videoPort={ports.videoPort}
                     onOpenExternally={() =>
                       window.open(
                         buildLoomFileUrl(agentId, activeTab.path),
@@ -3667,6 +3707,8 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                     }
                     onBackToCanvas={() => setActiveTabPath(null)}
                     onStageText={handleStageText}
+                    onTimelineScopeChange={setTimelineDetailScope}
+                    onFlushSaveReady={handleRegisterDetailFlushSave}
                     onSaved={handleEditorSaved}
                     toast={toastAdapter}
                   />

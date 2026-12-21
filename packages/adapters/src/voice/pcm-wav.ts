@@ -6,10 +6,11 @@ export interface PcmFormat {
   channels: number;
 }
 
-/** The sample rate and channel count a provider names in an `audio/pcm;rate=…;channels=…` type. */
+/** The sample rate and channel count a provider names in an `audio/pcm` or `audio/l16` content type. */
 export function parsePcmContentType(contentType: string | null): PcmFormat | undefined {
   const [type, ...params] = (contentType ?? "").split(";").map((part) => part.trim());
-  if (type?.toLowerCase() !== "audio/pcm") return undefined;
+  const normalizedType = type?.toLowerCase();
+  if (normalizedType !== "audio/pcm" && normalizedType !== "audio/l16") return undefined;
   const value = (name: string) => {
     const param = params.find((entry) => entry.toLowerCase().startsWith(`${name}=`));
     return param ? Number(param.slice(name.length + 1)) : Number.NaN;

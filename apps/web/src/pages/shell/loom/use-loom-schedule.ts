@@ -1,4 +1,3 @@
-import { t } from "@lingui/core/macro";
 import type {
   Bot,
   Routine,
@@ -14,15 +13,18 @@ import {
   routineEventTriggered,
   zonedDateTime,
 } from "@designpod/core";
+import { t } from "@lingui/core/macro";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { parseModelOptionKey } from "../../../lib/models/model-catalog";
 import { useSpaceQueries } from "../../../lib/query/query";
 import type { createSpaceRpc } from "../../../lib/query/rpc";
+import { subscribeLoomWorkflowsChanged } from "../../../lib/query/space-changes";
 import type { RoutineWatchDraft } from "../../../lib/routines/routine-draft";
 import { watchFromDraft } from "../../../lib/routines/routine-draft";
 import type {
   RoutineDeliveryTarget,
+  RoutineExecutionTarget,
   RoutineExtrasEntry,
   RoutineHandoffConfig,
   RoutineLimitPolicy,
@@ -56,6 +58,7 @@ export type ScheduleTaskSubmitInput = {
   watch: RoutineWatchDraft | null;
   deliveryTarget: RoutineDeliveryTarget | null;
   handoff: RoutineHandoffConfig | null;
+  executionTarget: RoutineExecutionTarget | null;
   modelKey: string;
   thinkingLevel: string;
   useComputer: boolean;
@@ -184,11 +187,27 @@ export function useLoomSchedule({
     });
   }, []);
 
+  const scheduledWorkflowsQuery = useQuery({
+    queryKey: ["loom-schedule-workflows"] as const,
+    staleTime: 30_000,
+    queryFn: () => routineExtrasApi.listScheduledWorkflows(),
+  });
+
+  useEffect(() => {
+    return subscribeLoomWorkflowsChanged(() => {
+      void queryClient.invalidateQueries({ queryKey: ["loom-schedule-workflows"] });
+      void queryClient.invalidateQueries({ queryKey: ["loom-schedule-extras"] });
+    });
+  }, [queryClient]);
+
+  const scheduledWorkflows = scheduledWorkflowsQuery.data ?? [];
+
   const invalidateAll = useCallback(
     async (botId: string, routineId?: string) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["loom-schedule-routines"] }),
         queryClient.invalidateQueries({ queryKey: ["loom-schedule-extras"] }),
+        queryClient.invalidateQueries({ queryKey: ["loom-schedule-workflows"] }),
         queryClient.invalidateQueries({
           queryKey: queries.routines.list.queryKey({ input: { botId } }),
         }),
@@ -275,6 +294,7 @@ export function useLoomSchedule({
           quietNoUpdate: input.quietNoUpdate,
           deliveryTarget: input.deliveryTarget,
           handoff: input.handoff,
+          executionTarget: input.executionTarget,
         });
         if (targetIso) {
           try {
@@ -319,6 +339,7 @@ export function useLoomSchedule({
         quietNoUpdate: input.quietNoUpdate,
         deliveryTarget: input.deliveryTarget,
         handoff: input.handoff,
+        executionTarget: input.executionTarget,
       });
       await invalidateAll(input.botId, created.id);
       return created;
@@ -414,6 +435,7 @@ export function useLoomSchedule({
             quietNoUpdate: input.quietNoUpdate,
             deliveryTarget: input.deliveryTarget,
             handoff: input.handoff,
+            executionTarget: input.executionTarget,
           });
           await invalidateAll(routine.botId, updated.id);
           return updated;
@@ -450,6 +472,7 @@ export function useLoomSchedule({
           quietNoUpdate: input.quietNoUpdate,
           deliveryTarget: input.deliveryTarget,
           handoff: input.handoff,
+          executionTarget: input.executionTarget,
         });
         await invalidateAll(routine.botId, updated.id);
         return updated;
@@ -553,6 +576,7 @@ export function useLoomSchedule({
     setNow(new Date());
     void queryClient.invalidateQueries({ queryKey: ["loom-schedule-routines"] });
     void queryClient.invalidateQueries({ queryKey: ["loom-schedule-extras"] });
+    void queryClient.invalidateQueries({ queryKey: ["loom-schedule-workflows"] });
     for (const routine of routines) {
       void queryClient.invalidateQueries({
         queryKey: queries.routines.history.queryKey({ input: { routineId: routine.id } }),
@@ -563,6 +587,7 @@ export function useLoomSchedule({
   return {
     now,
     routines,
+    scheduledWorkflows,
     runsByRoutineId,
     extrasByRoutineId,
     isLoading: routinesQuery.isLoading,

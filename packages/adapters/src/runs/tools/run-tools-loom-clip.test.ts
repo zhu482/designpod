@@ -1,15 +1,15 @@
 import { execFile } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { buildLoomCanvasMapForPrompt } from "@designpod/studio-engine/canvas-context";
+import { resolveChromeBinary } from "@designpod/studio-engine/video/code-video-renderer";
 import { resolveFfmpegBinary } from "@designpod/studio-engine/web-design";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall } from "./run-tool-gate.js";
 import { loomToolHandlers, resolveLoomWorkspacePathForRun } from "./run-tools-loom.js";
-import { getLoomServices } from "./run-tools-loom-shared.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -233,121 +233,56 @@ describe("loom_clip end-to-end timeline and unified FFmpeg export", () => {
     expect(vidOnlyInfo).toMatch(/Stream #\d+:\d+.*Audio:/);
   }, 20_000);
 
-  it("runs storyboard create -> bind_assets -> generate_shots -> generate_videos -> query end-to-end", async () => {
+  it("renders a real code-driven MP4 via loom_clip(action='render_code_video') and appends it to a timeline card", async () => {
+    const ffmpegBin = await resolveFfmpegBinary();
+    const chromeBin = resolveChromeBinary();
+    if (!ffmpegBin || !chromeBin) return;
+
     const dataDir = makeDataDir();
     const ctx = fakeContext(dataDir);
     const ws = resolveLoomWorkspacePathForRun(dataDir, "space-clip-e2e", "bot-clip-e2e", null)!;
-    mkdirSync(path.join(ws, "outputs/images"), { recursive: true });
-    mkdirSync(path.join(ws, "outputs/videos"), { recursive: true });
-    writeFileSync(path.join(ws, "outputs/images/char-ref.png"), Buffer.from("png-ref"));
 
-    const services = getLoomServices(dataDir);
-    const generatedCalls: Array<Record<string, unknown>> = [];
-    const genSpy = vi.spyOn(services.mediaService, "generate").mockImplementation(async (req) => {
-      generatedCalls.push(req as unknown as Record<string, unknown>);
-      const idx = generatedCalls.length;
-      return {
-        taskId: `task-${idx}`,
-        status: "running",
-      } as never;
+    const created = await runTool("loom_clip", ctx, {
+      action: "create",
+      title: "代码动效混剪",
+      width: 640,
+      height: 360,
     });
-    const waitSpy = vi
-      .spyOn(services.mediaService, "waitForTask")
-      .mockImplementation(async (taskId) => {
-        const isVideo = taskId === "task-2";
-        const fileName = isVideo ? "outputs/videos/sb-shot1.mp4" : "outputs/images/sb-shot1.png";
-        return {
-          taskId,
-          status: "done",
-          file: { name: fileName },
-        } as never;
-      });
+    expect(created.ok).toBe(true);
+    const clipCardId = String(created.cardId);
 
-    try {
-      const sbCreate = await runTool("loom_storyboard", ctx, {
-        action: "create",
-        title: "霓虹短片分镜",
-        aspect_ratio: "3:4",
-        visual_style: "anamorphic cyberpunk",
-        assets: [{ id: "char-1", kind: "character", name: "主角", description: "银发风衣" }],
-        shots: [
-          {
-            id: "shot-1",
-            title: "雨夜转身",
-            description: "主角在霓虹雨巷中回眸",
-            shotSize: "中景",
-            cameraMovement: "推镜",
-            lighting: "蓝紫逆光",
-            dialogue: "开始吧。",
-            durationSec: 6,
-            characters: [{ assetId: "char-1" }],
-          },
-        ],
-      });
-      const sbCardId =
-        (sbCreate.cardId as string) ||
-        (sbCreate.nodeId as string) ||
-        ((sbCreate.touchedNodeIds as string[] | undefined)?.[0] ?? "");
-      expect(sbCardId).toBeTruthy();
-
-      await runTool("loom_storyboard", ctx, {
-        action: "bind_assets",
-        card_id: sbCardId,
-        assets: [
-          {
-            id: "char-1",
-            kind: "character",
-            name: "主角",
-            imagePath: "outputs/images/char-ref.png",
-          },
-        ],
-      });
-
-      const shotGen = await runTool("loom_storyboard", ctx, {
-        action: "generate_shots",
-        card_id: sbCardId,
-      });
-      expect(shotGen.ok).toBe(true);
-      expect(shotGen.succeededCount).toBe(1);
-      expect(generatedCalls[0]?.surface).toBe("image");
-      expect(generatedCalls[0]?.aspect).toBe("3:4");
-      expect(generatedCalls[0]?.images).toEqual(["outputs/images/char-ref.png"]);
-
-      const videoGen = await runTool("loom_storyboard", ctx, {
-        action: "generate_videos",
-        card_id: sbCardId,
-        generate_audio: true,
-      });
-      expect(videoGen.ok).toBe(true);
-      expect(videoGen.succeededCount).toBe(1);
-      expect(generatedCalls[1]?.surface).toBe("video");
-      expect(generatedCalls[1]?.videoMode).toBe("i2v");
-      expect(generatedCalls[1]?.images).toEqual(["outputs/images/sb-shot1.png"]);
-      expect(generatedCalls[1]?.generateAudio).toBe(true);
-      expect(generatedCalls[1]?.length).toBe(6);
-      expect(String(generatedCalls[1]?.prompt)).toContain("推进");
-
-      const inspected = (await runTool("loom_canvas_query", ctx, {
-        action: "get_card",
-        card_id: sbCardId,
-      })) as {
-        card?: {
-          storyboard?: {
-            shots?: Array<{
-              selectedImagePath?: string;
-              imageNodeId?: string;
-              videoNodeId?: string;
-            }>;
-          };
+    const html = `<!DOCTYPE html><html><body style="margin:0;background:#141518;color:#fff;display:grid;place-items:center;height:100vh;font:700 42px sans-serif;">
+      <div id="txt">DesignPod</div>
+      <script>
+        window.__dpRenderAt = (t) => {
+          const el = document.getElementById("txt");
+          el.style.transform = "scale(" + (0.85 + t * 0.4).toFixed(3) + ")";
         };
-      };
-      const shot = inspected.card?.storyboard?.shots?.[0];
-      expect(shot?.selectedImagePath).toBe("outputs/images/sb-shot1.png");
-      expect(shot?.imageNodeId).toBeTruthy();
-      expect(shot?.videoNodeId).toBeTruthy();
-    } finally {
-      genSpy.mockRestore();
-      waitSpy.mockRestore();
-    }
-  });
+        window.__dpRenderAt(0);
+      </script>
+    </body></html>`;
+
+    const rendered = await runTool("loom_clip", ctx, {
+      action: "render_code_video",
+      card_id: clipCardId,
+      title: "开场标题动效",
+      html,
+      duration: 0.5,
+      fps: 20,
+      width: 640,
+      height: 360,
+    });
+    expect(rendered.ok).toBe(true);
+    expect(rendered.driveMode).toBe("hook");
+    expect(rendered.totalFrames).toBe(10);
+    expect(Number(rendered.bytes)).toBeGreaterThan(1000);
+    expect(rendered.sourceHtmlPath).toBe("outputs/videos/开场标题动效.motion.html");
+    expect(rendered.timelineUpdated).toMatchObject({
+      cardId: clipCardId,
+      clipCount: 1,
+    });
+
+    const outAbs = path.join(ws, String(rendered.outputPath));
+    expect(statSync(outAbs).size).toBe(Number(rendered.bytes));
+  }, 30_000);
 });

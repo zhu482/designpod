@@ -25,13 +25,16 @@ export {
 export { PreviewStage, type PreviewStageProps } from "./PreviewStage";
 export { formatTimecode, PlaybackClock } from "./playback-clock";
 export {
+  DESIGNPOD_TIMELINE_SAVED_EVENT,
   DESIGNPOD_VIDEO_EXPORTED_EVENT,
+  dispatchTimelineSavedToCanvas,
   dispatchVideoExportedToCanvas,
   isTimelineManifestPath,
   isVideoFilePath,
   type LoomProjectMediaItem,
   type LoomTimelineManifest,
   type LoomTimelineManifestClip,
+  type LoomTimelineSavedDetail,
   type LoomVideoExportedDetail,
   timelineManifestPathForNode,
   videoDisplayName,

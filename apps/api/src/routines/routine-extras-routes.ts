@@ -15,7 +15,13 @@ import {
   resolveSharedLoomDataDir,
   rotateRoutineFeed,
   updateRoutineExtrasConfig,
+  upsertRoutineWorkflowRun,
 } from "@designpod/adapters";
+import type {
+  LoomWorkflowRunOrigin,
+  LoomWorkflowRunOriginKind,
+  LoomWorkflowSummary,
+} from "@designpod/canvas-contracts/workflow-graph";
 import type { Actor } from "@designpod/contracts";
 import { isOneShotRoutineCrons, nextCronDateAcross } from "@designpod/core";
 import type { PrismaClient, ThreadEvents } from "@designpod/db";
@@ -26,9 +32,14 @@ import {
   runAsTenant,
   THREAD_LOCK_TRANSACTION_OPTIONS,
 } from "@designpod/db";
+import { bestEffort } from "@designpod/logging";
 import type { LoomLocale } from "@designpod/studio-engine";
 import { pickLoomText, resolveRequestLocale } from "@designpod/studio-engine";
 import { LoomWorkflowRunner } from "@designpod/studio-engine/workflows/workflow-runner";
+import {
+  computeNextScheduleRunAt,
+  workflowScheduleToCron,
+} from "@designpod/studio-engine/workflows/workflow-scheduler";
 import { LoomWorkflowStore } from "@designpod/studio-engine/workflows/workflow-store";
 import type { Hono } from "hono";
 import * as z from "zod";
@@ -55,8 +66,11 @@ export interface MountRoutineExtrasRoutesDeps {
     workflowId: string;
     triggerInput?: string;
     agentId?: string;
+    origin?: LoomWorkflowRunOrigin;
     locale?: LoomLocale;
-  }) => { id: string } | null;
+  }) => { id: string; workflowName: string } | null;
+  /** Lists workflows with `triggerType === "schedule"` via the shared workflow store. */
+  listScheduledWorkflows?: (spaceId: string) => LoomWorkflowSummary[];
 }
 
 const WebhookFilterSchema = z.object({
@@ -102,6 +116,12 @@ const HandoffSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
+const ExecutionTargetSchema = z.object({
+  kind: z.literal("workflow"),
+  workflowId: z.string().trim().min(1).max(120),
+  triggerInput: z.string().max(4000).optional(),
+});
+
 const PatchExtrasSchema = z.object({
   webhookFilter: WebhookFilterSchema.nullable().optional(),
   missedPolicy: z.enum(["skip", "run-once"]).optional(),
@@ -109,6 +129,7 @@ const PatchExtrasSchema = z.object({
   quietNoUpdate: z.boolean().optional(),
   deliveryTarget: DeliveryTargetSchema.nullable().optional(),
   handoff: HandoffSchema.nullable().optional(),
+  executionTarget: ExecutionTargetSchema.nullable().optional(),
 });
 
 function sanitizeSegment(raw: string): string {
@@ -138,18 +159,6 @@ function escapeIcsText(value: string): string {
     .replace(/;/g, "\\;");
 }
 
-function verifyInternalSignature(
-  rawBody: string,
-  headerSig: string | undefined,
-  secret: string,
-): boolean {
-  if (!headerSig) return false;
-  const expected = createHmac("sha256", secret).update(rawBody).digest("hex");
-  const a = Buffer.from(expected, "utf8");
-  const b = Buffer.from(headerSig.trim(), "utf8");
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
 export function mountRoutineExtrasRoutes(app: Hono, deps: MountRoutineExtrasRoutesDeps) {
   const requireActor = async (request: Request) => deps.sessionActor(request);
 
@@ -170,7 +179,47 @@ export function mountRoutineExtrasRoutes(app: Hono, deps: MountRoutineExtrasRout
       }),
     );
     const ownedIds = owned.map((r) => r.id);
-    return c.json({ extras: readAllRoutineExtras(ownedIds) });
+    return c.json({ extras: readAllRoutineExtras(ownedIds, deps.dataDir) });
+  });
+
+  app.get("/api/loom/routines/scheduled-workflows", async (c) => {
+    const actor = await requireActor(c.req.raw);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const summaries = deps.listScheduledWorkflows ? deps.listScheduledWorkflows(actor.spaceId) : [];
+    const now = new Date();
+    const items = summaries.map((summary) => {
+      const trigger = summary.workflow.nodes.find((node) => node.kind === "trigger");
+      const config = trigger?.config ?? {};
+      const nextAt = computeNextScheduleRunAt(config, now);
+      const cron = workflowScheduleToCron(config);
+      return {
+        workflowId: summary.workflow.id,
+        name: summary.workflow.name,
+        description: summary.workflow.description,
+        icon: summary.workflow.icon ?? null,
+        scheduleMode: typeof config.scheduleMode === "string" ? config.scheduleMode : "daily",
+        scheduleTime: typeof config.scheduleTime === "string" ? config.scheduleTime : "09:00",
+        scheduleTimezone:
+          typeof config.scheduleTimezone === "string" && config.scheduleTimezone.trim()
+            ? config.scheduleTimezone.trim()
+            : null,
+        scheduleDate: typeof config.scheduleDate === "string" ? config.scheduleDate : null,
+        cron,
+        nextRunAt: nextAt ? new Date(nextAt).toISOString() : null,
+        latestRun: summary.latestRun
+          ? {
+              id: summary.latestRun.id,
+              status: summary.latestRun.status,
+              startedAt: new Date(summary.latestRun.startedAt).toISOString(),
+              finishedAt: summary.latestRun.finishedAt
+                ? new Date(summary.latestRun.finishedAt).toISOString()
+                : null,
+              error: summary.latestRun.error ?? null,
+            }
+          : null,
+      };
+    });
+    return c.json({ workflows: items });
   });
 
   app.patch("/api/loom/routines/:routineId/extras", async (c) => {
@@ -195,7 +244,7 @@ export function mountRoutineExtrasRoutes(app: Hono, deps: MountRoutineExtrasRout
         400,
       );
     }
-    const entry = updateRoutineExtrasConfig(routine.id, parsed.data);
+    const entry = updateRoutineExtrasConfig(routine.id, parsed.data, deps.dataDir);
     return c.json({ entry });
   });
 
@@ -499,7 +548,7 @@ export function mountRoutineExtrasRoutes(app: Hono, deps: MountRoutineExtrasRout
 
   app.get("/api/v1/routines/calendar.ics", async (c) => {
     const token = c.req.query("token")?.trim() ?? "";
-    const scope = findRoutineFeedByToken(token);
+    const scope = findRoutineFeedByToken(token, deps.dataDir);
     if (!scope) return c.text("Not Found", 404);
     const botFilter = c.req.query("botId")?.trim() || undefined;
 
@@ -573,6 +622,37 @@ export function mountRoutineExtrasRoutes(app: Hono, deps: MountRoutineExtrasRout
       }
     }
 
+    if (!botFilter && deps.listScheduledWorkflows) {
+      const scheduledWorkflows = deps.listScheduledWorkflows(scope.spaceId);
+      for (const summary of scheduledWorkflows) {
+        if (totalEvents >= 200) break;
+        const trigger = summary.workflow.nodes.find((node) => node.kind === "trigger");
+        if (!trigger) continue;
+        const wfSummary = `[Workflow] ${summary.workflow.name}`;
+        const wfDesc = summary.workflow.description.slice(0, 300);
+        let cursor = new Date(now.getTime());
+        for (let i = 0; i < 30 && totalEvents < 200; i += 1) {
+          const nextMs = computeNextScheduleRunAt(trigger.config, cursor);
+          if (nextMs === null || nextMs > horizon.getTime()) break;
+          const nextDate = new Date(nextMs);
+          const end = new Date(nextMs + 30 * 60_000);
+          eventsLines.push(
+            "BEGIN:VEVENT",
+            `UID:wf-${summary.workflow.id}-${nextMs}@loom`,
+            `DTSTAMP:${stamp}`,
+            `DTSTART:${formatIcsUtc(nextDate)}`,
+            `DTEND:${formatIcsUtc(end)}`,
+            `SUMMARY:${escapeIcsText(wfSummary)}`,
+            `DESCRIPTION:${escapeIcsText(wfDesc)}`,
+            "END:VEVENT",
+          );
+          totalEvents += 1;
+          if (trigger.config.scheduleMode === "once") break;
+          cursor = new Date(nextMs + 60_000);
+        }
+      }
+    }
+
     const locale = resolveRequestLocale(c.req.raw.headers);
     const ics = [
       "BEGIN:VCALENDAR",
@@ -596,38 +676,103 @@ export function mountRoutineExtrasRoutes(app: Hono, deps: MountRoutineExtrasRout
 
   app.post("/api/internal/loom/routines/handoff-workflow", async (c) => {
     const rawBody = await c.req.text();
+    if (Buffer.byteLength(rawBody, "utf8") > 512 * 1024) {
+      return c.json({ ok: false, error: "Payload too large" }, 413);
+    }
     const locale = resolveRequestLocale(c.req.raw.headers);
-    const secret = deps.encryptionKey || process.env.AUTH_SECRET || "loom-internal-secret";
-    if (!verifyInternalSignature(rawBody, c.req.header("x-loom-handoff-signature"), secret)) {
+    const baseSecret = deps.encryptionKey || process.env.BETTER_AUTH_SECRET || "";
+    if (!baseSecret) {
       return c.json({ ok: false, error: "Forbidden" }, 403);
     }
-    const body = JSON.parse(rawBody) as {
+    const tsHeader = c.req.header("x-loom-handoff-ts")?.trim();
+    const sigHeader = c.req.header("x-loom-handoff-signature")?.trim();
+    let sigValid = false;
+    if (tsHeader && sigHeader) {
+      const tsMs = Number(tsHeader);
+      if (Number.isFinite(tsMs) && Math.abs(Date.now() - tsMs) <= 5 * 60 * 1000) {
+        const signingKey = createHmac("sha256", baseSecret)
+          .update("designpod-routine-handoff-v1")
+          .digest();
+        const expected = createHmac("sha256", signingKey)
+          .update(`${tsHeader}.${rawBody}`)
+          .digest("hex");
+        const a = Buffer.from(sigHeader, "utf8");
+        const b = Buffer.from(expected, "utf8");
+        sigValid = a.length === b.length && timingSafeEqual(a, b);
+      }
+    }
+    if (!sigValid) {
+      return c.json({ ok: false, error: "Forbidden" }, 403);
+    }
+    let body: {
       spaceId?: string;
       userId?: string;
+      botId?: string;
+      threadId?: string;
       workflowId?: string;
       routineId?: string;
       runId?: string;
       text?: string;
       instruction?: string;
+      triggerInput?: string;
+      scheduledFor?: string;
+      originKind?: LoomWorkflowRunOriginKind;
     };
+    try {
+      body = JSON.parse(rawBody) as typeof body;
+    } catch {
+      return c.json({ ok: false, error: "Invalid JSON payload" }, 400);
+    }
     if (!body.spaceId || !body.userId || !body.workflowId) {
       return c.json({ ok: false, error: "Missing workflow target" }, 400);
     }
-    const combinedInput = [body.instruction?.trim(), body.text?.trim()]
+    const combinedInput = [body.triggerInput?.trim(), body.instruction?.trim(), body.text?.trim()]
       .filter(Boolean)
       .join("\n\n");
+    const origin: LoomWorkflowRunOrigin | undefined = body.routineId
+      ? {
+          kind: body.originKind ?? "routine",
+          routineId: body.routineId,
+          ...(body.runId ? { routineRunId: body.runId } : {}),
+          ...(body.botId ? { botId: body.botId } : {}),
+          ...(body.threadId ? { threadId: body.threadId } : {}),
+          ...(body.scheduledFor ? { scheduledFor: body.scheduledFor } : {}),
+        }
+      : undefined;
     if (deps.startWorkflowRun) {
       const started = deps.startWorkflowRun({
         spaceId: body.spaceId,
         userId: body.userId,
         workflowId: body.workflowId,
+        ...(body.botId ? { agentId: body.botId } : {}),
         ...(combinedInput ? { triggerInput: combinedInput } : {}),
+        ...(origin ? { origin } : {}),
         locale,
       });
       if (!started) {
         return c.json({ ok: false, error: "Workflow not found" }, 404);
       }
-      return c.json({ ok: true, runId: started.id });
+      if (body.routineId) {
+        const nowIso = new Date().toISOString();
+        upsertRoutineWorkflowRun(
+          body.routineId,
+          {
+            workflowRunId: started.id,
+            workflowId: body.workflowId,
+            workflowName: started.workflowName,
+            status: "running",
+            startedAt: nowIso,
+            updatedAt: nowIso,
+            scheduledFor: body.scheduledFor ?? null,
+          },
+          deps.dataDir,
+        );
+        await bestEffort(
+          "publish routine workflow started receipt",
+          deps.events.publishSpaceChange?.(body.spaceId, "routines"),
+        );
+      }
+      return c.json({ ok: true, runId: started.id, workflowName: started.workflowName });
     }
     const engineDataRoot = resolve(resolveSharedLoomDataDir(deps.dataDir), "loom-engine");
     const store = new LoomWorkflowStore(
@@ -658,12 +803,13 @@ export function mountRoutineExtrasRoutes(app: Hono, deps: MountRoutineExtrasRout
       workflow.id,
       {
         ...(combinedInput ? { triggerInput: combinedInput } : {}),
+        ...(origin ? { origin } : {}),
       },
       locale,
     );
     void runner.waitForIdle(wfRun.id).finally(() => {
       store.close();
     });
-    return c.json({ ok: true, runId: wfRun.id });
+    return c.json({ ok: true, runId: wfRun.id, workflowName: workflow.name });
   });
 }

@@ -89,8 +89,8 @@ describe("Module 3: Multimodal Creation Engine (Models, Tasks, Skills & Tool Ded
     expect(deferred.some((t) => t.name === "save_page")).toBe(false);
     expect(deferred.some((t) => t.name === "generate_image")).toBe(false);
     expect(deferred.some((t) => t.name === "generate_video")).toBe(false);
-    const foundStoryboard = await findTools({ deferred }, { query: "storyboard shots" });
-    expect(JSON.stringify(foundStoryboard.result)).toContain("loom_storyboard");
+    const foundClip = await findTools({ deferred }, { query: "video timeline render_code_video" });
+    expect(JSON.stringify(foundClip.result)).toContain("loom_clip");
 
     const dataDir = makeDataDir();
     const ctx = fakeContext(dataDir);

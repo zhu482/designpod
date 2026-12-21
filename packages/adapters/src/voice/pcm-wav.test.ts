@@ -17,6 +17,13 @@ describe("parsePcmContentType", () => {
     expect(parsePcmContentType("audio/pcm;rate=24000")).toEqual({ sampleRate: 24000, channels: 1 });
   });
 
+  it("reads Gemini audio/L16 PCM content types", () => {
+    expect(parsePcmContentType("audio/L16;codec=pcm;rate=24000")).toEqual({
+      sampleRate: 24000,
+      channels: 1,
+    });
+  });
+
   it.each([
     null,
     "audio/mpeg",

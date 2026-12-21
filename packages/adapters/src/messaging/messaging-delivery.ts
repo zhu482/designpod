@@ -1553,8 +1553,34 @@ function textBlocks(blocks: unknown): string[] {
 /** The blocks that wait on the owner: a question, or a screen to take over. */
 function askBlocks(message: { id: string; blocks: unknown }): MessageBlock[] {
   return storedMessageBlocks(message).filter(
-    (block) => block.kind === "ask" || block.kind === "computer",
+    (block) =>
+      block.kind === "ask" || block.kind === "computer" || block.kind === "workflow_approval",
   );
+}
+
+function formatWorkflowApprovalForChatApp(
+  block: Extract<MessageBlock, { kind: "workflow_approval" }>,
+  appUrl?: string,
+): string {
+  const lines: string[] = [
+    `[${block.workflowName || "Workflow"}] ${block.nodeTitle || "Approval"}`,
+  ];
+  const questions = Array.isArray(block.questions) ? block.questions : [];
+  for (let i = 0; i < Math.min(questions.length, 4); i++) {
+    const q = questions[i];
+    if (!q || typeof q.title !== "string") continue;
+    lines.push(`${i + 1}. ${q.title}`);
+    const opts = Array.isArray(q.options) ? q.options : [];
+    opts.slice(0, 6).forEach((opt, idx) => {
+      if (typeof opt === "string" && opt.trim()) {
+        lines.push(`   ${String.fromCharCode(65 + idx)}. ${opt}`);
+      }
+    });
+  }
+  if (appUrl?.trim()) {
+    lines.push(appUrl.trim());
+  }
+  return lines.join("\n").trim();
 }
 
 function linkedPageIds(messages: readonly { blocks: unknown }[]): Set<string> {
@@ -1594,6 +1620,13 @@ function extractText(
         if (options.asks && block?.kind === "ask") {
           const ask = chatAppAskText(block as MessageBlock, options.appUrl);
           return ask ? [ask] : [];
+        }
+        if (options.asks && block?.kind === "workflow_approval") {
+          const wfAsk = formatWorkflowApprovalForChatApp(
+            block as Extract<MessageBlock, { kind: "workflow_approval" }>,
+            options.appUrl,
+          );
+          return wfAsk ? [wfAsk] : [];
         }
         if (options.asks && block?.kind === "computer") {
           const takeover = chatAppTakeoverText(block as Parameters<typeof chatAppTakeoverText>[0]);

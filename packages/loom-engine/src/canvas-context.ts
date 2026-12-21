@@ -1224,7 +1224,7 @@ export function buildLoomCanvasMapForPrompt(
   }
 
   lines.push(
-    `操作指南：查看当前项目画布卡片概览、单卡详情（含图片预览 / DESIGN.md / 原文）或工作区文件，统一调用 \`loom_canvas_query(action: "overview" | "get_card" | "read_file")\`（仅限当前项目）；画布空间编排（建卡/移动/缩放/改名/复制/删除/对齐/自动排版/编组/连线/视口缩放聚焦/画布视图设置/版本切换/项目管理）调用 \`loom_canvas\`；各 App 工具按类型对应：网页 \`loom_webpage\`、PPT \`loom_slides\`、生图/视频/音乐 \`loom_media\`、白板 \`loom_whiteboard\`、分镜 \`loom_storyboard\`、剪辑 \`loom_clip\`、文档/表格 \`loom_doc\`；回复用户时可用 \`[卡片标题](canvas:${projectId}/<cardId>)\` 生成可点击的画布定位胶囊。`,
+    `操作指南：查看当前项目画布卡片概览、单卡详情（含图片预览 / DESIGN.md / 原文）或工作区文件，统一调用 \`loom_canvas_query(action: "overview" | "get_card" | "read_file")\`（仅限当前项目）；画布空间编排（建卡/移动/缩放/改名/复制/删除/对齐/自动排版/编组/连线/视口缩放聚焦/画布视图设置/版本切换/项目管理）调用 \`loom_canvas\`；各 App 工具按类型对应：网页 \`loom_webpage\`、PPT \`loom_slides\`、生图/视频/音乐 \`loom_media\`、白板 \`loom_whiteboard\`、时间轴与代码动效视频 \`loom_clip\`、文档/表格 \`loom_doc\`；回复用户时可用 \`[卡片标题](canvas:${projectId}/<cardId>)\` 生成可点击的画布定位胶囊。`,
     "</loom-canvas-map>",
   );
 

@@ -1,11 +1,11 @@
 "use client";
 
-import * as React from "react";
 import { ArrowUp, Maximize2, Minimize2, Plus } from "lucide-react";
+import type * as React from "react";
 import { cr } from "../locales/canvas-remainder";
 import { CanvasComposerShell } from "./CanvasComposerChrome";
 
-export type CanvasCardComposerVariant = "image" | "video" | "web" | "text";
+export type CanvasCardComposerVariant = "image" | "video" | "audio" | "web" | "text";
 
 export interface CanvasCardComposerProps {
   ownerId: string;

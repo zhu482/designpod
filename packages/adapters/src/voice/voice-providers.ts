@@ -1,6 +1,7 @@
 import { cartesiaVoice } from "../providers/voice/cartesia/cartesia-voice.js";
 import { elevenlabsVoice } from "../providers/voice/elevenlabs/elevenlabs-voice.js";
 import { fishAudioVoice } from "../providers/voice/fish-audio/fish-audio-voice.js";
+import { googleVoice } from "../providers/voice/google/google-voice.js";
 import { macOsVoice } from "../providers/voice/macos/macos-voice.js";
 import { openaiVoice } from "../providers/voice/openai/openai-voice.js";
 import { openAiCompatibleVoice } from "../providers/voice/openai-compatible/openai-compatible-voice.js";
@@ -21,6 +22,7 @@ export const voiceProviders = {
   "fish-audio": fishAudioVoice,
   xai: xaiVoice,
   openrouter: openRouterVoice,
+  google: googleVoice,
   "openai-compatible": openAiCompatibleVoice,
   scripted: scriptedVoice,
 } satisfies Record<string, VoiceProviderDefinition>;

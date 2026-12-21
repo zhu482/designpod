@@ -16,6 +16,9 @@ import type {
   LoomFigmaFontSummary,
   LoomFigmaImportResult,
   LoomFigmaInventory,
+  LoomMediaAudioMode,
+  LoomMediaAudioRouteReason,
+  LoomMediaAudioRouteSource,
   LoomMediaCliStatus,
   LoomMediaConfigSnapshot,
   LoomMediaModelSpec,
@@ -24,6 +27,9 @@ import type {
   LoomMediaProviderHealth,
   LoomMediaProviderId,
   LoomMediaProviderSpec,
+  LoomMediaSpeechCapability,
+  LoomMediaSpeechProviderOption,
+  LoomMediaSpeechVoiceOption,
   LoomMediaTaskRecord,
   LoomMediaTasksResult,
   LoomMediaTestResult,
@@ -496,6 +502,63 @@ function numberList(value: unknown, label: string): number[] {
   return [...value];
 }
 
+function decodeSpeechVoiceOption(value: unknown): LoomMediaSpeechVoiceOption {
+  const record = decodeRecord(value, "speech voice option");
+  const description = optionalString(record, "description");
+  return {
+    id: requiredString(record, "id"),
+    label: requiredString(record, "label"),
+    ...(description !== undefined ? { description } : {}),
+  };
+}
+
+function decodeSpeechProviderOption(value: unknown): LoomMediaSpeechProviderOption {
+  const record = decodeRecord(value, "speech provider option");
+  const source = requiredString(record, "source");
+  if (source !== "dedicated_voice" && source !== "llm_fallback") {
+    throw new Error("Invalid speech provider source.");
+  }
+  const model = optionalString(record, "model");
+  const defaultVoiceId = optionalString(record, "defaultVoiceId");
+  const voices = Array.isArray(record.voices) ? record.voices.map(decodeSpeechVoiceOption) : [];
+  return {
+    id: requiredString(record, "id"),
+    label: requiredString(record, "label"),
+    source,
+    ...(model !== undefined ? { model } : {}),
+    ...(defaultVoiceId !== undefined ? { defaultVoiceId } : {}),
+    voices,
+  };
+}
+
+function decodeSpeechCapability(value: unknown): LoomMediaSpeechCapability {
+  const record = decodeRecord(value, "speech capability");
+  const source = requiredString(record, "source");
+  if (source !== "dedicated_voice" && source !== "llm_fallback" && source !== "none") {
+    throw new Error("Invalid speech capability source.");
+  }
+  const providerRaw = record.provider;
+  const provider =
+    providerRaw === null ? null : typeof providerRaw === "string" ? providerRaw : null;
+  const providerLabel = optionalString(record, "providerLabel");
+  const model = optionalString(record, "model");
+  const defaultVoiceId = optionalString(record, "defaultVoiceId");
+  const voices = Array.isArray(record.voices) ? record.voices.map(decodeSpeechVoiceOption) : [];
+  const availableProviders = Array.isArray(record.availableProviders)
+    ? record.availableProviders.map(decodeSpeechProviderOption)
+    : undefined;
+  return {
+    ready: requiredBoolean(record, "ready"),
+    provider,
+    ...(providerLabel !== undefined ? { providerLabel } : {}),
+    ...(model !== undefined ? { model } : {}),
+    source,
+    ...(defaultVoiceId !== undefined ? { defaultVoiceId } : {}),
+    voices,
+    ...(availableProviders !== undefined ? { availableProviders } : {}),
+  };
+}
+
 export function decodeLoomMediaModels(value: unknown): LoomMediaModelsResult {
   const record = decodeRecord(value, "loom media models");
   if (
@@ -517,6 +580,7 @@ export function decodeLoomMediaModels(value: unknown): LoomMediaModelsResult {
       ? numberList(record.musicLengthsSec, "musicLengthsSec")
       : undefined;
   const music = record.music !== undefined ? record.music.map(decodeModelSpec) : undefined;
+  const speech = record.speech !== undefined ? decodeSpeechCapability(record.speech) : undefined;
   return {
     aspects: stringList(record.aspects, "aspects"),
     resolutions: stringList(record.resolutions, "resolutions"),
@@ -525,6 +589,7 @@ export function decodeLoomMediaModels(value: unknown): LoomMediaModelsResult {
     image: record.image.map(decodeModelSpec),
     video: record.video.map(decodeModelSpec),
     ...(music ? { music } : {}),
+    ...(speech ? { speech } : {}),
     providers: record.providers.map(decodeProviderSpec),
   };
 }
@@ -701,6 +766,26 @@ export function decodeLoomMediaTask(value: unknown): LoomMediaTaskRecord {
     rawSurface === "image" || rawSurface === "video" || rawSurface === "music"
       ? rawSurface
       : undefined;
+  const rawAudioMode = optionalString(record, "audioMode");
+  const audioMode: LoomMediaAudioMode | undefined =
+    rawAudioMode === "music" || rawAudioMode === "sfx" || rawAudioMode === "speech"
+      ? rawAudioMode
+      : undefined;
+  const voiceId = optionalString(record, "voiceId");
+  const rawRouteReason = optionalString(record, "routeReason");
+  const routeReason: LoomMediaAudioRouteReason | undefined =
+    rawRouteReason === "user_specified" ||
+    rawRouteReason === "dedicated_music" ||
+    rawRouteReason === "dedicated_voice" ||
+    rawRouteReason === "llm_fallback" ||
+    rawRouteReason === "fallback_chain"
+      ? rawRouteReason
+      : undefined;
+  const rawRouteSource = optionalString(record, "routeSource");
+  const routeSource: LoomMediaAudioRouteSource | undefined =
+    rawRouteSource === "music" || rawRouteSource === "voice" || rawRouteSource === "llm"
+      ? rawRouteSource
+      : undefined;
   const progress =
     record.progress !== undefined ? stringList(record.progress, "progress") : undefined;
   const projectId = optionalString(record, "projectId");
@@ -717,6 +802,10 @@ export function decodeLoomMediaTask(value: unknown): LoomMediaTaskRecord {
     agentId: requiredString(record, "agentId"),
     ...(projectId !== undefined ? { projectId } : {}),
     ...(surface !== undefined ? { surface } : {}),
+    ...(audioMode !== undefined ? { audioMode } : {}),
+    ...(voiceId !== undefined ? { voiceId } : {}),
+    ...(routeReason !== undefined ? { routeReason } : {}),
+    ...(routeSource !== undefined ? { routeSource } : {}),
     status,
     model: requiredString(record, "model"),
     provider: requiredString(record, "provider"),
