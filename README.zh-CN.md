@@ -11,9 +11,9 @@
 </p>
 
 <p align="center">
-  <strong>多 BOT 项目管理、设计资产全闭环，加上真正能交付的高水准 AI 设计。</strong><br />
-  <sub>从 25,000+ 结构化灵感与 1,000+ 整站设计规范采集、资产关系图谱沉淀，到全媒体创作交付与审美偏好回流，让团队的设计能力越用越厚。</sub><br /><br />
-  <a href="#四步设计闭环">四步闭环</a> &nbsp;·&nbsp; <a href="#真实作品墙">真实作品墙</a> &nbsp;·&nbsp; <a href="#开放生态与模型接入">开放生态</a> &nbsp;·&nbsp; <a href="#3-分钟快速开始">3 分钟部署</a> &nbsp;·&nbsp; <a href="#参与共建">参与共建</a> &nbsp;·&nbsp; <a href="https://designpod.cc">官网</a> &nbsp;·&nbsp; <a href="https://x.com/bezier_zhu">X (@bezier_zhu)</a>
+  <strong>开源、可私有化部署的团队 AI 设计工作室：多 BOT 项目协作、团队设计资产闭环，加上真正能交付的高水准 AI 设计。</strong><br />
+  <sub>按品牌/客户隔离多 BOT 工作空间，内置 25,000+ 结构化灵感、1,000+ 整站 <code>DESIGN.md</code>、资产血缘图谱、多人同屏全媒体画布与 Figma 双向粘贴，Apache-2.0 免费自托管、BYOK 无点数绑定。</sub><br /><br />
+  <a href="#为设计团队而生多-bot-协作与设计资产闭环">团队协作</a> &nbsp;·&nbsp; <a href="#四步设计闭环">四步闭环</a> &nbsp;·&nbsp; <a href="#真实作品墙">真实作品墙</a> &nbsp;·&nbsp; <a href="#开放生态与模型接入">开放生态</a> &nbsp;·&nbsp; <a href="#3-分钟快速开始">3 分钟部署</a> &nbsp;·&nbsp; <a href="#参与共建">参与共建</a> &nbsp;·&nbsp; <a href="https://designpod.cc">官网</a> &nbsp;·&nbsp; <a href="https://x.com/bezier_zhu">X (@bezier_zhu)</a>
 </p>
 
 <p align="center">
@@ -52,6 +52,29 @@ https://github.com/user-attachments/assets/93b94ca9-2d15-470d-9b07-0876e636a1f7
     <img src="https://assets.bezier.top/readme/v11b/hero-sub-graph-zh-light.webp" width="49%" alt="DesignPod 资产库关系图谱：血缘关联、AI 实体与跨项目复用" />
   </picture></a>
 </p>
+
+<br /><br />
+
+## 为设计团队而生：多 BOT 协作与设计资产闭环
+
+> 大多数 AI 设计工具只适合单人单次抽卡，一到多品牌、多人评审就失控。DesignPod 原生按设计团队的真实协作方式构建：
+
+| 团队能力 | 解决什么问题 | 详解 |
+| :--- | :--- | :--- |
+| **多 BOT 按品牌/业务线隔离** | 按客户、子品牌或产品线创建独立设计 BOT，各自隔离画布、规范与参考库，多线并行绝不串上下文 | [多 BOT 团队协作 →](https://designpod.cc/features/team-collaboration/) |
+| **多人同屏实时画布与批注** | 设计师、产品与运营同屏协作，实时同步光标与原稿批注，一键生成在线评审链接，告别截图传群 | [实时画布协作 →](https://designpod.cc/features/team-collaboration/) |
+| **团队设计资产库与血缘图谱** | 图片、网页 HTML、简报与 `DESIGN.md` 一键入库，AI 自动摘要与反推提示词，可视化追溯「参考 → 规范 → 成品」血缘并沉淀团队审美偏好 | [团队资产管理 →](https://designpod.cc/features/design-assets/) |
+| **审批流、办公群直连与私有化** | 画布一键转带人工审批的确定性工作流，定时推送飞书、钉钉、企业微信或 Slack；支持 Docker、VPC 与 OIDC / SSO，未发布品牌资产全留内网 | [工作流](https://designpod.cc/features/design-workflows/) · [私有化与 MCP](https://designpod.cc/features/open-ecosystem/) |
+
+<details>
+<summary>与其他工具的定位差异（对比 Lovart / Gamma / v0 &amp; Lovable / Figma &amp; Canva）</summary>
+
+- **对比闭源 AI 设计画布（Lovart）**：Apache-2.0 免费开源自托管、BYOK 与复用本机 CLI 订阅零点数锁定，提供多 BOT 团队隔离、血缘资产库与 Figma 双向原生粘贴 → [完整对照](https://designpod.cc/compare/lovart/)
+- **对比 AI 演示工具（Gamma）**：不止 16:9 原生 `.pptx` / `.pdf` 演示文稿，用同一份 `DESIGN.md` 在同画布一次交付官网、海报与发布会 PPT → [完整对照](https://designpod.cc/compare/gamma/)
+- **对比 AI 网页生成器（v0 / Lovable）**：用 25,000+ 灵感与 1,000+ `DESIGN.md` 托底审美、支持画布可视化点选精修与 Figma 原生图层粘贴，并经 20 工具 MCP 直连 Claude Code / Cursor → [完整对照](https://designpod.cc/compare/v0-lovable/)
+- **对比传统设计工具（Figma / Canva）**：与 Figma / MasterGo 互补而非替代，承担 AI 原生批量生产与定时工作流，再一键粘贴回 Figma 原生 Auto Layout 图层继续精修 → [完整对照](https://designpod.cc/compare/figma-canva/)
+
+</details>
 
 <br /><br />
 
@@ -381,7 +404,7 @@ docker compose up -d --build
 
 ## 企业服务与私有化
 
-面向需要数据隔离与团队级落地的组织，支持单租户 VPC 私有化部署、企业 OIDC / SSO 集成、品牌专属 `DESIGN.md` 与设计资产治理及垂直业务工作流定制，欢迎访问 [designpod.cc](https://designpod.cc)、通过上方公众号 / [X (@bezier_zhu)](https://x.com/bezier_zhu) 私信，或提交 [GitHub Issues](https://github.com/zhu482/designpod/issues) 联系交流。
+面向需要数据隔离与团队级落地的组织，支持单租户 VPC 私有化部署、企业 OIDC / SSO 集成、品牌专属 `DESIGN.md` 与设计资产治理及垂直业务工作流定制。了解更多：[多 BOT 团队协作](https://designpod.cc/features/team-collaboration/) · [团队设计资产管理](https://designpod.cc/features/design-assets/) · [开源私有化与 MCP](https://designpod.cc/features/open-ecosystem/)，或前往 [官网预约企业演示](https://designpod.cc/#deploy)、通过上方公众号 / [X (@bezier_zhu)](https://x.com/bezier_zhu) 私信，或提交 [GitHub Issues](https://github.com/zhu482/designpod/issues) 联系交流。
 
 ## 开源协议
 

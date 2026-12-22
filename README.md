@@ -11,9 +11,9 @@
 </p>
 
 <p align="center">
-  <strong>Multi-BOT project management, a full design asset loop, and shippable studio-grade AI design.</strong><br />
-  <sub>From 25,000+ structured inspirations and 1,000+ full-site design systems to asset lineage graphs, full-media delivery, and taste compounding.</sub><br /><br />
-  <a href="#the-four-stage-design-loop">4-Stage Loop</a> &nbsp;·&nbsp; <a href="#made-with-designpod">Showcase</a> &nbsp;·&nbsp; <a href="#open-ecosystem--byok">Open Ecosystem</a> &nbsp;·&nbsp; <a href="#3-minute-quickstart">Quickstart</a> &nbsp;·&nbsp; <a href="#contributing">Contributing</a> &nbsp;·&nbsp; <a href="https://designpod.cc">Website</a> &nbsp;·&nbsp; <a href="https://x.com/bezier_zhu">X (@bezier_zhu)</a>
+  <strong>Open-source, self-hosted AI design studio for teams: multi-BOT collaboration, compounding design asset governance, and shippable studio-grade design.</strong><br />
+  <sub>Isolate workspaces per brand or client with 25,000+ structured inspirations, 1,000+ live <code>DESIGN.md</code> systems, asset lineage graphs, real-time full-media canvas, two-way Figma paste, and BYOK, free under Apache 2.0.</sub><br /><br />
+  <a href="#built-for-design-teams-multi-bot-collaboration--asset-governance">For Teams</a> &nbsp;·&nbsp; <a href="#the-four-stage-design-loop">4-Stage Loop</a> &nbsp;·&nbsp; <a href="#made-with-designpod">Showcase</a> &nbsp;·&nbsp; <a href="#open-ecosystem--byok">Open Ecosystem</a> &nbsp;·&nbsp; <a href="#3-minute-quickstart">Quickstart</a> &nbsp;·&nbsp; <a href="#contributing">Contributing</a> &nbsp;·&nbsp; <a href="https://designpod.cc/en/">Website</a> &nbsp;·&nbsp; <a href="https://x.com/bezier_zhu">X (@bezier_zhu)</a>
 </p>
 
 <p align="center">
@@ -52,6 +52,29 @@ https://github.com/user-attachments/assets/766aa63e-bcd1-4126-a69a-ef0c771d2038
     <img src="https://assets.bezier.top/readme/v37/hero-sub-graph-en-light.webp" width="49%" alt="DesignPod Asset Library Lineage Graph: AI Entities & Cross-Project Reuse" />
   </picture></a>
 </p>
+
+<br /><br />
+
+## Built for Design Teams: Multi-BOT Collaboration &amp; Asset Governance
+
+> Most AI design tools assume solo one-off chats and break down across multiple brands or reviewers. DesignPod is engineered around how real design teams collaborate:
+
+| Team Capability | What It Solves | Deep Dive |
+| :--- | :--- | :--- |
+| **Multi-BOT Isolation by Brand / Client** | Create dedicated design BOTs per brand, client, or product line with isolated canvases, `DESIGN.md` specs, and references so contexts never bleed | [Multi-BOT Teams →](https://designpod.cc/en/features/team-collaboration/) |
+| **Real-Time Multiplayer Canvas &amp; Review** | Designers, PMs, and marketers collaborate on one live canvas with synced cursors, contextual comments, and one-click review links | [Live Collaboration →](https://designpod.cc/en/features/team-collaboration/) |
+| **Team Design Asset Library &amp; Lineage** | Archive images, HTML pages, briefs, and `DESIGN.md` in one click with AI summaries, reverse-prompting, `reference -> spec -> deliverable` lineage graphs, and taste compounding | [Team Asset Library →](https://designpod.cc/en/features/design-assets/) |
+| **Approval Workflows, IM Sync &amp; Self-Hosting** | Freeze verified canvas chains into approval-gated pipelines synced to Slack, Feishu (Lark), DingTalk, or WeCom; deploy privately with Docker, VPC, and OIDC / SSO | [Workflows](https://designpod.cc/en/features/design-workflows/) · [Self-Host &amp; MCP](https://designpod.cc/en/features/open-ecosystem/) |
+
+<details>
+<summary>How DesignPod compares with Lovart, Gamma, v0 / Lovable, and Figma / Canva</summary>
+
+- **vs. Closed AI Design Agents (Lovart)**: Apache 2.0 open-source, self-hosted, BYOK and local CLI subscription reuse with zero credit lock-in, plus multi-BOT team isolation, asset lineage, and two-way Figma paste → [Full comparison](https://designpod.cc/en/compare/lovart/)
+- **vs. AI Slide Tools (Gamma)**: Beyond native 16:9 `.pptx` / `.pdf` slide decks, drive matching websites, commercial posters, and launch decks from one `DESIGN.md` spec on a single canvas → [Full comparison](https://designpod.cc/en/compare/gamma/)
+- **vs. AI Web App Builders (v0 / Lovable)**: Ground every interface in 25,000+ visual references and 1,000+ `DESIGN.md` systems, edit visually on the canvas, paste native Auto Layout layers into Figma, and connect to Claude Code / Cursor via a 20-tool MCP server → [Full comparison](https://designpod.cc/en/compare/v0-lovable/)
+- **vs. Traditional Design Tools (Figma / Canva)**: Complements Figma and MasterGo rather than replacing them, acting as an AI-native multi-BOT production studio with two-way Figma native layer paste and scheduled approval workflows → [Full comparison](https://designpod.cc/en/compare/figma-canva/)
+
+</details>
 
 <br /><br />
 
@@ -363,7 +386,7 @@ Thanks to everyone who has helped improve DesignPod with code, bug reports, and 
 
 ## Enterprise &amp; Private Deployment
 
-For teams requiring strict data isolation and organization-wide rollout, single-tenant VPC deployment, enterprise OIDC / SSO integration, custom brand `DESIGN.md` governance, and tailored production workflows are supported — visit [designpod.cc](https://designpod.cc), reach out via [X (@bezier_zhu)](https://x.com/bezier_zhu), or open a [GitHub Issue](https://github.com/zhu482/designpod/issues).
+For teams requiring strict data isolation and organization-wide rollout, single-tenant VPC deployment, enterprise OIDC / SSO integration, custom brand `DESIGN.md` governance, and tailored production workflows are supported. Learn more: [Multi-BOT Teams](https://designpod.cc/en/features/team-collaboration/) · [Team Asset Library](https://designpod.cc/en/features/design-assets/) · [Self-Hosting &amp; MCP](https://designpod.cc/en/features/open-ecosystem/), book a demo at [designpod.cc/en/#deploy](https://designpod.cc/en/#deploy), reach out via [X (@bezier_zhu)](https://x.com/bezier_zhu), or open a [GitHub Issue](https://github.com/zhu482/designpod/issues).
 
 ## License
 
