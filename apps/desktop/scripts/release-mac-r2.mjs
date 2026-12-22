@@ -95,6 +95,24 @@ function run(cmd, cmdArgs, options = {}) {
   });
 }
 
+async function runWithRetry(cmd, cmdArgs, options = {}, attempts = 3, delayMs = 3000) {
+  let lastError;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return run(cmd, cmdArgs, options);
+    } catch (error) {
+      lastError = error;
+      if (i < attempts - 1) {
+        process.stderr.write(
+          `[release-mac-r2] ${cmd} failed (attempt ${i + 1}/${attempts}), retrying in ${delayMs / 1000}s...\n`,
+        );
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+    }
+  }
+  throw lastError;
+}
+
 const SEMVER_RE = /^(\d+)\.(\d+)\.(\d+)$/;
 
 function compareSemver(a, b) {
@@ -251,17 +269,19 @@ function updateHomebrewCask(version) {
   );
 }
 
-function syncHomebrewTap(version) {
+async function syncHomebrewTap(version) {
   if (!isEnabled(tapRepo)) return;
   const caskPath = path.join(repoRoot, "Casks", "designpod.rb");
   if (!existsSync(caskPath)) return;
 
   let existingSha = "";
   try {
-    existingSha = run(
-      "gh",
-      ["api", `repos/${tapRepo}/contents/Casks/designpod.rb`, "--jq", ".sha"],
-      { capture: true },
+    existingSha = (
+      await runWithRetry(
+        "gh",
+        ["api", `repos/${tapRepo}/contents/Casks/designpod.rb`, "--jq", ".sha"],
+        { capture: true },
+      )
     ).trim();
   } catch {
     existingSha = "";
@@ -278,7 +298,7 @@ function syncHomebrewTap(version) {
     `content=${contentB64}`,
   ];
   if (existingSha) ghArgs.push("-f", `sha=${existingSha}`);
-  run("gh", ghArgs, { capture: true });
+  await runWithRetry("gh", ghArgs, { capture: true });
   process.stdout.write(`Synced ${tapRepo} Casks/designpod.rb -> v${version}\n`);
 }
 
@@ -347,7 +367,7 @@ async function uploadToR2(version, latestMacPath) {
   await pruneStaleHotUpdateManifest(version);
 }
 
-function commitAndPushReleaseTag(version) {
+async function commitAndPushReleaseTag(version) {
   if (skipGitRelease) {
     log("Skipping git release commit & tag (--skip-git-release)");
     return;
@@ -386,7 +406,7 @@ function commitAndPushReleaseTag(version) {
   }
 
   log(`Pushing main and ${tag} to origin`);
-  run("git", ["push", "origin", "main", tag]);
+  await runWithRetry("git", ["push", "origin", "main", tag]);
 }
 
 function buildDefaultReleaseNotes(version) {
@@ -432,7 +452,7 @@ function buildDefaultReleaseNotes(version) {
   return `${heading}\n\n${bullets}\n\n### macOS Direct Download (Signed & Notarized)\n${downloadLines.join("\n")}\n`;
 }
 
-function publishGitHubRelease(version) {
+async function publishGitHubRelease(version) {
   if (skipGithubRelease || !isEnabled(githubRepo)) {
     log("Skipping GitHub Release creation");
     return;
@@ -446,7 +466,7 @@ function publishGitHubRelease(version) {
 
   let exists = false;
   try {
-    run("gh", ["release", "view", tag, "--repo", githubRepo], { capture: true });
+    await runWithRetry("gh", ["release", "view", tag, "--repo", githubRepo], { capture: true });
     exists = true;
   } catch {
     exists = false;
@@ -454,7 +474,7 @@ function publishGitHubRelease(version) {
 
   if (exists) {
     log(`Updating GitHub Release ${tag} (Latest) on ${githubRepo}`);
-    run("gh", [
+    await runWithRetry("gh", [
       "release",
       "edit",
       tag,
@@ -468,7 +488,7 @@ function publishGitHubRelease(version) {
     ]);
   } else {
     log(`Creating GitHub Release ${tag} (Latest) on ${githubRepo}`);
-    run("gh", [
+    await runWithRetry("gh", [
       "release",
       "create",
       tag,
@@ -684,9 +704,9 @@ async function main() {
 
   await uploadToR2(latestMac.version, latestMacPath);
   updateHomebrewCask(latestMac.version);
-  syncHomebrewTap(latestMac.version);
-  commitAndPushReleaseTag(latestMac.version);
-  publishGitHubRelease(latestMac.version);
+  await syncHomebrewTap(latestMac.version);
+  await commitAndPushReleaseTag(latestMac.version);
+  await publishGitHubRelease(latestMac.version);
   await verifyLiveChannels(latestMac.version);
 }
 
