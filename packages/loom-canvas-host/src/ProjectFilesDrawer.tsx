@@ -1862,6 +1862,7 @@ export function ProjectFilesDrawer({
       backend.searchInspirationGallery ||
       backend.searchDatavizInspiration ||
       backend.searchSlidesInspiration ||
+      backend.searchDesignSystems ||
       backend.listDesignSystems,
   );
   const hasCollectorTab = Boolean(backend.collectorBrowserNavigate);

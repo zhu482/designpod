@@ -3,6 +3,7 @@ import type {
   DesignSystemAssetSummary,
   DesignSystemCaptureMode,
 } from "@designpod/canvas-contracts/design-system";
+import type { DesignSystemFilterCounts } from "@designpod/canvas-contracts/design-system-filters";
 import { emitLoomCanvasEvent, onLoomCanvasEvent } from "@designpod/canvas-workbench/events";
 import {
   Button,
@@ -31,7 +32,16 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  startTransition,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useConfirm } from "../../components/ConfirmDialog";
 import {
   DesignSystemDetailModal,
@@ -45,12 +55,17 @@ import {
   listActiveDesignSystemFilterChips,
   matchesDesignSystemFilters,
 } from "../../components/design-system/design-system-filters";
-import { InspirationMasonrySkeleton } from "../../components/inspiration/InspirationLoadingPrimitives";
 import {
+  InspirationMasonrySkeleton,
+  InspirationTopProgressBar,
+} from "../../components/inspiration/InspirationLoadingPrimitives";
+import {
+  PrefetchPageBuffer,
   resolveAmbientPlaceholderStyle,
   warmImageUrls,
 } from "../../components/inspiration/inspiration-prefetch";
 import { resolveGalleryImageSources } from "../../lib/loom/gallery-image-url";
+import type { DesignSystemSearchResponse } from "../../lib/loom/loom-api-client";
 import { loomDesignSystemsApi } from "../../lib/loom/loom-api-client";
 import {
   GalleryCardBottomAction,
@@ -371,6 +386,11 @@ export interface LoomDesignAssetsViewProps {
   readonly createModalSignal?: number;
   readonly onCountChange?: (count: number) => void;
   readonly onAssetsLoaded?: (assets: readonly DesignSystemAssetSummary[]) => void;
+  readonly onMarketMetaChange?: (meta: {
+    readonly counts?: DesignSystemFilterCounts | undefined;
+    readonly total: number;
+    readonly catalogTotal: number;
+  }) => void;
   readonly onClearExternalFilters?: () => void;
   readonly onRemoveExternalFilter?: (key: keyof DesignSystemFilterState) => void;
   readonly onBrowseMarket?: () => void;
@@ -381,14 +401,21 @@ export interface LoomDesignAssetsViewProps {
 }
 
 const DESIGN_SYSTEMS_CACHE_TTL_MS = 60_000;
-let cachedDesignSystemsList: { at: number; assets: readonly DesignSystemAssetSummary[] } | null =
-  null;
+let cachedPersonalDesignSystems: {
+  at: number;
+  assets: readonly DesignSystemAssetSummary[];
+} | null = null;
+let cachedMarketFirstPage: {
+  at: number;
+  key: string;
+  response: DesignSystemSearchResponse;
+} | null = null;
 
 /**
  * Refero-inspired Editorial Design Assets Gallery & Detail View.
  * Renders as:
- * - Public curated market under 灵感 → 画廊 → 设计规范 (`scope="market"`)
- * - Personal design assets under 资料库 → 设计规范 (`scope="library"`)
+ * - Public curated market under 灵感 → 画廊 → 设计规范 (`scope="market"`, server-paginated + prefetched)
+ * - Personal design assets under 资料库 → 设计规范 (`scope="library"`, local-first)
  */
 export function LoomDesignAssetsView({
   embedded = false,
@@ -401,6 +428,7 @@ export function LoomDesignAssetsView({
   createModalSignal,
   onCountChange,
   onAssetsLoaded,
+  onMarketMetaChange,
   onClearExternalFilters,
   onRemoveExternalFilter,
   onBrowseMarket,
@@ -411,38 +439,11 @@ export function LoomDesignAssetsView({
   const isTestMode =
     typeof import.meta !== "undefined" &&
     (import.meta as { env?: { MODE?: string } }).env?.MODE === "test";
-  const initialCached =
-    !isTestMode &&
-    cachedDesignSystemsList &&
-    Date.now() - cachedDesignSystemsList.at < DESIGN_SYSTEMS_CACHE_TTL_MS
-      ? cachedDesignSystemsList.assets
-      : null;
-  const [assets, setAssets] = useState<readonly DesignSystemAssetSummary[]>(
-    () => initialCached ?? [],
-  );
-  const [loading, setLoading] = useState(() => initialCached === null);
-  const [error, setError] = useState<string | null>(null);
-
   const [query, setQuery] = useState("");
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
   const [toneFilter, setToneFilter] = useState<ToneFilter>("all");
-  const [visibleCount, setVisibleCount] = useState(GALLERY_PAGE_SIZE);
-  const rootContainerRef = useRef<HTMLDivElement>(null);
-  const loadMoreRef = useRef<HTMLDivElement>(null);
-  const detailRequestSeqRef = useRef(0);
-  const detailCacheRef = useRef<Map<string, DesignSystemAsset>>(new Map());
-  const assetsRef = useRef<readonly DesignSystemAssetSummary[]>([]);
-  assetsRef.current = assets;
-  const filterInitRef = useRef(false);
-
-  const [selectedSummary, setSelectedSummary] = useState<DesignSystemAssetSummary | null>(null);
-  const [selectedAsset, setSelectedAsset] = useState<DesignSystemAsset | null>(null);
-  const [loadingDetail, setLoadingDetail] = useState(false);
-  const [adoptingId, setAdoptingId] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const lastCreateSignalRef = useRef(createModalSignal ?? 0);
-
   const effectiveQuery = externalQuery !== undefined ? externalQuery : query;
+  const deferredQuery = useDeferredValue(effectiveQuery.trim());
   const effectiveToneFilter =
     externalFilters !== undefined
       ? externalFilters.tone
@@ -457,6 +458,89 @@ export function LoomDesignAssetsView({
         : { ...EMPTY_DESIGN_SYSTEM_FILTERS, tone: effectiveToneFilter },
     [externalFilters, effectiveToneFilter],
   );
+
+  const isServerPaginated =
+    (scope === "market" || (scope === "all" && sourceFilter !== "custom")) &&
+    typeof loomDesignSystemsApi.search === "function";
+
+  const serverScope: "market" | "all" =
+    scope === "market" || sourceFilter === "preset" ? "market" : "all";
+
+  const marketQueryKey = useMemo(
+    () =>
+      JSON.stringify({
+        scope: serverScope,
+        q: deferredQuery,
+        tag: effectiveTagFilter,
+        tone: mergedFilters.tone,
+        hue: mergedFilters.colorHue,
+        domain: mergedFilters.domain,
+        cat: mergedFilters.websiteCategory ?? "",
+        style: mergedFilters.style,
+        layout: mergedFilters.layout,
+        font: mergedFilters.fontStyle,
+      }),
+    [serverScope, deferredQuery, effectiveTagFilter, mergedFilters],
+  );
+
+  const initialMarketHit =
+    isServerPaginated &&
+    !isTestMode &&
+    cachedMarketFirstPage &&
+    cachedMarketFirstPage.key === marketQueryKey &&
+    Date.now() - cachedMarketFirstPage.at < DESIGN_SYSTEMS_CACHE_TTL_MS
+      ? cachedMarketFirstPage.response
+      : null;
+
+  const initialPersonalHit =
+    !isServerPaginated &&
+    !isTestMode &&
+    cachedPersonalDesignSystems &&
+    Date.now() - cachedPersonalDesignSystems.at < DESIGN_SYSTEMS_CACHE_TTL_MS
+      ? cachedPersonalDesignSystems.assets
+      : null;
+
+  const [assets, setAssets] = useState<readonly DesignSystemAssetSummary[]>(
+    () => initialMarketHit?.items ?? initialPersonalHit ?? [],
+  );
+  const [personalAssets, setPersonalAssets] = useState<readonly DesignSystemAssetSummary[]>(
+    () => cachedPersonalDesignSystems?.assets ?? [],
+  );
+  const [serverTotal, setServerTotal] = useState<number>(() => initialMarketHit?.total ?? 0);
+  const [serverCatalogTotal, setServerCatalogTotal] = useState<number>(
+    () => initialMarketHit?.catalogTotal ?? 0,
+  );
+  const [serverHasMore, setServerHasMore] = useState<boolean>(
+    () => initialMarketHit?.hasMore ?? false,
+  );
+  const [loading, setLoading] = useState(
+    () => initialMarketHit === null && initialPersonalHit === null,
+  );
+  const [refreshing, setRefreshing] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [visibleCount, setVisibleCount] = useState(GALLERY_PAGE_SIZE);
+  const rootContainerRef = useRef<HTMLDivElement>(null);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
+  const detailRequestSeqRef = useRef(0);
+  const listReqSeqRef = useRef(0);
+  const loadingMoreRef = useRef(false);
+  const prefetcherRef = useRef<PrefetchPageBuffer<DesignSystemSearchResponse> | null>(null);
+  if (!prefetcherRef.current) {
+    prefetcherRef.current = new PrefetchPageBuffer<DesignSystemSearchResponse>();
+  }
+  const detailCacheRef = useRef<Map<string, DesignSystemAsset>>(new Map());
+  const assetsRef = useRef<readonly DesignSystemAssetSummary[]>([]);
+  assetsRef.current = assets;
+  const filterInitRef = useRef(false);
+
+  const [selectedSummary, setSelectedSummary] = useState<DesignSystemAssetSummary | null>(null);
+  const [selectedAsset, setSelectedAsset] = useState<DesignSystemAsset | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [adoptingId, setAdoptingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const lastCreateSignalRef = useRef(createModalSignal ?? 0);
 
   // Create modal state
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -480,6 +564,25 @@ export function LoomDesignAssetsView({
     [scope],
   );
 
+  const loadPersonalLibrary = useCallback(async () => {
+    try {
+      const res = await loomDesignSystemsApi.list({ scope: "library" });
+      const personal = res.assets.filter((item) => !item.isPreset);
+      if (!isTestMode) {
+        cachedPersonalDesignSystems = { at: Date.now(), assets: personal };
+      }
+      setPersonalAssets(personal);
+      return personal;
+    } catch {
+      return [];
+    }
+  }, [isTestMode]);
+
+  useEffect(() => {
+    if (scope === "library") return;
+    void loadPersonalLibrary();
+  }, [loadPersonalLibrary, scope]);
+
   useEffect(() => {
     if (!onAssetsLoaded) return;
     if (scope === "market") {
@@ -491,45 +594,235 @@ export function LoomDesignAssetsView({
     }
   }, [assets, onAssetsLoaded, scope]);
 
+  const warmPageCovers = useCallback((items: readonly DesignSystemAssetSummary[]) => {
+    warmImageUrls(
+      items.map(
+        (it) =>
+          resolveGalleryImageSources(it.coverImageUrl, { allowDirectCdn: it.isPreset }).primary,
+      ),
+      { maxCount: 24 },
+    );
+  }, []);
+
+  const fetchMarketPage = useCallback(
+    (pageOffset: number, includeCounts: boolean) =>
+      loomDesignSystemsApi.search({
+        scope: serverScope,
+        ...(deferredQuery ? { q: deferredQuery } : {}),
+        ...(effectiveTagFilter ? { tag: effectiveTagFilter } : {}),
+        tone: mergedFilters.tone,
+        ...(mergedFilters.colorHue ? { colorHue: mergedFilters.colorHue } : {}),
+        ...(mergedFilters.domain ? { domain: mergedFilters.domain } : {}),
+        ...(mergedFilters.websiteCategory
+          ? { websiteCategory: mergedFilters.websiteCategory }
+          : {}),
+        ...(mergedFilters.style ? { style: mergedFilters.style } : {}),
+        ...(mergedFilters.layout ? { layout: mergedFilters.layout } : {}),
+        ...(mergedFilters.fontStyle ? { fontStyle: mergedFilters.fontStyle } : {}),
+        offset: pageOffset,
+        limit: GALLERY_PAGE_SIZE,
+        includeCounts,
+      }),
+    [deferredQuery, effectiveTagFilter, mergedFilters, serverScope],
+  );
+
+  const scheduleMarketPrefetch = useCallback(
+    (key: string, nextOffset: number) => {
+      prefetcherRef.current?.prefetch(
+        key,
+        String(nextOffset),
+        () => fetchMarketPage(nextOffset, false),
+        {
+          onResolved: (nextRes) => {
+            warmPageCovers(nextRes.items);
+          },
+        },
+      );
+    },
+    [fetchMarketPage, warmPageCovers],
+  );
+
   const loadList = useCallback(
     async (silent = false, force = false) => {
+      const seq = ++listReqSeqRef.current;
+
+      if (isServerPaginated) {
+        if (
+          !force &&
+          !isTestMode &&
+          cachedMarketFirstPage &&
+          cachedMarketFirstPage.key === marketQueryKey &&
+          Date.now() - cachedMarketFirstPage.at < DESIGN_SYSTEMS_CACHE_TTL_MS
+        ) {
+          const hit = cachedMarketFirstPage.response;
+          setAssets(hit.items);
+          setServerTotal(hit.total);
+          setServerCatalogTotal(hit.catalogTotal);
+          setServerHasMore(hit.hasMore);
+          onCountChange?.(hit.catalogTotal);
+          onMarketMetaChange?.({
+            counts: hit.counts,
+            total: hit.total,
+            catalogTotal: hit.catalogTotal,
+          });
+          setLoading(false);
+          setRefreshing(false);
+          loadingMoreRef.current = false;
+          setLoadingMore(false);
+          if (hit.hasMore) {
+            scheduleMarketPrefetch(marketQueryKey, hit.items.length);
+          }
+          return;
+        }
+
+        prefetcherRef.current?.clear();
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+        const hasExisting = assetsRef.current.length > 0;
+        if (!silent) {
+          if (hasExisting) {
+            setRefreshing(true);
+          } else {
+            setLoading(true);
+          }
+        }
+        setError(null);
+        try {
+          const res = await fetchMarketPage(0, true);
+          if (listReqSeqRef.current !== seq) return;
+          if (!isTestMode) {
+            cachedMarketFirstPage = { at: Date.now(), key: marketQueryKey, response: res };
+          }
+          setAssets(res.items);
+          setServerTotal(res.total);
+          setServerCatalogTotal(res.catalogTotal);
+          setServerHasMore(res.hasMore);
+          onCountChange?.(res.catalogTotal);
+          onMarketMetaChange?.({
+            counts: res.counts,
+            total: res.total,
+            catalogTotal: res.catalogTotal,
+          });
+          if (res.hasMore) {
+            scheduleMarketPrefetch(marketQueryKey, res.items.length);
+          }
+        } catch (err) {
+          if (listReqSeqRef.current !== seq) return;
+          if (!silent) {
+            setError(err instanceof Error ? err.message : t`Failed to load design systems`);
+          }
+        } finally {
+          if (listReqSeqRef.current === seq) {
+            setLoading(false);
+            setRefreshing(false);
+          }
+        }
+        return;
+      }
+
       if (
         !force &&
         !isTestMode &&
-        cachedDesignSystemsList &&
-        Date.now() - cachedDesignSystemsList.at < DESIGN_SYSTEMS_CACHE_TTL_MS
+        cachedPersonalDesignSystems &&
+        Date.now() - cachedPersonalDesignSystems.at < DESIGN_SYSTEMS_CACHE_TTL_MS
       ) {
-        setAssets(cachedDesignSystemsList.assets);
-        onCountChange?.(countForScope(cachedDesignSystemsList.assets));
+        setAssets(cachedPersonalDesignSystems.assets);
+        setPersonalAssets(cachedPersonalDesignSystems.assets);
+        onCountChange?.(countForScope(cachedPersonalDesignSystems.assets));
         setLoading(false);
         return;
       }
       if (!silent) setLoading(true);
       setError(null);
       try {
-        const res = await loomDesignSystemsApi.list();
+        const res = await loomDesignSystemsApi.list(
+          scope === "library" || sourceFilter === "custom" ? { scope: "library" } : undefined,
+        );
+        if (listReqSeqRef.current !== seq) return;
+        const personal = res.assets.filter((item) => !item.isPreset);
         if (!isTestMode) {
-          cachedDesignSystemsList = { at: Date.now(), assets: res.assets };
+          cachedPersonalDesignSystems = { at: Date.now(), assets: personal };
         }
         setAssets(res.assets);
+        setPersonalAssets(personal);
         onCountChange?.(countForScope(res.assets));
       } catch (err) {
+        if (listReqSeqRef.current !== seq) return;
         if (!silent) {
           setError(err instanceof Error ? err.message : t`Failed to load design systems`);
         }
       } finally {
-        if (!silent) setLoading(false);
+        if (listReqSeqRef.current === seq) setLoading(false);
       }
     },
-    [countForScope, isTestMode, onCountChange],
+    [
+      countForScope,
+      fetchMarketPage,
+      isServerPaginated,
+      isTestMode,
+      marketQueryKey,
+      onCountChange,
+      onMarketMetaChange,
+      scheduleMarketPrefetch,
+      scope,
+      sourceFilter,
+      t,
+    ],
   );
+
+  const loadMoreMarket = useCallback(async () => {
+    if (!isServerPaginated || !serverHasMore || loadingMoreRef.current) return;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    const seq = listReqSeqRef.current;
+    const offset = assetsRef.current.length;
+    try {
+      const res = await prefetcherRef.current!.consumeOrFetch(marketQueryKey, String(offset), () =>
+        fetchMarketPage(offset, false),
+      );
+      if (listReqSeqRef.current !== seq) return;
+      const existingIds = new Set(assetsRef.current.map((x) => x.id));
+      const freshItems = res.items.filter((x) => !existingIds.has(x.id));
+      const nextOffset = offset + freshItems.length;
+      setAssets((prev) => {
+        const seen = new Set(prev.map((x) => x.id));
+        const fresh = res.items.filter((x) => !seen.has(x.id));
+        return fresh.length > 0 ? [...prev, ...fresh] : prev;
+      });
+      setServerHasMore(res.hasMore && res.items.length > 0);
+      if (res.hasMore && freshItems.length > 0) {
+        scheduleMarketPrefetch(marketQueryKey, nextOffset);
+      }
+    } catch {
+      // Non-fatal: keep existing items visible on transient tail load error
+    } finally {
+      if (listReqSeqRef.current === seq) {
+        setLoadingMore(false);
+        if (typeof window !== "undefined") {
+          window.requestAnimationFrame(() => {
+            loadingMoreRef.current = false;
+          });
+        } else {
+          loadingMoreRef.current = false;
+        }
+      }
+    }
+  }, [fetchMarketPage, isServerPaginated, marketQueryKey, scheduleMarketPrefetch, serverHasMore]);
 
   useEffect(() => {
     void loadList();
   }, [loadList]);
 
   useEffect(() => {
+    return () => {
+      prefetcherRef.current?.clear();
+    };
+  }, []);
+
+  useEffect(() => {
     return onLoomCanvasEvent("loom:design-systems-updated", (detail) => {
+      cachedPersonalDesignSystems = null;
+      void loadPersonalLibrary();
       if (
         detail &&
         typeof detail === "object" &&
@@ -538,10 +831,12 @@ export function LoomDesignAssetsView({
       ) {
         return;
       }
-      cachedDesignSystemsList = null;
-      void loadList(true, true);
+      cachedMarketFirstPage = null;
+      if (!isServerPaginated) {
+        void loadList(true, true);
+      }
     });
-  }, [loadList, scope]);
+  }, [isServerPaginated, loadList, loadPersonalLibrary, scope]);
 
   useEffect(() => {
     const nextSig = createModalSignal ?? 0;
@@ -554,13 +849,18 @@ export function LoomDesignAssetsView({
 
   const adoptedNameSet = useMemo(() => {
     const set = new Set<string>();
+    for (const item of personalAssets) {
+      if (!item.isPreset) {
+        set.add(item.name.trim().toLowerCase());
+      }
+    }
     for (const item of assets) {
       if (!item.isPreset) {
         set.add(item.name.trim().toLowerCase());
       }
     }
     return set;
-  }, [assets]);
+  }, [assets, personalAssets]);
 
   const adoptingIdRef = useRef<string | null>(null);
   adoptingIdRef.current = adoptingId;
@@ -595,9 +895,12 @@ export function LoomDesignAssetsView({
             ? { brandIconUrl: detail.brandIconUrl ?? item.brandIconUrl }
             : {}),
         });
-        cachedDesignSystemsList = null;
+        cachedPersonalDesignSystems = null;
         emitLoomCanvasEvent("loom:design-systems-updated", { assetId: imported.asset.id });
-        await loadList(true, true);
+        await loadPersonalLibrary();
+        if (!isServerPaginated) {
+          await loadList(true, true);
+        }
         toast.success(t`Saved "${detail.name}" to Library`);
       } catch (err) {
         const msg = err instanceof Error ? err.message : t`Failed to save to Library`;
@@ -607,7 +910,7 @@ export function LoomDesignAssetsView({
         setAdoptingId(null);
       }
     },
-    [loadList, t],
+    [isServerPaginated, loadList, loadPersonalLibrary, t],
   );
 
   const closeDetail = useCallback(() => {
@@ -643,7 +946,11 @@ export function LoomDesignAssetsView({
         setSelectedAsset(res.asset);
       } catch (err) {
         if (seq !== detailRequestSeqRef.current) return;
-        setError(err instanceof Error ? err.message : t`Failed to load design system details`);
+        const msg = err instanceof Error ? err.message : t`Failed to load design system details`;
+        setSelectedSummary(null);
+        setSelectedAsset(null);
+        setError(msg);
+        toast.error(humanizeUiError(err, t`Failed to load design system details`));
       } finally {
         if (seq === detailRequestSeqRef.current) {
           setLoadingDetail(false);
@@ -654,16 +961,24 @@ export function LoomDesignAssetsView({
   );
 
   const counts = useMemo(() => {
+    const custom = personalAssets.length;
+    if (isServerPaginated || (scope === "all" && serverCatalogTotal > 0)) {
+      const preset = Math.max(0, serverCatalogTotal - (serverScope === "all" ? custom : 0));
+      return { all: preset + custom, preset, custom };
+    }
     let preset = 0;
-    let custom = 0;
+    let localCustom = 0;
     for (const item of assets) {
       if (item.isPreset) preset++;
-      else custom++;
+      else localCustom++;
     }
-    return { all: assets.length, preset, custom };
-  }, [assets]);
+    return { all: assets.length, preset, custom: localCustom };
+  }, [assets, isServerPaginated, personalAssets.length, scope, serverCatalogTotal, serverScope]);
 
   const filtered = useMemo(() => {
+    if (isServerPaginated) {
+      return assets;
+    }
     return assets.filter((item) => {
       if (scope === "market" && !item.isPreset) return false;
       if (scope === "library" && item.isPreset) return false;
@@ -673,13 +988,25 @@ export function LoomDesignAssetsView({
       }
       return matchesDesignSystemFilters(item, mergedFilters, effectiveQuery, effectiveTagFilter);
     });
-  }, [assets, scope, sourceFilter, mergedFilters, effectiveTagFilter, effectiveQuery]);
+  }, [
+    assets,
+    effectiveQuery,
+    effectiveTagFilter,
+    isServerPaginated,
+    mergedFilters,
+    scope,
+    sourceFilter,
+  ]);
 
   const activeChips = useMemo(
     () => listActiveDesignSystemFilterChips(mergedFilters),
     [mergedFilters],
   );
-  const scopeTotalCount = useMemo(() => countForScope(assets), [assets, countForScope]);
+  const scopeTotalCount = useMemo(
+    () => (isServerPaginated ? serverCatalogTotal : countForScope(assets)),
+    [assets, countForScope, isServerPaginated, serverCatalogTotal],
+  );
+  const matchedTotalCount = isServerPaginated ? serverTotal : filtered.length;
 
   useEffect(() => {
     setVisibleCount(GALLERY_PAGE_SIZE);
@@ -719,11 +1046,14 @@ export function LoomDesignAssetsView({
     if (nextDetailItem) void openDetail(nextDetailItem.id, nextDetailItem);
   }, [nextDetailItem, openDetail]);
 
-  const visibleItems = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount]);
-  const hasMore = visibleCount < filtered.length;
+  const visibleItems = useMemo(
+    () => (isServerPaginated ? filtered : filtered.slice(0, visibleCount)),
+    [filtered, isServerPaginated, visibleCount],
+  );
+  const hasMore = isServerPaginated ? serverHasMore : visibleCount < filtered.length;
 
   useEffect(() => {
-    if (!hasMore || loading) return;
+    if (isServerPaginated || !hasMore || loading) return;
     const upcoming = filtered.slice(visibleCount, visibleCount + 24);
     if (upcoming.length === 0) return;
     return warmImageUrls(
@@ -733,18 +1063,22 @@ export function LoomDesignAssetsView({
       ),
       { maxCount: 24 },
     );
-  }, [filtered, hasMore, loading, visibleCount]);
+  }, [filtered, hasMore, isServerPaginated, loading, visibleCount]);
 
   const filteredLengthRef = useRef(filtered.length);
   filteredLengthRef.current = filtered.length;
 
   useEffect(() => {
-    if (!hasMore || loading || loadingDetail || activeModalId) return;
+    if (!hasMore || loading || loadingMore || loadingDetail || activeModalId) return;
     const node = loadMoreRef.current;
     if (!node) return;
 
     const scrollRoot = findScrollContainer(node);
     const loadNextPage = () => {
+      if (isServerPaginated) {
+        void loadMoreMarket();
+        return;
+      }
       startTransition(() => {
         setVisibleCount((prev) => Math.min(filteredLengthRef.current, prev + GALLERY_PAGE_SIZE));
       });
@@ -754,23 +1088,32 @@ export function LoomDesignAssetsView({
     if (typeof IntersectionObserver !== "undefined") {
       observer = new IntersectionObserver(
         (entries) => {
-          if (entries.some((e) => e.isIntersecting)) {
+          if (scrollRoot && scrollRoot.clientHeight <= 0) return;
+          if (
+            entries.some(
+              (e) =>
+                e.isIntersecting &&
+                (e.boundingClientRect.width > 0 || e.boundingClientRect.height > 0),
+            )
+          ) {
             loadNextPage();
           }
         },
-        { root: scrollRoot, rootMargin: "1600px 0px" },
+        { root: scrollRoot, rootMargin: "900px 0px" },
       );
       observer.observe(node);
     }
 
     const rafId = window.requestAnimationFrame(() => {
       if (scrollRoot) {
-        if (scrollRoot.scrollTop + scrollRoot.clientHeight >= scrollRoot.scrollHeight - 1600) {
+        if (scrollRoot.clientHeight <= 0 || scrollRoot.scrollHeight <= 0) return;
+        if (scrollRoot.scrollTop + scrollRoot.clientHeight >= scrollRoot.scrollHeight - 900) {
           loadNextPage();
         }
       } else {
         const rect = node.getBoundingClientRect();
-        if (rect.top <= window.innerHeight + 1600) {
+        if (rect.width === 0 && rect.height === 0) return;
+        if (rect.top <= window.innerHeight + 900) {
           loadNextPage();
         }
       }
@@ -780,7 +1123,17 @@ export function LoomDesignAssetsView({
       window.cancelAnimationFrame(rafId);
       observer?.disconnect();
     };
-  }, [hasMore, visibleCount, loading, loadingDetail, selectedAsset]);
+  }, [
+    activeModalId,
+    hasMore,
+    isServerPaginated,
+    loadMoreMarket,
+    loading,
+    loadingDetail,
+    loadingMore,
+    visibleCount,
+    visibleItems.length,
+  ]);
 
   const handleExport = useCallback(
     async (id: string) => {
@@ -828,14 +1181,21 @@ export function LoomDesignAssetsView({
         await loomDesignSystemsApi.remove(item.id, false);
         if (selectedAssetRef.current?.id === item.id) closeDetail();
         detailCacheRef.current.delete(item.id);
-        setAssets((prev) => {
-          const next = prev.filter((a) => a.id !== item.id);
-          if (!isTestMode) {
-            cachedDesignSystemsList = { at: Date.now(), assets: next };
-          }
-          onCountChange?.(countForScope(next));
-          return next;
-        });
+        cachedMarketFirstPage = null;
+        const nextAssets = assetsRef.current.filter((a) => a.id !== item.id);
+        const nextPersonal = personalAssets.filter((a) => a.id !== item.id);
+        if (!isTestMode) {
+          cachedPersonalDesignSystems = { at: Date.now(), assets: nextPersonal };
+        }
+        setAssets(nextAssets);
+        setPersonalAssets(nextPersonal);
+        if (isServerPaginated) {
+          setServerTotal((prev) => Math.max(0, prev - 1));
+          setServerCatalogTotal((prev) => Math.max(0, prev - 1));
+          onCountChange?.(Math.max(0, serverCatalogTotal - 1));
+        } else {
+          onCountChange?.(countForScope(nextAssets));
+        }
         emitLoomCanvasEvent("loom:design-systems-updated", {
           assetId: item.id,
           action: "delete",
@@ -847,7 +1207,18 @@ export function LoomDesignAssetsView({
         setDeletingId(null);
       }
     },
-    [confirm, countForScope, isTestMode, onCountChange, scope, t],
+    [
+      closeDetail,
+      confirm,
+      countForScope,
+      isServerPaginated,
+      isTestMode,
+      onCountChange,
+      personalAssets,
+      scope,
+      serverCatalogTotal,
+      t,
+    ],
   );
 
   const handleOpenDetailSync = useCallback(
@@ -934,8 +1305,10 @@ export function LoomDesignAssetsView({
       const wasDeepRequested = createMode === "url" && captureMode === "deep";
       setShowCreateModal(false);
       resetCreateModal();
-      cachedDesignSystemsList = null;
+      cachedPersonalDesignSystems = null;
+      cachedMarketFirstPage = null;
       emitLoomCanvasEvent("loom:design-systems-updated", { assetId: created.id });
+      await loadPersonalLibrary();
       await loadList(false, true);
       setSelectedAsset(created);
       if (wasDeepRequested && extractedDepth !== "full") {
@@ -1014,7 +1387,8 @@ export function LoomDesignAssetsView({
       />
 
       {/* Gallery Grid View (stays visible behind modal so scroll position never shifts) */}
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <InspirationTopProgressBar active={refreshing} />
         {/* Clean Top Controls Bar */}
         {!hideToolbar ? (
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
@@ -1121,7 +1495,7 @@ export function LoomDesignAssetsView({
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 px-0.5">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="mr-1 text-caption font-medium tabular-nums text-muted-foreground">
-                {t`${filtered.length} / ${scopeTotalCount} specs`}
+                {t`${matchedTotalCount} / ${scopeTotalCount} specs`}
               </span>
               {activeChips.map((chip) => {
                 const chipLabel = i18n._(chip.label);
@@ -1216,7 +1590,10 @@ export function LoomDesignAssetsView({
         ) : (
           /* Pure Full-Bleed Gallery Cards (1 -> 2 -> 3 default -> 4 max cols via @container) */
           <>
-            <div className="@container">
+            <div
+              className="@container transition-opacity duration-150"
+              style={refreshing ? { opacity: 0.72 } : undefined}
+            >
               <div className="grid grid-cols-1 gap-x-4 gap-y-5 @min-[580px]:grid-cols-2 @min-[840px]:grid-cols-3 @min-[1340px]:grid-cols-4">
                 {visibleItems.map((item, idx) => (
                   <DesignSystemGalleryCard
@@ -1234,6 +1611,24 @@ export function LoomDesignAssetsView({
                     onDelete={handleDeleteSync}
                   />
                 ))}
+                {loadingMore
+                  ? Array.from({ length: 4 }, (_, sIdx) => (
+                      <div
+                        key={`tail-sk-${sIdx}`}
+                        aria-hidden="true"
+                        className="flex min-w-0 flex-col"
+                      >
+                        <div className="loom-insp-shimmer aspect-[16/10] w-full rounded-2xl border border-border/35 bg-muted/40" />
+                        <div className="mt-2 flex items-center justify-between gap-2 px-1">
+                          <div className="loom-insp-shimmer h-3.5 w-2/3 rounded-full bg-muted/50" />
+                          <div className="flex items-center gap-1">
+                            <span className="size-2 rounded-full bg-muted/60" />
+                            <span className="size-2 rounded-full bg-muted/60" />
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  : null}
               </div>
             </div>
 
@@ -1245,11 +1640,11 @@ export function LoomDesignAssetsView({
                 <span className="inline-flex items-center gap-2 opacity-60">
                   <LoaderCircle className="size-3.5 animate-spin" />
                   <span className="tabular-nums">
-                    {t`Loaded ${visibleItems.length} / ${filtered.length} design systems`}
+                    {t`Loaded ${visibleItems.length} / ${matchedTotalCount} design systems`}
                   </span>
                 </span>
-              ) : filtered.length > 0 ? (
-                <span className="tabular-nums">{t`Showing all ${filtered.length} design systems`}</span>
+              ) : matchedTotalCount > 0 ? (
+                <span className="tabular-nums">{t`Showing all ${visibleItems.length} design systems`}</span>
               ) : null}
             </div>
           </>

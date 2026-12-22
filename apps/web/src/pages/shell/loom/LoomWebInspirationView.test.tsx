@@ -497,4 +497,57 @@ describe("LoomWebInspirationView brand launch sync cache resilience", () => {
     const slidesTab = host.querySelector('[data-testid="gallery-channel-slides"]');
     expect(slidesTab?.querySelector(".rounded-full.bg-primary")).toBeNull();
   });
+
+  it("stops prefetching and pagination when server reports hasMore=false or capped at browsableTotal", async () => {
+    searchWebInspirationMock.mockReset();
+    searchWebInspirationMock.mockResolvedValue({
+      ...emptySyncResponse(false),
+      total: 5491,
+      browsableTotal: 360,
+      hasMore: false,
+      capped: true,
+      items: [
+        {
+          id: "web:capped-1",
+          title: "Capped Hero",
+          url: "https://example.com",
+          thumbnailUrl: "https://assets.bezier.top/web/media/sample.webp",
+          sourceId: "mobbin",
+          sourceLabel: "Mobbin",
+          scope: "module",
+          platform: "web",
+          webScope: "section",
+          carrier: "screenshot",
+          category: "Hero 首屏",
+          styles: ["极简克制"],
+          tags: [],
+          score: 9,
+        },
+      ],
+    });
+
+    await act(async () => {
+      root.render(
+        <I18nProvider i18n={i18n}>
+          <LoomWebInspirationView
+            mode="web"
+            initialPlatform="web"
+            initialWebScope="section"
+            searchQuery=""
+            sort="score"
+            seed={9}
+            refreshSignal={0}
+            onSwitchChannel={vi.fn()}
+            onExtractDesignSystem={vi.fn()}
+          />
+        </I18nProvider>,
+      );
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      await Promise.resolve();
+    });
+
+    expect(searchWebInspirationMock).toHaveBeenCalledTimes(1);
+  });
 });

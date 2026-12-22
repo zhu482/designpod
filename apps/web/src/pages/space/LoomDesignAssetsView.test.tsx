@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 
+import type {
+  DesignSystemAsset,
+  DesignSystemAssetSummary,
+} from "@designpod/canvas-contracts/design-system";
 import { i18n } from "@lingui/core";
-import type { DesignSystemAsset, DesignSystemAssetSummary } from "@designpod/canvas-contracts/design-system";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import type { Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loomDesignSystemsApi } from "../../lib/loom/loom-api-client";
 import { LoomDesignAssetsView } from "./LoomDesignAssetsView";
@@ -14,6 +18,7 @@ i18n.activate("en");
 vi.mock("../../lib/loom/loom-api-client", () => ({
   loomDesignSystemsApi: {
     list: vi.fn(),
+    search: vi.fn(),
     get: vi.fn(),
     similar: vi.fn(),
     extract: vi.fn(),
@@ -197,6 +202,24 @@ describe("LoomDesignAssetsView", () => {
       ok: true,
       assets: [sampleSummary],
     });
+    vi.mocked(loomDesignSystemsApi.search).mockResolvedValue({
+      ok: true,
+      items: [sampleSummary],
+      total: 1,
+      browsableTotal: 1,
+      catalogTotal: 3064,
+      offset: 0,
+      limit: 36,
+      hasMore: false,
+      counts: {
+        colorHue: {},
+        domain: {},
+        websiteCategory: {},
+        style: {},
+        layout: {},
+        fontStyle: {},
+      },
+    });
     vi.mocked(loomDesignSystemsApi.get).mockResolvedValue({
       ok: true,
       asset: sampleDetail,
@@ -231,7 +254,9 @@ describe("LoomDesignAssetsView", () => {
 
     const dialog = document.body.querySelector('[role="dialog"]') as HTMLElement | null;
     expect(dialog).toBeTruthy();
-    expect(dialog?.querySelector('button[aria-label="Visit live site: https://example.com/"]')).toBeTruthy();
+    expect(
+      dialog?.querySelector('button[aria-label="Visit live site: https://example.com/"]'),
+    ).toBeTruthy();
     expect(dialog?.querySelector('button[aria-label="Copy DESIGN.md"]')).toBeTruthy();
     expect(dialog?.querySelector('button[aria-label="Download DESIGN.md"]')).toBeTruthy();
     expect(dialog?.querySelector('button[aria-label="Delete design system"]')).toBeNull();
@@ -376,5 +401,36 @@ describe("LoomDesignAssetsView", () => {
       });
       scrollHost.remove();
     }
+  });
+
+  it("loads paginated market scope via search API, reports catalog meta, and closes detail modal cleanly on 429 error", async () => {
+    const onMarketMetaChange = vi.fn();
+    vi.mocked(loomDesignSystemsApi.get).mockRejectedValueOnce(
+      new Error("Rate limit exceeded (429)"),
+    );
+
+    await act(async () => {
+      root.render(
+        <LoomDesignAssetsView
+          embedded
+          scope="market"
+          hideToolbar
+          onMarketMetaChange={onMarketMetaChange}
+        />,
+      );
+    });
+
+    expect(loomDesignSystemsApi.search).toHaveBeenCalledWith(
+      expect.objectContaining({ scope: "market", offset: 0, limit: 36 }),
+    );
+    expect(onMarketMetaChange).toHaveBeenCalledWith(
+      expect.objectContaining({ total: 1, catalogTotal: 3064 }),
+    );
+    expect(container.textContent).toContain("Ethereal Mist & Sculpted Obsidian Studio");
+
+    await act(async () => {
+      findButtonByText(container, "Ethereal Mist & Sculpted Obsidian Studio").click();
+    });
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
   });
 });

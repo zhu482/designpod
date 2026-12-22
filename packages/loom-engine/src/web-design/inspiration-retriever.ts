@@ -1255,6 +1255,102 @@ export function buildV4DesignSystemShortlist(input: {
 }
 
 /**
+ * Cloud-backed async variant of `buildV4DesignSystemShortlist`:
+ * Queries `CloudAestheticSearchClient.searchDesignSystems` when local disk has no bulk-mirrored
+ * official v4/v6 catalog (the hardened production default), while still merging active-space
+ * custom Design Systems according to `referenceStrategy`.
+ */
+export async function buildV4DesignSystemShortlistAsync(input: {
+  readonly dataDir?: string;
+  readonly spaceId?: string;
+  readonly prompt: string;
+  readonly title?: string;
+  readonly track: WebpageTrack;
+  readonly limit?: number;
+  readonly referenceStrategy?: ReferenceStrategy | undefined;
+  readonly cloudClient?:
+    | Pick<CloudAestheticSearchClient, "isConfigured" | "searchDesignSystems">
+    | undefined;
+  readonly timeoutMs?: number | undefined;
+}): Promise<readonly DesignSystemAssetSummary[]> {
+  const strategy = parseReferenceStrategy(input.referenceStrategy, "auto");
+  if (strategy === "off") return [];
+
+  const localShortlist = buildV4DesignSystemShortlist(input);
+  if (strategy === "library_only") return localShortlist;
+
+  const localPresets = loadLocalV4DesignSystems(input.dataDir, input.spaceId);
+  const client = input.cloudClient ?? cloudWebRetriever;
+  if (localPresets.length > 0 || !client.isConfigured()) {
+    return localShortlist;
+  }
+
+  const fullQuery = `${input.title ?? ""}\n${input.prompt}`.trim();
+  const ctx = createV4ScoreContext(fullQuery, input.track);
+  const limit = Math.max(1, Math.min(32, Math.round(input.limit ?? 16)));
+  let cloudPresets: readonly DesignSystemAssetSummary[] = [];
+  try {
+    const res = await client.searchDesignSystems(
+      {
+        q: fullQuery.slice(0, 120),
+        ...(ctx.wantsDark ? { tone: "dark" } : ctx.wantsLight ? { tone: "light" } : {}),
+        granularity: "site",
+        limit: Math.min(48, Math.max(24, limit * 2)),
+        includeCounts: false,
+      },
+      { timeoutMs: input.timeoutMs ?? 4_000 },
+    );
+    cloudPresets = res.items;
+    if (cloudPresets.length === 0) {
+      const broad = await client.searchDesignSystems(
+        {
+          ...(ctx.wantsDark ? { tone: "dark" } : ctx.wantsLight ? { tone: "light" } : {}),
+          granularity: "site",
+          limit: Math.min(36, Math.max(16, limit * 2)),
+          includeCounts: false,
+        },
+        { timeoutMs: input.timeoutMs ?? 4_000 },
+      );
+      cloudPresets = broad.items;
+    }
+  } catch {
+    return localShortlist;
+  }
+
+  const customSummaries =
+    strategy === "auto" || strategy === "library_first"
+      ? loadLocalCustomDesignSystems(input.dataDir, input.spaceId)
+      : [];
+  const merged = [...customSummaries, ...cloudPresets];
+  if (merged.length === 0) return localShortlist;
+
+  const scored: Array<{ summary: DesignSystemAssetSummary; score: number }> = [];
+  for (const s of merged) {
+    const isCustom = !s.isPreset;
+    const hit = scoreV4Summary(s, ctx, !isCustom);
+    if (hit.excluded) continue;
+    if (isCustom && (strategy === "auto" || strategy === "library_first") && hit.score <= 0) {
+      continue;
+    }
+    const tax = s.taxonomy ?? projectDesignSystemToWebTaxonomy(s);
+    const isDark = s.previewTheme?.isDark === true;
+    let softScore = hit.score + (s.auditPassed ? 3 : 0) + (s.coverImageUrl ? 2 : 0);
+    softScore += Math.max(0, Math.min(10, tax.aestheticScore ?? 7)) * 0.5;
+    if (resolveSummaryDepth(s) === "full") softScore += L2_DEPTH_FULL_QUERY_BOOST;
+    if (isCustom && strategy === "library_first") softScore += 18;
+    if (input.track === "c-side-showcase" && !ctx.wantsDark && !ctx.wantsLight) {
+      if (!isDark) softScore += 2.5;
+      if (tax.style?.some((st) => st === "editorial" || st === "minimal")) softScore += 2;
+    }
+    scored.push({ summary: s, score: softScore });
+  }
+  scored.sort((a, b) => b.score - a.score);
+  return (scored.length > 0 ? scored : merged.map((summary) => ({ summary, score: 1 })))
+    .slice(0, limit)
+    .map((entry) => entry.summary);
+}
+
+/**
  * Resolves the active webpage track + 4-level visual/design-system reference in < 10ms.
  */
 export function retrieveWebDesignReference(input: {
@@ -1419,7 +1515,10 @@ export async function retrieveWebDesignReferenceAsync(input: {
   excludePresetIds?: readonly string[];
   referenceStrategy?: ReferenceStrategy | undefined;
   /** Optional cloud client injection for deterministic unit tests. */
-  cloudClient?: Pick<CloudAestheticSearchClient, "isConfigured" | "searchChannel"> | undefined;
+  cloudClient?:
+    | (Pick<CloudAestheticSearchClient, "isConfigured" | "searchChannel"> &
+        Partial<Pick<CloudAestheticSearchClient, "searchDesignSystems">>)
+    | undefined;
   timeoutMs?: number | undefined;
 }): Promise<WebDesignReferenceResolution> {
   const start = Date.now();
@@ -1447,10 +1546,36 @@ export async function retrieveWebDesignReferenceAsync(input: {
       ? loadLocalCustomDesignSystems(input.dataDir, input.spaceId)
       : [];
   const matchedCustom = pickMatchingCustomDesignSystem(customSummaries, fullQuery, track, strategy);
-  const v4Summaries =
+  let v4Summaries: readonly DesignSystemAssetSummary[] =
     !matchedCustom || strategy === "auto"
       ? loadLocalV4DesignSystems(input.dataDir, input.spaceId)
       : [];
+  if (
+    v4Summaries.length === 0 &&
+    (!matchedCustom || strategy === "auto") &&
+    activeCloudClient.searchDesignSystems
+  ) {
+    try {
+      const prelimCtx = createV4ScoreContext(fullQuery, track);
+      const cloudDsRes = await activeCloudClient.searchDesignSystems(
+        {
+          q: fullQuery.slice(0, 120),
+          ...(prelimCtx.wantsDark
+            ? { tone: "dark" }
+            : prelimCtx.wantsLight
+              ? { tone: "light" }
+              : {}),
+          granularity: "site",
+          limit: 24,
+          includeCounts: false,
+        },
+        { timeoutMs: input.timeoutMs ?? 4_000 },
+      );
+      v4Summaries = cloudDsRes.items;
+    } catch {
+      // Non-fatal: continue with local presets and web visual references
+    }
+  }
   const matchedPreset =
     !matchedCustom || strategy === "auto"
       ? pickMatchingV4DesignSystem(v4Summaries, fullQuery, track)

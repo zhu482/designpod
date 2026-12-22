@@ -191,7 +191,7 @@ export function LoomLibraryView({
     let mounted = true;
     const refreshPersonalDesignSystemCount = () => {
       void loomDesignSystemsApi
-        .list()
+        .list({ scope: "library" })
         .then((res) => {
           if (mounted) {
             setDesignSystemCount(res.assets.filter((a) => !a.isPreset).length);

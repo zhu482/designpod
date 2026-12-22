@@ -70,12 +70,32 @@ function syncViaSshRsync(localDir, target, { deleteExtraneous = false } = {}) {
   }
 }
 
+const PROTECTED_PRIVATE_CATALOG_PREFIXES = new Set([
+  "design-systems",
+  "web-inspiration",
+  "slides-inspiration",
+  "dataviz-inspiration",
+  "visual-gallery",
+  "mcp",
+]);
+
+function isProtectedCatalogR2Target(cleanTarget) {
+  const subdir =
+    cleanTarget
+      .replace(/^[^:]+:[^/]+\/?/, "")
+      .split("/")[0]
+      ?.trim()
+      .toLowerCase() ?? "";
+  return PROTECTED_PRIVATE_CATALOG_PREFIXES.has(subdir);
+}
+
 function syncViaRcloneR2(
   localDir,
   target,
   { deleteExtraneous = false, transfers = 8, checkers = 16, indexMaxAgeSeconds = 300 } = {},
 ) {
   const cleanTarget = target.replace(/\/+$/, "");
+  const protectManifests = isProtectedCatalogR2Target(cleanTarget);
   const commonFlags = [
     "--s3-no-check-bucket",
     "--transfers",
@@ -90,7 +110,9 @@ function syncViaRcloneR2(
 
   const entries = fs.readdirSync(localDir);
   const hasIndexJson = entries.includes("index.json");
-  const hasOtherEntries = entries.some((name) => name !== "index.json");
+  const hasOtherEntries = entries.some(
+    (name) => name !== "index.json" && !(protectManifests && name === "items"),
+  );
 
   if (hasOtherEntries) {
     const subcmd = deleteExtraneous ? "sync" : "copy";
@@ -99,6 +121,7 @@ function syncViaRcloneR2(
       localDir,
       cleanTarget,
       ...(hasIndexJson ? ["--exclude", "/index.json"] : []),
+      ...(protectManifests ? ["--exclude", "/*.json", "--exclude", "/items/**"] : []),
       "--header-upload",
       "Cache-Control: public, max-age=31536000, immutable",
       ...commonFlags,
@@ -106,6 +129,12 @@ function syncViaRcloneR2(
   }
 
   if (hasIndexJson) {
+    if (protectManifests) {
+      process.stdout.write(
+        `[r2-mirror-sync] Skipped uploading index.json/items to protected public R2 target (${cleanTarget}). Sync private catalog JSONs to the authenticated search server instead.\n`,
+      );
+      return;
+    }
     runWithRetry("rclone", [
       "copyto",
       path.join(localDir, "index.json"),

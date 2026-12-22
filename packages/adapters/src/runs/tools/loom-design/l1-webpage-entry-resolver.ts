@@ -216,7 +216,7 @@ export async function resolveL1WebpageEntry(
     resolvedDesignSystemDepth: designSystem?.depth,
   });
 
-  // Case 4 (Open-text Website): fast L2 structured retrieval (<5ms warm, SWR mirror refresh),
+  // Case 4 (Open-text Website): fast L2 structured retrieval via authenticated cloud search + local library,
   // zero extra 2-6s LLM hop, zero hijacking of App UI / edits / explicit specs / user images.
   if (initialRoute.shouldAutoMatchWebsiteSpec && !designSystem && input.dsStore) {
     try {
@@ -230,7 +230,28 @@ export async function resolveL1WebpageEntry(
               ? "official"
               : "all";
         const fullQuery = `${input.title ?? ""}\n${input.prompt}`.trim();
-        const searchRes = searchDesignSystemCatalog(listed.assets, {
+        let candidatePool = listed.assets;
+        if (scope !== "custom") {
+          try {
+            const marketRes = await input.dsStore.searchMarket({
+              q: fullQuery.slice(0, 120),
+              granularity: initialRoute.granularity,
+              limit: 24,
+              includeCounts: false,
+            });
+            if (marketRes.items.length > 0) {
+              const personal = listed.assets.filter((item) => !item.isPreset);
+              const seen = new Set(personal.map((item) => item.id));
+              candidatePool = [
+                ...personal,
+                ...marketRes.items.filter((item) => !seen.has(item.id)),
+              ];
+            }
+          } catch {
+            // Fall back cleanly to local pool when cloud is offline
+          }
+        }
+        const searchRes = searchDesignSystemCatalog(candidatePool, {
           query: fullQuery,
           scope,
           granularity: initialRoute.granularity,

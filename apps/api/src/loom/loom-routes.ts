@@ -4519,7 +4519,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
           ? body.limit
           : undefined;
       return c.json(
-        await inspirationService.webInspiration.refresh(
+        await inspirationService.refreshWebInspiration(
           {
             ...(scope ? { scope } : {}),
             ...(platform ? { platform } : {}),
@@ -4707,7 +4707,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
           ? body.limit
           : undefined;
       return c.json(
-        await inspirationService.datavizInspiration.refresh(
+        await inspirationService.refreshDatavizInspiration(
           {
             ...(tone ? { tone } : {}),
             ...(category ? { category } : {}),
@@ -4837,7 +4837,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
           ? body.limit
           : undefined;
       return c.json(
-        await inspirationService.slidesInspiration.refresh(
+        await inspirationService.refreshSlidesInspiration(
           {
             ...(tone ? { tone } : {}),
             ...(category ? { category } : {}),

@@ -94,43 +94,16 @@ describe("WebInspirationService cloud-first + on-demand local cache", () => {
     }
   });
 
-  it("bootstraps fresh install from cloud index.json and lazily caches previewed images only", async () => {
+  it("never downloads bulk public R2 index.json while still lazily caching previewed images", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-web-insp-test-"));
     tmpDirs.push(dir);
     process.env.DESIGNPOD_WEB_INSPIRATION_CDN_BASE = "https://cdn.example.test/web-inspiration";
 
     const fakePng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01]);
+    const requestedUrls: string[] = [];
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = String(input);
-      if (url === "https://cdn.example.test/web-inspiration/index.json") {
-        return new Response(
-          JSON.stringify({
-            schemaVersion: 1,
-            updatedAt: "2026-12-04T04:00:00.000Z",
-            items: [
-              {
-                id: "web:404:abc123",
-                title: "Linear · 404",
-                thumbnailUrl: "https://origin.example/linear.webp",
-                imagePath: "images/abcdef0123456789abcd.png",
-                imageWidth: 1200,
-                imageHeight: 750,
-                scope: "module",
-                carrier: "live-page",
-                liveUrl: "https://linear.app/404",
-                category: "404 / 空状态",
-                styles: ["极简留白"],
-                tags: ["minimal"],
-                sourceId: "404s-design",
-                sourceName: "404s.design",
-                fetchedAt: 1764820800000,
-              },
-            ],
-            sourceStatus: { "404s-design": { ok: true } },
-          }),
-          { status: 200, headers: { "content-type": "application/json" } },
-        );
-      }
+      requestedUrls.push(url);
       if (url === "https://cdn.example.test/web-inspiration/images/abcdef0123456789abcd.png") {
         return new Response(fakePng, {
           status: 200,
@@ -140,16 +113,12 @@ describe("WebInspirationService cloud-first + on-demand local cache", () => {
       return new Response("not found", { status: 404 });
     });
 
-    const service = new WebInspirationService(dir);
-    const res = await service.refresh();
+    const service = new WebInspirationService(dir, { disableInlineFallback: true });
+    await service.refresh();
 
-    // Fresh install loads catalog from cloud and maps thumbnailUrl to local read-through route
-    expect(res.items).toHaveLength(1);
-    expect(res.items[0]?.thumbnailUrl).toBe(
-      "/api/loom/inspiration/web/image/abcdef0123456789abcd.png",
-    );
-    expect(res.items[0]?.imagePath).toBe("images/abcdef0123456789abcd.png");
-    expect(res.items[0]?.imageWidth).toBe(1200);
+    // Public R2 bulk index.json is never fetched
+    expect(requestedUrls.some((u) => u.endsWith("/index.json"))).toBe(false);
+
     // No thumbnail pre-downloaded on disk until user previews it
     const thumbsDir = path.join(dir, "thumbs");
     expect(fs.existsSync(thumbsDir)).toBe(false);
@@ -157,18 +126,18 @@ describe("WebInspirationService cloud-first + on-demand local cache", () => {
     // Reject path traversal
     expect(await service.getImage("../secret.png")).toBeNull();
 
-    // First preview fetches from cloud and persists to disk
+    // First preview fetches from R2 /images/ and persists to disk
     const img1 = await service.getImage("abcdef0123456789abcd.png");
     expect(img1?.contentType).toBe("image/png");
     expect(img1?.body.equals(fakePng)).toBe(true);
     expect(fs.existsSync(path.join(thumbsDir, "abcdef0123456789abcd.png"))).toBe(true);
-    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
 
     // Fresh service instance hits local disk cache without re-fetching from cloud
-    const service2 = new WebInspirationService(dir);
+    const service2 = new WebInspirationService(dir, { disableInlineFallback: true });
     const img2 = await service2.getImage("abcdef0123456789abcd.png");
     expect(img2?.body.equals(fakePng)).toBe(true);
-    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 
   it("filters by platform, webScope, tone, and industry while linking categories", () => {
@@ -254,40 +223,39 @@ describe("WebInspirationService cloud-first + on-demand local cache", () => {
     expect(mobRes.categories).toEqual([{ value: "金融理财", count: 1 }]);
   });
 
-  it("treats freshly synced cloud manifests with older upstream updatedAt as fresh via syncedAt", async () => {
+  it("preserves existing local offline cache without calling public R2 index.json on refresh", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-dataviz-synced-at-"));
     tmpDirs.push(dir);
     process.env.DESIGNPOD_DATAVIZ_INSPIRATION_CDN_BASE =
       "https://cdn.example.test/dataviz-inspiration";
-
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          schemaVersion: 1,
-          updatedAt: "2026-12-01T00:00:00.000Z",
-          sourceStatus: { dataviz: { ok: true } },
-          items: [
-            {
-              id: "dataviz:1",
-              title: "KPI Card",
-              thumbnailUrl: "https://example.com/kpi.webp",
-              imagePath: "images/0123456789abcdef0123.webp",
-              scope: "module",
-              carrier: "screenshot",
-              liveUrl: "https://example.com",
-              category: "KPI 指标卡",
-              styles: ["极简"],
-              tags: ["kpi"],
-              sourceId: "dataviz",
-              sourceName: "Dataviz",
-              fetchedAt: 1,
-            },
-          ],
-        }),
-        { status: 200, headers: { "content-type": "application/json" } },
-      ),
+    fs.writeFileSync(
+      path.join(dir, "dataviz-inspiration.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        updatedAt: "2026-12-01T00:00:00.000Z",
+        syncedAt: new Date().toISOString(),
+        sourceStatus: { dataviz: { ok: true } },
+        items: [
+          {
+            id: "dataviz:1",
+            title: "KPI Card",
+            thumbnailUrl: "https://example.com/kpi.webp",
+            imagePath: "images/0123456789abcdef0123.webp",
+            scope: "module",
+            carrier: "screenshot",
+            liveUrl: "https://example.com",
+            category: "KPI 指标卡",
+            styles: ["极简"],
+            tags: ["kpi"],
+            sourceId: "dataviz",
+            sourceName: "Dataviz",
+            fetchedAt: 1,
+          },
+        ],
+      }),
     );
 
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
     const { resolveDatavizInspirationMirrorBase } = await import("../cloud-mirror.js");
     const svc = new WebInspirationService(dir, {
       fileName: "dataviz-inspiration.json",
@@ -295,12 +263,11 @@ describe("WebInspirationService cloud-first + on-demand local cache", () => {
       disableInlineFallback: true,
     });
     await svc.refresh();
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledTimes(0);
 
     const after = svc.search();
     expect(after.total).toBe(1);
     expect(after.refreshing).toBe(false);
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
 
     delete process.env.DESIGNPOD_DATAVIZ_INSPIRATION_CDN_BASE;
   });

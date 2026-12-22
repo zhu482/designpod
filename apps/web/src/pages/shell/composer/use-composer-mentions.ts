@@ -1,12 +1,5 @@
-import { useLingui } from "@lingui/react/macro";
 import { onLoomCanvasEvent } from "@designpod/canvas-workbench/events";
-import type {
-  Bot,
-  Connection,
-  ConnectionCatalogItem,
-  Group,
-  Routine,
-} from "@designpod/contracts";
+import type { Bot, Connection, ConnectionCatalogItem, Group, Routine } from "@designpod/contracts";
 import {
   buildComposerMentionOptions,
   connectedAppMarks,
@@ -14,6 +7,7 @@ import {
   mentionConnectorsFrom,
 } from "@designpod/core";
 import { cronLabels } from "@designpod/i18n/cron";
+import { useLingui } from "@lingui/react/macro";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -183,7 +177,7 @@ export function useComposerMentions({
 
   const loomDesignSystemsQuery = useQuery({
     queryKey: DESIGNPOD_QUERY_KEYS.designSystemsMentions,
-    queryFn: () => loomDesignSystemsApi.list().catch(() => null),
+    queryFn: () => loomDesignSystemsApi.list({ scope: "library" }).catch(() => null),
     enabled: Boolean(loomAgentId),
     staleTime: 5 * 60_000,
     refetchOnWindowFocus: false,

@@ -12,12 +12,12 @@ import { pickLoomText, resolveRequestLocale } from "@designpod/studio-engine";
 import {
   DesignSystemReferencedError,
   extractDesignSystemAsset,
-  findSimilarDesignSystems,
   LoomDesignSystemStore,
   localizeDesignSystemAsset,
   localizeDesignSystemSummary,
   resolveDesignSystemsMirrorBase,
 } from "@designpod/studio-engine/design-system";
+import { CloudSearchHttpError } from "@designpod/studio-engine/inspiration/cloud-search-client";
 import {
   assertOutboundHttpUrl,
   fetchPublicResource,
@@ -126,17 +126,136 @@ export function mountLoomDesignSystemRoutes(
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
     const locale = resolveRequestLocale(c.req.raw.headers);
     const rawGranularity = (c.req.query("granularity") ?? "site").trim().toLowerCase();
+    const rawScope = (c.req.query("scope") ?? "all").trim().toLowerCase();
     const store = getStore(actor.spaceId);
+    const granularity =
+      rawGranularity === "all" ? "all" : rawGranularity === "section" ? "section" : "site";
+
+    if (rawScope === "library" || rawScope === "custom") {
+      const personal = store.listPersonal(granularity);
+      return c.json({
+        ok: true,
+        assets: personal.map((item) => localizeDesignSystemSummary(item, locale)),
+      });
+    }
+
+    if (rawScope === "market" || rawScope === "official") {
+      const market = await store.searchMarket({ granularity, offset: 0, limit: 36 });
+      return c.json({
+        ok: true,
+        assets: market.items.map((item) => localizeDesignSystemSummary(item, locale)),
+        total: market.total,
+        catalogTotal: market.catalogTotal,
+        hasMore: market.hasMore,
+      });
+    }
+
     const result = await store.listWithMirror();
     const filtered =
-      rawGranularity === "all"
+      granularity === "all"
         ? result.assets
-        : rawGranularity === "section"
+        : granularity === "section"
           ? result.assets.filter((item) => item.granularity === "section")
           : result.assets.filter((item) => item.granularity !== "section");
     return c.json({
       ok: true,
       assets: filtered.map((item) => localizeDesignSystemSummary(item, locale)),
+    });
+  });
+
+  app.get("/api/loom/design-systems/search", async (c) => {
+    const actor = await deps.requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const locale = resolveRequestLocale(c.req.raw.headers);
+    const store = getStore(actor.spaceId);
+
+    const rawScope = (c.req.query("scope") ?? "market").trim().toLowerCase();
+    const rawGranularity = (c.req.query("granularity") ?? "site").trim().toLowerCase();
+    const granularity =
+      rawGranularity === "all" ? "all" : rawGranularity === "section" ? "section" : "site";
+    const rawTone = (c.req.query("tone") ?? "all").trim().toLowerCase();
+    const tone = rawTone === "light" || rawTone === "dark" ? rawTone : "all";
+    const rawOffset = Number.parseInt(c.req.query("offset") ?? "0", 10);
+    const rawLimit = Number.parseInt(c.req.query("limit") ?? "36", 10);
+    const offset = Number.isFinite(rawOffset) ? Math.max(0, rawOffset) : 0;
+    const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(60, rawLimit)) : 36;
+    const includeCounts = c.req.query("includeCounts") !== "0";
+
+    const queryInput = {
+      q: c.req.query("q") ?? undefined,
+      tag: c.req.query("tag") ?? undefined,
+      tone,
+      colorHue: c.req.query("colorHue") ?? undefined,
+      domain: c.req.query("domain") ?? undefined,
+      websiteCategory: c.req.query("websiteCategory") ?? undefined,
+      style: c.req.query("style") ?? undefined,
+      layout: c.req.query("layout") ?? undefined,
+      fontStyle: c.req.query("fontStyle") ?? undefined,
+      granularity,
+      offset,
+      limit,
+      includeCounts,
+    } as const;
+
+    if (rawScope === "library" || rawScope === "custom") {
+      const localRes = store.searchLocalPool(store.listPersonal("all"), queryInput);
+      return c.json({
+        ok: true,
+        ...localRes,
+        items: localRes.items.map((item) => localizeDesignSystemSummary(item, locale)),
+      });
+    }
+
+    if (rawScope === "all") {
+      const personalAll = store.searchLocalPool(store.listPersonal("all"), {
+        ...queryInput,
+        offset: 0,
+        limit: 10_000,
+        includeCounts: false,
+      });
+      const personalItems = personalAll.items;
+      const personalTotal = personalItems.length;
+      const personalCatalogTotal = personalAll.catalogTotal;
+      const personalSlice =
+        offset < personalTotal ? personalItems.slice(offset, offset + limit) : [];
+      const marketOffset = Math.max(0, offset - personalTotal);
+      const remainingLimit = Math.max(0, limit - personalSlice.length);
+      const marketRes = await store.searchMarket({
+        ...queryInput,
+        offset: marketOffset,
+        limit: Math.max(1, remainingLimit),
+        includeCounts: queryInput.includeCounts,
+      });
+      const seen = new Set(personalSlice.map((item) => item.id));
+      const marketSlice =
+        remainingLimit > 0
+          ? marketRes.items.filter((item) => !seen.has(item.id)).slice(0, remainingLimit)
+          : [];
+      const merged = [...personalSlice, ...marketSlice];
+      const total = personalTotal + marketRes.total;
+      const browsableTotal = personalTotal + marketRes.browsableTotal;
+      const catalogTotal = personalCatalogTotal + marketRes.catalogTotal;
+      const hasMore =
+        offset + merged.length < browsableTotal &&
+        (remainingLimit === 0 ? marketRes.total > 0 : marketSlice.length > 0 || marketRes.hasMore);
+      return c.json({
+        ok: true,
+        ...marketRes,
+        items: merged.map((item) => localizeDesignSystemSummary(item, locale)),
+        total,
+        browsableTotal,
+        catalogTotal,
+        offset,
+        limit,
+        hasMore,
+      });
+    }
+
+    const marketRes = await store.searchMarket(queryInput);
+    return c.json({
+      ok: true,
+      ...marketRes,
+      items: marketRes.items.map((item) => localizeDesignSystemSummary(item, locale)),
     });
   });
 
@@ -236,9 +355,28 @@ export function mountLoomDesignSystemRoutes(
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
     const locale = resolveRequestLocale(c.req.raw.headers);
     const store = getStore(actor.spaceId);
-    const asset = await store.getWithMirror(c.req.param("id"));
-    if (!asset) return c.json({ ok: false, error: "Design system not found" }, 404);
-    return c.json({ ok: true, asset: localizeDesignSystemAsset(asset, locale) });
+    try {
+      const asset = await store.getWithMirror(c.req.param("id"));
+      if (!asset) return c.json({ ok: false, error: "Design system not found" }, 404);
+      return c.json({ ok: true, asset: localizeDesignSystemAsset(asset, locale) });
+    } catch (err) {
+      if (err instanceof CloudSearchHttpError && err.status === 429) {
+        return c.json(
+          {
+            ok: false,
+            code: "quota_exceeded",
+            ...(err.retryAfterSec ? { retryAfterSec: err.retryAfterSec } : {}),
+            error: pickLoomText(
+              locale,
+              "当前小时查看完整设计规范已达上限（100 套/小时），请稍后再试",
+              "Hourly full design system limit reached (100/hour). Please try again later.",
+            ),
+          },
+          429,
+        );
+      }
+      return c.json({ ok: false, error: "Failed to load design system" }, 502);
+    }
   });
 
   app.get("/api/loom/design-systems/:id/similar", async (c) => {
@@ -249,22 +387,40 @@ export function mountLoomDesignSystemRoutes(
     const rawLimit = Number.parseInt(c.req.query("limit") ?? "12", 10);
     const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(24, rawLimit)) : 12;
     const store = getStore(actor.spaceId);
-    const result = await store.listWithMirror();
-    const items = findSimilarDesignSystems(result.assets, { seedId: id, limit }).map((item) =>
-      localizeDesignSystemSummary(item, locale),
-    );
+    const similar = await store.getSimilarWithCloud(id, limit);
+    const items = similar.map((item) => localizeDesignSystemSummary(item, locale));
     return c.json({ ok: true, items });
   });
 
   app.get("/api/loom/design-systems/:id/export", async (c) => {
     const actor = await deps.requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const locale = resolveRequestLocale(c.req.raw.headers);
     const store = getStore(actor.spaceId);
     const id = c.req.param("id");
-    await store.getWithMirror(id);
-    const bundle = store.exportBundle(id);
-    if (!bundle) return c.json({ ok: false, error: "Design system not found" }, 404);
-    return c.json({ ok: true, bundle });
+    try {
+      const asset = await store.getWithMirror(id);
+      const bundle = asset ? store.exportBundleForAsset(asset) : store.exportBundle(id);
+      if (!bundle) return c.json({ ok: false, error: "Design system not found" }, 404);
+      return c.json({ ok: true, bundle });
+    } catch (err) {
+      if (err instanceof CloudSearchHttpError && err.status === 429) {
+        return c.json(
+          {
+            ok: false,
+            code: "quota_exceeded",
+            ...(err.retryAfterSec ? { retryAfterSec: err.retryAfterSec } : {}),
+            error: pickLoomText(
+              locale,
+              "当前小时导出完整设计规范已达上限（100 套/小时），请稍后再试",
+              "Hourly full design system limit reached (100/hour). Please try again later.",
+            ),
+          },
+          429,
+        );
+      }
+      return c.json({ ok: false, error: "Failed to export design system" }, 502);
+    }
   });
 
   app.post("/api/loom/design-systems/import", async (c) => {
@@ -407,11 +563,29 @@ export function mountLoomDesignSystemRoutes(
   app.patch("/api/loom/design-systems/:id", async (c) => {
     const actor = await deps.requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const locale = resolveRequestLocale(c.req.raw.headers);
     const body = await c.req.json().catch(() => ({}));
     if (!isRecord(body)) return c.json({ ok: false, error: "Invalid JSON body" }, 400);
     const store = getStore(actor.spaceId);
     const id = c.req.param("id");
-    await store.getWithMirror(id);
+    const existing = store.get(id);
+    if (!existing) {
+      return c.json({ ok: false, error: "Design system not found" }, 404);
+    }
+    if (existing.isPreset) {
+      return c.json(
+        {
+          ok: false,
+          code: "preset_protected",
+          error: pickLoomText(
+            locale,
+            "官方精选样板受保护，请先保存到个人资料库后再编辑",
+            "Official featured presets are protected. Save a copy to your Library before editing.",
+          ),
+        },
+        403,
+      );
+    }
     const updated = store.patch(id, body as DesignSystemPatchInput);
     if (!updated) return c.json({ ok: false, error: "Design system not found" }, 404);
     return c.json({ ok: true, asset: updated });
@@ -420,13 +594,29 @@ export function mountLoomDesignSystemRoutes(
   app.post("/api/loom/design-systems/:id/rollback", async (c) => {
     const actor = await deps.requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const locale = resolveRequestLocale(c.req.raw.headers);
     const body = await c.req.json().catch(() => ({}));
     if (!isRecord(body) || typeof body.versionId !== "string" || !body.versionId.trim()) {
       return c.json({ ok: false, error: "versionId is required" }, 400);
     }
     const store = getStore(actor.spaceId);
     const id = c.req.param("id");
-    await store.getWithMirror(id);
+    const existing = store.get(id);
+    if (!existing) return c.json({ ok: false, error: "Design system not found" }, 404);
+    if (existing.isPreset) {
+      return c.json(
+        {
+          ok: false,
+          code: "preset_protected",
+          error: pickLoomText(
+            locale,
+            "官方精选样板受保护，不可直接回滚版本",
+            "Official featured presets are protected and cannot be rolled back directly.",
+          ),
+        },
+        403,
+      );
+    }
     const rolled = store.rollbackVersion(id, body.versionId.trim());
     if (!rolled) return c.json({ ok: false, error: "Design system or version not found" }, 404);
     return c.json({ ok: true, asset: rolled });

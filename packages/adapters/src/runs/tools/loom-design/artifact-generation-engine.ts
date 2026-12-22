@@ -33,7 +33,7 @@ import {
   buildArtDirectedImagePrompt,
   buildEmergencyGoldenSkeletonHtml,
   buildSlidesGeneratorInstructions,
-  buildV4DesignSystemShortlist,
+  buildV4DesignSystemShortlistAsync,
   buildWebpageGeneratorInstructions,
   detectAppViewport,
   formatHydratedReferencePromptBlock,
@@ -1611,7 +1611,7 @@ export async function selectAutoDesignSystemForArtifact(input: {
   readonly referenceStrategy?: ReferenceStrategy | undefined;
   readonly enableLlmInTests?: boolean;
 }): Promise<DesignSystemAssetSummary | undefined> {
-  const shortlist = buildV4DesignSystemShortlist({
+  const shortlist = await buildV4DesignSystemShortlistAsync({
     dataDir: input.dataDir,
     spaceId: input.spaceId,
     prompt: input.prompt,

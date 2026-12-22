@@ -101,7 +101,32 @@ export async function queryScopedDesignSystems(input: {
       ? Math.max(1, Math.min(50, Math.round(args.limit)))
       : (input.defaultLimit ?? 20);
 
-  const searchRes = searchDesignSystemCatalog(listed.assets, {
+  let catalogPool = listed.assets;
+  if (scope !== "custom") {
+    try {
+      const marketRes = await store.searchMarket({
+        ...(query ? { q: query } : {}),
+        granularity,
+        tone,
+        ...(colorHue ? { colorHue } : {}),
+        ...(cleanOptionalString(args.domain) ? { domain: cleanOptionalString(args.domain) } : {}),
+        ...(cleanOptionalString(args.style) ? { style: cleanOptionalString(args.style) } : {}),
+        ...(cleanOptionalString(args.layout) ? { layout: cleanOptionalString(args.layout) } : {}),
+        ...(fontStyle ? { fontStyle } : {}),
+        limit: Math.min(60, Math.max(limit * 2, 36)),
+        includeCounts: false,
+      });
+      if (marketRes.items.length > 0) {
+        const personal = listed.assets.filter((item) => !item.isPreset);
+        const seen = new Set(personal.map((item) => item.id));
+        catalogPool = [...personal, ...marketRes.items.filter((item) => !seen.has(item.id))];
+      }
+    } catch {
+      // Fall back to local pool cleanly when cloud is offline
+    }
+  }
+
+  const searchRes = searchDesignSystemCatalog(catalogPool, {
     query,
     scope,
     granularity,

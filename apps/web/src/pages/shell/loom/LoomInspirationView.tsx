@@ -38,15 +38,7 @@ import {
   X,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import {
-  memo,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useConfirm } from "../../../components/ConfirmDialog";
 import type { DesignSystemFilterState } from "../../../components/design-system/design-system-filters";
 import {
@@ -645,6 +637,10 @@ export function LoomInspirationView({
   const [dsSearchInput, setDsSearchInput] = useState("");
   const [dsFilters, setDsFilters] = useState<DesignSystemFilterState>(EMPTY_DESIGN_SYSTEM_FILTERS);
   const [dsMarketAssets, setDsMarketAssets] = useState<readonly DesignSystemAssetSummary[]>([]);
+  const [dsMarketCatalogTotal, setDsMarketCatalogTotal] = useState<number>(0);
+  const [dsServerCounts, setDsServerCounts] = useState<ReturnType<
+    typeof computeDesignSystemFilterCounts
+  > | null>(null);
   const [dsCreateModalSignal, setDsCreateModalSignal] = useState(0);
 
   const dsActiveCount = useMemo(() => countActiveDesignSystemFilters(dsFilters), [dsFilters]);
@@ -653,8 +649,21 @@ export function LoomInspirationView({
     [dsFilters, dsSearchInput],
   );
   const dsFilterCounts = useMemo(
-    () => computeDesignSystemFilterCounts(dsMarketAssets, dsFilters, dsSearchInput),
-    [dsMarketAssets, dsFilters, dsSearchInput],
+    () =>
+      dsServerCounts ?? computeDesignSystemFilterCounts(dsMarketAssets, dsFilters, dsSearchInput),
+    [dsServerCounts, dsMarketAssets, dsFilters, dsSearchInput],
+  );
+  const dsTotalDisplayCount = dsMarketCatalogTotal || dsMarketAssets.length;
+  const handleDsMarketMetaChange = useCallback(
+    (meta: {
+      readonly counts?: ReturnType<typeof computeDesignSystemFilterCounts> | undefined;
+      readonly total: number;
+      readonly catalogTotal: number;
+    }) => {
+      if (meta.counts) setDsServerCounts(meta.counts);
+      if (meta.catalogTotal > 0) setDsMarketCatalogTotal(meta.catalogTotal);
+    },
+    [],
   );
   const resetDsFilters = useCallback(() => {
     setDsFilters(EMPTY_DESIGN_SYSTEM_FILTERS);
@@ -1743,8 +1752,8 @@ export function LoomInspirationView({
                     label: msg`Full Site`,
                     zhFallback: "\u6574\u7ad9",
                     title:
-                      dsMarketAssets.length > 0
-                        ? `${t`Full Site`} (${dsMarketAssets.length})`
+                      dsTotalDisplayCount > 0
+                        ? `${t`Full Site`} (${dsTotalDisplayCount})`
                         : undefined,
                   },
                   { id: "section", label: msg`Sections`, zhFallback: "\u533a\u5757" },
@@ -1771,7 +1780,7 @@ export function LoomInspirationView({
                   return (
                     <ExploreFilterPill
                       key={opt.id}
-                      title={dsMarketAssets.length > 0 ? `${optLabel} (${count})` : optLabel}
+                      title={dsTotalDisplayCount > 0 ? `${optLabel} (${count})` : optLabel}
                       active={active}
                       onClick={() =>
                         setDsFilters((prev) => ({
@@ -1816,7 +1825,7 @@ export function LoomInspirationView({
                 options={DESIGN_SYSTEM_HUE_OPTIONS}
                 activeId={dsFilters.colorHue}
                 counts={dsFilterCounts.colorHue}
-                showCounts={dsMarketAssets.length > 0}
+                showCounts={dsTotalDisplayCount > 0}
                 onSelect={(nextHue) =>
                   setDsFilters((prev) => ({
                     ...prev,
@@ -1841,7 +1850,7 @@ export function LoomInspirationView({
                   return (
                     <ExploreFilterPill
                       key={opt.id}
-                      title={dsMarketAssets.length > 0 ? `${optLabel} (${count})` : optLabel}
+                      title={dsTotalDisplayCount > 0 ? `${optLabel} (${count})` : optLabel}
                       active={active}
                       onClick={() =>
                         setDsFilters((prev) => ({
@@ -1872,7 +1881,7 @@ export function LoomInspirationView({
                   return (
                     <ExploreFilterPill
                       key={opt.id}
-                      title={dsMarketAssets.length > 0 ? `${optLabel} (${count})` : optLabel}
+                      title={dsTotalDisplayCount > 0 ? `${optLabel} (${count})` : optLabel}
                       active={active}
                       onClick={() =>
                         setDsFilters((prev) => ({
@@ -1900,7 +1909,7 @@ export function LoomInspirationView({
                   id: opt.id,
                   label: opt.label,
                   title:
-                    dsMarketAssets.length > 0
+                    dsTotalDisplayCount > 0
                       ? `${i18n._(opt.label)} (${dsFilterCounts.fontStyle[opt.id] ?? 0})`
                       : i18n._(opt.label),
                 }))}
@@ -1923,6 +1932,7 @@ export function LoomInspirationView({
               externalQuery={dsSearchInput}
               externalFilters={dsFilters}
               onAssetsLoaded={setDsMarketAssets}
+              onMarketMetaChange={handleDsMarketMetaChange}
               onClearExternalFilters={resetDsFilters}
               onRemoveExternalFilter={(key) =>
                 setDsFilters((prev) => ({
@@ -1946,7 +1956,7 @@ export function LoomInspirationView({
           initialPlatform={webInitialPlatform}
           initialWebScope={webInitialScope}
           initialSlidesScope={slidesInitialScope}
-          fullSiteCount={dsMarketAssets.length > 0 ? dsMarketAssets.length : undefined}
+          fullSiteCount={dsTotalDisplayCount > 0 ? dsTotalDisplayCount : undefined}
           channelCounts={galleryChannelCounts}
           visualGalleryEnabled={visualGalleryEnabled}
           searchQuery={webSearchInput}

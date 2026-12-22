@@ -18,15 +18,7 @@ import {
   Play,
   Presentation,
 } from "lucide-react";
-import {
-  memo,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { DesignSystemColorHue } from "../../../components/design-system/design-system-filters";
 import {
   DESIGN_SYSTEM_HUE_OPTIONS,
@@ -740,12 +732,17 @@ export function LoomWebInspirationView({
       const baseQueryKey = `${activeFeedKey}:${i18n.locale}:${JSON.stringify(buildQuery(0))}`;
       const cacheKey = `${activeFeedKey}:${i18n.locale}:${JSON.stringify(query)}`;
 
-      const scheduleNextPrefetch = (
-        loadedCount: number,
-        totalCount: number,
-        refreshing: boolean,
-      ) => {
-        if (refreshing || loadedCount <= 0 || loadedCount >= totalCount) return;
+      const effectiveCapOf = (page: WebInspirationResponse): number =>
+        typeof page.browsableTotal === "number"
+          ? Math.min(page.total, page.browsableTotal)
+          : page.total;
+      const canLoadMoreFrom = (page: WebInspirationResponse, loadedCount: number): boolean => {
+        if (page.hasMore === false || page.capped === true) return false;
+        return loadedCount < effectiveCapOf(page);
+      };
+
+      const scheduleNextPrefetch = (loadedCount: number, page: WebInspirationResponse) => {
+        if (page.refreshing || loadedCount <= 0 || !canLoadMoreFrom(page, loadedCount)) return;
         const nextToken = String(loadedCount);
         prefetchBufferRef.current?.prefetch(
           baseQueryKey,
@@ -773,7 +770,7 @@ export function LoomWebInspirationView({
           setItems([...hit.items]);
           setLoading(false);
           onRefreshingChangeRef.current?.(false);
-          scheduleNextPrefetch(hit.items.length, hit.total, hit.refreshing);
+          scheduleNextPrefetch(hit.items.length, hit);
           return;
         }
       }
@@ -810,7 +807,8 @@ export function LoomWebInspirationView({
           setItems([...res.items]);
         } else {
           nextLoadedCount = offset + res.items.length;
-          setData(res);
+          const settledPage = res.items.length === 0 ? { ...res, hasMore: false } : res;
+          setData(settledPage);
           setItems((prev) => {
             const seen = new Set(prev.map((x) => x.id));
             const next = [...prev];
@@ -823,7 +821,8 @@ export function LoomWebInspirationView({
             return next;
           });
         }
-        scheduleNextPrefetch(nextLoadedCount, res.total, res.refreshing);
+        const effectivePage = append && res.items.length === 0 ? { ...res, hasMore: false } : res;
+        scheduleNextPrefetch(nextLoadedCount, effectivePage);
         onRefreshingChange?.(res.refreshing);
         if (res.refreshing && !append) {
           if (pollTimerRef.current) window.clearTimeout(pollTimerRef.current);
@@ -911,7 +910,12 @@ export function LoomWebInspirationView({
   ]);
 
   const totalMatched = data?.total ?? items.length;
-  const hasMore = items.length < totalMatched;
+  const browsableCap =
+    typeof data?.browsableTotal === "number"
+      ? Math.min(totalMatched, data.browsableTotal)
+      : totalMatched;
+  const hasMore =
+    data?.hasMore === false || data?.capped === true ? false : items.length < browsableCap;
 
   const itemsLengthRef = useRef(items.length);
   itemsLengthRef.current = items.length;
@@ -922,6 +926,7 @@ export function LoomWebInspirationView({
     if (!sentinel || !root || !hasMore || loading) return;
     const observer = new IntersectionObserver(
       (entries) => {
+        if (root.clientHeight <= 0) return;
         if (entries.some((e) => e.isIntersecting) && !loadingMoreRef.current) {
           void loadWebItems({ append: true, offset: itemsLengthRef.current });
         }

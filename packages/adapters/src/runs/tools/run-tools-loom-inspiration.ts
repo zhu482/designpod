@@ -101,10 +101,10 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
     switch (action) {
       case "get_schema": {
         const schema = await inspirationService.getInspirationSchemaAsync();
+        const cloudDsChannel = schema.channels.find((ch) => ch.id === "design_systems");
         const dsStore = services.getDesignSystemStore(scoped.spaceKey);
-        const officialDsCount = (await dsStore.listWithMirror()).assets.filter(
-          (item) => item.isPreset,
-        ).length;
+        const officialDsCount =
+          cloudDsChannel?.total ?? dsStore.list().assets.filter((item) => item.isPreset).length;
         return call.finish({
           ok: true,
           action,

@@ -1152,6 +1152,27 @@ export function PersonalAssetsTab({
       .sort((a, b) => (b.createdAt || b.updatedAt) - (a.createdAt || a.updatedAt));
   }, [activeAgentId, assets, kindTab, query]);
 
+  React.useEffect(() => {
+    if (!includePresetDesignSystems || kindTab !== "design-systems") return;
+    if (!backend.searchDesignSystems) return;
+    let cancelled = false;
+    void backend
+      .searchDesignSystems({
+        scope: "all",
+        ...(query.trim() ? { q: query.trim() } : {}),
+        offset: 0,
+        limit: 36,
+        includeCounts: false,
+      })
+      .then((res) => {
+        if (!cancelled) setDesignSystems(res.items);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [backend, includePresetDesignSystems, kindTab, query]);
+
   const personalDesignSystemCount = React.useMemo(
     () => designSystems.filter((ds) => !ds.isPreset).length,
     [designSystems],

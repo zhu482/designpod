@@ -20,8 +20,28 @@ import type {
   DesignSystemSpecIR,
   DesignSystemVersionSnapshot,
 } from "@designpod/canvas-contracts/design-system";
+import type {
+  DesignSystemColorHue,
+  DesignSystemFilterState,
+  DesignSystemFontStyle,
+  DesignSystemTone,
+  DesignSystemWebsiteCategoryId,
+} from "@designpod/canvas-contracts/design-system-filters";
+import {
+  computeDesignSystemFilterCounts,
+  EMPTY_DESIGN_SYSTEM_FILTERS,
+  matchesDesignSystemFilters,
+} from "@designpod/canvas-contracts/design-system-filters";
 import { writeFileAtomicSync } from "../atomic-fs.js";
 import { resolveDesignSystemsMirrorBase } from "../cloud-mirror.js";
+import type {
+  CloudDesignSystemSearchInput,
+  CloudDesignSystemSearchResponse,
+} from "../inspiration/cloud-search-client.js";
+import {
+  CloudAestheticSearchClient,
+  CloudSearchHttpError,
+} from "../inspiration/cloud-search-client.js";
 import { isLoomZhLocale } from "../locale-utils.js";
 import {
   auditDesignSystemMarkdown,
@@ -30,6 +50,7 @@ import {
   compileDesignSystemSpec,
   resolveDesignSystemDepth,
 } from "./compiler.js";
+import { findSimilarDesignSystems } from "./l2-asset-retrieval.js";
 import { BUILT_IN_DESIGN_SYSTEM_PRESETS } from "./presets.js";
 
 const PRESET_TAG_ZH_TO_EN: Readonly<Record<string, string>> = {
@@ -76,10 +97,7 @@ export function localizeDesignSystemAsset(
   return {
     ...asset,
     description: asset.descriptionEn?.trim() || asset.description,
-    tags:
-      asset.tagsEn && asset.tagsEn.length > 0
-        ? asset.tagsEn
-        : translatePresetTags(asset.tags),
+    tags: asset.tagsEn && asset.tagsEn.length > 0 ? asset.tagsEn : translatePresetTags(asset.tags),
   };
 }
 
@@ -258,27 +276,31 @@ function normalizeModality(raw: unknown): DesignSystemModality {
 
 // Cloud mirror resolution is centralized in ../cloud-mirror.js (resolveDesignSystemsMirrorBase).
 
+const CLOUD_ITEM_CACHE_MAX = 64;
+
 /**
  * Split-storage Design System Store (v2):
- * - `index.json`: lightweight summary list (~1.4MB for 1,196 assets, loads in <15ms)
- * - `items/<id>.json`: full DESIGN.md / tokens.css / versions loaded lazily on `get(id)`
- * - Read-through cloud mirror via `DESIGNPOD_GALLERY_MIRROR_URL` (shared with Inspiration)
- *   or `DESIGNPOD_DESIGN_SYSTEMS_CDN_BASE`: reads local disk first, fetches from cloud mirror on miss,
- *   and writes through to local disk for offline / instant repeat access.
+ * - Local disk (`index.json` + `items/<id>.json`) stores user-owned Personal Library systems
+ *   plus built-in offline presets for local/offline fallback.
+ * - Official market catalog search and full DESIGN.md retrieval go exclusively through the
+ *   authenticated, rate-limited `CloudAestheticSearchClient` (`search.bezier.top`), never
+ *   downloading bulk public R2 manifests.
  */
 export class LoomDesignSystemStore {
   private readonly rootDir: string;
   private readonly indexPath: string;
   private readonly itemsDir: string;
   private readonly legacyStatePath: string;
+  private readonly cloudClient: CloudAestheticSearchClient;
   private index: PersistedDesignSystemIndex;
   private readonly itemCache = new Map<string, DesignSystemAsset>();
+  private readonly cloudItemCache = new Map<string, DesignSystemAsset>();
   private readonly inflightItems = new Map<string, Promise<DesignSystemAsset | null>>();
-  private inflightMirrorRefresh: Promise<void> | null = null;
   private lastIndexMtimeMs = 0;
 
-  constructor(rootDir: string) {
+  constructor(rootDir: string, cloudClient?: CloudAestheticSearchClient) {
     this.rootDir = rootDir;
+    this.cloudClient = cloudClient ?? new CloudAestheticSearchClient();
     this.indexPath = join(rootDir, "index.json");
     this.itemsDir = join(rootDir, "items");
     this.legacyStatePath = join(rootDir, "design-systems.json");
@@ -286,6 +308,16 @@ export class LoomDesignSystemStore {
     if (!existsSync(this.itemsDir)) mkdirSync(this.itemsDir, { recursive: true });
     this.index = this.loadAndSeed();
     this.syncMtime();
+  }
+
+  private rememberCloudItem(asset: DesignSystemAsset): void {
+    this.cloudItemCache.delete(asset.id);
+    this.cloudItemCache.set(asset.id, asset);
+    while (this.cloudItemCache.size > CLOUD_ITEM_CACHE_MAX) {
+      const oldest = this.cloudItemCache.keys().next().value as string | undefined;
+      if (oldest === undefined) break;
+      this.cloudItemCache.delete(oldest);
+    }
   }
 
   private itemPath(id: string): string {
@@ -408,7 +440,8 @@ export class LoomDesignSystemStore {
       if (!summary.isPreset) continue;
       const preset = BUILT_IN_PRESET_BY_ID.get(summary.id);
       if (!preset) continue;
-      const missingTagsEn = (!summary.tagsEn || summary.tagsEn.length === 0) && Boolean(preset.tagsEn?.length);
+      const missingTagsEn =
+        (!summary.tagsEn || summary.tagsEn.length === 0) && Boolean(preset.tagsEn?.length);
       const missingDescEn = !summary.descriptionEn && Boolean(preset.descriptionEn);
       if (!missingTagsEn && !missingDescEn) continue;
       nextSummaries[i] = {
@@ -496,175 +529,109 @@ export class LoomDesignSystemStore {
     };
   }
 
+  /** Returns strictly user-owned (non-preset) Personal Library design systems from local disk. */
+  listPersonal(
+    granularity: "site" | "section" | "all" = "all",
+  ): readonly DesignSystemAssetSummary[] {
+    this.refreshIfChangedOnDisk();
+    return this.index.summaries.filter((item) => {
+      if (item.isPreset) return false;
+      if (granularity === "section") return item.granularity === "section";
+      if (granularity === "site") return item.granularity !== "section";
+      return true;
+    });
+  }
+
   /**
-   * Read-through cloud catalog bootstrap & conditional revalidation:
-   * - Uses ETag / Last-Modified + 5-minute TTL cache in `cloud-mirror-meta.json`.
-   * - Updates catalog on 200 OK, evicts stale/removed `items/<id>.json` cache files,
-   *   respects local `deleted-market-ids.json`, and preserves all `!isPreset` user extracts.
+   * Paginated official market search backed by the authenticated cloud search API,
+   * with automatic local-preset fallback when cloud search is disabled or offline.
    */
-  private cloudMetaPath(): string {
-    return join(this.rootDir, "cloud-mirror-meta.json");
-  }
-
-  private readCloudMeta(): { etag?: string; lastModified?: string; checkedAt?: number } {
-    try {
-      const p = this.cloudMetaPath();
-      if (!existsSync(p)) return {};
-      const parsed = JSON.parse(readFileSync(p, "utf8")) as Record<string, unknown>;
-      return {
-        ...(typeof parsed.etag === "string" && parsed.etag ? { etag: parsed.etag } : {}),
-        ...(typeof parsed.lastModified === "string" && parsed.lastModified
-          ? { lastModified: parsed.lastModified }
-          : {}),
-        ...(typeof parsed.checkedAt === "number" && Number.isFinite(parsed.checkedAt)
-          ? { checkedAt: parsed.checkedAt }
-          : {}),
-      };
-    } catch {
-      return {};
-    }
-  }
-
-  private writeCloudMeta(meta: { etag?: string; lastModified?: string; checkedAt: number }): void {
-    try {
-      writeFileAtomicSync(this.cloudMetaPath(), JSON.stringify(meta));
-    } catch {
-      // Non-fatal cache metadata failure
-    }
-  }
-
-  private readDeletedMarketIds(): Set<string> {
-    const out = new Set<string>();
-    try {
-      const ledgerPath = join(this.rootDir, "..", "deleted-market-ids.json");
-      if (!existsSync(ledgerPath)) return out;
-      const parsed = JSON.parse(readFileSync(ledgerPath, "utf8"));
-      if (!Array.isArray(parsed)) return out;
-      for (const entry of parsed) {
-        if (typeof entry === "string" && entry.trim()) {
-          out.add(entry.trim());
-        } else if (
-          entry &&
-          typeof entry === "object" &&
-          typeof (entry as { id?: unknown }).id === "string" &&
-          (entry as { id: string }).id.trim()
-        ) {
-          out.add((entry as { id: string }).id.trim());
-        }
-      }
-    } catch {
-      // ignore corrupted ledger
-    }
-    return out;
-  }
-
-  private triggerMirrorRefresh(
-    mirrorBase: string,
-    meta: { etag?: string; lastModified?: string; checkedAt?: number },
-    hasCloudPresets: boolean,
-  ): Promise<void> {
-    if (this.inflightMirrorRefresh) return this.inflightMirrorRefresh;
-    const task = (async () => {
+  async searchMarket(
+    input: CloudDesignSystemSearchInput = {},
+  ): Promise<CloudDesignSystemSearchResponse> {
+    if (this.cloudClient.isConfigured()) {
       try {
-        const headers: Record<string, string> = {};
-        if (hasCloudPresets && meta.etag) headers["If-None-Match"] = meta.etag;
-        if (hasCloudPresets && meta.lastModified) headers["If-Modified-Since"] = meta.lastModified;
-
-        const res = await fetch(`${mirrorBase}/index.json`, {
-          ...(Object.keys(headers).length > 0 ? { headers } : {}),
-          signal: AbortSignal.timeout(30_000),
-        });
-        const now = Date.now();
-        if (res.status === 304) {
-          this.writeCloudMeta({
-            ...(meta.etag ? { etag: meta.etag } : {}),
-            ...(meta.lastModified ? { lastModified: meta.lastModified } : {}),
-            checkedAt: now,
-          });
-          return;
-        }
-        if (res.ok) {
-          const remote = (await res.json()) as Partial<PersistedDesignSystemIndex>;
-          if (remote && Array.isArray(remote.summaries) && remote.summaries.length > 0) {
-            // Re-read disk after async fetch so any user design system created in-flight is preserved.
-            this.refreshIfChangedOnDisk();
-            const deletedIds = this.readDeletedMarketIds();
-            const filteredRemote = remote.summaries.filter((s) => !deletedIds.has(s.id));
-            const remoteById = new Map(filteredRemote.map((s) => [s.id, s] as const));
-
-            for (const prev of this.index.summaries) {
-              if (!prev.isPreset) continue;
-              const next = remoteById.get(prev.id);
-              if (!next && prev.id.startsWith("ref-")) {
-                this.removeItemFile(prev.id);
-              } else if (
-                next &&
-                (next.updatedAt !== prev.updatedAt || next.currentVersionId !== prev.currentVersionId)
-              ) {
-                this.removeItemFile(prev.id);
-              }
-            }
-
-            const userAssets = this.index.summaries.filter((s) => !s.isPreset);
-            const userIds = new Set(userAssets.map((s) => s.id));
-            const mergedSummaries = [
-              ...userAssets,
-              ...filteredRemote.filter((s) => !userIds.has(s.id)),
-            ];
-            const seededPresets = Array.from(
-              new Set([...(this.index.seededPresets ?? []), ...(remote.seededPresets ?? [])]),
-            );
-            this.persistIndex({
-              schemaVersion: 2,
-              seededPresets,
-              summaries: mergedSummaries,
-            });
-            const nextEtag = res.headers.get("etag") ?? undefined;
-            const nextLastMod = res.headers.get("last-modified") ?? undefined;
-            this.writeCloudMeta({
-              ...(nextEtag ? { etag: nextEtag } : {}),
-              ...(nextLastMod ? { lastModified: nextLastMod } : {}),
-              checkedAt: now,
-            });
-          }
-        }
+        return await this.cloudClient.searchDesignSystems(input);
       } catch {
-        // Non-fatal: keep local index gracefully when mirror is unreachable
-      } finally {
-        this.inflightMirrorRefresh = null;
+        // Non-fatal: fall back cleanly to local presets when cloud is unreachable
       }
-    })();
-    this.inflightMirrorRefresh = task;
-    return task;
+    }
+    return this.searchLocalPool(
+      this.list().assets.filter((item) => item.isPreset),
+      input,
+    );
   }
 
-  async listWithMirror(options?: { readonly force?: boolean }): Promise<{
+  /**
+   * Filters & paginates a local summary list with the exact same contract as cloud `searchMarket`.
+   */
+  searchLocalPool(
+    pool: readonly DesignSystemAssetSummary[],
+    input: CloudDesignSystemSearchInput = {},
+  ): CloudDesignSystemSearchResponse {
+    const granularity = input.granularity ?? "site";
+    const scoped =
+      granularity === "all"
+        ? pool
+        : granularity === "section"
+          ? pool.filter((item) => item.granularity === "section")
+          : pool.filter((item) => item.granularity !== "section");
+
+    const tone: DesignSystemTone =
+      input.tone === "light" || input.tone === "dark" ? input.tone : "all";
+    const filters: DesignSystemFilterState = {
+      ...EMPTY_DESIGN_SYSTEM_FILTERS,
+      tone,
+      colorHue: (input.colorHue ?? "") as DesignSystemColorHue,
+      domain: input.domain ?? "",
+      websiteCategory: (input.websiteCategory ?? "") as DesignSystemWebsiteCategoryId | "",
+      style: input.style ?? "",
+      layout: input.layout ?? "",
+      fontStyle: (input.fontStyle ?? "") as DesignSystemFontStyle,
+    };
+    const q = input.q?.trim() ?? "";
+    const tag = input.tag?.trim() ?? "";
+    const matched = scoped.filter((item) => matchesDesignSystemFilters(item, filters, q, tag));
+    const offset = Math.max(0, Math.floor(input.offset ?? 0));
+    const limit = Math.max(1, Math.min(60, Math.floor(input.limit ?? 36)));
+    const page = matched.slice(offset, offset + limit);
+    const counts =
+      input.includeCounts === false
+        ? undefined
+        : computeDesignSystemFilterCounts(scoped, filters, q);
+
+    return {
+      items: page,
+      total: matched.length,
+      browsableTotal: matched.length,
+      catalogTotal: scoped.length,
+      offset,
+      limit,
+      hasMore: offset + page.length < matched.length,
+      ...(counts ? { counts } : {}),
+    };
+  }
+
+  /**
+   * Kept for callers that enumerate local space systems; no longer downloads bulk public R2 manifests.
+   */
+  async listWithMirror(_options?: { readonly force?: boolean }): Promise<{
     assets: readonly DesignSystemAssetSummary[];
   }> {
-    this.refreshIfChangedOnDisk();
-    const mirrorBase = resolveDesignSystemsMirrorBase();
-    if (!mirrorBase) {
-      return this.list();
-    }
-    const TTL_MS = 5 * 60 * 1000;
-    const meta = this.readCloudMeta();
-    const hasCloudPresets = this.index.summaries.some((s) => s.isPreset && s.id.startsWith("ref-"));
-    const isFresh =
-      meta.checkedAt !== undefined && Date.now() - meta.checkedAt < TTL_MS;
-    if (options?.force !== true && hasCloudPresets && isFresh) {
-      return this.list();
-    }
-
-    // Stale-While-Revalidate: when we already have a local cloud-preset index cached on disk
-    // and the caller did not explicitly ask for `force: true`, return the local catalog in <1ms
-    // and refresh from R2 silently in the background so user perception stays instantaneous.
-    if (options?.force !== true && hasCloudPresets) {
-      void this.triggerMirrorRefresh(mirrorBase, meta, hasCloudPresets);
-      return this.list();
-    }
-
-    await this.triggerMirrorRefresh(mirrorBase, meta, hasCloudPresets);
     return this.list();
+  }
+
+  /**
+   * Similar design system lookup: queries cloud search first for official catalog coverage,
+   * falling back cleanly to local similarity scoring when offline or for custom personal systems.
+   */
+  async getSimilarWithCloud(id: string, limit = 12): Promise<readonly DesignSystemAssetSummary[]> {
+    const cleanLimit = Math.max(1, Math.min(24, Math.round(limit)));
+    if (this.cloudClient.isConfigured()) {
+      const cloudItems = await this.cloudClient.similarDesignSystems(id, cleanLimit);
+      if (cloudItems.length > 0) return cloudItems;
+    }
+    return findSimilarDesignSystems(this.list().assets, { seedId: id, limit: cleanLimit });
   }
 
   get(id: string): DesignSystemAsset | null {
@@ -680,12 +647,15 @@ export class LoomDesignSystemStore {
       if (parsed?.isPreset) {
         const preset = BUILT_IN_PRESET_BY_ID.get(parsed.id);
         if (preset) {
-          const needsTagsEn = (!parsed.tagsEn || parsed.tagsEn.length === 0) && Boolean(preset.tagsEn?.length);
+          const needsTagsEn =
+            (!parsed.tagsEn || parsed.tagsEn.length === 0) && Boolean(preset.tagsEn?.length);
           const needsDescEn = !parsed.descriptionEn && Boolean(preset.descriptionEn);
           if (needsTagsEn || needsDescEn) {
             parsed = {
               ...parsed,
-              ...(needsDescEn && preset.descriptionEn ? { descriptionEn: preset.descriptionEn } : {}),
+              ...(needsDescEn && preset.descriptionEn
+                ? { descriptionEn: preset.descriptionEn }
+                : {}),
               ...(needsTagsEn && preset.tagsEn ? { tagsEn: preset.tagsEn } : {}),
             };
           }
@@ -699,28 +669,31 @@ export class LoomDesignSystemStore {
   }
 
   /**
-   * Read-through item getter: reads memory -> local disk -> cloud mirror,
-   * writing fetched cloud items to local disk so subsequent opens are instant & offline-ready.
+   * On-demand item getter: reads local personal store -> in-memory cloud LRU -> authenticated cloud API.
+   * Never dumps official market assets into the local index; propagates 429 quota errors cleanly.
    */
   async getWithMirror(id: string): Promise<DesignSystemAsset | null> {
     const local = this.get(id);
     if (local) return local;
-    const mirrorBase = resolveDesignSystemsMirrorBase();
-    if (!mirrorBase) return null;
+    const memHit = this.cloudItemCache.get(id);
+    if (memHit) {
+      this.rememberCloudItem(memHit);
+      return memHit;
+    }
+    if (!this.cloudClient.isConfigured()) return null;
     const existing = this.inflightItems.get(id);
     if (existing) return existing;
 
     const task = (async (): Promise<DesignSystemAsset | null> => {
       try {
-        const res = await fetch(`${mirrorBase}/items/${encodeURIComponent(safeItemFilename(id))}`, {
-          signal: AbortSignal.timeout(8_000),
-        });
-        if (!res.ok) return null;
-        const parsed = (await res.json()) as DesignSystemAsset;
-        if (!parsed || parsed.id !== id) return null;
-        this.writeItemFile(parsed);
-        return parsed;
-      } catch {
+        const remote = await this.cloudClient.getDesignSystem(id);
+        if (!remote || remote.id !== id) return null;
+        this.rememberCloudItem(remote);
+        return remote;
+      } catch (err) {
+        if (err instanceof CloudSearchHttpError && err.status === 429) {
+          throw err;
+        }
         return null;
       }
     })().finally(() => {
@@ -1206,9 +1179,7 @@ export class LoomDesignSystemStore {
     }
   }
 
-  exportBundle(id: string): DesignSystemExportBundle | null {
-    const asset = this.get(id);
-    if (!asset) return null;
+  exportBundleForAsset(asset: DesignSystemAsset): DesignSystemExportBundle {
     return {
       id: asset.id,
       name: asset.name,
@@ -1219,5 +1190,11 @@ export class LoomDesignSystemStore {
         "design-tokens.json": buildDesignTokensJson(asset.parsed),
       },
     };
+  }
+
+  exportBundle(id: string): DesignSystemExportBundle | null {
+    const asset = this.get(id) ?? this.cloudItemCache.get(id);
+    if (!asset) return null;
+    return this.exportBundleForAsset(asset);
   }
 }

@@ -976,8 +976,18 @@ export class LoomInspirationService {
     return this.webInspiration.getItemById(id);
   }
 
-  refreshWebInspiration(input: WebInspirationQueryInput = {}): Promise<WebInspirationResponse> {
-    return this.webInspiration.refresh(input);
+  async refreshWebInspiration(
+    input: WebInspirationQueryInput = {},
+    options?: { locale?: string | null },
+  ): Promise<WebInspirationResponse> {
+    if (this.cloudSearch.isConfigured()) {
+      try {
+        return await this.cloudSearch.searchChannel("web", input);
+      } catch {
+        // Non-blocking: fall back to local refresh when cloud is unreachable.
+      }
+    }
+    return this.webInspiration.refresh(input, options);
   }
 
   getWebInspirationImage(filename: string): Promise<{ contentType: string; body: Buffer } | null> {
@@ -995,8 +1005,18 @@ export class LoomInspirationService {
     return this.datavizInspiration.getItemById(id);
   }
 
-  refreshDatavizInspiration(input: WebInspirationQueryInput = {}): Promise<WebInspirationResponse> {
-    return this.datavizInspiration.refresh(input);
+  async refreshDatavizInspiration(
+    input: WebInspirationQueryInput = {},
+    options?: { locale?: string | null },
+  ): Promise<WebInspirationResponse> {
+    if (this.cloudSearch.isConfigured()) {
+      try {
+        return await this.cloudSearch.searchChannel("dataviz", input);
+      } catch {
+        // Non-blocking: fall back to local refresh when cloud is unreachable.
+      }
+    }
+    return this.datavizInspiration.refresh(input, options);
   }
 
   getDatavizInspirationImage(
@@ -1016,8 +1036,18 @@ export class LoomInspirationService {
     return this.slidesInspiration.getItemById(id);
   }
 
-  refreshSlidesInspiration(input: WebInspirationQueryInput = {}): Promise<WebInspirationResponse> {
-    return this.slidesInspiration.refresh(input);
+  async refreshSlidesInspiration(
+    input: WebInspirationQueryInput = {},
+    options?: { locale?: string | null },
+  ): Promise<WebInspirationResponse> {
+    if (this.cloudSearch.isConfigured()) {
+      try {
+        return await this.cloudSearch.searchChannel("slides", input);
+      } catch {
+        // Non-blocking: fall back to local refresh when cloud is unreachable.
+      }
+    }
+    return this.slidesInspiration.refresh(input, options);
   }
 
   getSlidesInspirationImage(

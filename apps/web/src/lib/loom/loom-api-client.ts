@@ -7,6 +7,7 @@ import type {
   DesignSystemListResponse,
   DesignSystemPatchInput,
 } from "@designpod/canvas-contracts/design-system";
+import type { DesignSystemFilterCounts } from "@designpod/canvas-contracts/design-system-filters";
 import type {
   DailyReportDeleteResult,
   DailyReportGenerateInput,
@@ -823,9 +824,67 @@ export const loomPersonalAssetsApi = {
   },
 };
 
+export interface DesignSystemSearchParams {
+  readonly scope?: "market" | "library" | "all" | undefined;
+  readonly granularity?: "site" | "section" | "all" | undefined;
+  readonly q?: string | undefined;
+  readonly tag?: string | undefined;
+  readonly tone?: "all" | "light" | "dark" | undefined;
+  readonly colorHue?: string | undefined;
+  readonly domain?: string | undefined;
+  readonly websiteCategory?: string | undefined;
+  readonly style?: string | undefined;
+  readonly layout?: string | undefined;
+  readonly fontStyle?: string | undefined;
+  readonly offset?: number | undefined;
+  readonly limit?: number | undefined;
+  readonly includeCounts?: boolean | undefined;
+}
+
+export interface DesignSystemSearchResponse {
+  readonly ok: true;
+  readonly items: readonly DesignSystemAssetSummary[];
+  readonly total: number;
+  readonly browsableTotal: number;
+  readonly catalogTotal: number;
+  readonly offset: number;
+  readonly limit: number;
+  readonly hasMore: boolean;
+  readonly capped?: boolean | undefined;
+  readonly counts?: DesignSystemFilterCounts | undefined;
+}
+
 export const loomDesignSystemsApi = {
-  list(): Promise<DesignSystemListResponse> {
-    return loomJsonFetch("/api/loom/design-systems");
+  list(options?: {
+    readonly scope?: "all" | "market" | "library" | undefined;
+    readonly granularity?: "site" | "section" | "all" | undefined;
+  }): Promise<DesignSystemListResponse> {
+    const qs = new URLSearchParams();
+    if (options?.scope) qs.set("scope", options.scope);
+    if (options?.granularity) qs.set("granularity", options.granularity);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return loomJsonFetch(`/api/loom/design-systems${suffix}`);
+  },
+  search(params: DesignSystemSearchParams = {}): Promise<DesignSystemSearchResponse> {
+    const qs = new URLSearchParams();
+    if (params.scope) qs.set("scope", params.scope);
+    if (params.granularity) qs.set("granularity", params.granularity);
+    if (params.q?.trim()) qs.set("q", params.q.trim());
+    if (params.tag?.trim()) qs.set("tag", params.tag.trim());
+    if (params.tone && params.tone !== "all") qs.set("tone", params.tone);
+    if (params.colorHue) qs.set("colorHue", params.colorHue);
+    if (params.domain) qs.set("domain", params.domain);
+    if (params.websiteCategory) qs.set("websiteCategory", params.websiteCategory);
+    if (params.style) qs.set("style", params.style);
+    if (params.layout) qs.set("layout", params.layout);
+    if (params.fontStyle) qs.set("fontStyle", params.fontStyle);
+    if (params.offset !== undefined)
+      qs.set("offset", String(Math.max(0, Math.floor(params.offset))));
+    if (params.limit !== undefined)
+      qs.set("limit", String(Math.max(1, Math.min(60, Math.floor(params.limit)))));
+    if (params.includeCounts === false) qs.set("includeCounts", "0");
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return loomJsonFetch(`/api/loom/design-systems/search${suffix}`);
   },
   get(id: string): Promise<{ ok: true; asset: DesignSystemAsset }> {
     return loomJsonFetch(`/api/loom/design-systems/${encodeURIComponent(id)}`);
@@ -2362,9 +2421,10 @@ export function createOdbLoomBackend(options: {
       return { assets: res.assets ?? [], spaces: res.spaces ?? [] };
     },
     listDesignSystems: async () => {
-      const res = await loomDesignSystemsApi.list();
+      const res = await loomDesignSystemsApi.list({ scope: "library" });
       return res.assets ?? [];
     },
+    searchDesignSystems: (input) => loomDesignSystemsApi.search(input),
     getDesignSystem: async (id) => {
       const res = await loomDesignSystemsApi.get(id);
       return res.asset;

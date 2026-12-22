@@ -1,3 +1,9 @@
+import { randomUUID } from "node:crypto";
+import type {
+  DesignSystemAsset,
+  DesignSystemAssetSummary,
+} from "@designpod/canvas-contracts/design-system";
+import type { DesignSystemFilterCounts } from "@designpod/canvas-contracts/design-system-filters";
 import type {
   PromptGalleryFacetsResponse,
   PromptGalleryItem,
@@ -13,7 +19,68 @@ import type {
 } from "@designpod/canvas-contracts/inspiration";
 import { resolveCloudSearchApiConfig } from "../cloud-mirror.js";
 
-export type CloudInspirationChannel = "visual" | "web" | "slides" | "dataviz";
+export type CloudInspirationChannel = "visual" | "web" | "slides" | "dataviz" | "design_systems";
+
+export class CloudSearchHttpError extends Error {
+  readonly status: number;
+  readonly code?: string | undefined;
+  readonly retryAfterSec?: number | undefined;
+
+  constructor(
+    status: number,
+    message: string,
+    options?: { readonly code?: string | undefined; readonly retryAfterSec?: number | undefined },
+  ) {
+    super(message);
+    this.name = "CloudSearchHttpError";
+    this.status = status;
+    this.code = options?.code;
+    this.retryAfterSec = options?.retryAfterSec;
+  }
+}
+
+export interface CloudDesignSystemSearchInput {
+  readonly q?: string | undefined;
+  readonly tag?: string | undefined;
+  readonly tone?: "all" | "light" | "dark" | undefined;
+  readonly colorHue?: string | undefined;
+  readonly domain?: string | undefined;
+  readonly websiteCategory?: string | undefined;
+  readonly style?: string | undefined;
+  readonly layout?: string | undefined;
+  readonly fontStyle?: string | undefined;
+  readonly granularity?: "site" | "section" | "all" | undefined;
+  readonly offset?: number | undefined;
+  readonly limit?: number | undefined;
+  readonly includeCounts?: boolean | undefined;
+}
+
+export interface CloudDesignSystemSearchResponse {
+  readonly items: readonly DesignSystemAssetSummary[];
+  readonly total: number;
+  readonly browsableTotal: number;
+  readonly catalogTotal: number;
+  readonly offset: number;
+  readonly limit: number;
+  readonly hasMore: boolean;
+  readonly capped?: boolean | undefined;
+  readonly counts?: DesignSystemFilterCounts | undefined;
+}
+
+interface CachedAnonSession {
+  readonly token: string;
+  readonly expiresAt: number;
+}
+
+const PROCESS_ANON_DEVICE_ID = `dp-dev-${randomUUID()}`;
+const SHARED_ANON_SESSIONS = new Map<string, CachedAnonSession>();
+const INFLIGHT_ANON_SESSIONS = new Map<string, Promise<string | null>>();
+const ANON_SESSION_REFRESH_SKEW_MS = 5 * 60 * 1000;
+
+export function clearCachedCloudSearchSessions(): void {
+  SHARED_ANON_SESSIONS.clear();
+  INFLIGHT_ANON_SESSIONS.clear();
+}
 
 export interface CloudSchemaFacetOption {
   readonly value: string;
@@ -156,6 +223,64 @@ export class CloudAestheticSearchClient {
     return resolveCloudSearchApiConfig() !== null;
   }
 
+  private async ensureAnonSessionToken(
+    baseUrl: string,
+    options?: {
+      readonly rejectedToken?: string | null | undefined;
+      readonly timeoutMs?: number | undefined;
+    },
+  ): Promise<string | null> {
+    const rejectedToken = options?.rejectedToken ?? null;
+    const cached = SHARED_ANON_SESSIONS.get(baseUrl);
+    if (
+      cached &&
+      cached.token !== rejectedToken &&
+      cached.expiresAt - ANON_SESSION_REFRESH_SKEW_MS > Date.now()
+    ) {
+      return cached.token;
+    }
+    if (rejectedToken && cached?.token === rejectedToken) {
+      SHARED_ANON_SESSIONS.delete(baseUrl);
+    }
+    const existing = INFLIGHT_ANON_SESSIONS.get(baseUrl);
+    if (existing) return existing;
+
+    const handshakeTimeout = Math.min(options?.timeoutMs ?? CLOUD_TIMEOUT_MS, CLOUD_TIMEOUT_MS);
+    const task = (async (): Promise<string | null> => {
+      try {
+        const res = await this.fetchImpl(`${baseUrl}/v1/session/anon`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ deviceId: PROCESS_ANON_DEVICE_ID }),
+          signal: AbortSignal.timeout(handshakeTimeout),
+        });
+        if (!res.ok) return null;
+        const parsed = (await res.json()) as {
+          readonly ok?: boolean;
+          readonly token?: string;
+          readonly expiresAt?: number;
+          readonly ttlSec?: number;
+        };
+        if (!parsed?.token || typeof parsed.token !== "string") return null;
+        const expiresAt =
+          typeof parsed.expiresAt === "number" && Number.isFinite(parsed.expiresAt)
+            ? parsed.expiresAt
+            : Date.now() + Math.max(60, Number(parsed.ttlSec ?? 86_400)) * 1000;
+        SHARED_ANON_SESSIONS.set(baseUrl, { token: parsed.token, expiresAt });
+        return parsed.token;
+      } catch {
+        return null;
+      }
+    })();
+    const tracked = task.finally(() => {
+      if (INFLIGHT_ANON_SESSIONS.get(baseUrl) === tracked) {
+        INFLIGHT_ANON_SESSIONS.delete(baseUrl);
+      }
+    });
+    INFLIGHT_ANON_SESSIONS.set(baseUrl, tracked);
+    return tracked;
+  }
+
   private async requestJson<T>(
     path: string,
     init: { method: "GET" | "POST"; body?: unknown; timeoutMs?: number | undefined },
@@ -168,17 +293,68 @@ export class CloudAestheticSearchClient {
       typeof init.timeoutMs === "number" && Number.isFinite(init.timeoutMs) && init.timeoutMs > 0
         ? Math.min(30_000, Math.max(200, Math.round(init.timeoutMs)))
         : CLOUD_TIMEOUT_MS;
-    const res = await this.fetchImpl(`${cfg.baseUrl}${path}`, {
-      method: init.method,
-      headers: {
-        "Content-Type": "application/json",
-        ...cfg.headers,
-      },
-      ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
+    const hasExplicitAuth = Boolean(cfg.headers.Authorization || cfg.headers.authorization);
+
+    const doFetch = async (
+      rejectedToken: string | null,
+    ): Promise<{ res: Response; usedToken: string | null }> => {
+      const authHeaders: Record<string, string> = {};
+      let usedToken: string | null = null;
+      if (!hasExplicitAuth) {
+        usedToken = await this.ensureAnonSessionToken(cfg.baseUrl, {
+          rejectedToken,
+          timeoutMs,
+        });
+        if (usedToken) {
+          authHeaders.Authorization = `Bearer ${usedToken}`;
+        }
+      }
+      const res = await this.fetchImpl(`${cfg.baseUrl}${path}`, {
+        method: init.method,
+        headers: {
+          "Content-Type": "application/json",
+          ...authHeaders,
+          ...cfg.headers,
+        },
+        ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      return { res, usedToken };
+    };
+
+    let attempt = await doFetch(null);
+    if (attempt.res.status === 401 && !hasExplicitAuth) {
+      attempt = await doFetch(attempt.usedToken);
+    }
+    const res = attempt.res;
     if (!res.ok) {
-      throw new Error(`Cloud search API returned HTTP ${res.status}`);
+      let code: string | undefined;
+      let retryAfterSec: number | undefined;
+      try {
+        const errBody = (await res.json()) as {
+          readonly error?: unknown;
+          readonly retryAfterSec?: unknown;
+        };
+        if (typeof errBody?.error === "string" && errBody.error) {
+          code = errBody.error;
+        }
+        if (typeof errBody?.retryAfterSec === "number" && Number.isFinite(errBody.retryAfterSec)) {
+          retryAfterSec = errBody.retryAfterSec;
+        }
+      } catch {
+        // ignore non-JSON error payload
+      }
+      if (retryAfterSec === undefined) {
+        const headerRetry = Number.parseInt(res.headers.get("retry-after") ?? "", 10);
+        if (Number.isFinite(headerRetry) && headerRetry > 0) {
+          retryAfterSec = headerRetry;
+        }
+      }
+      throw new CloudSearchHttpError(
+        res.status,
+        `Cloud search API returned HTTP ${res.status}${code ? ` (${code})` : ""}`,
+        { code, retryAfterSec },
+      );
     }
     return (await res.json()) as T;
   }
@@ -358,5 +534,62 @@ export class CloudAestheticSearchClient {
       ...(input.limit !== undefined ? { limit: input.limit } : {}),
     };
     return this.requestJson<CloudChannelSimilarResponse>("/v1/similar", { method: "POST", body });
+  }
+
+  async searchDesignSystems(
+    input: CloudDesignSystemSearchInput = {},
+    options?: { readonly timeoutMs?: number | undefined },
+  ): Promise<CloudDesignSystemSearchResponse> {
+    const body = {
+      ...(input.q ? { q: input.q } : {}),
+      ...(input.tag ? { tag: input.tag } : {}),
+      ...(input.tone && input.tone !== "all" ? { tone: input.tone } : {}),
+      ...(input.colorHue ? { colorHue: input.colorHue } : {}),
+      ...(input.domain ? { domain: input.domain } : {}),
+      ...(input.websiteCategory ? { websiteCategory: input.websiteCategory } : {}),
+      ...(input.style ? { style: input.style } : {}),
+      ...(input.layout ? { layout: input.layout } : {}),
+      ...(input.fontStyle ? { fontStyle: input.fontStyle } : {}),
+      ...(input.granularity ? { granularity: input.granularity } : {}),
+      ...(input.offset !== undefined ? { offset: input.offset } : {}),
+      ...(input.limit !== undefined ? { limit: input.limit } : {}),
+      ...(input.includeCounts !== undefined ? { includeCounts: input.includeCounts } : {}),
+    };
+    return this.requestJson<CloudDesignSystemSearchResponse>("/v1/design-systems/search", {
+      method: "POST",
+      body,
+      timeoutMs: options?.timeoutMs,
+    });
+  }
+
+  async getDesignSystem(id: string): Promise<DesignSystemAsset | null> {
+    const cleanId = id.trim();
+    if (!cleanId) return null;
+    try {
+      const data = await this.requestJson<{ readonly asset?: DesignSystemAsset | null }>(
+        `/v1/design-systems/${encodeURIComponent(cleanId)}`,
+        { method: "GET" },
+      );
+      return data?.asset ?? null;
+    } catch (err) {
+      if (err instanceof CloudSearchHttpError && err.status === 429) {
+        throw err;
+      }
+      return null;
+    }
+  }
+
+  async similarDesignSystems(id: string, limit = 12): Promise<readonly DesignSystemAssetSummary[]> {
+    const cleanId = id.trim();
+    if (!cleanId) return [];
+    try {
+      const data = await this.requestJson<{ readonly items?: readonly DesignSystemAssetSummary[] }>(
+        `/v1/design-systems/${encodeURIComponent(cleanId)}/similar?limit=${Math.max(1, Math.min(24, Math.round(limit)))}`,
+        { method: "GET" },
+      );
+      return data?.items ?? [];
+    } catch {
+      return [];
+    }
   }
 }

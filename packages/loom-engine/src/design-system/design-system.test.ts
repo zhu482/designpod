@@ -1,8 +1,8 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildDesignSystemPreviewSnapshot } from "@designpod/canvas-contracts/design-system";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   auditDesignSystemMarkdown,
   BUILT_IN_DESIGN_SYSTEM_PRESETS,
@@ -453,133 +453,143 @@ describe("design-system localization", () => {
     ]);
   });
 
-  it("revalidates cloud mirror via ETag, evicts stale/removed items, preserves user assets & honors deleted-market-ids", async () => {
+  it("uses authenticated cloud search with anon session handshake, propagates 429 quota, never fetches public R2 index.json, and still caches R2 media", async () => {
     const parentRoot = createTempDir();
     const spaceDir = join(parentRoot, "default");
-    const store = new LoomDesignSystemStore(spaceDir);
-    const sample = store.get("preset-ethereal-mist-obsidian")!;
-    const userAsset = store.importMarkdown({
-      markdown: sample.markdown,
-      name: "User Custom Spec",
-    });
+    const { CloudAestheticSearchClient, CloudSearchHttpError, clearCachedCloudSearchSessions } =
+      await import("../inspiration/cloud-search-client.js");
 
-    const cloudPresetA = {
-      ...summarizeAsset(sample),
-      id: "ref-alpha",
-      name: "Alpha System",
-      isPreset: true,
-      currentVersionId: "v1-alpha",
-      updatedAt: "2026-12-01T00:00:00.000Z",
-    };
-    const cloudPresetB = {
-      ...summarizeAsset(sample),
-      id: "ref-beta",
-      name: "Beta System",
-      isPreset: true,
-      currentVersionId: "v1-beta",
-      updatedAt: "2026-12-01T00:00:00.000Z",
-    };
-    const deletedPreset = {
-      ...summarizeAsset(sample),
-      id: "ref-deleted-grade-c",
-      name: "Deleted Grade C",
-      isPreset: true,
-      currentVersionId: "v1-del",
-      updatedAt: "2026-12-01T00:00:00.000Z",
-    };
-
-    // Record local deleted-market-ids.json
-    writeFileSync(
-      join(parentRoot, "deleted-market-ids.json"),
-      JSON.stringify([{ id: "ref-deleted-grade-c", name: "Deleted Grade C", deletedAt: "2026-12-05T00:00:00Z" }]),
-      "utf8",
-    );
-
-    // Pre-seed stale item caches for ref-alpha and ref-beta
-    const itemsDir = join(spaceDir, "items");
-    writeFileSync(join(itemsDir, "ref-alpha.json"), JSON.stringify({ ...sample, id: "ref-alpha" }), "utf8");
-    writeFileSync(join(itemsDir, "ref-beta.json"), JSON.stringify({ ...sample, id: "ref-beta" }), "utf8");
-
-    const prevEnv = process.env.DESIGNPOD_DESIGN_SYSTEMS_CDN_BASE;
+    const prevSearchUrl = process.env.DESIGNPOD_SEARCH_API_URL;
+    const prevCdnBase = process.env.DESIGNPOD_DESIGN_SYSTEMS_CDN_BASE;
+    process.env.DESIGNPOD_SEARCH_API_URL = "https://search.example.test";
     process.env.DESIGNPOD_DESIGN_SYSTEMS_CDN_BASE = "https://cdn.example.test/design-systems";
+    clearCachedCloudSearchSessions();
+
     const originalFetch = globalThis.fetch;
+    const requestedUrls: string[] = [];
+    const authHeadersSeen: string[] = [];
+    let sessionCount = 0;
+    let firstSearchRejected401 = false;
+    let quotaExceeded = false;
 
+    const sampleStore = new LoomDesignSystemStore(spaceDir);
+    const sampleAsset = sampleStore.get("preset-ethereal-mist-obsidian")!;
+    const remoteSummary = {
+      ...summarizeAsset(sampleAsset),
+      id: "v6-site-remote-01",
+      name: "Remote Editorial System",
+      isPreset: true,
+    };
+    const remoteFull = {
+      ...sampleAsset,
+      id: "v6-site-remote-01",
+      name: "Remote Editorial System",
+      isPreset: true,
+    };
+
+    const mockFetch = vi.fn(async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      const url = String(input);
+      requestedUrls.push(url);
+      const headers = (init?.headers ?? {}) as Record<string, string>;
+      if (headers.Authorization) authHeadersSeen.push(headers.Authorization);
+
+      if (url === "https://search.example.test/v1/session/anon") {
+        sessionCount += 1;
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            token: `dp_anon.test-token-${sessionCount}`,
+            expiresAt: Date.now() + 86_400_000,
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (url === "https://search.example.test/v1/design-systems/search") {
+        if (!firstSearchRejected401) {
+          firstSearchRejected401 = true;
+          return new Response(JSON.stringify({ error: "UNAUTHORIZED" }), { status: 401 });
+        }
+        return new Response(
+          JSON.stringify({
+            items: [remoteSummary],
+            total: 1091,
+            browsableTotal: 360,
+            catalogTotal: 1091,
+            offset: 0,
+            limit: 36,
+            hasMore: true,
+            counts: {
+              colorHue: { neutral: 500 },
+              domain: { saas: 300 },
+              websiteCategory: { editorial: 433 },
+              style: { minimal: 600 },
+              layout: { centered: 400 },
+              fontStyle: { sans: 700 },
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (url === "https://search.example.test/v1/design-systems/v6-site-remote-01") {
+        if (quotaExceeded) {
+          return new Response(JSON.stringify({ error: "QUOTA_EXCEEDED", retryAfterSec: 120 }), {
+            status: 429,
+            headers: { "content-type": "application/json", "retry-after": "120" },
+          });
+        }
+        return new Response(JSON.stringify({ asset: remoteFull }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      if (url.endsWith("/media/ref-alpha-cover.webp")) {
+        return new Response(Uint8Array.from([82, 73, 70, 70, 1, 2, 3, 4]), { status: 200 });
+      }
+      return new Response("not found", { status: 404 });
+    }) as typeof fetch;
+
+    globalThis.fetch = mockFetch;
     try {
-      // Phase 1: Initial 200 OK sync with ETag "v1"
-      let phase = 1;
-      const seenHeaders: Array<Record<string, string>> = [];
-      globalThis.fetch = vi.fn(async (input, init) => {
-        const url = String(input);
-        const h = (init?.headers ?? {}) as Record<string, string>;
-        seenHeaders.push(h);
-        if (url.endsWith("/index.json")) {
-          if (phase === 1) {
-            return new Response(
-              JSON.stringify({
-                schemaVersion: 2,
-                seededPresets: [],
-                summaries: [cloudPresetA, cloudPresetB, deletedPreset],
-              }),
-              { status: 200, headers: { etag: '"v1"', "content-type": "application/json" } },
-            );
-          }
-          if (phase === 2) {
-            return new Response(null, { status: 304 });
-          }
-          // Phase 3: alpha updated version, beta removed from cloud
-          return new Response(
-            JSON.stringify({
-              schemaVersion: 2,
-              seededPresets: [],
-              summaries: [
-                {
-                  ...cloudPresetA,
-                  currentVersionId: "v2-alpha",
-                  updatedAt: "2026-12-06T00:00:00.000Z",
-                },
-                deletedPreset,
-              ],
-            }),
-            { status: 200, headers: { etag: '"v2"', "content-type": "application/json" } },
-          );
-        }
-        if (url.endsWith("/media/ref-alpha-cover.webp")) {
-          return new Response(Uint8Array.from([82, 73, 70, 70, 1, 2, 3, 4]), { status: 200 });
-        }
-        return new Response("not found", { status: 404 });
-      }) as typeof fetch;
+      const client = new CloudAestheticSearchClient(mockFetch);
+      const store = new LoomDesignSystemStore(spaceDir, client);
 
-      const list1 = await store.listWithMirror();
-      const ids1 = list1.assets.map((a) => a.id);
-      expect(ids1).toContain(userAsset.id);
-      expect(ids1).toContain("ref-alpha");
-      expect(ids1).toContain("ref-beta");
-      expect(ids1).not.toContain("ref-deleted-grade-c");
+      // listWithMirror must NEVER hit public R2 index.json
+      await store.listWithMirror({ force: true });
+      expect(requestedUrls.some((u) => u.endsWith("/index.json"))).toBe(false);
 
-      // Phase 2: Forced revalidation receives 304 and sends If-None-Match
-      phase = 2;
-      const list2 = await store.listWithMirror({ force: true });
-      expect(list2.assets.map((a) => a.id)).toContain("ref-beta");
-      expect(seenHeaders.at(-1)?.["If-None-Match"]).toBe('"v1"');
+      // searchMarket acquires anon session, retries once on 401, returns paginated summaries + counts
+      const searchRes = await store.searchMarket({ offset: 0, limit: 36 });
+      expect(sessionCount).toBe(2);
+      expect(authHeadersSeen.at(-1)).toBe("Bearer dp_anon.test-token-2");
+      expect(searchRes.items.map((i) => i.id)).toEqual(["v6-site-remote-01"]);
+      expect(searchRes.catalogTotal).toBe(1091);
+      expect(searchRes.counts?.websiteCategory?.editorial).toBe(433);
 
-      // Phase 3: Updated remote removes ref-beta & updates ref-alpha version -> stale items evicted
-      phase = 3;
-      const list3 = await store.listWithMirror({ force: true });
-      const ids3 = list3.assets.map((a) => a.id);
-      expect(ids3).toContain(userAsset.id);
-      expect(ids3).toContain("ref-alpha");
-      expect(ids3).not.toContain("ref-beta");
-      expect(existsSync(join(itemsDir, "ref-alpha.json"))).toBe(false);
-      expect(existsSync(join(itemsDir, "ref-beta.json"))).toBe(false);
+      // getWithMirror fetches full payload on-demand into memory LRU without polluting local disk items/
+      const loaded = await store.getWithMirror("v6-site-remote-01");
+      expect(loaded?.id).toBe("v6-site-remote-01");
+      expect(loaded?.markdown.length).toBeGreaterThan(20);
+      expect(existsSync(join(spaceDir, "items", "v6-site-remote-01.json"))).toBe(false);
+      expect(store.exportBundle("v6-site-remote-01")?.files["DESIGN.md"]).toBe(loaded?.markdown);
 
-      // Read-through media download writes into shared-media/
-      const cachedMedia = await store.resolveOrFetchLocalMediaPath("/api/loom/design-systems/media/ref-alpha-cover.webp");
+      // 429 QUOTA_EXCEEDED propagates cleanly for uncached remote IDs
+      const store2 = new LoomDesignSystemStore(spaceDir, client);
+      quotaExceeded = true;
+      await expect(store2.getWithMirror("v6-site-remote-01")).rejects.toThrow(CloudSearchHttpError);
+
+      // Public R2 media cover read-through continues working cleanly
+      const cachedMedia = await store.resolveOrFetchLocalMediaPath(
+        "/api/loom/design-systems/media/ref-alpha-cover.webp",
+      );
       expect(cachedMedia).toBe(join(parentRoot, "shared-media", "ref-alpha-cover.webp"));
       expect(existsSync(cachedMedia!)).toBe(true);
     } finally {
       globalThis.fetch = originalFetch;
-      if (prevEnv === undefined) delete process.env.DESIGNPOD_DESIGN_SYSTEMS_CDN_BASE;
-      else process.env.DESIGNPOD_DESIGN_SYSTEMS_CDN_BASE = prevEnv;
+      clearCachedCloudSearchSessions();
+      if (prevSearchUrl === undefined) delete process.env.DESIGNPOD_SEARCH_API_URL;
+      else process.env.DESIGNPOD_SEARCH_API_URL = prevSearchUrl;
+      if (prevCdnBase === undefined) delete process.env.DESIGNPOD_DESIGN_SYSTEMS_CDN_BASE;
+      else process.env.DESIGNPOD_DESIGN_SYSTEMS_CDN_BASE = prevCdnBase;
       mkdirSync(join(spaceDir, "media"), { recursive: true });
     }
   });

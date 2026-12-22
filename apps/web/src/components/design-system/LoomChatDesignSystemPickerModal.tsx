@@ -1,8 +1,9 @@
-import { useLingui } from "@lingui/react/macro";
 import type { DesignSystemAssetSummary } from "@designpod/canvas-contracts/design-system";
+import { bestEffort } from "@designpod/logging/best-effort";
 import { ListSearchInput } from "@designpod/ui-web";
+import { useLingui } from "@lingui/react/macro";
 import { Check, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { loomDesignSystemsApi } from "../../lib/loom/loom-api-client";
 
@@ -33,43 +34,101 @@ export function LoomChatDesignSystemPickerModal({
   const { t } = useLingui();
   const [assets, setAssets] = useState<readonly DesignSystemAssetSummary[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query.trim());
   const [sourceTab, setSourceTab] = useState<SourceTab>("all");
   const [toneFilter, setToneFilter] = useState<ToneFilter>("all");
-  const [visibleLimit, setVisibleLimit] = useState(PAGE_BATCH);
+  const [hasMore, setHasMore] = useState(false);
+  const [tabCounts, setTabCounts] = useState<{ all: number; custom: number; preset: number }>({
+    all: 0,
+    custom: 0,
+    preset: 0,
+  });
   const [selectedId, setSelectedId] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const reqSeqRef = useRef(0);
+  const loadingMoreRef = useRef(false);
+  const assetsLenRef = useRef(0);
+  assetsLenRef.current = assets.length;
+
+  const customCountRef = useRef(0);
 
   useEffect(() => {
-    if (!open) return;
-    setQuery("");
-    setSourceTab("all");
-    setToneFilter("all");
-    setVisibleLimit(PAGE_BATCH);
-    setSelectedId("");
-    setSubmitting(false);
+    if (!open) {
+      setQuery("");
+      setSourceTab("all");
+      setToneFilter("all");
+      setSelectedId("");
+      setSubmitting(false);
+      setAssets([]);
+      setHasMore(false);
+      setError(null);
+      return;
+    }
     let active = true;
-    setLoading(true);
-    setError(null);
-    void loomDesignSystemsApi
-      .list()
-      .then((res) => {
-        if (!active) return;
-        setAssets(res.assets);
-      })
-      .catch((err) => {
-        if (active) setError(err instanceof Error ? err.message : t`Failed to load design systems`);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    void bestEffort(
+      "chat-ds-picker.load-library-count",
+      loomDesignSystemsApi.list({ scope: "library" }),
+    ).then((libRes) => {
+      if (!active || !libRes) return;
+      const custom = libRes.assets.filter((item) => !item.isPreset).length;
+      customCountRef.current = custom;
+      setTabCounts((prev) => ({
+        all: custom + prev.preset,
+        custom,
+        preset: prev.preset,
+      }));
+    });
     return () => {
       active = false;
     };
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const seq = ++reqSeqRef.current;
+    loadingMoreRef.current = false;
+    setLoadingMore(false);
+    setLoading(true);
+    setError(null);
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = 0;
+    }
+    const apiScope = sourceTab === "custom" ? "library" : sourceTab === "preset" ? "market" : "all";
+    void loomDesignSystemsApi
+      .search({
+        scope: apiScope,
+        ...(deferredQuery ? { q: deferredQuery } : {}),
+        tone: toneFilter,
+        offset: 0,
+        limit: PAGE_BATCH,
+        includeCounts: false,
+      })
+      .then((res) => {
+        if (reqSeqRef.current !== seq) return;
+        setAssets(res.items);
+        setHasMore(res.hasMore);
+        if (apiScope === "all" && !deferredQuery && toneFilter === "all") {
+          const custom = customCountRef.current;
+          const preset = Math.max(0, res.catalogTotal - custom);
+          setTabCounts({ all: res.catalogTotal, custom, preset });
+        } else if (apiScope === "market" && !deferredQuery && toneFilter === "all") {
+          const custom = customCountRef.current;
+          setTabCounts({ all: custom + res.catalogTotal, custom, preset: res.catalogTotal });
+        }
+      })
+      .catch((err) => {
+        if (reqSeqRef.current !== seq) return;
+        setError(err instanceof Error ? err.message : t`Failed to load design systems`);
+      })
+      .finally(() => {
+        if (reqSeqRef.current === seq) setLoading(false);
+      });
+  }, [deferredQuery, open, sourceTab, t, toneFilter]);
 
   useEffect(() => {
     if (!open) return;
@@ -80,59 +139,59 @@ export function LoomChatDesignSystemPickerModal({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose, open]);
 
-  const counts = useMemo(() => {
-    let custom = 0;
-    let preset = 0;
-    for (const item of assets) {
-      if (item.isPreset) preset += 1;
-      else custom += 1;
-    }
-    return { all: assets.length, custom, preset };
-  }, [assets]);
+  const loadMore = useCallback(() => {
+    if (!open || !hasMore || loadingMoreRef.current) return;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    const seq = reqSeqRef.current;
+    const apiScope = sourceTab === "custom" ? "library" : sourceTab === "preset" ? "market" : "all";
+    void bestEffort(
+      "chat-ds-picker.load-more",
+      loomDesignSystemsApi.search({
+        scope: apiScope,
+        ...(deferredQuery ? { q: deferredQuery } : {}),
+        tone: toneFilter,
+        offset: assetsLenRef.current,
+        limit: PAGE_BATCH,
+        includeCounts: false,
+      }),
+    )
+      .then((res) => {
+        if (!res || reqSeqRef.current !== seq) return;
+        setAssets((prev) => {
+          const seen = new Set(prev.map((x) => x.id));
+          const fresh = res.items.filter((x) => !seen.has(x.id));
+          return fresh.length > 0 ? [...prev, ...fresh] : prev;
+        });
+        setHasMore(res.hasMore && res.items.length > 0);
+      })
+      .finally(() => {
+        if (reqSeqRef.current === seq) {
+          setLoadingMore(false);
+          loadingMoreRef.current = false;
+        }
+      });
+  }, [deferredQuery, hasMore, open, sourceTab, toneFilter]);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return assets.filter((item) => {
-      if (sourceTab === "custom" && item.isPreset) return false;
-      if (sourceTab === "preset" && !item.isPreset) return false;
-      const isDark =
-        item.previewTheme?.isDark ??
-        /dark|暗黑/i.test(`${item.materialArchetype} ${item.tags.join(" ")}`);
-      if (toneFilter === "dark" && !isDark) return false;
-      if (toneFilter === "light" && isDark) return false;
-      if (!q) return true;
-      return `${item.name} ${item.description} ${item.displayFont} ${item.materialArchetype} ${item.tags.join(" ")}`
-        .toLowerCase()
-        .includes(q);
-    });
-  }, [assets, query, sourceTab, toneFilter]);
+  const counts = tabCounts;
+  const visible = assets;
 
   useEffect(() => {
-    setVisibleLimit(PAGE_BATCH);
-    if (scrollContainerRef.current) {
-      scrollContainerRef.current.scrollTop = 0;
-    }
-  }, [query, sourceTab, toneFilter]);
-
-  const visible = useMemo(() => filtered.slice(0, visibleLimit), [filtered, visibleLimit]);
-  const hasMore = visible.length < filtered.length;
-
-  useEffect(() => {
-    if (!open || !hasMore) return;
+    if (!open || !hasMore || loading || loadingMore) return;
     const root = scrollContainerRef.current;
     const sentinel = sentinelRef.current;
     if (!root || !sentinel || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
-          setVisibleLimit((prev) => Math.min(filtered.length, prev + PAGE_BATCH));
+          loadMore();
         }
       },
       { root, rootMargin: "320px 0px" },
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [filtered.length, hasMore, open, visibleLimit]);
+  }, [assets.length, hasMore, loadMore, loading, loadingMore, open]);
 
   const selectedAsset = useMemo(
     () => assets.find((item) => item.id === selectedId) ?? null,
@@ -225,7 +284,11 @@ export function LoomChatDesignSystemPickerModal({
           />
         </div>
 
-        <div className="flex items-center gap-2 pt-3 pb-2" role="tablist" aria-label={t`Filter by tone`}>
+        <div
+          className="flex items-center gap-2 pt-3 pb-2"
+          role="tablist"
+          aria-label={t`Filter by tone`}
+        >
           {(
             [
               { id: "all", label: t`All` },
@@ -256,10 +319,10 @@ export function LoomChatDesignSystemPickerModal({
         <div
           ref={scrollContainerRef}
           onScroll={(event) => {
-            if (!hasMore) return;
+            if (!hasMore || loadingMore) return;
             const el = event.currentTarget;
             if (el.scrollTop + el.clientHeight >= el.scrollHeight - 360) {
-              setVisibleLimit((prev) => Math.min(filtered.length, prev + PAGE_BATCH));
+              loadMore();
             }
           }}
           className="rk-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-1 pt-2 pb-4"

@@ -700,7 +700,9 @@ function LoomUnifiedMediaPickerModal({
           whiteboardUrl: kind === "whiteboard" ? url : null,
           whiteboardFilename: version?.filename,
           htmlSourceUrl: isHtmlLike ? url : null,
-          htmlCacheKey: isHtmlLike ? `pa:${asset.id}@${personalAssetThumbnailCacheKey(asset)}` : null,
+          htmlCacheKey: isHtmlLike
+            ? `pa:${asset.id}@${personalAssetThumbnailCacheKey(asset)}`
+            : null,
           cachedThumbnailUrl: isHtmlLike ? (asset.thumbnailUrl ?? null) : null,
           excerpt: asset.description || null,
           docBadge: isDocLike ? formatMiniDocBadge(filename, version?.mime) : null,
@@ -1178,7 +1180,9 @@ function LoomArtifactTemplateModal({
             .join(" · "),
           kind,
           htmlSourceUrl: isHtmlLike ? url : null,
-          htmlCacheKey: isHtmlLike ? `pa:${asset.id}@${personalAssetThumbnailCacheKey(asset)}` : null,
+          htmlCacheKey: isHtmlLike
+            ? `pa:${asset.id}@${personalAssetThumbnailCacheKey(asset)}`
+            : null,
           cachedThumbnailUrl: isHtmlLike ? (asset.thumbnailUrl ?? null) : null,
           excerpt: asset.description || null,
           docBadge: kind === "text" ? formatMiniDocBadge(filename, version?.mime) : null,
@@ -1465,43 +1469,113 @@ function LoomDesignSystemPickerModal({
 }) {
   const isChinese = (ctx.locale ?? "zh-CN").toLowerCase().startsWith("zh");
   const [query, setQuery] = React.useState("");
+  const deferredQuery = React.useDeferredValue(query.trim());
   const [sourceTab, setSourceTab] = React.useState<"all" | "custom" | "preset">("all");
   const [toneFilter, setToneFilter] = React.useState<"all" | "light" | "dark">("all");
-  const [visibleLimit, setVisibleLimit] = React.useState(36);
   const [pendingId, setPendingId] = React.useState(props.selectedId ?? "");
   const [assets, setAssets] = React.useState<readonly DesignSystemAssetSummary[]>([]);
   const [loading, setLoading] = React.useState(false);
+  const [loadingMore, setLoadingMore] = React.useState(false);
+  const [hasMore, setHasMore] = React.useState(false);
+  const [tabCounts, setTabCounts] = React.useState<{ all: number; custom: number; preset: number }>(
+    {
+      all: 0,
+      custom: 0,
+      preset: 0,
+    },
+  );
   const [errorMessage, setErrorMessage] = React.useState("");
   const scrollContainerRef = React.useRef<HTMLDivElement | null>(null);
   const sentinelRef = React.useRef<HTMLDivElement | null>(null);
+  const reqSeqRef = React.useRef(0);
+  const loadingMoreRef = React.useRef(false);
+  const assetsLenRef = React.useRef(0);
+  assetsLenRef.current = assets.length;
 
   React.useEffect(() => {
-    if (!props.open) return;
-    setQuery("");
-    setSourceTab("all");
-    setToneFilter("all");
-    setVisibleLimit(36);
+    if (!props.open) {
+      setQuery("");
+      setSourceTab("all");
+      setToneFilter("all");
+      setPendingId(props.selectedId ?? "");
+      return;
+    }
     setPendingId(props.selectedId ?? "");
+    let active = true;
+    void fetch("/api/loom/design-systems?scope=library", {
+      cache: "no-store",
+      credentials: "include",
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload: { assets?: DesignSystemAssetSummary[] } | null) => {
+        if (!active || !payload) return;
+        const custom = Array.isArray(payload.assets)
+          ? payload.assets.filter((item) => !item.isPreset).length
+          : 0;
+        setTabCounts((prev) => ({ ...prev, custom, all: custom + prev.preset }));
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
   }, [props.open, props.selectedId]);
 
+  const buildSearchUrl = React.useCallback(
+    (offset: number) => {
+      const qs = new URLSearchParams();
+      const apiScope =
+        sourceTab === "custom" ? "library" : sourceTab === "preset" ? "market" : "all";
+      qs.set("scope", apiScope);
+      if (deferredQuery) qs.set("q", deferredQuery);
+      if (toneFilter !== "all") qs.set("tone", toneFilter);
+      qs.set("offset", String(offset));
+      qs.set("limit", "36");
+      qs.set("includeCounts", "0");
+      return `/api/loom/design-systems/search?${qs.toString()}`;
+    },
+    [deferredQuery, sourceTab, toneFilter],
+  );
+
   React.useEffect(() => {
     if (!props.open) return;
-    let active = true;
+    const seq = ++reqSeqRef.current;
+    loadingMoreRef.current = false;
+    setLoadingMore(false);
     setLoading(true);
     setErrorMessage("");
-    void fetch("/api/loom/design-systems", { cache: "no-store", credentials: "include" })
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = 0;
+    }
+    const apiScope = sourceTab === "custom" ? "library" : sourceTab === "preset" ? "market" : "all";
+    void fetch(buildSearchUrl(0), { cache: "no-store", credentials: "include" })
       .then(async (res) => {
         if (!res.ok)
           throw new Error(isChinese ? "设计资产库加载失败" : "Could not load design assets");
         const payload = (await res.json()) as {
-          ok?: boolean;
-          assets?: DesignSystemAssetSummary[];
+          items?: DesignSystemAssetSummary[];
+          catalogTotal?: number;
+          hasMore?: boolean;
         };
-        if (!active) return;
-        setAssets(Array.isArray(payload.assets) ? payload.assets : []);
+        if (reqSeqRef.current !== seq) return;
+        const items = Array.isArray(payload.items) ? payload.items : [];
+        setAssets(items);
+        setHasMore(Boolean(payload.hasMore));
+        if (!deferredQuery && toneFilter === "all" && typeof payload.catalogTotal === "number") {
+          const catTotal = payload.catalogTotal;
+          setTabCounts((prev) => {
+            if (apiScope === "library") {
+              return { ...prev, custom: catTotal, all: catTotal + prev.preset };
+            }
+            if (apiScope === "market") {
+              return { ...prev, preset: catTotal, all: prev.custom + catTotal };
+            }
+            const preset = Math.max(0, catTotal - prev.custom);
+            return { all: catTotal, custom: prev.custom, preset };
+          });
+        }
       })
       .catch((err) => {
-        if (active) {
+        if (reqSeqRef.current === seq) {
           setErrorMessage(
             err instanceof Error
               ? err.message
@@ -1512,71 +1586,55 @@ function LoomDesignSystemPickerModal({
         }
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (reqSeqRef.current === seq) setLoading(false);
       });
-    return () => {
-      active = false;
-    };
-  }, [isChinese, props.open]);
+  }, [buildSearchUrl, deferredQuery, isChinese, props.open, sourceTab, toneFilter]);
 
-  const counts = React.useMemo(() => {
-    let custom = 0;
-    let preset = 0;
-    for (const item of assets) {
-      if (item.isPreset) preset += 1;
-      else custom += 1;
-    }
-    return { all: assets.length, custom, preset };
-  }, [assets]);
+  const loadMore = React.useCallback(() => {
+    if (!props.open || !hasMore || loadingMoreRef.current) return;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    const seq = reqSeqRef.current;
+    void fetch(buildSearchUrl(assetsLenRef.current), { cache: "no-store", credentials: "include" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload: { items?: DesignSystemAssetSummary[]; hasMore?: boolean } | null) => {
+        if (!payload || reqSeqRef.current !== seq) return;
+        const incoming = Array.isArray(payload.items) ? payload.items : [];
+        setAssets((prev) => {
+          const seen = new Set(prev.map((x) => x.id));
+          const fresh = incoming.filter((x) => !seen.has(x.id));
+          return fresh.length > 0 ? [...prev, ...fresh] : prev;
+        });
+        setHasMore(Boolean(payload.hasMore) && incoming.length > 0);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (reqSeqRef.current === seq) {
+          setLoadingMore(false);
+          loadingMoreRef.current = false;
+        }
+      });
+  }, [buildSearchUrl, hasMore, props.open]);
 
-  const normalizedQuery = query.trim().toLocaleLowerCase();
-  const filteredAssets = React.useMemo(
-    () =>
-      assets.filter((item) => {
-        if (sourceTab === "custom" && item.isPreset) return false;
-        if (sourceTab === "preset" && !item.isPreset) return false;
-        const isDark =
-          item.previewTheme?.isDark ??
-          /dark|暗黑/i.test(`${item.materialArchetype} ${item.tags.join(" ")}`);
-        if (toneFilter === "dark" && !isDark) return false;
-        if (toneFilter === "light" && isDark) return false;
-        if (!normalizedQuery) return true;
-        return `${item.name} ${item.description} ${item.displayFont} ${item.materialArchetype} ${item.tags.join(" ")}`
-          .toLocaleLowerCase()
-          .includes(normalizedQuery);
-      }),
-    [assets, normalizedQuery, sourceTab, toneFilter],
-  );
+  const counts = tabCounts;
+  const visibleAssets = assets;
 
   React.useEffect(() => {
-    setVisibleLimit(36);
-    if (scrollContainerRef.current) {
-      scrollContainerRef.current.scrollTop = 0;
-    }
-  }, [normalizedQuery, sourceTab, toneFilter]);
-
-  const visibleAssets = React.useMemo(
-    () => filteredAssets.slice(0, visibleLimit),
-    [filteredAssets, visibleLimit],
-  );
-  const hasMore = visibleAssets.length < filteredAssets.length;
-
-  React.useEffect(() => {
-    if (!props.open || !hasMore) return;
+    if (!props.open || !hasMore || loading || loadingMore) return;
     const root = scrollContainerRef.current;
     const sentinel = sentinelRef.current;
     if (!root || !sentinel || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
-          setVisibleLimit((prev) => Math.min(filteredAssets.length, prev + 36));
+          loadMore();
         }
       },
       { root, rootMargin: "320px 0px" },
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [filteredAssets.length, hasMore, props.open, visibleLimit]);
+  }, [assets.length, hasMore, loadMore, loading, loadingMore, props.open]);
 
   const selectedAsset = React.useMemo(
     () => assets.find((item) => item.id === pendingId) ?? null,
@@ -1715,10 +1773,10 @@ function LoomDesignSystemPickerModal({
               <div
                 ref={scrollContainerRef}
                 onScroll={(event) => {
-                  if (!hasMore) return;
+                  if (!hasMore || loadingMore) return;
                   const el = event.currentTarget;
                   if (el.scrollTop + el.clientHeight >= el.scrollHeight - 360) {
-                    setVisibleLimit((prev) => Math.min(filteredAssets.length, prev + 36));
+                    loadMore();
                   }
                 }}
                 className="minimax-resource-results is-grid is-library"
@@ -1955,7 +2013,9 @@ export function LoomTextReferenceModal({
           whiteboardUrl: kind === "whiteboard" ? url : null,
           whiteboardFilename: version?.filename,
           htmlSourceUrl: isHtmlLike ? url : null,
-          htmlCacheKey: isHtmlLike ? `pa:${asset.id}@${personalAssetThumbnailCacheKey(asset)}` : null,
+          htmlCacheKey: isHtmlLike
+            ? `pa:${asset.id}@${personalAssetThumbnailCacheKey(asset)}`
+            : null,
           cachedThumbnailUrl: isHtmlLike ? (asset.thumbnailUrl ?? null) : null,
           excerpt: asset.description || null,
           docBadge: isDocLike ? formatMiniDocBadge(filename, version?.mime) : null,

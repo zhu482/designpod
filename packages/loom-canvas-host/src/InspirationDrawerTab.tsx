@@ -1210,12 +1210,13 @@ export function InspirationDrawerTab({
     [locale],
   );
 
+  const hasDesignSystemsBackend = Boolean(backend.searchDesignSystems || backend.listDesignSystems);
   const [visualEnabled, setVisualEnabled] = React.useState<boolean | null>(() =>
     backend.searchInspirationGallery ? null : false,
   );
   const [channel, setChannel] = React.useState<InspirationDrawerChannel>(() => {
     if (backend.searchInspirationGallery) return "visual";
-    if (backend.searchWebInspiration || backend.listDesignSystems) return "web";
+    if (backend.searchWebInspiration || hasDesignSystemsBackend) return "web";
     return "slides";
   });
 
@@ -1224,7 +1225,7 @@ export function InspirationDrawerTab({
   const [seed, setSeed] = React.useState<number>(() => Math.floor(Math.random() * 100000));
 
   // Channel filters — under "web", Design Systems live inside the "full-site" scope (matching outer Inspiration Hub)
-  const defaultWebScope: InspirationWebScope = backend.listDesignSystems ? "full-site" : "all";
+  const defaultWebScope: InspirationWebScope = hasDesignSystemsBackend ? "full-site" : "all";
   const defaultSlidesScope: InspirationSlidesScope = backend.searchSlidesInspiration
     ? "slides"
     : "dataviz";
@@ -1240,7 +1241,7 @@ export function InspirationDrawerTab({
   const [slidesStyle, setSlidesStyle] = React.useState<string>("all");
   const [dsScope, setDsScope] = React.useState<"all" | "preset" | "custom">("all");
   const isDesignSystemMode =
-    channel === "web" && webScope === "full-site" && Boolean(backend.listDesignSystems);
+    channel === "web" && webScope === "full-site" && hasDesignSystemsBackend;
   const isDatavizFeed =
     channel === "dataviz" || (channel === "slides" && slidesScope === "dataviz");
   const isSlidesFeed = channel === "slides" && slidesScope === "slides";
@@ -1273,6 +1274,14 @@ export function InspirationDrawerTab({
 
   const [designSystems, setDesignSystems] = React.useState<readonly DesignSystemAssetSummary[]>([]);
   const [dsLoaded, setDsLoaded] = React.useState(false);
+  const [dsRefreshSeq, setDsRefreshSeq] = React.useState(0);
+  const [dsTotal, setDsTotal] = React.useState<number>(0);
+  const [dsCatalogTotal, setDsCatalogTotal] = React.useState<number>(0);
+  const [dsHasMore, setDsHasMore] = React.useState<boolean>(false);
+  const dsLengthRef = React.useRef(0);
+  dsLengthRef.current = designSystems.length;
+  const dsLoadedRef = React.useRef(false);
+  dsLoadedRef.current = dsLoaded;
 
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [bookmarkedIds, setBookmarkedIds] = React.useState<Set<string>>(() => new Set());
@@ -1353,7 +1362,7 @@ export function InspirationDrawerTab({
         if (!enabled) {
           setChannel((cur) => {
             if (cur !== "visual") return cur;
-            if (backend.searchWebInspiration || backend.listDesignSystems) return "web";
+            if (backend.searchWebInspiration || hasDesignSystemsBackend) return "web";
             return "slides";
           });
         }
@@ -1371,7 +1380,7 @@ export function InspirationDrawerTab({
     if (backend.searchInspirationGallery && visualEnabled !== false) {
       list.push({ id: "visual", label: t("视觉", "Visual") });
     }
-    if (backend.searchWebInspiration || backend.listDesignSystems) {
+    if (backend.searchWebInspiration || hasDesignSystemsBackend) {
       list.push({ id: "web", label: t("UI 网页", "UI Web") });
     }
     if (backend.searchSlidesInspiration || backend.searchDatavizInspiration) {
@@ -1393,11 +1402,11 @@ export function InspirationDrawerTab({
 
   const webScopeOptions = React.useMemo<readonly PillFilterOption[]>(() => {
     const opts: PillFilterOption[] = [];
-    if (backend.listDesignSystems) {
+    if (hasDesignSystemsBackend) {
       opts.push({
         value: "full-site",
         label: t("整站规范", "Full Site & Systems"),
-        count: dsLoaded ? designSystems.length : undefined,
+        count: dsLoaded ? dsCatalogTotal || designSystems.length : undefined,
       });
     }
     if (backend.searchWebInspiration) {
@@ -1409,7 +1418,14 @@ export function InspirationDrawerTab({
       );
     }
     return opts;
-  }, [backend.listDesignSystems, backend.searchWebInspiration, designSystems.length, dsLoaded, t]);
+  }, [
+    backend.searchWebInspiration,
+    designSystems.length,
+    dsCatalogTotal,
+    dsLoaded,
+    hasDesignSystemsBackend,
+    t,
+  ]);
 
   React.useEffect(() => {
     if (availableChannels.length === 0) return;
@@ -1436,7 +1452,10 @@ export function InspirationDrawerTab({
   }, [active, backend, channel]);
 
   React.useEffect(() => {
-    const onUpdated = () => setDsLoaded(false);
+    const onUpdated = () => {
+      setDsLoaded(false);
+      setDsRefreshSeq((prev) => prev + 1);
+    };
     window.addEventListener("loom:design-systems-updated", onUpdated);
     return () => window.removeEventListener("loom:design-systems-updated", onUpdated);
   }, []);
@@ -1446,8 +1465,104 @@ export function InspirationDrawerTab({
       if (!active) return;
 
       if (isDesignSystemMode) {
+        if (backend.searchDesignSystems) {
+          const dsQueryKey = JSON.stringify({
+            kind: "ds",
+            scope: dsScope,
+            q: debouncedQuery,
+          });
+          if (mode === "append") {
+            if (loadingMoreRef.current) return;
+            loadingMoreRef.current = true;
+            setLoadingMore(true);
+          } else {
+            prefetcherRef.current?.clear();
+            loadingMoreRef.current = false;
+            setLoadingMore(false);
+            setLoading(true);
+            setErrorMsg(null);
+          }
+          const seq = mode === "replace" ? ++reqSeqRef.current : reqSeqRef.current;
+          const offset = mode === "append" ? dsLengthRef.current : 0;
+          const apiScope =
+            dsScope === "custom" ? "library" : dsScope === "preset" ? "market" : "all";
+          const fetchDsPage = (pageOffset: number) =>
+            backend.searchDesignSystems!({
+              scope: apiScope,
+              ...(debouncedQuery ? { q: debouncedQuery } : {}),
+              offset: pageOffset,
+              limit: PAGE_SIZE,
+              includeCounts: false,
+            });
+          try {
+            const res =
+              mode === "append"
+                ? ((await prefetcherRef.current!.consumeOrFetch(dsQueryKey, String(offset), () =>
+                    fetchDsPage(offset),
+                  )) as Awaited<ReturnType<typeof fetchDsPage>>)
+                : await fetchDsPage(0);
+            if (reqSeqRef.current !== seq) return;
+            const prevIds = mode === "append" ? new Set(designSystems.map((x) => x.id)) : null;
+            const freshCount =
+              mode === "append"
+                ? res.items.filter((x) => !prevIds?.has(x.id)).length
+                : res.items.length;
+            const nextLength = mode === "append" ? offset + freshCount : res.items.length;
+            setDesignSystems((prev) => {
+              if (mode !== "append") return res.items;
+              const seen = new Set(prev.map((x) => x.id));
+              const fresh = res.items.filter((x) => !seen.has(x.id));
+              return fresh.length > 0 ? [...prev, ...fresh] : prev;
+            });
+            setDsLoaded(true);
+            setDsTotal(res.total);
+            setDsCatalogTotal(res.catalogTotal);
+            const moreAvailable = res.hasMore && res.items.length > 0;
+            setDsHasMore(moreAvailable);
+            if (moreAvailable && freshCount > 0) {
+              prefetcherRef.current?.prefetch(
+                dsQueryKey,
+                String(nextLength),
+                () => fetchDsPage(nextLength),
+                (nextPage) => {
+                  const typed = nextPage as Awaited<ReturnType<typeof fetchDsPage>>;
+                  warmDrawerImageUrls(
+                    typed.items.map(
+                      (it) =>
+                        resolveDrawerGalleryImageSources(it.coverImageUrl, {
+                          allowDirectCdn: it.isPreset,
+                        }).primary,
+                    ),
+                  );
+                },
+              );
+            }
+          } catch (err) {
+            if (reqSeqRef.current !== seq) return;
+            if (mode === "replace") {
+              setErrorMsg(
+                err instanceof Error
+                  ? err.message
+                  : t("加载设计规范失败", "Failed to load systems"),
+              );
+            }
+          } finally {
+            if (reqSeqRef.current === seq) {
+              setLoading(false);
+              setLoadingMore(false);
+              if (mode === "append" && typeof window !== "undefined") {
+                window.requestAnimationFrame(() => {
+                  loadingMoreRef.current = false;
+                });
+              } else {
+                loadingMoreRef.current = false;
+              }
+            }
+          }
+          return;
+        }
         if (!backend.listDesignSystems) return;
-        if (mode === "replace" && dsLoaded) return;
+        if (mode === "replace" && dsLoadedRef.current) return;
         const seq = ++reqSeqRef.current;
         setLoading(true);
         setErrorMsg(null);
@@ -1455,6 +1570,9 @@ export function InspirationDrawerTab({
           const list = await backend.listDesignSystems();
           if (reqSeqRef.current !== seq) return;
           setDesignSystems(list);
+          setDsTotal(list.length);
+          setDsCatalogTotal(list.length);
+          setDsHasMore(false);
           setDsLoaded(true);
         } catch (err) {
           if (reqSeqRef.current !== seq) return;
@@ -1759,6 +1877,7 @@ export function InspirationDrawerTab({
       channel,
       debouncedQuery,
       dsLoaded,
+      dsScope,
       isDatavizFeed,
       isDesignSystemMode,
       isSlidesFeed,
@@ -1795,16 +1914,18 @@ export function InspirationDrawerTab({
     slidesScope,
     slidesCategory,
     slidesStyle,
+    dsScope,
     seed,
-    dsLoaded,
+    dsRefreshSeq,
   ]);
 
   const canLoadMore =
     !loading &&
     !errorMsg &&
-    !isDesignSystemMode &&
-    ((channel === "visual" && Boolean(nextCursor)) ||
-      ((channel === "web" || channel === "dataviz" || channel === "slides") && webHasMore));
+    (isDesignSystemMode
+      ? Boolean(backend.searchDesignSystems) && dsHasMore
+      : (channel === "visual" && Boolean(nextCursor)) ||
+        ((channel === "web" || channel === "dataviz" || channel === "slides") && webHasMore));
 
   // Automatic infinite lazy loading via IntersectionObserver (pre-fetches 1400px ahead)
   React.useEffect(() => {
@@ -1826,11 +1947,12 @@ export function InspirationDrawerTab({
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [active, canLoadMore, loadFeed, loadingMore, items.length]);
+  }, [active, canLoadMore, loadFeed, loadingMore, items.length, designSystems.length]);
 
   const handleRefresh = React.useCallback(() => {
     if (isDesignSystemMode) {
       setDsLoaded(false);
+      setDsRefreshSeq((prev) => prev + 1);
       return;
     }
     setSeed((prev) => prev + 1);
@@ -2020,6 +2142,7 @@ export function InspirationDrawerTab({
 
   const filteredDesignSystems = React.useMemo(() => {
     if (!isDesignSystemMode) return [];
+    if (backend.searchDesignSystems) return designSystems;
     const needle = debouncedQuery.toLocaleLowerCase();
     return designSystems.filter((ds) => {
       if (dsScope === "preset" && !ds.isPreset) return false;
@@ -2030,7 +2153,7 @@ export function InspirationDrawerTab({
         .toLocaleLowerCase()
         .includes(needle);
     });
-  }, [debouncedQuery, designSystems, dsScope, isDesignSystemMode]);
+  }, [backend.searchDesignSystems, debouncedQuery, designSystems, dsScope, isDesignSystemMode]);
 
   const masonryColumns = React.useMemo(
     () => (isDesignSystemMode ? [] : distributeMasonryColumns(items, columnCount)),
@@ -2042,7 +2165,9 @@ export function InspirationDrawerTab({
   );
 
   const displayCount = isDesignSystemMode
-    ? filteredDesignSystems.length
+    ? backend.searchDesignSystems
+      ? dsTotal
+      : filteredDesignSystems.length
     : totalCount !== null && totalCount > 0
       ? totalCount
       : items.length;
@@ -2342,22 +2467,44 @@ export function InspirationDrawerTab({
               <strong>{t("暂无匹配的设计规范", "No matching design systems")}</strong>
             </div>
           ) : (
-            <div className="loom-insp-ds-list">
-              {filteredDesignSystems.map((ds) => (
-                <InspirationDesignSystemCard
-                  key={ds.id}
-                  ds={ds}
-                  agentId={agentId}
-                  busy={busyId === ds.id}
-                  t={t}
-                  onAddToCanvas={handleAddDesignSystemToCanvas}
-                  onCiteToAi={handleCiteDesignSystemToAi}
-                  onShowPreview={showPreview}
-                  onHidePreview={hidePreview}
-                  onClearPreview={clearPreviewNow}
-                />
-              ))}
-            </div>
+            <>
+              {loading ? (
+                <div className="loom-insp-top-progress" aria-hidden="true">
+                  <div className="loom-insp-top-progress-runner" />
+                </div>
+              ) : null}
+              <div
+                className="loom-insp-ds-list"
+                style={loading ? { opacity: 0.72, transition: "opacity 140ms ease" } : undefined}
+              >
+                {filteredDesignSystems.map((ds) => (
+                  <InspirationDesignSystemCard
+                    key={ds.id}
+                    ds={ds}
+                    agentId={agentId}
+                    busy={busyId === ds.id}
+                    t={t}
+                    onAddToCanvas={handleAddDesignSystemToCanvas}
+                    onCiteToAi={handleCiteDesignSystemToAi}
+                    onShowPreview={showPreview}
+                    onHidePreview={hidePreview}
+                    onClearPreview={clearPreviewNow}
+                  />
+                ))}
+                {loadingMore ? (
+                  <div
+                    aria-hidden="true"
+                    className="loom-insp-skeleton-card"
+                    style={{ height: "148px" }}
+                  />
+                ) : null}
+              </div>
+              {canLoadMore ? (
+                <div ref={sentinelRef} className="loom-insp-sentinel" aria-hidden="true">
+                  {loadingMore ? <LoaderCircle size={14} className="loom-assets-spin" /> : null}
+                </div>
+              ) : null}
+            </>
           )
         ) : items.length === 0 ? (
           <div className="loom-assets-empty">

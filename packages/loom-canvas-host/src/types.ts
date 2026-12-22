@@ -222,6 +222,19 @@ export interface LoomCanvasBackend {
     spaces: readonly LoomPersonalAssetSpaceItem[];
   }>;
   readonly listDesignSystems?: () => Promise<readonly DesignSystemAssetSummary[]>;
+  readonly searchDesignSystems?: (input: {
+    readonly scope?: "market" | "library" | "all" | undefined;
+    readonly q?: string | undefined;
+    readonly tone?: "all" | "light" | "dark" | undefined;
+    readonly offset?: number | undefined;
+    readonly limit?: number | undefined;
+    readonly includeCounts?: boolean | undefined;
+  }) => Promise<{
+    readonly items: readonly DesignSystemAssetSummary[];
+    readonly total: number;
+    readonly catalogTotal: number;
+    readonly hasMore: boolean;
+  }>;
   readonly getDesignSystem?: (id: string) => Promise<DesignSystemAsset>;
   readonly importFigmaFile?: (input: {
     agentId: string;

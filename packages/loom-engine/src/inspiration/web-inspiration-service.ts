@@ -54,18 +54,6 @@ function extractMirrorImageFilename(imagePath: string | undefined): string | nul
   return WEB_IMAGE_FILE_RE.test(name) ? name : null;
 }
 
-export interface CloudWebInspirationManifest {
-  readonly schemaVersion: 1;
-  readonly updatedAt: string;
-  readonly facets?: {
-    readonly fullSiteCategories: readonly string[];
-    readonly moduleCategories: readonly string[];
-    readonly styles: readonly string[];
-  };
-  readonly items: WebInspirationItem[];
-  readonly sourceStatus?: Record<string, { ok: boolean; error?: string }>;
-}
-
 interface WebSourceDef {
   readonly id: string;
   readonly name: string;
@@ -1340,31 +1328,8 @@ export class WebInspirationService {
     }
   }
 
-  private async fetchCloudManifest(): Promise<StoredWebInspirationFile | null> {
-    const mirrorBase = this.mirrorBaseResolver();
-    if (!mirrorBase) return null;
-    try {
-      const res = await fetch(`${mirrorBase}/index.json`, {
-        signal: AbortSignal.timeout(60_000),
-        headers: { accept: "application/json" },
-      });
-      if (!res.ok) return null;
-      const parsed = (await res.json()) as Partial<CloudWebInspirationManifest>;
-      if (!parsed || !Array.isArray(parsed.items) || parsed.items.length === 0) return null;
-      return {
-        schemaVersion: 1,
-        updatedAt:
-          typeof parsed.updatedAt === "string" && parsed.updatedAt
-            ? parsed.updatedAt
-            : new Date().toISOString(),
-        syncedAt: new Date().toISOString(),
-        items: parsed.items,
-        sourceStatus: parsed.sourceStatus ?? {},
-      };
-    } catch {
-      return null;
-    }
-  }
+  // Public R2 full-manifest downloads are removed to prevent bulk catalog exfiltration;
+  // thumbnails continue resolving through `loadImage()` -> `${mirrorBase}/images/${filename}`.
 
   /**
    * On-demand read-through image cache for web inspiration thumbnails:
@@ -1522,17 +1487,10 @@ export class WebInspirationService {
   }
 
   private async runRefresh(): Promise<void> {
-    // Cloud-first bootstrap/sync: load curated catalog directly from the shared cloud mirror
-    // so fresh desktop installs get instant results without crawling overseas sites directly.
-    const cloud = await this.fetchCloudManifest();
-    if (cloud && cloud.items.length > 0) {
-      this.writeFile(cloud);
-      return;
-    }
-
+    // Public R2 bulk index.json manifests are permanently disabled for asset protection.
+    // Online catalog queries are served exclusively through the authenticated CloudAestheticSearchClient;
+    // local disk files act only as an optional offline cache (R2 mirror continues serving hashed images).
     const existing = this.readFile();
-    // Never overwrite a populated local curated catalog when the cloud mirror is unreachable,
-    // and never fall back to legacy web scrapers for dedicated non-web catalogs (e.g. brand).
     if (this.disableInlineFallback || (existing && existing.items.length > 0)) {
       return;
     }

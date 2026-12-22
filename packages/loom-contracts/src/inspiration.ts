@@ -703,6 +703,12 @@ export interface WebInspirationQueryInput {
 export interface WebInspirationResponse {
   readonly items: readonly WebInspirationItem[];
   readonly total: number;
+  /** Maximum number of items browsable via pagination when cloud server caps deep offsets. */
+  readonly browsableTotal?: number | undefined;
+  /** Whether additional paginated items remain within the browsable cap. */
+  readonly hasMore?: boolean | undefined;
+  /** True when the server reached its anonymous pagination cap for the active query. */
+  readonly capped?: boolean | undefined;
   /** Optional fine-filter keys automatically relaxed when strict criteria yielded too few matches. */
   readonly relaxedFilters?: readonly string[] | undefined;
   /** Optional concise self-correction note explaining any automatic filter relaxation. */

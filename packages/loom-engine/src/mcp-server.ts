@@ -910,7 +910,7 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
           }
           if (action === "search") {
             if (cleanStr(args.kind) === "design_system") {
-              const listed = await dsStore.listWithMirror();
+              const customOnly = dsStore.listPersonal("all").filter((item) => !item.isPreset);
               const query = cleanStr(args.query);
               const toneRaw = cleanStr(args.tone);
               const tone: DesignSystemTone =
@@ -942,7 +942,6 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
                 typeof args.limit === "number" && Number.isFinite(args.limit)
                   ? Math.max(1, Math.min(50, Math.round(args.limit)))
                   : 20;
-              const customOnly = listed.assets.filter((item) => !item.isPreset);
               const filtered = customOnly.filter((item) =>
                 matchesDesignSystemFilters(item, filters, query),
               );
@@ -1200,9 +1199,12 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
           if (!action) return errResult("action is required for loom_inspiration.");
           if (action === "get_schema") {
             const schema = await getInspiration().getInspirationSchemaAsync();
-            const officialDsCount = (await getDesignSystemStore().listWithMirror()).assets.filter(
-              (item) => item.isPreset,
-            ).length;
+            const cloudDsChannel = schema.channels.find((ch) => ch.id === "design_systems");
+            const officialDsCount =
+              cloudDsChannel?.total ??
+              getDesignSystemStore()
+                .list()
+                .assets.filter((item) => item.isPreset).length;
             return okResult({
               ok: true,
               action,
@@ -1211,7 +1213,6 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
             });
           }
           if (action === "search_design_systems") {
-            const listed = await getDesignSystemStore().listWithMirror();
             const query = cleanStr(args.query) || cleanStr(args.q);
             const toneRaw = cleanStr(args.tone);
             const tone: DesignSystemTone =
@@ -1230,29 +1231,27 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
             const fontRaw = cleanStr(args.font_style);
             const fontStyle: DesignSystemFontStyle =
               fontRaw === "sans" || fontRaw === "geometric" || fontRaw === "serif" ? fontRaw : "";
-            const filters = {
-              ...EMPTY_DESIGN_SYSTEM_FILTERS,
-              tone,
-              colorHue,
-              domain: cleanStr(args.domain),
-              style: cleanStr(args.style),
-              layout: cleanStr(args.layout),
-              fontStyle,
-            };
             const limit =
               typeof args.limit === "number" && Number.isFinite(args.limit)
                 ? Math.max(1, Math.min(50, Math.round(args.limit)))
                 : 20;
-            const officialOnly = listed.assets.filter((item) => item.isPreset);
-            const filtered = officialOnly.filter((item) =>
-              matchesDesignSystemFilters(item, filters, query),
-            );
+            const marketRes = await getDesignSystemStore().searchMarket({
+              ...(query ? { q: query } : {}),
+              tone,
+              ...(colorHue ? { colorHue } : {}),
+              ...(cleanStr(args.domain) ? { domain: cleanStr(args.domain) } : {}),
+              ...(cleanStr(args.style) ? { style: cleanStr(args.style) } : {}),
+              ...(cleanStr(args.layout) ? { layout: cleanStr(args.layout) } : {}),
+              ...(fontStyle ? { fontStyle } : {}),
+              limit,
+              includeCounts: false,
+            });
             return okResult({
               ok: true,
               action,
-              total: officialOnly.length,
-              matched: filtered.length,
-              assets: filtered.slice(0, limit),
+              total: marketRes.catalogTotal,
+              matched: marketRes.total,
+              assets: marketRes.items,
             });
           }
           if (action === "get_design_system") {
@@ -1808,7 +1807,7 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
     }
     if (normalized.startsWith("loom://design-systems/")) {
       const id = decodeURIComponent(normalized.slice("loom://design-systems/".length)).trim();
-      const asset = getDesignSystemStore().get(id);
+      const asset = await getDesignSystemStore().getWithMirror(id);
       if (!asset) {
         throw new Error(`Design system not found: ${id}`);
       }
