@@ -267,3 +267,98 @@ describe("app readiness after setup", () => {
     expect(onAppReady).not.toHaveBeenCalled();
   });
 });
+
+describe("concurrent local studio launch coalescing", () => {
+  it("joins an in-flight local appOpener open instead of failing with 'already running'", async () => {
+    const previousStack = desktop.localStack;
+    const localUrl = "http://127.0.0.1:45173";
+    const inFlight = deferred<boolean>();
+    desktop.localStack = {
+      webUrl: () => localUrl,
+      matchesDesiredStack: vi.fn().mockResolvedValue(true),
+      servesAddress: vi.fn(),
+      state: vi.fn(),
+      managedStackRunning: () => true,
+      start: vi.fn(),
+      stop: vi.fn(),
+      abort: vi.fn(),
+    };
+    registerSetupIpc({
+      userDataDir: "unused",
+      appOpener: {
+        busy: () => true,
+        current: () => inFlight.promise,
+        currentTargetUrl: () => localUrl,
+        open: () => inFlight.promise,
+      },
+      probeServer: async () => ({ ok: true }),
+      configureHeaderSession: vi.fn(),
+      syncHostComputerAccess: vi.fn(),
+      commitPendingAppSwitch: vi.fn(),
+      abandonPendingAppSwitch: vi.fn(),
+      recoverFromCrashedSave,
+      stopStackLeftBehind,
+      settleLocalStack,
+      onAppReady,
+    } as unknown as Parameters<typeof registerSetupIpc>[0]);
+
+    try {
+      const save = mocks.invoke.get("desktop.setup.save")?.(page.event, {
+        mode: "new",
+        serverUrl: localUrl,
+      });
+      inFlight.resolve(true);
+      await expect(save).resolves.toEqual({ ok: true });
+    } finally {
+      desktop.localStack = previousStack;
+    }
+  });
+
+  it("coalesces overlapping local save attempts and clears the lock for retries", async () => {
+    const previousStack = desktop.localStack;
+    const localUrl = "http://127.0.0.1:45173";
+    const gate = deferred<void>();
+    let checks = 0;
+    desktop.localStack = {
+      webUrl: () => localUrl,
+      matchesDesiredStack: vi.fn(async () => {
+        checks += 1;
+        await gate.promise;
+        return false;
+      }),
+      servesAddress: vi.fn(),
+      state: vi.fn(),
+      managedStackRunning: () => false,
+      start: vi.fn(),
+      stop: vi.fn(),
+      abort: vi.fn(),
+    };
+
+    try {
+      const first = mocks.invoke.get("desktop.setup.save")?.(page.event, {
+        mode: "new",
+        serverUrl: localUrl,
+      });
+      const second = mocks.invoke.get("desktop.setup.save")?.(page.event, {
+        mode: "new",
+        serverUrl: localUrl,
+      });
+      gate.resolve();
+      const [r1, r2] = await Promise.all([first, second]);
+      expect(r1).toEqual(r2);
+      expect(r1).toMatchObject({ ok: false });
+      expect((r1 as { error?: string }).error).not.toContain("already running");
+      expect(checks).toBe(1);
+
+      // Subsequent retry runs cleanly once the previous attempt has settled
+      const third = await mocks.invoke.get("desktop.setup.save")?.(page.event, {
+        mode: "new",
+        serverUrl: localUrl,
+      });
+      expect(third).toMatchObject({ ok: false });
+      expect(checks).toBe(2);
+    } finally {
+      desktop.localStack = previousStack;
+    }
+  });
+});

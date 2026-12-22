@@ -7,12 +7,17 @@ type OpenOnce = (targetUrl: string, switching: boolean) => Promise<boolean>;
  */
 export function createAppOpener(openOnce: OpenOnce) {
   let inFlight: Promise<boolean> | null = null;
+  let inFlightTargetUrl: string | null = null;
   return {
     busy: () => inFlight !== null,
+    current: () => inFlight,
+    currentTargetUrl: () => inFlightTargetUrl,
     open(targetUrl: string, { switching = false } = {}): Promise<boolean> {
       if (inFlight !== null) return switching ? Promise.resolve(false) : inFlight;
+      inFlightTargetUrl = targetUrl;
       inFlight = openOnce(targetUrl, switching).finally(() => {
         inFlight = null;
+        inFlightTargetUrl = null;
       });
       return inFlight;
     },

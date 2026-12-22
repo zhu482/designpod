@@ -246,9 +246,12 @@ export function registerSetupIpc({
     return probeServer(url, undefined, parsedHeaders);
   });
 
+  let inFlightLocalSave: Promise<{ ok: boolean; error?: string }> | null = null;
+
   handleIpc("desktop.setup.save", async (_event, payload) => {
     const setup = parseSetupInput(payload);
     if (setup?.mode === "new") {
+      if (inFlightLocalSave) return inFlightLocalSave;
       const pending = inFlightInitialLocalOpen?.();
       if (pending) {
         const opened = await pending;
@@ -257,9 +260,33 @@ export function registerSetupIpc({
           : {
               ok: false,
               error:
-                desktop.setupError ??
-                t("Failed to connect to local studio. Please try again."),
+                desktop.setupError ?? t("Failed to connect to local studio. Please try again."),
             };
+      }
+      const inFlightOpen = appOpener.current?.();
+      const inFlightUrl = appOpener.currentTargetUrl?.();
+      const matchesManagedOpen =
+        inFlightUrl != null &&
+        managedLocalOpenUrl(inFlightUrl, desktop.localStack.webUrl()) !== null;
+      if (inFlightOpen && (desktop.currentSetup?.mode === "new" || matchesManagedOpen)) {
+        const opened = await inFlightOpen;
+        return opened
+          ? { ok: true }
+          : {
+              ok: false,
+              error:
+                desktop.setupError ?? t("Failed to connect to local studio. Please try again."),
+            };
+      }
+      if (
+        !setupSaveInProgress &&
+        !appOpener.busy() &&
+        desktop.currentSetup?.mode === "new" &&
+        desktop.mainWindow !== null &&
+        !desktop.mainWindow.isDestroyed()
+      ) {
+        destroySetupWindow();
+        return { ok: true };
       }
     }
     if (desktop.quitting || setupSaveInProgress || appOpener.busy())
@@ -273,6 +300,13 @@ export function registerSetupIpc({
       };
     }
     const saving = saveSetup(setup);
+    if (setup.mode === "new") {
+      const tracked = saving.finally(() => {
+        if (inFlightLocalSave === tracked) inFlightLocalSave = null;
+      });
+      inFlightLocalSave = tracked;
+      return tracked;
+    }
     if (setup.mode === "existing") {
       trackLeftBehindWork(bestEffort("complete the server switch before quitting", saving));
     }

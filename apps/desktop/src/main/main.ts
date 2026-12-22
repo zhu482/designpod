@@ -1096,6 +1096,13 @@ app.whenReady().then(async () => {
     onAppReady: () => deepLinks?.applyPending(),
     inFlightInitialLocalOpen: () => initialLocalOpen,
   });
+  const trackInitialLocalOpen = (work: () => Promise<boolean>): Promise<boolean> => {
+    const opening = work();
+    initialLocalOpen = opening;
+    return opening.finally(() => {
+      if (initialLocalOpen === opening) initialLocalOpen = null;
+    });
+  };
   const openInitialServer = async (url: string): Promise<boolean> => {
     if (!(await appOpener.open(url))) return false;
     commitPendingAppSwitch();
@@ -1122,11 +1129,13 @@ app.whenReady().then(async () => {
     const managedStackReady =
       managedUrl !== null ? await desktop.localStack.matchesDesiredStack() : false;
     if (managedStackReady && managedUrl !== null) {
-      if (desktop.currentSetup?.mode !== "new") {
-        desktop.currentSetup = { mode: "new", serverUrl: managedUrl };
-        await bestEffort("save local setup", writeSetup(userDataDir, desktop.currentSetup));
-      }
-      await openInitialServer(managedUrl);
+      await trackInitialLocalOpen(async () => {
+        if (desktop.currentSetup?.mode !== "new" || desktop.currentSetup.serverUrl !== managedUrl) {
+          desktop.currentSetup = { mode: "new", serverUrl: managedUrl };
+          await bestEffort("save local setup", writeSetup(userDataDir, desktop.currentSetup));
+        }
+        return openInitialServer(managedUrl);
+      });
     } else {
       // Missing, stale, foreign, or owned by another process: start the local
       // stack and display the sleek State 0 loading splash while booting.
@@ -1144,19 +1153,13 @@ app.whenReady().then(async () => {
           return;
         }
         const readyUrl = desktop.localStack.webUrl();
-        const opening = (async () => {
+        await trackInitialLocalOpen(async () => {
           if (desktop.currentSetup?.mode !== "new" || desktop.currentSetup.serverUrl !== readyUrl) {
             desktop.currentSetup = { mode: "new", serverUrl: readyUrl };
             await bestEffort("save local setup", writeSetup(userDataDir, desktop.currentSetup));
           }
           return openInitialServer(readyUrl);
-        })();
-        initialLocalOpen = opening;
-        try {
-          await opening;
-        } finally {
-          if (initialLocalOpen === opening) initialLocalOpen = null;
-        }
+        });
       });
     }
   } else if (target.source !== "env") {
