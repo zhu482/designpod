@@ -1,13 +1,33 @@
 #!/usr/bin/env node
-// One-command local macOS signed + notarized desktop build & Cloudflare R2 CDN publish.
+// One-command end-to-end macOS release pipeline for DesignPod:
+//   1. Build web, desktop main/preload, and fresh local server bundle
+//   2. Package, Developer ID sign, and Apple notarize DMG + ZIP + blockmaps
+//   3. Upload artifacts + latest-mac.yml to Cloudflare R2 CDN & prune stale hot-update manifest
+//   4. Update Casks/designpod.rb (version + DMG sha256) and sync zhu482/homebrew-designpod tap
+//   5. Commit release metadata, tag v<version>, and push main + tag to GitHub
+//   6. Create/update GitHub Release v<version> marked as Latest
+//   7. Verify every live distribution channel (R2 feed, DMG HEAD, designpod.cc /api/release &
+//      /download/mac redirect, Homebrew tap, and GitHub Latest Release)
 //
 // Usage:
-//   pnpm --filter @designpod/desktop release:mac:r2 [--skip-upload] [--skip-build] [--arch=arm64|x64|universal]
+//   pnpm --filter @designpod/desktop release:mac:r2 [options]
+//
+// Options:
+//   --verify-only            Skip build/upload/git/release writes and audit all live channels
+//   --skip-build             Reuse existing artifacts in apps/desktop/out
+//   --skip-upload            Build & verify locally without publishing to R2/GitHub/Homebrew
+//   --skip-git-release       Do not commit/tag/push release metadata to git
+//   --skip-github-release    Do not create/update the GitHub Release
+//   --arch=arm64|x64|universal  Target architecture (default: arm64)
+//   --summary="..."          Optional short summary appended to `release: vX.Y.Z — <summary>`
+//   --notes-file=<path>      Optional Markdown file for GitHub Release notes
 //
 // Environment overrides:
 //   DESIGNPOD_UPDATE_FEED_URL     Public CDN feed URL (default: https://assets.bezier.top/releases/desktop)
 //   DESIGNPOD_R2_RELEASE_DEST     rclone destination  (default: odb-r2:odb-assets/releases/desktop)
 //   DESIGNPOD_HOMEBREW_TAP_REPO   Homebrew tap repo   (default: zhu482/homebrew-designpod, "off" to skip)
+//   DESIGNPOD_GITHUB_REPO         Main GitHub repo    (default: zhu482/designpod, "off" to skip)
+//   DESIGNPOD_SITE_URL            Official website    (default: https://designpod.cc, "off" to skip)
 //   APPLE_KEYCHAIN_PROFILE        notarytool keychain profile (default: designpod-notarize)
 import { execFile, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -25,9 +45,21 @@ const outDir = path.join(desktopRoot, "out");
 const releaseFeedScript = path.join(desktopRoot, "scripts/release-feed.mjs");
 
 const args = process.argv.slice(2);
+const verifyOnly = args.includes("--verify-only");
 const skipUpload = args.includes("--skip-upload");
 const skipBuild = args.includes("--skip-build");
+const skipGitRelease = args.includes("--skip-git-release");
+const skipGithubRelease = args.includes("--skip-github-release");
 const archArg = args.find((a) => a.startsWith("--arch="))?.slice("--arch=".length) || "arm64";
+const summaryArg = args
+  .find((a) => a.startsWith("--summary="))
+  ?.slice("--summary=".length)
+  ?.trim();
+const notesFileArg = args
+  .find((a) => a.startsWith("--notes-file="))
+  ?.slice("--notes-file=".length)
+  ?.trim();
+
 if (!["arm64", "x64", "universal"].includes(archArg)) {
   throw new Error(`Unsupported --arch=${archArg}. Expected arm64, x64, or universal.`);
 }
@@ -38,7 +70,20 @@ const feedUrl = (
 const r2Dest = (
   process.env.DESIGNPOD_R2_RELEASE_DEST?.trim() || "odb-r2:odb-assets/releases/desktop"
 ).replace(/\/+$/, "");
+const tapRepo = process.env.DESIGNPOD_HOMEBREW_TAP_REPO?.trim() || "zhu482/homebrew-designpod";
+const githubRepo = process.env.DESIGNPOD_GITHUB_REPO?.trim() || "zhu482/designpod";
+const siteUrl = (process.env.DESIGNPOD_SITE_URL?.trim() || "https://designpod.cc").replace(
+  /\/+$/,
+  "",
+);
 const keychainProfile = process.env.APPLE_KEYCHAIN_PROFILE?.trim() || "designpod-notarize";
+
+function isEnabled(value) {
+  const lower = String(value ?? "")
+    .trim()
+    .toLowerCase();
+  return Boolean(lower) && lower !== "off" && lower !== "none";
+}
 
 function run(cmd, cmdArgs, options = {}) {
   const { cwd = repoRoot, env = process.env, capture = false } = options;
@@ -98,6 +143,11 @@ function preflight() {
   if (!skipUpload) {
     log(`Checking rclone availability for ${r2Dest}`);
     run("rclone", ["version"], { capture: true });
+
+    if (isEnabled(tapRepo) || (!skipGithubRelease && isEnabled(githubRepo))) {
+      log("Checking GitHub CLI authentication");
+      run("gh", ["auth", "status"], { capture: true });
+    }
   }
 }
 
@@ -184,7 +234,11 @@ function updateHomebrewCask(version) {
   const dmgName = readdirSync(outDir).find(
     (name) => name.includes(version) && name.endsWith(".dmg"),
   );
-  if (!dmgName) return;
+  if (!dmgName) {
+    throw new Error(
+      `Could not locate DMG for v${version} under ${outDir} to update Casks/designpod.rb`,
+    );
+  }
   const sha256 = createHash("sha256")
     .update(readFileSync(path.join(outDir, dmgName)))
     .digest("hex");
@@ -198,43 +252,34 @@ function updateHomebrewCask(version) {
 }
 
 function syncHomebrewTap(version) {
-  const tapRepo = process.env.DESIGNPOD_HOMEBREW_TAP_REPO?.trim() || "zhu482/homebrew-designpod";
-  if (tapRepo.toLowerCase() === "off" || tapRepo.toLowerCase() === "none") return;
+  if (!isEnabled(tapRepo)) return;
   const caskPath = path.join(repoRoot, "Casks", "designpod.rb");
   if (!existsSync(caskPath)) return;
 
+  let existingSha = "";
   try {
-    let existingSha = "";
-    try {
-      existingSha = run(
-        "gh",
-        ["api", `repos/${tapRepo}/contents/Casks/designpod.rb`, "--jq", ".sha"],
-        { capture: true },
-      ).trim();
-    } catch {
-      existingSha = "";
-    }
-    const contentB64 = readFileSync(caskPath).toString("base64");
-    const ghArgs = [
-      "api",
-      "--method",
-      "PUT",
-      `repos/${tapRepo}/contents/Casks/designpod.rb`,
-      "-f",
-      `message=chore: bump designpod cask to v${version}`,
-      "-f",
-      `content=${contentB64}`,
-    ];
-    if (existingSha) ghArgs.push("-f", `sha=${existingSha}`);
-    run("gh", ghArgs, { capture: true });
-    process.stdout.write(`Synced ${tapRepo} Casks/designpod.rb -> v${version}\n`);
-  } catch (error) {
-    process.stderr.write(
-      `[release-mac-r2] Warning: could not sync Homebrew tap ${tapRepo}: ${
-        error instanceof Error ? error.message : String(error)
-      }\n`,
-    );
+    existingSha = run(
+      "gh",
+      ["api", `repos/${tapRepo}/contents/Casks/designpod.rb`, "--jq", ".sha"],
+      { capture: true },
+    ).trim();
+  } catch {
+    existingSha = "";
   }
+  const contentB64 = readFileSync(caskPath).toString("base64");
+  const ghArgs = [
+    "api",
+    "--method",
+    "PUT",
+    `repos/${tapRepo}/contents/Casks/designpod.rb`,
+    "-f",
+    `message=chore: bump designpod cask to v${version}`,
+    "-f",
+    `content=${contentB64}`,
+  ];
+  if (existingSha) ghArgs.push("-f", `sha=${existingSha}`);
+  run("gh", ghArgs, { capture: true });
+  process.stdout.write(`Synced ${tapRepo} Casks/designpod.rb -> v${version}\n`);
 }
 
 async function pruneStaleHotUpdateManifest(version) {
@@ -302,12 +347,284 @@ async function uploadToR2(version, latestMacPath) {
   await pruneStaleHotUpdateManifest(version);
 }
 
-async function main() {
-  preflight();
+function commitAndPushReleaseTag(version) {
+  if (skipGitRelease) {
+    log("Skipping git release commit & tag (--skip-git-release)");
+    return;
+  }
 
+  const tag = `v${version}`;
+  const allowedPaths = new Set(["apps/desktop/package.json", "Casks/designpod.rb"]);
+  const statusLines = run("git", ["status", "--porcelain"], { capture: true })
+    .split("\n")
+    .map((line) => line.trimEnd())
+    .filter(Boolean);
+
+  const unexpected = statusLines
+    .map((line) => line.slice(3))
+    .filter((file) => !allowedPaths.has(file));
+  if (unexpected.length > 0) {
+    throw new Error(
+      `Refusing to auto-commit release ${tag}: working tree has unrelated changes (${unexpected.slice(0, 5).join(", ")}). Commit feature changes first or pass --skip-git-release.`,
+    );
+  }
+
+  if (statusLines.length > 0) {
+    const fallbackSummary = run("git", ["log", "-1", "--pretty=%s"], { capture: true }).trim();
+    const subject = summaryArg
+      ? `release: ${tag} — ${summaryArg}`
+      : `release: ${tag} — ${fallbackSummary.slice(0, 90)}`;
+    log(`Committing release metadata (${subject})`);
+    run("git", ["add", "apps/desktop/package.json", "Casks/designpod.rb"]);
+    run("git", ["commit", "-m", subject]);
+  }
+
+  const existingTag = run("git", ["tag", "--list", tag], { capture: true }).trim();
+  if (!existingTag) {
+    log(`Tagging ${tag}`);
+    run("git", ["tag", tag]);
+  }
+
+  log(`Pushing main and ${tag} to origin`);
+  run("git", ["push", "origin", "main", tag]);
+}
+
+function buildDefaultReleaseNotes(version) {
+  const tag = `v${version}`;
+  let prevTag = "";
+  try {
+    prevTag = run(
+      "gh",
+      ["release", "view", "--repo", githubRepo, "--json", "tagName", "-q", ".tagName"],
+      {
+        capture: true,
+      },
+    ).trim();
+  } catch {
+    prevTag = "";
+  }
+
+  const range = prevTag && prevTag !== tag ? `${prevTag}..${tag}` : `${tag}~5..${tag}`;
+  let commits = [];
+  try {
+    commits = run("git", ["log", "--no-merges", "--pretty=%s", range], { capture: true })
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line && !line.startsWith("release:"));
+  } catch {
+    commits = [];
+  }
+
+  const dmgUrl = `${feedUrl}/DesignPod-${version}-${archArg}.dmg`;
+  const bullets =
+    commits.length > 0
+      ? commits.map((line) => `- ${line}`).join("\n")
+      : `- DesignPod ${tag} signed & notarized macOS desktop release.`;
+
+  const heading =
+    prevTag && prevTag !== tag ? `## What's Changed (${prevTag} → ${tag})` : "## What's Changed";
+  const downloadLines = [
+    `- **Apple Silicon DMG**: ${dmgUrl}`,
+    ...(isEnabled(siteUrl) ? [`- **Always-latest redirect**: ${siteUrl}/download/mac`] : []),
+    "- **Homebrew**: `brew upgrade --cask designpod`",
+  ];
+
+  return `${heading}\n\n${bullets}\n\n### macOS Direct Download (Signed & Notarized)\n${downloadLines.join("\n")}\n`;
+}
+
+function publishGitHubRelease(version) {
+  if (skipGithubRelease || !isEnabled(githubRepo)) {
+    log("Skipping GitHub Release creation");
+    return;
+  }
+
+  const tag = `v${version}`;
+  const title = `DesignPod ${tag}`;
+  const notes = notesFileArg
+    ? readFileSync(path.resolve(repoRoot, notesFileArg), "utf8")
+    : buildDefaultReleaseNotes(version);
+
+  let exists = false;
+  try {
+    run("gh", ["release", "view", tag, "--repo", githubRepo], { capture: true });
+    exists = true;
+  } catch {
+    exists = false;
+  }
+
+  if (exists) {
+    log(`Updating GitHub Release ${tag} (Latest) on ${githubRepo}`);
+    run("gh", [
+      "release",
+      "edit",
+      tag,
+      "--repo",
+      githubRepo,
+      "--title",
+      title,
+      "--notes",
+      notes,
+      "--latest",
+    ]);
+  } else {
+    log(`Creating GitHub Release ${tag} (Latest) on ${githubRepo}`);
+    run("gh", [
+      "release",
+      "create",
+      tag,
+      "--repo",
+      githubRepo,
+      "--title",
+      title,
+      "--notes",
+      notes,
+      "--latest",
+    ]);
+  }
+}
+
+async function fetchJsonWithRetry(url, expectVersion, attempts = 6, delayMs = 12_000) {
+  let lastData = null;
+  for (let i = 0; i < attempts; i++) {
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) {
+      throw new Error(`${url} returned HTTP ${res.status}`);
+    }
+    lastData = await res.json();
+    if (lastData?.version === expectVersion) return lastData;
+    if (i < attempts - 1) {
+      process.stdout.write(
+        `  waiting for edge cache on ${url} (saw v${lastData?.version ?? "?"}, want v${expectVersion})…\n`,
+      );
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+  return lastData;
+}
+
+async function verifyLiveChannels(version) {
+  log(`Verifying all live distribution channels for v${version}`);
+  const checks = [];
+  const expectedDmg = `DesignPod-${version}-${archArg}.dmg`;
+
+  // 1. Local Cask matches package.json version
+  const caskPath = path.join(repoRoot, "Casks", "designpod.rb");
+  const caskText = existsSync(caskPath) ? readFileSync(caskPath, "utf8") : "";
+  const localCaskVersion = /version "([^"]+)"/.exec(caskText)?.[1] ?? null;
+  checks.push({
+    name: "Local Casks/designpod.rb",
+    ok: localCaskVersion === version,
+    detail: `v${localCaskVersion ?? "missing"}`,
+  });
+
+  // 2. R2 latest-mac.yml feed
+  const feedRes = await fetch(`${feedUrl}/latest-mac.yml?t=${Date.now()}`);
+  const feedYaml = feedRes.ok ? parse(await feedRes.text()) : null;
+  checks.push({
+    name: "R2 CDN latest-mac.yml",
+    ok: feedRes.ok && feedYaml?.version === version,
+    detail: feedRes.ok ? `v${feedYaml?.version ?? "?"}` : `HTTP ${feedRes.status}`,
+  });
+
+  // 3. R2 DMG direct download reachable
+  const dmgHead = await fetch(`${feedUrl}/${expectedDmg}`, { method: "HEAD" });
+  checks.push({
+    name: `R2 DMG (${expectedDmg})`,
+    ok: dmgHead.ok,
+    detail: `HTTP ${dmgHead.status}`,
+  });
+
+  // 4. Official website /api/release & /download/mac redirect
+  if (isEnabled(siteUrl)) {
+    const apiRelease = await fetchJsonWithRetry(
+      `${siteUrl}/api/release`,
+      version,
+      verifyOnly ? 1 : 6,
+    );
+    checks.push({
+      name: `${siteUrl}/api/release`,
+      ok: apiRelease?.version === version && String(apiRelease?.dmgUrl ?? "").includes(expectedDmg),
+      detail: `v${apiRelease?.version ?? "?"} -> ${apiRelease?.dmgFile ?? "?"}`,
+    });
+
+    const dlRes = await fetch(`${siteUrl}/download/mac`, {
+      method: "HEAD",
+      redirect: "manual",
+    });
+    const location = dlRes.headers.get("location") ?? "";
+    checks.push({
+      name: `${siteUrl}/download/mac`,
+      ok: dlRes.status === 302 && location.includes(expectedDmg),
+      detail: `HTTP ${dlRes.status} -> ${location || "missing"}`,
+    });
+  }
+
+  // 5. Homebrew tap remote Cask
+  if (isEnabled(tapRepo)) {
+    let tapVersion = null;
+    try {
+      const b64 = run(
+        "gh",
+        ["api", `repos/${tapRepo}/contents/Casks/designpod.rb`, "--jq", ".content"],
+        { capture: true },
+      ).trim();
+      const decoded = Buffer.from(b64, "base64").toString("utf8");
+      tapVersion = /version "([^"]+)"/.exec(decoded)?.[1] ?? null;
+    } catch {
+      tapVersion = null;
+    }
+    checks.push({
+      name: `Homebrew Tap (${tapRepo})`,
+      ok: tapVersion === version,
+      detail: `v${tapVersion ?? "error"}`,
+    });
+  }
+
+  // 6. GitHub Latest Release
+  if (isEnabled(githubRepo)) {
+    let latestTag = null;
+    try {
+      latestTag = run(
+        "gh",
+        ["release", "view", "--repo", githubRepo, "--json", "tagName", "-q", ".tagName"],
+        { capture: true },
+      ).trim();
+    } catch {
+      latestTag = null;
+    }
+    checks.push({
+      name: `GitHub Latest Release (${githubRepo})`,
+      ok: latestTag === `v${version}`,
+      detail: latestTag ?? "missing",
+    });
+  }
+
+  for (const item of checks) {
+    process.stdout.write(`  [${item.ok ? "OK" : "FAIL"}] ${item.name}: ${item.detail}\n`);
+  }
+
+  const failed = checks.filter((item) => !item.ok);
+  if (failed.length > 0) {
+    throw new Error(
+      `Channel verification failed (${failed.length}/${checks.length}): ${failed.map((f) => `${f.name}=${f.detail}`).join(", ")}`,
+    );
+  }
+  process.stdout.write(
+    `\nAll ${checks.length} live release channels verified in sync at v${version}.\n`,
+  );
+}
+
+async function main() {
   const originalPkg = readFileSync(pkgPath, "utf8");
   const pkg = JSON.parse(originalPkg);
   const version = pkg.version;
+
+  if (verifyOnly) {
+    await verifyLiveChannels(version);
+    return;
+  }
+
+  preflight();
 
   if (!skipBuild) {
     try {
@@ -361,13 +678,16 @@ async function main() {
   );
 
   if (skipUpload) {
-    log("Skipping R2 upload (--skip-upload)");
+    log("Skipping R2 upload, Git release, and GitHub Release (--skip-upload)");
     return;
   }
 
   await uploadToR2(latestMac.version, latestMacPath);
   updateHomebrewCask(latestMac.version);
   syncHomebrewTap(latestMac.version);
+  commitAndPushReleaseTag(latestMac.version);
+  publishGitHubRelease(latestMac.version);
+  await verifyLiveChannels(latestMac.version);
 }
 
 main().catch((error) => {

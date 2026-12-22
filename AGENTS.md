@@ -7,6 +7,7 @@
 - **全局架构思维，彻底杜绝打补丁**：所有改动必须从全局架构出发思考，**永远杜绝「打补丁」式局部凑合思路**，从根因与架构层一次收口。
 - **影响评估与不破坏现有能力**：修改前先评估上下游影响，改完必须验证确认对现有能力没有任何回归或破坏。
 - **基建复用与模块化打通**：优先复用现有基础设施、契约、存储与事件总线；能和现有体系打通的能力，必须从架构层面以模块化方式打通，不另起平行烟囱。
+- **全渠道发版铁律（发版闭环不可缺项）**：每次 DesignPod 正式发版必须通过 `pnpm --filter @designpod/desktop release:mac:r2` 一次性同步全部 7 处渠道触点（`apps/desktop/package.json` → R2 CDN 产物与 `latest-mac.yml` → 官网 `designpod.cc` 动态下载与 `/api/release` → `Casks/designpod.rb` 与 `zhu482/homebrew-designpod` → Git Release Commit 与 Tag → **GitHub Latest Release**），严禁只推 Tag 不发 GitHub Release；收尾必须以 `pnpm --filter @designpod/desktop release:mac:r2 -- --verify-only` 全部 `[OK]` 验真通过才算发版完成（详见 `.agents/skills/release/SKILL.md`）。
 
 ---
 

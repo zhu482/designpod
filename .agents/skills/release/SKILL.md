@@ -1,42 +1,42 @@
 ---
 name: release
-description: Prepare a DesignPod release - draft the CHANGELOG section from the pull requests merged since the last tag, bump the desktop version, open the release PR, and tag it once merged. Use when asked to cut, prepare, or ship a release or a new version.
+description: Prepare and ship a full DesignPod release across all distribution channels (R2 CDN, website designpod.cc redirect/API, Homebrew Cask & tap, Git tag, and GitHub Latest Release), then verify every channel is in sync. Use when asked to cut, prepare, verify, or ship a release or a new version.
 ---
 
-# Release
+# DesignPod Full-Channel Release Protocol
 
-Feature pull requests never touch `CHANGELOG.md`; the release writes it in one pass.
+Every formal DesignPod release **MUST** bring **all distribution channels** into sync before the release can be called done. Never stop at pushing a Git tag without creating/updating the GitHub Latest Release and verifying live channels.
 
-## 1. Gather
+## Full Release Touchpoint Inventory (7 Channels)
 
-```sh
-git fetch origin --tags
-last="$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' origin/main)"
-git log --format='%s' "$last"..origin/main | grep -oE '\(#[0-9]+\)$' | tr -d '(#)'
-```
+| # | Channel / Artifact | Source of Truth & Sync Mechanism |
+| :--- | :--- | :--- |
+| 1 | `apps/desktop/package.json` (`version`) | Bump to `X.Y.Z` before running `release:mac:r2` |
+| 2 | Cloudflare R2 CDN (`assets.bezier.top/releases/desktop/`) | Signed & notarized `.dmg`, `.zip`, `.blockmap`, and `latest-mac.yml` (uploaded last) + prune stale `hot-update-mac.json` |
+| 3 | Official Website (`designpod.cc`) | Worker (`zhu482/designpod-site/worker/index.js`) dynamically reads `latest-mac.yml` (60s TTL) for `/download/mac` (302) and `/api/release`, falling back to GitHub `releases/latest` |
+| 4 | Multi-language READMEs (`README*.md`, `docs/i18n/README.*.md`) | Point to `https://designpod.cc/download/mac` (never hardcode version numbers in READMEs) |
+| 5 | Repo Cask (`Casks/designpod.rb`) & Homebrew Tap (`zhu482/homebrew-designpod`) | Auto-updated with new `version` + DMG `sha256` and pushed to `zhu482/homebrew-designpod` by `release:mac:r2` |
+| 6 | Git Release Commit (`release: vX.Y.Z — ...`) & Tag (`vX.Y.Z`) | Committed and pushed to `origin/main` + tag `vX.Y.Z` by `release:mac:r2` |
+| 7 | GitHub Release (`zhu482/designpod/releases/tag/vX.Y.Z`, marked **Latest**) | Created/updated as `Latest` with release notes + direct DMG link + `designpod.cc/download/mac` + `brew upgrade --cask designpod` by `release:mac:r2` |
 
-Read each pull request's title and `## What`/`## Why`/`## Risk` (`gh pr view N --json title,body,labels`). With many PRs, fan the reading out to parallel subagents, each returning candidate entries for its slice.
+## Standard One-Command Release Flow
 
-## 2. Draft the section
-
-Pick the version: patch for fixes, minor when users get new capability or self-hosters must act. Replace `## [Unreleased]` content (fold in anything already there) with `## [X.Y.Z] - YYYY-MM-DD` above the previous release, and leave an empty `## [Unreleased]` on top.
-
-- Order: `### Security`, `### Added`, `### Changed`, `### Removed`, `### Fixed`, then `### Self-host upgrade notes` for anything an operator must do (new required settings, commands to rerun, behavior that changes by default).
-- Include what a user or self-hoster would notice. Drop refactors, tests, CI, internal tooling, docs-only and marketing-site changes, and fixes to bugs that never shipped in a release.
-- One entry per change, merging PRs that are steps of one feature. Say what changed for the reader in plain words, link the relevant doc, and name settings exactly.
-- Every security fix gets an entry. Public repo rules apply: no metrics, private hosts, or account details.
-
-## 3. Release PR
-
-Bump `apps/desktop/package.json` to the new version in the same branch and open the PR titled `Release vX.Y.Z`. If `pnpm checks` then names compatibility shims that are due, remove them in the same PR. The maintainer reviews the changelog wording there. Right before it merges, rerun the gather against current `main` and add entries for anything merged since, because the tag covers everything up to the release PR's merge commit.
-
-## 4. Tag
-
-After the PR merges, tag its merge commit and push the tag:
-
-```sh
-sha="$(gh pr view <release PR> --json mergeCommit -q .mergeCommit.oid)"
-git fetch origin main && git tag vX.Y.Z "$sha" && git push origin vX.Y.Z
-```
-
-The tag runs `release-desktop` (desktop builds, GitHub release text from the changelog section followed by the merged PR list) and publishes the server images. The workflow refuses a tag without a matching changelog section.
+1. **Commit and push all feature changes to `main` first** (keep working tree clean, verify CI green and no secrets/private data).
+2. **Bump `apps/desktop/package.json`** to `"version": "X.Y.Z"`.
+3. **Run the unified end-to-end release pipeline**:
+   ```sh
+   pnpm --filter @designpod/desktop release:mac:r2 -- --summary="<concise feature summary>"
+   ```
+   Optionally pass `--notes-file=<path>` for curated release notes (otherwise the script drafts notes automatically from commits since the previous GitHub Release).
+4. **End-to-end channel audit** runs automatically at the end of `release:mac:r2`, and can be re-run anytime without side effects:
+   ```sh
+   pnpm --filter @designpod/desktop release:mac:r2 -- --verify-only
+   ```
+   A release is only complete when **every single check reports `[OK]`**:
+   - Local `Casks/designpod.rb`
+   - R2 CDN `latest-mac.yml`
+   - R2 DMG `HEAD` (HTTP 200)
+   - `https://designpod.cc/api/release`
+   - `https://designpod.cc/download/mac` (HTTP 302 -> new DMG)
+   - Homebrew Tap (`zhu482/homebrew-designpod`)
+   - GitHub Latest Release (`zhu482/designpod`)
